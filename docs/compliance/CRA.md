@@ -62,7 +62,7 @@ maintainer's honest reading; "partial" means a named part is missing.
 | Requirement (theme) | DENIS mechanism | Evidence | Status |
 |---|---|---|---|
 | Secure by design, risk-based | Threat model with an asset-by-asset table of controls; design reviews and code reviews before releases; the safety model for enforcement is written down | [docs/security.md](../security.md) (Threat model), NAC.md, review records in the source repository (`archive/CODE_REVIEW_*.md`, not in the public repository) | partial: no independent assessment yet |
-| Secure by default | Console listens on loopback by default; HTTPS on by default with a generated certificate; no default credentials, the first administrator password is random and shown once and must be changed; enforcement is off until an administrator switches it on; experimental connectors and actions are behind lab switches that are off on a new install and never turned on by an upgrade; Autopilot and rule actions off by default | [docs/security.md](../security.md), [docs/deployment.md](../deployment.md), [docs/enforcement.md](../enforcement.md), `src/nac_lab.rs` | done for the points listed |
+| Secure by default | Console listens on loopback by default; HTTPS on by default with a generated certificate; no default credentials, the first administrator password is random, written once to a file only the service account can read (never to the log) and must be changed; enforcement is off until an administrator switches it on; experimental connectors and actions are behind lab switches that are off on a new install and never turned on by an upgrade; Autopilot and rule actions off by default | [docs/security.md](../security.md), [docs/deployment.md](../deployment.md), [docs/enforcement.md](../enforcement.md), `src/nac_lab.rs` | done for the points listed |
 | No known exploitable vulnerabilities when placed on the market | Daily `cargo audit` and `cargo deny` against the RustSec database; CI audit job; one advisory accepted with a written justification | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml`, `deny.toml` | partial: the workflows are new and have not yet run on GitHub; the accepted advisory RUSTSEC-2023-0071 is documented |
 | Access control and authentication | Roles (viewer, editor, administrator), per-site grants, Argon2id password hashes, lock-out and rate limits, passkeys, authenticator-app codes, optional single sign-on (OpenID Connect), session tokens stored only as SHA-256, API tokens bound to the creating account and revocable; enforcement actions need a separate permission and the person's password | [docs/security.md](../security.md) (Sign-in limits, Passkeys, TOTP), `src/auth.rs`, `src/access.rs`, `src/nac_perm.rs` | done; single sign-on has not been exercised against a real identity provider (stated in docs/security.md) |
 | Confidentiality of data | HTTPS for the console and the agent channel (TLS 1.2/1.3; agents pin the master's CA, no option to skip the check); integration credentials and authenticator-app secrets stored as AES-256-GCM ciphertext under a key outside the database; secrets left out of backups by default | [docs/security.md](../security.md), `src/secrets.rs` | partial: **no encryption at rest** for the inventory database (use disk encryption); the database file is protected by owner-only file permissions (mode 0600) |
@@ -70,7 +70,7 @@ maintainer's honest reading; "partial" means a named part is missing.
 | Data minimisation | Passive observation; no telemetry; the outbound requests a default install makes on its own are listed and each can be switched off | [docs/security.md](../security.md) (Outbound connections) | done |
 | Availability and resilience | Capture supervisor retries missing or failed capture interfaces on its own; long-running jobs are supervised and restarted; bounded tables and per-request limits; sign-in and token rate limits; two-node high availability on PostgreSQL | `src/capture_supervisor.rs`, `src/supervisor.rs`, [docs/high-availability.md](../high-availability.md) | partial: high availability is measured on one machine; no epoch fencing of database writes yet (planned) |
 | Limited attack surface | Runs as an unprivileged user with only `CAP_NET_RAW` and `CAP_NET_ADMIN`, `NoNewPrivileges`, `ProtectSystem=strict` in the service file; every packet parser bounds-checks and is fuzz-tested; strict Content-Security-Policy; every route has a role and a remote class and a test fails the build if one is missing | `packaging/install.sh`, [docs/security.md](../security.md) (Verification performed), `src/web/policy.rs`, `src/web/remote_policy.rs`, `fuzz/` | done; fuzzing runs were short (stated in docs/security.md) |
-| Reducing the impact of an incident | Enforcement kill switch and hourly limit; protected networks and hands-off list; time-limited actions rolled back; a connector never acts on its own device; automatic actions only through gated, experimental paths with a trial period; tenant isolation (one database per customer) | [docs/enforcement.md](../enforcement.md), NAC.md, [docs/multi-tenancy.md](../multi-tenancy.md) | done in simulation; **only two enforcement capabilities have been validated on real equipment** (see below) |
+| Reducing the impact of an incident | Enforcement kill switch and hourly limit; protected networks and hands-off list; time-limited actions rolled back; a connector never acts on its own device; automatic actions only through gated, experimental paths with a trial period; tenant isolation (one database per customer) | [docs/enforcement.md](../enforcement.md), NAC.md, [docs/multi-tenancy.md](../multi-tenancy.md) | done in simulation; **most enforcement capabilities are not validated on real equipment yet** (see below) |
 | Logging and monitoring | Audit log of sign-ins, configuration and every enforcement action with old and new values; notification centre; export of events, findings and the audit log to a SIEM (syslog CEF/LEEF/JSON) | [docs/export.md](../export.md), [docs/alerting.md](../alerting.md), `src/notice.rs` | done; the audit log is not signed or write-once |
 | Secure removal of data and settings | `denis erase`, *Erase all data* in the console, installer `--uninstall --purge` | [docs/deployment.md](../deployment.md), [docs/operations.md](../operations.md) | done |
 | Security updates | **Automatic security updates are on by default, opt-out** (4.2): a signed, stable release of the minor line that runs is installed by itself, through the same signature, checksum, backup and rollback steps as a manual install, never while an enforcement action runs; new minor or major versions wait for the administrator. One setting switches it off (administrators, audited with the old and new value); while off, Health shows a standing advisory. An installation that existed before 4.2 keeps its behaviour and is asked once. The console checks every 6 hours and installs anything else on an administrator's action or at a chosen time; remote agents follow the master's choice within its version line unless a mode is saved for them | [docs/updates.md](../updates.md#automatic-security-updates), `src/update/auto.rs`, `src/update.rs`, `src/agent_update.rs` | done in code and tests (4.2); existing installations are on only after the administrator agrees |
@@ -79,7 +79,7 @@ maintainer's honest reading; "partial" means a named part is missing.
 
 | Requirement (theme) | DENIS mechanism | Evidence | Status |
 |---|---|---|---|
-| Identify and document components (SBOM) | CycloneDX and SPDX bills of materials from `Cargo.lock` plus the static libpcap and musl, attached to each release | [SBOM.md](SBOM.md), `tools/sbom.sh`, `tools/sbom-extra.json` | partial: written by hand on the source tree; the release job has not run yet |
+| Identify and document components (SBOM) | CycloneDX and SPDX bills of materials from `Cargo.lock` plus the static libpcap and musl, attached to each release | [SBOM.md](SBOM.md), `tools/sbom.sh`, `tools/sbom-extra.json` | done: the release job attaches them (verified on the published releases from 4.2.0 on) |
 | Fix without delay; security updates | Fixes are released as patch releases of the affected minor line through the signed update path, and install automatically where automatic security updates are on; a release that fixes a security problem is marked (`SECURITY-RELEASE`, listed in its signed checksum list; on usedenis.com in the signed manifest; a label for the console only, RELEASING.md) and announced with a high notice where it is not installed by itself | `CHANGELOG.md`, [docs/updates.md](../updates.md#automatic-security-updates), RELEASING.md | done; no separate security-only release stream |
 | Regular tests and reviews | About 6,500 automated tests, fuzz targets for the untrusted-input parsers, clippy with warnings as errors, a pre-release script that stops at the first failure, code reviews before releases | `tools/pre-release.sh`, `.github/workflows/ci.yml`, `fuzz/`, RELEASING.md | partial: **no independent penetration test yet** |
 | Disclose fixed vulnerabilities publicly | GitHub security advisories for confirmed problems; reporters credited unless they prefer not | [SECURITY.md](../../SECURITY.md) | process exists; no advisory has been published yet from this process |
@@ -138,10 +138,12 @@ and in the console, and decide what "supported" covers beyond security fixes.
 1. **Conformity assessment.** Confirm the class and choose a notified body for the third-party assessment; none has
    been approached. Harmonised standards for the CRA are not yet available, so the assessment will be against the
    essential requirements directly (or against a common specification, if one is published).
-2. **Independent penetration test.** Planned with an independent party in about one to two months; not done yet. A summary without technical details will be published afterwards ([SECURITY.md](../../SECURITY.md), [docs/security.md](../security.md)).
-3. **Hardware validation of enforcement.** Of the 20 connector kinds, only two capabilities (SNMP port disable and SNMP
-   quarantine by VLAN) have been validated on real equipment; everything else is tested against simulations of the
-   vendor's documented interface and labelled experimental (NAC_HARDWARE_VALIDATION.md).
+2. **Independent penetration test.** Planned, by independent people, after the feature set is frozen; not done yet. A summary without technical details will be published afterwards ([SECURITY.md](../../SECURITY.md), [docs/security.md](../security.md)).
+3. **Hardware validation of enforcement.** Of the 22 connector kinds, 25 capabilities (on SNMP switches, Omada,
+   MikroTik, UniFi, FortiGate, Palo Alto, AWS and Cisco FTD) have been validated on real equipment, in the vendor's
+   sandbox or in a lab account, each at the level stated in [validation](../nac/validation.md); everything else is
+   tested against simulations of the vendor's documented interface and labelled experimental
+   (NAC_HARDWARE_VALIDATION.md).
 4. **Support period:** decided (see above); publish the end-of-support dates and align SECURITY.md.
 5. **Automatic security updates by default**: provided since 4.2 for new installations (opt-out); an installation
    that existed before is asked once and stays as it was until the administrator chooses (see the table).
@@ -154,8 +156,9 @@ and in the console, and decide what "supported" covers beyond security fixes.
    (Integration credentials and, since 4.2, authenticator-app secrets are stored sealed with a key kept outside the
    database.)
 10. **Signed audit log:** the audit log can be exported to a SIEM but is not tamper-evident by itself.
-11. **First SBOM release and daily audit run:** the CI jobs that attach the SBOM files and run the daily dependency
-    check are new and untested until the next release.
+11. **SBOM and daily audit run:** the release job attaches the SBOM files to every release (verified on the published
+    releases from 4.2.0 on), and the daily dependency check runs on schedule; a failed run is read and answered
+    by the maintainer.
 12. **Manufacturer details** for the declaration: name and contact are fixed (see Scope); the legal entity to be established before the first sale and the postal address are open.
 
 ## Information for auditors
@@ -171,7 +174,7 @@ and in the console, and decide what "supported" covers beyond security fixes.
 | High availability | [docs/high-availability.md](../high-availability.md), HA_DEPLOYMENT.md |
 | Vulnerability reporting policy | [SECURITY.md](../../SECURITY.md) |
 | Update mechanism and signing | [docs/updates.md](../updates.md), RELEASING.md, `SHA256SUMS` and `SHA256SUMS.sig` on each release |
-| Software bill of materials | [SBOM.md](SBOM.md); the files are attached to each release from the first release that includes the SBOM job |
+| Software bill of materials | [SBOM.md](SBOM.md); the files are attached to each release from 4.2.0 on |
 | Third-party licences | [THIRD-PARTY-LICENSES.md](../../THIRD-PARTY-LICENSES.md), `deny.toml` |
 | Dependency checks | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml` |
 | Release process and pre-release checks | RELEASING.md, `tools/pre-release.sh`, `.github/workflows/release.yml` |
@@ -185,14 +188,16 @@ review practice is in the next section.
 
 ## Review practice
 
-* **Automated tests:** about 4,750 test functions in the source tree (unit tests in `src/`, integration tests in
-  `tests/`), plus 18 fuzz targets for the parsers of untrusted input. Clippy runs with warnings as errors and
+* **Automated tests:** about 9,100 test functions in the source tree (unit tests in `src/`, integration tests in
+  `tests/`, counted on 2026-12-01), about 60 console test scripts, plus 35 fuzz targets for the parsers of untrusted
+  input. Clippy runs with warnings as errors and
   `tools/pre-release.sh` stops at the first failure.
 * **Code reviews before releases.** The 4.2 release had a maximum-effort review of the 4.2 changes by several
-  independent reviewers. Each finding was verified and fixed with a regression test.
+  independent reviewers, and 4.6.0 to 4.6.2 each had a review of the whole code (4.6.2 also an independent
+  engineering review). Each finding was verified and fixed with a regression test or recorded for a later release.
 * **Dependencies:** checked daily against the RustSec database; a bill of materials accompanies each release.
 * **Not published:** the full review reports. They are given to auditors on request under a non-disclosure agreement.
-* **Independent penetration test:** planned in about one to two months; a summary without technical details will be
+* **Independent penetration test:** planned, by independent people, after the feature set is frozen; a summary without technical details will be
   published afterwards.
 
 ## Decisions summary

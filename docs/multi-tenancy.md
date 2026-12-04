@@ -13,8 +13,11 @@ denis tenant set-hosts acme acme.msp.example
 ```
 
 `add` only records the tenant; the next start of `denis run` creates its database
-(`<data dir>/tenants/acme.db`), starts its runtime and console, and prints its first
-administrator's one-time password — the same way an installation's own first start does.
+(`<data dir>/tenants/acme.db`), starts its runtime and console, and makes its first
+administrator with a one-time password — the same way an installation's own first start does. The password is written
+to `first-admin-password` in the tenant's own data folder (`<data dir>/tenants/acme/first-admin-password`, readable by
+the service account only; the log says only where it is), must be changed at the first sign-in on the tenant's host
+name, and the file is removed then.
 `set-hosts` gives it the host name its console answers on (a request's `Host` header picks the
 tenant); pass no hosts to clear them, and a host already claimed by another tenant is refused.
 A tenant added while DENIS is running is served after the next restart.
@@ -150,7 +153,14 @@ the password (and a fresh proof once a factor exists). It is required, not optio
 operator reaches a customer remotely: opening an MSP customer and every request after it need an
 enrolled factor and a proof in the current session, and dangerous requests need a proof from the last
 10 minutes. Changing the MSP's customer list needs a factor, a fresh proof and the password.
-`denis operator reset-factors <name>` removes an operator's factors. Proof times are kept in memory
+Since 4.7.0 an operator who has a factor enrolled also proves it in the current session before working
+in a tenant of this installation (including `default`): **Open** asks for the code or the passkey
+first, and every request into the tenant without a proof in the session is refused with the code
+`operator_stepup_required`. An operator without a factor still opens a tenant of this installation
+with the password alone. Factors can be enrolled and proved only where remote customer management is
+switched on (its key protects the app codes). When it is switched off later, an operator who has a factor
+enrolled is refused (`operator_stepup_required`) until it is switched on again or the factors are removed:
+the factor is never skipped. `denis operator reset-factors <name>` removes an operator's factors. Proof times are kept in memory
 only, so a restart or a failover asks for a new proof. See [MSP management](msp-management.md).
 
 ## What isolation means in practice

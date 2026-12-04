@@ -53,7 +53,7 @@ is working. Nothing you do there touches a real network. See the [console tour](
 ./denis run
 ```
 
-It prints a one-time admin password and serves the console at `https://localhost:8080` (self-signed
+It writes a one-time admin password to `first-admin-password` beside the database and serves the console at `https://localhost:8080` (self-signed
 certificate by default).
 
 **Do I need a mirror/SPAN port?** A mirror (SPAN) port, or a network tap, is **recommended** because it is
@@ -126,7 +126,7 @@ not attach unredacted packet captures.** If a capture is needed, we will ask you
 how to trim it.
 
 * Passwords, API tokens and keys, licence keys, SNMP communities, session cookies, the contents of
-  `secrets.key`, and the one-time admin password DENIS prints at first start
+  `secrets.key`, and the one-time admin password (the file `first-admin-password`; DENIS before 4.7.0 printed it to the log)
 * Public IP addresses (your WAN address, VPN endpoints, servers you connect to)
 * Full MAC addresses (the first three bytes are fine)
 * Wi-Fi network names and passwords, hostnames and device names that identify you or your household or

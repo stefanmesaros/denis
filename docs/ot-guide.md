@@ -23,7 +23,8 @@ denis run --profile ot --iface eth1
 * **Traffic analysis on**: industrial protocols are decoded and a communications matrix is built.
 * In *any* profile, devices identified as industrial (by protocol, vendor or type) are **never pinged or
   port-scanned**, and neither is a device whose type an administrator set to an industrial one in its register entry
-  (PLC, HMI, RTU and the others; from 4.6.2, within a minute of the save; until DENIS has read those types once after its
+  (PLC, HMI, RTU and the others; from 4.7.0 from the moment it is saved in the console, a single edit, a bulk edit or an
+  import; otherwise within a minute; until DENIS has read those types once after its
   start, no device of the register is pinged or port-scanned). Use `--exclude 10.20.0.0/24` (repeatable) to forbid probes to whole ranges; they are still
   observed passively.
 

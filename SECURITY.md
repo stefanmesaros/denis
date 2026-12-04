@@ -46,5 +46,5 @@ The compliance picture for the EU Cyber Resilience Act is in [docs/compliance/CR
 ## Known limitations
 
 They are listed honestly in [docs/security.md](docs/security.md) (what DENIS does *not* protect against) and in the
-"Status" section of the [README](README.md). An independent penetration test is planned for the coming months and a summary will be published
+"Status" section of the [README](README.md). A penetration test is planned, by independent people, after the feature set is frozen, and a summary will be published
 afterwards; if you are able to do one, please get in touch.

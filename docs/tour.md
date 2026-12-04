@@ -127,13 +127,18 @@ of its heading (double-click the edge to give it back its natural width). **Rese
 Your choice is kept **in this browser only**, per table: it does not change what anyone else sees, and clearing the
 browser's site data resets it. Sorting by a heading works as before, and the layout stays while the lists update.
 
+A list never scrolls sideways: when the columns you chose do not fit the width of the screen, the least important ones
+are left out first (on Devices: OS guess, type, MAC, open ports, location, last seen, manufacturer and risk, then IP) and a
+line under the list names them; on a wider screen they come back. Columns you resized by hand are kept as you set them.
+
 ## Devices
 
 ![Devices](img/devices.png)
 
 Every device found. Columns: online dot, risk score, IP, MAC, manufacturer, name (with its icon), type, location
 (location), guessed OS, open ports, last seen. Click a header to sort; type in the filter box to search IPs, MACs,
-names, owners, serial numbers, tags and more.
+names, owners, serial numbers, tags and more. A device with more than one address shows the others on a second line
+under its IP (cut to fit; point at it to read all of them).
 
 * **Group by** (type, location or owner) breaks the list into sections, each with its own count; a device with nothing
   entered for the field falls into an "unset" group at the end. Sorting still works inside each group.
@@ -631,7 +636,7 @@ client or an auditor.
 * **Schedule** (administrators): every week or every month, covering a period you choose, optionally e-mailed as a
   link when ready. The list says under each scheduled report whether it was e-mailed ("E-mailed to 3") or why not
   (no public URL, no e-mail channel, or the mail server's error); one attempt is made per report. DENIS keeps the newest N scheduled reports and removes older ones; of the reports you made by
-  hand it keeps the newest 50 (*Keep the newest reports made by hand*, 1 to 1,000), each kind on its own. The oldest beyond these numbers are removed when a new report is saved (also the first time after the update to 4.6.2, when more than 50 reports made by hand are kept), and each such removal is one entry in the audit log (`report.prune`: how many, and the limit). Deleting a report is an administrator's action and goes to the audit log.
+  hand it keeps the newest 500 (*Keep the newest reports made by hand*, 1 to 1,000; 50 before 4.7.0), each kind on its own. The oldest beyond these numbers are removed when a new report is saved (also the first time after an update, when more than 500 reports made by hand are kept), and each such removal is one entry in the audit log (`report.prune`: how many, and the limit). Deleting a report is an administrator's action and goes to the audit log.
 * **Share…** (administrators) turns on a link that opens the report **without signing in** — the dialog says so
   plainly; **Stop sharing** invalidates it immediately.
 * With *Settings → AI → Security reports* on, a saved report also carries a short AI-written summary; the live

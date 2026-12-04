@@ -48,6 +48,12 @@ note says for each one whether it was kept or restored. While an update is not c
 says which it would be (`rollback_kind`: `swap`, `restore` with `copy_at`, the time of the copy, or `manual`; the
 console's update box does not show it yet in 4.6.0).
 
+In 4.7.0 two kinds of data raise the floor in the transaction that writes them (nothing else of 4.7.0 does): a sealed
+single sign-on client secret, and a threat list put into its trial (an older DENIS knows no trial and would let such a
+list block every match by itself). A database that holds neither keeps its floor, and 4.6.x still uses it on SQLite;
+one that holds either is restored from the copy when the update goes back. Without a restore: stop DENIS and run
+`denis secrets undo-v77` ([Operations](operations.md#rolling-back-v77)).
+
 Limits, stated plainly:
 
 * This works between two versions that both know the floor: **4.6.0 and later, on SQLite**. Going back from 4.6.0 to
@@ -213,7 +219,7 @@ Security updates are always free of charge.
 
 **What is installed by itself.** A stable release **of the version line that runs**: on 4.2.1, the releases 4.2.2,
 4.2.3 and so on; on 4.1.6, 4.1.7. These are the releases that carry fixes for the line, security fixes included.
-**Never by itself:** a new minor or major version (4.3.0, 5.0.0), a pre-release (even with pre-releases switched on;
+**Never by itself:** a new minor or major version (4.3.0, or a new major version), a pre-release (even with pre-releases switched on;
 a release counts as one when its tag has a `-` or GitHub marks it as a pre-release), a version you skipped, or a
 version that had to be rolled back after it was installed (automatically or by hand). Those are offered in the update
 bar as before and wait for you.

@@ -22,7 +22,7 @@ On the server: `denis user reset admin`. It prints a new one-time password.
 The session expired (12 h idle / 7 days), you were signed out by a password change elsewhere, or the cookie is
 marked `Secure` but you are on plain HTTP (`--secure-cookies` requires HTTPS in front).
 
-**403 "unexpected Host header"**
+**403 "unexpected Host header"** (`code: unexpected_host`)
 DENIS only answers requests whose `Host` is `localhost`, `127.0.0.1` or `[::1]` when bound to loopback (defence
 against DNS rebinding). Behind a reverse proxy, pass the original `Host` (`proxy_set_header Host $host;`).
 
@@ -174,7 +174,7 @@ Not reported for S7comm-plus, deliberately (see [OT guide](ot-guide.md#limits-to
 **A block is refused**
 The dry run says why. Common reasons: the target is DENIS itself or the gateway, it is on that connector's *Never
 block these ...* list, enforcement is switched off or the hourly limit is reached, or the address is named in an open
-`arp_conflict` alert (tick the acknowledgement if you accept that the wrong device may be hit). Unblocking is never
+`arp_conflict` alert or two devices hold it now in the device inventory (tick the acknowledgement if you accept that the wrong device may be hit). Unblocking is never
 refused for these reasons. See [Zones and policies](segmentation.md#enforcement-connectors).
 
 **`--report-to` does nothing**

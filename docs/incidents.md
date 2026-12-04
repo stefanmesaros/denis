@@ -73,6 +73,10 @@ with "12 open alerts will be closed with this decision; 3 already closed keep th
 * **Wrong is cheap to undo.** **Re-open** puts the incident back to open in one click (a note is optional) and leaves
   a row; the alerts it had closed stay closed, because that was their decision. Un-acknowledging a single alert works
   the same way: the earlier decision stays in the history.
+* **A status this version does not know is left as it is.** An incident written by a newer version of DENIS (after a
+  downgrade, for example) with a status other than the three above takes no action: acknowledge, resolve and re-open
+  answer that the status is unknown and that DENIS should be updated to the version that wrote it, and a new alert
+  joining it does not re-open it.
 
 The incident list filters *Open*, *Acknowledged*, *Resolved* or *All*; the sidebar badge counts open incidents at
 *Act now* or *Investigate today* only. Acknowledging or resolving an incident does not remove its alerts from the Alerts

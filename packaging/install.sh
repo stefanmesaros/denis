@@ -20,7 +20,8 @@
 #      /usr/local/bin/denis, the "denis" service user, the service (a systemd unit, or /etc/init.d/denis
 #      on OpenRC) and /etc/denis/env,
 #   6. picks a free port for the web console (8443, or the next free one; --port to choose),
-#   7. starts the service and tells you the address and the one-time administrator password.
+#   7. starts the service and tells you the address and the one-time administrator password (from
+#      /var/lib/denis/first-admin-password, a file only the service user can read).
 #
 # With neither systemd nor OpenRC (or with --no-service) it stops after step 5 without a service: the
 # program, the user, /etc/denis/env and the data folder are in place, and it prints how to start it.
@@ -1058,7 +1059,7 @@ if [ "$INIT" = none ]; then
   echo "    Start it, as the service user, with its settings (put this under your own supervisor so it starts at boot):"
   echo "      su -s /bin/sh $SERVICE_USER -c 'set -a; . $ENVFILE; exec $BIN run --db $DATA/denis.db'"
   if [ "$UPGRADE" = 0 ]; then
-    echo "    At its first start it prints the one-time password for   admin   (you must change it at first sign-in)."
+    echo "    At its first start it writes the one-time password for   admin   to $DATA/first-admin-password (you must change it at first sign-in; the file is removed then)."
   else
     echo "    Updated. Your data and settings are as they were; the previous program is $BIN.previous."
   fi
@@ -1099,15 +1100,25 @@ else
 fi
 if [ "$UPGRADE" = 0 ]; then
   echo "    Sign in as   admin   with the one-time password below (you must change it at first sign-in):"
-  if [ "$INIT" = openrc ]; then
-    # the password line can come a moment after the port opens
-    for _ in 1 2 3 4 5; do grep -qi 'password:' "$LOGDIR/denis.log" 2>/dev/null && break; sleep 1; done
-    NEWLOG=$(tail -c +"$((LOG_BEFORE + 1))" "$LOGDIR/denis.log" 2>/dev/null) || NEWLOG=""
+  # 4.7.0 on: DENIS writes it to a file only the service user (and root) can read, never to the log. The file is
+  # removed when the password is changed. It can come a moment after the port opens.
+  PWFILE="$DATA/first-admin-password"
+  for _ in 1 2 3 4 5; do [ -s "$PWFILE" ] && break; sleep 1; done
+  PW=""
+  if [ -s "$PWFILE" ]; then
+    PW=$(head -n 1 "$PWFILE" | tr -d '\r') || PW=""
   else
-    NEWLOG=$(journalctl -u denis --since "$SINCE" --no-pager -o cat 2>/dev/null) || NEWLOG=""
+    # an older DENIS (before 4.7.0) printed it to its log instead
+    if [ "$INIT" = openrc ]; then
+      NEWLOG=$(tail -c +"$((LOG_BEFORE + 1))" "$LOGDIR/denis.log" 2>/dev/null) || NEWLOG=""
+    else
+      NEWLOG=$(journalctl -u denis --since "$SINCE" --no-pager -o cat 2>/dev/null) || NEWLOG=""
+    fi
+    PW=$(printf '%s\n' "$NEWLOG" | sed 's/\x1b\[[0-9;]*m//g' | grep -m1 -i 'password:' | sed 's/.*password: *//; s/ *[│|].*//; s/ *$//') || true
   fi
-  PW=$(printf '%s\n' "$NEWLOG" | sed 's/\x1b\[[0-9;]*m//g' | grep -m1 -i 'password:' | sed 's/.*password: *//; s/ *[│|].*//; s/ *$//') || true
-  if [ -n "${PW:-}" ]; then echo "      $PW"
+  if [ -n "${PW:-}" ]; then
+    echo "      $PW"
+    if [ -s "$PWFILE" ]; then echo "    (kept in $PWFILE, readable by $SERVICE_USER and root only, until you change it)"; fi
   elif [ "$INIT" = systemd ]; then echo "      (not found: run   sudo -u $SERVICE_USER $BIN user reset admin --db $DATA/denis.db   for a new one)"
   else echo "      (not found: run   su -s /bin/sh $SERVICE_USER -c '$BIN user reset admin --db $DATA/denis.db'   for a new one)"; fi
   echo "    Open the address above and sign in: the Start page walks you through the first look at your network."

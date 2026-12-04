@@ -14,7 +14,7 @@ list comes in a later step; the screen already stores the choice of action.
 | Setting | Meaning | Default |
 |---|---|---|
 | Source | `paste`, `file`, `url`, `taxii` or `misp`: where the entries come from | none, you choose |
-| Action | `alert`; `prepare_block` (alert and prepare a block that waits for approval); `auto_block` (automatic blocking, **Experimental**) | `alert` |
+| Action | `alert`; `prepare_block` (alert and prepare a block that waits for approval); `auto_block` (automatic blocking, **Experimental**; since 4.7.0 choosing it needs an administrator who may block a name and the password, see below) | `alert` |
 | Refresh interval | 15 minutes to 30 days, for the sources that are fetched | daily |
 | Age limit | days after which an entry that is not seen again, and has no expiry of its own, stops counting; 0 never | 30 |
 | Entry types | which of address, domain and url the list may hold | all |
@@ -24,6 +24,58 @@ list comes in a later step; the screen already stores the choice of action.
 | An HTTPS address counts as its host | see "What a sensor can see" | off |
 | A bare domain also covers below | see "Entries" | off |
 | Score | the score of an alert from the list | 80 |
+
+Since 4.7.0, choosing `auto_block` asks what the automatic choice of a rule asks of the person: an administrator who may act and
+holds the permission to block a name, and the password (`password` in the request; `400 password_required` without it). The same
+holds for a change of a list that already blocks by itself which changes what it blocks: its source (kind, address, file,
+collection), how it is read (format, CSV column, entry types, the ticks) or switching it on again, and for switching *Use my
+own lists* on again while such a list is enabled (all lists were off, so it starts blocking again). Its name, its score, its
+interval or switching it off ask nothing more. In the console, a switch or a change that needs the password asks for it
+in a small dialog. The entries of a pasted or file list that blocks by itself are sent only by an
+administrator who may block a name. The audit entry `threat_list.update` records the action before and after.
+
+### The trial of a list that blocks by itself
+
+Since 4.7.0 a list set to `auto_block` goes through the same trial as a rule set to respond automatically. During the trial the
+list blocks nothing by itself: when automation would have blocked a name of the list, DENIS writes down what it would have done
+(through which connector, for how long, or why it would not have acted), at most once per prepared block and day, and the prepared
+block keeps waiting for a person as with `prepare_block`. The trial passes after at least 7 days, at least 3 "would have blocked"
+records (a device's records of one day count once), at least one record judged and at least 90 % of the judged ones right, and no
+"wrong device" judgement in the last 7 days. Then an administrator who may act and holds the permission to block a name switches
+it on for real with the password and the typed phrase AUTOMATIC ENFORCEMENT, while enforcement, both lab switches and automation by
+rules are on. From then on the list blocks by itself, behind every gate of automation, what it matches from that moment on; a
+block prepared during the trial keeps waiting for a person, also when the device matches the list again after the list went live
+(since 4.7.0 DENIS compares the moment the block was prepared, not the last match; a block prepared in the very same second the list went live also waits for a person). Once a person has decided it, a new match
+prepares a new block, which the list applies by itself. Right before the first write, DENIS reads the list once more: a list
+that was switched off, deleted, set to another action or put on a new trial in the meantime sends nothing (since 4.7.0).
+
+* **What starts a new trial:** choosing `auto_block`, and a change of what such a list blocks: its source (kind, address, file,
+  collection), how it is read (format, CSV column, entry types, the ticks), since 4.7.0 an age limit that keeps entries longer
+  (raised, or set to never) and entering or replacing its credential (another account of a feed may see other entries; DENIS
+  cannot tell a renewed key from another account). Its name, score, interval, a lower age limit, taking the credential off,
+  switching it off or on again keep the trial (or the live state). Choosing another action ends it.
+* **Going back to an older version while a list is in its trial:** an older DENIS knows no trial and would block every match
+  of such a list by itself. So since 4.7.0 the first save that puts a list into a trial raises the database's compatibility
+  floor to 4.7.0 ([Operations](operations.md), "Rolling back V76"): 4.6.x refuses the database instead, and the built-in
+  updater restores the copy taken before the update when it rolls back. A list made live (by a person, or by the upgrade)
+  does not raise it, and a database with no list in a trial keeps its floor. To go back without a restore, stop DENIS and run
+  `denis secrets undo-v77`: it puts every list that blocks by itself back to `prepare_block` (each block waits for a person) unless its stored
+  trial is readable and names a live time (a list in its trial, one with no trial text and one whose text cannot be read
+  all go back), and lowers the floor in one transaction.
+* **A list with no trial** (one written by an older version of DENIS on the same database) does not block by itself; saving it
+  starts its trial.
+* **Lists that blocked by themselves before 4.7.0** keep blocking by themselves from the start, without a trial: the upgrade
+  makes every list set to `auto_block` live, switched on or off, and it acts on every match, also one it saw before the
+  upgrade, as before. The console says "Blocks by itself, as it did before DENIS 4.7.0." A list set to `auto_block` after the
+  upgrade, or a change of what such a list blocks, starts a trial as above.
+* **Releasing** a block a list made is always possible, whatever its trial state becomes.
+
+In the console the list shows its trial state next to the action; **Trial** opens the records, where each one is judged (right,
+should not have acted, wrong device), and, once the trial passed, the form to switch it on for real. Approving or rejecting a
+prepared block of the list does not judge a record, unlike a rule's. The API:
+`GET /api/threat-lists/{id}/trial` and `POST /api/threat-lists/{id}/trial/go-live` ([API](api.md)); a record is judged with
+`POST /api/nac/rule-trials/{id}/judge`. The records are kept 90 days. Audit entries: `nac.list_trial.would` (each record),
+`nac.rule_trial.judged` (with `list_id`) and `threat_list.trial.live`.
 
 The action is stored and shown. The detection rules create the alert, and for `prepare_block` and `auto_block` queue a prepared block (see "Rules" and "What a block from a list does"). The list's status shows when it was last fetched,
 the last error, how many entries of each kind it holds and how much memory the compiled index uses.
@@ -398,7 +450,10 @@ and false positives are in [Detection rules](detection-rules.md).
   stored as raised: a hit whose alert an exception dropped, that was kept as a trial hit or under the rule's own minimum score, or
   whose insert failed prepares nothing. A proposal waits for its alert for at most two minutes. An exception added after the alert
   also keeps the block from being prepared. The alert says in `response` whether a path exists (`offered`, and `path`:
-  `name` or `addresses`). Automatic blocking tries at most three prepared blocks per pass; a name that automation already
+  `name` or `addresses`). Automatic blocking (only for a list whose trial passed, or that already blocked by itself before
+  the upgrade to 4.7.0, see "The trial of a list that blocks by itself"; a list in its trial only writes down what it would
+  have blocked)
+  tries at most three prepared blocks per pass; a name that automation already
   blocked within a day, and the prepared blocks of a pass that has reached the hourly limit, do not use up those tries.
 * **Per customer.** The rules read the lists of their own installation (on a server with tenants, of their own tenant) and no others.
 * **For the capture of server names and plain-HTTP requests** (a later step) the matcher already has its entry point,

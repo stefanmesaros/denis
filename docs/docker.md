@@ -14,7 +14,10 @@ docker compose up demo
 
 Loads the built-in demo data (a fictional company, 42 devices, 13 alerts) into a named volume on
 first start, then serves the console on <http://localhost:8080>. The one-time administrator
-password is printed to the container's logs (`docker compose logs demo`) — unlike the bare-metal
+password is written to `/data/first-admin-password` inside the container, readable by the container's user only (the
+logs say only where it is): `docker compose exec demo cat /data/first-admin-password`. It must be changed at the first
+sign-in, and the file is removed then. The same holds for the `denis` service below
+(`docker compose exec denis cat /data/first-admin-password`). Unlike the bare-metal
 `./denis demo && ./denis serve --insecure-no-auth` in the project's README, a real
 sign-in is required here: `--insecure-no-auth` only works when the console listens on a loopback
 address, and a container reachable through a published port is not one. Restarting the container

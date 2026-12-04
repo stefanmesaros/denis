@@ -43,7 +43,9 @@ and a next-page link to another address than the configured one end the sync wit
 is imported or removed. The Jamf server address must be `https://`, and a GCP key file must name Google's own
 `https://…googleapis.com` token endpoint. From 4.6.2 the Active Directory search is paged (500 objects per page), so a
 domain with more computers than the domain controller returns in one answer (1,000 by default) is imported; more
-than 200,000 computer objects under the base DN end the sync with an error. The imports write the shared table one at
+than 200,000 computer objects under the base DN end the sync with an error. Since 4.7.0 an `ldap://` address (not
+`ldaps://`) is accepted with a warning in the console: the bind password crosses the network in clear at every sync. The
+setting **I accept an unencrypted ldap:// address** only hides that warning; it changes nothing else. The imports write the shared table one at
 a time, so one import never removes rows another one is storing at that moment.
 
 A source manages only some platforms: Jamf, Apple; Active Directory, Windows; Defender, everything but

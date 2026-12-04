@@ -6,8 +6,8 @@ where to find the DENIS SBOM, what is in it, how to scan it and what it does not
 
 **Availability:** the SBOM files are produced by the release workflow from the first release made after
 2026-10-20. Releases before that have none; for those you can generate the same files from the source tree
-yourself (see [Generate it yourself](#generate-it-yourself)). Until the first release with SBOM files has run, the
-release workflow step is untested in production (it was run by hand on the source tree only).
+yourself (see [Generate it yourself](#generate-it-yourself)). The releases from 4.2.0 on carry them (verified on the
+published releases 4.2.0, 4.3.0, 4.4.0, 4.5.0 and 4.6.2).
 
 ## Where to find it
 

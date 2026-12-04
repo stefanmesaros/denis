@@ -173,7 +173,7 @@ web address with a path on plain **HTTP** can become a block only on a connector
 
 **Names DENIS never blocks** (each refusal says which): DENIS's own update, licence and AI endpoints, the names of well-known public DNS
 resolvers, the management name of the connector itself, local naming (`localhost`, `home.arpa` ...), and your **protected names**
-(`GET`/`PUT /api/nac/protected-names`). A block of "example.com and below" is also refused when it would cover a protected name. A public
+(`protected_names` in `GET /api/nac` and `PUT /api/nac/settings`). A block of "example.com and below" is also refused when it would cover a protected name. A public
 suffix (`com`, `co.uk`) or a single label is refused.
 
 **The fallback that always exists: block the addresses.** DENIS resolves the name now and offers the existing address-level block for
@@ -274,6 +274,15 @@ Other situations:
   and the Meraki link aggregations (the port is then refused). A Meraki block of a client whose policy DENIS cannot write
   back as it is (a policy per SSID) is refused at the plan. A Proxmox guest option that was not set before the isolation is
   put back as not set, never as ACCEPT. Documented from the code; the Hyper-V and Proxmox points wait for a lab run.
+* **WatchGuard reads its whole list (4.7.0, Experimental).** The WatchGuard connector reads the Blocked Sites list page by
+  page to its end, and says an address is not on it only when every page was read and every other entry plainly concerns
+  something else; a missing or wrong paging flag, an entry without its id, device, address or description, or more pages than
+  DENIS reads is "cannot tell". A release removes DENIS's entry only after reading that it is still there and still carries
+  the action's mark, wherever it is on the list (through the list, or the entry read by its recorded id); when it cannot
+  tell, it removes nothing, the action stays open and the release says what to do. A release is confirmed by a completed
+  deployment that started after WatchGuard Cloud's own time of its answer to the removal where it gave one, and says from
+  when a deployment counts. See [WatchGuard Firebox](nac/watchguard.md). Documented from the code and the vendor
+  documentation; not run against a real account.
 * **Half of a block is a deviation (4.6.2).** A block made of several parts of which some are still there is a deviation,
   never "gone": an Azure flow block with a rule missing, edited or overtaken by an allow rule, half of a Hyper-V isolation
   or flow block, a Proxmox flow block with a rule missing or pushed down, and a Proxmox isolation with one DROP policy left
@@ -294,9 +303,20 @@ Other situations:
   still act (automation on, the rule unchanged and still automatic, its administrator or MSP link still allowed), and sends
   nothing if not. If the tag that marks DENIS's objects on devices cannot be read, the action is refused (`owner_tag`); a new
   tag is never made in its place.
+* **A switch port switched off by the first port control (before 4.2).** Such a record has no end time: the expiry and the
+  reconcile job leave it, and *Health* counts it in the note of the actions with no end (see *Actions with no end time*). *Enable* (or *Release*) switches the port on again
+  and reads it back. DENIS refuses that when the switch was removed, has no write credential or another address, or the port
+  at that index now has another name; the record then stays. Switch the port on yourself at the switch and close the record
+  with *Resolved by hand* (the password is needed; 4.7.0). DENIS reads the port first: still off, nothing is closed
+  (`still_present`); on, the record is closed as checked; DENIS cannot read it, only your tick closes it, "on your word". It
+  writes nothing to the switch. The state log gives the reason `resolved_by_hand`; a release by DENIS itself is
+  `legacy_port_release` (before 4.7.0 it also read `resolved_by_hand`).
 * **`rollback_failed`.** DENIS could not undo it, and it is still in force. DENIS retries on its own; you can retry now or,
   if you removed it on the device yourself, mark it resolved by hand (the password is needed). Look at the device and at the
-  action's steps before doing either. A removal that waits because someone else has changes pending on the device (PAN-OS
+  action's steps before doing either. *Resolved by hand* reads the device first and is refused (`still_present`) while
+  anything of DENIS's change is still there: in force, changed by someone (a deviation), set up and not deployed yet, or a
+  PAN-OS tag still registered while the group does not list the address (4.7.0; before, a changed or undeployed change was
+  answered as *cannot tell* and the tick closed the record). Release it instead: the release removes it and reads it back. A removal that waits because someone else has changes pending on the device (PAN-OS
   without scoped commits, Check Point, FDM, FMC network groups, Juniper, SonicWall: the commit or deployment DENIS needs
   would publish their work) says so (*The removal waits: …*, code `held_by_pending` in the row's verification) and is tried
   again every 5 minutes instead of the growing back-off; the plan of such an action says this in advance.
@@ -568,7 +588,10 @@ Network equipment (a gateway, router, firewall, switch, access point or controll
 day, because its interface addresses are seen rarely and at different times. When DENIS knows the device through
 several sensors of one site, all of their sightings count as one device; a sensor of another site never adds an address
 (two sites can use the same private addresses). An address seen with two hardware addresses belongs to the one seen
-with it last; two devices seen with it at the same time are a contradiction, and the plan refuses. A device with a
+with it last; two devices seen with it at the same time are a contradiction, and the plan refuses. The address-conflict
+guard (4.7.0: two devices that hold the target's address now, by the inventory alone) uses the same rule: a row seen
+with the address before another device took it is history and never a second holder; two devices are holders now
+only when both were seen with the address within two minutes of each other for IPv4, fifteen minutes for IPv6. A device with a
 wired and a Wi-Fi interface has two hardware addresses, so two current addresses: the plan lists the other interface
 under what the action does not cover. When you respond to a device, the action takes its newest current
 address in a network the firewall routes, otherwise its newest current IPv4 address; the plan shows the address it acts
@@ -663,7 +686,8 @@ In the dialog the plan is one short block, **What this changes** (what it does, 
 ## Active responses
 
 *Network → Response* lists what is in force, a failed removal first. Each row has **Release** (no password), **Extend**
-(password) and, when DENIS could not confirm a change, **Check now**. A device's panel shows the same for that device.
+(password; not for *End sessions*, which leaves nothing that lasts, nor for a record from before 4.1) and, when DENIS
+could not confirm a change, **Check now**. A device's panel shows the same for that device.
 
 **Extend** offers two ways, and shows the new end as a clock time before you give your password:
 
@@ -758,12 +782,34 @@ What each connector counts as one request, per connector (documented from the co
 
 The device hold of SonicWall, OPNsense and NSX-T asks the lease and, for an apply, the kill switch again once it holds the device.
 
+**The old SNMP routes take a ticket per SET too (4.7.0).** Switching a port on again from a row written before 4.2 (the port restore), the
+switch write test, "Test quarantine VLAN write" and the experimental generic write test asked the gate once, when they began. Since 4.7.0
+each of their SETs takes a ticket of its own right before it leaves, as the switch connector's SETs do. A write test's ticket asks the
+lease, the kill switch and the update hold: the kill switch set, an update that begins to hold changes, or a lost lease after the test
+began stops it before its next SET, nothing more is written, and the answer says so (the VLAN write of "Test quarantine VLAN write" is then
+"skipped"; the generic write test says "skipped" for the step it did not write and closes that step's record). The SET that puts back
+what a write test changed a moment before (the "on" of the generic test's bounce, the VLAN put back) and the port restore ask the lease
+only: the kill switch never stops them (a release is always possible). A node that lost the lease sends nothing and leaves the record as
+it was. Documented and checked by tests against a simulated switch on loopback; not yet run on real equipment.
+
 Since 4.6.0 the nine connectors that ask the lease at the last moment cannot send a change any other way (since 4.6.2 every connector): a request that changes something needs a ticket that only the
 gate's permit for that action hands out, and a request that comes without one is refused before anything is sent (documented; checked by
 source scans and by tests against simulated devices, not on real equipment). Two writes were found this way and now go through the gate:
 the Palo Alto hourly check ended the open sessions of an unconfirmed tag block without asking the update holds, the lease or the kill
 switch (it now asks all three; while one refuses, the sessions are not ended and the row is confirmed as before 4.6.0, because the
 firewall enforces the block), and MikroTik now asks the lease before every request instead of only between steps.
+
+**When an action ends (4.7.0).** An action is due 30 seconds after the end it shows (late, never early: the margin
+covers a failover to a node whose clock runs ahead). The expiry job no longer looks every 10 seconds. It reads the
+earliest due time from the database when DENIS starts, after each of its passes, and whenever this DENIS writes an
+action that gets an end, an earlier end, a new state or a new retry time; it then sleeps until that moment, but a pass never starts
+sooner than 10 seconds after the one before it (20 seconds after a start), so an action ends within 10 seconds of being
+due, at most 30. As a backup
+it runs a full pass at least every 30 seconds, so an end written by another node or a lost wake-up is also handled at
+most 30 seconds after the action is due. A removal that failed or was refused is tried again by its own schedule (a
+minute, five minutes, a quarter of an hour, then hourly); an action a pass could not take (an extend that is still open)
+is offered again 10 seconds later. The first pass after a start waits 20 seconds, as before. Documented and checked by
+tests with a test clock (`nac_jobs_tests`); not measured on real equipment.
 
 **The jobs walk the whole set across ticks (4.5.3, fourth review).** A pass of the expiry job reads at most 40 pages of 50 rows. A pass that stops
 there keeps its place (`nac.expiry_cursor`, a store setting, so it survives a restart and a failover); the next pass continues behind it, and when it
@@ -793,6 +839,43 @@ When a plan in the dialog expires and is made again, a warning you ticked stays 
 again; *I have read the warnings* is asked again whenever the warnings changed.
 
 ![The list of active responses](img/enforcement-active.png)
+
+### Actions with no end time (4.7.0)
+
+Two kinds of action were made through a route DENIS no longer uses, and both have no end time, and one has no action type either (a port row of the first port control with an action type but no target key is closed the same way): they stay
+in force until a person releases them, and DENIS never releases one on its own (a waiting time does not apply to them). Health
+shows **one** note for both (code `nac_no_end`), "N actions made by DENIS through a route it no longer uses have no end time",
+with the total and the count per kind of connector; `GET /api/nac` carries the counts as `without_end`, over the sites the reader may see (the note counts every site)
+(`snmp_port`, `old_block`). The note goes away when the last such action is released or closed. Both are released from the
+list under *Network, Response, Currently blocked by DENIS*, and both can be closed with *Resolved by hand…* when DENIS can no
+longer release them (the password, a reason, and the tick where DENIS cannot read the device; the same request,
+`POST /api/nac/actions/{id}/resolved-by-hand`).
+
+**Port actions made before 4.2.** The first port control (4.0 and 4.1) switched switch ports off. *Enable* (or *Release*)
+switches the port on again and reads it back. Where DENIS cannot do that (see *A switch port switched off by the first port
+control* above), *Resolved by hand* reads the port first: still off, nothing is closed (`still_present`); on, the record is
+closed as checked; unreadable, only your tick closes it. Nothing is written to the switch. While another action holds the
+switch (for example the *Enable* of the same record is running) nothing is closed, ticked or not: the answer is `switch_busy`;
+try again in a moment. The record of the close (its entry in the state log, and the audit entry) says whether DENIS read the
+port (`device_checked: true`) or the close was on your word (`device_checked: false`).
+
+*Known limit (best guess from the code, not tried on a switch).* A record written by 4.0.x holds no address of the switch, only
+its id, so DENIS cannot tell that the id now names another device. If a switch entry kept its id but was given another
+device, and a port with the same name at the same index there is switched on, *Resolved by hand* closes the old record as
+checked (`device_checked: true`), and *Enable* would switch that port on. Records from 4.1.0 on hold the address and are
+refused in that case (`switch_changed`, `cannot_tell`). The 4.0.x code is frozen and unchanged; if you replaced a switch under
+the same id, look at the record's switch and port before you close it.
+
+**Blocks made through the old Block request.** Up to 4.6 a block could also be made through the connector's own *Block…*
+request (retired in 4.7.0). The list marks each of them "Old Block request" (`legacy: true` in
+`GET /api/nac/connectors/blocked` and in `GET /api/nac/actions`). They are released from that list like any other block
+(`POST /api/nac/actions/{id}/release`); the release is the one the block always had, and it reads the device back before it
+says "removed".
+
+If the connector a block went through has been removed, DENIS can no longer release it, and the row shows *Resolved by hand…*:
+remove the block on the device yourself, then close the record with a reason, your password and the tick that says so. DENIS sends
+nothing and checks nothing; it closes the record as *Changed outside DENIS*, not as released, and audits it
+(`nac.<kind>.closed_by_hand`). While DENIS can still release the block, the button is refused (`releasable`) and *Release* is the way.
 
 ### The states of an action
 
@@ -954,6 +1037,13 @@ Every change of the setting is in the audit log with the old and the new value (
 the automatic changes), and so are `policies.response.live`, `nac.prompt.dismissed`, `nac.prompt.reviewed`,
 `nac.rule_trial.would` and `nac.rule_trial.judged`. The action itself is `nac.<connector>.<action>`, by you (approved)
 or by `rule:<policy id>` (automatic), as for every other action.
+
+**A threat list set to block by itself** goes through the same trial since 4.7.0 (at least 7 days, at least 3 "would have
+blocked" records, 90 % of the judged ones right, no "wrong device" in the last 7 days, then the password and
+**AUTOMATIC ENFORCEMENT**), with two differences: you judge its records in the list's own trial dialog (approving or
+rejecting a prepared block does not judge one), and once live it blocks only what it matched after going live. A list
+that blocked by itself before 4.7.0 keeps doing so from the start, without a trial (switched on or off at the upgrade). See
+[Threat lists](threat-lists.md#the-trial-of-a-list-that-blocks-by-itself).
 
 ![A response waiting for approval on the Alerts page](img/enforcement-prompts.png)
 
