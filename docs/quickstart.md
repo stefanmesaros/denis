@@ -38,17 +38,22 @@ xattr -d com.apple.quarantine denis-aarch64-apple-darwin 2>/dev/null   # macOS: 
 included.) Only one program can use a port: if **8080 is taken** DENIS says `Address already in use` and stops; start it
 with another one, `./denis run --listen 127.0.0.1:9000`, and open that port instead of 8080 below.
 
-The first start creates an administrator and prints a **one-time password**. Copy it now, it is shown only once:
+The first start creates an administrator with a **one-time password** and says where it is. The password is written
+to the file `first-admin-password` in the data folder (the folder of the database: the current folder above), readable
+by your account only; DENIS itself never writes it to the screen or the log (the installers `install.sh` and
+`install.ps1` read the file and show it once on the terminal of the person installing):
 
 ```
-  ┌─ FIRST START ──────────────────────────────────────────────┐
-  │ Created the administrator account:                          │
-  │   username: admin                                           │
-  │   password: xxxxxxxxxxxxxxxxxxxx                            │
+  FIRST START: created the administrator account   admin
+  Its one-time password is in ./first-admin-password (DENIS never writes it to its output or its log).
 ```
 
-Open **https://localhost:8080** (DENIS uses HTTPS by default; your browser will warn once about the certificate DENIS created: see [Deployment](deployment.md#reaching-the-ui-securely-https-is-on-by-default) to trust it or use your own). Sign in as `admin` and choose your own password (at least 12 characters).
-Lost it later? `denis user reset admin` on the same machine prints a new one-time password.
+```bash
+cat first-admin-password
+```
+
+Open **https://localhost:8080** (DENIS uses HTTPS by default; your browser will warn once about the certificate DENIS created: see [Deployment](deployment.md#reaching-the-ui-securely-https-is-on-by-default) to trust it or use your own). Sign in as `admin` and choose your own password (at least 12 characters); DENIS asks for it before anything else and
+removes the file then. Lost it later? `denis user reset admin` on the same machine prints a new one-time password.
 
 On a new installation the first screen is the **Setup guide**. It is one short path, and the next section describes it. The
 **Dashboard** and the **Devices** page fill up within seconds either way.

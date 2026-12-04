@@ -318,9 +318,28 @@ throws it away. It is off by default; switching it off asks for your password.
   the mirror again **from that moment**: the alerts raised and the device changes made while the link was off are never
   sent, also not later. That part is lost to the MSP by design: switching the link off means the MSP is not told what
   happened meanwhile. The periodic full copy of the register (every six hours) then sends the devices as they are at that
-  time. A master that relays with `--report-to` and was never
+  time. Since 4.7.0 the first device change after the link is on again starts a new run of revisions of the mirror
+  ([Deployment](deployment.md#msp-live-devices-and-alerts-from-a-customers-own-master)), so an MSP that has no copy of
+  the earlier ones does not ask for the whole register at that moment either. A master that relays with `--report-to` and was never
   paired is not affected. The link status (`GET /api/msp-link`) gives `relay_held`: `disconnected`, `unlinked`,
-  `unreadable` (the link cannot be read, so nothing is sent until it can), or `null`.
+  `unreadable` (the link cannot be read, so nothing is sent until it can), `other_msp` (below, 4.7.0), or `null`.
+* **The mirror goes only to the MSP the link is paired with (4.7.0).** A link code carries the MSP's address. While the
+  link is paired with an MSP at another address than `--report-to` names (for example after an Unlink and a pairing
+  with another MSP, with `--report-to` still naming the old one), the master sends no devices and alerts to the
+  `--report-to` address: the log says once `MSP relay stopped (other_msp): --report-to names <address>, but this master
+  is paired with the MSP at <address> (the address in its link code)`, `relay_held` is `other_msp` and `relay_addresses`
+  gives `{report_to, paired}`, and the console's MSP page says *Not reporting* and names both addresses. The addresses
+  are compared by scheme, host and port as written (`https://msp.example` and `https://msp.example:443/` are the same
+  address; a host name and its IP address are not, and neither are an internal and a public name or two ports). **On
+  the update to 4.7.0** this also stops a master that has always relayed to the same MSP under another spelling than
+  the link code's (for example `--report-to https://10.8.0.1:9000` over a VPN against a link code with
+  `https://msp.example:9000`): `--report-to` must use the same address as the pairing link. To relay again, start the
+  master with `--report-to` set to the paired MSP's address exactly as the log and the console name it, or pair with
+  the MSP `--report-to` names (a new link code made with `--url` set to the address the customer reaches). The alerts
+  raised meanwhile are kept: they are sent to the paired MSP once `--report-to` names it (a pairing with the other MSP
+  instead starts from that moment, as every pairing after a Disconnect or an Unlink does). A link paired without an
+  address (the address is `--report-to` itself) is not compared. Documented and checked by tests against a simulated MSP
+  on loopback.
 * **Unlink** forgets the MSP completely (its key, the stored token, the blocked list), and the rule offers it sent that
   nobody answered. Pairing with another link does the same for the old link's offers: an offer is only ever shown and
   accepted under the link that sent it.
@@ -334,7 +353,17 @@ throws it away. It is off by default; switching it off asks for your password.
 Only the leader of a pair dials the MSP and answers its requests; the standby never does. A request in flight during a
 failover fails and is retried by the technician. A customer refuses a request signed before it started (the replay
 check); a clock that is set back after the start (a box without a real-time clock whose time was corrected late) no
-longer makes it refuse fresh requests for the size of the correction.
+longer makes it refuse fresh requests for the size of the correction. From 4.7.0 every change request (anything but a
+read) that a customer accepted leaves a receipt in its database, which both nodes of a pair share: the same request is
+not carried out a second time after a restart or after the other node took over. A request whose receipt cannot be
+written is answered `503 msp_receipt_unavailable` and nothing is changed; the technician tries again.
+
+A receipt proves that a request was **accepted**, not that its change was **made**: it is written before the request
+runs, and a stop between the two (or just after the change) leaves no record of the result. A repeat of an accepted
+request is therefore answered `401` with `code: msp_frame_already_accepted` and `result: unknown`, runs nothing, and
+the sentence tells the technician to read the current value on the customer and, if the change is still needed, to
+send a new request (a new request has its own number, so it runs). Every receipt, old or new, means "result unknown";
+a receipt carries no result.
 
 **Pairing.** An invitation is used up as soon as the MSP accepts it: if the answer is lost on the way, or the link cannot
 be saved afterwards, the pairing says so and you need a new invitation from the MSP.
@@ -491,7 +520,8 @@ address, never on a portal address. The proof lives in memory: a restart asks th
 The method, the path and query, four headers (`content-type`, `accept`, `accept-language`, `if-none-match`) and the
 body, signed with the MSP's link key together with the technician's identity and role and the time of their last
 second-factor proof. Browser cookies and `Authorization` headers never cross. What comes back: the status, the body and
-at most five headers. `Set-Cookie`, redirects and the customer's own security headers are dropped; the MSP adds its own (a
+at most six headers (`content-type`, `content-disposition`, `etag`, `cache-control`, `content-language` and, since
+4.7.0, `x-denis-next`, which names the next page of a paged list such as the scanner findings). `Set-Cookie`, redirects and the customer's own security headers are dropped; the MSP adds its own (a
 content policy that lets the page talk only to its own portal address, no framing, no referrer, `nosniff`, same-origin
 isolation).
 
@@ -536,7 +566,9 @@ previous version are understood). A customer older than 4.1 has no management an
 ## Security notes
 
 * The channel is initiated by the customer, signed by the MSP (Ed25519) with a replay window of two minutes, a nonce
-  set, a body hash and a link id that must match. A frame that fails any of these is never executed.
+  set, a body hash and a link id that must match. A frame that fails any of these is never executed. A change request
+  also needs its receipt in the customer's database (kept for an hour), so it is accepted once, also across a restart and a
+  change of the active node (the receipt proves acceptance, not that the change was made: see High availability).
 * Every route of the customer's console has a class (Read, Configure, Admin, Enforce or Never); a completeness test
   fails the build when a route has none, and a route without one is refused at run time.
 * Sealed secrets never leave the customer: no API returns them.

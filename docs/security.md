@@ -16,7 +16,8 @@ important, what it does **not** do, so you can assess it honestly.
 | The host | privilege | runs unprivileged with only `CAP_NET_RAW`/`CAP_NET_ADMIN`; never executes anything received from the network |
 
 **No backdoors by design:** there is no hard-coded credential, no maintenance account and no telemetry. The first
-administrator password is random and shown once.
+administrator password is random, written once to a file in the data folder that only the service account can read
+(never to the log), and must be changed at the first sign-in.
 
 **Outbound connections.** Besides the ones you configure yourself (notification channels, exports, a master URL,
 CMDB/cloud imports, an AI provider), a default install makes five kinds of outbound request on its own. The first four carry nothing about your network; the
@@ -65,7 +66,8 @@ default.
   **Single sign-on** over OpenID Connect exists (*Settings → Sign-in & security → Single sign-on*) but has not yet
   been exercised against a real identity provider — ID-token signature verification end to end is the specific
   gap. Before relying on it, configure it against one real provider (for example a Keycloak container or a free
-  Google Cloud OAuth client) and confirm a full sign-in end to end. SAML is not
+  Google Cloud OAuth client) and confirm a full sign-in end to end; see
+  [What single sign-on has not been verified for](#what-single-sign-on-has-not-been-verified-for). SAML is not
   supported.
 * Login lock-out is counted **per account and per source address**, with an account-wide limit behind it: see
   [Sign-in limits and lock-out](#sign-in-limits-and-lock-out) for the exact numbers and for what an attacker can and
@@ -485,6 +487,9 @@ A single sign-on is matched to an account by the identity provider's issuer and 
 * From 4.6.2 a backup made without secrets (the default) leaves the client secret of the single sign-on settings out,
   like every integration credential: after a restore the notice at the top of Settings asks for it again
   (*Single sign-on*), and single sign-on works again once it is entered.
+  (Verified in the code, not on a running system: such a copy still carries the compatibility floor 77 of the database it was
+  made from, so DENIS 4.6.x refuses it although it holds no sealed value; a backup of a database at floor 77 needs
+  DENIS 4.7.0 or newer to restore, with or without secrets.)
 * From 4.6.2 the issuer URL must be an `https://` address. `http://` is accepted only for a provider on the DENIS
   machine itself (`127.0.0.1`, `[::1]`, `localhost`); a saved `http://` address of another host is refused at
   sign-in until it is changed to `https://`.
@@ -541,6 +546,53 @@ A single sign-on is matched to an account by the identity provider's issuer and 
   password; the password field can stay empty.
 * A temporary password an administrator set does not stand in the way of a single sign-on (it still has to be changed
   before signing in with it).
+* A sign-in through the identity provider asks for no authenticator code (the provider is the proof). The policy
+  "require a second step" still covers such an account: until it has an authenticator app or a passkey, every request
+  outside the sign-in pages is answered "set up a second sign-in step first", and setting one up is proved with a
+  single sign-on in the last 10 minutes (above).
+* The address the identity provider sends the browser back to is built by DENIS from the request: `https://` when
+  DENIS serves TLS itself or runs with `--secure-cookies` (behind a TLS proxy), `http://` otherwise, then the host
+  name the browser used (it must already pass `--allowed-host`), then `/api/auth/sso/callback`. The settings page
+  shows the address as the browser sees it, for you to give to the identity provider.
+
+### The single sign-on client secret at rest (4.7.0)
+
+Up to 4.6.x the client secret of the single sign-on settings was the one credential DENIS kept in plain text in its
+database. From 4.7.0 it is sealed like every other credential (the format of [Upgrading the secret format](#upgrading-the-secret-format-44):
+under the tenant's data key, which `secrets.key` protects), at the first start after the upgrade, in one transaction.
+The settings page and its API never send the secret back, sealed or not; they only say whether one is set. The
+identity provider gets it only in the token request of a sign-in. A backup without secrets leaves it out, as before.
+
+**With single sign-on this is a one-way upgrade for older versions.** The transaction that seals the secret also
+raises the database's compatibility floor (to schema V77, 4.7.0): 4.6.x then refuses to start on the database, because
+it would send the sealed text to the identity provider as the secret. Without a single sign-on client secret nothing
+changes: the floor stays where it was and 4.6.x still opens the database (agents and tenants included). Before you
+update: take a backup together with `secrets.key` (without the key the secret cannot be opened and
+must be entered again under *Settings → Sign-in & security*). To go back to 4.6.x: restore the copy taken before the
+update, or stop DENIS and run `denis secrets undo-v77`, which writes the secret back in plain text and lowers the floor
+in one transaction ([Operations](operations.md#rolling-back-v77)); on PostgreSQL this alone does not reach a version that starts (4.6.x accepts at most schema 72): restore the `pg_dump` taken before the update, or continue by hand with the steps of that section. On a PostgreSQL pair only the leader seals; the
+standby never reads the secret before it leads.
+
+Copies made before the update still hold the client secret in plain text: the copy taken before the migration
+(`backups/denis-before-<version>-<time>.db`), every older full backup and every `pg_dump` taken before 4.7.0, for as long
+as they are kept. Keep them as carefully as `secrets.key`, and once you no longer need the way back, renew the client
+secret at the identity provider and enter the new one under *Settings → Sign-in & security*.
+
+### What single sign-on has not been verified for
+
+DENIS signs in through OpenID Connect with the authorization code flow and PKCE, using the `openidconnect` library
+(version 4.1.0 from 4.7.0; the ID token's signature, issuer, audience and nonce are checked by that library), not a
+verifier of its own. Its tests cover what does not need a real provider: the settings and their checks, the waiting
+sign-ins (single use, expiry, the browser cookie, the limits above), account creation and linking, and the limits and
+timeouts against a stand-in provider on this machine. That stand-in answers discovery and an empty key list; it signs
+no ID token. So:
+
+* **The exchange with a real identity provider has not been run here**: discovery, the redirect, the token request and
+  the check of a real signed ID token, including that a wrong or expired ID token is refused. Run one full sign-in
+  against your provider (a Keycloak container or a free Google Cloud OAuth client cost nothing) before you rely on it.
+* **The return address through a reverse proxy has not been tested.** It is built from the request's host name as
+  described above; behind a proxy, check that DENIS gets the browser's host name and that `--secure-cookies` is set
+  when the proxy speaks `https://`, or the address sent to the provider differs from the one on the settings page.
 
 ## Passkeys
 

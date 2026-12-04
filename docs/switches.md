@@ -439,7 +439,7 @@ The same two actions, the write test and reading the ports, MAC and VLAN tables 
   on when the switch restarts, unless someone saves the configuration. **A block by DENIS is not guaranteed to survive a
   switch restart.**
 * Every block, enable, *not confirmed* outcome and drift goes to **every enabled alerting channel**, regardless of its
-  minimum score and of maintenance mode. While any port is disabled by DENIS, **Health** shows a warning. Everyone who
+  minimum score and of maintenance mode. While any action of DENIS is in force, **Health** shows a warning that counts them. Ports that the first port control (4.0 and 4.1, before 4.2) switched off have no end of their own: **Health** names them in a second note, "actions made by DENIS through a route it no longer uses have no end time", with the count of switch ports (and of blocks made through a connector's own Block request, the other such kind), and `GET /api/nac` carries the counts as `without_end`, over the sites the reader may see (the note counts every site). Everyone who
   can see *Network* sees the list of ports DENIS switched off (who, when); only administrators see the reason and can enable.
 * The audit log records `nac.plan.refused`, `nac.disable`, `nac.disable.denied` (wrong password, expired plan, renamed
   port), `nac.restore`, `nac.check`, `nac.drift` and `nac.settings`. Neither community ever appears in them.
@@ -732,7 +732,7 @@ alone (the API's `state` in brackets):
 |---|---|
 | a number (`current`) | the newest two readings gave a good measurement |
 | Measuring: needs two readings (`measuring`) | the first reading after switching on, after a break, or of a new port: a rate needs two |
-| Not known: the switch restarted or its counters started again (`unknown`, `reset`) | the uptime went back, or the port's own discontinuity mark moved; the next reading is good again |
+| Not known: the switch restarted or its counters started again (`unknown`, `reset`) | the uptime went back, or the port's own discontinuity mark moved; the next reading is good again. An error or discard count the restart reading lacked is counted from the next two readings that both have it |
 | Not known: the port list of the switch changed (`unknown`, `renumbered`) | the switch gave this port number to another port (another name or type) |
 | Not known: the reading was not plausible (`unknown`, `implausible`) | more traffic than the port can carry, the two clocks disagree, or no time passed: DENIS does not show it |
 | Not known: too long since the reading before (`unknown`, `gap`) | more than three intervals (at least an hour) between the two readings, so an average would hide too much |

@@ -349,7 +349,7 @@ real switch.
 * **A renumbered port is found by its name.** When the index of the action no longer carries the port's name (no ifIndex
   persistence, a stack member renumbered or replaced), the release and the read-back look for the one port with that name
   and act there (step "port ... moved from index A to index B"). No port, or more than one, with that name: DENIS changes
-  nothing and says to check the port and use *Resolved by hand*. A new action on the same port at its new index is refused.
+  nothing and says to check the port and use *Resolved by hand*. For a port the first port control switched off (before 4.2) the same *Resolved by hand* (4.7.0) is how a record is closed that DENIS can no longer release: it reads the port first and never writes to the switch. A new action on the same port at its new index is refused.
 * **The bridge port must be the same** (switches that are not Cisco). When the switch maps the port to another bridge port
   than when DENIS moved it, the release refuses and changes nothing.
 * **The generic release is read back with the VLAN port lists** too: a port that is back in its VLAN but still an untagged

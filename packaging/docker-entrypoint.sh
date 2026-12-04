@@ -18,21 +18,45 @@
 #
 # Anything else (denis --version, denis user reset ..., denis backup ...) is run as given: this is
 # an entrypoint, not a restriction on what the image can do.
+#
+# From 4.7.0 the first start of "run" or "demo" writes the one-time administrator password to the file
+# first-admin-password beside the database (mode 0600, owned by the container's user), never to the container's
+# log. It is removed when the password is changed at the first sign-in.
 set -e
 
 DB="${DENIS_DB:-/data/denis.db}"
+
+# Where to find the one-time administrator password, said once, on a start that will make it (no database yet). With
+# PostgreSQL (--database-url or DENIS_DATABASE_URL) there is no database file to look at: the hint says so instead of
+# claiming a new database at every start.
+first_password_hint() {
+  pg=
+  [ -n "${DENIS_DATABASE_URL:-}" ] && pg=1
+  for a in "$@"; do
+    case "$a" in --database-url|--database-url=*) pg=1 ;; esac
+  done
+  if [ -n "$pg" ]; then
+    echo "docker-entrypoint: PostgreSQL database: if it is new, the one-time administrator password will be in $(dirname "$DB")/first-admin-password"
+    return 0
+  fi
+  [ -f "$DB" ] && return 0
+  echo "docker-entrypoint: new database: the one-time administrator password will be in $(dirname "$DB")/first-admin-password"
+  echo "docker-entrypoint: read it with   docker exec <container> cat $(dirname "$DB")/first-admin-password"
+}
 
 case "$1" in
   demo)
     shift
     if [ ! -f "$DB" ]; then
       echo "docker-entrypoint: no database at $DB yet -- loading the built-in demo data"
+      first_password_hint
       denis demo --db "$DB" load
     fi
     exec denis serve --db "$DB" "$@"
     ;;
   run)
     shift
+    first_password_hint "$@"
     exec denis run --db "$DB" "$@"
     ;;
   agent)
@@ -45,6 +69,7 @@ case "$1" in
     exec denis agent --db "${DENIS_AGENT_DB:-/data/agent.db}" "$@"
     ;;
   "")
+    first_password_hint
     exec denis run --db "$DB"
     ;;
   *)

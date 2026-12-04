@@ -9,7 +9,12 @@ for the installer's layout), named `denis-auto-…`, `denis-manual-…`; the cop
 (`denis-before-…`) are listed too, but the updater looks after those. Only scheduled backups are ever removed
 automatically. DENIS refuses to make a backup when the disk could not hold it, and the Health page warns when the
 newest backup is too old. A backup on the same disk does not survive the disk: fetch some copies elsewhere. A backup is written under a temporary name
-(`….db.partial`) and gets its real name only once it is complete and the integration secrets are taken out: if it fails
+of its own (`….partial`) and gets its real name only once it is complete and the integration secrets are taken out; two
+backups started in the same second (two clicks, or a click and the schedule) each get their own file (the second one
+named `…-2.db`), and a backup never replaces a file that is already there. If the folder cannot be written to disk right
+after a backup was named, the backup is kept and marked as not confirmed on disk: for a backup made with **Backup now**
+the console says that it may be missing after a power loss (check the list after the next start); a scheduled backup
+only writes a warning to the log (no message in the console, no Health line). If it fails
 part-way (the disk fills up, say) the unfinished file is removed, and one left by a crash or a power loss is never
 listed, never counted as the last scheduled backup, never uploaded to an MSP, and is removed by the backup job at its
 next start (with the journal file SQLite may leave beside it). The list never offers a partial copy for restore. A database file that is damaged at start is reported with its path.
@@ -202,7 +207,7 @@ kept for ever: nothing deletes them yet. Of the connection tests the newest 200 
 (1 to 1095 days) before DENIS deletes them on its own, within the hour, no restart. Until a value is saved there
 the `--retention-days` flag (default 90) applies. The asset register, baselines, accepted risks
 and the audit log are not affected by retention; saved reports keep their newest, scheduled ones by the schedule's
-number and the ones made by hand 50 unless an administrator chooses another number (4.6.2, *Reports*). The same page sets how long the **decision log** is kept (who
+number and the ones made by hand 500 unless an administrator chooses another number (4.6.2, *Reports*; 50 before 4.7.0). The same page sets how long the **decision log** is kept (who
 acknowledged, resolved or re-opened which alert or incident, when and why): 1095 days (3 years) by default, 90 to 3650
 days, or 0 to keep it for ever. It is independent of the period above, so a decision can still be read after its alert
 has been deleted. Nothing else removes decision-log rows: not deleting or merging a device, not *Erase all data*
@@ -323,7 +328,10 @@ messages with a wrong TCP/UDP checksum, still decoded; see the OT guide's limits
 this console's own capture decodes the industrial protocols, `0` while that is switched off),
 `denis_new_asset_queue_depth` (inventory flushes waiting for new-device detection; past its cap the newer ones keep only
 their new devices) with `denis_new_asset_queue_trimmed_total` (flushes whose other signals were dropped because
-new-device detection was too far behind), and `denis_topology_ambiguous_mac_total` (a hardware address seen on a switch
+new-device detection was too far behind). From 4.7.0 the queue is also limited by size: `denis_new_asset_queue_bytes`
+(the estimated bytes of the waiting flushes; past an estimated 64 MiB the newer ones keep only their new devices, as past 512
+flushes; the figure is an estimate, not a hard limit of the queue's memory), `denis_new_asset_queue_trimmed_by_bytes_total` (of the trimmed flushes, those trimmed by their size) and
+`denis_new_asset_queue_dropped_total{kind="signals|signals_v6|identity"}` (the records the trimmed flushes dropped). Also `denis_topology_ambiguous_mac_total` (a hardware address seen on a switch
 bound to no site that devices of two or more sites share: nothing was attached to it).
 
 For the switches DENIS reads (4.6.0, port health): `denis_switch_read_fail_streak{switch="<id>"}`, failed attempts in a
@@ -607,7 +615,10 @@ one line that points to the other. From 4.6.0 the page has five parts, always in
 2. **Problems** (`#health/problems`), only when there is one, in groups: *Network sign-ins*, *Service checks*,
    *Configuration changes*, *Switches* and *DENIS itself* (everything else, disk and backups included). A **Problem**
    needs a look; a **Note** is housekeeping and does not turn the menu badge red. Each one has its way there, for
-   example *Open Sign-ins*, which opens Network → Sign-ins on its Setup tab.
+   example *Open Sign-ins*, which opens Network → Sign-ins on its Setup tab. From 4.7.0 the list has the shape of
+   Needs attention: one line per item (click the sentence to read all of it), at most three lines per group with
+   **Show all**, and two buttons above the groups, **Problems** and **Notes**, that show or hide each kind. While there
+   is a problem the notes are hidden until you press **Notes**; the line next to the buttons says how many are not shown.
 3. **Monitoring** (`#health/monitoring`): one row per function, also for one that is off: *Capture*, *Switch readings*,
    *Service checks*, *Network sign-ins* and *Configuration changes*, each with its state in words and one line. A function
    that is off says **Off** in grey with **Set up**: off is a decision, not a fault. A row opens to that function's
@@ -621,6 +632,11 @@ one line that points to the other. From 4.6.0 the page has five parts, always in
    error), what is in the database, and this console's own status line.
 
 The page is read again every minute while it is open. What you opened stays open and the page does not move.
+
+No table on the page scrolls sideways. When a table does not fit the width of the screen, its least important columns
+are left out first (for the switch readings: processor, memory, ports sampled, then the other figures), and a line under
+the table names the columns that are not shown; on a wider screen they come back. On a phone each row of a table is a
+short card: the name on the first line, the main values on the second.
 
 ## Health warnings that point at data you cannot see
 
@@ -652,7 +668,7 @@ of what it should see is missing:
 | Part of the database could not be read for this page | The Health page could not read the database statistics or the backup settings. It still shows everything else; the figures that need the database are empty. |
 | *Job*: the last N attempts failed | A periodic job (Findings, Posture samples, Scheduled reports, Service probe, Tenant limits from the control store, Maintenance setting for notifications; advisory for Vulnerability data, the GeoIP database update, the Entra ID and Intune import, the vulnerability scanner import and, since 4.5, the Active Directory, Jamf Pro, Microsoft Defender, AWS, Azure and Google Cloud imports) failed three times in a row. What it keeps up to date is from its last completed run. The error is in the warning and under **Background work**. |
 | The background job *X* failed N times in a row (4.5) | One of the jobs that reconcile work items or merge joined devices keeps failing. The error is in the warning; the service log has more. |
-| Passkeys are off on this console / The stored passkeys were made for *old* (4.5) | Said at start and kept on the page: the sign-in policy asks for passkeys but passkeys cannot be used on this start (no `--public-url`, or a new public address). Accounts limited to passkeys sign in with their password until passkeys work again; `denis user reset-passkeys <name>` removes an account's old passkeys. |
+| Passkeys are off on this console / The stored passkeys were made for *old* (4.5) | Said at start and kept on the page: the sign-in policy asks for passkeys but passkeys cannot be used on this start (no `--public-url`, or a new public address). Accounts limited to passkeys sign in with their password until passkeys work again; `denis user reset-passkeys <name>` removes an account's old passkeys. Since 4.7.0 also when the passkey policy is off but the *second step required* policy covers accounts whose only second step is a passkey (no authenticator app on): they sign in with their password alone while passkeys are off. An account whose authenticator app cannot be read is counted too (DENIS cannot tell that it has one). A notice only; sign-in behaves as before. |
 | This database is older than the one this installation last ran (4.5) | A restore from an older copy was detected at start (see above). Shown for 30 days. |
 | The standby *host* runs DENIS *version* … (4.5) | The standby of a PostgreSQL pair cannot open the database's schema and would not take over. Update it. |
 | The export to *target* has not worked for *age* / The saved SIEM export settings do not pass this version's checks (4.5) | The SIEM or OpenObserve export has failed for 15 minutes, or its saved settings fail a check of this version (the export keeps running as configured). |
@@ -661,6 +677,7 @@ of what it should see is missing:
 | Reports of these agents went missing / Remote agents dropped N flow records / Two collectors report as the same agent (4.5) | A gap in an agent's report sequence (from 4.5.4 read from the batch ledger, so a restart of the master does not clear it; shown for a day, with the number of reports and the age of the last gap), records its full buffers pushed out while the master could not take them, or two processes with one agent id (a cloned machine). |
 | Reports of these sites were interrupted on this master / failed every time and were set aside / were refused by this master (4.5.4) | A part or all of a report a remote site sent is not in this database. Each warning names the sites with a count and the age of the newest case, for a day; **Sites** lists every case of the last 7 days with its time span and reason. See [Gaps in what a remote site reported](#gaps-in-what-a-remote-site-reported). |
 | DENIS could not read these switches from this server for N readings in a row (4.6.0) | Three or more attempts in a row to read a switch that is switched on failed. This server gets no answer; that does not say the switch is down. Check the address, the SNMP credentials and the route from this server ([Troubleshooting](troubleshooting.md)). |
+| N actions made by DENIS through a route it no longer uses have no end time (4.7.0, code `nac_no_end`) | Two kinds of record that no job ends: the expiry and the reconcile job leave them, so only a person can. Switch ports the first port control (4.0 and 4.1) switched off, and blocks made through a connector's own Block request (up to 4.6, marked "Old Block request" in the list). The note counts the records still in force, by kind and by connector. Release them under *Network* → *Response* → *Currently blocked by DENIS*; where DENIS can no longer do that (for a port: the switch was removed, has no write credential or another address, or the port was renamed; for a block: its connector was removed) close the record with *Resolved by hand*. The note just before it in the list, "N enforcement actions by DENIS are in force" (code `nac_ports_disabled`), counts every action in force of every kind and ends when each one ends. |
 | Switch readings are late (4.6.0) | The newest scheduled reading of a switch started more than two intervals after it was due. The switches are read one after another, so a slow or silent switch delays the others. |
 | The traffic counters of … were left out of some readings (4.6.0) | In at least 3 of the last 12 readings of a switch the counters took longer than their 5 seconds and were skipped. The port list and the topology were still read. |
 | … offers no traffic counters DENIS can use (4.6.0) | Port health is on, and the newest reading of the switch found no byte counter at all (neither 64-bit nor 32-bit). A port whose only counters are 32-bit ones, too small for its speed at this interval, says "Not offered by this switch" in its own row without this warning. |
@@ -672,7 +689,7 @@ These Health rows are produced by the checks and the configuration watch themsel
 the console; their codes do not change. The other warnings new in 4.6.0 carry a stable `code` too (since the 4.6.0
 review): `switch_unreadable`, `switch_reads_late`, `switch_counters_skipped`, `switch_counters_not_offered`,
 `switch_not_allowed`, `db_migrated_without_copy`, `backup_copy_heavy`, `db_wal_large`, `east_west_capped`,
-`passive_dns_capped`, `flows_unchecked`, `nac_unlisted_moves`, `nac_ports_disabled`, `nac_plain_credentials`,
+`passive_dns_capped`, `flows_unchecked`, `nac_unlisted_moves`, `nac_ports_disabled`, `nac_no_end` (4.7.0), `nac_plain_credentials`,
 `nac_invalid_config`, `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`,
 `agent_batches_dropped`, `agent_batches_lost`. A script matches the code, never the sentence.
 
@@ -680,6 +697,19 @@ A person who may read only some sites sees the warnings that name agents (report
 set aside, refused or given up at the site, dropped flow records, two collectors as one agent) only for those sites;
 the others are left out, not counted. The count of enforcement state changes outside DENIS's state table is shown on
 the Health page, not counted for the menu badge.
+
+**State tables.** Each status DENIS keeps (an enforcement action, the update marker, an Autopilot proposal, an identity
+suggestion, a notice's sending, a work item, a tenant, a message in the delivery queue) has its allowed changes in one
+table. Since 4.7.0 an enforcement action is not moved forward by a change
+its table does not list: nothing is written and the log says so with the code `unlisted_move`. A release, an expiry
+or a check that finds the change gone is never refused; when it is not in the table it is written, marked in the
+action's state log and counted on the Health page as before. The update marker, Autopilot proposals, identity
+suggestions, notices, work items and tenants are in their first release with a table: a change it does not list is
+still written, and one `error` line with the code `unlisted_move` is logged. A release whose log carries no such line
+lets a later version refuse those changes too. To look: `grep unlisted_move` in the service log (`journalctl -u denis`
+on Linux). A message in the delivery queue was already moved only along its table by the database statements
+themselves; since 4.7.0 a message being sent can be given up on only by the node that is sending it (in a pair, a node
+whose claim was taken over by the other can no longer end the other's send).
 
 **Background work** (at the bottom of the Health page, folded) lists each periodic job with its last completed run,
 its last attempt and the last error; each service line with its status and last good time; and each supervised task
@@ -801,7 +831,7 @@ action, Autopilot off, no MSP link) for ten simulated minutes: about 420 databas
 |---|---|---|
 | Notifications | the waiting notices are still sent; the device list is read only when a channel has new alerts | unchanged |
 | Delivery outbox | an empty outbox is looked at once a minute instead of every 5 seconds | at once when DENIS queues a message; a retry that waits keeps the 5 seconds |
-| Timed enforcement actions | with no action in the ledger, one read every 10 seconds and no write | the first action is handled as before: it ends on time |
+| Timed enforcement actions | with no action in the ledger, one read every 30 seconds and no write (4.7.0; every 10 seconds before) | the job is woken when an action gets an end or an earlier one, and sleeps until the earliest end; an action ends within 10 seconds of being due, at most 30 |
 | Autopilot (off) | the clean-up runs once an hour instead of every minute | every minute again while a proposal from before is still open, snoozed or approved, so it still ends on time |
 | Autopilot phone replies (ntfy) | looked for once a minute while Autopilot is off or no paired ntfy channel approves | every 5 seconds once one does |
 | Switch polling | with no switch listed, one read of the list every 30 seconds and a full pass every 10 minutes | a switch saved in the list is read at the next pass |
@@ -906,7 +936,7 @@ still use it ([Updates](updates.md#going-back-without-a-restore-from-460)).
   is not written; one warning in the log says so, and `GET /api/health` shows `ha.schema` (`version` above `build`).
 * The floor is above this program, or the database has no readable floor: it is refused before anything in the file is
   changed (not even its journal mode), with a message that keeps the words tools look for and names the version needed:
-  `database schema v70 is newer than this build (v66) and needs DENIS 4.8.0 or newer: a newer DENIS upgraded it in a way
+  `database schema v77 is newer than this build (v72) and needs DENIS 4.7.0 or newer: a newer DENIS upgraded it in a way
   this version cannot read. Run that version or a newer one, or restore the backup taken before the update together with
   its secrets.key`. A program before 4.6.0 refuses every newer format number. On PostgreSQL a newer schema number is
   refused in 4.6.0 whatever the floor says.
@@ -947,7 +977,11 @@ before the update, together with its `secrets.key`.
 
 **Ways back from V65 on.** From the step after V65, a schema step that keeps the compatibility floor needs no hand
 procedure: the previous version (4.6.0 or later) opens the database as it is, so going back is **starting the previous
-version**. A "Rolling back Vnn" section is written only for a step that raises the floor; the release notes say which.
+version**. Steps V66 to V76 keep the floor (`src/store/compat.rs`) and each still has a "Rolling back Vnn" section below, for removing what it added by hand; a step that raises the floor always has one, and the release notes say which.
+V77 (4.7.0) keeps the floor too, but a database that holds a sealed single sign-on client secret, or a threat list that
+has been put into its trial, has its floor raised in the same transaction: an older version refuses that database, and the
+floor stays raised after the trial ends. The way back is the restore or `denis secrets undo-v77` ("Rolling back V77"
+below).
 Before V65 (the steps below), every step has its own procedure.
 
 ### Rolling back V59
@@ -1103,7 +1137,8 @@ PRAGMA user_version = 62;
 
 What is lost: the ledger (which reports were interrupted, refused or never arrived over the last 7 days). No device,
 alert or setting is touched; the older build then acknowledges a resent report by its number alone, as it did before.
-The next start of a 4.5.4 build creates the table again, empty. To go further back, continue with "Rolling back V62".
+The next start of a 4.5.4 build creates the table again, empty (on a database at V73, the table's column
+`step_list` goes with it). To go further back, continue with "Rolling back V62".
 On PostgreSQL, `denis db undo-v58` refuses a database that is at version 63: do the steps above first. The SQLite
 steps are run against a real file in `store/sqlite/tests_v63.rs`.
 
@@ -1206,7 +1241,7 @@ listed switches, controllers or RADIUS servers reported (who signed in, from whi
 device and port, since when, and how it ended), with its indexes. Nothing else changes, and V67 keeps the compatibility
 floor: a 4.6.0 build that does not know V67 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)),
 it just does not write, prune or show the table. To remove it by hand anyway, stop DENIS first (on a database at V68 or
-newer, take those off first: "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
+newer, take those off first: "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1237,7 +1272,7 @@ newest state of each PoE port), `port_hourly` and `switch_hourly` (the hourly fi
 Nothing else changes, and V68 keeps the compatibility floor: a 4.6.0 build that does not know V68 uses such a database
 as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)); it leaves the new
 columns empty and does not write or prune the four tables. To remove the tables by hand anyway, stop DENIS first (on a
-database at V69 or newer, take those off first: "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
+database at V69 or newer, take those off first: "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1272,7 +1307,7 @@ the outcome, a reason code and numbers such as the answer time, never text the t
 each check and when it is due) and `check_hourly` (the hourly figures). The checks themselves are a setting
 (`checks.list`), not a table, and stay. Nothing else changes, and V69 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the
-tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V72", "Rolling back V71",
+tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71",
 "Rolling back V70"), then:
 
 ```sql
@@ -1305,7 +1340,7 @@ result of the newest collection and the device's own time stamps it is compared 
 per change, save, or restart with unsaved changes), with two indexes. No configuration, command or user name is stored.
 Nothing else changes, and V70 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the tables by hand anyway, stop DENIS first (on
-a database at V71 or V72, take those off first: "Rolling back V72", "Rolling back V71"), then:
+a database at V71 or newer, take those off first: "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1353,7 +1388,7 @@ PRAGMA user_version = 70;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V71 creates the indexes
-again. On a database at V72, take V72 off first ("Rolling back V72"). To go further back, continue with "Rolling back
+again. On a database at V72 or newer, take those off first ("Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72"). To go further back, continue with "Rolling back
 V70". The SQLite steps are run against a real file in `store/sqlite/tests_v71.rs`.
 
 ### Rolling back V72
@@ -1391,8 +1426,240 @@ PRAGMA user_version = 71;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V72 creates the indexes
-again. To go further back, continue with "Rolling back V71". The SQLite steps are run against a real file in
-`store/sqlite/tests_v72.rs`.
+again. On a database at V73 or newer, take those off first ("Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73"). To go further back,
+continue with "Rolling back V71". The SQLite steps are run against a real file in `store/sqlite/tests_v72.rs`.
+
+### Rolling back V73
+
+Schema V73 (4.7.0) adds one column and nothing else: `agent_batches.step_list`, the steps of a row of the ledger of
+received agent reports (which parts finished, which are missing) as a short list next to the row's reason, which keeps
+its old form. No table, index or row changes, and V73 keeps the compatibility floor: a build that does not know V73
+uses such a database as it is (SQLite; on PostgreSQL an older build refuses it). Its new rows leave the column empty,
+and a row it changes is read by its reason again (the list carries a copy of the state and the reason it was written
+for, and is not used when they differ). To remove the column by hand anyway, stop DENIS first, then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+ALTER TABLE agent_batches DROP COLUMN step_list;
+UPDATE schema_version SET version = 72 WHERE version = 73;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+ALTER TABLE agent_batches DROP COLUMN step_list;
+PRAGMA user_version = 72;
+```
+
+Nothing is lost that people see: the Sites page, Health and the notices read the same parts from the reason. The next
+start of a build with V73 adds the column again, empty; rows written before that are read by their reason. On a
+database at V74 or newer, take those off first ("Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74"). To go further back, continue with
+"Rolling back V72". The
+SQLite steps are run against a real file in `store/sqlite/tests_v73.rs`.
+
+### Rolling back V74
+
+Schema V74 (4.7.0) adds one table and its index and nothing else: `msp_frame_receipts`, one row per change request the
+MSP link carried out over the last hour (link, request id, a one-time number of the request, its time), so the same
+request is not carried out twice after a restart or a change of the active node (`msp_frame_receipts_ts` serves the
+removal of old rows). No other table changes, and V74 keeps the compatibility floor: a build that does not know V74
+uses such a database as it is (SQLite; on PostgreSQL an older build refuses it) and neither writes nor checks
+receipts. To remove the table by hand anyway, stop DENIS first, then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE msp_frame_receipts;
+UPDATE schema_version SET version = 73 WHERE version = 74;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE msp_frame_receipts;
+PRAGMA user_version = 73;
+```
+
+Dropping the table drops its index with it. What is lost: the receipts of the last hour; a build with V74 that starts on
+the result makes the table again, empty, and does not know the requests of that hour (their frames are refused anyway
+once they are older than two minutes). On a database at V75 to V77, take those off first ("Rolling back V77", "Rolling back V76", "Rolling back V75"). To go further
+back, continue with "Rolling back V73". The SQLite steps are run against a real file in `store/sqlite/tests_v74.rs`.
+
+### Rolling back V75
+
+Schema V75 (4.7.0) adds the stored revision of the device register and nothing else: a value that changes whenever a
+row of `assets` or `asset_meta` (a device or its details) is added, changed or removed, by whatever writes it, moved by
+triggers of the database itself. On SQLite it is one settings row, `devices.revision` (sixteen random bytes); on
+PostgreSQL it is a sequence, `devices_revision_seq`, which a write moves without locking a row, so writers of the
+register never wait for one another because of it. The MSP relay (`denis run --report-to`) reads it at each cycle and,
+while it is the value it saw at its last cycle, leaves the read of the whole register out: nothing it would send has
+changed. No table or column changes, and V75 keeps the compatibility floor: a build that does not know V75 uses such a
+database as it is (SQLite; on PostgreSQL an older build refuses it); its writes to the register fire the triggers,
+which change only that revision. To remove it by hand anyway, stop DENIS first, then (the triggers first):
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TRIGGER IF EXISTS denis_devices_revision ON assets;
+DROP TRIGGER IF EXISTS denis_devices_revision ON asset_meta;
+DROP FUNCTION IF EXISTS denis_devices_revision();
+DROP SEQUENCE IF EXISTS devices_revision_seq;
+UPDATE schema_version SET version = 74 WHERE version = 75;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TRIGGER IF EXISTS devices_revision_assets_insert;
+DROP TRIGGER IF EXISTS devices_revision_assets_update;
+DROP TRIGGER IF EXISTS devices_revision_assets_delete;
+DROP TRIGGER IF EXISTS devices_revision_meta_insert;
+DROP TRIGGER IF EXISTS devices_revision_meta_update;
+DROP TRIGGER IF EXISTS devices_revision_meta_delete;
+DELETE FROM settings WHERE key = 'devices.revision';
+PRAGMA user_version = 74;
+```
+
+Nothing is lost: without the row (SQLite) or the sequence (PostgreSQL) a relay reads the whole register at every
+cycle, as before 4.7.0, and sends the same devices. On SQLite, do not delete the row while the triggers stay: it is
+harmless (the triggers then change nothing), and the relay reads the register at every cycle until the next start of a
+build with V75, which writes the row again when the triggers are there (since 4.7.0; it writes nothing without them).
+
+**What V75 costs on SQLite.** Every written row of `assets` or `asset_meta` (a device seen, its details changed) also
+rewrites the one settings row, in the same transaction, whether or not a relay runs: one more indexed update of a small
+row per written device row (best guess: a few microseconds each; not measured on SQLite). Because a device's
+`last_seen` is written whenever it is seen, a network with active devices moves the revision between most relay
+cycles, so the skipped read mostly helps a quiet register. Narrowing the triggers to the columns the relay sends needs
+a new schema step and is planned, not done. On PostgreSQL drop the triggers and the function before
+the sequence: a write of the register fails while a trigger names a sequence that is gone. To go further back, continue with "Rolling back V74". The SQLite steps are run against a real file in
+`store/sqlite/tests_v75.rs`. On a database at V76 or V77, take those off first ("Rolling back V77", "Rolling back V76").
+
+### Rolling back V76
+
+Schema V76 (4.7.0) adds the trial of a threat list that blocks by itself: the column `threat_lists.trial` (the state
+of the trial), the column `nac_rule_trial.list_id` (which list a "would have blocked" record belongs to; such a record
+has `policy_id` 0) and the index `nac_rule_trial_list`. When it runs it makes every list that blocks by itself live,
+switched on or off, so it keeps working as before without a trial (`{"started_at":0,"live_at":0,"live_by":"upgrade"}`;
+only lists without a trial are written). The step itself keeps the compatibility floor: a build that does not know
+V76 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it) and lets every list that blocks by
+itself act, as it did. **A list in its trial is different:** an older build knows no trial and would block every match of
+it by itself. So since 4.7.0 the save that puts the first list into a trial that has not gone live (choosing "block by
+itself", or changing what such a list blocks) **raises the floor** to `{"schema": 76, "version": "4.7.0"}` in the same
+transaction, and 4.6.x refuses the database before it changes anything (`database schema v77 is newer than this build
+(v72) and needs DENIS 4.7.0 or newer ...`); the built-in updater's rollback then restores the copy taken before the
+update. A list made live (by a person, or by the upgrade) does not raise it, and a database with no list in a trial keeps
+its floor. The floor stays raised when the trial ends; the ways back are the restore, or `denis secrets undo-v77`
+("Rolling back V77"), which puts every list that blocks by itself back to `prepare_block` (its blocks wait for
+a person) unless its stored trial is readable and names a live time (a list in a trial, one with no trial text and one whose text cannot be read all go back) and lowers the floor in one transaction. To remove the columns by hand anyway, stop DENIS first (and on a
+database at V77 take V77 off first), then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';
+UPDATE threat_lists SET action = 'prepare_block'
+  WHERE action = 'auto_block'
+    AND NOT (trial IS NOT NULL AND trial ~ '"live_at"[[:space:]]*:[[:space:]]*[0-9]');  -- keeps only a list with a live time on record
+UPDATE settings SET value = convert_to('{"schema":65,"version":"4.6.0"}', 'UTF8')
+  WHERE key = 'schema.min_reader' AND convert_from(value, 'UTF8') = '{"schema":76,"version":"4.7.0"}';
+DROP INDEX nac_rule_trial_list;
+ALTER TABLE nac_rule_trial DROP COLUMN list_id;
+ALTER TABLE threat_lists DROP COLUMN trial;
+UPDATE schema_version SET version = 75 WHERE version = 76;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+UPDATE threat_lists SET action = 'prepare_block'
+  WHERE action = 'auto_block'
+    AND COALESCE(CASE WHEN trial IS NOT NULL AND json_valid(trial) THEN json_type(trial, '$.live_at') END, '') <> 'integer';  -- keeps only a list with a live time on record
+UPDATE settings SET value = CAST('{"schema":65,"version":"4.6.0"}' AS BLOB)
+  WHERE key = 'schema.min_reader' AND CAST(value AS TEXT) = '{"schema":76,"version":"4.7.0"}';
+DROP INDEX IF EXISTS nac_rule_trial_list;
+ALTER TABLE nac_rule_trial DROP COLUMN list_id;
+ALTER TABLE threat_lists DROP COLUMN trial;
+PRAGMA user_version = 75;
+```
+
+What is lost: the state of every list's trial; a list that was in its trial prepares blocks for a person. The "would have blocked" records of the lists stay as rows with
+`policy_id` 0 that no rule reads, and go with the 90-day removal. A build with V76 that starts on the result runs V76
+again: every list that blocks by itself is made live again, also one that was in its trial (its trial records stay,
+unread). To go further back, continue with "Rolling back V75". The SQLite steps are run against a real file in
+`store/sqlite/tests_list_trial.rs`.
+
+### Rolling back V77
+
+Schema V77 (4.7.0) changes no table on SQLite (a marker step). On PostgreSQL it adds one index, `imported_vulns_external_id_c`,
+so that the page of imported scanner findings is read from the index in byte order whatever the database's collation; no
+older version uses it and it changes no row. From it on, the client secret of the single sign-on settings
+(the settings row `sso`, field `client_secret`) is stored sealed like every other credential ([Security](security.md#the-single-sign-on-client-secret-at-rest-470)).
+The step itself keeps the compatibility floor. The secret is sealed at the first start after the upgrade (on a pair: by
+the leader), or when it is saved in the console, and **that transaction raises the floor** to
+`{"schema": 77, "version": "4.7.0"}`, because an older version would take the sealed text for the secret itself. If the
+seal fails, nothing changes: the secret stays in plain text and works, and the next start seals it.
+
+**Without single sign-on** (or without a client secret), and on agents' and tenants' own databases, nothing is sealed
+and the floor stays where it was: on SQLite 4.6.x uses such a database as before, unless a threat list is in its trial
+("Rolling back V76"). On PostgreSQL 4.6.x refuses every newer schema number anyway (4.6.2, the version before 4.7.0, is at
+72). No undo of the secret is needed.
+
+**With single sign-on**, 4.6.x refuses the database once the secret is sealed, before it changes anything (4.6.2):
+`database schema v77 is newer than this build (v72) and needs DENIS 4.7.0 or newer: a newer DENIS upgraded it in a way
+this version cannot read. Run that version or a newer one, or restore the backup taken before the update together with
+its secrets.key`. **What you lose by staying on 4.6.x afterwards:** nothing of your data, but the older
+version cannot start on that database at all. Take one of the two ways back:
+
+1. **Restore the copy** made before the upgrade (SQLite: `backups/denis-before-<version>-<time>.db`, which the
+   built-in updater restores by itself when it rolls back; PostgreSQL: the `pg_dump` taken before the update),
+   together with its `secrets.key`. Changes made since the upgrade are lost.
+2. **Undo in place.** Stop DENIS (on a pair: both nodes), take a backup, then run once per database:
+
+   ```
+   denis secrets undo-v77 --dry-run --db /var/lib/denis/denis.db     # shows what it would do, writes nothing
+   denis secrets undo-v77 --db /var/lib/denis/denis.db               # or --database-url (password in DENIS_DATABASE_PASSWORD)
+   ```
+
+   In one transaction it writes the client secret back in plain text (it needs `secrets.key` in the data directory for
+   that; without a sealed secret it needs no key), puts every threat list that blocks by itself back to
+   `prepare_block` unless its stored trial is readable and names a live time (a list in a trial, one with no trial text and one whose
+   text cannot be read go back; its blocks wait for a person; "Rolling back V76"), sets the floor row back to
+   `{"schema": 65, "version": "4.6.0"}`, the schema to version 76 and adds the audit entry `secrets.undo_v77` (with the
+   ids of those lists). A database that is not at 77 is left alone. The last line of a done undo depends on the database: on SQLite it says to start the previous version; on PostgreSQL it says the previous version does not start yet (4.6.2 accepts at most schema 72) and names the two ways on, the restore of the `pg_dump` taken before the update, or the steps "Rolling back V76" to "Rolling back V73" on the main schema and on every tenant schema. On SQLite it refuses while a `denis run` or
+   `denis agent` uses the file (`already_running`) and holds the file's run lock until it is done. Nothing else is lost. On PostgreSQL the findings index of V77 stays (harmless; the SQL below drops it).
+   Tenants' and agents' databases hold no single sign-on secret; run the command on them (`--db`) or the SQL below when
+   they hold a list in its trial, or to set their schema number back. Do **not** start 4.7.0 or newer on it again unless
+   you want the seal made again.
+
+```sql
+-- PostgreSQL, a tenant schema (one transaction, with its search_path); the main schema: use the command above
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';  -- the settings table is behind the write fence
+UPDATE threat_lists SET action = 'prepare_block', trial = NULL
+  WHERE action = 'auto_block'
+    AND NOT (trial IS NOT NULL AND trial ~ '"live_at"[[:space:]]*:[[:space:]]*[0-9]');  -- keeps only a list with a live time on record
+UPDATE settings SET value = convert_to('{"schema":65,"version":"4.6.0"}', 'UTF8') WHERE key = 'schema.min_reader';
+DROP INDEX IF EXISTS imported_vulns_external_id_c;  -- optional: left in place it is harmless, and V77 makes it again
+UPDATE schema_version SET version = 76 WHERE version = 77;
+COMMIT;
+```
+
+```sql
+-- SQLite, a database without a single sign-on secret (a tenant's or an agent's)
+UPDATE threat_lists SET action = 'prepare_block', trial = NULL
+  WHERE action = 'auto_block'
+    AND COALESCE(CASE WHEN trial IS NOT NULL AND json_valid(trial) THEN json_type(trial, '$.live_at') END, '') <> 'integer';  -- keeps only a list with a live time on record
+UPDATE settings SET value = CAST('{"schema":65,"version":"4.6.0"}' AS BLOB) WHERE key = 'schema.min_reader';
+PRAGMA user_version = 76;
+```
+
+There is no 4.6.3: 4.7.0 directly follows 4.6.2. Afterwards 4.6.0 to 4.6.2 open the database **on SQLite** as a newer
+database their floor allows. **On PostgreSQL** 4.6.x refuses every schema number above its own (4.6.2: 72), so the
+command alone does not reach a version that starts: the practical way back is the `pg_dump` taken before the update;
+without it, continue by hand with "Rolling back V76", "Rolling back V75", "Rolling back V74" and "Rolling back V73" on
+the main schema and every tenant schema. On SQLite, to go further back, continue with "Rolling back V76". The command is tested against a real file in `store/sqlite/tests_v77.rs` and against
+PostgreSQL in `store/pg/tests/floor_tests.rs`.
 
 ### The delivery outbox has no switch
 

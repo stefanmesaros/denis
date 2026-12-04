@@ -6,6 +6,19 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.7.0
+
+- Single sign-on, a one-way change: at its first start this version seals the client secret of single sign-on in the database, and DENIS 4.6.x then refuses to open that database. Keep secrets.key with your backup. Ways back: the copy made before the update, with its secrets.key, or, with DENIS stopped, the command denis secrets undo-v77. On PostgreSQL the command alone is not enough (the previous version accepts at most schema 72): restore the pg_dump taken before the update. Without a client secret nothing changes. In a high-availability pair, update the node that leads first.
+- Threat lists that block by themselves: setting one needs your password, and a new or changed list first runs a trial that records what it would have blocked. Lists that already blocked before the update keep blocking. Once a list has been put into a trial, 4.6.x cannot open the database, also after the trial ends; denis secrets undo-v77 is the way back.
+- The old Block request of a connector is retired and answers 410; blocks made with it can still be released. Health counts the old actions that have no end, and a stuck one can be closed by hand.
+- Timed actions: after the end and a 30 second grace, DENIS schedules a release attempt and confirms it by reading the device back. A full check every 30 seconds stays as a backup.
+- MSP: each change to a customer's settings leaves a durable receipt, so a repeated message is refused and nothing runs twice after a restart. A master that reports to another address than the MSP it is paired with is held back: after the update, check that the MSP page does not say Not reporting.
+- Secrets: once a database has moved to the newer secret format, a secret in the old format is refused (see Upgrading the secret format in the security guide). A new installation writes the first administrator's password to a file only its owner can read.
+- Hardening: an MSP operator with a second factor proves it before working in a customer's console. Scanner findings can be read page by page.
+- Inside: every connector kind works through one path, every handler says who may call it, and every error answer carries a stable code. PostgreSQL: the device register's change marker is a sequence, and the findings list has an index.
+- WatchGuard (Experimental): a release never closes while DENIS's entry is still there.
+- Metrics: new names for the size of the new-device queue. A failed PostgreSQL backup names the stage that failed.
+
 ## 4.6.2
 
 - A new Dashboard: six numbers that each open their list, a short summary, Needs attention in groups, and one panel of top exposures, alerts and findings. All trends are on the page, and a bar of New devices or Alerts raised opens that list cut to that time. It loads less and asks the server less often.

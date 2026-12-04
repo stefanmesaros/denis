@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 DENIS aims to be an honest, self-hostable alternative to the asset-visibility products that cost six figures a
-year. This is what is still missing, in order. Pull requests welcome. The current release is 4.6.2.
+year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.7.0.
 
 ## 4.1.0: delivered; what is in, what is experimental, what is not built
 
@@ -287,7 +287,7 @@ Documented by reading the code; the first two are to be closed before remote bra
 * **PS-06, a local backup holds the writer lock while it copies.** `VACUUM INTO` runs under the same write gate as normal operations, so writes queue behind a long backup. Measure first (p95 of writes and console requests, oldest queued item, capture drops, restore time at the largest supported working set); if it shows stalls, copy online in steps over a separate connection or change the backup schedule. Also test a full disk in the middle of a copy and that the last good backup survives.
 * **Not sales conditions (independent review, 2026-11-14):** PostgreSQL and high availability are not important for the target audience; their open items stay under "Not done in 4.4.0" and 4.5.0 above.
 
-## 4.6.0 (delivered 2026-11-20; owner decisions of 2026-11-15 and 2026-11-16; there is no 4.5.4 and no 4.7 or 4.8)
+## 4.6.0 (delivered 2026-11-20; owner decisions of 2026-11-15 and 2026-11-16; there is no 4.5.4)
 
 One release carries the base above and the features below, in this order of work:
 
@@ -332,54 +332,78 @@ What did not fit into 4.6.1 (owner decision 2026-11-21), widened by the owner on
 
 Not done in 4.6.2, moved on:
 
-* To 4.6.3 (see there): step-up for uploading an entry file to a threat list; the hardening items that need a design, a console change or equipment; the relay address check against the paired MSP; the larger structure work from the 4.6.0 audits; lab runs and the measurements on real equipment (port health on a real switch, MikroTik and UniFi configuration changes, 802.1X Disconnect and EAP sign-ins).
+* Moved on (see 4.7.0 and Future releases): step-up for uploading an entry file to a threat list; the hardening items that need a design, a console change or equipment; the relay address check against the paired MSP; the larger structure work from the 4.6.0 audits; lab runs and the measurements on real equipment (port health on a real switch, MikroTik and UniFi configuration changes, 802.1X Disconnect and EAP sign-ins).
 * Still open, not yet given a release: the leftovers of the 4.6.0 code review (port health details of net-snmp agents and stacks, identity linking after one unreadable address-conflict alert, the Check Point leftover-session check, the delay of a dependent service check); pinning the release images, the compiler and third-party actions by digest, and removing the capture permission from the release workflow's tests; the dependency watch with an owner and deadlines; release key protection in the GitHub settings (needs the owner).
-* To 4.7: sealing the single sign-on secret at rest, with a raised reader floor.
+* Sealing the single sign-on secret at rest, with a raised reader floor: delivered in 4.7.0.
 
-## 4.6.3 (planned; owner decisions of 2026-11-24)
+## 4.7.0 (delivered; the release notes are in CHANGELOG.md)
 
-1. Further hardening of sign-in confirmations and of the actions that change what DENIS blocks by itself, of the checks before a block and of directory imports (listed privately until fixed).
-2. Paging of the list of imported scanner findings (a page size changes what existing callers get, so it needs a store method in both databases and a console change).
-3. A check of the RADIUS disconnect request on real equipment, and the further hardening items of the second reading pass that need equipment or a console change (listed privately).
-4. The rest of the PostgreSQL store, read line by line (about 20,000 lines), and the test files, which no reading pass has covered.
-5. Upgrade check from real old databases (binaries or databases of 4.1, 4.4, 4.5 and 4.6.0), the durable record of a dropped span with its notices in one step (batch ledger), and the measurements nobody has made yet (idle store calls per tenant, hold time of the detector lock, baseline flush at full size, packets per second of one capture thread, 100, 500 and 1,000 devices).
-6. The rest of the second reading pass: the code of the capture, parsing, flow, inventory, SNMP, port health, RADIUS and service-check areas that was read once, the bodies of the store conformance cases, and the test files.
-7. MSP relay: a master started with `--report-to` checks the address it reports to against the MSP it is paired with.
-8. SNMP: the remaining paths (the old port restore and the write test) take a ticket per request like every other path.
-9. The findings of the two whole-code audits and of the reading and review passes that did not fit 4.6.2 (the work lists are kept privately, the largest groups): the rest of the hardening items that need a design, a console change or equipment; one place for each cache, scheduler and rule table instead of copies; the old block routes as an adapter; tables that refuse an unlisted state move; a durable receipt for remote MSP operations; a second accepted release key and a restore command; the measurements at 100, 500 and 1,000 devices.
-10. Reading of the code that only the first audit read (capture and parsing, flows, the industrial decoders, inventory, SNMP, port health, RADIUS, service checks, about 45,000 lines), of the conformance cases and of every test file; a check that each fix of 4.6.2 is complete.
-11. Known test gap: the high-availability tests that start two real nodes share one database and one leader lock and fail when run in parallel; they pass one at a time and are not part of the release gate. Give each pair its own database.
-12. Lab runs: Hyper-V port ACL answer, Proxmox firewall options of a guest, SNMP port bounce, OPNsense, FMC pending changes, and a kill switch set in the middle of a change on Palo Alto, FortiGate and MikroTik.
+4.7.0 directly follows 4.6.2: the work planned for a patch release after 4.6.2 was not released on its own and is part of 4.7.0. Delivered:
 
-## 5.0.0 (planned): evidence
+1. **Hardening** of sign-in confirmations (an MSP operator with a second factor proves it before working in a tenant of
+   the same installation), of what DENIS blocks by itself, of the checks before a block, of directory imports, of the
+   MSP link and of stored secrets (a secret in the old format is refused once a database has moved to the new one).
+   Further items are listed privately until fixed.
+2. **Single sign-on:** the client secret is sealed at rest like every other credential. This is a one-way change for
+   older versions on a database that holds such a secret; the ways back are in the release notes and the security guide.
+3. **Threat lists that block by themselves** go through the same trial as automatic rules before they act; lists that
+   already blocked keep blocking.
+4. **The old block request of a connector is retired;** what it made can still be released. Health counts the old
+   actions that have no end, and a stuck one can be closed by hand. The old switch-port actions of the first port control
+   are handled the same way.
+5. **Structure:** every connector kind works through one path, pinned per kind by recorded exchanges with its simulator;
+   atomic database steps are written once for both databases; every web handler says in its signature who may call it,
+   and every error answer carries a stable code; each tenant's state is a value of its own; state tables refuse an
+   unlisted move of an enforcement action.
+6. **MSP:** a change to a customer's settings runs once, with a durable receipt; the relay sends only to the MSP the link
+   is paired with, and reads the device register only when it changed.
+7. **Timed actions** end at the second they are due, with a full check every 30 seconds as a backup.
+8. The fixes of the whole-code audit of 4.6.2 marked "change now" (detection, port health, switches, backups, the
+   process and its jobs, enforcement read-back, the Dashboard, the tenant poll); a detection rule is one declaration;
+   paging of the imported scanner findings; the console layout of Devices and Health; the first administrator's
+   one-time password in a file only the service account can read.
 
-No new features. The measurement at about 100, 500 and 1,000 inventory devices (capture drops, queue age, CPU, memory, disk growth, p95 of writes and console requests, poll freshness, with backups and slow devices), a pilot with three to five administrators, the supported-profile matrix and the user guide. An independent security assessment is not a condition for the tag (owner, 2026-11-15).
+## Future releases
 
-## After 5.0
+Nothing here has a version number or a date. Roughly in this order:
 
-Equipment configuration backup (what changed, tier 2 of the configuration changes), syslog as an input, IPAM and further vendor profiles.
+* **Scale measurements** at 100, 500, 1,000, 10,000, 20,000 and 25,000 devices, on SQLite and PostgreSQL, and several
+  tenants on one installation, with what they find fixed; the sizing statement for customers comes from them. For MSPs,
+  100 and more tenants measured on PostgreSQL, when an MSP customer needs it.
+* **A round of tests on real equipment for every connector kind:** read, apply and release of each action it supports,
+  the kill switch and a lost lease between the steps, a release after a restart, an object edited by an administrator,
+  an answer that cannot be read. A kind is called verified only after it passed there. This includes the lab runs still
+  owed (port health on a real switch, the SNMP port bounce, configuration changes of MikroTik and UniFi, 802.1X
+  Disconnect and sign-ins) and the sandbox runs (Meraki, a layer-2 switch image for client isolation).
+* **An MCP server** beside the API, so a customer can connect an AI assistant to DENIS: read-only first, off by default,
+  Experimental, with the same tokens, limits and audit as the API.
+* **A penetration test** by independent people, planned after the feature set is frozen.
+* **Further connectors and profiles** of equipment vendors.
+* **Configuration backup of equipment** (what changed, not only that something changed), **syslog as an input**, and
+  **IPAM**.
+* **Full 802.1X access control through your own RADIUS server.** DENIS does not become a RADIUS server: it reads and
+  steers the one you run (FreeRADIUS, Microsoft NPS, Cisco ISE and similar). Read: authentication and accounting records
+  attach an identity (user or certificate) to each device, also for devices with a random hardware address on Wi-Fi.
+  Steer: policy by identity, group and device state (VLAN, ACL, quarantine) handed to your RADIUS server and applied with
+  a Change of Authorization, session-exact, with the same intent record, read-back and release rules as every other
+  action; a quarantine made lasting by a restrict-only verdict your RADIUS server checks at each sign-in (no answer from
+  DENIS restricts nothing); a check of what a MAC-authenticated port claims against what DENIS sees. Experimental until
+  each RADIUS product is verified on real equipment.
+* **A record of each connection as evidence** (source port, packets in each direction, first and last seen, how far the
+  TCP handshake was seen, DNS answer lifetimes and name chains), kept with an alert so that an alert on a bare address
+  can be investigated.
+* **Reading more endpoint tools:** the device lists of further EDR and MDM products, next to what is seen on the network
+  (Intune, Jamf, Entra ID, Active Directory and Defender are already read).
+* **The release module of old actions removed** once no installation has an open action of the retired old routes left.
+* **Sealing further secrets.**
+* **Simple use for small teams:** quick first result, safe defaults and licensing that suits small organisations.
 
-## Next after 4.4.0 (in this order; nothing here has a date)
+## What customers asked for
 
-* **A record of each connection as evidence** (source port, packets in each direction, first and last seen, how far the TCP handshake was seen, DNS answer lifetimes and name chains), kept with an alert so that an alert on a bare address can be investigated: a general model for DNS, server names and connection data that the detections and the investigation view share. 4.5.0 shows the names and the connection facts that are already collected, with their source.
-* **Read what more endpoint tools know**: the device lists of further EDR and MDM products (Intune, Jamf, Entra ID and Defender are already read, see CMDB.md), next
-  to what is seen on the network.
-* **Full 802.1X access control, through your own RADIUS server (goal of the next major version; owner decision 2026-11-15).** DENIS does not become a RADIUS server: it reads and steers the one you run (FreeRADIUS, Microsoft NPS, Cisco ISE and similar). Read: authentication and accounting records (user or certificate, hardware address, port or access point, network name, session history) attach an identity to each device. Steer: policy by identity, group and device state (VLAN, ACL, quarantine) is handed to your RADIUS server and applied with a Change of Authorization, session-exact, with the same intent record, read-back and release rules as every other action. Experimental until each RADIUS product is verified on real equipment.
-* **Sandbox validations.** Done in the Cisco DevNet sandbox on 29 October 2026: Catalyst 9300 and 9200CX, Cisco Secure Firewall
-  Device Manager (FDM) and Management Center (FMC). Still open: Meraki (when its sandbox is available), and a Cisco Modeling
-  Labs run with a layer-2 switch image (IOSvL2) to verify client isolation (a quarantine VLAN move on a switch with real
-  client traffic), started only when it is wanted.
-
-## Next: what customers asked for (planned, in this order)
-
-From what people running network detection and access control say about their own deployments. These come before new connectors.
+From what people running network detection and access control say about their own deployments. What of it is not built yet is under "Future releases".
 
 * **Unknown devices without an agent (delivered in 4.3).** Onboarding puts the unknown-device question first: what is on the network that nothing manages, with the evidence for each device and an owner to assign. Delivered in 4.3: Devices → "Not managed by any tool", a Dashboard tile, an evidence card at the top of the device panel, owner assignment, CSV export, and the question as the first step of the setup guide. The answers come from the coverage tools you have connected (Intune, Entra, Active Directory, Jamf, Defender, Nessus), a hand entry, or a switch or connector DENIS reads; "cannot tell" is never shown as managed or as not managed. Tested against fixtures, not yet against a real tenant.
 * **Which devices a security or management tool knows (read-only import; delivered for Microsoft Intune, Entra ID, Active Directory, Jamf Pro and Defender, further products on request).** DENIS reads the device list of the endpoint security and device management products you already run and sets it next to what it sees on the network. Each device then says either "managed by <tool>, last seen <time>, protection <status>" or "not managed by any tool", and the second group is a list an administrator can filter, assign an owner to, and export. How it works: a device is matched by hardware address, name or serial number; an unclear match is shown as a possible match for a person to confirm and is never guessed; a tool that cannot be reached or an old answer gives "unknown", a third state that never counts as healthy or as unhealthy. DENIS only reads: it changes nothing in those products, and it takes no action because of this data unless an administrator sets a rule for it. Not part of this item: admission by device health, or isolating a host through the endpoint product.
-* **Who is behind an address (802.1X logs).** Reading the authentication and accounting records of your RADIUS server (user or certificate name, hardware address, access point, network name) to attach the identity to the device, including devices that use a random hardware address on Wi-Fi. For organisations that run 802.1X; planned later, together with the first customer who does.
-* **RADIUS accounting and durable quarantine (for organisations that run 802.1X).** Planned to start with the first customer who does. DENIS reads the accounting records of your own RADIUS server and shows, per device, the user or certificate, how it signed in (802.1X or MAC), the port or access point and the session history. A quarantine can then be made lasting: DENIS gives your RADIUS server a restrict-only verdict to check at each sign-in, and with no answer from DENIS nothing is restricted. Session-exact disconnect, re-authenticate and port bounce go through the existing approval and audit path. DENIS also compares what it sees with what a MAC-authenticated port claims, to flag a spoofed hardware address. An integration with Cisco ISE (then Aruba ClearPass) comes on request. DENIS does not plan to be a RADIUS server itself.
-* **More real-equipment checks of enforcement.** Kill switch, hourly limit, wrong credential, a connector that loses its connection, and release after a restart, on each verified device.
-* **Simple, affordable use for small teams.** Quick first result, safe defaults, and licensing that does not price small organisations out; to be settled before the first commercial sale.
 
 ## 4.2: delivered as 4.2.0 to 4.2.4, with the plan it was built from
 
@@ -510,7 +534,7 @@ review (fixed, or deferred to the items below); the stretch items remain open.
 - Suspend that stops ingest and jobs, tenant hot-add and delete, per-tenant quotas, egress policy for
   tenant-configured targets [§5.9].
 
-**5.0 MSP scale** (30-45 d, only if an MSP customer needs it)
+**MSP scale** (30-45 d, only if an MSP customer needs it; now under "Future releases")
 
 - 100+ tenants with measured limits on PostgreSQL [§5.8, §5.9]. (Tenants in PostgreSQL, one schema per tenant, and
   multi-tenant HA are in 4.4.0 as Experimental; only the measurement at scale stays here.)
@@ -545,7 +569,7 @@ These remain genuinely demand-driven — nothing moves them until the stated tri
 
 ## Verification still owed
 
-*These stay on the list until they are done. An independent penetration test is planned for later, when the architecture, the code and the UX are in a good enough state.*
+*These stay on the list until they are done. A penetration test is planned, by independent people, after the feature set is frozen.*
 * ~~Master/agent across a real network~~ Verified 2026-09-29 over Tailscale with a self-signed
   CA. Still owed: TLS with a public CA, and running behind a reverse proxy. A `--passive-only`
   flag is worth adding for future tests against networks that are not entirely your own.
@@ -561,7 +585,7 @@ These remain genuinely demand-driven — nothing moves them until the stated tri
   S7comm-plus, MMS, GOOSE and PROFINET; see "Industrial protocol expansion" for what is still hand-built only).
 * IPv6 on a genuine dual-stack network (IPV6.md).
 * The Windows service wrapper and installer (see "On request" above).
-* An independent penetration test.
+* A penetration test by independent people (planned after the feature set is frozen).
 
 ## History and older item numbers
 

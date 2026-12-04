@@ -1,6 +1,8 @@
 # Enforcement: Cisco Meraki
 
-Status: **Experimental.** Everything below was built from Meraki's published Dashboard API documentation and checked against a fake Dashboard in DENIS's own tests. It has never been run against a real organization. Nothing here is listed as validated on hardware.
+Status: **Experimental.** Everything below was built from Meraki's published Dashboard API documentation and checked against a fake Dashboard in DENIS's own tests. Nothing here is listed as validated, on hardware or in a sandbox.
+
+Read-only checks against a real Dashboard (Cisco DevNet Meraki sandbox, 2 December 2026, DENIS 4.6.2): *Test connection*, the network and organization check, the group-policy list, and the device and client lists were verified. The refusals for an unknown client, a wrong network id, a wrong organization id, a missing group policy, an IP address instead of a MAC and a trunk port were verified too. **No block, quarantine or port action was run.** The sandbox had no client, and every switch port was a trunk that the sandbox account could not change. Block device, Quarantine and Disable port stay Experimental. See *What is verified* below.
 
 Lab use: the client block (the pre-4.1 action) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. The actions new in 4.1 (quarantine by group policy, switching off a switch port) additionally need *Allow experimental actions (lab use)*. Releasing an action always works.
 
@@ -60,11 +62,31 @@ A client policy has no name and cannot carry a marker, so DENIS cannot find, fro
 
 ## What is verified
 
-Only against the fake Dashboard in `src/nac_meraki/orch_tests.rs` (and the earlier tests in `src/nac_meraki.rs`): the old routes make the same calls and ledger row as the pre-4.1 code; block and release with the prior policy (normal, whitelisted, group policy); refusal of an unknown, already blocked or protected client and of an IP address; quarantine by group policy name and id, restoring a prior group policy, refusal of a blocked client, a client already there and a missing group policy; a release that leaves a client alone that someone else changed; lost answers, refused writes and server errors; a network in the wrong organization; disabling a port (read back, released, left alone when someone switched it on), every hard refusal (uplink, trunk, LLDP, CDP, link aggregation, already off, not a switch, another network's switch, unknown port, bad port id, statuses unreadable); a port that changes between the plan and the apply; `429` waits and an endless `429`; lab refusals sending zero requests. **Not verified on any real Meraki organization.**
+Only against the fake Dashboard in `src/nac_meraki/orch_tests.rs` (and the earlier tests in `src/nac_meraki.rs`): the old routes make the same calls and ledger row as the pre-4.1 code; block and release with the prior policy (normal, whitelisted, group policy); refusal of an unknown, already blocked or protected client and of an IP address; quarantine by group policy name and id, restoring a prior group policy, refusal of a blocked client, a client already there and a missing group policy; a release that leaves a client alone that someone else changed; lost answers, refused writes and server errors; a network in the wrong organization; disabling a port (read back, released, left alone when someone switched it on), every hard refusal (uplink, trunk, LLDP, CDP, link aggregation, already off, not a switch, another network's switch, unknown port, bad port id, statuses unreadable); a port that changes between the plan and the apply; `429` waits and an endless `429`; lab refusals sending zero requests. **No write was verified on any real Meraki organization.**
+
+**Verified read only against a real Dashboard** (Cisco DevNet Meraki sandbox, 2 December 2026, DENIS 4.6.2; an MX100, an
+MS350-48LP, an MR52 and an MV12W, no clients):
+
+* The API key in `X-Cisco-Meraki-API-Key` is accepted, and *Test connection* answers.
+* `GET /networks/{id}/clients/{mac}/policy` answers `404` for a client the network does not know. DENIS says it has no
+  record of the client.
+* `GET /networks/{id}` returns `organizationId` as a string. A network of another organization is refused, and an
+  unknown network id answers `404` and is refused.
+* `GET /networks/{id}/groupPolicies` can be read. A group policy name that does not exist is refused.
+* The client read: `GET /organizations/{id}/devices?networkIds[]=...` (the array form works) listed the four devices,
+  and `GET /networks/{id}/clients` gave an empty list.
+* Disable port is refused for the switch's trunk ports.
+
+Not run there: every write (block, quarantine, port, release, extend, expiry), the `429` waits, and the delay before a
+change takes effect. These stay as described above, checked against the fake Dashboard only.
+
+That run also showed that the Dashboard answers `404` both for an unknown client and for an unknown network. *Test
+connection* therefore passed with a wrong network id. The next release reads the network as well when the client read
+answers `404`, so a wrong network id or organization id fails the test.
 
 Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 
-* `GET /networks/{id}` returns `organizationId` and `productTypes`; `GET /networks/{id}/groupPolicies` lists `groupPolicyId` and `name`.
+* `GET /networks/{id}` returns `productTypes`; `GET /networks/{id}/groupPolicies` lists `groupPolicyId` and `name` (that `organizationId` is returned, and that the list can be read, is verified above).
 * `GET /devices/{serial}` returns `networkId` and `model` (`MS...` for a switch).
 * `GET` and `PUT /devices/{serial}/switch/ports/{portId}` read and change `enabled` and `type` (`access` or `trunk`), and a `PUT` answers the port as it is now. DENIS treats a `PUT` that answers without the port as unknown, not as done.
 * `GET /devices/{serial}/switch/ports/statuses` reports `isUplink`, `lldp` and `cdp` per port. A port with no `isUplink` is unknown and refused.

@@ -128,6 +128,8 @@ icacls $DataDir /inheritance:r | Out-Null
 icacls $DataDir /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" | Out-Null
 
 $db = Join-Path $DataDir 'denis.db'
+# an upgrade over an existing installation: its database keeps its administrator, so no one-time password is made
+$dbExisted = Test-Path $db
 Write-Host "==> Registering the service (listening on $Listen)"
 & $exe service install -- --db $db --listen $Listen
 & $exe service start
@@ -143,7 +145,34 @@ if ($OpenFirewall) {
     }
 }
 
+# From 4.7.0 the one-time administrator password of a fresh database goes to a file in the data folder (which
+# inherits the folder's Administrators-and-SYSTEM-only permissions), never to service.log. The file is removed
+# when the password is changed at the first sign-in. It can come a few seconds after the service starts.
+$pwFile = Join-Path $DataDir 'first-admin-password'
+# an upgrade (the database was there before this run) makes no file: no wait. A file that exists but is still empty
+# (created, not yet written) is waited for like a missing one, and never read as a line that is not there.
+$pw = ''
+if (-not $dbExisted) {
+    for ($i = 0; $i -lt 15; $i++) {
+        if (Test-Path $pwFile) {
+            $first = Get-Content -Path $pwFile -TotalCount 1 -ErrorAction SilentlyContinue
+            if ($first) { $pw = "$first".Trim() }
+            if ($pw) { break }
+        }
+        Start-Sleep -Seconds 1
+    }
+}
 Write-Host ""
-Write-Host "==> Installed. The one-time administrator password (if this is a fresh database) is in:"
-Write-Host "    $(Join-Path $InstallDir 'service.log')"
+if ($pw) {
+    Write-Host "==> Installed. Sign in as   admin   with this one-time password (you must change it at first sign-in):"
+    Write-Host "    $pw"
+    Write-Host "    (kept in $pwFile, readable by Administrators and SYSTEM only, until you change it)"
+} elseif ($dbExisted) {
+    Write-Host "==> Upgraded. The database was already there, so it keeps its administrator and no one-time password is made."
+    Write-Host "    A new one-time password for admin, if you need one:  & '$exe' user reset admin --db '$db'"
+} else {
+    Write-Host "==> Installed. No one-time password file appeared in $pwFile within 15 seconds: the database"
+    Write-Host "    already has its administrator, or the service did not start (see $(Join-Path $InstallDir 'service.log'))."
+    Write-Host "    A new one-time password for admin:  & '$exe' user reset admin --db '$db'"
+}
 Write-Host "==> Open https://$($Listen -replace '^0\.0\.0\.0','localhost') to sign in."

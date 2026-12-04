@@ -24,6 +24,15 @@ who knew a key leaves, or a disk is lost.
 Keep `secrets.key` apart from your database backups (not in the same place or archive). Losing it is the one loss DENIS
 cannot repair. See [Security](security.md#upgrading-the-secret-format-44) for the formats.
 
+**From 4.7.0, a tenant that has moved to its data key accepts no secret in the old format any more.** The start that
+moves the secrets to the data key (or the first start of 4.7.0 on a database an older version moved) records that
+the database holds no `enc1:` secret any more, in the same transaction. From then on a secret in the old format that
+appears in it (it can only have been put there by hand or copied in from another database) is refused instead of
+opened: the start says which one and why (code `secret_old_format`), a tenant's start drops it and lists it under
+*enter again*, and the start-up migration and a data key change do not take it over either. Enter the secret again in
+the console. `denis secrets downgrade-envelope` removes the record together with the data key, so the way back to the
+old format works as before.
+
 `denis secrets status` (with the same `--db`, `--data-dir` and, on PostgreSQL, `--database-url` as `denis run`) shows
 the id of the master key, each tenant's data key, an unfinished rotation, a kept previous key and the escrow copy.
 The key id is a short, harmless label (it cannot be turned back into the key); it is what the audit trail uses.

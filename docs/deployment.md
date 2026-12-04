@@ -77,11 +77,15 @@ What you see at the end (example):
     Open   https://192.168.1.20:8443
     Sign in as   admin   with the one-time password below (you must change it at first sign-in):
       xxxxxxxxxxxxxxxxxxxx
+    (kept in /var/lib/denis/first-admin-password, readable by denis and root only, until you change it)
 ```
 
 Open the address in a browser. It warns once about the certificate (DENIS made its own; see
 [HTTPS](#reaching-the-ui-securely-https-is-on-by-default) to trust or replace it), then sign in as `admin` with the
-one-time password and choose your own. Lost it? `sudo -u denis denis user reset admin --db /var/lib/denis/denis.db`.
+one-time password and choose your own. The installer reads the password from `/var/lib/denis/first-admin-password`, a
+file only the `denis` user and root can read (mode 0600); DENIS never writes it to the journal or a log. The file is
+removed when you change the password (a file whose password no longer works is also removed at the next start). Lost
+it? `sudo -u denis denis user reset admin --db /var/lib/denis/denis.db`.
 
 **What the installer changes**, and nothing else: the program at `/usr/local/lib/denis/denis` (owned by the `denis`
 user, so it can update itself later — see *Update* below) with a convenience symlink at `/usr/local/bin/denis`, the
@@ -120,7 +124,8 @@ the `denis` user, `/etc/denis/env` (readable by the `denis` group, since the pro
 su -s /bin/sh denis -c 'set -a; . /etc/denis/env; exec /usr/local/lib/denis/denis run --db /var/lib/denis/denis.db'
 ```
 
-The first start prints the one-time `admin` password. The console cannot update a program file that carries
+The first start writes the one-time `admin` password to `/var/lib/denis/first-admin-password` (mode 0600) and says
+where it is. The console cannot update a program file that carries
 capabilities, so update by running `bash install.sh --no-service` again (stop DENIS first, start it afterwards).
 `--agent --no-service` does the same for a remote agent (`denis agent --db /var/lib/denis-agent/agent.db`).
 
@@ -178,7 +183,7 @@ DENIS_TLS_NAMES=192.168.1.20
 EOF
 sudo chmod 600 /etc/denis/env
 sudo systemctl daemon-reload && sudo systemctl enable --now denis
-sudo journalctl -u denis | grep -A4 "FIRST START"
+sudo cat /var/lib/denis/first-admin-password      # the one-time admin password (removed once changed)
 ```
 
 (`SHA256SUMS.sig` is an Ed25519 signature of `SHA256SUMS`; the installer checks it with the project's release key.
@@ -195,9 +200,16 @@ The service runs as the unprivileged `denis` user with only the capabilities pac
 (`CAP_NET_RAW`, `CAP_NET_ADMIN`; no `setcap` is needed) and keeps its data in `/var/lib/denis`. The unit's syntax is
 checked with `systemd-analyze verify`; read the comments at the top of `packaging/denis.service`.
 
-The first-start administrator password is printed to the service's standard error: read it with
-`sudo journalctl -u denis | grep -A3 "FIRST START"`, or simply run `sudo -u denis denis user reset admin
---db /var/lib/denis/denis.db`.
+The first-start administrator password is written to `first-admin-password` in the data folder, readable by the
+service user only (mode 0600): read it with `sudo cat /var/lib/denis/first-admin-password`, or run
+`sudo -u denis denis user reset admin --db /var/lib/denis/denis.db` for a new one. The journal shows only where the
+file is, never the password (a DENIS before 4.7.0 printed it to the journal). The password must be changed at the
+first sign-in, and the file is removed then; a file whose password no longer signs anyone in (after
+`denis user reset`, or left from an earlier database) is removed at the next start. An installation that already has
+its administrator gets no file. Each tenant's first administrator gets its own file, in that tenant's data folder
+(`<data folder>/tenants/<tenant>/first-admin-password`). On Windows the file has no mode bits: it takes the
+permissions of the data folder, which `install.ps1` restricts to Administrators and SYSTEM (best effort: a data folder
+with wider permissions gives the file the same).
 
 ### Building the static program yourself
 
@@ -619,6 +631,20 @@ large, constant stream of traffic:
   fields like "last seen"), not the whole register every cycle — a customer with 1000 devices that
   are not currently changing sends next to nothing most cycles. A full resync happens every 6
   hours regardless, so nothing silently drifts.
+* **A cycle in which no device changed does not read the register** (4.7.0). The customer's database keeps a revision
+  of its device register (schema V75) that changes whenever a device or its details are added, changed or removed.
+  While it is the one the relay saw at its last cycle, the relay does not load and compare the devices at all; it
+  still sends new alerts. This saves work on the customer's master, not traffic: what is sent is the same. A device
+  that is seen again counts as a change too (its addresses' "last seen" times are part of what is sent), so on a busy
+  network most cycles still read the register; the saving is largest on quiet networks and at quiet times.
+* **Your master notices when its copy no longer follows the customer's** (4.7.0). Each batch of devices carries a
+  revision that follows the one before it; your master keeps the last one per customer. When a batch does not follow
+  (your master was restored from a backup, or another master answers at the same address), your master still takes
+  the batch and asks for the whole register, and the customer's master sends it on its next cycle instead of waiting
+  for the six-hour resync. Alerts are not part of this: they keep their own cursor, so alerts your master lost in a
+  restore are not sent again. Both sides understand the older form: a customer's master before 4.7.0 sends no
+  revision and is taken as before, and a master of yours before 4.7.0 never asks, so the customer's master keeps to
+  the six-hour resync.
 * **Alerts are sent only past a cursor** (the ones you have not already received) — inherently a
   small number, however many devices a customer has.
 * **Findings and compliance are never sent at all.** Once a customer's register is mirrored, your
@@ -630,6 +656,19 @@ large, constant stream of traffic:
 * **`--report-to` must be `https://`.** A plain `http://` address is refused unless it is this machine or you also give
   `--report-to-allow-plain-http` (for a VPN or tunnel you trust); `--report-to-ca` trusts your MSP's own certificate
   authority. A refused address is logged and the relay stays off; the customer's DENIS still starts normally.
+* **When the customer's master is also paired for MSP management, `--report-to` must name the same address as the link
+  code (4.7.0).** The relay sends only to the MSP the link is paired with, and compares scheme, host and port as
+  written: a host name and its IP address, an internal and a public name, or another forwarded port are different
+  addresses. A master that relayed to `https://10.8.0.1:9000` over a VPN while its link code says
+  `https://msp.example:9000` stops relaying after the update to 4.7.0. Its log says once
+  `MSP relay stopped (other_msp): --report-to names https://10.8.0.1:9000, but this master is paired with the MSP at
+  https://msp.example:9000 (the address in its link code)`, the customer's console says *Not reporting* on its MSP page
+  with both addresses, and `GET /api/msp-link` gives `relay_held: "other_msp"` and `relay_addresses` (only scheme, host
+  and port, never a user name, a path or a token). On your side the customer's site stops changing. To fix it, restart
+  the customer's master with `--report-to` set to the address the log names for the paired MSP (if that address is not
+  reachable from the customer, make it reachable, for example by name resolution inside the VPN; or make a new link
+  code with `--url` set to the address the customer reaches and pair again). Alerts raised meanwhile are kept and sent
+  once the addresses agree. See [MSP management](msp-management.md).
 * **Each customer machine is a site of its own on your master.** A customer master that relays several of its own
   agents appears as one sub-site per agent (at most 256 per customer). Access restrictions you set on the customer's
   site are copied onto its sub-sites and are only ever tightened, never widened and never deleted by a later sync. Devices
@@ -913,7 +952,7 @@ when there is none). A test fails when a new table has none. The clean-up runs o
 | A fixed age | notifications 90 days (at most 50,000; one still in force is kept), capture samples 90 days, decided Autopilot proposals and decisions 90 days (a decision an open proposal names stays with it), identity suggestions 90 days (accepted and expired ones; an open one stays while it is open, a rejected one for good), rule outcome counts 400 days, posture history 1,100 days, resolved findings 180 days, deliveries 90 days (delivered ones 30; at most 200,000 finished ones), the agent batch ledger 7 days |
 | As long as what they belong to | what DENIS knows about a device (sightings, baselines, conversations, links, identity), a user's passkeys, TOTP and site access, an agent's token, a list's entries |
 | Until an administrator changes them | the register of devices, settings, users, API tokens, zones and policies, threat lists, posture goals |
-| The newest only | the connection tests (`connection_tests`, the newest 200), saved reports: the scheduled ones by *Keep the newest* (12 by default), the ones made by hand by *Keep the newest reports made by hand* (50 by default), each kind on its own; the oldest go when a new report is saved, noted in the audit log |
+| The newest only | the connection tests (`connection_tests`, the newest 200), the receipts of change requests carried out over an MSP link (`msp_frame_receipts`, the newest 10,000 per link and none older than an hour; 4.7.0), saved reports: the scheduled ones by *Keep the newest* (12 by default), the ones made by hand by *Keep the newest reports made by hand* (500 by default), each kind on its own; the oldest go when a new report is saved, noted in the audit log |
 | The current state only | switch and port readings now, imports from inventory and vulnerability tools (replaced at every import of their source; the rows of a source that was switched off stay until it is synchronised again), service check state (removed with its check), sign-in sessions |
 | **For ever** | the **audit log** (`audit`), the segmentation history (`segmentation_history`), device merges (`device_merges`) and phone subscriptions of Autopilot (`push_subscriptions`, kept as revoked). Nothing deletes these rows yet; a period for the audit log is an open owner decision |
 

@@ -328,7 +328,7 @@ restored from an old dump started and took over again. Two scenarios failed, see
 * *Silent loss of the leader machine takes about 2.5 minutes to be noticed in this lab* (`s1b_cable`: 153 s), because the
   database server's peer is HAProxy and Toxiproxy, which keep the session until their own keepalive gives up. The 4.4
   server-side keepalive settings (about 25 s) cannot be tested here; a managed run can.
-* *Not done yet:* the run on a rented managed PostgreSQL service (step P13 of the plan), which happens after the 4.4.0 release (planned for 4.4.1), with a soak and the 10, 50 and 100
+* *Not done yet:* the run on a rented managed PostgreSQL service (step P13 of the plan), which was planned after the 4.4.0 release and has not been given a release yet, with a soak and the 10, 50 and 100
   tenant measurement. Until then the lab results above are the limit of what is verified.
 * The setup checks the election mark the pair writes; it does not send agent data, so the "no lost agent data" rule is not
   covered, and a soak of many hours is a separate run (`SOAK_SECONDS` lengthens the baseline).
@@ -374,7 +374,7 @@ of these settings still works; the log then names the setting that was skipped. 
 
 The leader checks once a second that it still holds leadership. Each good answer renews a local lease of three seconds.
 If the answer says another node leads, is an error, or does not arrive within about 8 seconds (30 seconds when
-`DENIS_PG_LOCK_STATEMENT_TIMEOUT` is set to `0`; the writes of such a node are refused by the database meanwhile), the node gives the lease up
+`DENIS_PG_LOCK_SESSION_STATEMENT_TIMEOUT_SECS` is set to `0`; the writes of such a node are refused by the database meanwhile), the node gives the lease up
 and exits; your service manager starts it again as standby. This check runs on its own thread, apart from the
 console's and the jobs' work, so a database link that has gone silent cannot delay it. Once the lease has run out,
 `/api/health` no longer answers `leader`, even before the process has exited.
@@ -473,6 +473,12 @@ What you may see and what to do:
   `pg_dump` took longer than that limit (or longer than the 150 s call limit) failed at its last step and its file was
   removed. A backup may now take up to six hours. Verified on PostgreSQL 16 in a container with a dump held up by a
   lock for more than a minute, and restored.
+  Since 4.7.0 each part of this backup has its own time: 5 minutes for the connection (its snapshot and the settings
+  rows), six hours for `pg_dump`, 10 minutes for the clean-up after it (the check that the dump is complete, the
+  settings rows, the write to disk). `pg_dump` is stopped with the clean-up's time still left, and a failed backup
+  says which part failed or ran out of time (`backup stage: connection`, `backup stage: external command (pg_dump)` or
+  `backup stage: cleanup`) in the console's answer and in the notice of a scheduled backup. The file itself is
+  unchanged. Not yet run against a real server: compiled, and the parts that need no database tested.
 * **Give DENIS a schema or a database of its own.** The fence is attached to the DENIS tables only, never to a table of
   another application, but DENIS still assumes it owns its schema (it changes the tables in it at every upgrade). Do not
   share the schema with another application. A tenant's database role has no right at all on the election table or on
@@ -483,6 +489,20 @@ What you may see and what to do:
   single-row insert took 663 µs without the trigger and 670 µs with it (+1.0 %); a stored call that inserts and updates
   and commits took 2,988 µs and 2,969 µs (the difference is below the noise of the disk flush); a 50-row insert took
   1,236 µs and 1,233 µs. On a real server the numbers differ; the trigger itself adds a few microseconds per statement.
+
+## Upgrading a pair to 4.7
+
+4.7.0 adds schema V77 and seals the single sign-on client secret. The leader applies V77 and then seals the secret; that
+one transaction also raises the compatibility floor, so a database with single sign-on cannot be opened by 4.6.x
+afterwards (on PostgreSQL an older program refuses every newer schema number anyway). A standby writes nothing and reads
+the secret only once it leads. Update the leader
+first, then the standby; never start 4.6.x on a node once a 4.7 node has started. Take the `pg_dump` and keep
+`secrets.key` first, as for 4.4 below. A threat list put into its trial raises the floor in the same way
+([Operations](operations.md#rolling-back-v76)). 4.7.0 directly follows 4.6.2, and 4.6.2 on PostgreSQL refuses every schema
+above its own (72), so the way back to it is: stop both nodes, then restore the dump taken before the update.
+`denis secrets undo-v77 --database-url ...` ([Operations](operations.md#rolling-back-v77)) only takes the database back to
+V76, which 4.6.2 still refuses; going further without the dump means the hand steps of "Rolling back V76" down to "Rolling
+back V73" on every schema.
 
 ## Upgrading a pair to 4.4
 

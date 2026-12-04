@@ -310,7 +310,11 @@ administrator's decision, made for one device at a time.
 * **Guards that need no setup.** For every connector that takes an address or MAC, a block is refused before anything is
   sent for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, and when the
   address list DENIS checks against cannot be read. For an address or MAC named in an **open address-conflict
-  (`arp_conflict`) alert from the last 24 hours** (two devices claim it, so the block may hit the wrong one), the dry run
+  (`arp_conflict`) alert from the last 24 hours**, and since 4.7.0 also for an address that **two devices hold now by
+  the device inventory** at the connector's site, whatever the alerts say (an acknowledged alert does not count, the
+  inventory does). "Hold now" follows the rule of [the addresses a device has now](enforcement.md): the newest claim
+  wins, so a device seen with the address days ago, before another device took it, is not a second holder; two devices
+  count only when both were seen with it within two minutes of each other (fifteen minutes for IPv6). The dry run
   shows a warning and a box, **I understand that two devices claim this address and the block may hit the wrong one**, which the administrator must tick; if
   DENIS cannot read its alerts or devices, the block is refused with no box. Ticking is recorded in the audit log. VM and
   instance targets are not addresses, so only their protected list applies.

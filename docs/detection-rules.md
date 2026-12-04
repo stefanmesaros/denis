@@ -64,10 +64,11 @@ it a false alarm; this is the plain version, one sentence each. They are off onl
 * `ot_new_function`: a device uses a function on a controller that it never used before.
 * `ot_program_upload`: someone copies the program out of a controller. Never kept quiet.
 * `ot_concurrent_masters`: two different machines write to the same controller within ten minutes. Never kept quiet.
-* `ot_identity_changed`: a controller announces another firmware, serial number, product or vendor. Never kept quiet.
-* `ot_recon`: a device asks many industrial devices who they are, the way a scanner does.
+* `ot_identity_changed`: a controller announces another firmware, serial number, product or vendor. Never kept quiet. Under the minimum score (a restarted learning period) it is told once, so it is stored as an info event.
+* `ot_recon`: a device asks many industrial devices who they are, the way a scanner does. Under the minimum score (a
+  restarted learning period) a first request and a larger sweep are told once, so they are stored as info events.
 * `ot_cross_cell`: a write or command goes between two devices whose "Zone / cell" in the register differ, and no zone policy decides it.
-* `ot_new_protocol`: an industrial device starts using a protocol or service it never used.
+* `ot_new_protocol`: an industrial device starts using a protocol or service it never used. Under the minimum score (a restarted learning period) it is told once, so it is stored as an info event.
 * `ot_remote_access_path`: a remote-desktop or remote-support tool reaches a device in a control cell.
 * `ot_write_rate`: a path writes far more often than it ever did in the last 14 days.
 * `ot_offhours_command`: a write or command arrives outside the working hours you declared for the site. It does nothing
@@ -81,7 +82,7 @@ it a false alarm; this is the plain version, one sentence each. They are off onl
   kept quiet.
 * `dns_threat_domain`: a device looks up a domain that a threat list names as malware infrastructure. Never kept quiet.
   The list needs a free abuse.ch key (see [`threat_list_match`](#threat_list_match-contact-with-a-known-bad-address-needs---flows-and-a-threat-list)).
-* `dns_nxdomain_burst`: a device gets failed answers for many random-looking domains, as malware does that hunts for its server.
+* `dns_nxdomain_burst`: a device gets failed answers for many random-looking domains, as malware does that hunts for its server. Under the minimum score (a restarted learning period) the burst is stored as an info event, at most one per device every 6 hours (4.7.0: the info event has a gap of its own, apart from the alert's).
 * `mining_pool`: a device contacts a cryptocurrency mining pool.
 * `vpn_tunnel_start`: a device opens a VPN tunnel to the internet for the first time.
 * `anonymizer_contact`: a device contacts a Tor exit relay.
@@ -91,7 +92,7 @@ it a false alarm; this is the plain version, one sentence each. They are off onl
 * `admin_spread`: one device opens administration sessions to many devices in a day.
 * `new_admin_listener`: an IoT or field device starts offering remote administration.
 * `daily_upload_new_owner`: a device that is not a server sends 500 MB or more in a day to a provider it had not used before.
-* `gateway_changed`: the default gateway's hardware address changed for good. Never kept quiet.
+* `gateway_changed`: the default gateway's hardware address changed for good. Never kept quiet. Under the minimum score (a restarted learning period) the change is stored as an info event, at most one per new gateway device every 7 days (4.7.0: the info event has a gap of its own, apart from the alert's).
 * `rogue_dhcpv6`: a new device answers as a DHCPv6 server (needs `--ipv6`). Never kept quiet.
 * `lifecycle_device_seen`: a device you marked lost, stolen or retired is on the network. Never kept quiet for a lost or stolen one.
 
@@ -1277,8 +1278,9 @@ it is the source). **Learning.** Per device, up to four source fingerprints (4 b
 the site learns and for the protocol's decoder grace period; a device with no learned source learns its first one silently after
 that too, because there is nothing to compare with. After that a source not on the list is reported and learned (taken back when
 the alert is lost); a fifth source pushes the oldest out. *Score:* 45; 15 more for a source outside your network; 10 more for a
-device rated high or critical. *Cooldown:* one alert per device per 24 hours. Not never-quiet; the breaker may pause it with the
-industrial opt-in. Use `--rule-weight ot_time_source_changed=<weight>`. *Typical false positive:* a replaced time server or a
+device rated high or critical. *Cooldown:* one alert per device per 24 hours. Under the minimum score (a restarted learning period)
+the new source is learned and told once, so it is stored as an info event, with no cooldown. Not never-quiet; the breaker
+may pause it with the industrial opt-in. Use `--rule-weight ot_time_source_changed=<weight>`. *Typical false positive:* a replaced time server or a
 new SCADA master. *Investigate:* who changed the time server; keep the time source on your own network.
 
 ### `ot_register_range`: a Modbus write outside the usual registers *(needs the industrial decoders; Experimental)*
@@ -1626,7 +1628,8 @@ Details and examples are in the [OT guide](ot-guide.md). In short:
 * `ot_write_escalation`: a path that **only ever read** from an industrial device starts **writing** to it: how a
   monitoring connection turns into a controlling one. Score 60, +10 for an industrial target, +15 with control
   commands. Never during the learning period; once per pair per six hours (adjustable). When the alert cannot be stored,
-  its writes are taken back, so the next write raises it again.
+  its writes are taken back, so the next write raises it again. Under the minimum score (a restarted learning period)
+  the first write is told once, so it is stored as an info event.
 * `ot_goose_conflict`: the same IEC 61850 **GOOSE control block** (its `gocbRef` name) is published from **two
   different source MAC addresses** at the same time: a spoofed or injected publisher (GOOSE has no authentication
   without IEC 62351) or a duplicated device. Score 60, +15 when one address is a locally administered (made-up) one,

@@ -136,7 +136,7 @@ reports — nothing you do here touches a real network. More: [Demo](#demo-try-d
 ### Monitor a real network
 
 ```bash
-./denis run          # prints a one-time admin password; open https://localhost:8080 (self-signed by default)
+./denis run          # one-time admin password in ./first-admin-password; open https://localhost:8080 (self-signed by default)
 ```
 
 On a new installation the console opens on the **Setup guide**: it asks where your network comes from (a controller or firewall it can read, the machine's own network, a mirror port), can set up an e-mail address and a weekly summary, shows one checklist of first steps that DENIS ticks off itself, and a first look at what it found ([Quick start](docs/quickstart.md#2a-the-setup-guide-your-first-look-at-the-network)).
@@ -399,7 +399,7 @@ Gemini, see AI.md) and a real local Ollama instance.
   what a join will affect, and no drift detection (MULTI_AGENT_DEDUP.md). Run one collector per
   segment, or join via the API, until the UI lands.
 * **An independent penetration test.** Required, and not yet done, before relying on DENIS in a commercial
-  production setting. If you are able to run one, please [get in touch](SECURITY.md).
+  production setting. It is planned, by independent people, after the feature set is frozen. If you are able to run one, please [get in touch](SECURITY.md).
 
 Full detail: [docs/security.md](docs/security.md) (what DENIS does *not* protect against) and
 [SECURITY.md](SECURITY.md) (how to report a problem).
@@ -507,11 +507,13 @@ restore, and a stop of the service that saves its last window (see [CHANGELOG.md
 Experimental), the *Needs attention* list, the new Network menu and Health page, one setup guide, safer updates (a copy before
 the migration, a compatibility floor, automatic responses held until the update is confirmed), remote sites that keep their data
 while the master is away and a master that no longer loses a batch processed only in part, and the fixes of a large code review.
-Next: 4.6.3 (step-up before a threat list acts by itself, the further hardening items that need a console change or
-equipment, the reading of the code no pass has covered yet, an upgrade check from real old databases, and lab runs and the
-measurements on real equipment still owed: port health on a real switch, MikroTik and UniFi configuration changes, the
-RADIUS disconnect), then 5.0.0, which adds no features and measures DENIS at about 100, 500 and 1,000 devices; ending an
-802.1X session and storing configurations with their differences come later (ROADMAP.md). Still owed before a
+4.7.0 seals the single sign-on client secret at rest (a one-way change for older versions on such a database), puts a
+threat list that blocks by itself through a trial first, retires the old block request of connectors (what it made can
+still be released), keeps a durable receipt for each change an MSP makes, ends timed actions at the second they are due,
+and moves every connector kind onto one path, with the fixes of the whole-code audit of 4.6.2 and further hardening.
+Next, without a version number yet: synthetic scale measurements up to 25,000 devices and a test round on real equipment
+for every connector kind; ending an 802.1X session and storing configurations with their differences come later
+(ROADMAP.md, "Future releases"). Still owed before a
 commercial launch: an independent penetration test and verification on real equipment, listed in ROADMAP.md. A
 packaged Windows collector, Qualys import and SAML are also open. OIDC single sign-on is built, but its exchange with an
 identity provider has not been verified against a real provider yet.
