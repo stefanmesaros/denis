@@ -17,7 +17,9 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | Find my way around the console, tab by tab | [Console tour](tour.md) |
 | Understand what the numbers and alerts mean | [Concepts](concepts.md) |
 | Keep an asset register (owners, serial numbers, warranties, icons) | [Asset management](asset-management.md) |
+| See what a device's connections were, and how sure DENIS is (confirmed by content, port guess, not decided) | [What a connection was](connection-protocols.md) |
 | See which names each device looked up (passive DNS) | [Passive DNS](passive-dns.md) |
+| See which AI services your network talks to, decide which are allowed, see it in saved reports, and see which devices run an AI server (names and byte counts only, never content) | [AI visibility](ai-visibility.md) |
 | See what to fix first (exposed services, retired devices online, missing owners…) | [Detection rules › Findings](detection-rules.md#findings-standing-problems-with-a-fix) |
 | Know exactly which detections exist and how to tune them | [Detection rules](detection-rules.md) |
 | Work one grouped incident instead of a dozen separate alerts, with a priority to tell you what to do first | [Incidents](incidents.md) |
@@ -36,11 +38,13 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | Check from the DENIS server that a service answers: a ping, a TCP port, a DNS question or a web page, and when its certificate ends (experimental) | [Service checks](service-checks.md) |
 | Be told when the configuration of a Cisco switch changed and whether it was saved, or, in part, of a FortiGate, Palo Alto, MikroTik, UniFi or Omada (not what changed or who; experimental) | [Configuration changes](config-changes.md) |
 | See who is signed in on which device from your switches' or RADIUS server's accounting records (802.1X, experimental) | [RADIUS accounting](radius-accounting.md) |
+| Receive the log lines (syslog) of switches, firewalls and Linux hosts, see them as what the sender reported, and be told of repeated failed sign-ins or a configuration change (experimental, off by default) | [Syslog input](syslog-input.md) |
 | See how busy my switch ports are, their errors and restarts, and be told when a chosen link goes down (experimental) | [Switches › Port health](switches.md#port-health-traffic-errors-and-restarts-experimental-460) |
 | Read the Dashboard's "Needs attention" list | [Quick start › Needs attention](quickstart.md#2a-the-setup-guide-your-first-look-at-the-network), [Switches](switches.md#on-the-dashboard-and-the-health-page) |
 | Feed DENIS a mirror over RSPAN, ERSPAN, VXLAN or another tunnel | [Tunnel mirroring](tunnel-mirroring.md) |
 | See what DENIS cannot see, and where to put the sensor | [What DENIS cannot see](visibility.md) |
 | Understand why an IDS, IPS or endpoint product flags DENIS as a port scan, and what to do | [Security tools that may flag DENIS](security-tools.md) |
+| Let an AI assistant read DENIS (which incidents are open, what is known about a device) through MCP, and see the record of every call (experimental, off by default) | [AI assistants (MCP)](mcp.md) |
 | Run it in Docker | [Docker](docker.md) |
 | Back up and restore, load demo data, monitor DENIS itself, size an installation | [Operations](operations.md) |
 | Put the customer's logo, colours and day/night mode on the portal | [Branding](branding.md) |

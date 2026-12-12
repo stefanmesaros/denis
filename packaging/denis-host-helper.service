@@ -1,0 +1,27 @@
+# The host helper (4.8.0, ADR 0019): a fixed list of typed operations for the DENIS service, started by its socket
+# (denis-host-helper.socket) only. packaging/install.sh writes this same unit on a systemd machine (a test keeps the two
+# equal, src/packaging.rs). It has no [Install] section on purpose: it is never enabled by itself, only activated
+# through the socket, which is off until an administrator switches it on.
+# It runs as root from its own root-owned copy of the program in /usr/local/libexec/denis/, outside every folder the
+# DENIS service may write (DENIS's own updater never touches it; install.sh replaces it). No Restart=always: the
+# socket starts it again. Further hardening is tried on a test machine first; a setting that breaks an operating-system
+# update is left out and the reason written here.
+
+[Unit]
+Description=DENIS host helper (looks after this computer for DENIS)
+Requires=denis-host-helper.socket
+After=denis-host-helper.socket
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/libexec/denis/denis-host-helper host-helper
+StateDirectory=denis-host-helper
+StateDirectoryMode=0700
+UMask=0077
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectClock=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+MemoryMax=256M

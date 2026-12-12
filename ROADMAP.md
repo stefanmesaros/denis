@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 DENIS aims to be an honest, self-hostable alternative to the asset-visibility products that cost six figures a
-year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.7.0.
+year. What is still missing is under 4.8.0 and "Future releases". Pull requests welcome. The current release is 4.7.0.
 
 ## 4.1.0: delivered; what is in, what is experimental, what is not built
 
@@ -70,7 +70,7 @@ the program, checked against the code, not against plans:
 * **Deferred review findings** (built: the quick and safe ones, listed in CHANGELOG.md 4.1.1; the rest is under
   4.1.2 below).
 * **A local CI script** (built: `tools/ci-local.sh`) that runs the CI sequence in a Linux container as an unprivileged
-  user (RELEASING.md, "What we learned from 4.1.0"); the Alpine check is `tools/build-musl.sh --smoke`.
+  user (the lessons of 4.1.0 are in the maintainer's release notes); the Alpine check is a smoke run of the static build.
 
 ## 4.1.2: delivered (tag `v4.1.2`)
 
@@ -300,7 +300,7 @@ One release carries the base above and the features below, in this order of work
 
 6. **One first-run page:** the setup guide (Settings) and the quick start (Start) become one page, so there is one checklist, one name and one place for the first value (decided for 4.6.0 on 2026-11-16; the renaming to "setup guide" in 4.5.2 was the first step). It also hosts the card for the first read-only switch (item 3).
 
-7. **Gate before the release: a deep multi-agent code review ("code review ultra") of the 4.6.0 branch.** It starts when the features above are merged and the normal checks are green (feature freeze), and before the version bump and `tools/pre-release.sh`. The owner starts it (it is a cloud review that is billed and that I cannot launch); its findings are fixed with tests, then the checks are repeated and the release goes out. The Fable review of the whole code (docs-internal/review-fable) is separate and comes first, so that its large findings can still shape 4.6.0.
+7. **Gate before the release: a deep multi-agent code review ("code review ultra") of the 4.6.0 branch.** It starts when the features above are merged and the normal checks are green (feature freeze), and before the version bump and `tools/pre-release.sh`. The owner starts it (it is a cloud review that is billed and that I cannot launch); its findings are fixed with tests, then the checks are repeated and the release goes out. The Fable review of the whole code (an internal review, not in this repository) is separate and comes first, so that its large findings can still shape 4.6.0.
 
 8. **Findings of an internal architecture review of the whole code (2026-11-16).** Areas reviewed one by one (process structure, storage and update, detection, enforcement, web and authentication, console and tooling) and one synthesis. The most important findings (those marked "change now") are part of 4.6.0 together with the plan above; the others are decided later, when it is clear how much capacity is left (owner decision of 2026-11-16: the original plan first, then the most important findings, then more as capacity allows). The list is kept internally; what a customer can notice (rollback without a restore, a tenant's links, what a restart keeps) is named in the release notes.
 
@@ -308,7 +308,7 @@ One release carries the base above and the features below, in this order of work
 
 9. **A clearer alert dialog (owner decision of 2026-11-17):** the alert window gets a first screen that says what happened, how bad it is, whether it is probably normal and the one next step, with the score arithmetic, rule details, notifications and the AI opinion behind disclosures; a clearer model for stopping alerts (acknowledge, this is normal, mute this rule for this device with a truthful expiry); the AI assessment gets the class of every address (a private address is never called external). Nothing a customer relies on disappears silently.
 
-Work split (owner decision of 2026-11-16): Fable agents write the design and the specification, Opus agents implement and test. The design analysis is in docs-internal/v5/design.md (internal).
+Work split (owner decision of 2026-11-16): Fable agents write the design and the specification, Opus agents implement and test. The design analysis is an internal note.
 
 ## 4.6.1 (delivered 2026-11-22; the release notes are in CHANGELOG.md)
 
@@ -357,16 +357,211 @@ Not done in 4.6.2, moved on:
    unlisted move of an enforcement action.
 6. **MSP:** a change to a customer's settings runs once, with a durable receipt; the relay sends only to the MSP the link
    is paired with, and reads the device register only when it changed.
-7. **Timed actions** end at the second they are due, with a full check every 30 seconds as a backup.
+7. **Timed actions:** after the end and a 30 second grace, DENIS schedules a release attempt and confirms it by reading the device back; a full check every 30 seconds is the backup.
 8. The fixes of the whole-code audit of 4.6.2 marked "change now" (detection, port health, switches, backups, the
    process and its jobs, enforcement read-back, the Dashboard, the tenant poll); a detection rule is one declaration;
    paging of the imported scanner findings; the console layout of Devices and Health; the first administrator's
    one-time password in a file only the service account can read.
 
+## 4.8.0 (delivered; the release notes are in CHANGELOG.md; the plan it followed is below)
+
+Seven parts, A to G. The speed of the analysis comes first, with every detection kept. Two practical additions follow for
+customers in industry: looking after a dedicated sensor, and recording devices before they are on the network.
+
+Order of work (each package is reviewed on its own when it is done, not at the end):
+1. **A, the profile and the first wins** in the detection core on the machine at hand (a profile only shows where the time
+   goes; it is not a benchmark project), then the batch reading of the queue. Measured with the existing flood scenarios.
+2. **E, watching the computer,** before the AF_PACKET work, because it shows the load per core and per worker that the
+   measuring needs.
+3. **A, AF_PACKET** on a virtual pair of interfaces: libpcap, one native ring, two and four workers, with the table limits
+   shared out.
+4. **B and F** are independent of A and run beside it (another agent): what 4.7.0 did not finish, and the planned devices.
+5. **E, controlling the computer** (the helper service) afterwards, on a throwaway Linux virtual machine, with a security
+   review before it is offered.
+6. **C,** the sizing measurement, when the machine is not busy with builds. **D,** the clean-up, at the end, when the state
+   is final.
+7. **The wire test** on the physical reference machine when it is there; two tests need it: how much traffic DENIS analyses
+   reliably, and whether it is monitoring again, provably, after the host was updated.
+
+At most three agents work at a time and two compile.
+
+The reference machine for the first managed devices (a proposal): a Minisforum MS-01 with a Core i5-12600H, 2 x 16 GB of
+memory, SQLite and Ubuntu Server LTS (the default for these machines; the exact version is still to be chosen, and the licence terms of Canonical for a device supplied to a customer are read first).
+
+### A. Faster capture and detection, with no detection given up
+
+Where it stands (documented): capture is one libpcap worker per interface; the processing alone, fed from memory without a
+network card or a wire, took 1.3 to 3.3 million frames a second in the flood tool on one machine; nothing has been measured
+on a wire. There is no target figure yet: it comes from the measurements. 10 Gbit/s is the goal.
+
+1. **Reading the observation queue in batches** in the aggregator: when the first observation arrives, take those already
+   waiting too (batches of 16, 32 and 64 compared). A lone message on a quiet industrial line is handled at once. Order,
+   timing of the detections, the periodic writes and the emptying of the queue at shutdown stay as they are. Whether one lock of
+   the inventory for a run of observations helps is tried separately. Kept only if the existing flood scenarios show a gain.
+2. **Before and after on the same machine,** with the existing scenarios and no new benchmark project: frames processed a
+   second, waits on a full queue, the delay of detection, memory, and the time DENIS needs to catch up after the input ends.
+   Three kinds of loss are told apart, because each has its own cure: a frame lost at the card or socket, a sample not counted
+   because a window's table is full (`flows_dropped`), and a whole flow window dropped because the consumer could not take it
+   (`flow_windows_dropped`).
+3. **The next optimisation is chosen from a profile:** the same headers parsed again, allocations per frame, the same window
+   walked again, locks held. Each is checked on the same recording against the old code: identities, VLANs, flow results,
+   industrial operations, alerts and their evidence must be equal, not only their count. The recording includes a large
+   transfer beside quiet industrial traffic and a write to a controller after a long series of ordinary reads.
+4. **AF_PACKET, first on Linux with a virtual pair of interfaces,** compared in this order: libpcap, one native ring
+   (TPACKET_V3), two workers, four workers, so that the gain of the backend and the gain of the parallel work are told apart.
+   Both directions of a conversation, fragments, tunnels, VLANs and industrial frames without IP are checked. The limits of
+   the tables stay the same in total (a worker gets a share, not the whole limit), and an uneven split, where most of the
+   traffic lands on one worker, is tested.
+5. **On a wire, when the reference machine is there:** first the generator straight to the sensor, then through the
+   switch's mirror port. The result is an hour of stable traffic at a named mix of frame sizes, with SQLite writing, the
+   console in use and the reference events found. 10 Gbit/s is the goal; the lower figure that is reached is reported
+   as it is. A faster processor is bought only when another worker on the i5 still adds speed.
+
+6. **The boundary between capture and detection is made ready for a queue that can wait,** so that a later buffer for
+   short bursts needs no second rewrite: the time a frame was captured, not the time it is handled, is used wherever the
+   behaviour of the network is judged (windows, "first seen", cooldowns, learned behaviour, the order of a request and its
+   answer); one ordered queue (designed so that it can later spill to a reserved disk space of 5 GB up to 85 % of the free space, see
+   "Future releases"); a measured delay of the analysis shown in Health; a period that was not analysed recorded as
+   a gap, never as silence. A first test needs no special hardware: the consumer is slowed on purpose, a known industrial
+   event is put in the middle of a burst, and DENIS must find it after catching up exactly once, with the right time and
+   evidence.
+
+Experiments, not in the plan until a recording of real industrial traffic shows that nothing is lost: a shorter copy of each
+frame, and counting a long transfer in the kernel after its first packets. A late write to a controller after thousands of
+ordinary reads is exactly what such a shortcut could miss.
+
+### B. What 4.7.0 did not finish
+
+* The frozen release of the old route still creates a preview token it does not use; it is removed.
+* The recorded exchanges (golden files) for removing an object DENIS made, added for AWS, Azure, Hyper-V, Proxmox,
+  WatchGuard and SonicWall.
+* The read-back of an orphan removal ("confirmed by reading the device back") checks only that DENIS's owner mark is gone;
+  it should verify the whole object (on AWS the quarantine group can stay on the interface and the answer still says
+  removed; the WatchGuard removal does not check the deployment). The 4.8.0 recorded exchanges pin today's behaviour.
+* The meaning of an empty ledger when a connector cannot answer: today DENIS says nothing is open. The person must be able
+  to tell whether a command was not sent, was refused by the device, or has an unknown result; it changes the recorded
+  exchanges of six connector kinds, and a test checks that the step taken, the database and the console agree.
+* Tests that start a stand-in server from a thread that is not the test's own leave that thread running; they are found and
+  ended with their test.
+* The tests on real equipment and a real single sign-on sign-in, by the owner (see "Future releases").
+
+### C. Sizing by number of devices
+
+The measurement already designed (an internal design note) at 100 to 25,000 devices, on SQLite and PostgreSQL. It is a
+different question from the speed of taking in packets. SQLite with one site comes first: the response time of the device
+list and of one device, the delay of writes while data is collected, memory and growth of the disk. Each result states the
+volume of history behind it: a database with 10,000 freshly inserted devices can behave differently from an inventory of the
+same size after three months of use.
+
+### D. Documentation clean-up
+
+A list of out-of-date `.md` files with the reason to remove each, the links to removed reviews corrected, and the public
+links that lead to internal folders removed. Where a public guide sends the reader to a private document for an important
+step, the information moves into the public guide. The result is checked on the content meant for the public release.
+
+### E. Health and the computer DENIS runs on: watching it, and controlling it
+
+Health answers "does the sensor keep up with the network?"; Settings, System shows the environment DENIS runs in and, when
+it is switched on, lets an administrator look after the computer. The figures are collected once and used in both places.
+**Watching** needs no extra rights and is the same on every installation; nothing is chosen at install time.
+**Controlling** is Experimental (off by default, with a gate) and is switched on later, while DENIS runs.
+
+* **Health shows** the load of the host and of the DENIS process, the busiest logical CPU and the detail per core, available
+  memory, DENIS's own memory, swap, free space for the database and for backups, and the uptime of the computer and of DENIS
+  separately. Performance and efficiency cores, temperature, frequency limiting, fans and time synchronisation are shown as
+  far as the system offers them; what cannot be measured says "not available"; in a container the scope of the measurement
+  is stated. For service, the most useful is one chart of packets a second, the busiest core and the losses; for a capture
+  interface also the link speed and the last frame received (an interface with no link says "no link", not its last speed, and a
+  speed that the driver only reports as a fixed figure is marked as such), and with AF_PACKET the load per worker.
+* **Settings, System** shows what the environment is: the operating system and kernel, the processor, the memory, the
+  interfaces, and the state of the host figures. It says plainly whether managing the host is available (not now).
+* **Setting the parts of DENIS that are its own:** the number of capture workers per interface and the number of detection
+  tasks, with the default Automatic, the value really in effect, and whether a change needs a restart. The set of CPUs the
+  whole service may use is a setting of the operating system and belongs to the host control below. A preset
+  "optimise for 10 Gbit/s" comes only after it has been measured on the reference machine, with its effect and the way back.
+* **A diagnostic bundle,** downloaded locally, built from a list of allowed data, with its content shown before the export and
+  the sending left to the customer.
+* **Controlling the computer (Experimental).** DENIS itself stays without extra rights (it cannot give itself root). A small
+  separate service with a Unix socket and a fixed list of operations does the work. Every installation puts that service on
+  the disk, **switched off**. Settings, System shows its state (not installed, installed and off, running) and, when it is
+  off, the one command an administrator runs on the machine to switch it on: no reinstall and no change of configuration;
+  when the command has run, the console shows the new state by itself. The operations: a check for available updates; the
+  installation of approved security updates in a service window; a planned restart of the computer; the set of CPUs of
+  the service; a restart of the DENIS service. Refreshing the package list, installing, and moving to a new release of the
+  operating system are different operations and are shown so; a full distribution upgrade stays a service procedure after it
+  was tried on an identical machine. A write needs the person to sign in again, an audit entry and a lasting job id, and
+  after a lost connection the result of the original request can be found. Before a restart DENIS checks for a running
+  update, a backup in progress and an active action about to expire; afterwards it shows "the computer is running" and "the
+  sensor is receiving frames" separately. A remote maintenance through an MSP is ordered only by an operator explicitly
+  authorised for that host, within the customer's service window.
+* **An automatic restart,** off by default. A quiet line is a normal state of an industrial network, so silence never starts
+  it. It starts only when capture is shown to be stuck (the interface has a link and the card counts frames, but DENIS reads
+  none, or the process does not answer): first the DENIS service is restarted, and only after it has failed again the
+  computer. At most one restart of the computer a day, never during a backup, an update or an active action about to expire,
+  and every restart is recorded and shown.
+* **A remote change of the management address,** applied with an automatic way back: if nobody signs in from the new
+  address and confirms it within a few minutes, the old address returns (Ubuntu's `netplan try` works like this). It is
+  refused when it would cut the only way to the console that is open.
+* **A restart and a shutdown of the computer from the console.** A restart is a planned, checked operation as above. A
+  shutdown needs its own confirmation and says that the machine cannot be switched on again remotely unless that has been set
+  up (for example Wake-on-LAN or a switched socket); it is offered only after the administrator has said so.
+* **The label Experimental stays** until the operations have been tried on the reference machine, including a failing update,
+  a lost connection during a change of address, a restart while an action is active, and the recovery of the device.
+
+### F. Recording devices before they are on the network
+
+A technician can load the list of twelve ordered controllers before the installation and, once the line runs, read
+"12 planned, 10 matched, 1 waiting for confirmation, 1 not yet seen" and open each.
+
+DENIS already has manual devices, serial number, asset tag, owner and the CSV import. Today the import requires a MAC address
+and creates a manual device for an unknown one; 4.8.0 adds a planned record without a MAC and its later link to the device
+that is really seen.
+
+* **Adding by hand, and by CSV** from a downloadable template: one planned device, or several. Site, name, type, owner,
+  location, serial number, asset tag, and an expected MAC, IP and hostname if known. Every record has a stable internal id.
+  Before an import it shows what will be created, updated or needs a decision; importing the same file again makes no
+  duplicates; a CSV that has a MAC keeps working.
+* **Plan and observation have their own origin.** A planned record has a date of creation and may have an expected date of
+  deployment; "first seen" is set only by a real observation. An import does not complete an onboarding step, raise a network
+  alert, count as an actively monitored device for the licence, or become a target of a block.
+* **Matching explains itself.** Only a clear match without a conflict, within the same customer and site (one planned and one
+  observed record with the same MAC), is joined by itself. A reused IP address, a shared hostname or a duplicate serial number
+  make a suggestion for a person to confirm, with the evidence of both sides and within the person's sites.
+* **Data kept, and a way back.** After a join, the owner, location and asset tag typed by hand stay, and so does the observed
+  network data with its history. How and by whom a join was made is recorded, and a wrong join can be undone. What the
+  existing joining and splitting of identities already covers is checked before new logic is written.
+* **A view for the technician:** the filters Planned, Waiting for confirmation and Observed; an optional notice tied to the
+  expected date of deployment, so that a device planned for next month does not look like a fault for weeks.
+
+### G. A device in a large window, or in the quick preview
+
+Today a device opens only in a narrow side panel with several tabs and a lot of information in little room. Each person
+chooses: the quick preview (the side panel, lighter) or a large window with more room for the same information, and can
+change the choice for one click. The choice is remembered per person; links to a device from the Dashboard, the alerts,
+the map and the search follow it. Existing links keep working, the Back button closes the window, the window works on a
+phone and with the keyboard, and each section loads when it is opened. The screens are designed first (a design document),
+then built in small packages.
+
 ## Future releases
 
 Nothing here has a version number or a date. Roughly in this order:
 
+* **Translations of the documentation, the release notes and the website.** The console is available in English, German, French, Spanish and Slovak, but the documentation pages, the release notes and the website are English only. Plan: translate the documentation and the customer part of the release notes into the same languages as the console, and the website into them too, with the same wording rules (evidence words, only "Experimental" as a label). Needs a decision on how the translations are kept in step with the English text (a check in `tools/` that flags a page whose English changed since its translation).
+* **Single sign-on without an unmaintained dependency.** The daily dependency audit reports `chrono` as unmaintained (RUSTSEC-2026-0543: a notice, not a vulnerability, with no fixed version). It is pulled in only by the single sign-on libraries `openidconnect` and `oauth2`, and the newest `openidconnect` still needs it. It is tolerated as an allowed warning for now. The work: follow the libraries until they drop it, or move the sign-in to another library or our own small client, with the sign-in tests of 4.7.0 and a real sign-in as the proof. A change in the sign-in code needs its own review.
+* **A buffer for short bursts on a dedicated NVMe disk (Experimental, switched on by choice).** The sensor receives the full
+  rate while the analysis keeps up with a lower one; when the analysis falls behind, frames go in order into short
+  sequential segments on a reserved disk and the analysis continues from the oldest unprocessed one, then returns to the
+  direct path. The disk takes the full incoming rate while it fills and the rate of the analysis while it is read; a frame
+  already dropped by the card, the mirror port or the kernel cannot be saved. Health shows loss before the write, loss because
+  the disk is full, occupancy, the age of the oldest frame and the time until it is full; a period lost because the quota ran
+  out is recorded as a gap in coverage, and the analysis delay is shown ("capture without loss, analysis 60 s behind").
+  An alert carries the time of observation and the time of evaluation; an automatic block checks that its evidence and its
+  target are still current. The stored traffic is the content of a production network, so the space is reserved, the access
+  limited, the storage encrypted and processed segments removed; after a restart DENIS knows the last safely processed part
+  and does not repeat an action already taken. The size of the reserved space is set by the administrator, from 5 GB up to 85 % of the free
+  space of the disk (in GB); the limit is checked when it is set and again while DENIS runs, and a disk that fills from
+  elsewhere shrinks the buffer or stops it, never the database's disk. A separate disk is recommended. Needs a test on the
+  reference machine: can it take 10 Gbit/s and write it to the disk without loss while the analysis runs.
 * **Scale measurements** at 100, 500, 1,000, 10,000, 20,000 and 25,000 devices, on SQLite and PostgreSQL, and several
   tenants on one installation, with what they find fixed; the sizing statement for customers comes from them. For MSPs,
   100 and more tenants measured on PostgreSQL, when an MSP customer needs it.
@@ -375,12 +570,9 @@ Nothing here has a version number or a date. Roughly in this order:
   an answer that cannot be read. A kind is called verified only after it passed there. This includes the lab runs still
   owed (port health on a real switch, the SNMP port bounce, configuration changes of MikroTik and UniFi, 802.1X
   Disconnect and sign-ins) and the sandbox runs (Meraki, a layer-2 switch image for client isolation).
-* **An MCP server** beside the API, so a customer can connect an AI assistant to DENIS: read-only first, off by default,
-  Experimental, with the same tokens, limits and audit as the API.
 * **A penetration test** by independent people, planned after the feature set is frozen.
 * **Further connectors and profiles** of equipment vendors.
-* **Configuration backup of equipment** (what changed, not only that something changed), **syslog as an input**, and
-  **IPAM**.
+* **Configuration backup of equipment** (what changed, not only that something changed), and **IPAM**.
 * **Full 802.1X access control through your own RADIUS server.** DENIS does not become a RADIUS server: it reads and
   steers the one you run (FreeRADIUS, Microsoft NPS, Cisco ISE and similar). Read: authentication and accounting records
   attach an identity (user or certificate) to each device, also for devices with a random hardware address on Wi-Fi.
@@ -428,7 +620,7 @@ What was left out of 4.1.4 on purpose or not reached, and what the first lab run
   through the official Network API and blocks through an ACL rule or firewall policy; the sign-in with a local account stays
   for the immediate disconnect of a client. Palo Alto keeps the XML API (it already uses an API key); the REST API of PAN-OS
   stays an option for objects and rules only, because it cannot commit or clear sessions.
-* **Tests on real equipment** (each one is written down in `NAC_HARDWARE_VALIDATION.md` and decides the label of a connector):
+* **Tests on real equipment** (each one is written down in the project's validation record and decides the label of a connector):
   * FortiGate 40F: the first lab run passed (block, release, expiry of a host). Still to do: a wrong credential, the preview
     that no longer matches, the flow block, the kill switch, the hourly limit, the lab switch, twenty block and release
     cycles in a row, and one block held for a day.
@@ -550,7 +742,7 @@ These remain genuinely demand-driven — nothing moves them until the stated tri
   verification-heavy). The service wrapper and installer are written (v2.62.0) but unverified.
   Still needed: run the wrapper for real, wire the privilege/service-account decision into
   `install`, a longer capture run, and CI that links the Windows binary. Do it whenever the
-  Windows machine is to hand. See WINDOWS.md.
+  Windows machine is to hand. See [docs/deployment.md](docs/deployment.md#windows-and-macos).
 * **SAML** (carried over from item 3; L, 6/10). Start when a named customer is blocked in
   procurement. It must inherit H2's rules: link on IdP entity id/NameID, never email, and fail
   closed when no allowed domains are configured.
@@ -565,7 +757,6 @@ These remain genuinely demand-driven — nothing moves them until the stated tri
 ## Parked until real data exists
 
 * Wireless (monitor-mode) intelligence. If a segment asks, start from controller APIs.
-* See PRODUCT_GAP_ANALYSIS.md "What not to build" for what is deliberately out of scope.
 
 ## Verification still owed
 
@@ -576,14 +767,14 @@ These remain genuinely demand-driven — nothing moves them until the stated tri
 * Passkeys with a physical security key or phone (verified with software authenticators only).
 * OpenObserve, syslog, Elasticsearch/OpenSearch and the chat/e-mail/PagerDuty/Jira/ServiceNow integrations
   against the real services (each is tested against a local fake server, not the genuine article).
-* SSO (OIDC) against a real identity provider (SSO.md).
+* SSO (OIDC) against a real identity provider (docs/security.md).
 * The eight CMDB/cloud/EDR sources (Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS, GCP, Microsoft
-  Defender for Endpoint) and the Nessus import against a real tenant/directory/instance/subscription/account/project (CMDB.md).
+  Defender for Endpoint) and the Nessus import against a real tenant/directory/instance/subscription/account/project.
 * The SNMP switch reader against real switches from any vendor (docs/switches.md). Item 15 depends
   on it.
 * Detections on real industrial traffic (verified with hand-built frames and replay, and now also public recordings of
   S7comm-plus, MMS, GOOSE and PROFINET; see "Industrial protocol expansion" for what is still hand-built only).
-* IPv6 on a genuine dual-stack network (IPV6.md).
+* IPv6 on a genuine dual-stack network ([docs/concepts.md](docs/concepts.md#ipv6-optional)).
 * The Windows service wrapper and installer (see "On request" above).
 * A penetration test by independent people (planned after the feature set is frozen).
 

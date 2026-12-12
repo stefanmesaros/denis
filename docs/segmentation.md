@@ -256,7 +256,7 @@ its limit (2,000,000 edges) and older edges were not looked at.
 
 ## Freezing a device's observed behaviour
 
-The device panel's Segmentation section has *Freeze this device's behaviour…* (administrators). It
+The device window's Segmentation block (Network section) has *Freeze this device's behaviour…* (administrators). It
 reads that device's own `edges` over the last 1-30 days (14 by default) and turns them into a
 reviewable `allow_list` draft: one candidate entry per (peer, protocol, port, role), with its own
 evidence (first/last seen, capture windows, direction confidence, which sources fed it). A candidate

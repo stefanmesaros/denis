@@ -37,8 +37,8 @@ on with `--passive-dns`.
 ## Where names show up
 
 * **Next to an address**, wherever one already appears with its network context (geolocation,
-  reverse DNS): the alert dialog and Events view's *Network context* section, the device panel's
-  *Recent destinations* (learned baseline) and *Investigate* section, and `talks-to`/`talked-to-by`/
+  reverse DNS): the alert dialog and Events view's *Network context* section, the device window's
+  *Recent connections* (learned baseline, Traffic section; called *Recent destinations* before 4.8.0) and *Investigate* section, and `talks-to`/`talked-to-by`/
   `contacted` in the API. Always worded **"looked up as `vendor.example`"**, never "is
   `vendor.example`" — a name row only promises that a device was *told*, at some point, that the
   name lives at that address, never that a later connection to that address *was for* that name.
@@ -51,7 +51,7 @@ on with `--passive-dns`.
   feature existed — looks exactly as it always did. `dns_resolver_changed` itself (below)
   deliberately never includes names: the rule is about the resolver, and a sample of looked-up
   names in that one alert would export browsing data for no detection value.
-* **The device panel's own "Looked up names" section**: every name recorded for that one device,
+* **The device window's own "Looked up names" block (Traffic section)**: every name recorded for that one device,
   most recently seen first, each tagged **contacted** or **looked up only** (see below).
 * **Ask DENIS and `GET /api/relationships/contacted?name=`** — the domain hunt, below.
 

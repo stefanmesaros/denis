@@ -13,6 +13,8 @@ important, what it does **not** do, so you can assess it honestly.
 | Agent channel | impersonation, injection | one token per agent bound to its id, revocable, hashed at rest, throttled on failures, size limits, input validation, time and count limits per report ([details](#what-a-master-accepts-from-an-agent)) |
 | The collector process | malicious network frames | every parser bounds-checks and is fuzz-tested (the targets are listed under [Verification performed](#verification-performed)), protocol decoders verify signatures, strings from the network are sanitised, memory bounds everywhere; a crash inside the packet parser is contained to that packet, counted and shown on the Health page |
 | Users' browsers | stored XSS via device names | the UI builds DOM with `textContent` only (never HTML strings), strict Content-Security-Policy (`default-src 'self'`), HTML/CSV output escaped, CSV formula injection neutralised |
+| What an AI assistant reads (MCP, Experimental, off by default) | a model led by hidden text in device names; a leaked assistant token; reading beyond the token's sites | a token with `mcp:read` alone, viewer, at most 90 days, refused everywhere else; fifteen read-only tools over existing reads, cut to field allow-lists; observed text cleaned and hidden when it looks like an instruction; every call a line in a hash-chained call record before the answer is sent ([details](#ai-assistants-mcp-experimental)) |
+| Equipment log lines (the syslog input, Experimental, off by default) | a forged line from a listed network (UDP has no sign-in); hostile text in a line; a flood; a line taken for something DENIS saw | only listed senders, checked before a line is parsed or a TLS handshake starts; TCP and TLS available, TLS with optional client certificates; a line is stored as *reported*, never written into the inventory and never a source of an automatic action; text cleaned, redacted, bounded and drawn as text; per-sender and total budgets and a bounded queue ([details](#the-syslog-input-experimental)) |
 | The host | privilege | runs unprivileged with only `CAP_NET_RAW`/`CAP_NET_ADMIN`; never executes anything received from the network |
 
 **No backdoors by design:** there is no hard-coded credential, no maintenance account and no telemetry. The first
@@ -77,7 +79,19 @@ default.
 * **No encryption at rest** of the database as a whole. The SQLite file holds the inventory and password hashes;
   protect it with file permissions and disk encryption. What is sealed with the data key (`secrets.key`, outside the
   database): integration credentials, notification-channel and AI provider secrets, SNMP communities and passwords,
-  and authenticator-app secrets (since 4.2).
+  and authenticator-app secrets (since 4.2). Values that are kept only to be compared are not stored in plain form
+  either: links to shared reports are kept as a hash (a link saved by a version before that is stored hashed at the
+  first start of 4.8.0 and then expires after 30 days), and the record of a generic switch write test keeps a keyed
+  digest of the write credential (keyed with `secrets.key`, since 4.8.0). A write test recorded by an older version
+  stays valid and is moved to the keyed form at the first start; after going back to an older version, or after the
+  master key is replaced, run the write test of such a switch again.
+* **The address of an administrator threat list** may carry a token in its query (`?key=...`). Since 4.8.0 the list's
+  row keeps the address without its query (and without a user name); the full address is sealed with the data key like
+  the list's credential, read only for the fetch, and left out of a backup made without secrets (a restore asks for it
+  again: enter the address again). An address saved by an older version is moved to this form once at the first start
+  of 4.8.0. The console and the API show the address without its query, as before. After going back to 4.7.x, a list
+  whose address had a query is fetched without it: the fetch fails and says so on the list, its entries age out after
+  the list's age limit, and the address has to be entered again there.
 * API tokens are long-lived bearer credentials (viewer/editor only, hashed at rest, revocable, audited). Treat
   them like passwords; they are not bound to an address and have no expiry. A token is tied to the account that
   created it, by the account's permanent id (not its name): it works only while that account exists and is enabled,
@@ -249,6 +263,54 @@ inventory. Tell your users or your data-protection officer before you switch it 
 
 Setting it up and what the console shows: [RADIUS accounting](radius-accounting.md).
 
+## The syslog input (Experimental)
+
+Since 4.8.0 DENIS can receive syslog from equipment you list ([Syslog input](syslog-input.md)). It is **off by default**: while
+it is off no socket is open, no timer runs and no query is made. The ports it adds, what an attacker who can send can and
+cannot do, and what TLS changes (documented: an RFC says so, or it was read in the code but not run; verified: checked by one of DENIS's own tests on
+127.0.0.1; best guess: neither):
+
+* **New ports, all yours to choose.** UDP 5514, TCP 5514 and TLS 6514 by default, each switched on separately, each on the
+  listen address you chose (never everywhere unless you tick it). A port that the console, the agent connection or the RADIUS
+  accounting receiver has is refused. A transport that cannot open its port stops alone and Health says which (verified).
+* **Only listed senders.** A datagram or a connection from any other address is dropped before one octet of it is parsed
+  and before a TLS handshake starts; DENIS keeps a count and the last eight such addresses (verified).
+* **Spoofing.** Syslog over UDP has no authentication (documented: RFC 5426 section 5 and RFC 3164 section 6): anyone who can
+  send a datagram from an address inside a listed network can write any line, and ordinary routing and filtering are the only
+  defence. Over TCP the connection proves the address (a sender cannot complete a handshake from an address that is not its
+  own), but the sender, or whoever has taken it over, still says what it likes. Keep the receiver on the management network and
+  list only the addresses that send. A network entry must be at least /8 (IPv6 /32), never /0.
+* **What TLS changes, and what not.** TLS (RFC 5425, TLS 1.3 and 1.2, octet-counted framing only) keeps the lines from being read
+  or changed on the path and proves DENIS to the sender. *Without* client certificates the sender is still judged by its address.
+  *With* them (*required*: a certificate that chains to a CA you pasted or whose SHA-256 fingerprint you listed) a sender must
+  also prove it holds a key. There is no revocation list: you remove the CA or the fingerprint. **A line over TLS is still a
+  reported line:** a genuine sender can be wrong or taken over, so it is shown as "sender proved its certificate" and never as
+  more (verified).
+* **What an attacker who can send can do.** Fill the table within its bounds (7 days and 500,000 rows by default; the oldest
+  lines go first, the row cap is held as lines come in, and no line is stored while the database's disk is low on space), raise the two syslog rules' alerts (ten failed sign-ins for one device within 5 minutes; a configuration
+  change) with lines that say so, make a device look like it had a sign-in failure, use up a sender entry's budget so genuine UDP
+  lines are dropped, and hold TLS handshakes open for up to 10 seconds, 16 at a time (verified).
+* **What an attacker who can send cannot do.** Add, change or mark a device in the inventory; make DENIS block, quarantine,
+  switch a port off or change any equipment (rule responses, automatic enforcement and Autopilot refuse a reported alert with
+  the code `reported_evidence`; a person can still act by hand); get a line into DENIS's log, an audit row, an AI prompt or a
+  notification as raw text; write HTML or a spreadsheet formula into any screen or export; make DENIS read an unbounded line
+  (8,192 octets read, 1,024 stored, a TCP frame of more than 65,536 octets closes the connection) (verified).
+* **Text of a line.** Cleaned (control and direction characters become visible escapes), redacted before storage (values after
+  words such as `password`, `secret`, `community`, `psk`, `key`), cut, never written to DENIS's own log, drawn as text only, and
+  made safe for spreadsheets in the CSV export. The commands of `sudo` and of Cisco logged commands and the values of FortiGate
+  `cfgattr` are never stored (verified).
+* **User names** are personal data. They are hidden from API tokens and the MSP's remote technician always, and from roles below
+  the setting of RADIUS accounting (editors by default). Tell your users or your data-protection officer before you switch it on.
+* **Keys.** The private key of an uploaded TLS certificate is a sealed secret like every connector secret: never in a file, a
+  log line, an audit row or an answer, and left out of backups (upload it again after a restore; Health says so) (verified).
+* **Budgets.** Each sender entry 1,000 lines a second (bursts of 4,000), the receiver 5,000 (20,000); UDP above that is dropped
+  and counted, TCP and TLS are slowed. At most 64 TCP and 64 TLS connections, 8 per address. This is the same token bucket the
+  RADIUS receiver uses, not a new rate limiter (verified).
+* **One receiver, on the main installation.** Not for hosted tenants, not on an agent (verified); on a pair only the leading
+  node listens (best guess that this is enough; not tried on a pair).
+* **Not verified on real equipment.** No line has been read off a real switch, firewall or host yet (see the table in
+  [Syslog input](syslog-input.md#recognised-equipment)).
+
 ## Service checks (4.6.0, experimental)
 
 A service check makes the DENIS server send a ping, open a TCP connection, ask a DNS server a question or make one HTTP(S)
@@ -411,6 +473,35 @@ Names, banners, page titles and SNMP strings sent by devices are cleaned before 
 characters, text-direction overrides and zero-width characters (which can make a name look like another one) are
 removed. Text in Persian, Indic scripts and emoji that needs joining characters keeps them.
 
+## AI assistants (MCP) (Experimental)
+
+Since 4.8.0 an AI assistant can read DENIS through MCP ([AI assistants (MCP)](mcp.md)); it is off by default and an
+administrator of the whole installation switches it on with a typed phrase and the password. What a tool returns goes
+from the assistant to its provider; DENIS sends nothing anywhere itself. What holds it in (documented in the code and
+pinned by tests):
+
+* **One caller**: an API token whose scope list is `mcp:read` alone, viewer, expiring within 90 days. A session, a
+  legacy token, the MSP channel and every administrator route are refused; the token reaches no other route.
+* **Fifteen read-only tools**, each one existing viewer `GET` run inside DENIS as the token, with its sites and its
+  customer; nothing writes or acts. Each answer is cut to a field allow-list (`docs/mcp-tools.json`); secrets, owners,
+  e-mail addresses, conversations and error texts are never in one.
+* **Observed text** (names, banners, notes) is kept apart under `observed`, cleaned, redacted and hidden when it looks
+  like an instruction. This lowers, and does not remove, the chance that a model follows hidden text.
+* **Limits**: a tool call counts 5 in the token's API window; at most 4 calls run at once in the process; 10 seconds per
+  call; bounded request and answer sizes.
+* **The call record**: every tool call is a line written and flushed before the answer is sent (no line, no answer),
+  hash-chained per file and anchored in the audit log every 5 minutes. Tamper-evident against a change of the files
+  alone, not against someone who can change both the files and the database.
+* **Origin**: a request from a browser page of another site is refused (`mcp_origin`). The check cannot stop DNS
+  rebinding to a name the console was told to answer to; the token, which a page can neither learn nor attach, is the
+  defence there.
+* **The bridge** (`denis mcp`) takes the token from the environment or a private file, never an argument; it never turns
+  certificate checks off, follows no redirect and uses no proxy; plain `http` only to a loopback address (`localhost` is
+  resolved once and must be loopback only).
+
+Risks that stay: other tools in the same assistant can pass on what DENIS answered; an assistant's summary is not
+evidence; a leaked token reads until it is revoked or expires.
+
 ## AI requests (4.5)
 
 What DENIS does around every call to an AI provider (verified by the tests named in brackets, `src/ai_tests.rs`,
@@ -431,7 +522,7 @@ What DENIS does around every call to an AI provider (verified by the tests named
   30 to 40 seconds, a provider may take up to 60), the call already running is not repeated: its answer is kept for ten
   minutes, and the same request again gets it without a second charge. An identical request while the first runs
   waits for its answer. No further call is started for a request that is gone.
-* **Usage counts every attempt** (Settings → AI → Usage): an answer DENIS rejects afterwards (no valid JSON, an address
+* **Usage counts every attempt** (Settings → AI features → Usage): an answer DENIS rejects afterwards (no valid JSON, an address
   that was not in the prompt) is a call, because the provider billed it; an attempt that got no answer (not reached,
   an error status) is counted apart as "failed this month". The counts of a day show 0 on a quiet day. Autopilot keeps
   its own call and token budget (Settings → Autopilot); its calls are not yet in these numbers.
@@ -446,7 +537,7 @@ What DENIS does around every call to an AI provider (verified by the tests named
   the stored text.
 * **A local model** is asked exactly at the address set up: `http` or `https`, no user name or password in it, within
   the tenant's outbound policy; a redirect is not followed and its answer is never echoed back in an error.
-* **Keys.** The Gemini key is sent in the `x-goog-api-key` header, never in the address. Settings → AI has a Test
+* **Keys.** The Gemini key is sent in the `x-goog-api-key` header, never in the address. Settings → AI features has a Test
   per provider (one short call, counted) and a Remove per saved key. A key that can no longer be opened is dropped
   by the next save and named in the answer, so the settings can be repaired.
 * **MSP.** The AI settings cannot be changed over an MSP link (like SIEM and SSO): they decide where the customer's
@@ -461,7 +552,7 @@ What DENIS does around every call to an AI provider (verified by the tests named
 ## The console in the browser (4.5)
 
 What the console page itself does so that one person's session does not reach the next one at the same browser
-(verified by `tools/console-state-test.mjs` and `tools/console-start-test.mjs`):
+(verified by the console's own automated checks):
 
 * **Sign out** loads a fresh page. When a session ends (expiry, a reset), every open window of the console closes
   before the sign-in card shows, the timers stop, the Ask DENIS conversation and the notification list are cleared, and
@@ -790,6 +881,7 @@ values too.
 - [ ] Decide which of the default outbound connections above you want, and turn off the rest.
 - [ ] Individual named accounts; *viewer* by default; only a few admins; review the audit log.
 - [ ] Rotate agent tokens when staff or hardware change; revoke tokens of retired agents.
+- [ ] If you switch on the syslog input: list only the addresses that send, prefer TCP or TLS to UDP, keep it on the management network, and check the retention and the row cap.
 - [ ] Back up the database; test a restore.
 - [ ] Keep the binary updated; run `cargo audit` in your build pipeline.
 - [ ] On OT networks: mirror-port only, `--profile ot`, exclusions for anything fragile.
@@ -841,7 +933,7 @@ Explanations that used to be printed on the console screens. The console shows a
 * Adds an "Ask AI for an opinion" button to alerts (called "Assess & Explain with AI" before 4.6.0; shared with Device behavioral analysis below) and contributes the assessment section: what it means, a triage read (likely benign / suspicious / requires investigation), what could happen if ignored, and concrete next steps — plus the AI's own plain-language risk estimate, shown alongside (never in place of) DENIS's own severity. Since 4.6.0 the alert dialog shows the risk, the classification, the reasoning and the suggested checks, and not the AI's "what it means" and "if ignored" (DENIS's own guidance says both); the answer still carries them. Advisory only; DENIS never acts on any of it itself. Only called when you click the button, sending the same alert data as the explanation feature above. Under the answer, editors can ask up to six follow-up questions about the same alert (one provider call each, answers of at most 350 tokens). Each carries the same facts as the assessment plus a shortened copy of it, the last few questions and answers of the thread, and, if the person typed one, a note of at most 1000 characters under "What I know", sent as an unverified claim that never changes DENIS's severity or score. A "What will be sent" list shows this before every question. The conversation is not stored; only a note the person ticks "Also keep this as a note on the alert" for (or saves with "Save note only") is kept, in the alert's decision log, visible to everyone who can see the alert, and recorded in the audit log by length, never by wording. The AI's own answers are never stored. Counted in the usage numbers below; no separate switch.
 * Adds the AI view to the Dashboard's Summary (a switch **AI | Facts**, AI chosen first): a short overview of the last day's alert activity. Never generated by opening or refreshing the dashboard — a background job regenerates it on its own, only when there has been meaningful new alert activity since the last one, at most every few minutes.
 * Adds an "Ask DENIS" button next to "Scan now": a panel that stays open while you move between screens, for five kinds of request — ask about recent alert activity ("What changed in the last 24 hours?"), hunt for a destination across every device's own traffic history ("Has anything talked to 1.2.3.4?"), jump straight to a screen or Settings page ("Take me to Topology", "Open the SSO settings"), ask a how-to question answered from the real documentation ("How do I add a switch?"), or ask what it can do. The AI never answers from facts it invented, acts on a setting, or takes any action itself — for a search it only ever chooses how to search, and DENIS runs that search itself; for a how-to question it only ever describes one real documentation page. Only called when you ask a question.
-* Adds an "AI Security Summary" section to your periodic reports (Settings → AI → Security reports): devices, new devices, alert activity, standing findings and accepted risks over the report's period, in plain language. Written once, when a report is generated and saved — on its existing schedule, or "Generate now" — never on a separate timer of its own, and never for "Open a live report without saving it" (that link stays instant and free). If the AI call fails, the report is still generated without a summary.
+* Adds an "AI Security Summary" section to your periodic reports (Settings → AI features → Security reports): devices, new devices, alert activity, standing findings and accepted risks over the report's period, in plain language. Written once, when a report is generated and saved — on its existing schedule, or "Generate now" — never on a separate timer of its own, and never for "Open a live report without saving it" (that link stays instant and free). If the AI call fails, the report is still generated without a summary.
 * Contributes a "Behavior change" section to the same "Assess & Explain with AI" button, for alerts that describe a change from one device's own established pattern (new destination, new port, unusual hours, unusual traffic volume): what the device normally does, compared with what just changed. Only offered on those alert kinds — DENIS already decided the change was meaningful before this button ever appears. Only called when you click it.
 * Adds an "Assess consequences with AI" button to the incident detail dialog (Incidents page): what could realistically happen if this specific incident is ignored, plus innocent explanations and the one fact that would settle it. On click, per incident. DENIS's own rule-based priority and consequence text stay exactly as they are either way — this is an additional opinion shown alongside them, never a replacement. May consume API credits.
 * Only meaningful with Incident consequences above also on. Writes that same assessment in the background, without anyone clicking the button, for open incidents already at priority Act now or Investigate today. At most once per incident per change, and only after it has stopped absorbing new alerts for 5 minutes; at most 50 calls a day across every incident. May consume API credits.

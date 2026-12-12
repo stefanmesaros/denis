@@ -90,8 +90,11 @@ it? `sudo -u denis denis user reset admin --db /var/lib/denis/denis.db`.
 **What the installer changes**, and nothing else: the program at `/usr/local/lib/denis/denis` (owned by the `denis`
 user, so it can update itself later — see *Update* below) with a convenience symlink at `/usr/local/bin/denis`, the
 `denis` system user, the service `/etc/systemd/system/denis.service`, `/etc/denis/env` (your settings) and
-`/var/lib/denis` (the data). It does not touch firewalls or other services, and it never takes over a port that is
-in use.
+`/var/lib/denis` (the data). From release 4.8.0 on, with systemd, it also puts the host helper on the disk,
+**switched off** (a root-owned copy of the program in `/usr/local/libexec/denis/` and the units
+`denis-host-helper.socket` and `.service`, neither enabled nor started, and the boot unit of the way back of an address
+change, `denis-host-helper-revert.service`, also switched off; see [Looking after the computer](host-care.md)).
+It does not touch firewalls or other services, and it never takes over a port that is in use.
 
 **Ports.** The console listens on **8443** on every address, or the next free port if that is taken (8080, the
 "usual" port, is often used by something else, so DENIS does not start there on a server). Choose yourself with
@@ -112,8 +115,8 @@ command that opens the port; it does not run it.
 | `--postgres` | take the PostgreSQL build (`denis-pg-*`, static; release 4.2.1 or newer; master only), for [high availability](high-availability.md). Required when running the installer again on a PostgreSQL installation (also to move one built by hand from 4.2.0 or earlier: do not use the console Update button for that). Keep the database address in `/etc/denis/env` (`DENIS_DATABASE_URL`), not in the service file, which the installer rewrites. Updates need `pg_dump` (the PostgreSQL client of your server's version) |
 | `--standard` | take the standard build although a PostgreSQL build is installed (it refuses `--database-url`) |
 | `--no-signature-check` | check the SHA-256 only, for a system whose `openssl` is too old for Ed25519 |
-| `--uninstall` | stop and remove the program and service, **keep the data** |
-| `--uninstall --purge` | also delete the data, the settings and the `denis` user |
+| `--uninstall` | stop and remove the program and service (and the host helper's units and copy), **keep the data** |
+| `--uninstall --purge` | also delete the data (and the host helper's `/var/lib/denis-host-helper` and its opt-in file `/etc/denis-host-helper/allow-shutdown`), the settings and the `denis` user |
 
 **Without a service (`--no-service`).** For a system with neither systemd nor OpenRC, or to run DENIS under your own
 supervisor (runit, s6, supervisord, a container). The installer verifies and installs the program as usual, creates
@@ -137,6 +140,11 @@ is not on an interface yet when DENIS starts (a late link or DHCP), Linux binds 
 says so; the console answers as soon as the address appears. DENIS looks for the address every 30 seconds: when it has not
 appeared after 5 minutes (usually a typo in `DENIS_LISTEN`), the log says so as an error and the Health page warns until it
 appears. On other systems DENIS stops with "address not available".
+
+The management address can be changed from the console (4.8.0, Experimental, [Looking after the computer](host-care.md#the-management-address))
+only while DENIS listens on every address (`DENIS_LISTEN=0.0.0.0:<port>` or `[::]:<port>`): the change is kept only by
+pressing Keep in a console opened at the new address, and DENIS must answer there. With `DENIS_LISTEN` naming the old
+address, or loopback behind a reverse proxy, the change is refused and is made on the computer itself.
 
 **Update.** The console tells administrators when a new version exists (Settings → System → Updates, or the banner under the
 header) and **installs it itself** with one click — no root needed, because `/usr/local/lib/denis` is owned by the
@@ -215,7 +223,8 @@ with wider permissions gives the file the same).
 
 The release files `denis-x86_64-unknown-linux-musl` and `denis-aarch64-unknown-linux-musl` are built with the musl C
 library and libpcap linked in. They need nothing installed and run on Alpine, Debian, RHEL, Arch, systems with
-`libpcap.so.1` or with no libpcap at all. They are built in an Alpine container, so only Docker is needed:
+`libpcap.so.1` or with no libpcap at all. They are built in an Alpine container, so only Docker is needed. The script is in the source tree of a release (it is not
+in the release files):
 
 ```bash
 tools/build-musl.sh                              # -> ./denis-<arch>-unknown-linux-musl (this machine's CPU type)
@@ -904,7 +913,239 @@ debug.bpf_maxbufsize`).
 `--capture-batch-ms` is off by default. With it, mirror interfaces leave immediate mode and the system hands
 packets over in batches, at the latest after that many milliseconds (10 to 250). At a high packet rate that
 means fewer wake-ups; it has not been measured at line rate yet, so keep the default unless your own
-measurement shows fewer dropped packets with it.
+measurement shows fewer dropped packets with it. With the AF_PACKET ring (the default on Linux, next section) it sets
+the time after which a partly filled block is handed over instead.
+
+### Capture backend: the AF_PACKET ring on Linux
+
+Since 4.8.0 DENIS on Linux reads each capture interface through its own **AF_PACKET ring** (TPACKET_V3) by default:
+the kernel puts the packets into memory DENIS shares with it, in blocks of 256 KiB, and DENIS reads a whole block at a
+time instead of asking for each packet. It is faster than libpcap (measured on virtual interfaces, see below; on a real adapter at very low traffic no difference in speed showed) and the
+base for reading one busy interface with several workers in a later release. libpcap remains: on macOS and Windows
+always, and on Linux whenever the ring does not open (an interface that is not Ethernet, a kernel older than 3.19, a
+container that refuses it) or fails three times within ten minutes while running; DENIS then logs a warning once per
+interface and uses libpcap for it until the next start.
+
+**What is the same** (documented: libpcap 1.10's `pcap-linux.c`, read for this; verified where a test is named):
+
+* the kernel filter: the same expression, compiled by libpcap, with every accept capped at the 1,600-byte snap length
+  (documented); the frames cut at 1,600 bytes and counted as truncated as with libpcap (verified:
+  `a_frame_is_cut_at_the_snap_length_as_libpcap_cuts_it`);
+* the VLAN tag the kernel takes out of a frame is put back as libpcap puts it back, so VLAN results are equal
+  (verified on synthetic blocks: `the_afpacket_ring_reader_gives_the_same_result`, the reference recording with
+  VLAN-tagged and industrial layer-2 frames gives the same devices, flows, industrial operations and alerts; verified
+  on a veth pair and on loopback, where the ring and libpcap read the same bytes: `tests/afpacket_loopback.rs` and the
+  lab run in `dev/evidence-4-8-0-A5-afpacket.md`);
+* the capture time of each packet (the kernel's stamp, the same source as libpcap's) and the three counters: received,
+  dropped (the ring was full, as `PACKET_STATISTICS` counts it, plus any frame of a block DENIS could not read) and
+  dropped by the interface (`rx_missed_errors` and `rx_fifo_errors` of `/sys/class/net/<interface>/statistics`, as
+  libpcap 1.10 counts them; documented). A rise of the dropped count is recorded as a `capture_loss` gap, as with
+  libpcap (verified on a veth pair with a held consumer).
+
+**What is different** (what libpcap does that the ring does not, or does otherwise):
+
+* **Delivery delay.** libpcap in immediate mode (the main interface) hands each packet over at once. The ring hands a
+  partly filled block over after at most 20 ms on the main interface and 100 ms on a mirror interface (a full block
+  at once). Detection works in 10-second windows, so this changes nothing it finds (best guess); it is a delay of up
+  to that long before a packet is read on a quiet line.
+* **`--capture-batch-ms`** sets the libpcap read timeout of mirror interfaces; with the ring it sets the hand-over
+  time of a partly filled block instead (10 to 250 ms).
+* **Ring size.** `--capture-buffer-mib` sets the ring's size; without it the ring is 4 MiB on the main interface (libpcap:
+  the system's default, about 2 MiB) and 32 MiB on a mirror interface (the same as libpcap).
+* **The `vlan` keyword of the kernel filter.** libpcap compiles the filter for the live interface and can then test a
+  VLAN tag the kernel took out of the frame; the ring's filter is compiled without that (documented). With one tag both
+  accept a tagged frame by its inner type. With two tags (QinQ) the clauses for tagged frames can differ; the extra
+  clauses DENIS adds for frames that still carry their tag cover this only with flow accounting on (best guess:
+  equal in practice; not verified on a trunk).
+* **Loopback.** A packet socket sees each packet on `lo` twice (going out and coming in); the ring leaves the outgoing
+  copy out with `PACKET_IGNORE_OUTGOING`, as libpcap does (verified on loopback). A kernel older than 4.20 cannot, and
+  then `lo` is opened with libpcap.
+* **Kernels older than 3.19** get libpcap (their TPACKET_V3 had a fault libpcap works around; best guess from libpcap's
+  own check).
+* **Linux only.** On macOS and Windows there is no ring; the choice is not offered there.
+
+**How sure we are about real equipment.** In short: verified on virtual interfaces and on one USB adapter on a mirror port at a low rate (about 70 to 380 frames a second); not yet verified at load, on a VLAN trunk or at 10 Gbit/s. In detail: verified on a pair of virtual interfaces (veth) in a Linux VM (kernel 6.8,
+aarch64) and on loopback: the same frames as libpcap, the counters, the `capture_loss` gap, and a higher rate without
+loss than libpcap (recorded in `dev/evidence-4-8-0-A5-afpacket.md`; a figure for virtual interfaces, not for a card).
+**Verified on one real network card:** a USB adapter (driver `cdc_ncm`) on a mirror port of an x86_64 server (kernel 6.8),
+read by both methods at once for 30 seconds: the ring and libpcap read the same 2,004 frames (equal frame hash), with
+no drops, and two minutes of `denis run --passive-only` with each method showed no drops. That traffic was very
+low (about 70 to 380 frames a second), so it says nothing about speed. **Not yet verified:** a rate above a few hundred
+frames a second (a mirror port at load), a VLAN trunk, a card whose offloads split frames, or a 10 Gbit/s link:
+there the card's offloads, VLAN handling and time stamps can differ (best guess: equal, as the kernel hands the same
+packets to both backends). If you see a difference, switch the capture method to libpcap (below) and tell us.
+
+**How to see which backend is used.** The log says it for each interface when it opens, for example
+`eth1: capture through the AF_PACKET ring (TPACKET_V3, 128 blocks of 256 KiB, a block handed over after 100 ms at the
+latest)` or `eth1: capture through libpcap (capture backend libpcap)`. Health lists every capture interface with its
+`backend` (`afpacket` or `libpcap`; in `GET /api/system` under `capture.interfaces`), and Settings → Capture → Capture method and workers
+shows the backend each interface uses now.
+
+**How to choose.** On Linux, Settings → Capture → Capture method and workers (the card under *Capture*): *Automatic*,
+*AF_PACKET ring (faster)* or *libpcap* (an administrator of the whole installation; it applies after DENIS restarts; on
+macOS and Windows the card says that the server captures through libpcap and offers no choice). *Automatic* stores
+nothing: the start command's `--capture-backend` decides, else the built-in default (the ring on Linux); the card shows
+what that is now ("Automatic (currently ...)") and says so when a saved change waits for a restart. The same through the API: `PUT /api/interfaces/capture-backend` with `{"backend": "libpcap"}` or
+`{"backend": "afpacket"}` (`null`, `{}` or an empty body lets the command line decide again: "Automatic"). On the command line, `--capture-backend libpcap`
+or `--capture-backend afpacket` (or `DENIS_CAPTURE_BACKEND`); a choice saved in Settings wins over the flag. A remote
+agent takes only the flag.
+
+### Capture workers: one interface read by several processor cores (Linux)
+
+Since 4.8.0 an interface read through the AF_PACKET ring can be read by **several capture workers**, each on its own
+processor core. The kernel puts the workers' rings in one fanout group (`PACKET_FANOUT`) and gives each packet to one
+worker by a small program of DENIS's (`PACKET_FANOUT_CBPF`):
+
+* IPv4 and IPv6 packets by their **address pair** (source and destination combined, so both directions of a
+  conversation, every connection between the same two hosts and every fragment of a datagram go to the same worker);
+* every other frame (ARP, LLDP, GOOSE, Sampled Values, PROFINET) by its **MAC address pair**, so one device pair's
+  industrial layer-2 traffic stays on one worker whatever its EtherType;
+* a VLAN tag is skipped, never counted, so a tagged and an untagged copy of a conversation land on the same worker.
+
+Each worker keeps its own tables of the 10-second windows (flows, conversations, east-west, DNS, names, inbound
+handshakes); at the end of each window DENIS combines the workers' parts into one window before it is judged. The
+limits are **shared**, never multiplied: the window tables take room from one budget per interface and window (at
+most `MAX_KEYS` keys of a family in total, and the same for the others; the room kept for control commands in a full
+conversation table is taken one key at a time), the connections tracked across windows (handshakes) are one count for
+the interface, and the gates that thin out repeated observations of a device are one set with one set of ceilings.
+Each worker keeps its own industrial stream and fragment memory with the whole per-thread limits (one address pair is
+read by one worker; N workers hold at most N times 4 MiB of carried bytes and 1 MiB of fragments). Each worker's ring
+gets its share of `--capture-buffer-mib`, but never less than 4 MiB: one large transfer between two hosts lands on one
+ring, which then holds only its share of the time one ring of the whole size held, so the kernel memory is the larger
+of the buffer and N × 4 MiB. Watch `denis_capture_worker_dropped_total` for a worker that drops while the others do not.
+
+**How close it is to one worker.** As long as no window table is full and no worker stalls, the records, alerts and
+evidence are those of one worker: the reference recording read by 2 and 4 workers (an even and an uneven split) gives
+the same text as one worker, byte for byte, in the tests. Known differences (best guess where it says so):
+
+* at a table's limit, up to a few chunks of keys per worker (at most an eighth of the limit) stay unused in a
+  worker's hands, and *which* keys are kept depends on each worker's progress, not on capture order;
+* a key that two workers both see (a device with several addresses behind one MAC, a router's MAC) takes room twice;
+* a window part that arrives after its window was judged (a worker that stalled) is judged as a window of its own, so a
+  rule that counts per window sees two halves;
+* the gates compare times from workers whose clocks differ slightly, so which repeated observation of a device passes
+  can differ (best guess: rarely, and never a first sighting);
+* per-device name caps are applied per worker before the merge (best guess: an edge case with one host behind many
+  server addresses);
+* when a worker ends, its socket leaves the group and the kernel spreads the frames over the others until they stop
+  too; a worker that ends stops its group at once, so this lasts at most about half a second;
+* frames whose network header is not in the first part of the kernel's buffer (some cards and drivers, best guess) are
+  all given to the first worker; the check below finds this.
+
+What it does not do: one pair of hosts is never spread over two workers (a large transfer between two hosts is bounded
+by one worker's speed); libpcap has no fanout here, so an interface read through libpcap has one worker; with tunnel
+decapsulation (`--tunnel-mirror`) the mirrored traffic arrives on one outer address pair, so such an interface keeps one
+worker; on a kernel without the classic BPF fanout (`PACKET_FANOUT_CBPF`, Linux 4.3 and later: best guess) or without
+unique group ids (`PACKET_FANOUT_FLAG_UNIQUEID`, Linux 4.12 and later: best guess) the interface keeps one worker and
+the log says why. The duplicate table (`capture_dedup`) is one per worker (a frame and its copies go to the same
+worker), each registered on its own, so copies merged **across** interfaces are found in every worker's table.
+
+**How to choose.** On Linux, Settings → Capture → Capture method and workers → **Workers**: *Automatic* (no stored value: the start
+command's `--capture-workers` decides, else one worker until DENIS measures the host, a later part of 4.8.0; the card
+shows the number, "Automatic (1 for now)") or 1 to 8. The same through the API: `PUT /api/interfaces/capture-workers`
+with `{"workers": 4}` or `{"workers": "auto"}` (`null`, or a body without `workers`, lets the command line decide again:
+"Automatic"). The card is not shown on macOS or Windows. On the command line `--capture-workers 4` (or
+`DENIS_CAPTURE_WORKERS`). It applies after a restart. More workers help only when one worker cannot keep up (Health:
+the interface's busy share near 1.0, or drops) and each needs a free core.
+
+**How to see it.** The log says `eth1: capture through 4 AF_PACKET rings in a fanout group (...)`. Health lists under
+each capture interface `workers` (per worker: frames, frames per second, the kernel's received and dropped counts,
+busy share, waits for room in the observation queue and their time) and `workers_requested`; `/metrics` has
+`denis_capture_worker_packets_total`, `denis_capture_worker_dropped_total`, `denis_capture_worker_busy_ratio` and
+`denis_capture_worker_queue_wait_seconds_total` with the labels `iface` and `worker`. A worker that stops while the
+others go on is shown as stalled (a gap `worker_stalled`), its interface's workers are stopped and started again
+together, and a window part it sends late is judged as a window of its own, never dropped.
+
+**Check a card before relying on it.** `afpacket_bench capture --iface IF --backend afpacket --workers 4 --secs 30
+--real-iface` (it only reads) prints, per worker, the frames it read and dropped, and ends with `FANOUT CHECK: OK` or
+`FANOUT CHECK: FAILED` (exit code 4) when the kernel gave frames to another worker than the rule names while all
+workers ran (frames read while the run stops are counted apart). `--dump-mismatches 20` prints the first such frames to
+stderr with what the rule read in them.
+
+**How sure we are.** The split rule and the kernel program are checked against each other on every test frame, and the
+limits are tested with eight workers whose clocks differ. Verified on a virtual Ethernet pair in a Linux VM: the kernel
+gave every frame to the worker the rule names, every frame was read once, and DENIS showed both workers in Health.
+**Verified on one real network card** (a USB adapter on a mirror port of an x86_64 server, kernel 6.8, 2026-12-09): with
+2 and with 4 workers the check ended `FANOUT CHECK: OK`, with no lane mismatch and no drops (an earlier run on the same
+adapter reported a failure; the cause was the end of the check itself, when a socket leaves the group, and the check no
+longer counts that). **How much faster it is has not been shown**: that traffic was far too low (about 60 to 70 frames a
+second) for any gain in speed or processor use to show, and on the VM the sender and the workers share four virtual
+cores. **Not yet checked:** a mirror port at load, a VLAN trunk, a card whose offloads split frames, a 10 Gbit/s link.
+
+### Protocol recognition by content
+
+For each flow between a device and the internet, DENIS reads the first bytes of the first two packets that carry data
+(at most 64 bytes of each) and decides from them which protocol the flow carries, on whatever port it runs: TLS, SSH,
+HTTP, FTP, SMTP, IMAP, POP3, Telnet, SIP, RTSP, MQTT, Redis, TFTP, SMB, RDP, Kerberos, MSSQL, NFS, NTP, SNMP, LDAP,
+OpenVPN, WireGuard, IKE and QUIC, and the industrial protocols listed below. The port is never the decision: a flow
+whose first packets match none of these stays **not decided**. The answer is kept with the flow record (`protocol`,
+with `protocol_basis` `content`). Nothing of the payload is stored or sent.
+
+**Industrial protocols: confirmed by content, or a port guess only.** These are recognised from the structure of their
+first packets on any port (Modbus on port 1502 is Modbus), with checks stricter than on their usual port (a length that
+must fill the packet, fixed zero fields, DNP3's header checksum):
+
+| Confirmed by content, on any port | What is checked |
+|---|---|
+| Modbus/TCP | the MBAP header (protocol id 0, a length that fills the packet), a public function code and its size |
+| S7comm and S7comm-plus (Siemens) | ISO-on-TCP with the S7 header, or a connection request with S7's transport selectors |
+| EtherNet/IP | the encapsulation header (a known command, a length that fills the packet, options 0) |
+| DNP3 | start bytes 0x05 0x64 and the header CRC |
+| BACnet/IP | the BVLC header (type 0x81, a function, the datagram's length) and the NPDU version |
+| OPC UA | the message type and size; for a Hello the protocol version and buffer sizes |
+| IEC 60870-5-104 | the APCI frame and, for data, the ASDU type and cause |
+| Omron FINS | the FINS header and a command code DENIS knows (UDP), or the FINS/TCP header |
+| HART-IP | the header with a byte count equal to the packet |
+| KNXnet/IP | the header (length 6, version 0x10, a service type, the packet's length) |
+| MQTT | the CONNECT or CONNACK packet |
+
+Named **by port only** (a *port guess*, never a recognised protocol; the console and alerts say so in words):
+EtherNet/IP I/O on UDP 2222, CoAP, IEC 61850 MMS, PROFINET, CODESYS, Niagara Fox, GE SRTP, MELSEC, PCWorx,
+Unitronics PCOM, Red Lion Crimson, and every industrial protocol inside TLS (Modbus, OPC UA, IEC 104, DNP3, MQTT and MMS
+on their secure ports: the content is TLS, which is what is confirmed). The ports of a port guess come from a table
+shipped with DENIS (`src/port_table/ports.tsv`, made by `tools/gen-port-table.py` from the IANA service name registry and
+the protocols' own documents; DENIS never downloads it); each row says whether the port was checked against the IANA
+registry (documented) or not (best guess). Like every protocol here, the industrial ones are judged on flows between a
+device and the internet only in this release; DENIS's industrial conversations between local devices are read by their
+own decoders on the usual ports, as before.
+
+What "a flow" is here: one device, one remote address, one transport (TCP or UDP) and one service port, in one 10 s
+window. All connections of a device to the same remote service in a window share one decision, made on the first two
+data packets of the window; once it is decided, no later packet of it is read in that window. In the next window it is
+judged again on that window's first data packets. So a session that changes protocol is reported per window by what
+the window saw first: an SMTP, IMAP, POP3, FTP or LDAP session that upgrades with STARTTLS, or an RDP session after its
+negotiation, is reported as its own protocol in the window that saw the start and as TLS in the later windows. Where
+two capture workers or interfaces report different protocols for the same flow in one window, the more specific one is
+kept: any other protocol is preferred over TLS.
+
+What it cannot see: anything inside TLS, SSH or a VPN (a tunnel inside TLS on port 443 is TLS); SFTP is reported as SSH,
+FTPS, IMAPS and the like as TLS. Tor and peer-to-peer traffic are not recognised. A long connection whose start DENIS
+did not see often stays not decided (a TLS connection is still recognised by its record headers). Flows between two
+local devices are not judged in this release.
+
+**Where it shows in the API.** Each destination a device's traffic baseline keeps records, from 4.8.0 on, up to eight
+services (transport and service port, newest first) with the protocol recognised in a window of that service: over the
+windows the more specific answer stays (an RDP or STARTTLS session that later shows only TLS stays RDP or SMTP), and of
+two equally specific answers the newer. The destination rows of `GET /api/assets/{id}/baseline` and
+`GET /api/baseline/destinations` carry `services` and, for the newest service, `transport`, `port` and either `protocol`
+with `protocol_basis` `content`, or `port_guess` (the service the port usually carries, from the port table; a guess,
+never a protocol). The relationship rows of `GET /api/events/{id}/investigate` (`between`) and the industrial
+conversations of `GET /api/assets/{id}/context` carry the same fields. All are optional and left out when absent: a
+destination recorded before 4.8.0 has none until it is used again.
+
+The setting `capture.classify` (a JSON boolean; nothing saved means on) switches it off. It is read once at start: a
+change takes effect at the next start of DENIS. There is no console control yet. While the analysis is more than 30
+seconds behind the network, the recognition pauses by itself and goes on below 10 seconds; each capture worker checks
+the delay about once a second of capture time. Health lists the pause among the gaps as "protocol recognition paused".
+During a pause every packet is still accounted, only no protocol is decided. While the setting has it off, it never
+pauses (there is nothing to pause).
+
+**How sure we are.** Most signatures follow fields fixed by the protocol's specification (documented); a few value
+ranges are chosen from practice where the specification leaves them open (best guess, marked in the code): the word
+SMTP or FTP in a 220 greeting, the Telnet option codes in use, the NTP root delay and dispersion, the OpenVPN packet
+layouts, the S7 header ranges, the FINS gateway count and FINS/TCP header, and the HART-IP message ranges. Each is checked in tests with built packets, packets cut short and look-alikes with one field wrong, and DNS
+queries are checked not to be taken for NTP. Random bytes matched fewer than 1 in 100,000 times in the tests. Not yet
+checked against recordings of real traffic of every protocol.
 
 ## Alert notifications
 
@@ -1040,8 +1281,10 @@ stays out of the process list).
 | `-i`, `--iface` | yes | the default-route interface | interface to monitor |
 | `--mirror-iface` | yes | none | capture-only interface (switch mirror/SPAN port); repeatable; implies `--flows` |
 | `--mirror-subnet` | yes | none | extra subnet to treat as local for a mirror port; repeatable |
-| `--capture-buffer-mib` *env* | yes | 32 on mirrors, system default on the main interface | kernel capture buffer in MiB, `MIB` or `IFACE=MIB`, 0-1024; repeatable; see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
-| `--capture-batch-ms` | yes | off | mirror interfaces receive packets in batches of up to this many milliseconds (10-250) instead of one by one; see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
+| `--capture-buffer-mib` *env* | yes | 32 on mirrors; on the main interface 4 with the AF_PACKET ring, the system's default with libpcap | kernel capture buffer in MiB, `MIB` or `IFACE=MIB`, 0-1024; repeatable; see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
+| `--capture-batch-ms` | yes | off | mirror interfaces receive packets in batches of up to this many milliseconds (10-250) instead of one by one (with the AF_PACKET ring: the hand-over time of a partly filled block); see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
+| `--capture-workers` *env* | yes | `auto` (one worker) | capture workers per interface read through the AF_PACKET ring, `auto` or 1-8; Settings → Capture → Capture method and workers overrides it on `run` (after a restart); see [Capture workers](#capture-workers-one-interface-read-by-several-processor-cores-linux) |
+| `--capture-backend` *env* | yes | `afpacket` on Linux, `libpcap` elsewhere | `afpacket`: on Linux the AF_PACKET ring, libpcap when it does not open or keeps failing; `libpcap`: libpcap everywhere; Settings → Capture → Capture method and workers overrides it on `run` (after a restart); see [Capture backend](#capture-backend-the-af_packet-ring-on-linux) |
 | `--sweep-interval` | yes | 300 | seconds between ARP sweeps |
 | `--rescan-interval` | yes | 1800 | minimum seconds between port scans of one host |
 | `--passive-only` | yes | off | never transmit ARP, ICMP, TCP probes (nor the IPv6 discovery below); a configured [RADIUS accounting](radius-accounting.md) receiver still listens and answers the records sent to it |

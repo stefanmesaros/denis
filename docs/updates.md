@@ -316,7 +316,7 @@ link to the setting; *Dismiss for 30 days* hides it for 30 days. It also says so
 installation cannot replace its own program (see the requirements below). `--no-update-check` still means nothing is
 contacted, and then nothing is installed either; the advisory is not shown for such a build.
 
-**Security releases.** The maintainer marks a release that fixes a security problem (see RELEASING.md): it then
+**Security releases.** The maintainer marks a release that fixes a security problem (the maintainer's release process): it then
 carries a file `SECURITY-RELEASE`, and the console shows it as a security update. On usedenis.com the mark is part of
 the signed list of what the host holds; on GitHub it is the presence of that file among the release's files, which is
 not checked against a signature. Either way the mark is only a label: it makes the notice louder and never decides
@@ -378,7 +378,7 @@ What 4.4.0 does not do, or has not proven, so that nothing here comes as a surpr
 * **PostgreSQL and high availability are Experimental.** The pair, the write fence and tenants on PostgreSQL were tested with
   PostgreSQL 16 in containers, with two processes on one machine and in a local fault lab. They were not run on a managed
   PostgreSQL service, not over many hours, and nothing was measured with 10, 50 or 100 tenants. Two lab scenarios (a
-  half-open link to the database) are fixed but not yet confirmed in the lab ([details](high-availability.md#where-things-stand-in-44)).
+  half-open link to the database) are fixed but not yet confirmed in the lab ([details](high-availability.md#where-things-stand)).
 * **New connectors are Experimental:** TP-Link Omada, MikroTik Wi-Fi and Cisco Catalyst 9800 were not tried on real
   equipment in 4.4.0. Since 4.4.2 TP-Link Omada is verified on a real controller and carries no label. Azure stays Experimental. UniFi Wi-Fi blocking, the Cisco FDM and FMC firewalls (virtual) and AWS were tested in
   a lab and carry no label ([validation](nac/validation.md)). Hyper-V and NSX are read only.

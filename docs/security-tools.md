@@ -20,7 +20,7 @@ is sent in the OT profile unless `--active` is given.
 |---|---|---|
 | ARP sweep | every 300 s (`--sweep-interval`, at least 30 s) | an ARP "who-has" for every address of the subnet (a /24 at most), two passes, paced 2 ms apart (50 ms in the OT profile) |
 | Ping (ICMP echo) | each sweep, unless the ping is switched off | one echo request to every host that answered the ARP sweep, 800 ms timeout |
-| TCP port scan | per host, at most once per 1,800 s (`--rescan-interval`), and for every host when someone presses **Scan now** (`POST /api/scan`); never while the port scan is switched off | a plain TCP connect (full handshake, no half-open SYN scan) to each of 73 common ports (the list in `SCAN_PORTS`, `src/fingerprint.rs`), up to 64 connections at a time, 800 ms timeout each |
+| TCP port scan | per host, at most once per 1,800 s (`--rescan-interval`), and for every host when someone presses **Scan now** (`POST /api/scan`); never while the port scan is switched off | a plain TCP connect (full handshake, no half-open SYN scan) to each of 81 common ports (the list in `SCAN_PORTS`, `src/fingerprint.rs`), up to 64 connections at a time, 800 ms timeout each |
 | Banner reads | after the port scan, on ports found open (so never while the port scan is off) | one connection to each of ports 21, 22, 25, 80, 8000, 8080 and 8888 found open (read the greeting or the HTTP header); ports 23, 445, 1433 and 3306 (Telnet, SMB, MSSQL, MySQL/MariaDB) as well, unless `--no-extended-banners`. SMB and MSSQL send a short fixed negotiation (nothing is authenticated) |
 | Certificate and web page probe | **off by default**; when switched on, every 24 h or 7 days | TLS handshakes (plus two short checks whether the server still accepts old TLS versions or weak ciphers) and one `GET /` on ports the port scan already found open; at most 8 devices at a time |
 | IPv6 discovery | only with `--ipv6` | one all-nodes echo request and at most 1,024 paced Neighbor Solicitations per sweep, link-local only |
@@ -36,7 +36,7 @@ only by a remote agent is protected by what the agent identifies).
 ## Why a security tool may react
 
 * **Port scan.** A scan-detection feature counts how many distinct ports (or hosts) one source touches within a
-  short time. The DENIS server connecting to 73 ports on each of many hosts in one sweep crosses those thresholds
+  short time. The DENIS server connecting to 81 ports on each of many hosts in one sweep crosses those thresholds
   by design. Because DENIS completes the handshake and then reads or closes the connection, it looks like a
   connect scan.
 * **ARP.** An ARP request for every address of the subnet from one host looks like ARP reconnaissance to tools that
@@ -93,7 +93,7 @@ A brand-new installation of 4.4 or later starts with the **port scan off**: the 
 
 Two switches, each on by default (an install that never changes them sends exactly what it sent before 4.2):
 
-* **Port scan**: the TCP connect scan of the 73 ports, on schedule, on **Scan now**, and when a single device is
+* **Port scan**: the TCP connect scan of the 81 ports, on schedule, on **Scan now**, and when a single device is
   scanned again (**Scan again**, a fix confirmation, a risk re-check, a work item's verification; a device whose port
   scan is off is reported as excluded from probing instead). The banner reads are part of it: they only connect to
   ports the scan has just found open.

@@ -49,7 +49,7 @@ Rule names for `--rule-weight`: `new_device`, `new_destination`, `volume_anomaly
 `remote_access_tool`, `ot_recon`, `ot_cross_cell`, `ot_new_protocol`, `ot_remote_access_path`,
 `ot_write_rate`, `ot_offhours_command`, `ot_exception_burst`, `inbound_bruteforce`, `inbound_then_fetch`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `anonymizer_contact`, `admin_spread`, `new_admin_listener`,
-`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`.
+`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`.
 
 Every alert carries **advice**: click an alert (Alerts or Events tab) to see its summary, *why* it scored what
 it did, and *what to do next*. The same advice is in `GET /api/meta/options` (`advice`).
@@ -155,6 +155,32 @@ entry matches nothing (the list says how many it holds), and for HTTPS only the 
 Encrypted Client Hello and QUIC hide the server name too. A match says a device asked for the name or the address, never that
 what it got was bad.
 
+## The rules added in 4.8, at a glance
+
+DENIS 4.8 adds three detections that read the **protocol recognised by content** (see
+[Protocol recognition by content](deployment.md#protocol-recognition-by-content)). Each judges only a flow whose protocol was
+decided from the first packets; a flow with no decision (a connection DENIS did not see begin, a tunnel inside TLS,
+recognition switched off or paused) is never judged, and no rule here reads a port to guess a protocol. **On an installation
+that already existed they arrive switched off** and carry the mark **New in 4.8.0** ([how that works](#new-rules-in-a-release));
+none is recommended, because each has ordinary causes. All three need `--flows` on the link to the internet: the recognition
+works on traffic between a device and the internet, and **flows between two local devices are not judged in this release**.
+
+| Rule | What it detects | Needs | Never quiet |
+|---|---|---|---|
+| [`protocol_on_unusual_port`](#protocol_on_unusual_port-a-known-service-on-an-unusual-port-needs---flows) | SSH, RDP, SMB, Telnet, FTP, MSSQL, Kerberos, LDAP or NFS recognised on a port that is not its usual one, the first time per device and protocol | `--flows` | no |
+| [`cleartext_protocol_in_use`](#cleartext_protocol_in_use-an-unencrypted-protocol-in-use-needs---flows) | Telnet, FTP, POP3, IMAP or SMTP recognised, as one finding per device with a count and the first and last time | `--flows` | no |
+| [`risky_protocol_to_internet`](#risky_protocol_to_internet-a-risky-protocol-with-the-internet-needs---flows) | SMB, NFS, MSSQL, Kerberos, LDAP, RDP, SSH, Telnet or SNMP with an address on the internet (NTP too for an industrial device), the first time per device and protocol | `--flows` | no |
+| [`syslog_login_failures`](#syslog_login_failures-sign-in-failures-reported-by-syslog-needs-the-syslog-input-experimental) | 10 or more sign-in failures a listed syslog sender reported for one device within 5 minutes | the syslog input | no |
+| [`syslog_config_change`](#syslog_config_change-a-configuration-change-reported-by-syslog-needs-the-syslog-input-experimental) | a configuration change a listed syslog sender reported for a device | the syslog input | no |
+| [`ai_service_first_use`](#ai_service_first_use-an-ai-service-used-for-the-first-time-needs-passive-dns-or-the-capture-of-server-names) | a device uses an AI service of the [AI service list](ai-visibility.md), judged by your policy per service | passive DNS or the capture of server names | no |
+| [`upload_to_ai_service`](#upload_to_ai_service-a-large-upload-to-an-ai-service-needs---flows-and-passive-dns) | 20 MB or more in a day from one device to one AI service (200 MB for a service marked Allowed) | `--flows`, passive DNS | no |
+| [`ai_service_from_unusual_device`](#ai_service_from_unusual_device-an-ai-service-used-by-a-server-or-an-industrial-device-needs-passive-dns-or-the-capture-of-server-names) | a server, NAS, hypervisor, storage system, camera, printer, industrial device or a device at Purdue level 3 or below uses an AI service | passive DNS or the capture of server names | for industrial devices |
+
+**What the flow record cannot say.** It has the two ends, the service port, the bytes each way and the protocol, not which side
+opened the connection. The alerts therefore say "between the device and" and give the bytes each way; they never say "opened
+by". **Scores and holds are low on purpose** (nothing above medium, nothing critical): each rule is a question to ask, not proof
+of an attack.
+
 ## Network rules
 
 ### `new_device`: a device joined
@@ -251,6 +277,10 @@ Two devices claim one IP address within 5 minutes of each other, or an ARP messa
 address. Score 70 (mismatch 45), +25 if the contested address is the **default gateway**, +15 if the claimant
 takes ≥3 addresses in 10 minutes. Not subject to learning. At most 5 alerts per claimant per 10 minutes.
 *Investigate:* the claimant MAC, which switch port it is on, whether a DHCP server hands out duplicates.
+
+*The capture host's own address (4.8.0):* when both hardware addresses answer for one IP and one of them is the capture host's
+own, the evidence adds the question "two hardware addresses of one machine?" (a second network interface of that host that
+answers for the same address). It is a hint only: the alert is not suppressed and the score is the same.
 
 *Sibling interfaces:* one router or access point often answers for the same IP from several radios or
 interfaces whose hardware addresses differ only in the last byte (seen on ASUS mesh gear). Such a pair scores 50
@@ -352,6 +382,13 @@ threshold (capped at +20). The gateway is exempt outright (it routinely re-ARPs 
 discovery tool (Fing, a router's own "network map" feature, Home Assistant, a UniFi controller) seen sweeping
 during the learning period is remembered and never judged again. A sweep that is over in a few seconds is seen too:
 the capture passes on every distinct address a sender asks for (up to 32 per sender every 5 seconds).
+
+*After a restart (4.8.0):* an access point, a phone or any device that restarts asks for its neighbours right after it
+boots. When the device had been heard by this DENIS, was silent for at least 90 seconds and is heard again, its ARP
+requests of the next 5 minutes are marked as "after its own return" and a burst in that time raises no alert. A device
+first seen now, one last seen before DENIS started (nothing proves it was away), and a device that has been up for a long
+time still alert on a burst. *Limit (best guess, not measured):* a device that stays quiet for 90 seconds and then sweeps
+within 5 minutes looks like a restart to this rule.
 
 ### `iot_initiates_admin`: an IoT device opens an admin session *(needs east-west accounting or a mirror port)*
 A camera, printer, TV, smart-home gadget, phone, tablet or industrial field device (PLC, RTU, drive, sensor, building
@@ -576,7 +613,7 @@ alert dialog the same facts have their own **Connection from the internet** sect
 name, country, network, threat list, service and port, attempts, handshakes completed, first and last seen, bytes each
 way, the devices it reached, plus the handshake evidence), not only the raw details.
 
-*Who opened it:* the alert dialog's **Investigate** arrows and the device panel's **Recent destinations** carry an
+*Who opened it:* the alert dialog's **Investigate** arrows and the device window's **Recent connections** (Traffic section; *Recent destinations* before 4.8.0, which now also says [what each connection was](connection-protocols.md)) carry an
 **Initiated by** label: *this device*, *the other side* or *unknown*, each *confirmed* (a seen TCP handshake or a decoded
 request) or *guessed* (from the port numbers), with a tooltip. An address that completed a handshake into the device is
 *the other side (confirmed)* for the port it connected to; every other internet flow says *unknown*, because traffic
@@ -598,7 +635,7 @@ written to the audit log). **More → Mute this rule for this device…** in the
 again* before 4.6.0) still adds an exception for the device; it ends after the time you choose there (90 days unless you
 change it, or no expiry). To judge one
 device strictly, with no learning at all (every completed inbound connection alerts, whatever it did during learning),
-switch on **Alert on every connection from the internet** in the device panel's Overview (it adds the tag
+switch on **Alert on every connection from the internet** in the device window's Overview (it adds the tag
 `alert-on-inbound`; editors).
 
 *Health:* if a burst of scanning fills the capture's per-window limits (`flow::MAX_INBOUND_KEYS` sources per window,
@@ -767,6 +804,14 @@ from DNS never means the device visited that site). What this version does not r
 direction, first and last packet inside the window, whether a TCP handshake completed, the capture interface, the DNS TTL,
 the CNAME chain) is listed as such, and the console says which program made the connection cannot be known from the network.
 The snapshot lives as long as the alert. See [Threat lists](threat-lists.md#connection-evidence-450).
+
+*Spamhaus ASN-DROP, clearer text (4.8.0).* When the list names a whole autonomous system, the alert says so in its own
+text: which device contacted which address (protocol, port, bytes sent and received in the window), that this address is
+not listed by itself but lies in an autonomous system (number and, when the IP enrichment knows it, the name) that the list
+names as a whole, and what to do next. The evidence lines add how many capture windows of the batch hold the contact (a
+further contact within 6 hours raises no new alert) and the next step; the connection evidence shows the time. Score,
+severity and the moment the alert fires are the same as before.
+
 
 ### `dns_threat_domain`: a known-bad domain looked up *(needs passive DNS)*
 A device looks up a name that a threat feed lists as malware infrastructure (abuse.ch ThreatFox domain indicators,
@@ -940,8 +985,19 @@ already uses is not reported. Score 55 (medium): a port is weaker evidence than 
 ### `vpn_tunnel_start`: a new VPN tunnel to the internet *(needs `--flows`)*
 A device opens a VPN tunnel to a public address **for the first time**: WireGuard (UDP 51820), OpenVPN (UDP or TCP
 1194), IPsec (IKE UDP 500, NAT-T UDP 4500, ESP), L2TP (UDP 1701) or PPTP (TCP 1723, GRE). Traffic inside the tunnel is
-hidden from DENIS and from your firewall. A flow records the lower of its two ports, so WireGuard is seen when the
-device's own port is above 51820 or both sides use it.
+hidden from DENIS and from your firewall. A flow records the lower of its two ports, with one rule for tunnel ports: a
+tunnel port counts only as the **remote's** port. A device's own source port that happens to be 1194 (cameras and other
+gadgets send from random low ports) is not a tunnel, and neither is a service the device hosts on a tunnel port. So
+WireGuard is seen when the remote's port is 51820 or both sides use it, no longer when only the device's own port is
+51820. When both ports are between 1024 and 32767, the remote's port is taken as the service port, unless the TCP
+handshake shows the device is the side that listens: a SYN from the remote, or the device's SYN+ACK. A port the device
+answered a SYN on stays its service port for later packets too, so a client behind carrier-grade NAT that reaches RDP
+on 3389 from source port 20417 makes one flow on 3389, not one per source port (verified by tests). UDP has no
+handshake: a UDP service a device hosts on 1024..32767, reached from a client port below 32768, is still recorded on
+the client's port, and so is a TCP connection whose handshake DENIS did not see on a port it has not seen the device
+answer on (a device's own tunnel port is never taken). The flow record
+carries no payload, so every tunnel here is a **port guess** (the evidence says "port guess, content not seen"); OpenVPN
+on port 1194 alone scores 40 instead of 55. Content checks (the OpenVPN handshake) come with content classification.
 
 *Learning:* each device learns the tunnel kinds it uses: silently while the site learns and for one learning period
 after these rules first saw the site's flows. Afterwards the first use of a kind by a device is reported once and
@@ -1140,7 +1196,9 @@ the update servers that a NAS or a router asks as a client of the provider (`che
 most 64; each one is named in the provider's own documentation or, marked *best guess* in the source, in a widely used update
 client). A lookup whose question name or CNAME target is such a host is not reported and not learned; a name of your own under
 the provider (`my-box.dyndns.org`) still is. A list fetched between releases cannot remove these hosts: the ones that shipped
-stay. The names a NAS maker gives its own devices (`synology.me`, `myqnapcloud.com`) are not on the
+stay. The alert is raised once per device: the device's use of dynamic DNS is learned with its baseline, which is saved
+across restarts, so the same device looking up the same name every night is one alert, not one a night (checked in 4.8.0
+with 15 nights and a restart each night). The names a NAS maker gives its own devices (`synology.me`, `myqnapcloud.com`) are not on the
 list. **What it does not do.** It does not judge cameras, printers, TVs and other IoT devices, phones, computers with a private
 address, or a device that resolves names for others (a local DNS server: its lookups are its clients'). A device that used
 dynamic DNS while the network learned (the first `learning_secs` after passive DNS first reached DENIS) has learned it: the
@@ -1242,6 +1300,162 @@ use. *Score:* 40; 10 less when the client is a server or an IoT or industrial de
 is managed this way: scored lower, not skipped). *Cooldown:* one alert per device and protocol per 24 hours. Not never-quiet; the
 breaker may pause it. Use `--rule-weight cleartext_admin_use=<weight>`. *Typical false positive:* an old device that only speaks
 Telnet. *Investigate:* the program that opened the connection; move to SSH, SFTP or an encrypted VNC where possible.
+
+### `protocol_on_unusual_port`: a known service on an unusual port *(needs `--flows`)*
+*Added in 4.8. Not recommended by default: on an upgraded installation it arrives switched off (the mark "New in 4.8.0" on the Rules page).*
+
+**What it detects.** A flow whose protocol DENIS recognised **by content** as SSH, RDP, SMB, Telnet, FTP, MSSQL, Kerberos,
+LDAP or NFS, on a port that is not that protocol's usual one: SSH on 2222, RDP on 4489, Telnet on 2323. The usual ports are the
+registered ones (documented): SSH 22 and 830, RDP 3389, SMB 445 and 139, Telnet 23, FTP 21, MSSQL 1433, Kerberos 88 and 464, LDAP
+389 and 3268, NFS 2049. The port is the flow's service port, the lower of its two ports or the remote's port, or the device's port when the TCP
+handshake shows the device listens on it (see `vpn_tunnel_start`), so a connection between two high ports without a seen
+handshake names one of them. NFS on a port below 1024 is never judged: a Linux NFS client binds a reserved
+source port by default (`resvport`, documented in nfs(5)), so that port is most likely the client's own, and the flow record
+does not keep the other one (an NFS server on another reserved port is therefore not reported). **Learning.** Each device learns, per protocol (one bit each, in its baseline), that it
+was seen on an unusual port: silently while the site learns and for one learning period after these rules first saw its flows.
+After that the first time a protocol is seen on an unusual port on a device it is reported once and learned (taken back when the
+alert is lost); it is not reported again for that device and protocol, whatever the port. *Score:* 35 (low); +10 when the other
+end is on the internet; +10 on a server, NAS, industrial device or a device at Purdue level 3 or below; at most 55 (medium).
+*Cooldown:* one alert per device per hour; a protocol first seen during that hour is reported after it. Not never-quiet; the
+breaker may pause it. Use `--rule-weight protocol_on_unusual_port=<weight>`. The alert names the device, the protocol, the port
+and the usual one, the other end, the direction as bytes each way, and says "recognised by content". *Typical false positive:* a
+service an administrator moved on purpose, and a database server with a named instance (MSSQL chooses its own port); the first
+time is the only alert. *Investigate:* the program on the device that listens on or connects to that port.
+
+### `cleartext_protocol_in_use`: an unencrypted protocol in use *(needs `--flows`)*
+*Added in 4.8. Not recommended by default: on an upgraded installation it arrives switched off.*
+
+**What it detects.** A flow recognised **by content** as Telnet, FTP, POP3, IMAP or SMTP: sessions that start in the clear, so
+a name, a password or a mail can be read by anyone on the path. It is one finding per device, not one alert per flow: DENIS keeps,
+per device and protocol, a small tally (the number of flow windows, the first and the last time, and an example address and port,
+at most 20,000 tallies for the whole site, the oldest dropped first) and one alert per device per 24 hours gives every
+cleartext protocol the device used since its last alert; the tally then starts again. The tally is in memory: after a restart it
+starts again. It is counted while the site learns but nothing is raised until the learning period is over. *Score:* 35 (low);
++10 when a session was with an address on the internet; 5 less on an industrial or IoT device (old equipment is often limited to
+these protocols; scored lower, not hidden); at most 45. **SMTP alone** scores 15 (25 with an address on the internet), below
+the minimum score of 30 (changed in 4.8.0): mail between servers on port 25 and submission on 587 start in the clear and are
+normally upgraded with STARTTLS, which DENIS cannot see, so a mail server or a printer that mails scans would otherwise get an alert
+every day. SMTP is still counted in the tally and named, with its count, in the alert when the device also used another cleartext
+protocol; an administrator who lowers the minimum score sees SMTP alone again. *Cooldown:* 24 hours per device. Not never-quiet; the breaker may pause it. Use
+`--rule-weight cleartext_protocol_in_use=<weight>`.
+**What it cannot say.** "Without TLS" means the *start* of the session was in the clear: a flow DENIS recognised as FTP, POP3,
+IMAP or SMTP began with that protocol's own greeting, not with a TLS hello. A session that is upgraded afterwards (STARTTLS, AUTH
+TLS) looks the same at the start, and DENIS cannot see the upgrade; the alert says so. **Left out for now:** SNMP v1 and v2c with
+a community in the clear: the flow record carries the protocol, not the SNMP version, so a v3 session cannot yet be told from a
+cleartext community. *Typical false positive:* a mail server that always upgrades with STARTTLS, and an old device that only
+speaks Telnet. *Investigate:* the program that opened the connection; move to SSH, SFTP or the encrypted form of the mail protocols.
+The rule `cleartext_admin_use` is the older rule for Telnet, FTP, rlogin and VNC **between two local devices**, by port; the two do
+not read the same traffic.
+
+### `risky_protocol_to_internet`: a risky protocol with the internet *(needs `--flows`)*
+*Added in 4.8. Not recommended by default: on an upgraded installation it arrives switched off.*
+
+**What it detects.** A flow recognised **by content** as SMB, NFS, MSSQL, Kerberos, LDAP, RDP, SSH, Telnet or SNMP between a
+device and a public address. The first five are made for the local network and should not cross the internet; RDP and SSH are
+administration protocols that people do use from outside, so they score lower. **NTP** is judged only for an industrial device
+or a device at Purdue level 3 or below, whose time should come from inside; a workstation's NTP is normal and never judged.
+**Learning.** Per device and protocol the first time only (one bit each, in the baseline), learned silently while the site learns;
+after that the first use is reported and learned (taken back when the alert is lost); one alert per device per six hours names
+every new protocol. *Score:* 50 for SMB, NFS, MSSQL, Kerberos, LDAP, Telnet and SNMP; 40 for RDP and SSH; 45 for NTP of an
+industrial device; +10 on a server, NAS, industrial device or a device at Purdue level 3 or below; at most 60 (medium). A device
+with the **personal** noise profile that only used SSH or RDP is recorded in the quiet stream, not raised. Not never-quiet; the
+breaker may pause it. Use `--rule-weight risky_protocol_to_internet=<weight>`.
+**SNMP between DENIS and the equipment it manages is never a finding.** The device is the DENIS host (its poller), or the other
+end is the address of a switch on your SNMP list (*Settings* → switches, with or without a port). When that list cannot be read,
+an SNMP flow is not judged at that time (cannot tell, never "not managed"). **What the record cannot say:** which side opened the
+connection. An internet client reaching a service you exposed on purpose looks the same as the device reaching out, so this rule
+may name an exposed SSH or RDP server once; `inbound_from_public` is the rule for the inbound side. **Left out for now:** DNS (it
+is not in the recognition catalogue, so a DNS flow is never a recognised one) and NTP of devices other than industrial ones: no
+clear signal says which other devices should not use the internet's time or name servers, and the rule does not guess.
+*Typical false positive:* a person working remotely over RDP or SSH, a provider that manages a device. *Investigate:* whether the
+connection is planned; if not, close the port at the firewall and look at the device.
+
+### `syslog_login_failures`: sign-in failures reported by syslog *(needs the syslog input; Experimental)*
+*Added in 4.8. Recommended: it does nothing until the syslog input is switched on and the device is listed as a sender.*
+
+**What it detects.** At least 10 sign-in failures (`syslog_login_failures_count`) that the syslog input's recognisers read
+for one device within 5 minutes (`syslog_login_failures_window_min`), on DENIS's receive time. *Score:* 55 (medium); 75 (high)
+when a successful sign-in from one of the failing remote addresses is reported within the window (the alert says so).
+*Cooldown:* 30 minutes per device. The evidence holds the message ids (at most 20), the count, the first and last receive time,
+the remote addresses (at most 8), how many user names (`user_count`; the names themselves never go into an alert, its lines
+show them, hidden from tokens, the MSP technician and roles below the setting, as RADIUS accounting), the transport and the sender entry, and `reported: true`. **Reported, not observed:** the sender stated it and DENIS
+did not see it, so a spoofed or wrong line can raise it; it is **never a source of an automatic action** (rule responses,
+automatic enforcement and Autopilot refuse it with the code `reported_evidence`; it never makes an incident high confidence, so never "act now", whatever its weight), whatever the transport, a client certificate
+included. A person can act from the alert by hand. Never from one failed sign-in, an unrecognised line, the syslog severity or a
+line bound to no device.
+
+### `syslog_config_change`: a configuration change reported by syslog *(needs the syslog input; Experimental)*
+*Added in 4.8. Not recommended by default: it is held until an administrator accepts it (configuration work is often planned).*
+
+**What it detects.** A configuration change that the syslog input's recognisers read for a device (Cisco IOS `CONFIG_I` and the
+logged command line, MikroTik, FortiGate). *Score:* 35 (low). *Cooldown:* 30 minutes per device. The alert says "a named user"
+and via what when the line says so, never the name (its lines show it, under the same rule) and never the command (it is
+not stored). Reported, not observed, and never a source of an
+automatic action, as above.
+
+### `ai_service_first_use`: an AI service used for the first time *(needs passive DNS or the capture of server names)*
+*Added in 4.8. Not recommended by default: which device uses which AI service is monitoring of people at work, so the rule is
+held on an upgrade and off on a new installation until an administrator accepts it. See [AI visibility](ai-visibility.md).*
+
+**What it detects.** A device looks up a name of an AI service on the [AI service list](ai-visibility.md#the-catalogue)
+(ChatGPT, Claude, Gemini, the AI APIs and others), or sends it as the TLS server name when the capture of names on the wire is
+on. Only list rows that carry AI only count: a name shared with other use (`ai_only: false`, such as a suite's common host) is
+never taken as AI use; add an own row if you want such a name judged. The DENIS host is never judged, and neither are the
+lookups of a local DNS server (they are its clients'). **What happens depends on your AI service policy** (per service, and
+optionally per site, `PUT /api/ai-services/policy`):
+
+| Decision | What the rule does | Score |
+|---|---|---|
+| **Allowed** | counted (learned), never reported | none |
+| **Not allowed** | reported once per device and service per day, on every day of use, also while the site learns | 55 (medium) |
+| **Not reviewed** (the default) | learned in silence while the site learns (and for the learning time after passive DNS or the names on the wire were first seen); after that the first use per device is reported once and learned | 40 (low) |
+
+*Cooldown:* 24 hours per device and service. The device keeps at most 32 learned services (the oldest goes first).
+**Evidence:** the device, the service with its vendor and kind, the names seen (at most five), how each was seen (*name from the
+device's own DNS answer*, *TLS server name*), the first and last time and the count, the bytes sent to the service today when
+`upload_to_ai_service` counted them, the decision and the site, and what DENIS cannot see. **No user name** is put into the alert:
+alerts reach API tokens and the MSP technician, whom the identity setting keeps names from; the device window shows the user
+under that setting. Not never-quiet; the breaker may pause it. Use `--rule-weight ai_service_first_use=<weight>`.
+*Typical false positive:* none in the usual sense: the use is real, the question is whether it is approved. *Investigate:* ask
+the device's user; mark the service Allowed or Not allowed in the policy.
+
+### `upload_to_ai_service`: a large upload to an AI service *(needs `--flows` and passive DNS)*
+*Added in 4.8. Not recommended by default: on an upgraded installation it arrives switched off.*
+
+**What it detects.** A device sends **20 MB** or more (`ai_upload_mb`) in one day to one AI service of the
+[AI service list](ai-visibility.md). The service is found as in `upload_to_file_share`: the device's own passive-DNS answers
+name the address the flow went to, and that name is on the list (rows with `ai_only: false` never count). A flow to an address
+the device never looked up is not judged. When the same address serves several names, the bytes may belong to another site
+the device also used (best guess; the alert shows the names). The day runs 24 hours from the first counted record, in the
+same bounded day table as `daily_upload_new_owner`. **Your AI service policy:** a service marked **Allowed** is reported only
+from the larger threshold, **200 MB** (`ai_upload_big_mb`), because an approved chat service is still no reason to send
+hundreds of megabytes to it; set `quiet_allowed_uploads` in the policy to never report uploads to allowed services. The
+thresholds are **best guess**: measure normal use on your network and change them. **Which devices:** the same as
+`daily_upload_new_owner` (not servers, hypervisors, storage, NAS, network equipment, the DENIS host and the default gateway;
+a server calling an AI service is `ai_service_from_unusual_device`'s). **Learning:** a device that sent the threshold or more to
+an AI service while the site learned is a regular heavy user and is not judged by this rule. *Score:* 45 (low); +10 from 200 MB;
++10 for a service marked Not allowed; +15 on an IoT or industrial device. *Cooldown:* 24 hours per device and service. The alert
+gives the service, the bytes, when the day started, the threshold, the names and what DENIS cannot see (what was sent). Not
+never-quiet; the breaker may pause it. Use `--rule-weight upload_to_ai_service=<weight>`.
+*Typical false positive:* a person who uploads a long document or a recording for an approved purpose. *Investigate:* ask what
+was uploaded.
+
+### `ai_service_from_unusual_device`: an AI service used by a server or an industrial device *(needs passive DNS or the capture of server names)*
+*Added in 4.8. Recommended: it judges devices, not people, and is rare.*
+
+**What it detects.** A device of a type that rarely has a reason to call an AI service uses one: a server, database server,
+hypervisor, storage system or NAS, a camera, a printer, an industrial device, or a device you placed at Purdue level 3 or
+below. Malware has used AI services as its command channel (an AI model asked to write the next commands; an AI assistant
+service used to pass messages). Same names and exclusions as `ai_service_first_use`. **Learning:** per device and service,
+learned in silence while the site learns (an integration that was there before is not reported); after that the first use is
+reported once and learned (at most 32 services per device). **Your AI service policy does not silence it:** Allowed is a
+decision about people using a service, not about a server or a controller calling it. While this rule runs,
+`ai_service_first_use` leaves a not-reviewed service of such a device to it (one alert, not two). *Score:* 60 (medium);
++15 (high) for an industrial device or a device at Purdue level 3 or below. **Never quiet for industrial devices:** "This is
+normal" and the noise profiles never hide it there. *Cooldown:* 24 hours per device and service. Use
+`--rule-weight ai_service_from_unusual_device=<weight>`.
+*Typical false positive:* a product feature you approved (a document server that summarises, a camera with a cloud assistant).
+*Investigate:* which program on the device made the connection.
 
 ### `llmnr_nbns_responder`: a device answers name queries for other names *(needs `--flows`; IPv4 only; Experimental)*
 *Added in 4.4. Recommended: on an upgraded installation it arrives off with the mark "New in 4.4.0" and you turn it on with its switch; a new installation has it on.*
@@ -1849,7 +2063,11 @@ On the **Rules** page (administrators):
 
 * **Weight, minimum score and thresholds**, as before. Every rule also has **Alert only from score**: below it that
   rule is only logged, whatever the global minimum is. New settings include the burst size and window of
-  `new_device_burst`, the repeat gaps of the OT rules and how many Purdue levels apart count as skipping.
+  `new_device_burst`, the repeat gaps of the OT rules and how many Purdue levels apart count as skipping. The AI service
+  rules have two (4.8.0, both **best guess**): `ai_upload_mb` (default 20 MB sent to one AI service by one device in a
+  day) and `ai_upload_big_mb` (default 200 MB: the higher threshold, which also applies to a service marked Allowed); see
+  [`upload_to_ai_service`](#upload_to_ai_service-a-large-upload-to-an-ai-service-needs---flows-and-passive-dns). The
+  decisions per AI service are not a rule setting: they are [your policy](ai-visibility.md#your-policy-per-ai-service).
 * **Exceptions**, per rule: see [Exceptions](#exceptions) below.
 * **Mute this rule for this device…**, on an alert itself (its detail dialog, under **More**; administrators; called
   *Never alert on this again* before 4.6.0, and *Add exception* in older notes): adds the right exception for that exact
@@ -2275,6 +2493,12 @@ this**: the lists in use are the ones that came with the version, whatever was f
 * **Signed.** The file is signed with the release key, like the program; a copy whose signature does not verify is not read.
 * **The previous list stays.** A copy that is older than the list in use, much smaller (less than half), has too many invalid names or
   does not read is refused whole, and the reason is shown. Only a newer, valid list is used.
+* **The AI service list is the one exception (4.8.0).** When the signature and the format of the file hold and only its AI service
+  catalogue fails its check (a catalogue format this version does not read, a row without a source or a read date, much smaller, far
+  too many names), the dynamic-DNS and file-sharing lists in it are still taken. The AI service list that was in use before stays in
+  use (the one that shipped with your version if none was taken before), the page names the refused part, and Health warns with the
+  code `ai_catalogue_refused` and the reason. The next update that carries a valid AI list clears it. A bad signature, a file format
+  this version does not read, or a failing dynamic-DNS or file-sharing list still refuses the whole file.
 * **Not published yet is not a failure (4.6.2).** A release that carries no `lists.json` (4.6.0 and 4.6.1 did not; from 4.6.2 each
   release does) makes the hosts answer "not found" (HTTP 404). When every host DENIS asks answers that, the page says *No newer list
   has been published yet* with the time of the last check, in plain text and not as a warning; the previous lists stay in use and

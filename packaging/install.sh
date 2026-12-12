@@ -18,7 +18,10 @@
 #   5. installs the program at /usr/local/lib/denis/denis (owned by the "denis" service user, so the
 #      console's own Settings -> Updates can update it later without root), a convenience symlink at
 #      /usr/local/bin/denis, the "denis" service user, the service (a systemd unit, or /etc/init.d/denis
-#      on OpenRC) and /etc/denis/env,
+#      on OpenRC) and /etc/denis/env. With systemd (release 4.8.0 or newer) also the host helper, SWITCHED OFF: a
+#      root-owned copy of the program at /usr/local/libexec/denis/denis-host-helper and the units
+#      denis-host-helper.socket and .service, neither enabled nor started (docs/host-care.md says how to switch
+#      it on: sudo systemctl enable --now denis-host-helper.socket),
 #   6. picks a free port for the web console (8443, or the next free one; --port to choose),
 #   7. starts the service and tells you the address and the one-time administrator password (from
 #      /var/lib/denis/first-admin-password, a file only the service user can read).
@@ -58,8 +61,9 @@
 #                       database; release 4.2.1 or newer, master only). It updates itself to the PostgreSQL build.
 #   --standard          take the standard build even though a PostgreSQL build is installed (it refuses --database-url)
 #   --no-signature-check  verify the SHA-256 only (for systems whose openssl cannot check Ed25519)
-#   --uninstall         stop and remove the program and service, keep the data
-#   --purge             with --uninstall: also delete the data (/var/lib/denis), /etc/denis and the user
+#   --uninstall         stop and remove the program and service (and the host helper), keep the data
+#   --purge             with --uninstall: also delete the data (/var/lib/denis, /var/lib/denis-host-helper),
+#                       /etc/denis and the user
 #   --agent             install a remote agent instead of the master (the options below belong to it)
 #   --master URL        the master's agent address, e.g. https://192.168.1.10:8081 (its "ingest" listener)
 #   --token TOKEN       the agent's token (dat_...), from Sites -> Add agent or "denis agent-token issue".
@@ -99,6 +103,17 @@ ENVFILE=/etc/denis/env
 FLAVOUR_FILE=/etc/denis/flavour  # root-owned: which build the master runs (postgresql or standard), written here
 DATA=/var/lib/denis
 SERVICE_USER=denis
+# The host helper (4.8.0, ADR 0019; systemd only): its own copy of the program in a root-owned folder that the service
+# user cannot write (DENIS's own updater never touches it; this installer replaces it), and two units, written
+# switched OFF. Nothing here enables or starts them.
+HELPER_DIR=/usr/local/libexec/denis
+HELPER_BIN="$HELPER_DIR/denis-host-helper"
+HELPER_SOCKET_UNIT=/etc/systemd/system/denis-host-helper.socket
+HELPER_SERVICE_UNIT=/etc/systemd/system/denis-host-helper.service
+HELPER_REVERT_UNIT=/etc/systemd/system/denis-host-helper-revert.service  # E8: the way back at the next start, off
+HELPER_STATE=/var/lib/denis-host-helper
+HELPER_ETC=/etc/denis-host-helper   # root's own folder: the opt-in file `allow-shutdown` (nothing here creates it)
+HELPER_MIN_VERSION="4.8.0"  # the first release with "denis host-helper"
 
 # Remote-agent mode (--agent). Same program, same user, same signed download as the master install.
 AGENT_UNIT=/etc/systemd/system/denis-agent.service
@@ -566,6 +581,115 @@ write_agent_files() {  # $1 = "keep" leaves an existing agent.env alone; the ser
   esac
 }
 
+write_host_helper_files() {  # $1 = the program just verified. Its root-owned copy and the two units, switched OFF
+  local dir="$ROOT$HELPER_DIR" new
+  [ -L "$dir" ] && die "$HELPER_DIR is a symbolic link; the host helper's folder must be a plain folder owned by root"
+  mkdir -p "$dir"
+  chmod 755 "$dir"
+  new="$dir/.denis-host-helper.new"
+  rm -f "$new"
+  install -m 755 "$1" "$new"
+  if [ -z "$ROOT" ]; then chown root:root "$dir" "$new"; fi
+  mv -f "$new" "$ROOT$HELPER_BIN"   # a rename: a running helper keeps its old copy until it is restarted
+  mkdir -p "$ROOT$(dirname "$HELPER_SOCKET_UNIT")"
+  helper_socket_unit > "$ROOT$HELPER_SOCKET_UNIT"
+  helper_service_unit > "$ROOT$HELPER_SERVICE_UNIT"
+  helper_revert_unit > "$ROOT$HELPER_REVERT_UNIT"
+  chmod 644 "$ROOT$HELPER_SOCKET_UNIT" "$ROOT$HELPER_SERVICE_UNIT" "$ROOT$HELPER_REVERT_UNIT"
+}
+
+host_helper_no_pending() {  # a change of the management address still waits: take its way back first, or refuse (the new
+  # address would otherwise stay for good once the program its timers run is gone)
+  pending="$ROOT$HELPER_STATE/address/pending.json"
+  [ -e "$pending" ] || return 0
+  if [ -z "$ROOT" ] && [ -x "$HELPER_BIN" ]; then
+    say "A change of the management address still waits for its confirmation: putting the old address back first"
+    "$HELPER_BIN" host-helper revert-network >/dev/null 2>&1 || true
+  fi
+  [ -e "$pending" ] || return 0
+  die "A change of the management address still waits for its confirmation and could not be taken back. Keep it or go back in DENIS (Settings, System, Management address), or run: sudo $HELPER_BIN host-helper revert-network. Then uninstall again. Nothing was removed."
+}
+
+remove_host_helper() {  # switch the host helper off and delete its units and its copy of the program; $1 = purge: its state too
+  if [ -z "$ROOT" ] && command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
+    systemctl disable --now denis-host-helper.socket denis-host-helper.service >/dev/null 2>&1 || true
+    systemctl disable denis-host-helper-revert.service >/dev/null 2>&1 || true
+  fi
+  rm -f "$ROOT$HELPER_SOCKET_UNIT" "$ROOT$HELPER_SERVICE_UNIT" "$ROOT$HELPER_REVERT_UNIT"
+  rm -rf "$ROOT$HELPER_DIR"
+  if [ "${1:-}" = purge ]; then rm -rf "$ROOT$HELPER_STATE"; rm -f "$ROOT$HELPER_ETC/allow-shutdown"; rmdir "$ROOT$HELPER_ETC" 2>/dev/null || true; fi
+  if [ -z "$ROOT" ] && command -v systemctl >/dev/null; then systemctl daemon-reload 2>/dev/null || true; fi
+}
+
+helper_socket_unit() {  # denis-host-helper.socket; identical to packaging/denis-host-helper.socket below its header (the tests check)
+# --- helper socket begin ---
+cat <<'HELPER_SOCKET_EOF'
+[Unit]
+Description=DENIS host helper socket (looks after this computer for DENIS; off unless switched on)
+
+[Socket]
+ListenStream=/run/denis-host-helper/helper.sock
+SocketUser=root
+SocketGroup=denis
+SocketMode=0660
+DirectoryMode=0755
+Accept=no
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target
+HELPER_SOCKET_EOF
+# --- helper socket end ---
+}
+
+helper_service_unit() {  # denis-host-helper.service; identical to packaging/denis-host-helper.service below its header (the tests check)
+# --- helper service begin ---
+cat <<'HELPER_SERVICE_EOF'
+[Unit]
+Description=DENIS host helper (looks after this computer for DENIS)
+Requires=denis-host-helper.socket
+After=denis-host-helper.socket
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/libexec/denis/denis-host-helper host-helper
+StateDirectory=denis-host-helper
+StateDirectoryMode=0700
+UMask=0077
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectClock=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+MemoryMax=256M
+HELPER_SERVICE_EOF
+# --- helper service end ---
+}
+
+helper_revert_unit() {  # denis-host-helper-revert.service; identical to packaging/denis-host-helper-revert.service below its header (the tests check)
+# --- helper revert begin ---
+cat <<'HELPER_REVERT_EOF'
+[Unit]
+Description=DENIS host helper: put back the network settings of an address change that was not kept
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target systemd-networkd.service
+Wants=network-pre.target
+ConditionPathExists=/var/lib/denis-host-helper/address/pending.json
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/libexec/denis/denis-host-helper host-helper revert-network --at-boot
+UMask=0077
+
+[Install]
+WantedBy=sysinit.target
+HELPER_REVERT_EOF
+# --- helper revert end ---
+}
+
 # Tests source this file to reach the functions above; running it that way stops here.
 if [ "${DENIS_INSTALLER_LIB:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
@@ -741,8 +865,10 @@ if [ "$UNINSTALL" = 1 ] && [ "$AGENT" = 1 ]; then
   exit 0
 fi
 if [ "$UNINSTALL" = 1 ]; then
+  host_helper_no_pending
   say "Stopping and removing DENIS (data kept unless --purge)"
   svc_remove denis
+  if [ "$PURGE" = 1 ]; then remove_host_helper purge; else remove_host_helper; fi
   rm -f "$LINK" "$LINK.previous"
   rm -rf "$LIBDIR"
   if [ "$PURGE" = 1 ]; then
@@ -859,6 +985,9 @@ if [ "$DRY" = 1 ] && [ "$AGENT" = 1 ]; then
 fi
 if [ "$DRY" = 1 ]; then
   say "Dry run: everything downloaded and verified. Would install $VERSION to $BIN and listen on ${LISTEN} (service: $INIT). Nothing was changed."
+  if [ "$INIT" = systemd ] && ! ver_lt "$VERSION" "$HELPER_MIN_VERSION"; then
+    echo "    It would also put the host helper on the disk, switched off: $HELPER_BIN, $HELPER_SOCKET_UNIT and $HELPER_SERVICE_UNIT (neither enabled nor started)."
+  fi
   exit 0
 fi
 
@@ -1029,6 +1158,10 @@ WantedBy=multi-user.target
 UNIT_EOF
 # --- unit end ---
 chmod 644 "$UNIT"
+if ! ver_lt "$VERSION" "$HELPER_MIN_VERSION"; then
+  say "Putting the host helper on the disk, switched off ($HELPER_BIN, denis-host-helper.socket; see docs/host-care.md)"
+  write_host_helper_files "$TMP/denis-$TARGET"
+fi
 elif [ "$INIT" = openrc ]; then
   say "Writing the service ($OPENRC_INIT)"
   openrc_script > "$OPENRC_INIT"
@@ -1073,6 +1206,8 @@ SINCE=$(date '+%Y-%m-%d %H:%M:%S')
 LOG_BEFORE=0
 [ "$INIT" = openrc ] && [ -f "$LOGDIR/denis.log" ] && LOG_BEFORE=$(wc -c < "$LOGDIR/denis.log")
 svc_start denis
+# a host helper an administrator switched on runs the copy just replaced from its next start; one that is off stays off
+[ "$INIT" = systemd ] && { systemctl try-restart denis-host-helper.service >/dev/null 2>&1 || true; }
 ok=0
 for _ in $(seq 1 40); do
   if port_in_use "$PORT_NOW"; then ok=1; break; fi

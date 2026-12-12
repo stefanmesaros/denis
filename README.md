@@ -251,10 +251,11 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Discovery | Passive (ARP, DHCP, mDNS, SSDP, LLDP/CDP, PROFINET) + active (ARP sweep, ping, port scan) |
 | Asset inventory | Owner, location, serial, tag, warranty, criticality, tags, custom fields, history, CSV import/export; the devices list shows each device's actual 0-100 risk number next to its priority word |
 | Fingerprinting | Vendor (IEEE OUI), device type & OS with weighted, listed evidence; product/version from 9 service banners; JA3/JA3S TLS client & server fingerprints; a fleet-wide *Software* page (product × version × devices) |
-| Anomaly detection | Twelve more detections in 4.4 (a flood of hardware addresses, a cloned host name, a rogue network device, a dynamic-DNS name used for the first time, name poisoning and more; three are Experimental), which arrive switched off and wait on the Rules page. New device, rogue DHCP, ARP hijack/gateway takeover, new destination/port, unusual volume/hour, silent device, internal host sweep / port scan, known-bad addresses, your own network watches, a device switching to a never-before-used DNS resolver, a connection opened from the internet to one of your devices (a port forward to a solar inverter or a camera) — each with an explainable 0–100 score. IPv6 (new destination, NDP mismatch, rogue router advertisement) is opt-in, see IPV6.md |
+| Anomaly detection | Twelve more detections in 4.4 (a flood of hardware addresses, a cloned host name, a rogue network device, a dynamic-DNS name used for the first time, name poisoning and more; three are Experimental), which arrive switched off and wait on the Rules page. New device, rogue DHCP, ARP hijack/gateway takeover, new destination/port, unusual volume/hour, silent device, internal host sweep / port scan, known-bad addresses, your own network watches, a device switching to a never-before-used DNS resolver, a connection opened from the internet to one of your devices (a port forward to a solar inverter or a camera) — each with an explainable 0–100 score. IPv6 (new destination, NDP mismatch, rogue router advertisement) is opt-in, see [docs/concepts.md](docs/concepts.md#ipv6-optional) |
 | Quieter alerts | A routine event (a provider a device already uses, random peer-to-peer ports, a phone that is away) is kept in the console and in a **daily digest** instead of being pushed, with the reason it was kept quiet; known providers are learned per device. Threat-list matches, rogue DHCP, industrial control commands and the like are never kept quiet |
 | Autopilot (experimental) | Off by default and **experimental**: it triages alerts, explains each in plain language and asks one specific question at a time, in the console or on a phone through Telegram, ntfy or web push. It starts in shadow mode (it records what it would have done, for at least 7 days). By default it does not block anything and its proposals have no block action (the only exception is a separate, off-by-default, highly experimental option that you must switch on yourself: Autopilot may block); it can file away low-importance alerts only if you allow it, with an undo. It can miss real threats ([Autopilot](docs/autopilot.md)) |
 | Passive DNS | Opt-in, off by default: remembers which name each device looked up (not just the address it connected to), shown next to addresses in alerts and on the device page, searchable in Ask DENIS ("which devices looked up evil.example?") — see [docs/passive-dns.md](docs/passive-dns.md) |
+| AI visibility | Which devices talk to which AI services (a short, sourced list; names and byte counts only, never what was said), a decision per service (Allowed, Not allowed, Not reviewed) that changes alerts and never traffic, three alert rules, an opt-in daily overview with its own page and a frozen section in saved reports, and AI servers (Ollama and similar) found on the network. Off or opt-in, no user names in reports, nothing verified on a real network yet — see [docs/ai-visibility.md](docs/ai-visibility.md) |
 | OT protocols | Modbus, S7comm, S7comm-plus, EtherNet/IP-CIP, DNP3, BACnet, OPC UA, IEC 60870-5-104, IEC 61850 MMS (and ICCP), GOOSE and Sampled Values, PROFINET IO (passive decode; CODESYS recognised only), over IPv4 and, with `--ipv6`, IPv6. Messages split across TCP segments are followed, and IP fragments are put back together within fixed limits |
 | Mirror tunnels | Opt-in, off by default: a mirror delivered inside ERSPAN, GRE, VXLAN (AWS Traffic Mirroring, Azure vTAP) or Geneve is unwrapped and read like a normal one. Verified on hand-built frames and public sample captures only, not yet on real switches or cloud mirrors ([tunnel mirroring](docs/tunnel-mirroring.md)) |
 | VLAN-aware identity | VLAN tags (and the ERSPAN header) are read and shown per device; an address claimed from two VLANs is annotated as such, and the same MAC on several VLANs is one device, flagged and never merged |
@@ -276,15 +277,15 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Lists that update themselves | The shipped lists (known-bad domains, dynamic-DNS suffixes and others) can be refreshed from the update repository; off by default, signed and checked before use |
 | Not managed, and one history per device | *Not managed by any tool* lists what no management tool covers; each device has a timeline of its addresses, ports, alerts and responses, and DENIS can say who had an address at a given time |
 | Site administrators and API tokens | An administrator limited to some sites manages only those sites; API tokens have areas, expiry, rotation and an acts-as mode ([API](docs/api.md#api-tokens-for-scripts-and-integrations)) |
-| IP enrichment | Country (flag), city, ASN, AS organisation, reverse-DNS hostname for any public IP (Alerts, Events, Recent destinations, IP history) — local GeoIP (DB-IP Lite, auto-updated, or your own MMDB), never sent to a third party |
+| IP enrichment | Country (flag), city, ASN, AS organisation, reverse-DNS hostname for any public IP (Alerts, Events, Recent connections, IP history) — local GeoIP (DB-IP Lite, auto-updated, or your own MMDB), never sent to a third party |
 | Vulnerability & EOL findings | Live CISA/NVD known-exploited feed (+ EPSS score) and end-of-support dates, matched per device — both refreshed weekly by default; your own custom CVEs |
 | Threat intelligence | abuse.ch Feodo Tracker, ThreatFox and URLhaus, Spamhaus DROP and ASN-DROP, the Tor exit-node list — each an opt-in, named source on a match, with known-bad domains matched against what devices look up (ThreatFox needs a free abuse.ch key, entered in Settings); your own list too |
 | Certificates & web pages | Opt-in: TLS certificate (expiry, self-signed, weak protocol/cipher) and HTTP page title on already-open ports of your own devices — findings for an expired, expiring, self-signed or weak-TLS certificate |
 | Remediation tracking | Assign a finding or exposure to a person, a due date, a linked Jira/ServiceNow ticket; DENIS confirms the fix itself (rescan, or no further contact while the device stays online) and watches for 30 days in case it comes back |
 | Connection stability test | One-click, 10-20s test of packet loss, jitter and latency over this browser's link to DENIS and DENIS's own link to your gateway or the internet — rated for browsing, a video call, and 1080p/4K streaming, with a note on whether DENIS's own activity was the cause |
-| CMDB / cloud import | Entra ID, Intune, Active Directory (LDAP/LDAPS), Jamf Pro, Azure VMs, AWS EC2, GCP Compute Engine — read-only, matched by hostname, each on its own schedule (CMDB.md) |
+| CMDB / cloud import | Entra ID, Intune, Active Directory (LDAP/LDAPS), Jamf Pro, Azure VMs, AWS EC2, GCP Compute Engine — read-only, matched by hostname, each on its own schedule ([docs/coverage.md](docs/coverage.md)) |
 | Vulnerability-scanner import | Nessus / Tenable.io findings, matched by IP then hostname, read-only (Qualys not yet) |
-| AI assistant (optional) | Bring your own key (Claude, ChatGPT, Gemini, Grok, or a local OpenAI-compatible model): alert explanation, triage, recommended actions, behaviour-change explanation, a background dashboard summary, "Ask DENIS", a rule-drafting assistant, a report summary — every feature off by default, never in the detection path (AI.md) |
+| AI assistant (optional) | Bring your own key (Claude, ChatGPT, Gemini, Grok, or a local OpenAI-compatible model): alert explanation, triage, recommended actions, behaviour-change explanation, a background dashboard summary, "Ask DENIS", a rule-drafting assistant, a report summary — every feature off by default, never in the detection path ([docs/security.md](docs/security.md#ai-requests-45)) |
 | Alerts | Slack, Teams, Discord, PagerDuty, Pushover, ntfy, e-mail, Jira, ServiceNow, signed webhook — per-channel threshold, digests, maintenance mode |
 | Compliance | CIS v8, NIST CSF 2.0, IEC 62443-3-3, NIST SP 800-82, ISO 27001 Annex A, NIS2, DORA, PCI DSS v4.0, HIPAA, SOC 2, CMMC 2.0 (evidence, not certification) |
 | Reports | Saved, scheduled (optionally e-mailed as a share link), shareable by link, viewable/downloadable/printable |
@@ -329,9 +330,9 @@ verified signature, atomic swap, automatic rollback on failure); ARP-conflict de
 (confirmed in production, not only against hand-built frames and replay); agent ↔ master **across a real network**
 (a genuine agent, built from source, run on a VPS in a different country over Tailscale, reporting real devices
 back to a home master); a `denis.exe` built from source on a real Windows 11 machine, both reporting as an agent
-and capturing real traffic locally (42 devices, port scans, OS fingerprints, a real ARP-conflict alert — see
-WINDOWS.md); the AI features against real cloud provider accounts (two real bugs found live with ChatGPT and
-Gemini, see AI.md) and a real local Ollama instance.
+and capturing real traffic locally (42 devices, port scans, OS fingerprints, a real ARP-conflict alert); the AI
+features against real cloud provider accounts (two real bugs found live with ChatGPT and Gemini) and a real local
+Ollama instance.
 
 **Not yet independently verified:**
 
@@ -345,13 +346,11 @@ Gemini, see AI.md) and a real local Ollama instance.
   hand-built packets matching each protocol's specification only).
 * German, French and Spanish translations (complete — a test fails if a string is missing — but only Slovak has
   been reviewed by a native-speaking security professional).
-* SSO (OIDC) against a real identity provider, not a mock (see SSO.md for exactly what is and is
-  not verified) — signature verification end to end is the specific gap.
+* SSO (OIDC) against a real identity provider, not a mock (see docs/security.md, "What single sign-on has not been verified for") — signature verification end to end is the specific gap.
 * The CMDB and cloud imports (Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS, GCP) and the
   Nessus import against a **real** tenant, directory, instance, subscription, account or project —
   verified so far against hand-written fixtures matching each API's documented shape, and (for the
-  cloud sources) a deliberately wrong credential reaching the real endpoint and being refused. See
-  CMDB.md for the itemised accounting.
+  cloud sources) a deliberately wrong credential reaching the real endpoint and being refused.
 * The SNMP switch reader against real switches from further vendors (tried on a Cisco Catalyst 2960-X, a D-Link and,
   in the Cisco sandbox, a Catalyst 9300 and a 9200CX; any other switch is read through standard SNMP only; see
   docs/switches.md).
@@ -359,10 +358,10 @@ Gemini, see AI.md) and a real local Ollama instance.
   address-conflict and router detection, NAT64 threat matching, east-west accounting, remote-agent
   reporting, active discovery of new addresses) on a genuine dual-stack network — verified so far
   only with hand-built frames and integration tests, not real ICMPv6/NDP traffic or a real raw-socket
-  send. Real IPv6 alert-noise data may also show the scoring wants IPv6-specific tuning (see IPV6.md
-  for the complete, itemised accounting).
-* PostgreSQL and high availability (Experimental since 4.4, still in 4.6): built and tested with PostgreSQL 16 in containers, with two
-  processes on one machine and in a local fault lab (Patroni cluster, `tools/ha-lab/`) — not yet run on two real
+  send. Real IPv6 alert-noise data may also show the scoring wants IPv6-specific tuning (see
+  [docs/concepts.md](docs/concepts.md#ipv6-optional)).
+* PostgreSQL and high availability (Experimental since 4.4, still in 4.8): built and tested with PostgreSQL 16 in containers, with two
+  processes on one machine and in a local fault lab (a Patroni cluster) — not yet run on two real
   machines, nor on a managed PostgreSQL service (that run is still to do). Two lab scenarios (a half-open link to the database) are fixed but still
   to confirm in the lab. Tenants on PostgreSQL are built but not measured with 10, 50 or 100 tenants.
 * The enforcement connectors. All 22 connector kinds are wired and can be configured. Some actions were tried on real
@@ -392,7 +391,7 @@ Gemini, see AI.md) and a real local Ollama instance.
 * No **packaged** Windows build: `denis.exe` compiles and has been verified capturing
   on a real Windows 11 machine when built from source with the Npcap SDK. A service wrapper and installer
   script exist but are unverified — neither has run on a real Windows machine yet — and there is still no
-  signed release for Windows or a CI job that links it (WINDOWS.md).
+  signed release for Windows or a CI job that links it (see [docs/deployment.md](docs/deployment.md#windows-and-macos)).
 * Two collectors on the same network segment (say the master's own capture plus an agent on the same
   LAN) list every device twice; joining them into one site fixes it (`PUT /api/agents/{id}/join`,
   shipped in v2.57.0), but only through the API so far — there is still no UI for it, no preview of
@@ -452,10 +451,10 @@ signed generic webhook.
 **Export:** SIEM in CEF, LEEF or JSON over UDP/TCP/TLS; Elasticsearch/OpenSearch (ECS over the Bulk API);
 OpenObserve; Prometheus `/metrics`; a REST API; `denis backup` for the database itself.
 **Import (read-only, into the register as context):** Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS,
-GCP (CMDB.md); Nessus / Tenable.io scan findings.
-**Sign-in:** OpenID Connect (Entra ID, Okta, Google Workspace, Keycloak, …; SSO.md), passkeys, authenticator apps.
+GCP ([docs/coverage.md](docs/coverage.md)); Nessus / Tenable.io scan findings.
+**Sign-in:** OpenID Connect (Entra ID, Okta, Google Workspace, Keycloak, …; see docs/security.md), passkeys, authenticator apps.
 **AI providers (optional, your own key):** Claude, ChatGPT, Gemini, Grok, or any local OpenAI-compatible server
-(Ollama, LM Studio, llama.cpp) — AI.md.
+(Ollama, LM Studio, llama.cpp), see [docs/security.md](docs/security.md#ai-requests-45).
 
 Only integrations that exist today are listed; see [docs/export.md](docs/export.md) and
 [docs/alerting.md](docs/alerting.md) for how to set each one up. None of the imports has yet been run against

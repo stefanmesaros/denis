@@ -66,6 +66,50 @@ a mirror session that sends nothing.
 A feed is reported when the drops are at least 0.1 % of the packets and at least 100 packets. Everything DENIS
 shows for a feed is based on the packets it did read.
 
+## Capture time and the delay of the analysis
+
+DENIS judges every packet by the time it was captured, not by the moment it gets to it. The ten-second traffic
+windows, the "first seen" and "last seen" times of a device, the quiet periods between repeated alerts and the hours
+of a rule all follow the capture time. After a burst of traffic DENIS may analyse a little behind the network; it then
+catches up and is meant to come to the same windows and alerts as it would have in real time, only later. When
+detection is 256 traffic windows behind, the next window waits for room instead of being dropped (since 4.8.0); while
+it waits, the capture waits too, and if the network card or the kernel then drops packets, that time is recorded as a
+gap (below). A window that still finds no room after a minute (detection is stuck, not slow) is counted
+(`denis_flow_windows_dropped_total`) and recorded as a gap. One limit remains: the reports of remote agents, and the
+periodic checks while no packet has been captured for 30 seconds, are judged on the server's own clock.
+
+With several capture interfaces (the main one and mirrors), DENIS has analysed up to the capture time of the interface
+that is furthest behind. An interface whose capture delivers nothing for 5 seconds while the others do is marked
+**stalled** and no longer holds the analysis back; what it delivers later is still analysed (counted as late, never
+dropped).
+
+### Gaps in coverage
+
+A period DENIS did not analyse completely is recorded as a **gap**, never read as silence: frames the network card or
+the kernel dropped before the capture read them (with the number; the gap reaches up to the first frame read after
+the loss), a stalled capture, an interface whose capture was not running or that was switched off, and a traffic
+window that was not judged. Health shows the number and the newest gap under **Gaps in coverage**; `GET /api/health`
+lists the newest 20 (`capture.analysis.gaps`: interface, kind, from, to, count; the capture times are unix seconds).
+The list is kept in memory (the newest 1,000) and starts empty after a restart; the time DENIS was not running is
+not recorded as a gap. A gap of the main interface (other than switched off), and a traffic window that was not
+judged on any interface, keep this installation's devices from being reported as gone silent for a presence window
+after the gap; so does an analysis that is more than a presence window behind. A mirror that is unplugged, removed,
+switched off, loses frames or stalls is shown, but does not pause presence or automation for the whole site.
+Automatic enforcement refuses evidence that such a gap covers (see [Enforcement](enforcement.md)).
+
+**What waiting costs.** When detection stays slower than the traffic (more than ten seconds to judge each window),
+waiting for it slows the collector and then the capture itself: the capture's ring fills and the kernel drops frames of
+every kind (address, DHCP and new-device traffic too, not only flows), each such loss recorded as a gap. Before 4.8.0
+only the traffic windows were lost. Health shows it as windows that waited (`flow_windows_waited`) and as waits on the
+full observation queue.
+
+Health shows this as **Analysis delay**: the time now minus the capture time DENIS has analysed up to, and that
+capture time (`analysis_delay_seconds` and `analysed_until` in `GET /api/health`, `denis_analysis_delay_seconds` in
+`/metrics`). It is near zero normally. An alert keeps the time it was raised in its `timestamp`; when that differs
+from the time it was judged at, its details carry `observed_at` (unix seconds): for a traffic window the window's
+end, for other alerts the capture time DENIS had analysed up to when it judged them. The console shows it as
+"observed …" beside the alert's time when the two lie more than ten seconds apart.
+
 ## Unreadable and cut-short frames
 
 * **Unreadable** frames have a network header DENIS cannot read. The usual cause is a mirror that adds a

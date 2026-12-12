@@ -1,0 +1,2288 @@
+{
+  "denis_mcp": 1,
+  "note": "Generated from src/mcp/tools.rs; do not edit. Experimental.",
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "DENIS overview"
+      },
+      "description": "The state of this DENIS console: version, mode, the number of devices and of alerts nobody has acknowledged (of the sites this token reads), when learning ends, the Autopilot mode, whether enforcement is on and whether an MSP link exists.",
+      "fields": [
+        {
+          "as": "version",
+          "from": "version",
+          "kind": "typed"
+        },
+        {
+          "as": "mode",
+          "from": "mode",
+          "kind": "typed"
+        },
+        {
+          "as": "devices",
+          "from": "asset_count",
+          "kind": "typed"
+        },
+        {
+          "as": "alerts_unacknowledged",
+          "from": "alerts_unacked",
+          "kind": "typed"
+        },
+        {
+          "as": "learning_ends",
+          "from": "learning_ends_at",
+          "kind": "time"
+        },
+        {
+          "as": "autopilot_mode",
+          "from": "autopilot_mode",
+          "kind": "typed"
+        },
+        {
+          "as": "enforcement_on",
+          "from": "enforcement_enabled",
+          "kind": "typed"
+        },
+        {
+          "as": "msp_link",
+          "from": "msp_link",
+          "kind": "typed"
+        },
+        {
+          "as": "passive_only",
+          "from": "passive_only",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "denis_overview",
+      "paging": "None",
+      "pilot": "Is DENIS running, and how much is waiting for someone?",
+      "route": "GET /api/status",
+      "title": "DENIS overview"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Health notes"
+      },
+      "description": "The Health notes of this DENIS console (level and sentence), each background job's state and failure counts, and the packet capture's state and drops per interface. It never contains file paths, file sizes or error texts.",
+      "fields": [
+        {
+          "as": "version",
+          "from": "version",
+          "kind": "typed"
+        },
+        {
+          "as": "notes",
+          "fields": [
+            {
+              "as": "level",
+              "from": "level",
+              "kind": "typed"
+            },
+            {
+              "as": "sentence",
+              "from": "text",
+              "kind": "template"
+            },
+            {
+              "as": "values",
+              "from": "vars",
+              "kind": "observed_text"
+            }
+          ],
+          "from": "warnings",
+          "kind": "rows"
+        },
+        {
+          "as": "jobs",
+          "fields": [
+            {
+              "as": "name",
+              "from": "name",
+              "kind": "typed"
+            },
+            {
+              "as": "state",
+              "from": "state",
+              "kind": "typed"
+            },
+            {
+              "as": "consecutive_failures",
+              "from": "consecutive_failures",
+              "kind": "typed"
+            },
+            {
+              "as": "total_failures",
+              "from": "total_failures",
+              "kind": "typed"
+            },
+            {
+              "as": "last_success",
+              "from": "last_success",
+              "kind": "time"
+            }
+          ],
+          "from": "jobs",
+          "kind": "rows"
+        },
+        {
+          "as": "capture",
+          "fields": [
+            {
+              "as": "running",
+              "from": "running",
+              "kind": "typed"
+            },
+            {
+              "as": "status",
+              "from": "status",
+              "kind": "typed"
+            },
+            {
+              "as": "received",
+              "from": "received",
+              "kind": "typed"
+            },
+            {
+              "as": "dropped",
+              "from": "dropped",
+              "kind": "typed"
+            },
+            {
+              "as": "drop_percent",
+              "from": "drop_percent",
+              "kind": "typed"
+            },
+            {
+              "as": "interfaces",
+              "fields": [
+                {
+                  "as": "name",
+                  "from": "name",
+                  "kind": "observed"
+                },
+                {
+                  "as": "state",
+                  "from": "state",
+                  "kind": "typed"
+                },
+                {
+                  "as": "enabled",
+                  "from": "enabled",
+                  "kind": "typed"
+                },
+                {
+                  "as": "received",
+                  "from": "received",
+                  "kind": "typed"
+                },
+                {
+                  "as": "dropped",
+                  "from": "dropped",
+                  "kind": "typed"
+                }
+              ],
+              "from": "interfaces",
+              "kind": "rows"
+            }
+          ],
+          "from": "capture",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "health_notes",
+      "paging": "None",
+      "pilot": "Is anything wrong with DENIS itself?",
+      "route": "GET /api/system",
+      "title": "Health notes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Devices"
+      },
+      "description": "The devices of the DENIS inventory this token may read, by id: site, type, address, hardware address, first and last seen, priority, risk score and the names the network gave them. Filters: site, type, q (part of a name, address, hardware address or vendor), seen_since, management. It never contains owner names or e-mail addresses.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "device_id",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "agent_id",
+          "kind": "site"
+        },
+        {
+          "as": "type",
+          "from": "device_type",
+          "kind": "typed"
+        },
+        {
+          "as": "ip",
+          "from": "ip",
+          "kind": "ip"
+        },
+        {
+          "as": "mac",
+          "from": "mac",
+          "kind": "mac"
+        },
+        {
+          "as": "first_seen",
+          "from": "first_seen",
+          "kind": "time"
+        },
+        {
+          "as": "last_seen",
+          "from": "last_seen",
+          "kind": "time"
+        },
+        {
+          "as": "priority",
+          "from": "priority",
+          "kind": "typed"
+        },
+        {
+          "as": "risk_score",
+          "from": "risk.score",
+          "kind": "typed"
+        },
+        {
+          "as": "vendor",
+          "from": "vendor",
+          "kind": "observed"
+        },
+        {
+          "as": "names",
+          "from": "hostnames",
+          "kind": "observed"
+        },
+        {
+          "as": "display_name",
+          "from": "display_name",
+          "kind": "observed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "management": {
+            "description": "Only devices whose 'is anything managing this' answer is this one.",
+            "enum": [
+              "unmanaged",
+              "cannot_tell",
+              "no_tools",
+              "managed",
+              "not_applicable"
+            ],
+            "type": "string"
+          },
+          "q": {
+            "description": "Part of a name, an address, a hardware address or a vendor (at most 64 characters).",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "seen_since": {
+            "description": "Only devices seen at or after this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "site": {
+            "description": "Only this site: 'local' or an agent id.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "type": {
+            "description": "Only devices of this type (as the 'type' field gives it).",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_devices",
+      "paging": "AfterRead",
+      "pilot": "Which devices are on the network, and which were new this week?",
+      "route": "GET /api/assets",
+      "rows_from": "",
+      "title": "Devices"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "One device"
+      },
+      "description": "One device of the DENIS inventory by its id: its site ('local' or an agent id), type, address, hardware address, first and last seen, priority, risk score, the names the network gave it, the OS guess, its open ports, the criticality, status, location and tags people entered. It never contains owner names or e-mail addresses.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "device_id",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "agent_id",
+          "kind": "site"
+        },
+        {
+          "as": "type",
+          "from": "device_type",
+          "kind": "typed"
+        },
+        {
+          "as": "ip",
+          "from": "ip",
+          "kind": "ip"
+        },
+        {
+          "as": "mac",
+          "from": "mac",
+          "kind": "mac"
+        },
+        {
+          "as": "first_seen",
+          "from": "first_seen",
+          "kind": "time"
+        },
+        {
+          "as": "last_seen",
+          "from": "last_seen",
+          "kind": "time"
+        },
+        {
+          "as": "priority",
+          "from": "priority",
+          "kind": "typed"
+        },
+        {
+          "as": "risk_score",
+          "from": "risk.score",
+          "kind": "typed"
+        },
+        {
+          "as": "vendor",
+          "from": "vendor",
+          "kind": "observed"
+        },
+        {
+          "as": "names",
+          "from": "hostnames",
+          "kind": "observed"
+        },
+        {
+          "as": "display_name",
+          "from": "display_name",
+          "kind": "observed"
+        },
+        {
+          "as": "os_guess",
+          "from": "os_guess",
+          "kind": "observed"
+        },
+        {
+          "as": "open_ports",
+          "fields": [
+            {
+              "as": "port",
+              "from": "port",
+              "kind": "typed"
+            },
+            {
+              "as": "proto",
+              "from": "proto",
+              "kind": "typed"
+            },
+            {
+              "as": "service",
+              "from": "service",
+              "kind": "observed"
+            }
+          ],
+          "from": "open_ports",
+          "kind": "rows"
+        },
+        {
+          "as": "criticality",
+          "from": "meta.criticality",
+          "kind": "typed"
+        },
+        {
+          "as": "status",
+          "from": "meta.status",
+          "kind": "typed"
+        },
+        {
+          "as": "location",
+          "from": "meta.location",
+          "kind": "observed"
+        },
+        {
+          "as": "tags",
+          "from": "meta.tags",
+          "kind": "observed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The device id (a whole number), as other tools return it.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_device",
+      "paging": "None",
+      "pilot": "What is known of this device, and when was it last seen?",
+      "route": "GET /api/assets/{id}",
+      "title": "One device"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Why a device matters"
+      },
+      "description": "A device's findings, scanner findings (CVE ids, severity), incidents, why it is an exposure, its four coverage cells, what monitors it and which collectors saw it. It never contains the device's conversations or directory entries.",
+      "fields": [
+        {
+          "as": "findings",
+          "fields": [
+            {
+              "as": "id",
+              "from": "id",
+              "kind": "typed"
+            },
+            {
+              "as": "kind",
+              "from": "kind",
+              "kind": "typed"
+            },
+            {
+              "as": "severity",
+              "from": "severity",
+              "kind": "typed"
+            },
+            {
+              "as": "title",
+              "from": "title",
+              "kind": "observed"
+            },
+            {
+              "as": "first_seen",
+              "from": "first_seen",
+              "kind": "time"
+            },
+            {
+              "as": "last_seen",
+              "from": "last_seen",
+              "kind": "time"
+            },
+            {
+              "as": "accepted",
+              "from": "accepted",
+              "kind": "typed"
+            }
+          ],
+          "from": "findings",
+          "kind": "rows"
+        },
+        {
+          "as": "scanner_findings",
+          "fields": [
+            {
+              "as": "source",
+              "from": "source",
+              "kind": "typed"
+            },
+            {
+              "as": "severity",
+              "from": "severity",
+              "kind": "typed"
+            },
+            {
+              "as": "name",
+              "from": "plugin_name",
+              "kind": "observed"
+            },
+            {
+              "as": "cves",
+              "from": "cves",
+              "kind": "words"
+            },
+            {
+              "as": "known_exploited",
+              "from": "known_exploited",
+              "kind": "typed"
+            },
+            {
+              "as": "epss",
+              "from": "epss",
+              "kind": "typed"
+            }
+          ],
+          "from": "scanner",
+          "kind": "rows"
+        },
+        {
+          "as": "incidents",
+          "fields": [
+            {
+              "as": "id",
+              "from": "id",
+              "kind": "typed"
+            },
+            {
+              "as": "status",
+              "from": "status",
+              "kind": "typed"
+            },
+            {
+              "as": "priority",
+              "from": "priority",
+              "kind": "typed"
+            },
+            {
+              "as": "pattern",
+              "from": "pattern",
+              "kind": "typed"
+            },
+            {
+              "as": "first",
+              "from": "first_ts",
+              "kind": "time"
+            },
+            {
+              "as": "last",
+              "from": "last_ts",
+              "kind": "time"
+            }
+          ],
+          "from": "incidents",
+          "kind": "rows"
+        },
+        {
+          "as": "exposure",
+          "fields": [
+            {
+              "as": "score",
+              "from": "score",
+              "kind": "typed"
+            },
+            {
+              "as": "impact",
+              "from": "impact",
+              "kind": "typed"
+            },
+            {
+              "as": "priority",
+              "from": "priority",
+              "kind": "typed"
+            },
+            {
+              "as": "top_reason",
+              "from": "top_reason",
+              "kind": "observed_text"
+            }
+          ],
+          "from": "exposure",
+          "kind": "rows"
+        },
+        {
+          "as": "coverage",
+          "fields": [
+            {
+              "as": "control",
+              "from": "control",
+              "kind": "typed"
+            },
+            {
+              "as": "state",
+              "from": "state",
+              "kind": "typed"
+            }
+          ],
+          "from": "coverage",
+          "kind": "rows"
+        },
+        {
+          "as": "monitoring",
+          "fields": [
+            {
+              "as": "state",
+              "from": "state.state",
+              "kind": "typed"
+            },
+            {
+              "as": "reason",
+              "from": "state.reason.code",
+              "kind": "typed"
+            }
+          ],
+          "from": "monitoring",
+          "kind": "rows"
+        },
+        {
+          "as": "seen_by",
+          "fields": [
+            {
+              "as": "collector",
+              "from": "collector",
+              "kind": "typed"
+            },
+            {
+              "as": "name",
+              "from": "name",
+              "kind": "observed"
+            },
+            {
+              "as": "first_seen",
+              "from": "first_seen",
+              "kind": "time"
+            },
+            {
+              "as": "last_seen",
+              "from": "last_seen",
+              "kind": "time"
+            }
+          ],
+          "from": "sightings",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The device id (a whole number), as other tools return it.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "device_context",
+      "paging": "None",
+      "pilot": "Why does this device matter, and what is known to be wrong with it?",
+      "route": "GET /api/assets/{id}/context",
+      "title": "Why a device matters"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A device's history"
+      },
+      "description": "A device's timeline, newest first: time, kind, group, source and a summary sentence whose places are filled by the values under 'observed'. It never contains who did something or the old and new values of an edit; those places stay empty. Filters: from, to, kinds (comma separated kinds or groups such as address, location, alert, incident).",
+      "fields": [
+        {
+          "as": "time",
+          "from": "ts",
+          "kind": "time"
+        },
+        {
+          "as": "kind",
+          "from": "kind",
+          "kind": "typed"
+        },
+        {
+          "as": "group",
+          "from": "group",
+          "kind": "typed"
+        },
+        {
+          "as": "source",
+          "from": "source",
+          "kind": "typed"
+        },
+        {
+          "as": "summary",
+          "from": "summary.template",
+          "kind": "template"
+        },
+        {
+          "as": "values",
+          "from": "summary.params",
+          "kind": "places",
+          "places": [
+            {
+              "places": [
+                {
+                  "as": "ip",
+                  "from": "ip",
+                  "kind": "ip"
+                }
+              ],
+              "sentence": "Started using address {ip}"
+            },
+            {
+              "places": [
+                {
+                  "as": "ip",
+                  "from": "ip",
+                  "kind": "ip"
+                }
+              ],
+              "sentence": "Last seen with address {ip}"
+            },
+            {
+              "places": [
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "Seen on switch {switch}, port {port}"
+            },
+            {
+              "places": [
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                },
+                {
+                  "as": "vlan",
+                  "from": "vlan",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Seen on switch {switch}, port {port}, VLAN {vlan}"
+            },
+            {
+              "places": [
+                {
+                  "as": "vlan",
+                  "from": "vlan",
+                  "kind": "typed"
+                },
+                {
+                  "as": "source",
+                  "from": "source",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "First seen in VLAN {vlan} through {source}"
+            },
+            {
+              "places": [
+                {
+                  "as": "source",
+                  "from": "source",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "First seen without a VLAN tag through {source}"
+            },
+            {
+              "places": [
+                {
+                  "as": "from_switch",
+                  "from": "from_switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "from_port",
+                  "from": "from_port",
+                  "kind": "observed"
+                },
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "Moved from switch {from_switch}, port {from_port} to switch {switch}, port {port}"
+            },
+            {
+              "places": [
+                {
+                  "as": "from",
+                  "from": "from",
+                  "kind": "typed"
+                },
+                {
+                  "as": "to",
+                  "from": "to",
+                  "kind": "typed"
+                },
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "VLAN changed from {from} to {to} on switch {switch}, port {port}"
+            },
+            {
+              "places": [
+                {
+                  "as": "to",
+                  "from": "to",
+                  "kind": "typed"
+                },
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "VLAN set to {to} on switch {switch}, port {port}"
+            },
+            {
+              "places": [
+                {
+                  "as": "from",
+                  "from": "from",
+                  "kind": "typed"
+                },
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "VLAN removed (was {from}) on switch {switch}, port {port}"
+            },
+            {
+              "places": [
+                {
+                  "as": "peer",
+                  "from": "peer",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "Started talking to {peer}"
+            },
+            {
+              "places": [
+                {
+                  "as": "peer",
+                  "from": "peer",
+                  "kind": "observed"
+                },
+                {
+                  "as": "services",
+                  "from": "services",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "Started talking to {peer} ({services})"
+            },
+            {
+              "places": [
+                {
+                  "as": "peer",
+                  "from": "peer",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "First contacted by {peer}"
+            },
+            {
+              "places": [
+                {
+                  "as": "peer",
+                  "from": "peer",
+                  "kind": "observed"
+                },
+                {
+                  "as": "services",
+                  "from": "services",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "First contacted by {peer} ({services})"
+            },
+            {
+              "places": [
+                {
+                  "as": "title",
+                  "from": "title",
+                  "kind": "observed_text"
+                },
+                {
+                  "as": "severity",
+                  "from": "severity",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Alert: {title} ({severity})"
+            },
+            {
+              "places": [
+                {
+                  "as": "title",
+                  "from": "title",
+                  "kind": "observed_text"
+                }
+              ],
+              "sentence": "Event: {title}"
+            },
+            {
+              "places": [
+                {
+                  "as": "title",
+                  "from": "title",
+                  "kind": "observed_text"
+                }
+              ],
+              "sentence": "Quieted alert: {title}"
+            },
+            {
+              "places": [],
+              "sentence": "The device fingerprint changed"
+            },
+            {
+              "places": [
+                {
+                  "as": "id",
+                  "from": "id",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Incident #{id} opened"
+            },
+            {
+              "places": [
+                {
+                  "as": "action",
+                  "from": "action",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Response started: {action}, by {by}"
+            },
+            {
+              "places": [
+                {
+                  "as": "action",
+                  "from": "action",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Response ended: {action}, released by {by}"
+            },
+            {
+              "places": [
+                {
+                  "as": "step",
+                  "from": "step",
+                  "kind": "typed"
+                },
+                {
+                  "as": "phase",
+                  "from": "phase",
+                  "kind": "typed"
+                },
+                {
+                  "as": "outcome",
+                  "from": "outcome",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Response step {step} ({phase}): {outcome}"
+            },
+            {
+              "places": [],
+              "sentence": "A copy of this device from a joined collector was merged into it"
+            },
+            {
+              "places": [],
+              "sentence": "This device was moved here from a joined collector"
+            },
+            {
+              "places": [
+                {
+                  "as": "mac",
+                  "from": "mac",
+                  "kind": "mac"
+                },
+                {
+                  "as": "how",
+                  "from": "how",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Interface {mac} linked to this device ({how})"
+            },
+            {
+              "places": [
+                {
+                  "as": "other",
+                  "from": "other",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "DENIS suggested that {other} may be the same device"
+            },
+            {
+              "places": [
+                {
+                  "as": "other",
+                  "from": "other",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "The suggestion that {other} is the same device was accepted by {by}"
+            },
+            {
+              "places": [
+                {
+                  "as": "other",
+                  "from": "other",
+                  "kind": "observed"
+                }
+              ],
+              "sentence": "The suggestion that {other} is the same device was rejected by {by}"
+            },
+            {
+              "places": [],
+              "sentence": "Created by {user}"
+            },
+            {
+              "places": [],
+              "sentence": "{user} changed {changes}"
+            },
+            {
+              "places": [
+                {
+                  "as": "action",
+                  "from": "action",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "{user}: {action}"
+            },
+            {
+              "places": [
+                {
+                  "as": "id",
+                  "from": "id",
+                  "kind": "typed"
+                },
+                {
+                  "as": "change",
+                  "from": "change",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Alert #{id} {change} by {actor}"
+            },
+            {
+              "places": [
+                {
+                  "as": "id",
+                  "from": "id",
+                  "kind": "typed"
+                },
+                {
+                  "as": "change",
+                  "from": "change",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Incident #{id} {change} by {actor}"
+            },
+            {
+              "places": [
+                {
+                  "as": "date",
+                  "from": "date",
+                  "kind": "typed"
+                },
+                {
+                  "as": "days",
+                  "from": "days",
+                  "kind": "typed"
+                }
+              ],
+              "sentence": "Events, alerts and port movements before {date} are not kept (retention {days} days). Addresses, first seen and last seen cover all time."
+            },
+            {
+              "places": [],
+              "sentence": "This device has more connections or edits than the timeline reads at once, so some older ones may not be listed."
+            },
+            {
+              "places": [],
+              "sentence": "More than one device had this address within five minutes. Compare the windows."
+            }
+          ],
+          "sentence_from": "summary.template"
+        },
+        {
+          "as": "ref_kind",
+          "from": "ref.kind",
+          "kind": "typed"
+        },
+        {
+          "as": "ref_id",
+          "from": "ref.id",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "from": {
+            "description": "From this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "id": {
+            "description": "The device id (a whole number), as other tools return it.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kinds": {
+            "description": "Comma separated kinds or groups (address, location, peer, alert, incident, response, identity, change).",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "to": {
+            "description": "Up to this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "device_history",
+      "paging": "RouteCursor",
+      "pilot": "What happened to this device, and when?",
+      "route": "GET /api/assets/{id}/timeline",
+      "rows_from": "entries",
+      "title": "A device's history"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Where a device is plugged in"
+      },
+      "description": "The switch ports a device was seen on, with the VLAN, how it was learned, and first and last seen.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "asset_id",
+          "kind": "typed"
+        },
+        {
+          "as": "locations",
+          "fields": [
+            {
+              "as": "switch",
+              "from": "switch_id",
+              "kind": "observed"
+            },
+            {
+              "as": "port",
+              "from": "port",
+              "kind": "observed"
+            },
+            {
+              "as": "vlan",
+              "from": "vlan",
+              "kind": "typed"
+            },
+            {
+              "as": "via",
+              "from": "via",
+              "kind": "typed"
+            },
+            {
+              "as": "first_seen",
+              "from": "first_seen",
+              "kind": "time"
+            },
+            {
+              "as": "last_seen",
+              "from": "last_seen",
+              "kind": "time"
+            }
+          ],
+          "from": "locations",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The device id (a whole number), as other tools return it.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "device_locations",
+      "paging": "None",
+      "pilot": "Where is this device plugged in?",
+      "route": "GET /api/assets/{id}/locations",
+      "title": "Where a device is plugged in"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Who had an address"
+      },
+      "description": "Which devices held an IP address near a time (now when 'at' is left out), and where they were plugged in.",
+      "fields": [
+        {
+          "as": "ip",
+          "from": "ip",
+          "kind": "ip"
+        },
+        {
+          "as": "at",
+          "from": "at",
+          "kind": "time"
+        },
+        {
+          "as": "holders",
+          "fields": [
+            {
+              "as": "device_id",
+              "from": "device_id",
+              "kind": "typed"
+            },
+            {
+              "as": "site",
+              "from": "site",
+              "kind": "site"
+            },
+            {
+              "as": "mac",
+              "from": "mac",
+              "kind": "mac"
+            },
+            {
+              "as": "current",
+              "from": "current",
+              "kind": "typed"
+            },
+            {
+              "as": "state",
+              "from": "state",
+              "kind": "typed"
+            },
+            {
+              "as": "first_seen",
+              "from": "first_seen",
+              "kind": "time"
+            },
+            {
+              "as": "last_seen",
+              "from": "last_seen",
+              "kind": "time"
+            },
+            {
+              "as": "label",
+              "from": "label",
+              "kind": "observed"
+            }
+          ],
+          "from": "holders",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "The time (ISO 8601 UTC or Unix seconds); now when left out.",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "ip": {
+            "description": "The IP address (IPv4 or IPv6).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip"
+        ],
+        "type": "object"
+      },
+      "name": "lookup_address",
+      "paging": "None",
+      "pilot": "Which device had this address at that time?",
+      "route": "GET /api/lookup/address",
+      "title": "Who had an address"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Alerts"
+      },
+      "description": "Alerts, newest first: id, time, kind (a detection rule), severity, score, device id, site and whether someone acknowledged it. Filters: since, until, device_id, unacknowledged, kind.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "id",
+          "kind": "typed"
+        },
+        {
+          "as": "time",
+          "from": "timestamp",
+          "kind": "time"
+        },
+        {
+          "as": "kind",
+          "from": "type",
+          "kind": "typed"
+        },
+        {
+          "as": "severity",
+          "from": "severity",
+          "kind": "typed"
+        },
+        {
+          "as": "score",
+          "from": "score",
+          "kind": "typed"
+        },
+        {
+          "as": "device_id",
+          "from": "asset_id",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "agent_id",
+          "kind": "site"
+        },
+        {
+          "as": "acknowledged",
+          "from": "acked",
+          "kind": "typed"
+        },
+        {
+          "as": "port",
+          "from": "raw_details.port",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "device_id": {
+            "description": "Only alerts about this device.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "Only alerts of this detection rule (its id, as the 'kind' field gives it).",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "since": {
+            "description": "From this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "unacknowledged": {
+            "description": "Only alerts nobody has acknowledged.",
+            "type": "boolean"
+          },
+          "until": {
+            "description": "Before this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_alerts",
+      "paging": "TimeDesc",
+      "pilot": "What alerts came in since yesterday, and which are still open?",
+      "route": "GET /api/alerts",
+      "rows_from": "",
+      "title": "Alerts"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Around one alert"
+      },
+      "description": "One alert's device, its incident, and the device's alerts in a window around it (an hour each side unless 'window' says otherwise). It never contains the conversations between devices.",
+      "fields": [
+        {
+          "as": "alert_id",
+          "from": "event_id",
+          "kind": "typed"
+        },
+        {
+          "as": "device_id",
+          "from": "asset_id",
+          "kind": "typed"
+        },
+        {
+          "as": "window_secs",
+          "from": "window_secs",
+          "kind": "typed"
+        },
+        {
+          "as": "device",
+          "fields": [
+            {
+              "as": "id",
+              "from": "asset_id",
+              "kind": "typed"
+            },
+            {
+              "as": "ip",
+              "from": "ip",
+              "kind": "ip"
+            },
+            {
+              "as": "label",
+              "from": "label",
+              "kind": "observed"
+            }
+          ],
+          "from": "device",
+          "kind": "rows"
+        },
+        {
+          "as": "incident",
+          "fields": [
+            {
+              "as": "id",
+              "from": "id",
+              "kind": "typed"
+            },
+            {
+              "as": "priority",
+              "from": "priority",
+              "kind": "typed"
+            },
+            {
+              "as": "pattern",
+              "from": "pattern",
+              "kind": "typed"
+            },
+            {
+              "as": "acknowledged",
+              "from": "acked",
+              "kind": "typed"
+            }
+          ],
+          "from": "incident",
+          "kind": "rows"
+        },
+        {
+          "as": "alerts",
+          "fields": [
+            {
+              "as": "id",
+              "from": "id",
+              "kind": "typed"
+            },
+            {
+              "as": "time",
+              "from": "timestamp",
+              "kind": "time"
+            },
+            {
+              "as": "kind",
+              "from": "type",
+              "kind": "typed"
+            },
+            {
+              "as": "severity",
+              "from": "severity",
+              "kind": "typed"
+            },
+            {
+              "as": "score",
+              "from": "score",
+              "kind": "typed"
+            },
+            {
+              "as": "device_id",
+              "from": "asset_id",
+              "kind": "typed"
+            },
+            {
+              "as": "site",
+              "from": "agent_id",
+              "kind": "site"
+            },
+            {
+              "as": "acknowledged",
+              "from": "acked",
+              "kind": "typed"
+            },
+            {
+              "as": "port",
+              "from": "raw_details.port",
+              "kind": "typed"
+            }
+          ],
+          "from": "timeline",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The alert id (a whole number), as list_alerts returns it.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "window": {
+            "description": "Seconds on each side of the alert (60 to 86400).",
+            "maximum": 86400,
+            "minimum": 60,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "alert_context",
+      "paging": "None",
+      "pilot": "What else happened on this device around this alert?",
+      "route": "GET /api/events/{id}/investigate",
+      "title": "Around one alert"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Incidents"
+      },
+      "description": "Incidents by id: status, priority, confidence, impact, pattern, site, device, first and last time, open and closed member counts and the disposition. Filters: status, priority, since, site. It never contains who changed the status or their note.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "id",
+          "kind": "typed"
+        },
+        {
+          "as": "status",
+          "from": "status",
+          "kind": "typed"
+        },
+        {
+          "as": "priority",
+          "from": "priority",
+          "kind": "typed"
+        },
+        {
+          "as": "confidence",
+          "from": "confidence",
+          "kind": "typed"
+        },
+        {
+          "as": "impact",
+          "from": "impact",
+          "kind": "typed"
+        },
+        {
+          "as": "score",
+          "from": "score",
+          "kind": "typed"
+        },
+        {
+          "as": "pattern",
+          "from": "pattern",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "site",
+          "kind": "site"
+        },
+        {
+          "as": "device_id",
+          "from": "actor_id",
+          "kind": "typed"
+        },
+        {
+          "as": "first",
+          "from": "first_ts",
+          "kind": "time"
+        },
+        {
+          "as": "last",
+          "from": "last_ts",
+          "kind": "time"
+        },
+        {
+          "as": "open_members",
+          "from": "open_members",
+          "kind": "typed"
+        },
+        {
+          "as": "closed_members",
+          "from": "closed_members",
+          "kind": "typed"
+        },
+        {
+          "as": "disposition",
+          "from": "status_reason",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "priority": {
+            "description": "Only incidents of this priority (as the 'priority' field gives it).",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "since": {
+            "description": "Only incidents active at or after this time (ISO 8601 UTC or Unix seconds).",
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "site": {
+            "description": "Only this site: 'local' or an agent id.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "status": {
+            "description": "Only incidents in this status.",
+            "enum": [
+              "open",
+              "acknowledged",
+              "resolved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_incidents",
+      "paging": "AfterRead",
+      "pilot": "Which serious incidents are open since yesterday?",
+      "route": "GET /api/incidents",
+      "rows_from": "incidents",
+      "title": "Incidents"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "One incident"
+      },
+      "description": "One incident by its id: as list_incidents, plus its member alerts (id, kind, time) and how many alerts resolving it would close and keep. It never contains who changed the status or their note.",
+      "fields": [
+        {
+          "as": "id",
+          "from": "id",
+          "kind": "typed"
+        },
+        {
+          "as": "status",
+          "from": "status",
+          "kind": "typed"
+        },
+        {
+          "as": "priority",
+          "from": "priority",
+          "kind": "typed"
+        },
+        {
+          "as": "confidence",
+          "from": "confidence",
+          "kind": "typed"
+        },
+        {
+          "as": "impact",
+          "from": "impact",
+          "kind": "typed"
+        },
+        {
+          "as": "score",
+          "from": "score",
+          "kind": "typed"
+        },
+        {
+          "as": "pattern",
+          "from": "pattern",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "site",
+          "kind": "site"
+        },
+        {
+          "as": "device_id",
+          "from": "actor_id",
+          "kind": "typed"
+        },
+        {
+          "as": "first",
+          "from": "first_ts",
+          "kind": "time"
+        },
+        {
+          "as": "last",
+          "from": "last_ts",
+          "kind": "time"
+        },
+        {
+          "as": "open_members",
+          "from": "open_members",
+          "kind": "typed"
+        },
+        {
+          "as": "closed_members",
+          "from": "closed_members",
+          "kind": "typed"
+        },
+        {
+          "as": "disposition",
+          "from": "status_reason",
+          "kind": "typed"
+        },
+        {
+          "as": "members",
+          "fields": [
+            {
+              "as": "alert_id",
+              "from": "event_id",
+              "kind": "typed"
+            },
+            {
+              "as": "kind",
+              "from": "kind",
+              "kind": "typed"
+            },
+            {
+              "as": "time",
+              "from": "ts",
+              "kind": "time"
+            }
+          ],
+          "from": "members",
+          "kind": "rows"
+        },
+        {
+          "as": "resolve_would_close",
+          "from": "resolve_closes",
+          "kind": "typed"
+        },
+        {
+          "as": "resolve_would_keep",
+          "from": "resolve_keeps",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The incident id (a whole number), as list_incidents returns it.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_incident",
+      "paging": "None",
+      "pilot": "What is in this incident, and what would resolving it close?",
+      "route": "GET /api/incidents/{id}",
+      "title": "One incident"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Security tool coverage"
+      },
+      "description": "Which devices are covered by MDM, the directory, vulnerability scanning and EDR: the sources and how fresh they are, the count per control and state, the percentage, and the devices with their four cells. Filters: control, state, site, criticality.",
+      "fields": [
+        {
+          "as": "device_id",
+          "from": "asset_id",
+          "kind": "typed"
+        },
+        {
+          "as": "site",
+          "from": "site",
+          "kind": "site"
+        },
+        {
+          "as": "type",
+          "from": "device_type",
+          "kind": "typed"
+        },
+        {
+          "as": "criticality",
+          "from": "criticality",
+          "kind": "typed"
+        },
+        {
+          "as": "ip",
+          "from": "ip",
+          "kind": "ip"
+        },
+        {
+          "as": "name",
+          "from": "name",
+          "kind": "observed"
+        },
+        {
+          "as": "cells",
+          "fields": [
+            {
+              "as": "control",
+              "from": "control",
+              "kind": "typed"
+            },
+            {
+              "as": "state",
+              "from": "state",
+              "kind": "typed"
+            }
+          ],
+          "from": "cells",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "control": {
+            "description": "Only devices this control applies to.",
+            "enum": [
+              "mdm",
+              "directory",
+              "scanning",
+              "edr"
+            ],
+            "type": "string"
+          },
+          "criticality": {
+            "description": "Only devices of this criticality ('none': not set).",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "site": {
+            "description": "Only this site: 'local' or an agent id.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "state": {
+            "description": "Only devices with a cell in this state (as the 'state' field gives it).",
+            "maxLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "coverage_summary",
+      "paging": "Offset",
+      "pilot": "Which critical devices have no EDR or are not scanned?",
+      "route": "GET /api/coverage",
+      "rows_from": "rows",
+      "summary_fields": [
+        {
+          "as": "devices",
+          "from": "total",
+          "kind": "typed"
+        },
+        {
+          "as": "percent",
+          "from": "percent",
+          "kind": "counts"
+        },
+        {
+          "as": "mdm",
+          "from": "summary.mdm",
+          "kind": "counts"
+        },
+        {
+          "as": "directory",
+          "from": "summary.directory",
+          "kind": "counts"
+        },
+        {
+          "as": "scanning",
+          "from": "summary.scanning",
+          "kind": "counts"
+        },
+        {
+          "as": "edr",
+          "from": "summary.edr",
+          "kind": "counts"
+        },
+        {
+          "as": "sources",
+          "fields": [
+            {
+              "as": "control",
+              "from": "control",
+              "kind": "typed"
+            },
+            {
+              "as": "source",
+              "from": "source",
+              "kind": "typed"
+            },
+            {
+              "as": "enabled",
+              "from": "enabled",
+              "kind": "typed"
+            },
+            {
+              "as": "fresh",
+              "from": "fresh",
+              "kind": "typed"
+            },
+            {
+              "as": "verified",
+              "from": "verified",
+              "kind": "typed"
+            },
+            {
+              "as": "newest_sync",
+              "from": "newest_sync",
+              "kind": "time"
+            }
+          ],
+          "from": "sources",
+          "kind": "rows"
+        }
+      ],
+      "title": "Security tool coverage"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Top exposures today"
+      },
+      "description": "The devices most exposed today, in the console's order: device id, score, impact, priority and the factors (kind, points, source, incident id and the line).",
+      "fields": [
+        {
+          "as": "device_id",
+          "from": "asset_id",
+          "kind": "typed"
+        },
+        {
+          "as": "score",
+          "from": "score",
+          "kind": "typed"
+        },
+        {
+          "as": "impact",
+          "from": "impact",
+          "kind": "typed"
+        },
+        {
+          "as": "priority",
+          "from": "priority",
+          "kind": "typed"
+        },
+        {
+          "as": "top_reason",
+          "from": "top_reason",
+          "kind": "observed_text"
+        },
+        {
+          "as": "factors",
+          "fields": [
+            {
+              "as": "kind",
+              "from": "kind",
+              "kind": "typed"
+            },
+            {
+              "as": "points",
+              "from": "points",
+              "kind": "typed"
+            },
+            {
+              "as": "source",
+              "from": "source",
+              "kind": "observed"
+            },
+            {
+              "as": "incident_id",
+              "from": "incident_id",
+              "kind": "typed"
+            },
+            {
+              "as": "line",
+              "from": "text",
+              "kind": "observed_text"
+            }
+          ],
+          "from": "factors",
+          "kind": "rows"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "The next_cursor of the previous page of the same question, to read the next page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Rows in this page: 1 to 100, 25 when left out.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_exposures",
+      "paging": "Ordered",
+      "pilot": "Which devices should be looked at first today?",
+      "route": "GET /api/exposures",
+      "rows_from": "exposures",
+      "title": "Top exposures today"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Planned devices"
+      },
+      "description": "How many planned-device records are in each state, how many are overdue, how many suggestions are open and how many devices no record is linked to. It never contains the records themselves.",
+      "fields": [
+        {
+          "as": "planned",
+          "from": "planned",
+          "kind": "typed"
+        },
+        {
+          "as": "suggested",
+          "from": "suggested",
+          "kind": "typed"
+        },
+        {
+          "as": "matched",
+          "from": "matched",
+          "kind": "typed"
+        },
+        {
+          "as": "withdrawn",
+          "from": "withdrawn",
+          "kind": "typed"
+        },
+        {
+          "as": "overdue",
+          "from": "overdue",
+          "kind": "typed"
+        },
+        {
+          "as": "open_suggestions",
+          "from": "open_suggestions",
+          "kind": "typed"
+        },
+        {
+          "as": "observed_without_plan",
+          "from": "observed_without_plan",
+          "kind": "typed"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "planned_device_counts",
+      "paging": "None",
+      "pilot": "How far along is the plan of devices?",
+      "route": "GET /api/planned-devices/counts",
+      "title": "Planned devices"
+    }
+  ]
+}

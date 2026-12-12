@@ -184,3 +184,38 @@ unacceptable address turns the relay off, and DENIS carries on without it.
 ## The browser says the connection is not private / certificate warning
 
 DENIS uses HTTPS with a certificate it created itself, which browsers do not know. Either trust the DENIS CA once (*Settings → Sign-in & security → HTTPS certificate → Download the CA certificate*, or `tls/ca.pem` beside the database) or install your own certificate there. Open the console by a name or address the certificate covers (`localhost`, this machine's name, its IP addresses, or a `--tls-name`); otherwise the browser reports a name mismatch. A `curl` needs `--cacert tls/ca.pem`.
+
+## The diagnostic bundle (4.8.0)
+
+When someone helps you, give them the diagnostic bundle instead of describing the problem: **Settings, System, Diagnostic
+bundle** (administrators of the whole installation). It is one file, `denis-diagnostics-<date>.json.gz`, made on this
+computer and sent nowhere; you decide who gets it. **Show what the file holds** displays exactly the JSON that
+**Download the file** saves.
+
+What is in it (a fixed list, nothing else is ever read):
+
+* `version`: the program's version, how it was built, the schema number of the database and its compatibility floor;
+* `environment` and `host`: the computer's own figures (see [operations](operations.md#the-computers-own-figures-480)), one
+  sample and the last 10 minutes of the processor charts;
+* `health`: the answer of the Health page, as an administrator reads it (the background jobs have their own section);
+* `capture`: each capture interface, its state and counters, and its latest state changes;
+* `jobs`: the state of the background jobs and their last error;
+* `settings`: a short fixed list of settings (capture, the detection switches, the update channel), no others;
+* `log`: the last 1,000 warning and error lines of the program, each cut at 256 characters. They are kept in memory only
+  (empty after a restart) and a value after a word like password or token is replaced before a line is kept.
+
+What is never in it: users, password hashes, sessions, API tokens, authenticator secrets, an integration's or a
+connector's settings, a notification channel, a switch's SNMP community, the data key, any device or alert row.
+
+**Addresses.** By default every IPv4 and IPv6 address, hardware (MAC) address and host name (also those inside Health's
+sentences and in the log lines) is replaced by a placeholder, `ip-1`, `mac-3`, `host-2`, the same address always the same
+placeholder within one file; so a reader can tell that two lines are about one device but not which. A host name is a
+name of a switch or an agent that Health lists, or any dotted name that does not end like a file (`core.example.net`);
+the rule takes too much rather than too little. Tick **Include addresses** to keep them. A section that could not be read
+says `{"available": false, "why": "cannot_tell"}` and the reason is a warning line in the same file.
+
+Every download is written to the audit log as `diagnostics.bundle` (which sections, with or without addresses, how many
+bytes). An API token cannot make it and neither can the MSP; a customer's console answers only to its own administrator.
+Interface: `GET /api/diagnostics/preview`, `POST /api/diagnostics/bundle` ([API](api.md)). Look at the file before you hand
+it on. How sure we are: *verified* for secrets (a test builds a bundle from a store holding every kind of secret DENIS
+keeps), *best guess* for private names that are no host name (a free-text value you typed yourself is not recognised).
