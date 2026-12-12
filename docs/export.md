@@ -60,6 +60,8 @@ resume). It has **not yet been tried against a real OpenObserve server**: do tha
 
 # SIEM export (syslog: CEF, LEEF or JSON)
 
+*This sends DENIS's own events out. The other direction, DENIS receiving the log lines of your equipment, is the [Syslog input](syslog-input.md).*
+
 Fully configured from the console — **Settings → Integrations → SIEM / Log export** — with no restart: turn it on, pick a
 format and a transport, choose which streams to send, and use **Send a test message** to check a target
 before saving it.
@@ -163,4 +165,4 @@ Elasticsearch's own logs if documents seem to be missing despite the exporter re
 
 Explanations that used to be printed on the console screens. The console shows a short version behind the small (i) button after the label it explains; "More in the docs" in it leads here.
 
-* A report is a snapshot of your network at one moment: devices, findings, accepted risks, alerts, trends and the compliance overview. Reports are kept here on the DENIS server, so you can open, download or print last month's again, for an auditor or a customer.
+* A report is a snapshot of your network at one moment: devices, findings, accepted risks, alerts, trends, the compliance overview and, from 4.8.0, the section AI use (see [AI visibility](ai-visibility.md#in-a-saved-report)). Reports are kept here on the DENIS server, so you can open, download or print last month's again, for an auditor or a customer.

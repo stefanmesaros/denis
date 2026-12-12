@@ -142,7 +142,33 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
     administrator of its own, with a fresh second factor for a more permissive one, and it is in your audit log; keep the link at *Read
     only* to keep every decision with your own people. See [Sending rules to customers](#sending-rules-to-customers).)
 
+15. Change your service window or your list of technicians who may ask for host jobs, switch on "Looking after the computer"
+    or its automatic restart, change the management address, or shut the computer down (4.8.0; see
+    [Host jobs from the MSP](#host-jobs-from-the-msp)).
+
 These stay with you so that you can always see what happened, take the access away and recover.
+
+### Host jobs from the MSP
+
+From 4.8.0 DENIS can look after the computer it runs on through the host helper ([Looking after the computer](host-care.md),
+Experimental, off by default). Your MSP may ask for some of those jobs (installing security updates of the operating system,
+restarting the DENIS service or the computer, the CPUs DENIS may use) only when **all four** hold:
+
+1. the link is at **Full**;
+2. the technician is on **your list** for this computer, for the **current** link (a list made for an earlier link counts as
+   nobody, so unlinking or linking again needs no clean-up);
+3. the technician confirmed their second factor in the last 10 minutes (as for every request of the class Admin; with
+   co-approval on, it waits for your approval as usual);
+4. your **service window** is open now: days of the week and hours of this computer's own time, for example Monday to
+   Friday 22:00 to 04:00 (a window that runs over midnight belongs to the day it starts; a change to or from summer time
+   is handled as in the update window). **No window means never.**
+
+Set both in **Settings → System → Who may ask from an MSP → Change…**, at your own console only (with your password). A
+technician is known by the number the MSP gives them; the editor offers the numbers and names your audit log saw. Every
+change is audited (`host.service_window`, `host.msp_operators`) with the value before and after. The MSP can read the
+window and the list (to know when to ask) but never change them, and never changes the switch "Looking after the
+computer", the automatic restart, the management address or shutting the computer down. Outside the window the
+technician sees the jobs and the lists, read only, with the sentence "Outside the customer's service window".
 
 ### Sending rules to customers
 
@@ -554,6 +580,10 @@ treated as coming from the local machine.
   reseller chain is not built.
 * Large uploads (over 2 MiB) are refused: do them in the customer's own console.
 * One MSP per customer, and only the customer's default tenant.
+* AI assistants (MCP, Experimental) never go through the management channel. The customer's own administrator switches
+  MCP on and makes the assistant's token at the customer's console; an assistant reads one customer per conversation,
+  with that customer's token. A technician may read the MCP settings, list and check the call files and switch MCP off
+  (level Admin), never switch it on or export the files ([AI assistants (MCP)](mcp.md)).
 * The design's one-click "Allow management" for a customer that already relays with `--report-to` is not built: such a
   customer pairs with a new link code like any other.
 

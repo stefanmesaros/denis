@@ -6,6 +6,19 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.8.0
+
+- A click on a device opens a large device window with five sections and an address of its own. Alerts and Incidents are two menu pages.
+- DENIS now judges traffic by the time it was captured, in one ordered queue that never drops. Health shows gaps in coverage and how far the analysis is behind; no automatic action is taken while it is behind.
+- On Linux the capture now reads through an AF_PACKET ring by default (libpcap stays selectable, Settings, Capture), and one interface can be read by several workers. It gave the same frames and results as libpcap on virtual interfaces and on one USB adapter on a mirror port (2 and 4 workers, 70 to 380 frames a second); not tried at load, on a VLAN trunk or at 10 Gbit/s, and no gain over libpcap is measured yet. Analysis speed on a small i3 laptop, every rule on, generated frames: about 270,000 a second with one worker, 466,000 with four.
+- DENIS recognises the protocol of an internet connection from the content of its first packets (25 protocols and 10 industrial ones), never from the port alone. Recent connections says whether each is confirmed by content, a port guess or not decided. Three new rules use it (off on upgrade).
+- Fewer false alarms from the VPN tunnel rule and the ARP sweep alert.
+- Planned devices: record a device that is ordered but not yet on the network (Devices, Planned view; CSV import). It raises no alert and is linked to the device when it appears.
+- AI visibility: which devices use which AI services, and which run an AI server of their own. You decide per service (Allowed, Not allowed, Not reviewed); this changes alerts, never traffic. New page AI services in Governance, three rules (off on upgrade), an overview that is off by default, a saved-report section. DENIS never sees what was said.
+- Experimental and off by default: a syslog input (UDP, TCP or TLS from listed senders), an AI assistant interface (MCP, 15 read-only tools), and looking after the computer DENIS runs on (Health, This computer; updates, restarts, CPU set, management address change, shutdown). These were tested only against stand-ins, not yet on a real Linux machine.
+- A diagnostic bundle (Settings, System) is made on this computer after you have seen what it holds.
+- Hardening: stored values that come from a credential are no longer kept in plain form (links to shared reports, the address of a threat list). After going back to 4.7, a threat list whose address had a query must be entered again.
+
 ## 4.7.0
 
 - Single sign-on, a one-way change: at its first start this version seals the client secret of single sign-on in the database, and DENIS 4.6.x then refuses to open that database. Keep secrets.key with your backup. Ways back: the copy made before the update, with its secrets.key, or, with DENIS stopped, the command denis secrets undo-v77. On PostgreSQL the command alone is not enough (the previous version accepts at most schema 72): restore the pg_dump taken before the update. Without a client secret nothing changes. In a high-availability pair, update the node that leads first.

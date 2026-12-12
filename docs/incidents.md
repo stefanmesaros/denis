@@ -2,7 +2,7 @@
 
 A busy network can raise a dozen alerts for one real event: a device that got compromised might trip a new-destination
 alert, then a new-port alert, then a volume anomaly, each a separate row on the Alerts page if nobody groups them.
-**Incidents** (Monitor tab, next to Alerts) does that grouping for you: related alerts become one incident with its
+**Incidents** (its own page in the menu, right after Alerts) does that grouping for you: related alerts become one incident with its
 own priority, so you work the incident instead of guessing which alerts belong together. Alerts themselves are
 unchanged — they still appear on the Alerts page, still drive notifications the same way, and still count toward a
 device's risk score; an incident is a second, higher-level view over the same data, not a replacement for it. An
@@ -126,7 +126,7 @@ spelled out in a sentence.
 
 ## Assess consequences with AI
 
-With an AI provider configured and **Settings → AI → Incident consequences** turned on, an incident's detail page
+With an AI provider configured and **Settings → AI features → Incident consequences** turned on, an incident's detail page
 gets an **Assess consequences with AI** button: on click, it sends the incident's own alerts (kinds, scores, reasons,
 ages) and the devices involved (type, criticality, Purdue level and zone — never owner, serial number, tags or any
 other inventory detail you typed in) to your chosen provider, and shows back what could realistically happen if it is
@@ -137,7 +137,7 @@ answer says so explicitly rather than leaving the two sitting side by side. A ne
 an assessment was written marks it stale, with an offer to ask again. A person's acknowledge, resolve or re-open does
 not (since 4.5.0: before, any such step showed the assessment as stale).
 
-**Settings → AI → Incident consequences, automatically** (meaningless without the button above also on) writes that
+**Settings → AI features → Incident consequences, automatically** (meaningless without the button above also on) writes that
 same assessment in the background for open incidents already at *Act now* or *Investigate today* — once an incident
 has stopped absorbing new alerts for five minutes, at most once per incident per change, capped at 50 calls a day
 across every incident, so you see the AI's read the moment you open a serious incident instead of waiting on a click.

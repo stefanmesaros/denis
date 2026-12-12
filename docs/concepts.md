@@ -11,7 +11,7 @@
 | LLDP / CDP / PROFINET DCP | passive | switches, access points and industrial devices announcing themselves |
 | TCP handshakes, ping replies | passive + active | operating-system family (TTL, window size, option order) |
 | Industrial protocols | passive | which devices are PLCs/HMIs and who talks to whom ([OT guide](ot-guide.md)) |
-| Port scan (73 common ports) | active | open services |
+| Port scan (81 common ports) | active | open services |
 
 The manufacturer comes from the IEEE registry compiled into the program (works offline). Phones and laptops
 that use a **private/randomised MAC address** have no manufacturer; DENIS labels them *(private MAC)*.
@@ -184,7 +184,7 @@ reachability ("can an attacker get to it?") is counted yet.
 
 It appears on the Dashboard as **Top exposures today** (up to five devices, one line each with its strongest reason and
 "+N more"; **Open the devices at risk** under the list) and, on a device that has an anchor, as **Why this is a top
-exposure** on the device panel's Overview, with every reason. You only ever see devices on sites you can read. API:
+exposure** in the Overview section of the device window, with every reason. You only ever see devices on sites you can read. API:
 `GET /api/exposures` ([API](api.md)).
 
 ## Relationships and the Investigate section
@@ -278,13 +278,13 @@ has not changed in 4.1, and nothing about a VLAN is part of it:
   the version that was read (someone else's change is a conflict, not an overwrite) and written to the audit log.
 - **Shared hardware address (4.3).** One hardware address seen at the same time (within 24 hours) in two
   separate networks of a site, or at two sites, is marked "shared hardware address" in the device list and the
-  device panel, with the reason. It is a mark to check (a copied virtual machine, a factory default address):
+  device window, with the reason. It is a mark to check (a copied virtual machine, a factory default address):
   DENIS does not split the device, does not merge devices of different sites or networks, and does not change
   any enforcement decision because of it. A gateway, router or other forwarder is expected in several networks
   and is not marked for that; a virtual router address (VRRP, HSRP, GLBP) is never marked. Another site is only
   mentioned to someone who may see it.
 - **Used by more than one device (4.3, confirmed).** An administrator of the device's site can confirm, with a
-  reason, that a hardware address really is used by more than one device (device panel, "Used by more than one
+  reason, that a hardware address really is used by more than one device (device window, **More**, "Used by more than one
   device"). From then on DENIS fails closed on it: every action that names the device by that hardware address is
   refused, at the plan and again at the apply (act on a switch port or on an address instead); a port action for the
   device no longer trusts the port the address was seen on; the identity job never links or suggests the row. The
@@ -296,7 +296,7 @@ has not changed in 4.1, and nothing about a VLAN is part of it:
 
 - **Split into separate devices (4.4, confirmed).** The mark above leaves the devices on one row. When an
   administrator knows that a second device really lives in one of the site's **separate networks** (Settings →
-  Capture → *Separate networks*), the device panel offers *Split into separate devices…*: the networks the second
+  Capture → *Separate networks*), the device window offers *Split into separate devices…* (under **More**, in the action bar): the networks the second
   device is in are picked from the site's own list (with what this row saw in each), a reason is required, and a
   fingerprint of what was shown has to come back, so a change in between is a conflict, not an overwrite. DENIS then
   keeps **one row per listed network** besides the original row. Only an address the administrator confirmed ever
@@ -305,7 +305,7 @@ has not changed in 4.1, and nothing about a VLAN is part of it:
   source address) carries its network, and a name, a service or a fingerprint that carries no network follows the
   network of the address's latest claim (within 15 minutes), else it goes to the original row, which also keeps
   everything seen before the split (events, history, baseline) and every network that is not listed. That is a best
-  guess for the names and fingerprints, and the panel says so. The two devices can hold the same IP address in their
+  guess for the names and fingerprints, and the window says so. The two devices can hold the same IP address in their
   two networks without a conflict between them.
   What stays strict: the address is also marked as used by more than one device, and the mark stays when the split
   is undone. Every action that names a device by that hardware address is refused, and a switch table has no
@@ -322,6 +322,8 @@ the original device and keeps the form open to undo again. A remote site's colle
   (`identity.mac_split`, `identity.mac_unsplit`).
 
   ![The device panel of an administrator, with the button Split into separate devices](img/device-split.png)
+
+  (This picture is from before 4.8.0: the button is now under **More** in the action bar of the device window.)
 
   ![The Split into separate devices dialog: the networks the second device is in, and a reason](img/device-split-dialog.png)
 

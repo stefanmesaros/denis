@@ -120,8 +120,8 @@ protocol description and **no public capture of its traffic was found**, so the 
 third-party research papers and have only been tested against hand-written byte fixtures, never a real runtime. The
 UDP check (1740–1743) is weaker than the TCP one. If port 1200 shows false CODESYS paths on your network, tell us:
 it is shared with unrelated software and V2 on that port can be dropped. The other decoders (including HART-IP and
-KNXnet/IP) have been checked against a real capture of that protocol, listed in `tools/ot-samples.sh`; OPC UA is checked
-against traffic from an independent open-source implementation (`tools/make-opcua-sample.py`).
+KNXnet/IP) have been checked against a real capture of that protocol, taken from public collections of industrial-control captures;
+OPC UA is checked against traffic from an independent open-source implementation.
 
 What the 2026 decoders have been checked against, honestly. **Real recordings**: S7comm-plus reads, writes and explore requests (S7-1200
 and S7-1511 with TIA Portal and HMIs), MMS read, write, name list, identify and a first write, GOOSE publishers, PROFINET DCP Set IP
@@ -198,7 +198,7 @@ relying on `ot_new_conversation`.
 period and the path itself at least one learning period old (a path that appears later learns its functions for its
 first day). `ot_concurrent_masters` calls a client an *established writer* once its path wrote and is a learning period
 old. `ot_identity_changed` compares with the value the device announced before; the first answer is learned. A
-firmware update done through EtherNet/IP (the public capture in `tools/ot-samples.sh` shows thousands of tag writes
+firmware update done through EtherNet/IP (a public EtherNet/IP firmware-change capture shows thousands of tag writes
 and a reset) is seen as a reset by `ot_control_command` and, once the device answers ListIdentity again, as a new
 revision by `ot_identity_changed`; DENIS has no separate "firmware update" command name for CIP, since no capture of
 the service itself was available to check one against. BACnet DeviceCommunicationControl and ReinitializeDevice are
@@ -331,11 +331,11 @@ This needs the mirror port to carry the traffic between the devices (the same re
 * **`denis replay capture.pcap`** runs any Ethernet packet capture through the same decoders, inventory and rules the live
   collector uses and prints the devices, the conversations (with the functions used) and the alerts. Nothing is stored. `--subnet`
   narrows what counts as local; `--learning-secs` sets how long new paths are accepted silently (default 0, so every new path alerts).
-* **`tools/ot-samples.sh`** downloads real captures from the public [ICS-pcap](https://github.com/automayt/ICS-pcap) and ITI ICS-Security-Tools collections
+* **The sample check** (a script of the project's own test set, not part of the release package) downloads real captures from the public [ICS-pcap](https://github.com/automayt/ICS-pcap) and ITI ICS-Security-Tools collections
   (Modbus, Siemens S7 and S7comm-plus, IEC 61850 MMS and GOOSE, PROFINET, IEC 104, BACnet, EtherNet/IP firmware change…) and checks that DENIS finds what each is known to contain, and
-  makes a capture of encrypted traffic from real OpenSSL handshakes (`tools/make-encrypted-sample.py`). It also checks OPC UA
-  against traffic from the open-source `asyncua` stack (`tools/make-opcua-sample.py`: one session each in modes None, Sign and Sign & Encrypt,
-  with a read, a write and a method call; skipped with a notice when `asyncua` is not installed). It runs before every release.
+  makes a capture of encrypted traffic from real OpenSSL handshakes. It also checks OPC UA
+  against traffic from the open-source `asyncua` stack (one session each in modes None, Sign and Sign & Encrypt,
+  with a read, a write and a method call; skipped with a notice when `asyncua` is not installed). It runs before every release. You can get the same effect with `denis replay` on any capture you have.
 * For a *live* test bench there are open-source simulators (for example Conpot, an ICS honeypot that speaks Modbus, S7 and BACnet,
   and OpenPLC, a soft PLC with Modbus, DNP3 and EtherNet/IP servers); run one in a VM, put DENIS on its virtual switch's mirror and
   point a client at it. DENIS has not been run against them here; the captures above are what it has been checked with.

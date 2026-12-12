@@ -8,9 +8,9 @@ version is in [Deployment › PostgreSQL and a second node](deployment.md#postgr
 **Before you start:**
 
 * High availability needs PostgreSQL. A SQLite install is never a pair.
-* **High availability is Experimental** (since 4.4, and still in 4.6). It is tested with a database container, with two processes on one
+* **High availability is Experimental** (since 4.4, and still in 4.7). It is tested with a database container, with two processes on one
   machine and in a local fault lab (a Patroni cluster in Docker), not on managed or clustered PostgreSQL. The table
-  [Where things stand](#where-things-stand-in-44) says what is covered and what is not.
+  [Where things stand](#where-things-stand) says what is covered and what is not.
 * It needs the PostgreSQL build of DENIS. A build without it refuses `--database-url`. No self-build is needed: a ready-made PostgreSQL build is attached to every release from 4.2.1 (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): static, signed like the others, so nothing needs to be built. `sudo bash install.sh --postgres` installs it, and it updates itself to the PostgreSQL build of each new release. `denis --version` ends with `(postgresql)` when it is that build.
   Building it yourself (`cargo build --release --features postgres`) still works; a build from 4.2.1 source cannot update itself on a platform that has no PostgreSQL release file. **If you built the PostgreSQL program by hand from 4.2.0 or earlier, do not use the console Update button** (the old program does not know the flavour and would take the standard build, which refuses `--database-url`): run `sudo bash install.sh --postgres` once instead. Running the installer again without `--postgres` stops with a message when it finds a PostgreSQL installation: one it installed with `--postgres`, a program that says `(postgresql)`, or a database address in `/etc/denis/env` or in the service (unit, drop-in, OpenRC script or `/etc/conf.d/denis`). `--standard` is the explicit way back to the standard build. Keep the database address in `/etc/denis/env` (`DENIS_DATABASE_URL`, the password in `DENIS_DATABASE_PASSWORD`): the installer rewrites the service file, and stops while that file names the database itself. The PostgreSQL build backs the database up with `pg_dump` before every update: install the PostgreSQL client of your server's version (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`).
 * Both nodes' `--database-url` point at the same database. The password goes only in `DENIS_DATABASE_PASSWORD`, never in
@@ -32,7 +32,7 @@ version is in [Deployment › PostgreSQL and a second node](deployment.md#postgr
   production pair, following [Upgrading a pair to 4.4](#upgrading-a-pair-to-44). Known limits of 4.3.0:
   [Known limits in 4.3.0](updates.md#known-limits-in-430).
 
-## Where things stand in 4.4
+## Where things stand
 
 | Part | State | Evidence and what is missing |
 |---|---|---|
@@ -151,6 +151,10 @@ clients trust for that address.
   machine with `--backup-upstream` instead of sharing the backup folder; the backup job needs the folder to itself.
   After a failover the console of the new leader lists only the backups on its own disk; the older ones are on the other node.
 * Each node's own log files and anything else about that process only.
+* **The MCP call record** (4.8.0, Experimental): only the leader answers AI assistants and writes the call files, into
+  its own data directory; the anchors are in the shared audit log and name the node. After a failover the old leader's
+  files stay on that machine (checking one from the new leader says `cannot_tell`), and every assistant's cursor
+  expires ([AI assistants (MCP)](mcp.md#the-record-of-every-call)).
 
 ## Load balancer or virtual address
 
@@ -261,27 +265,19 @@ Run this once after you set the pair up, and again after any change to either no
 
 ## The local fault lab (4.4)
 
-**Status: Experimental.** `tools/ha-lab/` is a test setup for the people who build and review DENIS, not something to run
-in production. It starts, in Docker on one machine, a three-node Patroni PostgreSQL 16 cluster (with etcd), HAProxy that
-always points at the primary, Toxiproxy (one listener per DENIS node, to cut, stall and slow the link to the database)
-and two DENIS nodes, and then injects faults and checks what the pair does. It shows how **our code** behaves under leader
-loss, network faults and a database failover. It says nothing about a managed database service (its DNS switch, its
-proxies and poolers, its TLS chain, its maintenance events, its latency between zones); that needs a run on the service
-itself.
+**Status: Experimental.** The fault lab is a test setup of the people who build and review DENIS; it is not part of the
+release package and not something to run in production. It starts, in Docker on one machine, a three-node Patroni
+PostgreSQL 16 cluster (with etcd), HAProxy that always points at the primary, Toxiproxy (one listener per DENIS node, to
+cut, stall and slow the link to the database) and two DENIS nodes, and then injects faults and checks what the pair does.
+It shows how **our code** behaves under leader loss, network faults and a database failover. It says nothing about a
+managed database service (its DNS switch, its proxies and poolers, its TLS chain, its maintenance events, its latency
+between zones); that needs a run on the service itself.
 
-What you need: Docker (on a Mac: `colima start --vm-type vz --vz-rosetta --cpu 4 --memory 6`), about 6 GB of memory for
-the Docker machine, and the PostgreSQL build of DENIS for Linux, which the lab builds itself.
-
-```
-tools/ha-lab/lab.sh build      # static Linux build of DENIS (PostgreSQL flavour) for the containers; slow once
-tools/ha-lab/lab.sh up         # throw-away passwords are made now; starts the cluster, HAProxy, Toxiproxy and the pair
-tools/ha-lab/lab.sh run        # all scenarios, about 16 minutes; or: lab.sh run s1_kill s5_fence
-tools/ha-lab/lab.sh down       # removes containers, volumes and the passwords
-```
-
-The passwords are generated when `up` runs (into `tools/ha-lab/.env`, which git ignores) and are gone after `down`. The
-results of a run are written to `tools/ha-lab/state/results-<time>.log` and `.json`. A sampler asks both nodes for
-`/api/health` about five times a second during the whole run and counts every sample in which both answered `leader`.
+The lab needs Docker with about 6 GB of memory for the Docker machine, and the PostgreSQL build of DENIS for Linux, which
+the lab builds itself. A run takes about 16 minutes for all scenarios, and a scenario can be run alone. The passwords are
+made when the lab starts and are removed when it is taken down. A run writes a log and a JSON result. A sampler asks both
+nodes for `/api/health` about five times a second during the whole run and counts every sample in which both answered
+`leader`. To repeat a check on your own pair, use the [failover test](#testing-a-failover) above.
 
 | Scenario | Fault | What must hold |
 |---|---|---|
@@ -321,8 +317,8 @@ restored from an old dump started and took over again. Two scenarios failed, see
   on its own operating-system thread with plain thread waits, and asks the database through one small thread of its own;
   it does not use the runtime's workers or the connection pool. `/api/health` also stops saying `leader` the moment the
   lease has run out (a node that only waits after a takeover still says `leader`). With the fix the same test sees the node leave after about 9 s. The lab scenarios have not been re-run
-  (the program for the lab does not build in a Docker machine of 6 GB); run `lab.sh run s3b_half_open
-  s3c_cut_after_takeover` to confirm, with a larger Docker machine for `lab.sh build`. While the link is silent the
+  (the program for the lab does not build in a Docker machine of 6 GB); run those two scenarios
+  again to confirm, with a larger Docker machine for the build of the lab. While the link is silent the
   node's console itself may not answer either (its workers wait on the dead connection); for a load balancer that also
   counts as not leader.
 * *Silent loss of the leader machine takes about 2.5 minutes to be noticed in this lab* (`s1b_cable`: 153 s), because the
@@ -363,12 +359,31 @@ written.
 Database migrations at start-up lift the statement and lock limits for their own transaction, because a migration can be
 long and can wait for the other node.
 
-Since 4.4 each connection also asks the **database server** to drop it quickly when the DENIS machine disappears (the
-server-side keepalive and `tcp_user_timeout` settings, from the same variables). Without this, a leader machine that
-lost power would keep the leader lock for as long as the server waits on the dead connection, up to about two hours with
-Linux defaults, and the standby could not take over. DENIS also accepts only a connection to a server that takes writes
-(`target_session_attrs=read-write`), and opens again a pool connection that the server closed. A server that refuses one
-of these settings still works; the log then names the setting that was skipped. Details: `HA_DEPLOYMENT.md`, "Dead peers".
+### Dead peers (4.4)
+
+The settings above make DENIS notice a dead database server. The reverse needs the server's help: when a DENIS machine
+loses power or its network cable is pulled, no TCP reset reaches the database, and the server keeps that machine's
+sessions, and the leader lock with them, until its own TCP give-up (about two hours with the Linux defaults; documented
+PostgreSQL behaviour: `tcp_keepalives_idle = 0` means the operating system's value). The standby cannot take over
+meanwhile. So every DENIS session also sets, right after it connects, the server-side twins of the same values:
+`tcp_keepalives_idle`, `tcp_keepalives_interval` and `tcp_keepalives_count` (from the three keepalive variables above),
+`tcp_user_timeout` (from `DENIS_PG_TCP_USER_TIMEOUT_SECS`, in milliseconds) and `client_connection_check_interval` (5 s;
+PostgreSQL 14 and newer). With the defaults the server drops the session of a vanished machine after about 25 s.
+
+A server or a pooler that refuses one of these settings does not stop DENIS: that setting is skipped and one warning
+names it in the log ("did not accept these session settings"), because then a dead peer is noticed later. A value of `0`
+for the user timeout switches that one and the connection check off.
+
+Two more connection rules (4.4). A session is only accepted on a server that takes writes (`target_session_attrs=read-write`):
+after a managed failover, a DNS name that still leads to the old, now read-only, server is refused instead of used; name
+`target_session_attrs` in the URL to change it. And a pool connection that the server closed (a restart,
+`pg_terminate_backend`, a proxy that reaps idle sessions) is opened again by its worker: the call that met the dead
+connection fails, the connection is replaced at once, and an idle connection is checked every 15 seconds. The
+leader-lock session is the exception: it is never reopened, because its death is the loss of the lock.
+
+How sure: **verified** against PostgreSQL 16.15 in a container (`SHOW` of each setting on the lock session and on the
+pool session, a killed pool backend that came back, a killed lock session that stayed dead). The 25 s figure is computed
+from the settings; it has not been measured with a real power loss on two machines.
 
 ## What happens to the old leader
 

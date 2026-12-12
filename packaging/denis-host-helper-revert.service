@@ -1,0 +1,24 @@
+# The third way back of a change of the management address (4.8.0 E8, ADR 0019 section 7): at the next start of the
+# computer, before the network starts, it puts back the network settings a change replaced while that change still
+# waits for a person to keep it. packaging/install.sh writes this same unit on a systemd machine (a test keeps the two
+# equal, src/packaging.rs), switched off. The host helper enables it only while a change waits and disables it when the
+# change is kept or taken back; even when enabled it does nothing unless the waiting change's file exists.
+# Before the network starts the old settings are only generated (`netplan generate`); systemd-networkd then starts with
+# them. This order is the best guess until it is tried on the test machine.
+
+[Unit]
+Description=DENIS host helper: put back the network settings of an address change that was not kept
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target systemd-networkd.service
+Wants=network-pre.target
+ConditionPathExists=/var/lib/denis-host-helper/address/pending.json
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/libexec/denis/denis-host-helper host-helper revert-network --at-boot
+UMask=0077
+
+[Install]
+WantedBy=sysinit.target

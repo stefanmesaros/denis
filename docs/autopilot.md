@@ -137,7 +137,7 @@ removal is audited.
 
 ## Using an AI model (optional)
 
-Autopilot uses the AI provider you already set up under **Settings → AI** (a cloud provider with your
+Autopilot uses the AI provider you already set up under **Settings → AI features** (a cloud provider with your
 own key, or a local model such as Ollama). It has its **own on/off switch**, separate from the buttons
 on alerts, and it does nothing until both the AI switch and Autopilot's are on. Without a provider
 Autopilot works on rules alone, and that is a supported mode, not an error state.
@@ -362,8 +362,7 @@ throw-away in-memory database and prints to the screen. Options: `--provider non
 Each line of the export is one alert: `{"ts": 1800000000, "type": "new_destination", "severity": "medium",
 "score": 55, "asset": {"id": 3, "type": "camera", "name": "cam-3"}, "site": null, "details": {},
 "seed": {"name": "camera exfiltrates", "must": false}}`. A line with a `seed` is an injected attack the
-replay must not miss. Never commit a real export; `tools/noise/anonymise.py` makes one that is safe to
-share.
+replay must not miss. Never share a real export as it is: remove names and addresses first.
 
 ## See also
 

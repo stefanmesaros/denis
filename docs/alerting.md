@@ -189,8 +189,8 @@ to a channel.
 * `GET /api/quiet/counters`, `GET /api/digest` and `GET/PUT /api/noise` read and change all of this
   (see the API reference); `/metrics` has `denis_alerts_quieted_total{kind,reason}` and `denis_digest_devices`.
 
-Offline, `tools/noise/replay.py` replays this policy layer over an alert CSV export and
-`tools/noise/anonymise.py` makes an export safe to share; neither writes inside the repository.
+Offline, the project's own noise-replay tool replays this policy layer over an alert CSV export, and a second tool
+makes an export safe to share. Neither is part of the release package.
 
 ## Messages about enforcement actions
 

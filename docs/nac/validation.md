@@ -12,7 +12,7 @@ for the tests only real equipment can answer.
 | **Unit-tested** | Small pieces on their own: configuration checks, address checks, parsers, the guards. | The piece does what its test says. |
 | **Mock-integration-tested** | The real connector, the real plan, apply, release, expiry, reconcile and ledger code, against a **simulated** device (a stand-in server that speaks the vendor's protocol, written from the vendor's documentation). The matrix below is this level. | DENIS's own code behaves as the scenario says when the device behaves as simulated. It says **nothing** about how the real device or its software behaves. |
 | **Live-API-validated** | The connector against a real vendor service or a virtual appliance, without a production effect. | What the vendor's API really answers, for the version that was tested. Partial results only so far: Cisco Catalyst switches over SNMP, and Cisco FTD through FDM and through FMC, in the Cisco DevNet sandbox (see the tables below). A sandbox device may be physical or virtual; each result says which, and a virtual one is never called real equipment. |
-| **Real-hardware-validated** | The owner's lab: a real device, a test client, a probe that sees whether traffic really stopped. Recorded per action in `NAC_HARDWARE_VALIDATION.md` and in the *Validated* tables of the connector pages. | What the device really did, for the version that was tested. |
+| **Real-hardware-validated** | The owner's lab: a real device, a test client, a probe that sees whether traffic really stopped. Recorded per action (device, action, method, version) in the project's own validation record and in the *Validated* tables of the connector pages. | What the device really did, for the version that was tested. |
 
 A pass at one level does not become a pass at the next. A result for one action does not carry over to another action
 of the same connector.
@@ -134,7 +134,7 @@ the shared scenario list yet. This is a gap, not a pass.
 
 ## What is tested at which level, per connector
 
-The last column repeats what `NAC_HARDWARE_VALIDATION.md` (section 7.1) and the connector page record; this page
+The last column repeats what the project's validation record and the connector page record; this page
 adds no hardware result of its own. Anything not named there is not validated on real equipment.
 
 | Connector | Unit-tested | Mock-integration (this matrix) | Live API | Real hardware |
@@ -177,9 +177,9 @@ What the sandbox runs also showed:
 
 ## Lab checklist for the owner
 
-For each connector, on real equipment, with `tools/hwtest/README.md` and the fault-injection notes in
-`NAC_HARDWARE_VALIDATION.md` section 8.3. Run the guided self-test first (`denis nac selftest`); the rows below are
-the ones the matrix cannot answer. Record each result in `NAC_HARDWARE_VALIDATION.md` section 7.1, not here.
+For each connector, on real equipment, with the project's hardware-test notes (a probe client, a log of what the device
+answered) and a way to inject faults (a cut link, a lost reply). Run the guided self-test first (`denis nac selftest`); the rows below are
+the ones the matrix cannot answer. Record each result per device, action, method and version in the validation record, not in this matrix.
 
 1. **T02 credential failure.** Put a wrong secret, Test, then Block. Expected: refused, nothing written, secret in no
    log. (The matrix shows DENIS's behaviour against a simulated device that refuses the credential.)
@@ -199,8 +199,8 @@ the ones the matrix cannot answer. Record each result in `NAC_HARDWARE_VALIDATIO
    page lists the unused object as an orphan, removing it works, and the device does not hold a block.
 8. **SNMP only.** With a packet capture on the switch, one lost reply: the same SET of the same VLAN arrives up to three
    times and no other value is written. Then a wrong write community: nothing changes on the switch.
-9. **T18 reboot, T22 repetition (20 cycles), T23 soak (24 hours), T24 two instances.** As in `NAC_HARDWARE_VALIDATION.md`.
+9. **T18 reboot, T22 repetition (20 cycles), T23 soak (24 hours), T24 two instances.** Reboot of the device and of DENIS during an action, twenty apply and release cycles in a row, a 24 hour soak, and two DENIS instances against one device; each must end with the device read back to the expected state.
 
-When a lab row passes, the matrix does not change: the hardware result goes into section 7.1 for that device, action
+When a lab row passes, the matrix does not change: the hardware result goes into the validation record for that device, action
 and version. When a lab row fails, add the situation to the simulated device first (so it stays found), then fix the
 connector.

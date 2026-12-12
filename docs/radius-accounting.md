@@ -73,6 +73,7 @@ editor, a viewer and an API token cannot open it, verified):
    with asymmetric routing, an answer can leave from another address than the one the equipment sent to, and the
    equipment then ignores it and sends the record again (documented: Linux and BSD behaviour for a socket bound to
    every address; not seen in a test). A listen address of its own avoids this.
+   The port must not be the UDP port of the syslog input (Experimental, 4.8.0) when that is switched on with UDP on the same address (5514 by default); the save is refused with `port_used_by_syslog_input` (verified by a test), and the syslog input's save refuses the RADIUS port the same way.
 4. **Who may see user names**, and **how long ended sessions are kept** (see *Privacy* and *Retention* below).
 5. Tick *Receive RADIUS accounting* and **Save**. Saving asks for your password again, as does any change to the
    address, the sources, a secret or who may see user names; every change is audited as `radius.accounting.updated`
@@ -227,8 +228,8 @@ the ports: RFC 5176 section 3, Cisco IOS XE AAA guide; best guess that the 2960-
 
 FreeRADIUS 3.2 can copy accounting to DENIS with its shipped virtual server `copy-acct-to-home-server`, which reads
 the `detail` file and retries a record until it is answered (documented: `raddb/sites-available/copy-acct-to-home-server`,
-v3.2.x). A ready-to-read example is in the repository under `tools/radius-lab/freeradius/` (`proxy.conf` and the
-virtual server). In DENIS, add the FreeRADIUS server's address as a source of kind *RADIUS server*, and list your
+v3.2.x). The configuration is the same as for any other home server: in `proxy.conf`, a home server that points at the DENIS
+listen address, and the `copy-acct-to-home-server` virtual server enabled. In DENIS, add the FreeRADIUS server's address as a source of kind *RADIUS server*, and list your
 switches under *Access devices it may speak for*. That the `detail` module must write to exactly the file the virtual
 server reads is a best guess, to be checked in the rehearsal.
 
@@ -237,7 +238,7 @@ server reads is a best guess, to be checked in the rehearsal.
 * **Network → Sign-ins → Setup**: the switch, the listen address, the sources with *Secret set* or
   *No secret set yet*, the receiver's state (*listening on … since …*, *could not open …*) and how many sign-ins are
   kept (verified).
-* **The device panel, block "Network sign-ins"**: the current sign-in and the earlier ones: user or certificate name as
+* **The device window, Network section, block "Network sign-ins"**: the current sign-in and the earlier ones: user or certificate name as
   the access device reported it (or *Hidden*), how it signed in (802.1X or MAC address bypass, with *derived* when DENIS
   worked it out from the user name), the access device, the port or Wi-Fi network, the VLAN when reported, since when,
   when it was last heard, why it ended, and *How sure* (*Sure*, *Likely*, *Unclear* with the reason). A value the

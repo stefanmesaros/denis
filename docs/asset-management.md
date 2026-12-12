@@ -9,6 +9,48 @@ DENIS keeps two kinds of information about a device, deliberately apart:
 Where they disagree, *your value wins*: a corrected device type or OS is used in the list, the risk score,
 exports and reports (the original guess stays visible as "Discovery guessed…").
 
+## Opening a device
+
+One rule: **a click on a device opens the large device window**, wherever the device is shown (the Devices and OT devices
+lists, Top exposures on the Dashboard, a link in an alert, an incident, a finding or the map). The window shows everything
+about the device in five sections on the left (Overview, Alerts and incidents, Network, Traffic, History), with the
+device's name, chips and action bar above them. **Evidence** (why DENIS thinks the device is what it is, open ports,
+fingerprint) and **Sources** (which collectors saw it, directory, device management and scanner records) are two folded
+cards at the end of Overview, each with a one-line summary; press one to unfold it. The addresses
+`#device/<id>/evidence` and `#device/<id>/sources` open Overview with that card unfolded. Escape, the **×** or the browser's Back button closes
+it.
+
+* **The icon at the start of a row** (Devices, OT devices, and each line of Top exposures) switches the **quick sidebar**
+  on and off: a narrow summary beside the list (priority, the newest alerts, open findings, where the device is plugged in,
+  key facts, and the action bar). The icon shows as pressed while its sidebar is open; press it again, or press Escape,
+  to close it. The icon of another row moves the sidebar to that device. A click on a row (not on the icon) opens the large
+  window instead, and the sidebar closes. The sidebar also closes when you leave the page or the row leaves the list
+  (a filter). It has no address.
+* **Shift** with a click on a row (or Shift+Enter on its name) does the same as the icon.
+* **On a phone** (640 pixels wide or less) the icon is not shown and there is no quick sidebar: a tap opens the large
+  window full screen.
+* **The address.** An open window has an address, `#device/<id>` or `#device/<id>/<section>`, where the section is
+  `overview`, `activity` (Alerts and incidents), `network`, `traffic`, `evidence`, `history` or `sources`. Without a
+  section, or with a name DENIS does not know, it opens on Overview. Opening an address, or reloading the page on it,
+  opens the window. Closing it returns to the page you came from.
+* **Previous and next.** When the window was opened from a list, **Previous** and **Next** (keys **K** and **J**) show the
+  device before and after it in that list, as it was sorted and filtered when you opened the window, with its position
+  ("3 of 40"). They do not wrap round at the ends. A window opened from a link in an alert, or from a pasted address, has no
+  list and no such buttons.
+* **Rarely used actions are under More.** The action bar shows **Edit asset**, **Mark as known** (when the device needs
+  review), **Respond…** and **Exceptions & baseline**. Under **More**: *This is the same device as…*, the marks and
+  splits of a hardware address used by more than one device, *Unmerge*, and **Delete**. Which of them you see depends on
+  your role; a person who may not change anything sees none of them. In the quick sidebar **Exceptions & baseline** is under
+  **More** too.
+* The first time the large window opens in a browser, a line under its header explains the icon; **Got it** ends it for
+  good in that browser.
+
+**What a connection was.** In the **Traffic** section the list *Recent connections* (before 4.8.0 *Recent destinations*) and, in
+**Network**, *Talks to on this network* name the protocol of each connection at one of three levels that are never mixed:
+**confirmed by content** (DENIS recognised it in the first packets, on any port), **port guess** (the port number usually
+belongs to a protocol; a hint, never a protocol) and **not decided**. Alerts that name a protocol known from the port alone
+carry the tag *(port guess)*. The levels, the reasons and the limits are on [What a connection was](connection-protocols.md).
+
 ## Editing a device
 
 Open a device (click its row) → **Edit asset** (needs the *editor* role).
@@ -59,9 +101,153 @@ Manually created assets are marked **manual**; an *admin* can delete them. Since
 discovered device that nothing refers to (no rule, exception or watch names it, it is not on the hands-off list or
 part of a device with several interfaces, and no enforcement action, alert or event is about it); seen again, it comes
 back as a new device. A discovered device something refers to is refused (`409`, the answer says what): set its status
-to `retired` instead. The device panel offers **Delete** to an administrator for every device but DENIS's own, and shows
+to `retired` instead. The device window offers **Delete** (under **More**) to an administrator for every device but DENIS's own, and shows
 that reason in the dialog when the delete is refused. The delete also removes the device from the running discovery's memory, so its next save does
 not stumble over the missing row.
+
+## Planned devices
+
+A device that is ordered but not yet on the network is a **planned device**: a record of its own, apart from the register.
+It is not an asset. It has no hardware-address placeholder, is not counted in the licence, does not complete a step of the
+Start page, raises no alert or incident, is never the target of an action and never sets a device's "first seen". Why: the
+plan is what you intend, not what the network shows; a separate record keeps the two apart, and a database with planned
+devices is still readable by the previous version. Everything below is also available through the API: [API](api.md).
+
+**In the console.** Planned devices are a second view of the **Devices** page: a switch of two compact buttons, **On the network**
+and **Planned** (with the number of planned devices), is the first control in the toolbar row of both views, next to the search.
+The **Planned** view has a **Group** control, **By state** (the table) or **By expected date** (cards for a person standing at the
+device, see below), and one site choice shared with the device table. The addresses are `#assets`, `#assets/planned` (grouped by
+state), `#assets/planned/arrivals` (grouped by expected date; it was the address of the former tab Arrivals and still works),
+`#assets/planned/<id>` for a record and `#assets/planned/import`. The device table
+never lists a planned device and its count (`Devices (n)`) never includes one. An administrator who has planned devices waiting for a
+decision sees one muted line above the device table, "n planned devices wait for your confirmation", with a **Show** button; there is
+no badge, because a suggestion is not an alert.
+
+![The Planned view of the Devices page](img/planned-devices.png)
+
+![A planned device with a candidate](img/planned-device-record.png)
+
+* **Planned** lists the records with a summary line ("12 planned devices: 10 observed, 1 waiting for confirmation, 1 not seen yet"),
+  a search (name, serial number, asset tag, address, reference), a filter by state and sortable columns; 100 rows a page. A state is
+  a shape and a word: *Planned*, *Waiting for confirmation* (DENIS found a candidate), *Observed* (linked), *Withdrawn*. A planned
+  device whose date has passed reads "Expected {date}, not seen yet", in the same neutral look as every row: a late delivery is not a
+  fault of the network. On a phone the table is a list of cards.
+* **Add and edit.** **+ Add planned device** (editors) opens one form: site, name, type, model, owner, department, location, how DENIS
+  will recognise it (expected hardware address, serial number, asset tag, expected host name, expected IP address), the expected date
+  with the switch for the notice (it needs a date), your reference, notes. Give at least one of name, reference, serial number, asset
+  tag or an expected address. Each message appears under its field. **Add asset** on the device table, submitted **without a hardware
+  address**, does not create a placeholder device: it opens this form with the fields both forms share and names the ones a plan does
+  not keep (criticality, status, tags, custom fields and the like), to be set on the device after it is linked. With an address,
+  **Add asset** is unchanged.
+* **The record** opens in a dialog: the plan, where it came from (typed in, imported, made through the API), and, for a record that is
+  linked, the device it is linked to with a table of what the plan says, what the device shows (*same* or *different*, in words) and
+  where the device's value came from; what the link wrote to the device; and the differences that exist now (shown, never resolved).
+  **Withdraw** (a record that is planned or waiting) asks first and can be undone with **Restore**; **Delete** (an administrator, for a
+  planned or withdrawn record) says that it cannot be undone and that the whole record stays in the audit log. On a linked record both
+  are shown but off, with the reason "Undo the link first.". The device window of a linked device shows "Planned as: {name}" and a
+  button to the plan.
+* **A suggestion** (site administrators) shows the candidate with the same table and, before the buttons, which fields a "yes" would
+  write to the device ("where the device has none; nothing the network showed is changed"). **Yes, this is the device** links the pair
+  and closes the record's other suggestions; **Not this device** is remembered and not proposed again. Editors and readers see who
+  decides instead of the buttons. **Link to a device...** links a record by hand: it lists the free devices of the record's site (50 at
+  most, searchable), shows the comparison with what differs first, and says what will be written before you confirm.
+* **Undo the link** (administrators) says first what happens: the plan goes back to *Planned*, which copied fields are put back
+  because they are still as the link wrote them, which stay because a person changed them since, and that DENIS will not link the pair
+  by itself again. Afterwards the notice states what the server did.
+* **By expected date** is for a person standing at the device with a phone: the same records as cards, grouped by expected day:
+  today, this week, expected earlier and not seen yet, later, no date, recently observed (the last 7 days), observed earlier and
+  withdrawn (the last two groups start closed). Search and the **Show** filter apply as in the table. **It is here: enter its
+  hardware address** takes the address from the device's label and saves only that; DENIS links the device when it sees exactly that
+  address, and the card says "Waiting for DENIS to see {address} on the network..." until it does. There is no button that marks a
+  device as arrived: the plan is never evidence. A record with a candidate shows **Review and confirm** (an administrator) or says
+  that an administrator confirms. **Not coming: withdraw** is the way out for a record that will not arrive.
+* **CSV.** **CSV template** and **Export CSV** download the files; **Import CSV...** (editors) opens a dialog with three steps: choose
+  the file (over 5 MB is refused before anything is sent), *Preview* (counts, then the lines that need attention first: what would be
+  created, changed or left alone, with the old and new value of each change, nothing is written yet), *Apply*. A line without a key
+  is left out unless you choose **Create anyway** for it (or for all such lines); each choice makes a new preview, because the
+  preview's digest includes it. Lines with a conflict or an error are named and not imported; the rest is applied. If a planned device or
+  the file changed since the preview, nothing is imported and the dialog says so, with **Preview again**.
+
+What each person may do: readers see everything and download the template and the export; editors add, edit, withdraw, restore and
+import; site administrators and administrators also confirm or reject a suggestion, link by hand, undo a link and delete. A control
+the role can never use is not drawn; one that the state forbids is drawn off with the reason; for a site you may read but not change
+the server's answer ("You may read this site but not change it.") is shown in place. An API token never links, unlinks, decides or
+deletes.
+
+**What a record holds.** A name, a type, an owner, a department, a location, a model, a serial number, an asset tag, an
+expected hardware address, an expected IP address, an expected host name, an expected date (`YYYY-MM-DD`), a switch for the
+notice "planned but not seen", notes, and an optional reference of your own (for example the order line; unique within a
+site). Each record belongs to one site and keeps it. At most 25,000 per tenant (per installation when it has no tenants).
+
+**States.** `planned` (waiting), `suggested` (DENIS found a candidate that it cannot be sure of and asks a person),
+`matched` (linked to a device), `withdrawn` (it is not coming). A matched record is withdrawn or deleted only after the link
+is undone; only a `planned` or a `withdrawn` record is deleted (an administrator). "Overdue" is not a state but a filter
+computed when you read: the record is still `planned` or `suggested`, its notice is on and 7 days have passed since its
+expected date. Before the date it is "planned for ...", never a fault.
+
+**Matching.** A job (every 5 minutes on the node that leads, and once after each edit) compares the records of a site with
+the devices of the same site, never across sites:
+
+* A **clear match** is linked by itself (`linked_by` is `auto:mac`): exactly one record of the site has the expected
+  hardware address, exactly one device of the site has it, that device is not linked to another record, the pair was never
+  rejected, and the device does not show a different value where the plan has one (IP address, host name, serial number,
+  asset tag).
+* Everything else is a **suggestion** that an administrator accepts or rejects: the same hardware address with a different
+  value (`mac_conflict`), an expected IP address held by exactly one device now (`ip`), an expected host name (the full name,
+  else the first label when it is unique on both sides, `hostname`), a serial number that is not a placeholder and equals the
+  device's (`serial`), an asset tag equal to the device's (`asset_tag`). The suggestion keeps the plan's value, the device's
+  value, where the device's value came from (observed, announced by the device, or typed) and when. A record has at most 10
+  open suggestions.
+* A hardware address that is locally administered (it includes the placeholder `02:54:42:...` of a device added without
+  one), or that an administrator marked as used by more than one device, is never evidence. A serial number that is a
+  placeholder (`N/A`, `0000`, ...) never is.
+* A device that clearly matches a plan still raises the normal new-device alert: the plan does not quieten detection.
+
+**The link.** It changes no network data: the device's addresses, names, history, baselines and alerts stay as the network
+made them. The entered fields of the plan (name, type, owner, department, location, model, serial number, asset tag) are
+copied into the device **only where the device's field is empty**: what a person typed on the device is never overwritten.
+Each copied field is listed with its value before. A difference stays visible and is not resolved. The device's history
+shows the link as any edit does (who: the person, or `planned-match`).
+
+**The way back.** An administrator undoes a link: the record goes back to `planned`, the pair is remembered (the job never
+links it again by itself; a person still can), and each copied field that is still as the link wrote it is put back. A field
+someone changed since is left alone and named in the answer. If the linked device is deleted, the record goes back to
+`planned` by itself (nothing to put back).
+
+**The notice "planned but not seen".** With the notice switched on, a record that is still `planned` or `suggested` once its
+expected date and 7 days have passed raises one notice in the bell (editors and administrators, at its site; never an alert); clicking it opens the record (`#assets/planned/<uid>`).
+It is closed (in the bell only) when the record is matched, withdrawn or deleted, or its date moves. Dates count in days of
+UTC, so around midnight the notice can come up to a day early or late for a site far from UTC.
+
+**Which devices and serial numbers count.** A device that was never seen on the network (a device added by hand, `last seen`
+empty) is never linked by a clear match; it can still be suggested by its address, name, serial number or asset tag. A
+device's serial numbers are the one a person typed into its fields and the ones a switch or connector reported for the
+device it is bound to (over an authenticated channel, or by an administrator's own statement); the suggestion says which.
+A serial number the device reports that differs from the plan's turns a clear match into a suggestion. A linked row that
+becomes an interface of another device (the identity rules, or a merge) takes the link with it to the new device.
+
+**CSV: template, export, preview, apply, import again.** `GET /api/planned-devices/template.csv` is the header line
+(`uid, external_ref, site, name, type, owner, department, location, model, serial, asset_tag, expected_mac, expected_ip,
+expected_hostname, expected_date, notice, notes`, separated by commas, UTF-8); fill it in one line per device. The export
+(`export.csv`) has the same columns, holds your records and imports back with no change. An import is two steps. The
+**preview** says per line what would happen: *create*, *update* (with the fields and their old and new values),
+*unchanged*, *needs a decision* or *error*, and gives a digest; it changes nothing and DENIS keeps nothing of it. The
+**apply** sends the same file with that digest and writes everything in one transaction; if a planned device or the file
+changed since the preview it answers `planned_import_preview_stale` and writes nothing, and you preview again. Lines that
+need a decision or have an error are left out; the rest is applied.
+
+*Importing again changes nothing twice.* A line names its record by `uid`, else by your reference (`external_ref`), else by
+serial number (a placeholder such as `N/A` does not count), else by asset tag, each within the site of the line. So the same
+file imported twice makes no duplicates, and a changed cell updates just that field. A blank cell never clears a field (clear
+it on the record itself), and a column the file does not have changes nothing. Every key a line carries must agree: a new reference with a serial number or asset tag that already belongs to a record needs a decision (it would be a second record of the same device). A line with none of those keys would be added
+again by every import: it needs a decision, and you can choose "create anyway" for all such lines or for named ones. Two
+lines for one record, or a serial number or tag that two records of the site share, also need a decision (give the `uid`).
+A `uid` that DENIS does not know, or that belongs to a site you may not change, is an error, with the same answer for both.
+The site column takes `local`, a site name or a site id; an empty site cell means the local site (a line with a `uid` keeps the record's site), so someone who may not read the local site must fill it in. You import only into sites you may change; a line that changes nothing in a site you may only read is simply *unchanged*. At most 5,000 lines (and 64 cells a line, 5 MiB) per
+file and 25,000 planned devices per tenant; the line number is the row of the file with the header as row 1, empty rows not counted, so with blank rows it can differ from the number a spreadsheet shows. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or
+`@`) are exported with a leading apostrophe, which the import takes off again. An import is audited as one row `planned.import`
+with counts and digests, never the content, and wakes the matching. Records made this way have the origin `csv`. The
+existing **Import CSV** of devices (it needs a `mac` column) is unchanged.
 
 ## Lifecycle and status
 
@@ -132,10 +318,15 @@ a machine behind it.
 
 ## The History tab
 
-The **History** tab of a device puts everything DENIS knows about the device in one list, newest first, 200 entries a
+Since 4.8.0 the History of a device is a section of the large device window, not a tab of a side panel. This heading stays
+so that older links keep working; the text is under [The History section](#the-history-section).
+
+## The History section
+
+The **History** section of a device (the sixth in the window's list, address `#device/<id>/history`) puts everything DENIS knows about the device in one list, newest first, 200 entries a
 page ("Show older entries" reads the next page). It reads the tables DENIS already keeps and stores nothing new:
 
-![The History tab of a device](img/device-timeline.png)
+![The History section of a device](img/device-timeline.png)
 
 | Group | What it shows | Where it comes from |
 |---|---|---|
@@ -154,8 +345,8 @@ history of all of them. A device on a site you may not read is not found, and a 
 site is left out of the entries, as it is everywhere else. The filter buttons and the period select narrow the list.
 
 Events, alerts and port movements older than the retention period (Settings → Data → Data retention, 90 days unless you
-changed it) are deleted, and the tab says so at the end of the list. Addresses, "first seen" and "last seen" are never deleted.
-For a device with more than 2,000 traffic relationships or 500 edits, the tab reads the newest of them and says that
+changed it) are deleted, and the section says so at the end of the list. Addresses, "first seen" and "last seen" are never deleted.
+For a device with more than 2,000 traffic relationships or 500 edits, the section reads the newest of them and says that
 some older ones may not be listed.
 Not in the list: hostname changes and changes of the "is anything managing this device" answer, which DENIS does not
 store.

@@ -1,0 +1,23 @@
+# The host helper's socket (4.8.0, ADR 0019). packaging/install.sh writes this same unit on a systemd machine, switched
+# OFF (a test keeps the two equal, src/packaging.rs). Nothing in DENIS switches it on; an administrator does, with root:
+#   sudo systemctl enable --now denis-host-helper.socket
+# and switches it off again with:
+#   sudo systemctl disable --now denis-host-helper.socket denis-host-helper.service
+# The socket belongs to root, group denis, mode 0660: only root and the DENIS service user can connect, and the
+# helper checks the peer's uid and service again on every connection. The folder under /run is 0755 (systemd creates
+# it as root): the group denis must be able to reach the socket inside it; the socket's own mode is the fence.
+
+[Unit]
+Description=DENIS host helper socket (looks after this computer for DENIS; off unless switched on)
+
+[Socket]
+ListenStream=/run/denis-host-helper/helper.sock
+SocketUser=root
+SocketGroup=denis
+SocketMode=0660
+DirectoryMode=0755
+Accept=no
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

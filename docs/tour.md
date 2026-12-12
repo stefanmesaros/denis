@@ -19,8 +19,8 @@ done** removes it from the menu; *Settings → System → Setup guide → Open t
 [Quick start](quickstart.md#2a-the-setup-guide-your-first-look-at-the-network).
 
 Two 4.6.0 additions you may meet: the Dashboard's **Needs attention** list (including [port health](switches.md#on-the-dashboard-and-the-health-page)
-marks, Experimental) and, when [RADIUS accounting](radius-accounting.md) is set up (Experimental), the device panel's
-**Network sign-ins** and the page *Network → Sign-ins*.
+marks, Experimental) and, when [RADIUS accounting](radius-accounting.md) is set up (Experimental), the device window's
+**Network sign-ins** (Network section) and the page *Network → Sign-ins*.
 
 ## MSP view (optional)
 
@@ -37,7 +37,7 @@ Product name and logo (yours, see [Branding](branding.md)), a status pill (a dot
 sentence — mode, network, devices, last sweep, health of exports — also shown on the [Health](#health) page),
 the **language** picker, the **colour theme** button (auto / day / night), your name (click it for [My account](#my-account)),
 **Help** (this documentation, with a search box on every page: press `/` to reach it, see [Overview](index.md)), **Sign out** and **Scan now** (an immediate sweep and port scan; disabled in passive-only mode).
-**Ask DENIS** appears next to *Scan now* when that AI feature is on ([Settings → AI](#settings-administrators)): a
+**Ask DENIS** appears next to *Scan now* when that AI feature is on ([Settings → AI features](#settings-administrators)): a
 floating question box that stays open while you move between pages. It does five things, each answered from DENIS's
 own real data or real documentation — never from what the model already "knows" about networks in general:
 
@@ -59,9 +59,12 @@ It never changes a setting, acknowledges an alert, or takes any action by itself
 or describes what is really there. A yellow banner appears while **maintenance mode** silences notifications; a blue
 one while demo data is loaded or an update is available.
 
-The menu on the left lists *Dashboard*, *Devices*, *Alerts*, *Findings* and *Network* (Map, Equipment, Service checks, Sign-ins, Configuration changes, Response, Network setup), then the groups
-*Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software) and *Operate* (Events, Rules, Sites, Users, Health, Audit log,
-Settings; alert channels are under *Settings → Notifications*); the ☰ button collapses it to an icon rail.
+The menu on the left lists *Dashboard* (with *Setup guide* above it until it is marked done, and *MSP view* on an MSP's console),
+*Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Coverage, Posture) and *Network* (Map, Equipment, Service checks,
+Sign-ins, Configuration changes, Response, Network setup), then the groups
+*Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software, AI services) and *Operate* (Events, Rules, Sites, Users, Health, Audit log,
+Settings; alert channels are under *Settings → Notifications*); the ☰ button collapses it to an icon rail. *Settings* has twelve categories, listed
+[below](#settings-administrators). **Ask DENIS** can jump to any of these pages by name.
 
 ## Dashboard
 
@@ -78,7 +81,7 @@ tab.
   incidents and a high open alert, amber for standing work, and a colour always comes with a mark and a word. A number
   that is not known yet is a grey bar; one that could not be read says "not known", never 0.
 * **Summary**: yesterday in one sentence and the facts that are not numbers (what is left to review today, the
-  posture goals not met, the sites that report, the OT devices). With an AI provider configured and **Settings → AI →
+  posture goals not met, the sites that report, the OT devices). With an AI provider configured and **Settings → AI features →
   Dashboard AI summary** on, a switch **AI | Facts** sits at its right with AI chosen first; your choice is remembered in
   this browser. The AI text is written only when the alerts change, never on a page load, and never drives alerting.
   With AI off there is no switch and nothing mentions AI.
@@ -88,7 +91,7 @@ tab.
   knows, and the next step. At most three lines per group and seven in all are shown; **Show all** opens a group. The
   line about DENIS itself ("DENIS itself: 1 problem. Open Health") sits at the right of the heading.
 * **One panel with three lists**: **Top exposures today** (the devices with a serious standing fact, each with its
-  strongest reason; [how it is ranked](concepts.md#top-exposures-today); the device panel shows every reason),
+  strongest reason; [how it is ranked](concepts.md#top-exposures-today); the device window shows every reason),
   **Recent alerts** and **Findings needing attention**. The three columns have the same number of rows (two to five),
   so a short list never leaves a hole; **Show all** opens the full page.
 * **Trends**, with the period at the right of its heading (last 24 hours by default, 7 days, 30 days): **Devices
@@ -101,7 +104,7 @@ tab.
 
 A time chart is one control: point at it, tap it, or reach it with **Tab** and choose a time with **←**, **→**, **Home**
 and **End**. The line under the chart says that time, its value and what a click opens. A bar of **New devices** opens
-Devices cut to the devices first seen then, and a bar of **Alerts raised** opens All alerts cut to the alerts raised
+Devices cut to the devices first seen then, and a bar of **Alerts raised** opens the Alerts page cut to the alerts raised
 then (each with a chip that says so; a mouse click opens it at once, a tap first shows the line with its link, **Enter**
 opens it from the keyboard). The bars of these two charts are counted from the devices' first-seen times and the alerts'
 own times, the way the lists are cut, so a bar and its list say the same number. **Show as a list** under them lists
@@ -157,6 +160,11 @@ under its IP (cut to fit; point at it to read all of them).
 Group-by and filters are per-browser, like table columns; they narrow what is shown, not what is exported (**Devices
 CSV** always exports every device).
 
+**Planned devices** (4.8.0). A device that is ordered but not yet on the network is a *planned device*, a record of its own
+apart from the register. The first control of the toolbar is a switch of two buttons, **On the network** and **Planned**; the
+Planned view lists them by state or by expected date, and the device table never lists one. The addresses are `#assets`,
+`#assets/planned`, `#assets/planned/arrivals` and `#assets/planned/import`. Details: [Asset management](asset-management.md#planned-devices).
+
 The **risk score** (0–100) is explained factor by factor on the device page: exposed services (Telnet, RDP…),
 how well the device is identified, and its open alerts. Devices you rate *critical* weigh more.
 
@@ -169,12 +177,14 @@ behind each guess** ("Why this guess"), IP history, open ports, the learned **tr
 destinations, ports, volume, active hours), its alerts and the **change history** of your edits. A device on the
 Dashboard's Top exposures list also gets a **Why this is a top exposure** section on its Overview, line by line.
 
-The **History** tab is one list of everything DENIS knows about the device, newest first: its addresses, the switch ports
+A click on a device opens it in a **large window** with five sections on the left (Overview, Alerts and incidents, Network, Traffic, History; Evidence and Sources are two folded cards at the end of Overview); Escape or **×** closes it, and **Previous** and **Next** (keys **K** and **J**) move through the list it was opened from. The icon at the start of a row (or Shift with a click) shows a narrower **quick sidebar** beside the list instead; press it again to close. Rarely used actions (the same device as…, split, unmerge, Delete) are under **More**. On a phone a tap opens the window full screen. Details: [Opening a device](asset-management.md#opening-a-device).
+
+The **History** section is one list of everything DENIS knows about the device, newest first: its addresses, the switch ports
 and VLANs it was seen on, first contacts, alerts, incidents and what was done to it. Pick a group or a period to narrow it;
-nothing is stored for it, it is read from what DENIS already keeps ([details](asset-management.md#the-history-tab)). The
+nothing is stored for it, it is read from what DENIS already keeps ([details](asset-management.md#the-history-section)). The
 search box also answers *who had this address then*: type `10.0.20.15 @ 2026-10-21 14:02`.
 
-![The History tab of a device](img/device-timeline.png)
+![The History section of a device](img/device-timeline.png)
 
 ### Editing a device
 
@@ -189,22 +199,15 @@ The icon row shows the current icon with **Change…** right beside it; that ope
 
 ![Choosing an icon](img/icon-picker.png)
 
-## Incidents
-
-![Incidents](img/incidents.png)
-
-Related alerts grouped into one incident with its own priority (*Act now* / *Investigate today* / *Review* / *Can
-wait*), so a device going through several stages of trouble is one row to work instead of several scattered across
-the Alerts page. An alert that stays on its own just stays on Alerts — incidents never hide or replace anything
-there. Click one for its timeline, the devices involved, the findings on those devices, and, with an AI provider
-configured, **Assess consequences with AI**. An incident is worked in three steps (*Open*, *Acknowledged*, *Resolved*),
-each recorded with who and when; **Resolve…** needs a reason, and nothing you do to an incident ever closes a finding.
-Full details, including what triggers grouping and how incidents reach your notification channels, in
-[Incidents](incidents.md).
-
 ## Alerts
 
 ![Alerts](img/alerts.png)
+
+**Alerts** is the list of every signal; the number beside it in the menu is the open alerts (not acknowledged, not
+quiet), in plain colour, because an alert alone is not a call for a person. The line above the list says how many
+are open and how many of them belong to an incident, with a link to [Incidents](#incidents). A row that belongs to an
+incident carries a chip *Incident #N* that opens it; **Only alerts outside incidents** hides those rows. Waiting
+responses and Autopilot's questions appear in cards at the top of this page.
 
 Things that changed, scored 0–100 (high ≥ 70, medium ≥ 50, low ≥ 30; below the minimum score an event is only
 logged). Click an alert for the full story:
@@ -241,9 +244,15 @@ this" — which is sent with the question as an unverified claim and never chang
 tick *Also keep this as a note on the alert* (or use *Save note only*) to put your note under *History*, where
 everyone who can see the alert reads it. **Continue in Ask DENIS** takes the alert along to the Ask DENIS panel.
 **Alerts CSV** (a button, next to *show acknowledged*) exports the list. A bar of **Alerts raised** on the Dashboard opens
-*All alerts* cut to the alerts raised in that time, acknowledged ones shown too, with a chip **Raised {from} – {to}**
+The Alerts page cut to the alerts raised in that time, acknowledged ones shown too, with a chip **Raised {from} – {to}**
 (**×** clears it); the address is `#alerts/time/<since>-<until>` (Unix seconds, the end not included), and a time
 older than the alerts the console holds is read from the server.
+
+An alert dialog for an alert that belongs to an incident starts with **Part of incident #N: title (status).** and a link
+**Open the incident**. **Show these N alerts in the Alerts list** in an incident (address `#alerts/incident/<id>`)
+cuts the list to that incident's alerts, acknowledged ones shown too, with a chip **Incident #N** (**×** clears it).
+The addresses `#alerts/<id>` and `#incidents/<id>` are short forms of `#alert/<id>` and `#incident/<id>`; every address
+that worked before still works.
 
 **Investigate**, a collapsible section in the same dialog, shows the alert in context: the device's other events an
 hour either side, what DENIS recorded between the device and the alert's other party, which other devices contacted
@@ -264,6 +273,24 @@ Any public IP address the alert mentions gets its own **Network context** sectio
 panel with coordinates, connection type and which GeoIP database answered. See
 [IP enrichment](#ip-enrichment) below for where this data comes from and how to configure it. The same section
 appears on the Events page (identical dialog) and, for an address's history, on a device's own panel.
+
+## Incidents
+
+![Incidents](img/incidents.png)
+
+**Incidents** is its own page in the menu, right after Alerts (the red number on it counts the open incidents that need a
+person: *Act now* or *Investigate today*). Related alerts are grouped into one incident with its own priority (*Act now* /
+*Investigate today* / *Review* / *Can wait*), so a device going through several stages of trouble is one row to work
+instead of several scattered across the [Alerts](#alerts) page. The line at the top says how many are open and how they
+rank; the buttons under it (*Open*, *Acknowledged*, *Resolved*, *All*, each with its count, a list on a phone) choose which
+to list. An alert that stays on its own just stays on Alerts — incidents never hide or replace anything there. A
+response that waits for your approval stays on the Alerts page; while one waits, a line on Incidents says so and links
+to it. Click an incident for its timeline, the devices involved, the findings on those devices, and, with an AI provider
+configured, **Assess consequences with AI**; under the timeline **Show these N alerts in the Alerts list** opens Alerts
+cut to that incident (`#alerts/incident/<id>`). An incident is worked in three steps (*Open*, *Acknowledged*,
+*Resolved*), each recorded with who and when; **Resolve…** needs a reason, and nothing you do to an incident ever closes
+a finding. Full details, including what triggers grouping and how incidents reach your notification channels, in
+[Incidents](incidents.md).
 
 ## Findings
 
@@ -419,6 +446,48 @@ software instead of by device, with a status per row: known-exploited, end of su
 no known issue — the same data the Findings page checks, seen fleet-wide. Click a device count to see which
 devices run that version.
 
+## AI services
+
+A page of the *Governance* group, directly after *Software* (4.8.0; the addresses are `#ai-services` and
+`#ai-services/<service id>`, which opens one service unfolded). Every reader may open it. It answers *which AI services do
+the devices on my network use, and what did I decide about each?* It is not a label feature: it is opt-in recording, like
+passive DNS, and it carries no *Experimental* mark.
+
+* **One row per AI service** that was used in the chosen period (7 or 30 days): the service with its vendor and kind and
+  whether the list's row is *documented* or a *best guess*, **Your decision**, the number of devices, users, sites, first
+  and last seen, the days it was used (a strip of days with its sentence) and the bytes sent and received. Bytes are marked
+  with **≈**: they are counted by the address a device looked up, so they are a best guess, and the page says *not counted*
+  while following connections is off. Click a service name to unfold the devices that used it, with their site, department,
+  type, days, bytes and how DENIS saw them (DNS answer or TLS server name), and a link that opens the device window.
+* **Your decision** is *Allowed*, *Not allowed* or *Not reviewed*, each with a mark, the word and a border form, never colour
+  alone. An administrator of the whole installation changes it in the row (it saves at once, a notice offers **Undo**; with a
+  site chosen it changes that site's own decision, and *Same as everywhere* removes it); everyone else sees it. A decision
+  changes alerts, not traffic: nothing is blocked. The page works for the decisions even while the overview is off.
+* **Filters**: search (service or vendor), the period, site, department, device type and the decision.
+  **Export CSV** gives one line per device, service and day ([API](api.md)).
+* **Shared names (may include AI)** and **On the list, not seen in this period** are folded lists under the table. The first
+  are names that Microsoft 365 or Google share with other services: listed, never counted.
+* **User names** are shown only to a person the identity setting allows (*Network → Sign-ins → Setup*); an API token and an
+  MSP technician never see them, and no report holds one.
+* **What it cannot see**, on every state of the page: DENIS sees that a device talked to an AI service, never what was said;
+  a device that hides the names it looks up (DNS over HTTPS, Encrypted Client Hello, a VPN) is missing, not zero; the AI part
+  of a suite, and an assistant inside an app, make no separate traffic; the list is short and sourced, not complete.
+
+In the **device window**, while the overview is on, Overview carries the line **AI services** (up to three, for example "ChatGPT
+(daily), Anthropic API (3 days)", each a link to its row here, then "and 2 more") and Traffic carries the card **AI services**: per
+service your decision, the days, the hours of the day in words (with a strip beside them, never a colour alone), the bytes with **≈**
+(a best guess), how DENIS saw it and a link to the open alert when 20 MB or more were sent in a day. While it is off, Overview says
+"not recorded (the AI use overview is off)" with a link to *Settings → Data*, and Traffic shows nothing. A device that answered as an
+AI server (Ollama, for example) also has the card **AI server on this device** in Overview: the service, **✓ confirmed by its
+answer** or **≈ (port guess)**, and, when the internet reached it, the finding from the open alert with a link to the alert (DENIS
+does not change the server). The **Dashboard** has a card **AI on your network** (third card of the last row) only while the overview
+is on: how many devices used how many AI services this week, and per service **This is fine** (administrators; Allowed for the whole
+network, with **Undo**), *You said this is fine*, *You said no* or *Not decided yet*, and **Show for** a person's devices.
+
+The switch and the time the lines are kept are in *Settings → Data → AI use overview* (`#settings/data/ai-use`), off by
+default, with a dialog that says plainly that this is a record of who used what and, in a company, monitoring of staff.
+Nothing about AI traffic is verified on a real network yet. More: [AI visibility](ai-visibility.md#the-ai-use-overview).
+
 ## Events
 
 Every event, including the low-scoring ones that never became alerts. Useful when you wonder *"did it notice
@@ -428,7 +497,7 @@ that?"*. Click a row for the full story.
 
 ![Health](img/health.png)
 
-The **Health** page (Manage) answers "is DENIS itself in good shape?". Problems come first, in plain words: the
+The **Health** page (in the group *Operate*) answers "is DENIS itself in good shape?". Problems come first, in plain words: the
 capture is not running, packets are being dropped (DENIS too slow for the traffic, or a mirror port carrying more than
 one machine can process), a network sweep is late, the disk holding the database is nearly full, or there is no
 recent backup, and also the quieter ones where DENIS works but some data is missing: the packet parser crashed on a packet,
@@ -447,8 +516,15 @@ what each detection costs and which rules were paused for being too slow ([detai
 ![What DENIS cannot see](img/visibility.png)
 
 A device's **Overview** tab has a switch, **Alert on every connection from the internet**, for a device that must never
-be reachable from outside; and **Recent destinations** on the same panel shows, per address, who initiated the traffic
-(**Initiated by**).
+be reachable from outside; and **Recent connections** (Traffic) shows, per address and service, who initiated the traffic
+(**Initiated by**) and what the connection was, at one of three levels of certainty: confirmed by content, port guess or
+not decided ([details](connection-protocols.md)).
+
+**This computer** (4.8.0, a section of this page): the figures of the machine DENIS runs on (processor use, memory, swap, disks,
+network interfaces and the clock), read from the operating system, with a link to *Settings → System* where the computer and
+its care are. **Optional recording** lists the records that are off by default, one row each with its state and one figure
+(east-west traffic, passive DNS, the internet connection watch, the shipped lists and the AI use overview, with a link to the
+setting).
 
 Administrators also see **Backups**: a daily automatic backup of the database (keep the newest 7, or change or switch
 it off), *Back up now*, and a list to **download** or delete. See [Operations](operations.md#backup-and-restore).
@@ -523,34 +599,44 @@ removed, and the audit log shows it. Check the Users page after the update.
 
 ![Settings](img/settings.png)
 
-Everything about the installation that is not about people, in eleven categories shown as a sub-menu under
-*Settings*:
+Everything about the installation that is not about people, in twelve categories shown as a sub-menu under
+*Settings*: System, Notifications, Sign-in & security, Capture, Response policy, Data, Integrations, AI features, Autopilot,
+MSP management, MSP customers, and Branding & MSP.
 
 * **System** — license, updates (check, install now or later, include pre-releases, and "If GitHub is unreachable, try
   usedenis.com"), how remote agents are updated (manually by default, automatically, from the internet or from this
-  master), restart / shut down, the setup guide (the first-run page, which you can open again here).
+  master), restart / shut down, the setup guide (the first-run page, which you can open again here), and three 4.8.0
+  additions: **This computer** (the machine DENIS runs on), **Looking after the computer** (the host helper: its switch,
+  the updates of the operating system, restarts, the CPUs DENIS may use and the host jobs; Experimental, off by default,
+  [details](host-care.md)) and the **diagnostic bundle** (a file made on this computer, after you have seen exactly what it holds, with addresses left out unless you tick them).
 * **Notifications** — the channels alerts are sent to ([Alerting](alerting.md)).
 * **Sign-in & security** — who must use a second step, passkey-only sign-in, single sign-on (OIDC), the HTTPS
   certificate (download the local CA, or use your own).
 * **Capture** — what DENIS sees: the discovery and mirror interfaces and the agent listener (under *Advanced*: east-west traffic,
   passive DNS and IEC 61850 Sampled Values, each off by default), duplicate packets (counted by default), **Separate networks**
   (below), watched VLANs, monitored networks and active probing, certificates and web pages, the connection stability test, and
-  Network Intelligence (GeoIP / reverse DNS). The switches and connectors are under *Network → Equipment*.
+  Network Intelligence (GeoIP / reverse DNS), and on Linux the **Capture method and workers** card (AF_PACKET ring or libpcap, and how many capture workers per interface; see [Deployment](deployment.md#capture-backend-the-af_packet-ring-on-linux)). The switches and connectors are under *Network → Equipment*.
 * **Response policy** — what DENIS may do: the switch that lets administrators block a device (off by default), its hourly limit,
   the lab settings for experimental actions and automation. What is in force is under *Network → Response*
   ([details](enforcement.md)).
-* **Data** — data retention, the software-version data (end-of-support and known-exploited refreshes, custom
+* **Data** — data retention, the **AI use overview** (4.8.0: the switch, off by default, with its dialog about staff
+  monitoring, the time the lines are kept and *Delete all AI use records*; the page is *AI services*), the software-version data (end-of-support and known-exploited refreshes, custom
   CVEs), threat list sources (the auto-fetched abuse.ch, Spamhaus and Tor exit blocklists, each independently schedulable, and
   the free **abuse.ch Auth-Key** that ThreatFox needs), and demo data: load a fictional company to explore, remove it, or **erase all data** when you are ready
   for the real network ([details](operations.md#demo-data-and-starting-clean-erase-all-data)).
 * **Integrations** — SIEM / log export, CMDB import (Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS,
-  GCP), the vulnerability scanner (Nessus).
-* **AI** — the optional bring-your-own-key AI features, each with its own switch, grouped by when they call the provider (only when you click, or in the background), and their usage counters.
+  GCP), the vulnerability scanner (Nessus), and the **Syslog input** (4.8.0, Experimental, off by default: DENIS receives
+  the log lines your equipment sends, lists and searches them, and alerts on a reported burst of failed sign-ins or a
+  configuration change; [details](syslog-input.md)).
+* **AI features** (the menu text was "AI" before 4.8.0; the address `#settings/ai` is unchanged) — the optional bring-your-own-key
+  AI features, each with its own switch, grouped by when they call the provider (only when you click, or in the background), and their usage counters. It is about the AI that DENIS itself uses, and says where to find
+  *AI services*. Below it is the **MCP card** (4.8.0, Experimental): assistants that read DENIS through the Model
+  Context Protocol, with its own switch, the typed phrase and the password ([details](mcp.md)).
 * **Autopilot** (marked *Experimental*) — the mode (off by default, shadow, active), the shadow report, what it may do on
   its own, answering from a phone, and the optional AI model ([Autopilot](autopilot.md)).
 * **MSP management** — pairing this installation with an MSP using a link code, the level the MSP
-  gets, co-approval, *What the MSP did*, *Disconnect* and *Unlink*; on an MSP's own console, its customers
-  ([MSP management](msp-management.md)).
+  gets, co-approval, *What the MSP did*, *Disconnect* and *Unlink* ([MSP management](msp-management.md)).
+* **MSP customers** — on an MSP's own console, its customers and how they are set up.
 * **Branding & MSP** — name, logo, colour, default theme and language; the MSP view.
 
 Deep links like `#settings/tls` still open the right category.
@@ -579,7 +665,7 @@ credentials are write-only. The page, the dialogs and what each switch costs are
 
 ![Network Intelligence](img/network-intelligence.png)
 
-Every public IP address the console shows (Alerts, Events, a device's Recent destinations and IP history) gets a
+Every public IP address the console shows (Alerts, Events, a device's Recent connections and IP history) gets a
 flag, AS organisation, ASN and reverse-DNS hostname right next to it — no extra click needed. The flag comes first,
 with the country's name as a hover tooltip rather than spelled out in text; the reverse-DNS hostname, usually the
 longest part by far, sits on its own line underneath. A private/loopback/link-local/multicast/reserved address is
@@ -639,8 +725,11 @@ client or an auditor.
   hand it keeps the newest 500 (*Keep the newest reports made by hand*, 1 to 1,000; 50 before 4.7.0), each kind on its own. The oldest beyond these numbers are removed when a new report is saved (also the first time after an update, when more than 500 reports made by hand are kept), and each such removal is one entry in the audit log (`report.prune`: how many, and the limit). Deleting a report is an administrator's action and goes to the audit log.
 * **Share…** (administrators) turns on a link that opens the report **without signing in** — the dialog says so
   plainly; **Stop sharing** invalidates it immediately.
-* With *Settings → AI → Security reports* on, a saved report also carries a short AI-written summary; the live
+* With *Settings → AI features → Security reports* on, a saved report also carries a short AI-written summary; the live
   `/report` never does.
+* A saved report also carries the section **AI use** (4.8.0; after Alerts): the AI services used, your decision for each as
+  it stood that day, the uploads above the threshold, and the AI servers found. It is frozen like the rest, holds no user
+  name, and is left out when there is nothing to say ([AI visibility](ai-visibility.md#in-a-saved-report)).
 * Reports are kept in DENIS's database, so they are included in backups, and **Erase all data** removes them too.
 
 `/report?days=7` still gives a live report that is not saved (see the [API](api.md)).

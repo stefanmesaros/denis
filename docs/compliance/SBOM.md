@@ -76,7 +76,8 @@ report it as described in [SECURITY.md](../../SECURITY.md).
 
 ## Generate it yourself
 
-From a checkout of the source of a release (Rust toolchain and `python3` needed):
+From a checkout of the source of a release (Rust toolchain and `python3` needed). The script is in the source tree under
+`tools/`; the release files and this public documentation do not contain it:
 
 ```sh
 sh tools/sbom.sh            # writes target/sbom/denis-<version>.cdx.json and .spdx.json

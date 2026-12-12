@@ -435,6 +435,20 @@ same path, with the rule as the actor:
   hour, default 3). One policy can cause at most 2 per hour. A device gets at most one automatic action in 24 hours, even if
   you undid the first one. A flood of alerts cannot go beyond these limits.
 * **Fresh and after the mark.** Only a violation seen in the last 15 minutes, and after the policy was marked, can trigger it.
+* **Only on evidence DENIS has seen whole** (4.8.0). Automation waits, and leaves the suggestion to a person,
+  while the analysis of this installation's own capture is more than 60 seconds behind the network (code
+  `analysis_behind`; it acts once the analysis has caught up); when a gap in coverage of the main interface (frames
+  lost, the capture stalled or not running), or a traffic window that was not judged, overlaps the ten-second window of
+  the last violation (for an IT or OT watch rule, from the earlier of its two matches), or such a gap is open now (code
+  `analysis_behind`; any lost frame there counts, because it could be the one that would have shown otherwise; see
+  [Visibility](visibility.md)); and when the device's address now was first seen after the violation (IPv4; for a
+  device with only IPv6 addresses, when all of them are newer than the violation; read from the stored device, which
+  follows the live inventory within about two seconds; code `target_changed_since_evidence`). A violation older than
+  15 minutes carries the code `evidence_stale`. The code is in the audit entry `nac.automation.rules.skipped` and,
+  beside the sentence, in the waiting response (`auto_skipped_code`). A person's own action is not held back by these
+  checks. A mirror that is unplugged, removed or switched off does not stop automation. Autopilot blocking (level (c),
+  Experimental) passes the same checks, over the window of the finding it acts on. The 60-second check measures the collector's delay, not a detection
+  lane that is behind: a violation found in a window judged late is held back by the 15-minute freshness rule only.
 * **Not during an update.** While DENIS installs an update, and until the new version is confirmed (a few minutes), it
   starts no automatic action; the suggestion stays open for a person, and nothing is queued (4.6.0).
 * **Never on** DENIS itself, the gateway, industrial (OT) devices, or network and server infrastructure (routers, switches,
@@ -870,7 +884,25 @@ the same id, look at the record's switch and port before you close it.
 request (retired in 4.7.0). The list marks each of them "Old Block request" (`legacy: true` in
 `GET /api/nac/connectors/blocked` and in `GET /api/nac/actions`). They are released from that list like any other block
 (`POST /api/nac/actions/{id}/release`); the release is the one the block always had, and it reads the device back before it
-says "removed".
+says "removed". Before 4.8.0 the console's release of such a connector block was refused ("does not match the preview") and nothing
+was released; it worked only through `POST /api/nac/connectors/{id}/apply` with `action: unblock` and a preview. From 4.8.0 the
+release from the list works.
+
+**What a release of such a block answers when it does not finish (4.8.0).** The answer, the audit row (`nac.<kind>.unblock`) and the
+text in the console carry the same sentence, and it says which of four things happened:
+
+| What happened | `outcome` | `code` | The sentence starts | Sent to the device | The record |
+|---|---|---|---|---|---|
+| DENIS has no open record and the device could not be read | `refused` | `cannot_tell` | "DENIS has no open record of blocking this, but the device could not be read" | nothing | none |
+| DENIS could not read its own record | `refused` | `cannot_tell` | "DENIS could not read its own record" | nothing | unchanged |
+| The command was not sent (this node lost the lease) | `unconfirmed` | none | "DENIS sent nothing to the device" | nothing | stays open, as it was |
+| The device refused it | `unconfirmed` | none | "The device refused the unblock" | one request, nothing changed | stays open, as it was |
+| The result is unknown (no usable answer) | `unconfirmed` | none | "The unblock was requested, but it is not confirmed" | the request may have changed the device | `unconfirmed`, check the device |
+
+"Nothing DENIS blocked is open for this target" (`no_change`) is said only when DENIS has no open record **and** the device was
+read and does not hold the block. Before 4.8.0 it was also said when the device could not be read (connectors that cannot read
+a block back, such as the Cisco ASA, FTD, Catalyst 9800, Omada and RADIUS CoA): that answer is now `cannot_tell`. The
+console shows the sentence as the server says it.
 
 If the connector a block went through has been removed, DENIS can no longer release it, and the row shows *Resolved by hand…*:
 remove the block on the device yourself, then close the record with a reason, your password and the tick that says so. DENIS sends

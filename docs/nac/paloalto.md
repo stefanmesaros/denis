@@ -174,7 +174,7 @@ when DENIS could not. Details:
 **Measuring the real time to block.** The time that counts is from the click on *Apply* until the device's traffic stops,
 not the API's answer. DENIS records the moment the apply request arrived as the action's first step ("apply received", in
 server milliseconds). Run `denis nac probe-listen --listen 0.0.0.0:8099 --log probe.tsv` on the DENIS server while the test
-client calls `http://<denis>:8099/probe?seq=<n>` a few times a second (`tools/nac-hwtest-probe.sh --interval 0.2`, or a
+client calls `http://<denis>:8099/probe?seq=<n>` a few times a second (a small `curl` loop with a 0.2 second pause, or a
 `curl.exe` loop on Windows): each line of `probe.tsv` is `server_ms`, the source address and the sequence number, on the
 same clock. The time to block is the last probe request minus "apply received"; the time to flow after a release is the
 first probe request after the release's start. `denis nac selftest` measures the same from the start of its own apply
