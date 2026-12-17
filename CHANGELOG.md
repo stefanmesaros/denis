@@ -6,6 +6,17 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.9.0
+
+- New Traffic page: which device talked to which address, with the protocol, direction, source port and the name the address had in DNS. You can search and filter, export the result as CSV and open the same view from a device's own window. Records are kept per site, have their own place limit (Settings, Data) and show when records were lost.
+- A device's window uses two columns, and its Traffic and Network cards have an Auto refresh with a choice of interval (off by default).
+- Tunnel alerts now say how the tunnel was recognised: by IP protocol number, or by port with the content not seen. When DENIS learns the type of the device a little later, the severity of that alert is raised once, and your channels, SIEM, syslog and MSP link are told about the raise.
+- Capture: you can choose the processor cores DENIS may use (Settings, Capture, or --capture-cpus). Nothing is pinned unless you set it. In our flood test of an earlier build on a two-core server, DENIS analysed about 40 to 50 percent more packets per second than 4.8.0. On a real 5 Gbit link carrying 3.3 Gbit/s, neither version lost a packet while capturing it, and 4.9.0 used about 13 to 31 percent less processor time to capture and read each large packet, and the same for small ones (that test did not include the analysis of known devices). Real networks and other hardware will differ.
+- Backups now include the operators, MSP customers and their links, and a new command, denis restore, puts them back (and can undo itself). The copy sent to a managing service provider never holds them. A backup that could not include them says so in Health.
+- Single sign-on uses DENIS's own OIDC client. If the file with the operators cannot be written, DENIS says so and refuses changes to operators instead of losing them at the next restart.
+- Releasing a UniFi block now checks the site as well as the controller, and an answer from the controller that is not plain never counts as released. Old blocks from before version 4.6 are converted when DENIS starts or wait in Needs attention to be released by hand.
+- The demo data now includes sample traffic and three more alerts.
+
 ## 4.8.0
 
 - A click on a device opens a large device window with five sections and an address of its own. Alerts and Incidents are two menu pages.

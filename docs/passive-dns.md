@@ -131,6 +131,17 @@ the network's gateway or DNS server" pattern alongside rogue DHCP/RA activity.
   [`threat_list_domain`](detection-rules.md). While a list with names exists, DENIS also keeps in memory, per device, the addresses it
   was answered with for ten minutes (at most 128 per device, 50,000 in all; never written to the database, gone on a restart) so that
   the alert can say, as an *estimate*, how many other names the device got the same address for. With passive DNS off none of this exists.
+* **Answer cache (4.9.0).** A device that gets the same answer again (the same message, apart from its transaction id and
+  the time-to-live of the answer records) within the cache time is not read again: the names, the CNAME and the addresses
+  read the first time are used. The answer is still matched to its query and still recorded, counted and judged exactly
+  as without the cache; only the reading of the names is saved. No verdict is kept in the cache, so a threat list update,
+  a rule change or a device that was deleted never meets an old answer. Setting: **Answer cache time** in the passive DNS
+  card (Settings → Capture), 0 = off, 5 to 3,600 seconds, default 300; a change takes effect at once and empties the
+  cache. An answer is kept from its second sighting (the first only notes a fingerprint, so answers that never repeat
+  cost nothing extra); each capture thread keeps at most 8,192 answers and 2 MiB, plus a fixed table of 192 KiB. Measured on the developer's Mac (best guess for other
+  machines): a found answer is read about a quarter faster and a first sighting costs about 4 % more, so the gain is at
+  most about 2 % of a capture thread, and only where most answers repeat. Health shows the answers kept and how many
+  lookups were found (`passive_dns.answer_cache`).
 * Retention: 1–90 days, your choice, capped at the console's general retention. Pruned hourly like
   everything else.
 * **"Delete all recorded names…"** (admin, with a confirmation dialog) erases every recorded name

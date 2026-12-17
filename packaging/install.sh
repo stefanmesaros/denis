@@ -610,6 +610,13 @@ host_helper_no_pending() {  # a change of the management address still waits: ta
   die "A change of the management address still waits for its confirmation and could not be taken back. Keep it or go back in DENIS (Settings, System, Management address), or run: sudo $HELPER_BIN host-helper revert-network. Then uninstall again. Nothing was removed."
 }
 
+host_helper_busy() {  # is a job of the host helper under way (accepted, running, or an address change waiting for its
+  # confirmation)? A restart of the helper then would end the job "interrupted" and take a waiting change back (R14-2 M1)
+  jobs="$ROOT$HELPER_STATE/jobs"
+  [ -d "$jobs" ] || return 1
+  grep -lsE '"state":"(accepted|running|waiting_confirmation)"' "$jobs"/*.json >/dev/null 2>&1
+}
+
 remove_host_helper() {  # switch the host helper off and delete its units and its copy of the program; $1 = purge: its state too
   if [ -z "$ROOT" ] && command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
     systemctl disable --now denis-host-helper.socket denis-host-helper.service >/dev/null 2>&1 || true
@@ -1206,8 +1213,15 @@ SINCE=$(date '+%Y-%m-%d %H:%M:%S')
 LOG_BEFORE=0
 [ "$INIT" = openrc ] && [ -f "$LOGDIR/denis.log" ] && LOG_BEFORE=$(wc -c < "$LOGDIR/denis.log")
 svc_start denis
-# a host helper an administrator switched on runs the copy just replaced from its next start; one that is off stays off
-[ "$INIT" = systemd ] && { systemctl try-restart denis-host-helper.service >/dev/null 2>&1 || true; }
+# a host helper an administrator switched on runs the copy just replaced from its next start; one that is off stays off.
+# Not while one of its jobs is under way (an install, a waiting address change): that job would end "interrupted" (R14-2 M1)
+if [ "$INIT" = systemd ]; then
+  if host_helper_busy; then
+    echo "    The host helper has a job under way; it keeps its old copy until it starts again. When the job has ended, run: sudo systemctl try-restart denis-host-helper.service"
+  else
+    systemctl try-restart denis-host-helper.service >/dev/null 2>&1 || true
+  fi
+fi
 ok=0
 for _ in $(seq 1 40); do
   if port_in_use "$PORT_NOW"; then ok=1; break; fi

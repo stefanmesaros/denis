@@ -15,11 +15,32 @@ One rule: **a click on a device opens the large device window**, wherever the de
 lists, Top exposures on the Dashboard, a link in an alert, an incident, a finding or the map). The window shows everything
 about the device in five sections on the left (Overview, Alerts and incidents, Network, Traffic, History), with the
 device's name, chips and action bar above them. **Evidence** (why DENIS thinks the device is what it is, open ports,
-fingerprint) and **Sources** (which collectors saw it, directory, device management and scanner records) are two folded
-cards at the end of Overview, each with a one-line summary; press one to unfold it. The addresses
-`#device/<id>/evidence` and `#device/<id>/sources` open Overview with that card unfolded. Escape, the **×** or the browser's Back button closes
+fingerprint) and **Sources** (which collectors saw it, directory, device management and scanner records) are two cards at
+the end of Overview, each with a one-line summary; they are open, and you can close one by pressing its heading. The
+addresses `#device/<id>/evidence` and `#device/<id>/sources` open Overview and bring that card into view. Escape, the **×**
+or the browser's Back button closes
 it.
 
+* **How the cards are laid out.** On Overview, Alerts and incidents and Network the cards stand in two columns (one column
+  when the window is narrower than about 870 pixels). A card goes into the column that is shorter so far, so a short card
+  never leaves a white gap beside a tall one. The order of the cards is the same on every device: first whether it is a
+  problem (Priority, then Asset information, the reasons, Findings), then the detail, then the settings of the device. The
+  cards are placed when a section is shown, once more when it has finished reading, and when the window is resized; they do
+  not move when a section is refreshed, when you open or close a card, or while you work in one. The **Alerts** card is
+  one full-width card, because each alert is a sentence. **Traffic** is one column of full-width cards.
+* **Traffic and Network: Auto refresh is off.** These two sections are read when you open them, and again when you press
+  **Refresh** (the line beside it says when it was read, "Read at …"). On Network, **Refresh** reads every card of the
+  section, including *Talks to on this network*. Press **Auto refresh: Off** to open the same menu as the Traffic page
+  (Off, 5 s, 10 s, 30 s, 1 min, 5 min); the section is read at once and then again one interval after each read has
+  ended. Choose another interval to change it, or **Off** to stop. While it is off, nothing on the section is read in the
+  background; a read that is still out is waited for (reads never overlap; one with no answer after 45 seconds is given up and the
+  card says *Cannot reach the server*), and nothing is read while the browser tab is
+  hidden, while another section is shown or after the window is closed. The choice belongs to the open window, one choice
+  for both sections (one timer, the one that reads the section you see): it is off again for every device
+  (also after **Previous** or **Next**) and when the window is closed. While it is on, a card under the pointer or with
+  selected text is left as it is until you move away. The table of **Recent connections** keeps its sort, chip and
+  "Show more" when the section is read again. The header, the chips and the band above the sections (what is in force on
+  the device) are still brought up to date every 10 seconds, whichever section is shown.
 * **The icon at the start of a row** (Devices, OT devices, and each line of Top exposures) switches the **quick sidebar**
   on and off: a narrow summary beside the list (priority, the newest alerts, open findings, where the device is plugged in,
   key facts, and the action bar). The icon shows as pressed while its sidebar is open; press it again, or press Escape,

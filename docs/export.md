@@ -32,6 +32,16 @@ With systemd, put the two credentials in an `EnvironmentFile=` readable only by 
 Timestamps are in `_timestamp` (microseconds), the field OpenObserve indexes on. History that already exists
 is sent the first time you enable the export.
 
+Demo data (*Load demo data*, Settings → Data) is fictional and is never exported: not its alerts, not its devices and
+not its sites' trend samples (4.9.0; verified by in-process tests).
+
+**Raised alerts (4.9.0).** When DENIS raises the severity of an alert that was already exported (the tunnel rule, see
+[detection rules](detection-rules.md)), it sends one more document to `denis_events`: the same `id`, the new
+`severity` and `score`, the details with the added reason, and two added fields, `"update": "raised"` and `raised_at`
+(when it was raised, Unix seconds). `_timestamp` stays the alert's own time. Keep the newest document per `id` to
+correct your copy (at least once, as everything here: rarely the same update arrives twice). An alert raised before it was exported is exported once, already raised, without these fields
+(verified by in-process tests against a simulated endpoint).
+
 ## Behaviour you can rely on
 
 * **DENIS never waits for OpenObserve.** Detection and the UI are unaffected by a slow or dead server; the
@@ -101,6 +111,12 @@ A CEF message looks like this (LEEF and JSON carry the same fields, in their own
   the reasons behind the score or, for a finding, what to do about it, `rt`/`devTime` the event time.
 * Like the OpenObserve export each stream runs from its own saved position in the database, so a dead SIEM
   never affects detection, and delivery is at least once (de-duplicate on `eventId` for events).
+* The demo data's alerts are never sent (4.9.0).
+* **Raised alerts (4.9.0):** an alert sent before and raised since is sent once more as an update record: the same
+  `eventId`, the new severity and score (`cs1`), the reasons with the added line, and the added field `update=raised`
+  (JSON: `"update": "raised"`; ECS: `labels.update`). Replace your copy with the record that carries the mark. An
+  alert raised before it was sent goes once, already raised, without the mark (verified by in-process tests with a
+  UDP receiver). The update records follow the events stream: they are sent only while it is on.
 * Text from the network (device names, hostnames) is escaped so it cannot forge a CEF/LEEF field or an
   extra record, in any of the three formats.
 * Health shows in the header (`syslog ok …` / `FAILING`). Since 4.5 a target that fails shows `FAILING` with the

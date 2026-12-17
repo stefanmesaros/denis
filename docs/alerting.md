@@ -51,6 +51,19 @@ so that channel quietly behaves like "individually" until incidents are back on.
   they are marked as not delivered, counted, and listed under *Deliveries* (below). **Delivery is at least once, never
   exactly once.**
 * A new channel starts from *now*; it does not replay history.
+* **Demo data is never sent.** The alerts of *Load demo data* (Settings → Data) are fictional: no channel, no SIEM or
+  syslog export and no MSP link receives them, also on an installation that holds only the demo (4.9.0; verified by
+  in-process tests). They are still shown in the console and in the daily digest as described below.
+* **A raised alert reaches a channel that left it out (4.9.0).** When DENIS raises an alert's severity because a fact
+  arrived after it (the tunnel rule, [detection rules](detection-rules.md)), a channel whose minimum score or
+  *important only* setting left the alert out at its first score receives it once at the higher one, as an ordinary
+  alert message with a "Raised from" line (for example `Raised from: MEDIUM 55`). It is sent once only: the message is
+  keyed by the alert and the channel, so a repeat, a restart or another node taking over does not send it again. A
+  channel that already sent the alert (or still has it waiting) is not told again: a second message about the same
+  alert would only repeat it. The other filters still apply (maintenance mode, a device's mute date, the 24-hour age,
+  incident grouping, demo data). A raise of an alert the channel has not read yet needs nothing extra: the channel
+  reads it as it is now. A channel added after the raise does not receive it (verified by in-process tests). Under
+  *Deliveries* such a message reads *Alert #n, raised*.
 * **Maintenance mode** (*Settings → Notifications*): silence *all* channels for 30 minutes to 7 days during planned work. A
   banner shows on every screen while it is on, and alerts and notices raised meanwhile are **not** sent afterwards.
   Messages that were already waiting when it began (an alert retrying against a receiver that is down, a weekly

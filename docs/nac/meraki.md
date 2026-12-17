@@ -42,10 +42,10 @@ The Dashboard API allows about ten requests a second per organization and answer
 
 ## Unblock and release
 
-* **Client block:** the prior policy is read **before** the block and written into the ledger row **before** the Dashboard is touched, so a lost answer cannot leave a client blocked with its old policy forgotten. Releasing puts that policy back exactly (a group policy id included). If the client is no longer blocked (someone changed it), DENIS leaves it alone and says so in the steps. With no ledger record DENIS falls back to `Normal` only on the old route, and refuses to remove a block it has no record of.
+* **Client block:** the prior policy is read **before** the block and written into the ledger row **before** the Dashboard is touched, so a lost answer cannot leave a client blocked with its old policy forgotten. Releasing puts that policy back exactly (a group policy id included). If the client is no longer blocked (someone changed it), DENIS leaves it alone and says so in the steps. DENIS refuses to remove a block it has no record of.
 * **Quarantine:** the same, only while the client is still in DENIS's group policy.
 * **Port:** only while the port is still switched off.
-* The old routes (the *Block…* and *Unblock…* buttons of earlier versions) make **the same Dashboard calls and write the same ledger row** as before: a read, a write, a read back; the row records `mac`, `network_id`, `organization_id`, `prior_policy` and `prior_group_policy_id`.
+* The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)).
 
 ### Changes since 4.5
 
@@ -53,7 +53,7 @@ The Dashboard API allows about ten requests a second per organization and answer
   would otherwise give the client the other's state back.
 * A release whose prior group policy was deleted in the Dashboard gives the client the Normal policy, and a step says so.
 * A client the Dashboard no longer knows (404) is no reading of a block: the hourly check keeps the action in effect.
-* An old-route unblock is not stopped by a MAC put on the protected list after the block.
+* A release is not stopped by a MAC put on the protected list after the block.
 * A block of a private (randomised) MAC address says in the plan that the device can come back with another one.
 
 ## Orphans, and why a client policy cannot be listed

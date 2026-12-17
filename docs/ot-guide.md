@@ -34,6 +34,20 @@ then no frame reaches an industrial decoder, the industrial rules see no new con
 CDP stay as they are. While it is off, the Health page says so in one note (not a problem) with a link to the
 setting, and `/metrics` has `denis_industrial_decoding 0`.
 
+When **no industrial protocol and no industrial device has been seen for 7 days of capture** while the decoding is on,
+DENIS suggests switching it off, quietly, on that card and as a note on Health: "No industrial protocol seen for 7 days.
+Switch industrial decoding off? It saves processor time. You can switch it on again at any time." with one button. DENIS
+never switches it off by itself: only an administrator's click does. "Keep it on" (on the card, or *Dismiss for 30 days*
+on Health) is remembered, and the suggestion does not come back for 30 days. The 7 days count capture time only: a
+machine that was switched off, or a clock that jumps, does not make a quiet week, and the count starts from zero when an
+industrial conversation or an industrial device is seen, or when the decoding is switched on again. MQTT, CoAP and TLS
+that is not identified as industrial do not count as industrial here (documented: `src/industrial_quiet.rs`).
+
+The decoders cost little on traffic that is not industrial: before a decoder runs, a pre-check on the ports and the first
+bytes of the payload decides that a packet cannot be industrial (it is on no industrial port and is not TLS), and such
+a packet goes no further (4.9.0; the same industrial operations, identities, alerts and evidence as the full decoding,
+shown by an equality test over the fuzz corpus and generated traffic).
+
 ### Where to connect
 
 Industrial conversations are only visible if they cross the collector's interface. Connect DENIS to a **SPAN /

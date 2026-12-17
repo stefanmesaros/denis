@@ -70,8 +70,8 @@ osv-scanner --sbom=denis-4.4.0.cdx.json
 (Replace the version with the one you downloaded.) A hit is a crate version that matches an advisory. It is not
 by itself proof that DENIS is affected: the advisory may concern a function DENIS does not call, or a platform it
 does not run on. DENIS checks its own dependencies against the RustSec advisory database every day
-(`cargo audit` and `cargo deny`, the workflow `dependency-audit.yml`); the one advisory accepted today,
-RUSTSEC-2023-0071, is justified in `.cargo/audit.toml`. If a scanner reports something that you think matters,
+(`cargo audit` and `cargo deny`, the workflow `dependency-audit.yml`); an advisory DENIS accepts would be
+justified in `.cargo/audit.toml`; from 4.9.0 none is accepted. If a scanner reports something that you think matters,
 report it as described in [SECURITY.md](../../SECURITY.md).
 
 ## Generate it yourself

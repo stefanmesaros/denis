@@ -147,6 +147,41 @@ required 2FA) does not apply to them, and they cannot use the tenant's own accou
 is re-checked on every request, so a revoke or disable takes effect immediately, not at next
 sign-in.
 
+**The commands work while DENIS runs (4.9.0).** Operators, MSP customers, tenants, the portal domain and the MSP
+signing key are kept in the control store, the file `control.db` in the data directory (with `--database-url`, the
+schema `denis_control`). DENIS creates the file at its first start, and every `denis operator`, `denis tenant` and
+`denis msp` command writes that same file, so the running DENIS sees the change at its next request: an operator
+added and granted signs in at once, without a restart (verified by a test that starts DENIS and adds the operator
+afterwards). Give the commands the data directory of the running DENIS (`--data-dir` or `DENIS_DATA_DIR`; without
+it `denis operator` and `denis tenant` use the current folder, `denis msp` the folder of `--db`): pointed elsewhere, a
+command writes a `control.db` of its own that the running DENIS never reads. Up to 4.8 an
+installation that had no `control.db` when DENIS started ran on a store in memory, and an operator added afterwards
+was refused (`invalid_credentials`) until a restart. Nothing has to be moved for 4.9.0: what was written to the file
+by a command is read at the first start, and the store in memory was empty at every start.
+
+**When the file cannot be created** (a data directory DENIS may not write, its permissions), DENIS still starts
+and the console works, but every change to the control store is refused instead of being kept in memory until the
+next restart: the routes of the MSP administration answer `503` with the code `control_store_not_durable`, and
+Health shows a warning with the same code, the file and the reason. Give the DENIS service write access to its data
+directory and restart DENIS. A `control.db` that is there but cannot be opened stops the start, as before.
+
+**The control store in backups (4.9.0).** Every backup of the installation's own database on SQLite carries a snapshot
+of `control.db` (operators and their second factors, remote customers, the link signing keys, tenants and their host
+names, MSP settings), taken consistently, sealed values still sealed with `secrets.key`, without sessions and handoff
+codes. A tenant's backup, a tenant export and the copy sent to an MSP with `--backup-upstream` never carry it: the
+MSP's copy restores the database only, and the operators and customer links come back from the installation's own
+local backup; a backup imported as a tenant loses its control part. When the control store cannot be taken, the backup
+of the database is still made, without it, and this is said in the backup itself, the audit log and Health
+(`backup_without_control_part`). `denis restore <backup>` (DENIS stopped, run as the service's user) checks the
+backup and its control part first, then puts both in place and keeps the files that were there as
+`*.before-restore-<time>`; a backup made before 4.9.0 restores the database and leaves `control.db` alone. What a
+restore of the control part brings back and takes away (operators deleted since are back, customers paired since must
+pair again, tenants created since are no longer listed) and what happens on another installation's key (an operator's
+authenticator app that does not open refuses codes until `denis operator reset-factors <name>`; a link key that does not
+open signs nothing) is in [Operations](operations.md#backup-and-restore). On PostgreSQL the control store is the schema
+`denis_control` in the database: the console backup dumps only the store's own schema and does not hold it; it is kept
+by the dump before an update and by the database's own backup (documented; not run on a real PostgreSQL server).
+
 **Second factor (4.1).** Every operator can enrol a second factor on the operator page: an
 authenticator app (TOTP) or a passkey, enrolled and removed only with
 the password (and a fresh proof once a factor exists). It is required, not optional, wherever an

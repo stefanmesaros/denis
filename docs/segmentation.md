@@ -293,10 +293,12 @@ administrator's decision, made for one device at a time.
   and the administrator's **password** again. The password check counts against the account's [sign-in
   limits](security.md#sign-in-limits-and-lock-out). Each block is audited (`nac.<connector>.block…`), kept in a ledger and
   announced on the alerting channels.
-* **Unblock** is always possible: it needs a reason and the password too, but it is **not** stopped by the switch or the
-  hourly cap and is never refused by the guards below. Blocks that DENIS made and has not undone are listed under
-  *Currently blocked by DENIS* (same page) with an **Unblock…** button, and on the device's panel. A block of a connector
-  that has since been removed or paused stays listed, without the button.
+* **Release** is always possible: it is **not** stopped by the switch or the hourly cap and is never refused by the
+  guards below. Blocks that DENIS made and has not undone are listed under *Currently blocked by DENIS* with a
+  **Release** button, and on the device's panel. A block of a connector that has since been removed or paused stays
+  listed, without the button. A block made through a connector's old *Block…* request (up to 4.6) is not released by
+  DENIS since 4.9.0 (the old *Unblock…* answers `410 retired`): release it on the device, then close the record with
+  *Resolved by hand…* ([Enforcement](enforcement.md)).
 * **The connectors.** All twenty kinds in the code are wired: switch ports by SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD through FDM and through FMC,
   SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (an address list and two forward drop rules over the REST API; simulator-tested
   only, see `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox and RADIUS Disconnect. Each has a
@@ -322,10 +324,10 @@ administrator's decision, made for one device at a time.
 **Experimental connectors.** The console marks a connector *Experimental* next to its name; what was verified, where and when is in
 [Validation](nac/validation.md). **Lab switch:** while *Allow Experimental connectors (lab use)* (Settings →
 Enforcement, administrators only, audited) is off, which is the default for a new install, DENIS refuses to block
-through such a connector, in the preview and again in the apply; testing, reading and unblocking still work. An install
+through such a connector, in the preview and again in the apply; testing, reading and releasing still work. An install
 that already had a connector when it was upgraded gets the switch turned on once, with a notice in the console and an
 audit entry (`nac.lab.auto_enabled`), so nothing silently stops working; an administrator can turn it off. The kinds
-validated on real equipment are listed in one table, `VALIDATED_ON_HARDWARE` in `src/nac_registry.rs` (today: SNMP). Treat the first block on each as a trial on a device you can afford to lose, and unblock it to check the
+validated on real equipment are listed in one table, `VALIDATED_ON_HARDWARE` in `src/nac_registry.rs` (today: SNMP). Treat the first block on each as a trial on a device you can afford to lose, and release it to check the
 way back. The SNMP port control has been tried on one real switch ([Switches](switches.md#what-is-verified-and-what-is-not)).
 
 For the safety model, the five actions, quarantine, durations, permissions and the table of what each connector can do,

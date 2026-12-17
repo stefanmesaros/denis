@@ -61,8 +61,8 @@ one while demo data is loaded or an update is available.
 
 The menu on the left lists *Dashboard* (with *Setup guide* above it until it is marked done, and *MSP view* on an MSP's console),
 *Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Coverage, Posture) and *Network* (Map, Equipment, Service checks,
-Sign-ins, Configuration changes, Response, Network setup), then the groups
-*Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software, AI services) and *Operate* (Events, Rules, Sites, Users, Health, Audit log,
+Sign-ins, Log messages, Configuration changes, Response, Network setup; the number beside *Network* is the responses DENIS has in force), then the groups
+*Records* (Traffic, Events, Audit log), *Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software, AI services) and *Manage* (Rules, Sites, Users, Health,
 Settings; alert channels are under *Settings → Notifications*); the ☰ button collapses it to an icon rail. *Settings* has twelve categories, listed
 [below](#settings-administrators). **Ask DENIS** can jump to any of these pages by name.
 
@@ -177,7 +177,7 @@ behind each guess** ("Why this guess"), IP history, open ports, the learned **tr
 destinations, ports, volume, active hours), its alerts and the **change history** of your edits. A device on the
 Dashboard's Top exposures list also gets a **Why this is a top exposure** section on its Overview, line by line.
 
-A click on a device opens it in a **large window** with five sections on the left (Overview, Alerts and incidents, Network, Traffic, History; Evidence and Sources are two folded cards at the end of Overview); Escape or **×** closes it, and **Previous** and **Next** (keys **K** and **J**) move through the list it was opened from. The icon at the start of a row (or Shift with a click) shows a narrower **quick sidebar** beside the list instead; press it again to close. Rarely used actions (the same device as…, split, unmerge, Delete) are under **More**. On a phone a tap opens the window full screen. Details: [Opening a device](asset-management.md#opening-a-device).
+A click on a device opens it in a **large window** with five sections on the left (Overview, Alerts and incidents, Network, Traffic, History; Evidence and Sources are two cards at the end of Overview, open until you close them; the cards stand in two columns without gaps, Traffic is one column; Traffic and Network are read by hand until you choose an Auto refresh interval, the same menu as the Traffic page); Escape or **×** closes it, and **Previous** and **Next** (keys **K** and **J**) move through the list it was opened from. The icon at the start of a row (or Shift with a click) shows a narrower **quick sidebar** beside the list instead; press it again to close. Rarely used actions (the same device as…, split, unmerge, Delete) are under **More**. On a phone a tap opens the window full screen. Details: [Opening a device](asset-management.md#opening-a-device).
 
 The **History** section is one list of everything DENIS knows about the device, newest first: its addresses, the switch ports
 and VLANs it was seen on, first contacts, alerts, incidents and what was done to it. Pick a group or a period to narrow it;
@@ -363,7 +363,7 @@ status is in the API (`not_applicable`, and `not_applicable: true` on a measure)
 
 ## Network
 
-*Network* is a group in the left menu with seven pages: **Map**, **Equipment**, **Service checks**, **Sign-ins**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe the three pages of 4.6.0).
+*Network* is a group in the left menu with eight pages: **Map**, **Equipment**, **Service checks**, **Sign-ins**, **Log messages**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe the three pages of 4.6.0).
 
 **Map** draws your equipment (switches, firewalls, routers, access points, controllers) with the cables between them, internet side
 on top, and the devices under each switch port or access point; from 40 devices on a site they are grouped into one box you can open.
@@ -488,6 +488,13 @@ The switch and the time the lines are kept are in *Settings → Data → AI use 
 default, with a dialog that says plainly that this is a record of who used what and, in a company, monitoring of staff.
 Nothing about AI traffic is verified on a real network yet. More: [AI visibility](ai-visibility.md#the-ai-use-overview).
 
+## Traffic
+
+One list of what all devices talked to, newest first (group *Records*, before *Events*): a connection relation per
+device, remote address, transport and service port, and the names devices looked up. Filter by address, range, port,
+transport, direction or name; **Refresh** or **Auto refresh**; choose and order the columns. A row is a relation, not
+one connection. Details and limits: [Traffic](traffic.md).
+
 ## Events
 
 Every event, including the low-scoring ones that never became alerts. Useful when you wonder *"did it notice
@@ -497,7 +504,7 @@ that?"*. Click a row for the full story.
 
 ![Health](img/health.png)
 
-The **Health** page (in the group *Operate*) answers "is DENIS itself in good shape?". Problems come first, in plain words: the
+The **Health** page (in the group *Manage*) answers "is DENIS itself in good shape?". Problems come first, in plain words: the
 capture is not running, packets are being dropped (DENIS too slow for the traffic, or a mirror port carrying more than
 one machine can process), a network sweep is late, the disk holding the database is nearly full, or there is no
 recent backup, and also the quieter ones where DENIS works but some data is missing: the packet parser crashed on a packet,
@@ -515,7 +522,7 @@ what each detection costs and which rules were paused for being too slow ([detai
 
 ![What DENIS cannot see](img/visibility.png)
 
-A device's **Overview** tab has a switch, **Alert on every connection from the internet**, for a device that must never
+A device's **Overview** section has a switch, **Alert on every connection from the internet**, for a device that must never
 be reachable from outside; and **Recent connections** (Traffic) shows, per address and service, who initiated the traffic
 (**Initiated by**) and what the connection was, at one of three levels of certainty: confirmed by content, port guess or
 not decided ([details](connection-protocols.md)).
@@ -600,13 +607,13 @@ removed, and the audit log shows it. Check the Users page after the update.
 ![Settings](img/settings.png)
 
 Everything about the installation that is not about people, in twelve categories shown as a sub-menu under
-*Settings*: System, Notifications, Sign-in & security, Capture, Response policy, Data, Integrations, AI features, Autopilot,
-MSP management, MSP customers, and Branding & MSP.
+*Settings*: System, This computer, Notifications, Sign-in & security, Capture, Response policy, Data, Integrations, AI features, Autopilot,
+MSP, and Branding. (Before 4.9.0 *This computer* was part of *System*, and *MSP* and *Branding* were three categories named *MSP management*, *MSP customers* and *Branding & MSP*; every old address still opens the right place.)
 
 * **System** — license, updates (check, install now or later, include pre-releases, and "If GitHub is unreachable, try
   usedenis.com"), how remote agents are updated (manually by default, automatically, from the internet or from this
-  master), restart / shut down, the setup guide (the first-run page, which you can open again here), and three 4.8.0
-  additions: **This computer** (the machine DENIS runs on), **Looking after the computer** (the host helper: its switch,
+  master), restart / shut down, and the setup guide (the first-run page, which you can open again here).
+* **This computer** — the machine DENIS runs on, **Looking after the computer** (the host helper: its switch,
   the updates of the operating system, restarts, the CPUs DENIS may use and the host jobs; Experimental, off by default,
   [details](host-care.md)) and the **diagnostic bundle** (a file made on this computer, after you have seen exactly what it holds, with addresses left out unless you tick them).
 * **Notifications** — the channels alerts are sent to ([Alerting](alerting.md)).
@@ -615,29 +622,29 @@ MSP management, MSP customers, and Branding & MSP.
 * **Capture** — what DENIS sees: the discovery and mirror interfaces and the agent listener (under *Advanced*: east-west traffic,
   passive DNS and IEC 61850 Sampled Values, each off by default), duplicate packets (counted by default), **Separate networks**
   (below), watched VLANs, monitored networks and active probing, certificates and web pages, the connection stability test, and
-  Network Intelligence (GeoIP / reverse DNS), and on Linux the **Capture method and workers** card (AF_PACKET ring or libpcap, and how many capture workers per interface; see [Deployment](deployment.md#capture-backend-the-af_packet-ring-on-linux)). The switches and connectors are under *Network → Equipment*.
+  Network Intelligence (GeoIP / reverse DNS), and on Linux the **Capture method and workers** card (AF_PACKET ring or libpcap, how many capture workers per interface, and since 4.9.0 the processor cores the capture threads may use; see [Deployment](deployment.md#capture-backend-the-af_packet-ring-on-linux) and [Processor cores for capture](deployment.md#processor-cores-for-capture)). The switches and connectors are under *Network → Equipment*.
 * **Response policy** — what DENIS may do: the switch that lets administrators block a device (off by default), its hourly limit,
   the lab settings for experimental actions and automation. What is in force is under *Network → Response*
   ([details](enforcement.md)).
-* **Data** — data retention, the **AI use overview** (4.8.0: the switch, off by default, with its dialog about staff
+* **Data** — data retention, the **space for connection records** and the **connection lines** card (the switch *Record each connection*, the
+  limit of new records a second, what is recorded and lost, *Delete all connection lines*; [details](operations.md#connection-lines)), the **AI use overview** (4.8.0: the switch, off by default, with its dialog about staff
   monitoring, the time the lines are kept and *Delete all AI use records*; the page is *AI services*), the software-version data (end-of-support and known-exploited refreshes, custom
   CVEs), threat list sources (the auto-fetched abuse.ch, Spamhaus and Tor exit blocklists, each independently schedulable, and
   the free **abuse.ch Auth-Key** that ThreatFox needs), and demo data: load a fictional company to explore, remove it, or **erase all data** when you are ready
   for the real network ([details](operations.md#demo-data-and-starting-clean-erase-all-data)).
 * **Integrations** — SIEM / log export, CMDB import (Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS,
-  GCP), the vulnerability scanner (Nessus), and the **Syslog input** (4.8.0, Experimental, off by default: DENIS receives
+  GCP) and the vulnerability scanner (Nessus). The **Syslog input** (4.8.0, Experimental, off by default: DENIS receives
   the log lines your equipment sends, lists and searches them, and alerts on a reported burst of failed sign-ins or a
-  configuration change; [details](syslog-input.md)).
+  configuration change; [details](syslog-input.md)) is under *Network → Log messages* since 4.9.0; Integrations keeps a pointer row to it.
 * **AI features** (the menu text was "AI" before 4.8.0; the address `#settings/ai` is unchanged) — the optional bring-your-own-key
   AI features, each with its own switch, grouped by when they call the provider (only when you click, or in the background), and their usage counters. It is about the AI that DENIS itself uses, and says where to find
   *AI services*. Below it is the **MCP card** (4.8.0, Experimental): assistants that read DENIS through the Model
   Context Protocol, with its own switch, the typed phrase and the password ([details](mcp.md)).
 * **Autopilot** (marked *Experimental*) — the mode (off by default, shadow, active), the shadow report, what it may do on
   its own, answering from a phone, and the optional AI model ([Autopilot](autopilot.md)).
-* **MSP management** — pairing this installation with an MSP using a link code, the level the MSP
-  gets, co-approval, *What the MSP did*, *Disconnect* and *Unlink* ([MSP management](msp-management.md)).
-* **MSP customers** — on an MSP's own console, its customers and how they are set up.
-* **Branding & MSP** — name, logo, colour, default theme and language; the MSP view.
+* **MSP** — pairing this installation with an MSP using a link code, the level the MSP
+  gets, co-approval, *What the MSP did*, *Disconnect* and *Unlink* ([MSP management](msp-management.md)); on an MSP's own console, also its customers and how they are set up.
+* **Branding** — name, logo, colour, default theme and language; the MSP view.
 
 Deep links like `#settings/tls` still open the right category.
 
@@ -686,6 +693,13 @@ Under *Settings* → **Capture** → **Network Intelligence**:
   The same address is never looked up twice while its cached answer is still fresh, however many alerts mention it.
 * Nothing about this ever slows down or blocks device discovery, alerting or event processing: enrichment happens
   in the background, and a page of alerts shows whatever is already known rather than waiting on a lookup.
+* **Looked up ahead (4.9.0)**: every 5 minutes DENIS takes the outside addresses your devices used most in the
+  last hour (at most 500, those used by the most devices first) and asks for the ones not fresh in the cache, so the
+  Traffic page and the API mostly find the name, country and network owner already there. Only public addresses are
+  asked for, through the same queue, resolver, outbound rule and cache times as above; with reverse DNS off and no
+  GeoIP database it does nothing. It runs as its own background task, never on the capture path (capture workers,
+  flow lane, detector). `GET /api/ip-enrichment` shows when it last ran (`last_warm_at`) and how many addresses it
+  asked for (`warmed`).
 
 ## Users: second step and Sign-in & security
 

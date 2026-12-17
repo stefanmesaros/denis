@@ -25,14 +25,14 @@ lists, as the customer sees them, in the customer's own version.
 ### Pairing
 
 **With an invitation (4.4).** Your MSP sends you a **link** (or a code that starts with `dml3.` or `dml2.`, or a QR code of the link) and
-reads you **four words** by phone. Open the link in your DENIS console: it lands on *Settings, MSP management* with the code
+reads you **four words** by phone. Open the link in your DENIS console: it lands on *Settings, MSP* with the code
 already in place and shows the MSP's name and its address. **Type the four words** the MSP read to you (the console shows none),
 choose the level (the MSP's suggestion is filled in, you decide), what the MSP may do with rules it sends, type your password
 and press *Pair*. The words are a random secret the MSP made for this one invitation; they are in no code, link or record. The code
 carries only a commitment to them, so your console can check what you typed against the code: a code that was changed on its
 way (another MSP key, another link, another commitment) cannot match the words the real MSP read out, and a leaked code cannot be
 claimed by anyone who did not hear them (the MSP allows five wrong tries and then revokes the invitation). The link works **once**, for **24
-hours**. Without a link: *Start, I have a code from my MSP*, or paste the code under *Settings, MSP management*. The code is in
+hours**. Without a link: *Start, I have a code from my MSP*, or paste the code under *Settings, MSP*. The code is in
 the link's fragment (`#join=`), which no server, proxy log or Referer ever sees; the console moves it out of the address bar at
 once. The invitation holds only a one-time token: your console's own relay token is handed out when the invitation is used,
 not before, and an invitation that was used, revoked or has expired is worth nothing. A sentence that does not
@@ -62,7 +62,7 @@ code* (`newer_code`).
 
 1. Your MSP gives you a **link code** (it starts with `dml1.`) and tells you its **key fingerprint** by phone or in
    person.
-2. In your console open **Settings, MSP management**, paste the code and press *Check the code*. The page shows the MSP's
+2. In your console open **Settings, MSP**, paste the code and press *Check the code*. The page shows the MSP's
    name, its address and the key fingerprint **read from the code**.
 3. Compare that fingerprint with the one the MSP told you. If they differ, stop: somebody else may have sent you the code.
 4. Choose the level (see below) and what the MSP may do with **rules it sends** (*Not allowed*, *Ask me*, the default, or *Take new rules at once; they arrive
@@ -108,7 +108,7 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
 4. Sign in as one of your users, remove or set up anybody's authenticator or passkeys, or create API tokens. An account the
    MSP creates at Full, or whose temporary password it reset, belongs to the MSP only for as long as the MSP is
    connected at Full: it is **switched off** (not deleted) and its sessions end the moment you press Disconnect, unlink
-   the MSP or lower the level, and it is listed under Settings, MSP management with "Switch back on" (it asks for your password).
+   the MSP or lower the level, and it is listed under Settings, MSP with "Switch back on" (it asks for your password).
    One case keeps it on: when it is the last enabled administrator of the installation, because DENIS never locks you
    out of your own console. Disconnect, the level change and `denis msp-link off` then say so (`code`
    `msp_made_not_all_off`, a high notice "Accounts made by the MSP are still on"); create an administrator of your own
@@ -163,7 +163,7 @@ restarting the DENIS service or the computer, the CPUs DENIS may use) only when 
    Friday 22:00 to 04:00 (a window that runs over midnight belongs to the day it starts; a change to or from summer time
    is handled as in the update window). **No window means never.**
 
-Set both in **Settings → System → Who may ask from an MSP → Change…**, at your own console only (with your password). A
+Set both in **Settings → This computer → Who may ask from an MSP → Change…**, at your own console only (with your password). A
 technician is known by the number the MSP gives them; the editor offers the numbers and names your audit log saw. Every
 change is audited (`host.service_window`, `host.msp_operators`) with the value before and after. The MSP can read the
 window and the list (to know when to ask) but never change them, and never changes the switch "Looking after the
@@ -177,7 +177,7 @@ sends; **every decision is the customer's** (the one exception is a customer wit
 
 ![The customer's Rules page: an offer from the MSP that waits for a decision, and rules the MSP delivered, marked Managed by the MSP](img/rule-managed.png)
 
-**What the customer decides** (Settings, MSP management, *Rules from your MSP*). The choice is made **when the link is made**: the
+**What the customer decides** (Settings, MSP, *Rules from your MSP*). The choice is made **when the link is made**: the
 pairing dialog (and `denis msp-link connect --rule-push off|ask|accept`) has a choice, and for a customer paired with an MSP the default is
 *Ask me*. Afterwards it is changed by an administrator signed in on the customer's console, or by an MSP technician (see below):
 
@@ -289,7 +289,7 @@ disconnected, unlinked or lowered below Full, so you have to opt in again yourse
 **Notification channels the MSP added or redirected** (4.6.1). At Configure a technician may add a notification channel
 or change one; every alert and notice goes to a channel, so a channel the MSP **added**, or whose **destination** it
 changed (the address, the recipients, the account), is announced at once and pushed ("The MSP added or changed a
-notification channel", `msp_channel_made`), and listed under Settings, MSP management. It is **switched off** (not
+notification channel", `msp_channel_made`), and listed under Settings, MSP. It is **switched off** (not
 deleted) when you disconnect or unlink the MSP or lower the level to Read or Off, with a high notice "Notification
 channels the MSP made were switched off" and the audit entry `msp.channels.disabled`; lowering from Full to Configure
 keeps it. Switch it back on under Settings, Notifications (**Enable**): any edit of the channel by one of your own
@@ -442,7 +442,7 @@ a technician out of your console. Use a separate domain if you can.
 
 ### Adding a customer
 
-**In the console (4.4).** *Settings, MSP customers* (administrators). It uses the same operator sign-in as the operator page
+**In the console (4.4).** *Settings, MSP* (the customers list) (administrators). It uses the same operator sign-in as the operator page
 (name, password; the second factor when a change needs it), so a small *Sign in as MSP operator* panel sits at the top. First
 set the address your customers connect to and, if your agent listener uses a private CA, its SHA-256 and the address of this
 console, which publishes the certificate at `/tls/ca.pem` (*Addresses for invitations*; they go into every invitation). The

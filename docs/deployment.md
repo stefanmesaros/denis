@@ -607,6 +607,10 @@ DENIS_BACKUP_TOKEN=dat_… denis run --backup-upstream https://YOUR-MSP:8081
   every 7 days — independent of their own local backup schedule, and only shown once
   `--backup-upstream` is configured. It never triggers a new backup by itself; it just pushes
   whatever the newest one already is when it is due.
+* The copy pushed to you is the database only (4.9.0): it never holds the customer's control store (operators,
+  their password hashes and second factors, customer links and signing keys), which their local backups do carry. A
+  restore of your copy brings back their database only; they restore their operators from their own local backup (see
+  [Operations](operations.md#backup-and-restore)).
 * On your side they land under `backups/from-agents/customer-a/` next to your own database's
   backups, named the same way, but with their own retention: **how many of a given customer's
   uploads you keep** is your own setting (Health → "Customers' uploaded backups",
@@ -656,6 +660,16 @@ large, constant stream of traffic:
   the six-hour resync.
 * **Alerts are sent only past a cursor** (the ones you have not already received) — inherently a
   small number, however many devices a customer has.
+* **A raised alert updates your copy (4.9.0).** When the customer's master raises the severity of an alert it already
+  sent (the tunnel rule, see [detection rules](detection-rules.md)), it sends one update record in the payload's
+  additive field `raised` (the alert as it is now: the same kind, device and time, the new severity and score, the
+  reasons with the added line and `raw_details.raised`). Your master raises its own copy of that alert in place, under
+  the same rules as the customer's (only while it is open on your side, once, never lower) and with a *raised* entry
+  in its history, so your channels and exports are told as described in [alerting](alerting.md). It never stores a
+  second alert for it; when your master has no copy (the device was not stored yet), it stores the alert as it is now.
+  A raise written while the link was off is not sent later, like the alerts of that time. Both sides understand the
+  older form: a customer's master before 4.9.0 sends no `raised` field, and your master before 4.9.0 ignores it, so its
+  copy keeps the first severity (verified by in-process tests against a simulated MSP on loopback).
 * **Findings and compliance are never sent at all.** Once a customer's register is mirrored, your
   master computes those itself the same way it already does for your own local devices — sending
   them separately would just be redundant traffic.
@@ -703,7 +717,7 @@ provide; the page linked has the steps and the limits.
   address and `*.portal.example`; the generated local CA vouches only for the console's own names. Serving customers
   on your console's own domain is possible after an explicit acknowledgement and is less safe: see the page.
 * **On the customer's master**: nothing but a version with 4.1, an outbound HTTPS connection to your ingest address and an
-  administrator who pairs it (Settings, MSP management, or `denis msp-link connect`). `--no-msp-management` switches
+  administrator who pairs it (Settings, MSP, or `denis msp-link connect`). `--no-msp-management` switches
   the feature off for a process. A customer behind a private CA gives its master the CA with `--report-to-ca`.
 * **High availability**: only the active node of a pair connects (customer side) or serves the channel (MSP side).
 
@@ -1014,9 +1028,21 @@ gets its share of `--capture-buffer-mib`, but never less than 4 MiB: one large t
 ring, which then holds only its share of the time one ring of the whole size held, so the kernel memory is the larger
 of the buffer and N × 4 MiB. Watch `denis_capture_worker_dropped_total` for a worker that drops while the others do not.
 
+**A new device's first seconds (4.9.0).** DENIS writes new devices to its database every two seconds, and a flow
+window is judged only for devices already written. A window that closed in a device's first seconds used to reach the
+analysis before that write, and the device's conversations of that window were not recorded (counted on Health as
+flows of devices not stored yet); with one worker this happened whenever a 10 s window edge fell in a device's first
+two seconds. Now such a window waits for the next write, at most 5 seconds and at most 16 windows, then goes on as
+before (verified in the tests; on the server session's veth test it lost 51 conversations with one worker).
+
 **How close it is to one worker.** As long as no window table is full and no worker stalls, the records, alerts and
 evidence are those of one worker: the reference recording read by 2 and 4 workers (an even and an uneven split) gives
-the same text as one worker, byte for byte, in the tests. Known differences (best guess where it says so):
+the same text as one worker, byte for byte, in the tests. Since 4.9.0 this holds for the rules that learn while they
+read a window too (`new_port`, `new_destination`): the detector reads each device's records of a window in a fixed order
+(window, remote address, protocol, port), where before it read them in the order the window table handed them out, and
+that order differed by worker count and from one start to the next (the same frames gave 9, 11 and 7 `new_port` alerts
+with 1, 2 and 4 workers in a test of the server session; a test that reads a window in another order now gives the same
+alerts, verified in the tests). Known differences (best guess where it says so):
 
 * at a table's limit, up to a few chunks of keys per worker (at most an eighth of the limit) stay unused in a
   worker's hands, and *which* keys are kept depends on each worker's progress, not on capture order;
@@ -1072,6 +1098,47 @@ longer counts that). **How much faster it is has not been shown**: that traffic 
 second) for any gain in speed or processor use to show, and on the VM the sender and the workers share four virtual
 cores. **Not yet checked:** a mirror port at load, a VLAN trunk, a card whose offloads split frames, a 10 Gbit/s link.
 
+### Processor cores for capture
+
+Since 4.9.0 you can name the processor cores the **capture threads** may use, for example to keep cores free for other
+work on the same computer. Only the capture workers are limited; the analysis, the database and the web console are not.
+
+**How to set it.** On the command line `--capture-cpus 0-3,8` (or `DENIS_CAPTURE_CPUS`; `auto`, the default, is no
+limit), or in Settings → Capture → Capture method and workers → **Processor cores DENIS may use**: *Automatic* (no limit,
+nothing stored) or *These cores* with a list such as `0-3,8` (numbers and ranges separated by commas, spaces allowed, a
+core named twice counted once, at most core 1023). The same through the API: `PUT /api/interfaces/capture-cpus` with
+`{"cpus": "0-3,8"}`; `{"cpus": null}` or `""` clears it. **The start command wins when it names cores**: when
+`--capture-cpus` names cores, a list saved in Settings is kept but not used, and the card says so (this differs from the
+capture method and the worker count, where the setting wins). `--capture-cpus auto` is the same as leaving the option
+out: a list saved in Settings stays in force; to remove a saved limit, choose *Automatic* in Settings (or `PUT` with
+`{"cpus": null}`). It applies at the next start of DENIS; until then the card shows what is in force now
+and what the next start will use.
+
+**What DENIS uses.** The cores you name, **intersected** with three sets of the computer: the online cores
+(`/sys/devices/system/cpu/online`), the cores the DENIS service may use (`Cpus_allowed_list` in `/proc/self/status`: the
+systemd unit's `CPUAffinity=`, its cgroup's cpuset, `taskset`) and the host helper's CPU set (its drop-in of
+`denis.service`, see [Looking after the computer](host-care.md)). The answer says which set took cores away, for
+example "You asked for 0-7; DENIS may use 0-3 because the service is limited to 0-3." A set that cannot be read is shown
+as not known and is not used to narrow the list. A list of which no core may be used is refused when it is saved
+(`409 capture_cpus_none_allowed`); an unreadable list is refused with `400 bad_capture_cpus`. If at a start none of the
+cores may be used any more (the computer changed), the capture threads are not limited and Health says so.
+
+**How the cores are used.** Each capture worker pins its own thread to one core of that set (`sched_setaffinity`), the
+workers of every interface taking the cores in turn. An interface whose capture is opened again (its link came back, a
+recheck) takes the same cores it had, so a reopen never puts two workers on one core while another stays idle. The
+worker count is not changed: *Automatic* is one worker, so it never needs more cores than you allow; a number set explicitly is kept, and when it is larger than the number of cores
+the workers share them and the card says so. A pin the system refuses is logged and counted (`pin_failed`), and that
+thread runs where the system places it; capture goes on. On macOS and Windows the setting is kept and the card says it
+is not applied on this system.
+
+**How to see it.** Health's `capture.cpus` and `GET /api/interfaces/capture-cpus` (`in_force`) give the source
+(`flag`, `saved` or `default`), the cores asked for, the three sets, the effective cores and the explanation; the log
+says `processor cores for capture: ...` at the start when cores were asked for. No processor topology is read
+(performance and efficiency cores, NUMA) and nothing chooses cores on its own.
+
+**How sure we are.** The list, the intersection and the words are tested with fake sets of the computer; pinning a
+thread to a core and reading it back is tested on Linux. Not yet checked on the customer appliance or under load.
+
 ### Protocol recognition by content
 
 For each flow between a device and the internet, DENIS reads the first bytes of the first two packets that carry data
@@ -1110,7 +1177,13 @@ device and the internet only in this release; DENIS's industrial conversations b
 own decoders on the usual ports, as before.
 
 What "a flow" is here: one device, one remote address, one transport (TCP or UDP) and one service port, in one 10 s
-window. All connections of a device to the same remote service in a window share one decision, made on the first two
+window. **How the service port is told** (4.9.0: each flow record says so in `port_basis`): `handshake` when a TCP
+handshake of the connection was seen (the SYN, the SYN+ACK, or a SYN+ACK the device sent from that port earlier):
+confirmed; `first_packet` for UDP whose two ports are both 1024 or above and both below 32768 or both above (the numbers
+say nothing): the side that sent the first packet DENIS saw is taken as the client, a guess, since capture may have
+started after it; `ports` otherwise: the smaller port, or the remote's when the device's own port is 1024 or above and the
+remote's is below 32768, a guess. Only the packets themselves are used, never the port scan or the inventory. Absent
+for ICMP and on records from before 4.9.0. All connections of a device to the same remote service in a window share one decision, made on the first two
 data packets of the window; once it is decided, no later packet of it is read in that window. In the next window it is
 judged again on that window's first data packets. So a session that changes protocol is reported per window by what
 the window saw first: an SMTP, IMAP, POP3, FTP or LDAP session that upgrades with STARTTLS, or an RDP session after its
@@ -1180,6 +1253,12 @@ acknowledged, resolved or re-opened which alert or incident, when and why) has i
 1095 days (3 years) unless an administrator changes it (90 to 3650 days, or 0 to keep it for ever). It outlives the
 alerts and incidents it is about, and only its own age prunes it: deleting or merging a device and *Erase all data*
 leave it in place, because it holds no personal data beyond the user names and the notes people typed.
+
+**Space for connection records** (4.9.0). The relations and looked-up names of the Traffic page are also bounded by
+disk space: *Settings → Data → Space for connection records*, the smaller of 10 GB and 10 % of the database's disk by
+default, at most 85 % of what they use plus the free space. When it is full the oldest go first; an installation
+upgraded from an earlier version only warns until an administrator confirms the setting. Details in
+[Operations](operations.md#space-for-connection-records).
 
 **What is kept and for how long** (4.6.2). Every table of the database has one declared rule, shown under *Settings → Data →
 Data retention → What is kept and for how long* and returned by `GET /api/retention` as `tables[]` (`{table, kept: {kind,
@@ -1284,6 +1363,7 @@ stays out of the process list).
 | `--capture-buffer-mib` *env* | yes | 32 on mirrors; on the main interface 4 with the AF_PACKET ring, the system's default with libpcap | kernel capture buffer in MiB, `MIB` or `IFACE=MIB`, 0-1024; repeatable; see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
 | `--capture-batch-ms` | yes | off | mirror interfaces receive packets in batches of up to this many milliseconds (10-250) instead of one by one (with the AF_PACKET ring: the hand-over time of a partly filled block); see [Capture buffer](#capture-buffer-on-a-busy-mirror) |
 | `--capture-workers` *env* | yes | `auto` (one worker) | capture workers per interface read through the AF_PACKET ring, `auto` or 1-8; Settings → Capture → Capture method and workers overrides it on `run` (after a restart); see [Capture workers](#capture-workers-one-interface-read-by-several-processor-cores-linux) |
+| `--capture-cpus` *env* | yes | `auto` (no limit) | processor cores the capture threads may use on Linux, a list such as `0-3,8`; intersected with the online cores, the service's allowed cores and the host helper's CPU set; a list given here **wins over** (`auto` leaves in force) Settings → Capture → Capture method and workers → Processor cores DENIS may use; applies at the next start; see [Processor cores for capture](#processor-cores-for-capture) |
 | `--capture-backend` *env* | yes | `afpacket` on Linux, `libpcap` elsewhere | `afpacket`: on Linux the AF_PACKET ring, libpcap when it does not open or keeps failing; `libpcap`: libpcap everywhere; Settings → Capture → Capture method and workers overrides it on `run` (after a restart); see [Capture backend](#capture-backend-the-af_packet-ring-on-linux) |
 | `--sweep-interval` | yes | 300 | seconds between ARP sweeps |
 | `--rescan-interval` | yes | 1800 | minimum seconds between port scans of one host |
@@ -1343,7 +1423,10 @@ stays out of the process list).
 others, GOOSE, PROFINET DCP Set, Sampled Values) on a network that has none; flow accounting, LLDP and CDP stay. It is on by
 default. On `run` it is only the default: *Settings → Capture → Network interface → Advanced → Industrial protocols* switches it at once; on
 `agent` it is the only switch. While it is off, Health shows one note about it (with a link to the setting), the status
-answer has `industrial_decoding: false` and `/metrics` has `denis_industrial_decoding 0`.
+answer has `industrial_decoding: false` and `/metrics` has `denis_industrial_decoding 0`. After 7 days of capture with no
+industrial protocol and no industrial device seen, the card *Industrial protocols* and Health suggest switching it off
+(one button; DENIS never switches it off by itself; "Keep it on" holds the suggestion back for 30 days); see
+[the OT guide](ot-guide.md).
 
 One more flag is hidden from `--help`: `--ot-l2=false` stops decoding layer-2 industrial protocols (GOOSE, PROFINET
 DCP Set). It is on by default and only exists as an escape hatch.

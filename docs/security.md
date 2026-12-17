@@ -33,7 +33,7 @@ no usage reporting: none of them tells anyone how you use it.
 | GeoIP database (DB-IP Lite) | `db-ip.com` | monthly | *Settings → Capture → Network Intelligence* (auto-update off, or your own MMDB file) |
 | end-of-support dates | `endoflife.date` | weekly | *Settings → Data → Software versions* |
 | known-exploited vulnerabilities | CISA, NVD, FIRST.org (EPSS) | weekly | *Settings → Data → Software versions* |
-| name lookups of outside addresses (reverse DNS) | the resolver you set (`1.1.1.1` by default); it learns the address being looked up | when a device talks to a public address not looked up before | *Settings → Capture → Network Intelligence* (off, or your own resolver) |
+| name lookups of outside addresses (reverse DNS) | the resolver you set (`1.1.1.1` by default); it learns the address being looked up | when a device talks to a public address not looked up before, and every 5 minutes for the most used public addresses of the last hour whose cached answer is no longer fresh (at most 500) | *Settings → Capture → Network Intelligence* (off, or your own resolver) |
 
 Six more are **opt-in**, off by default rather than on-by-default like the five above: the blocklists that
 `threat_list_match` checks contacted addresses against — **abuse.ch Feodo Tracker**, **ThreatFox** and **URLhaus**,
@@ -358,6 +358,14 @@ list is forgotten at once and written nowhere (no database row, log line or audi
 device do: switch them on only where that is acceptable and your users have been told. Encrypted Client Hello, QUIC, DoH and DoT
 hide names from the sensor; that is a limit, not a fault. See [Threat lists](threat-lists.md#reading-server-names-and-web-addresses-opt-in).
 
+**The Traffic page and its export** ([Traffic](traffic.md)) show and write out the looked-up names and the addresses every
+device talked to, over all devices: that is personal data when a device belongs to a person. Who may read it: every signed-in
+person, only for the sites they may read; **never an API token**; an MSP technician may search one customer at a time but
+**may not export**. The page shows no user names. What is recorded: an export always writes a `traffic.export` audit entry
+with the filters and the number of lines; a search that names a device, an address or a name writes a `traffic.search` entry
+with the filters, at most one per person and filter set per hour. Neither holds a row of the result. The CSV file is at most
+50,000 lines and leaves DENIS with whoever downloads it: treat it as you treat the data in it.
+
 ## Enforcement (mostly experimental)
 
 Enforcement is the part of DENIS that can change your network ([Enforcement](enforcement.md)). It is **off by default**. A
@@ -671,12 +679,40 @@ secret at the identity provider and enter the new one under *Settings → Sign-i
 
 ### What single sign-on has not been verified for
 
-DENIS signs in through OpenID Connect with the authorization code flow and PKCE, using the `openidconnect` library
-(version 4.1.0 from 4.7.0; the ID token's signature, issuer, audience and nonce are checked by that library), not a
-verifier of its own. Its tests cover what does not need a real provider: the settings and their checks, the waiting
-sign-ins (single use, expiry, the browser cookie, the limits above), account creation and linking, and the limits and
-timeouts against a stand-in provider on this machine. That stand-in answers discovery and an empty key list; it signs
-no ID token. So:
+DENIS signs in through OpenID Connect with the authorization code flow and PKCE. From 4.9.0 the client is DENIS's own
+(up to 4.8.x it was the `openidconnect` library, which needs the unmaintained `chrono` crate). That it applies the
+rules the library applied is a best guess: the two were compared by reading the library's source, and the stand-in
+provider tests below were written for both and, by the author's statement, run on the library before it was removed (no
+commit shows them green on the library). Where 4.9.0 differs from the library, it says so below. The rules:
+
+* The discovery document must name exactly the configured issuer (the same text, a trailing slash included). The
+  addresses it names for the browser, the token request and the key set must be `https://`; plain `http://` is taken only
+  for a provider on this machine whose issuer is itself a plain `http://` address on this machine (from 4.9.0; the
+  library did not check this). The key set is read from its `jwks_uri`; a key DENIS cannot read is skipped, and a set of
+  more than 64 keys is refused (from 4.9.0). When a token names a `kid` the cached key set does not have, the key set is
+  fetched again at once, at most once a minute (from 4.9.0; before, a key the provider had just rotated in was refused
+  for up to ten minutes).
+* The ID token must be signed with an algorithm the provider's discovery document lists. `none` and encrypted tokens are
+  refused, and so is a header with `cty` or `crit` or a `typ` other than JWT or JOSE. HS256, HS384 and HS512 are checked
+  with the client secret only (the OpenID Connect rule for a client with a secret), never with a published key, and only
+  when the client secret is at least as long as the hash: 32, 48 or 64 bytes (RFC 7518 section 3.2; from 4.9.0, a
+  shorter secret makes such a token fail). For RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 and EdDSA with
+  Ed25519 the key is the one with the token's `kid`, meant for signatures, of the algorithm's type; exactly one key must
+  fit. RSA keys of about 2048 bits (the lower bound counts whole bytes, so a few bits less pass) up to 4096 bits are
+  accepted (up to 4.8.x a shorter key was not refused).
+* The issuer must be the configured one, the audience must contain the client id and nothing else, the nonce must be the
+  one of this sign-in, and `exp` must be later than now, with no allowance for clock skew. `iat` must be a number but is
+  not compared with the clock, and `nbf` is not read (as before). `sub` must be present, not empty and at most 255 bytes
+  (OpenID Connect Core section 2; from 4.9.0).
+
+Its tests cover what does not need a real provider: the settings and their checks, the waiting sign-ins (single use,
+expiry, the browser cookie, the limits above), account creation and linking, the limits and timeouts, and the whole
+sign-in against a stand-in provider on this machine that signs ID tokens with keys the test makes (ES256, ES384, EdDSA
+and HS256: expired, wrong audience, issuer or nonce, `none`, a key not in the set, an algorithm not listed are refused).
+The RSA algorithms are checked, from the JSON of a key set through the choice of the key to the signature, against
+published signatures made elsewhere: RFC 7520 (RS256 and PS384) and, for RS384, RS512, PS256 and PS512, the signatures
+over the same text with the same key in the library's own tests. No RSA token was signed in a test, so no RSA token
+went through the whole stand-in sign-in. So:
 
 * **The exchange with a real identity provider has not been run here**: discovery, the redirect, the token request and
   the check of a real signed ID token, including that a wrong or expired ID token is refused. Run one full sign-in

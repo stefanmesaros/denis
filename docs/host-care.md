@@ -10,7 +10,7 @@ operations: **the updates of the operating system** (look at the list, refresh t
 security updates; Ubuntu and Debian), **the restarts** of the DENIS service and of the computer, and **the CPUs DENIS may
 use**, the **guarded automatic restart**, **who may ask from an MSP**, **the change of the management address** with its
 way back, and **shutting the computer down**. Every operation that changes the computer is Experimental: off by default
-and possible only while the switch "Looking after the computer" is on. The console shows them in **Settings, System**
+and possible only while the switch "Looking after the computer" is on. The console shows them in **Settings, This computer**
 (below); the answers are in the [API](api.md).
 
 ## What the installer puts on the disk
@@ -117,7 +117,7 @@ A planned job can be cancelled until it is sent (`POST /api/host/jobs/{job_uid}/
 switch, because a cancel is the way back of a plan. DENIS keeps the newest 1,000 rows; an older row that has ended is
 removed when a new one is written.
 
-## In the console: Settings, System
+## In the console: Settings, This computer
 
 The card **Looking after the computer** (labelled Experimental) always shows **one state of the host helper and one next
 step**. The state is a pill and a sentence:
@@ -170,7 +170,7 @@ function in DENIS, so the guard and Health never disagree.
 
 ## Updates of the operating system
 
-Shown in Settings, System while the host helper answers.
+Shown in Settings, This computer while the host helper answers.
 
 * **Look again** reads what the computer already knows: the host helper runs `apt-get --simulate upgrade` (a simulation:
   nothing is installed, nothing is locked, no network is used) and DENIS shows each update with the installed version,
@@ -178,7 +178,10 @@ Shown in Settings, System while the host helper answers.
   Debian (`…-security`, from a source that names itself `Ubuntu`, `Debian` or `Debian-Security`; a third-party
   repository whose suite merely ends in `-security` is not one). The name is what the repository's own release file
   says, so a third-party repository that calls itself Ubuntu would still count (best guess from apt's simulation output;
-  to be checked on a test machine): add only package sources you trust as much as the distribution. Looking needs neither the switch nor a password, and makes no host job in DENIS. The list is
+  to be checked on a test machine): add only package sources you trust as much as the distribution. Updates from
+  Ubuntu Pro (ESM) count as "other" (their sources name themselves differently, best guess: `UbuntuESM`,
+  `UbuntuESMApps`), so they are listed without a tick and an MSP operator cannot install them; install them on the
+  computer itself. Looking needs neither the switch nor a password, and makes no host job in DENIS. The list is
   kept in memory until DENIS restarts or the computer is asked to change it. Updates the computer holds back itself
   (kept back, held, or phased by Ubuntu) are counted and never offered.
 * **Refresh the package list…** runs `apt-get update` on the computer. It uses the computer's network (its package
@@ -192,9 +195,16 @@ Shown in Settings, System while the host helper answers.
   meanwhile (`package_manager_busy`), and only then runs `apt-get install --only-upgrade -y --no-remove` with dpkg
   keeping settings files changed on the computer: should the package lists have changed since the simulation, apt
   stops rather than remove a package (documented in apt-get(8)). Never `dist-upgrade`, never `full-upgrade`, never a
-  removal. An install that runs out of its 30 minutes is stopped with every program it started and ends *Failed*; its
+  removal. The install runs in its own short-lived service, `denis-host-helper-apt-<job>.service` (started with
+  `systemd-run`), not inside the host helper's own service: dpkg and the packages' own scripts then run without the
+  host helper's hardening (an initramfs or boot loader update needs the kernel modules and the disks) and outside its
+  memory limit, and a restart of the host helper does not stop dpkg half way. The environment is the host helper's fixed
+  one, with `NEEDRESTART_SUSPEND=1`, so needrestart restarts no service during the install (documented in needrestart's
+  README): a service that still uses an old library keeps running until it or the computer is restarted. An install
+  that runs out of its 30 minutes is stopped (its service killed with every program it started) and ends *Failed*; its
   output then says to run `sudo dpkg --configure -a` on the computer before the next install. An installed update is
-  not taken back by DENIS.
+  not taken back by DENIS. Installing updates through the host helper is not tried on a real computer yet (see "How
+  sure this is").
 * A restart the computer wants afterwards (`/run/reboot-required`) and a new release of the operating system on offer
   are shown as facts, never faults. DENIS never moves the computer to a new release.
 
@@ -222,7 +232,11 @@ Nothing DENIS sent (no password) is in it.
 **Idempotent**: every request carries a request id. A second click with the same id answers the same host job; a lost
 answer is looked up by the id at the host helper and never makes a second install. A job whose answer stays lost is
 "Cannot tell" until the host helper's record says how it ended. A job that was under way when the host helper stopped
-ends `failed` with the reason `interrupted`: look at the computer before you ask again.
+ends `failed` with the reason `interrupted`: look at the computer before you ask again. For an install, its output names
+its own service, which may still run or may have stopped half way: look at `systemctl status
+denis-host-helper-apt-<job>.service`, and once it has ended run `sudo dpkg --configure -a`. An upgrade of DENIS with
+`install.sh` does not restart the host helper while one of its jobs is under way (an install, or a change of the
+management address that waits); it says so and leaves the restart to you.
 
 **From an MSP**: looking at the list is a read (level Read is enough). Refreshing and installing need everything at once:
 the link at the Full level, the operator on the customer's list for this link, a second factor of the last 10 minutes
@@ -232,15 +246,18 @@ is not set is never open). The window and the list are set at the customer's own
 A job an MSP operator plans must be planned for a time inside the service window (`host_outside_window` otherwise).
 When its time comes it is judged again by the customer's consent then, as if it were asked at that moment: the link is
 the one it was asked over and still at Full, the operator is still on the list for that link and not refused, and the
-window is open. Otherwise the job is refused (`host_msp_not_authorised` or `host_outside_window`) and nothing is asked
-of the computer. Taking an operator off the list cancels his planned jobs at once (reason `host_msp_not_authorised`).
+window is open at the planned time (DENIS looks about once a minute: up to 5 minutes after the planned time the window
+is judged at that time, later at the moment it looks). Otherwise the job is refused (`host_msp_not_authorised` or
+`host_outside_window`) and nothing is asked of the computer. A change of the consent while DENIS judges a job leaves it
+planned and it is judged again a minute later. Taking an operator off the list cancels his planned jobs at once
+(reason `host_msp_not_authorised`), and so does unlinking the MSP, switching it off or lowering it below Full.
 
 Audit: `host.job.requested`, `host.job.refused` (with the reasons), `host.job.started`, `host.job.ended`, and
 `host.job.after` with the two results afterwards. No password, no command output.
 
 ## Restarts and the CPUs DENIS may use
 
-Shown in Settings, System while the host helper answers, under **Restart and shut down** and **CPUs DENIS may use**. Each
+Shown in Settings, This computer while the host helper answers, under **Restart and shut down** and **CPUs DENIS may use**. Each
 dialog first reads the checks before (`GET /api/host/prechecks`) and lists them all; a check that refuses replaces the
 submit button with its reasons. Where a person may not ask now, one sentence says why instead of a button.
 
@@ -262,7 +279,10 @@ submit button with its reasons. Where a person may not ask now, one sentence say
   checks every CPU against the computer's online list (`host_cpu_set_invalid` otherwise; DENIS refuses at once too),
   writes one fixed file, `/etc/systemd/system/denis.service.d/50-denis-host-cpus.conf` (`[Service]` `CPUAffinity=`,
   readable by everyone so DENIS can show it), and runs `systemctl daemon-reload`. **It takes effect at the next
-  restart of the DENIS service**, which the row offers as its own job; nothing restarts with the set.
+  restart of the DENIS service**, which the row offers as its own job; nothing restarts with the set. This set limits
+  the whole service. To limit only the capture threads further, within it, use Settings → Capture → Processor cores
+  DENIS may use or `--capture-cpus` ([Processor cores for capture](deployment.md#processor-cores-for-capture)); DENIS
+  takes the cores that are in both and says so.
 
 **Checks before** a restart (DENIS; all listed, ADR 0019 section 5): no update of DENIS under way (`update_running`), no
 backup being written (`backup_running`), no action on the network ending within 20 minutes and none being released now
@@ -288,7 +308,7 @@ reads. Audit: the `host.job.*` rows with the operation, and `host.job.after` wit
 
 ## The automatic restart
 
-Off by default, Experimental. **Settings, System → Automatic restart → Switch on…** (an administrator of the whole
+Off by default, Experimental. **Settings, This computer → Automatic restart → Switch on…** (an administrator of the whole
 installation, at the customer's own console only, with the password; the switch "Looking after the computer" must be
 on). **Switch off…** needs only the password: it is offered with the switch off too. Switching "Looking after the
 computer" off switches the automatic restart off as well. Tick the capture interfaces it watches (at least one). The switch is kept by the host helper itself, in its own
@@ -327,7 +347,7 @@ and never a button.
 
 ## The management address
 
-Experimental. **Settings, System → Management address** shows the interface that carries the address of this computer,
+Experimental. **Settings, This computer → Management address** shows the interface that carries the address of this computer,
 its address (fixed or from DHCP), the gateway and the name servers, and one red button **Change the address…** for an
 administrator of the whole installation at the customer's own console (never over the MSP channel), while the switch
 "Looking after the computer" is on.
@@ -349,7 +369,9 @@ three ways back can be set up (`host_ways_back_not_ready`: run the installer aga
 backup being written (`backup_running`), and no action on the network that ends within 20 minutes or is being released
 now (`action_expiring`). Equipment often admits only the management address it knows; a release that has to reach it
 while the change waits could fail, so the change waits until those actions are over (`host_precheck_failed` with the
-reasons). Then the form (fixed or DHCP, address, prefix length 8 to 30, gateway in the same network, up
+reasons). These checks are made when the change starts; nothing holds a new timed action or a release while the
+change waits, so do not start or release actions until you keep the change or go back (the dialog says so). Then the
+form (fixed or DHCP, address, prefix length 8 to 30, gateway in the same network, up
 to three name servers, 2, 5 or 10 minutes to confirm), the tick "I can open the console at the new address from where I
 sit" and the password.
 
@@ -386,7 +408,8 @@ way back must always be possible). After Keep there is no automatic way back; ag
 the old address are changed by hand.
 
 When nobody keeps it, the old address comes back by itself: the job ends *Went back* with the way that took it
-(`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted`, or `person_chose`). When even putting the old
+(`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted`, or `person_chose`; `way_back_command` when
+root ran `denis-host-helper host-helper revert-network` by hand, or `install.sh --uninstall` ran it). When even putting the old
 settings back fails, the job ends *Failed* (`revert_failed`) and the other ways back stay armed. Audit: `host.address.applied`,
 `host.address.confirmed`, `host.address.reverted`, besides the `host.job.*` rows.
 
@@ -421,7 +444,7 @@ over the MSP channel and never automatic. Refusals: `host_shutdown_not_allowed`,
 
 ## Who may ask from an MSP
 
-**Settings, System → Who may ask from an MSP** shows everyone who sees the page the service window and the operators
+**Settings, This computer → Who may ask from an MSP** shows everyone who sees the page the service window and the operators
 of the current link the customer allows; **Change…** is offered only to the local administrator. See
 [MSP management](msp-management.md#host-jobs-from-the-msp).
 
@@ -440,7 +463,10 @@ answers, the states, the record of host jobs and the look at the host helper's r
 helper's own server on a test socket. The update operations are tested against a fake program runner and texts written
 in the format apt prints (best guess: they are not yet captured from a running Ubuntu or Debian computer, and apt's
 simulation output is text meant for people; a line the host helper cannot read refuses the whole operation). No update
-was installed on a real computer yet. The restarts and the CPU set are tested the same way, against a fake program
+was installed on a real computer yet: installing updates through the host helper is not tried. That the install's own
+service (`systemd-run --wait --pipe`) hands back apt's output and exit code, runs the packages' scripts (initramfs, boot
+loader) without the host helper's hardening, outlives a restart of the host helper, and that `NEEDRESTART_SUSPEND=1`
+keeps needrestart from restarting services are documented or best guesses until they are tried on a test machine. The restarts and the CPU set are tested the same way, against a fake program
 runner and folders that stand for the computer: no test ran `systemctl`, restarted anything or changed a CPU set. That
 `systemctl reboot` lets the job's file reach the disk within the 5 seconds, that `CPUAffinity=` in the drop-in takes
 effect at the next restart, and the standby's note on a real PostgreSQL pair are best guesses until they are tried on

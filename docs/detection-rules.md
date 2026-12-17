@@ -385,10 +385,11 @@ the capture passes on every distinct address a sender asks for (up to 32 per sen
 
 *After a restart (4.8.0):* an access point, a phone or any device that restarts asks for its neighbours right after it
 boots. When the device had been heard by this DENIS, was silent for at least 90 seconds and is heard again, its ARP
-requests of the next 5 minutes are marked as "after its own return" and a burst in that time raises no alert. A device
-first seen now, one last seen before DENIS started (nothing proves it was away), and a device that has been up for a long
-time still alert on a burst. *Limit (best guess, not measured):* a device that stays quiet for 90 seconds and then sweeps
-within 5 minutes looks like a restart to this rule.
+requests of the next 5 minutes are marked as "after its own return", and in that time only a burst of at least 40
+different addresses (twice the usual 20) raises the alert, at the same score. A device first seen now, one last seen
+before DENIS started (nothing proves it was away), and a device that has been up for a long time alert from 20 addresses.
+*Limit (best guess, not measured):* a device that stays quiet for 90 seconds and then sweeps fewer than 40 addresses
+within 5 minutes looks like a restart to this rule; a sweep of a whole /24 or any larger one is still reported.
 
 ### `iot_initiates_admin`: an IoT device opens an admin session *(needs east-west accounting or a mirror port)*
 A camera, printer, TV, smart-home gadget, phone, tablet or industrial field device (PLC, RTU, drive, sensor, building
@@ -995,15 +996,36 @@ answered a SYN on stays its service port for later packets too, so a client behi
 on 3389 from source port 20417 makes one flow on 3389, not one per source port (verified by tests). UDP has no
 handshake: a UDP service a device hosts on 1024..32767, reached from a client port below 32768, is still recorded on
 the client's port, and so is a TCP connection whose handshake DENIS did not see on a port it has not seen the device
-answer on (a device's own tunnel port is never taken). The flow record
-carries no payload, so every tunnel here is a **port guess** (the evidence says "port guess, content not seen"); OpenVPN
-on port 1194 alone scores 40 instead of 55. Content checks (the OpenVPN handshake) come with content classification.
+answer on (a device's own tunnel port is never taken). GRE and ESP are recognised **by their IP protocol number**,
+which fixes the kind; every other kind is recognised **by its port only**: the flow record carries no payload, so such a
+tunnel is a port guess. The alert's summary, its first reason and each evidence line say which, for every kind
+("WireGuard (by port, content not seen)", "IPsec (by IP protocol number)"), and the field `tunnel_basis` gives it per
+tunnel (`protocol_number` or `port`). A kind seen both ways in one window (PPTP's TCP 1723 and GRE, IKE and ESP) is
+named by its protocol number in all three places, its evidence line included; the evidence has one line per kind, in a
+fixed order, so the same traffic gives the same text every time. OpenVPN on port 1194 alone scores 40 instead of 55.
+Content checks (the OpenVPN handshake) come with content classification.
 
 *Learning:* each device learns the tunnel kinds it uses: silently while the site learns and for one learning period
 after these rules first saw the site's flows. Afterwards the first use of a kind by a device is reported once and
 learned. *Score:* 55 (medium); 70 (high) for a server, NAS, IoT gadget, industrial device or a device you placed at
-Purdue level 3 or below. A device with the **personal** noise profile (phones open IPsec for Wi-Fi calling) is recorded
-in the quiet stream instead. *Cooldown:* one alert per device per hour; a kind first seen during that hour is reported
+Purdue level 3 or below. The extra 15 uses what DENIS knows of the device when the window with the new tunnel is
+judged: a device seen for the first time whose type is not known yet scores 55, and DENIS often learns a new device's
+type a little after its first frames. When the type becomes known after the alert was raised (within 24 hours,
+whatever the cooldown), the **severity of that alert is raised** to what it would have been with the type known first:
+once, never lowered, only while the alert is open (not acknowledged), with the reason line "+15 it is a server, IoT or
+industrial device ..." added and a "raised" entry in the alert's history (actor `system`; it names the device by its
+internal id, not by its hardware address; verified by in-process tests). Every reader that takes alerts off DENIS follows these entries too (4.9.0; verified by in-process tests): a
+channel whose minimum score (or *important only*) left the alert out at 55 receives it once at 70, a channel that
+already sent the alert is not told again, and the OpenObserve, SIEM/syslog and MSP copies receive one update record
+with the new severity and score (see [alerting](alerting.md) and [export](export.md)). The raised severity is also in
+the console, the API and the alert's history. The waiting alerts are kept in memory, so a restart within those 24 hours forgets them. A device with the
+**personal** noise profile (phones open IPsec for Wi-Fi calling) is recorded in the quiet stream instead. A limit
+(documented, not changed in 4.9.0): when the score without the extra 15 is under the minimum score, nothing is
+recorded, the kind is learned all the same and nothing waits for the type, so a type learned later does not bring an
+alert. With the defaults this does not happen (55, or 40 for OpenVPN on 1194, against the minimum of 30); it does with
+a lowered weight or a raised minimum, for example weight 0.5 (28 untyped against 35 typed) or a minimum between 55 and
+70.
+*Cooldown:* one alert per device per hour; a kind first seen during that hour is reported
 after it. Not on the never-quiet list; may be paused under overload. Use `--rule-weight vpn_tunnel_start=<weight>`.
 *Typical false positive:* a laptop with a new company VPN. *Investigate:* ask who looks after the device; remove the
 program or configuration that opened the tunnel if nobody did it on purpose.
@@ -1376,7 +1398,7 @@ connection is planned; if not, close the port at the firewall and look at the de
 **What it detects.** At least 10 sign-in failures (`syslog_login_failures_count`) that the syslog input's recognisers read
 for one device within 5 minutes (`syslog_login_failures_window_min`), on DENIS's receive time. *Score:* 55 (medium); 75 (high)
 when a successful sign-in from one of the failing remote addresses is reported within the window (the alert says so).
-*Cooldown:* 30 minutes per device. The evidence holds the message ids (at most 20), the count, the first and last receive time,
+*Cooldown:* 30 minutes per device. A successful sign-in from one of the failing addresses that is reported after the medium alert, still within the window of the failures, raises the high alert once (`follows_earlier_alert: true`), even inside the cooldown. The evidence holds the message ids (at most 20), the count, the first and last receive time,
 the remote addresses (at most 8), how many user names (`user_count`; the names themselves never go into an alert, its lines
 show them, hidden from tokens, the MSP technician and roles below the setting, as RADIUS accounting), the transport and the sender entry, and `reported: true`. **Reported, not observed:** the sender stated it and DENIS
 did not see it, so a spoofed or wrong line can raise it; it is **never a source of an automatic action** (rule responses,
@@ -1425,8 +1447,10 @@ the device's user; mark the service Allowed or Not allowed in the policy.
 **What it detects.** A device sends **20 MB** or more (`ai_upload_mb`) in one day to one AI service of the
 [AI service list](ai-visibility.md). The service is found as in `upload_to_file_share`: the device's own passive-DNS answers
 name the address the flow went to, and that name is on the list (rows with `ai_only: false` never count). A flow to an address
-the device never looked up is not judged. When the same address serves several names, the bytes may belong to another site
-the device also used (best guess; the alert shows the names). The day runs 24 hours from the first counted record, in the
+the device never looked up is not judged. When the same address serves several names, the **newest name** the device was told for the
+address decides: if it is not an AI service (for example `www.googleapis.com` after `generativelanguage.googleapis.com`), the
+bytes are not counted for the AI service; if it is, the bytes may still belong to another site the device also used (best
+guess; the alert shows the names). The day runs 24 hours from the first counted record, in the
 same bounded day table as `daily_upload_new_owner`. **Your AI service policy:** a service marked **Allowed** is reported only
 from the larger threshold, **200 MB** (`ai_upload_big_mb`), because an approved chat service is still no reason to send
 hundreds of megabytes to it; set `quiet_allowed_uploads` in the policy to never report uploads to allowed services. The
@@ -1454,6 +1478,13 @@ decision about people using a service, not about a server or a controller callin
 +15 (high) for an industrial device or a device at Purdue level 3 or below. **Never quiet for industrial devices:** "This is
 normal" and the noise profiles never hide it there. *Cooldown:* 24 hours per device and service. Use
 `--rule-weight ai_service_from_unusual_device=<weight>`.
+**An explicit web proxy (4.9, best guess, measure on a real site).** An address that presented **20 or more different TLS server
+names within 10 minutes** (counted from the first name to the last, inclusive) is taken as an explicit web proxy for the next
+hour: it sends its users' ClientHellos, so the names are theirs. For such an address the alert is raised as before, once per
+AI service name (not once per user), and says so: `explicit_proxy: true` in the details and "looks like an explicit web proxy"
+in the summary; the score does not change. The count is kept in memory only (at most 2,000 addresses of 20 names each, about
+0.5 MB), so a restart counts anew and an address that was already reported stays learned. Only TLS server names count (a DNS
+lookup of a local resolver is excluded by its own rule).
 *Typical false positive:* a product feature you approved (a document server that summarises, a camera with a cloud assistant).
 *Investigate:* which program on the device made the connection.
 
@@ -1768,7 +1799,7 @@ rule changes (Configure; a dry run too).
 ![The import plan: three rules that can be imported and one that cannot, and the sentence that every imported rule arrives off](img/rule-import.png)
 
 **Rules your MSP sends.** An MSP that manages this installation can send a `denis.rules/1` file (4.4; see [MSP management](msp-management.md#sending-rules-to-customers)).
-It is **off by default**: under Settings, MSP management you choose *Not allowed*, *Ask me* (every set waits for an administrator
+It is **off by default**: under Settings, MSP you choose *Not allowed*, *Ask me* (every set waits for an administrator
 here, with the plan of the import) or *Take new rules at once; they arrive off* (new rules only; anything that would replace a rule or
 is in conflict still waits). The rules arrive in a **group "Sent by <MSP>" inside the card Your rules**, apart from your own,
 each marked with who sent it. They arrive **off** and never turn themselves on. You can switch each

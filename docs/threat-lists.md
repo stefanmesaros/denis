@@ -99,7 +99,12 @@ restore notice asks for it again), never returned by the API, and never written 
 is set by an administrator in the console, not with an API token, and never over the MSP management channel. The address
 a list is fetched from is shown without its query string, because a token is often there, and may not contain a user name
 or password; over the MSP management channel a path segment that looks like a token (long, letters mixed with digits) is
-shown as `***` as well. **A credential is only sent over https**: a list with a plain `http` address cannot have one
+shown as `***` as well. Since 4.8.0 the list's row keeps the address without its query and user name; the full address is
+sealed like the credential (`threat_list.url.<id>`) and left out of a backup made without secrets: after such a restore the
+restore notice lists it and the list is not fetched, saying "enter the address again", until the address is entered again
+(since 4.9.0; 4.8.0 fetched the address without its query and failed). After going back to 4.7.x on the same database, a
+list whose address had a query fetches the address without it and fails on Health until the address is entered again there.
+**A credential is only sent over https**: a list with a plain `http` address cannot have one
 (creating it with one, setting one, or a "Load collections" call with one is refused with a sentence that says so, and a
 list that still has one from an earlier version is not fetched until the address is https or the credential is removed).
 Before 4.5.0 the credential of a list ticked "allow plain http" was sent over plain http. The address of a TAXII server or

@@ -140,7 +140,9 @@ Every answer is one envelope: `tool`, a constant `notice`, `as_of` (the time of 
 `rows`, `total` where the read knows it, `truncated`, `next_cursor`, `suspicious` and `console_path` (where the record is
 in the console). A page holds 25 rows by default and 100 at most; a result is at most 64 KiB. A page that would pass a
 bound ends at the last row that fits and says `truncated: true` with a cursor for the next page; rows are never dropped
-silently. A cursor is bound to its tool, its arguments and its token, and expires when DENIS restarts or the pair fails
+silently. `list_alerts` pages by time and id (the route's `before_id`, 4.9.0), so it goes on through a second that holds more than 1,000
+alerts; `truncated: true` without a cursor stays for the case that a read is cut by the route itself (narrow the question with
+`since`, `until`, `kind` or `device_id`). A cursor is bound to its tool, its arguments and its token, and expires when DENIS restarts or the pair fails
 over ("start again").
 
 ## What is never available

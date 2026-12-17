@@ -115,7 +115,7 @@ installation (below).
 
 ## MSP customers covered by the MSP license
 
-A customer's own master that is **linked to an MSP** (paired under Settings, MSP management) needs **no license of its
+A customer's own master that is **linked to an MSP** (paired under Settings, MSP) needs **no license of its
 own** while the MSP's license is valid. It is shown as **Licensed through <MSP>** under Settings, License.
 
 * **How it works.** Every 15 minutes the customer's master tells its MSP, over the already authenticated and pinned

@@ -73,7 +73,7 @@ The API secret is stored only in the encrypted secret store (`nac.opnsense.api_s
 
 ## Existing instances
 
-Instances from earlier versions keep working and nothing changes for them: the same block alias, the same raw address entry, the same apply and the same loose `kill_states` call, the same ledger rows. The old *Block…* and *Unblock…* buttons act as before. Records the old routes made are released through the old *Unblock…*; records of the new actions are released through the new action list. A record of the old route keeps the alias it was made in, and its release and read-back use that alias, also when the *Block alias* setting was changed since (4.6.2); while such records are active the setting cannot be changed.
+Instances from earlier versions keep working and nothing changes for them: the same block alias, the same raw address entry, the same apply and the same loose `kill_states` call, the same ledger rows. The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)). Records of the new actions are released through the action list. While records of the old route are open the *Block alias* setting cannot be changed (4.6.2).
 
 ## Details from the console
 
