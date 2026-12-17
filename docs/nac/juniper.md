@@ -81,7 +81,7 @@ The SSH password (`nac.juniper.password`) and the key passphrase (`nac.juniper.k
 
 ## Existing instances
 
-Instances from earlier versions keep working and nothing changes for them: the same block address-set, the same address objects (`denis-block-<ip>`), the same plain commit, the same ledger rows. The old *Block…* and *Unblock…* buttons act as before. Records the old routes made are released through the old *Unblock…*; records of the new actions are released through the new action list.
+Instances from earlier versions keep working and nothing changes for them: the same block address-set, the same address objects (`denis-block-<ip>`), the same plain commit, the same ledger rows. The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)). Records of the new actions are released through the action list.
 
 ## Details from the console
 

@@ -54,6 +54,15 @@ the program, checked against the code, not against plans:
   (see 4.1.4 below).
 * MSP management: the one-click "Allow management" for a customer that already relays with `--report-to`, fleet
   templates, queued changes for offline customers, several MSPs per customer.
+* MSP management without a shell (planned for a later release, no date): the administrator of the MSP's console adds and
+  removes customers and technicians, sends invitations and sees whether a customer has paired, all in the console and always
+  with a second factor; a setup page that checks the listener, the certificate names and whether the console can be reached,
+  and says in words what is missing. Until then the technicians are created with the `denis operator` commands.
+* Easier onboarding of a managed customer (planned for a later release, no date): one dialog on the MSP side, one link or
+  QR with one short code, a pairing that also switches on the mirror of devices and alerts without a second token or a
+  restart, and a plain state on both sides (paired, mirror waiting, sending, or held and why); usable with and without a shell.
+* A hardening of the console session cookie: bound to the exact host (the `__Host-` prefix) (planned for a later release, no date;
+  every session ends once when it arrives).
 * High-availability fencing, per-tenant encryption keys and tenants on PostgreSQL were planned here; they are built in 4.4.0
   (see "4.4.0: delivered"; up to 4.3 start-up refuses `--database-url` while tenants exist). IP fragments are reassembled for OT decoding since 4.1.2.
 * Smaller findings of the internal code reviews, fixed in the next releases.
@@ -432,7 +441,7 @@ ordinary reads is exactly what such a shortcut could miss.
 
 ### B. What 4.7.0 did not finish
 
-* The frozen release of the old route still creates a preview token it does not use; it is removed.
+* The frozen release of the old route still creates a preview token it does not use; it is removed. (Done in 4.9.0: the frozen release itself is removed.)
 * The recorded exchanges (golden files) for removing an object DENIS made, added for AWS, Azure, Hyper-V, Proxmox,
   WatchGuard and SonicWall.
 * The read-back of an orphan removal ("confirmed by reading the device back") checks only that DENIS's owner mark is gone;
@@ -547,7 +556,6 @@ then built in small packages.
 Nothing here has a version number or a date. Roughly in this order:
 
 * **Translations of the documentation, the release notes and the website.** The console is available in English, German, French, Spanish and Slovak, but the documentation pages, the release notes and the website are English only. Plan: translate the documentation and the customer part of the release notes into the same languages as the console, and the website into them too, with the same wording rules (evidence words, only "Experimental" as a label). Needs a decision on how the translations are kept in step with the English text (a check in `tools/` that flags a page whose English changed since its translation).
-* **Single sign-on without an unmaintained dependency.** The daily dependency audit reports `chrono` as unmaintained (RUSTSEC-2026-0543: a notice, not a vulnerability, with no fixed version). It is pulled in only by the single sign-on libraries `openidconnect` and `oauth2`, and the newest `openidconnect` still needs it. It is tolerated as an allowed warning for now. The work: follow the libraries until they drop it, or move the sign-in to another library or our own small client, with the sign-in tests of 4.7.0 and a real sign-in as the proof. A change in the sign-in code needs its own review.
 * **A buffer for short bursts on a dedicated NVMe disk (Experimental, switched on by choice).** The sensor receives the full
   rate while the analysis keeps up with a lower one; when the analysis falls behind, frames go in order into short
   sequential segments on a reserved disk and the analysis continues from the oldest unprocessed one, then returns to the
@@ -586,7 +594,6 @@ Nothing here has a version number or a date. Roughly in this order:
   can be investigated.
 * **Reading more endpoint tools:** the device lists of further EDR and MDM products, next to what is seen on the network
   (Intune, Jamf, Entra ID, Active Directory and Defender are already read).
-* **The release module of old actions removed** once no installation has an open action of the retired old routes left.
 * **Sealing further secrets.**
 * **Simple use for small teams:** quick first result, safe defaults and licensing that suits small organisations.
 

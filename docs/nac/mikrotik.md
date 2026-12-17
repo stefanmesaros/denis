@@ -264,7 +264,7 @@ carries no action id is left in place): a rule made again would block them once 
 them. Every write to a router holds that router, so two actions never interleave on the shared chain, rules or access
 list order; a second copy of DENIS's drop rule in the name chain is its own, and the next name block removes it. A
 released port is found by the interface id recorded at the block, so a renamed router, connector or port is still
-enabled. An old-route unblock also looks in the list the block was made in, when the list was renamed since. The release
+enabled. The release
 of a Wi-Fi block reads the access list recorded at the block too, and an access list it cannot read stops the release
 with nothing changed (only a menu the router no longer has counts as gone). A flow rule under DENIS's name whose comment
 lost DENIS's marker is not removed: the release says so; remove it by hand and mark the action as resolved.
@@ -373,7 +373,7 @@ The Wi-Fi read and actions use the same REST user as the rest of this page: grou
 
 ## Existing instances
 
-Instances from earlier versions keep working and nothing changes for them: the same block list, the same two drop rules, the same entries (comment `DENIS <ledger id> <timestamp>`), the same ledger rows. The old *Block…* and *Unblock…* buttons act as before. Records the old routes made are released through the old *Unblock…*; records of the new actions are released through the new action list.
+Instances from earlier versions keep working and nothing changes for them: the same block list, the same two drop rules, the same entries (comment `DENIS <ledger id> <timestamp>`), the same ledger rows. The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)). Records of the new actions are released through the action list.
 
 ## Configuration changes (4.6.0, Experimental)
 

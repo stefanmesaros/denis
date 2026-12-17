@@ -174,7 +174,7 @@ Not reported for S7comm-plus, deliberately (see [OT guide](ot-guide.md#limits-to
 **A block is refused**
 The dry run says why. Common reasons: the target is DENIS itself or the gateway, it is on that connector's *Never
 block these ...* list, enforcement is switched off or the hourly limit is reached, or the address is named in an open
-`arp_conflict` alert or two devices hold it now in the device inventory (tick the acknowledgement if you accept that the wrong device may be hit). Unblocking is never
+`arp_conflict` alert or two devices hold it now in the device inventory (tick the acknowledgement if you accept that the wrong device may be hit). A release is never
 refused for these reasons. See [Zones and policies](segmentation.md#enforcement-connectors).
 
 **`--report-to` does nothing**

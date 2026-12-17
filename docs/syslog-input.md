@@ -43,7 +43,7 @@ This page is about syslog **coming in**. Sending DENIS's own events out to a SIE
 
 ## Setting it up
 
-*Settings → Integrations → Syslog input* (an administrator of the whole installation). Everything is also in the
+*Network → Log messages → Setup* (an administrator of the whole installation; before 4.9.0 this was *Settings → Integrations → Syslog input*, and `#settings/syslog-input` still lands on it). The tab *Messages* of the same page lists the lines for every signed-in person: they see the sites they may read, and user names only if they may see names (the rule of *Network → Sign-ins*). Everything is also in the
 [API](api.md#syslog-input-over-tls-480-experimental).
 
 1. **Choose the listen address.** It stays empty until you choose; the form suggests this computer's own address. Listening on
@@ -55,7 +55,7 @@ This page is about syslog **coming in**. Sending DENIS's own events out to a SIE
    listener named. A port below 1024 is accepted with a warning: the service is not given the right to open it, so the open is
    refused unless you grant it (verified in the service unit; DENIS does not add the right).
 3. **List the senders.** Only listed senders are read (see below).
-4. **Switch on.** Switching on asks for your password again. Switching off is one step without it.
+4. **Switch on.** Switching on asks for your password again; an account that signs in with single sign-on or only with its passkey is asked for no password and instead needs a sign-in of the last ten minutes. Switching off is one step without it.
 
 Health then shows, for each transport, whether it listens. **A transport that cannot open its port stops alone; the others keep
 receiving**, and DENIS tries again every 5 seconds (verified).

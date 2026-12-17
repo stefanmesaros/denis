@@ -57,7 +57,7 @@ Objects and rules that carry your DENIS install's marker but belong to no active
 
 ## The old routes
 
-The old block and unblock buttons behave as before: host object `denis-block-<ip>`, member of the block group, publish, install (an unblock also deletes the host object, with a second publish and install). They write the same ledger rows (no action type) and an unblock through them closes only those rows. They do not check for other administrators' unpublished changes (they never did). From 4.6.1 a block or unblock through them is confirmed from the group only when its publish and install ended well; when either failed, timed out or got no usable answer (for example an error page of a proxy in front of the Management Server), the action stays *unconfirmed*, because the gateways may still enforce the last installed policy. From 4.6.2 this is kept on the action's own steps, so it also holds for the next attempt: a second release (or block) that finds the group already as wanted installs the policy instead of skipping, and is confirmed only once that install ended well.
+The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)).
 
 ## Removing everything by hand
 

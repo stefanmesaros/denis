@@ -19,6 +19,7 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | Keep an asset register (owners, serial numbers, warranties, icons) | [Asset management](asset-management.md) |
 | See what a device's connections were, and how sure DENIS is (confirmed by content, port guess, not decided) | [What a connection was](connection-protocols.md) |
 | See which names each device looked up (passive DNS) | [Passive DNS](passive-dns.md) |
+| Search what all devices talked to in one list: by address, port, transport, direction or looked-up name | [Traffic](traffic.md) |
 | See which AI services your network talks to, decide which are allowed, see it in saved reports, and see which devices run an AI server (names and byte counts only, never content) | [AI visibility](ai-visibility.md) |
 | See what to fix first (exposed services, retired devices online, missing owners…) | [Detection rules › Findings](detection-rules.md#findings-standing-problems-with-a-fix) |
 | Know exactly which detections exist and how to tune them | [Detection rules](detection-rules.md) |

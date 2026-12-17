@@ -95,7 +95,7 @@ Azure AD app-only OAuth2, client-credentials grant: `tenant_id` and `client_id` 
 
 ## Existing instances
 
-Instances from earlier versions keep working and nothing changes for them: the same swap of every interface by VM name, the same calls (no tags, no `If-Match`), the same restore of each interface's original group. One difference in the record: the original groups of an interface are now written to the record's undo data, before the first change, and no longer into its target; a record made by an earlier version keeps them in its target and is still released. The old *Block…* and *Unblock…* buttons act as before. Records the old routes made are released through the old *Unblock…*; records of the new actions are released through the new action list.
+Instances from earlier versions keep working and nothing changes for them: the same swap of every interface by VM name, the same calls (no tags, no `If-Match`), the same restore of each interface's original group. One difference in the record: the original groups of an interface are now written to the record's undo data, before the first change, and no longer into its target; a record made by an earlier version keeps them in its target and is still released. The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)). Records of the new actions are released through the action list.
 
 ## Details from the console
 

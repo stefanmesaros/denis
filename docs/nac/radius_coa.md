@@ -26,7 +26,7 @@ A Disconnect has no undo and leaves no state on the device. So:
 
 * its **durability is none**: nothing stays on the device;
 * the record is closed as **completed** as soon as the access device acknowledges (Disconnect-ACK); there is no end time and nothing for the expiry job to do;
-* a **release sends nothing** and has nothing to restore. On the action path a completed action cannot be released ("not active"). The old *Unblock…* button only closes DENIS's own record and sends no packet.
+* a **release sends nothing** and has nothing to restore. On the action path a completed action cannot be released ("not active"). The old *Unblock…* request was retired in 4.9.0 (`410 retired`); a record of the old route is closed with *Resolved by hand…*, which sends no packet either.
 
 ## DENIS has no session data, so the plan says what it sends
 

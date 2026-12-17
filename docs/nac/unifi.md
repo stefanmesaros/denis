@@ -114,10 +114,21 @@ The console's firewall policies can match a **domain** as the destination (docum
 
 ## Unblock, release and expiry
 
-* **Client block:** released with `unblock-sta` only while the client is still blocked. A client someone else already unblocked is left alone. With no ledger record, the old *Unblock* route refuses to remove a block it has no record of.
+* **Client block:** released with `unblock-sta` only while the client is still blocked. A client someone else already unblocked is left alone.
+* **What counts as an answer about the client (4.9.0).** DENIS reads `stat/user/{mac}` on the site of the connector and takes
+  only the records in `data` that name this client (`mac`). `"blocked": true` is blocked, `"blocked": false` is not. A record
+  of the client with no `blocked` key at all is read as not blocked (best guess: a client the controller never blocked
+  carries no such key; this was not seen on real equipment). Anything else is *cannot tell*: a `blocked` that is not true or
+  false, records that disagree, a list that holds only other clients, and also no record of the client on that site (`404`
+  or an empty list). A block of a client the controller has no record of is refused, as before. A release that cannot tell
+  writes nothing, never says *restored*, and leaves the action active (*Removal failed*) to be released again once the
+  controller answers plainly; or remove the block in the controller and close the record with *Resolved by hand*.
+* **Another controller or site.** A block is released only on the controller and the site it was made on: once the
+  connector points at another address or another site, the release is refused (*Removal failed*) and nothing is sent.
+  Changing the site of a connector with active actions asks for the same confirmation as changing its address (4.9.0).
 * **Port actions:** see above. A release the controller refuses leaves the action active, flagged, and retried; it is never closed.
 * **Expiry** rolls an action back after its duration, whatever the kill switch, the hourly cap and both lab switches say.
-* The old routes (the *Block…* and *Unblock…* buttons of earlier versions) make **the same controller calls and write the same ledger row** as before: sign in, read the client, `cmd/stamgr`, read the client back, on one session; the row records `mac`, `site` and `controller`.
+* The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`). A client block the old *Block…* made is turned into an ordinary action by the start-up check of 4.9.0 and is released like one, when its record names the controller and site the connector points at now (otherwise it is marked for a release by hand, Health `nac_old_row_other_destination`); any other record of the old route is released on the controller and closed with *Resolved by hand…* ([Enforcement](../enforcement.md)).
 
 ## When a block on the controller changes (4.5)
 
@@ -136,7 +147,7 @@ The console's firewall policies can match a **domain** as the destination (docum
   one site never interleave their read and their write.
 * **DENIS's own way to the controller.** A port with one of this machine's own hardware addresses behind it is refused,
   like a port with a protected address.
-* An old-route unblock is not stopped by a MAC put on the protected list after the block.
+* A release is not stopped by a MAC put on the protected list after the block.
 * A block of a private (randomised) MAC address says in the plan that the device can come back with another one.
 
 ## Orphans

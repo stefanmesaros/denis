@@ -54,7 +54,7 @@ Address objects that carry your DENIS install's tag but belong to no active acti
 
 ## The old routes
 
-The old block and unblock buttons behave as before: address object `denis-block-<ip>`, member of the block group, one commit, the session taken over and ended. They write the same ledger rows (no action type) and an unblock through them closes only those rows. They do not check for pending changes (they never did). One difference: an unblock whose group read fails is now refused instead of rewriting the group from an empty list.
+The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)).
 
 ## Removing everything by hand
 

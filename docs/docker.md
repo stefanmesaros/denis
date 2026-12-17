@@ -12,7 +12,7 @@ documentation does.
 docker compose up demo
 ```
 
-Loads the built-in demo data (a fictional company, 42 devices, 13 alerts) into a named volume on
+Loads the built-in demo data (a fictional company, 42 devices, 17 alerts) into a named volume on
 first start, then serves the console on <http://localhost:8080>. The one-time administrator
 password is written to `/data/first-admin-password` inside the container, readable by the container's user only (the
 logs say only where it is): `docker compose exec demo cat /data/first-admin-password`. It must be changed at the first

@@ -38,10 +38,10 @@ A Firebox can be managed from **WatchGuard Cloud**, locally with **WatchGuard Sy
 
 ## Unblock, release and expiry
 
-* A release reads the Blocked Sites entries (the whole list, and the entry DENIS recorded by its id where the list cannot say), removes the entry of this address on this device, and reads them again (see *Paging* below). On the **action path** it removes only an entry that carries DENIS's mark (see below): an entry that an administrator made by hand for the same address is never removed, and DENIS says so in the steps. The old *Unblock…* route removes the entry its own ledger row records, as before.
+* A release reads the Blocked Sites entries (the whole list, and the entry DENIS recorded by its id where the list cannot say), removes the entry of this address on this device, and reads them again (see *Paging* below). On the **action path** it removes only an entry that carries DENIS's mark (see below): an entry that an administrator made by hand for the same address is never removed, and DENIS says so in the steps.
 * A release the cloud refuses leaves the action active, flagged, and retried; it is never closed.
 * **Expiry** rolls an action back after its duration, whatever the kill switch, the hourly cap and both lab switches say.
-* The old routes (the *Block…* and *Unblock…* buttons of earlier versions) make **the same calls and write the same ledger row** as before: sign in, list, create (description `DENIS: <reason>`), list; the row records `ip`, `account_id`, `device_id` and `base_url`.
+* The old *Block…* request was retired in 4.7.0 and the old *Unblock…* in 4.9.0 (both answer `410 retired`): DENIS no longer releases a block they made; release it on the device, then close the record with *Resolved by hand…* ([Enforcement](../enforcement.md)).
 
 ## Orphans, and the mark on the entry
 

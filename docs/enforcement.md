@@ -212,7 +212,7 @@ The common ones:
 | `needs_lab` | A lab switch is missing. The text names which one. |
 | `needs_config` | The connector needs a setting first, for example the quarantine group or VLAN. Set it in the connector's settings. |
 | `needs_rule_opt_in` | Flow blocks need *Allow DENIS to create deny rules* on this connector. |
-| `paused`, `not_wired` | The connector is paused (resume it under *Settings → Response policy*) or cannot act yet in this version. A paused connector makes no new change, but a release, an unblock and an expiry still go through it (4.5). |
+| `paused`, `not_wired` | The connector is paused (resume it under *Settings → Response policy*) or cannot act yet in this version. A paused connector makes no new change, but a release and an expiry still go through it (4.5). |
 | `not_built`, `unsupported` | See the matrix. The text of `unsupported` says why. |
 | `not_orchestrated` | The connector is not on the plan and apply path. No connector in this version answers it any more; it stays for a connector added later. |
 | `nac_permission` (HTTP 403) | Your account lacks the permission of this action. An administrator grants it under *Users*. |
@@ -298,8 +298,7 @@ Other situations:
   another DENIS change running there after a 30-second wait is refused before anything is sent (*Another DENIS change is still
   running on this switch*); try again. Before 4.6.1 it went on after the wait.
 * **The record could not be written (4.6.1).** A change that went to the device but whose result the database did not take is
-  answered as *not confirmed*, never as done; an unblock of the older block routes whose record cannot be marked first does not
-  touch the device. An automatic action (a rule, Autopilot, a list) asks again right before it writes whether its source may
+  answered as *not confirmed*, never as done. An automatic action (a rule, Autopilot, a list) asks again right before it writes whether its source may
   still act (automation on, the rule unchanged and still automatic, its administrator or MSP link still allowed), and sends
   nothing if not. If the tag that marks DENIS's objects on devices cannot be read, the action is refused (`owner_tag`); a new
   tag is never made in its place.
@@ -368,7 +367,9 @@ Other situations:
   or `"acknowledged": ["live_actions_elsewhere"]` in the update. An action made through a connector that now points to another
   device is never released, read back or extended there: its release ends *Removal failed* with the reason, and you remove the
   change on the old device and mark it resolved by hand. The place a connector acts on counts as well as its address: a change
-  of tenant, subscription or resource group (Azure) is "another device" too. A connector that records its own place with
+  of tenant, subscription or resource group (Azure) is "another device" too, and so is a change of site of a UniFi
+  controller (4.9.0; an action recorded before then is judged by the site its record names; Omada records the site of
+  the block and releases there). A connector that records its own place with
   the action (an AWS region, a FortiGate VDOM, a PAN-OS virtual system) releases there even after the setting changed. An
   action recorded before these were stored is judged by the address alone.
 * **Removing an orphan** (an object with DENIS's marker and an action id) is refused when the ledger row of that action
@@ -860,10 +861,38 @@ Two kinds of action were made through a route DENIS no longer uses, and both hav
 in force until a person releases them, and DENIS never releases one on its own (a waiting time does not apply to them). Health
 shows **one** note for both (code `nac_no_end`), "N actions made by DENIS through a route it no longer uses have no end time",
 with the total and the count per kind of connector; `GET /api/nac` carries the counts as `without_end`, over the sites the reader may see (the note counts every site)
-(`snmp_port`, `old_block`). The note goes away when the last such action is released or closed. Both are released from the
-list under *Network, Response, Currently blocked by DENIS*, and both can be closed with *Resolved by hand…* when DENIS can no
-longer release them (the password, a reason, and the tick where DENIS cannot read the device; the same request,
+(`snmp_port`, `old_block`). The note goes away when the last such action is released or closed. Port actions are released from the
+list under *Network, Response, Currently blocked by DENIS*; blocks of the old Block request are released on the device by hand
+(since 4.9.0, see below). Both can be closed with *Resolved by hand…* when DENIS cannot release them (the password, a reason, and the tick where DENIS cannot read the device; the same request,
 `POST /api/nac/actions/{id}/resolved-by-hand`).
+
+**Blocks of the old Block request at the update to 4.9.0.** At every start, DENIS 4.9.0 looks at each database (SQLite and
+PostgreSQL, every tenant) for blocks of a connector's own Block request (up to 4.6) that are still in force. It never
+touches a device for this, never closes a record and never deletes one:
+
+* **UniFi client blocks** are turned into ordinary actions of the Respond menu (*Block device*, method `block_sta`, no end
+  time), when the record names the controller and the site the connector points at now. Their *Release* then goes through
+  the same path as every other action: the same `unblock-sta` on the controller as before, and the controller read back
+  before the record says *restored*. The record keeps its number and its old details and gains the controller and site
+  (as every new action records them), so a release after the connector is pointed at another controller or site is
+  refused (*Removal failed*) and never sent there; the audit log has one `nac.unifi.legacy_converted` entry per record. A
+  record that names another controller or site, or does not say which, is not turned into an action: it is marked *needs
+  attention* (`nac_old_row_other_destination`, below). A record turned into an action by a 4.9.0 build before this check
+  is given the controller and site its own details name (`nac.unifi.legacy_destination` in the audit log).
+* **Every other record** is marked *needs attention*, and Health names each one with the record number, what it blocks, the
+  connector and the manual step: release the block on the device yourself (the entry's name or comment begins with `DENIS`;
+  see the connector's page), then close the record with *Resolved by hand*. The code says why: `nac_old_row_manual_release`
+  for a record of any other kind (FortiGate, PAN-OS, SonicWall, OPNsense, Check Point, Juniper, NSX, MikroTik, WatchGuard,
+  Meraki, AWS, Azure, Hyper-V, Proxmox, RADIUS CoA), and for a UniFi record whose client another action in force already
+  holds or whose address is not a hardware address; `nac_old_row_other_destination` for a UniFi record that names another
+  controller or site than the connector does now, or does not say which (remove the block on the controller and site where
+  it was made); `nac_old_row_connector_gone` when its connector was removed or is of a kind this version does not know;
+  `nac_old_row_no_target` when the record does not say what was blocked. Since 4.9.0
+  DENIS no longer releases such a block itself: the release of the old Block request was removed (decision of 2026-12-15,
+  ADR 0023), because no installation had one open and the action path would release several kinds wrongly.
+
+When a database has no such record left, DENIS records it once (settings key `nac.legacy_rows.none_left`). Going back to
+4.8 after the update is safe: 4.8 reads a converted UniFi record as an action and releases it with the same controller call (read in the code, not tried on a controller).
 
 **Port actions made before 4.2.** The first port control (4.0 and 4.1) switched switch ports off. *Enable* (or *Release*)
 switches the port on again and reads it back. Where DENIS cannot do that (see *A switch port switched off by the first port
@@ -882,32 +911,13 @@ the same id, look at the record's switch and port before you close it.
 
 **Blocks made through the old Block request.** Up to 4.6 a block could also be made through the connector's own *Block…*
 request (retired in 4.7.0). The list marks each of them "Old Block request" (`legacy: true` in
-`GET /api/nac/connectors/blocked` and in `GET /api/nac/actions`). They are released from that list like any other block
-(`POST /api/nac/actions/{id}/release`); the release is the one the block always had, and it reads the device back before it
-says "removed". Before 4.8.0 the console's release of such a connector block was refused ("does not match the preview") and nothing
-was released; it worked only through `POST /api/nac/connectors/{id}/apply` with `action: unblock` and a preview. From 4.8.0 the
-release from the list works.
-
-**What a release of such a block answers when it does not finish (4.8.0).** The answer, the audit row (`nac.<kind>.unblock`) and the
-text in the console carry the same sentence, and it says which of four things happened:
-
-| What happened | `outcome` | `code` | The sentence starts | Sent to the device | The record |
-|---|---|---|---|---|---|
-| DENIS has no open record and the device could not be read | `refused` | `cannot_tell` | "DENIS has no open record of blocking this, but the device could not be read" | nothing | none |
-| DENIS could not read its own record | `refused` | `cannot_tell` | "DENIS could not read its own record" | nothing | unchanged |
-| The command was not sent (this node lost the lease) | `unconfirmed` | none | "DENIS sent nothing to the device" | nothing | stays open, as it was |
-| The device refused it | `unconfirmed` | none | "The device refused the unblock" | one request, nothing changed | stays open, as it was |
-| The result is unknown (no usable answer) | `unconfirmed` | none | "The unblock was requested, but it is not confirmed" | the request may have changed the device | `unconfirmed`, check the device |
-
-"Nothing DENIS blocked is open for this target" (`no_change`) is said only when DENIS has no open record **and** the device was
-read and does not hold the block. Before 4.8.0 it was also said when the device could not be read (connectors that cannot read
-a block back, such as the Cisco ASA, FTD, Catalyst 9800, Omada and RADIUS CoA): that answer is now `cannot_tell`. The
-console shows the sentence as the server says it.
-
-If the connector a block went through has been removed, DENIS can no longer release it, and the row shows *Resolved by hand…*:
-remove the block on the device yourself, then close the record with a reason, your password and the tick that says so. DENIS sends
-nothing and checks nothing; it closes the record as *Changed outside DENIS*, not as released, and audits it
-(`nac.<kind>.closed_by_hand`). While DENIS can still release the block, the button is refused (`releasable`) and *Release* is the way.
+`GET /api/nac/connectors/blocked` and in `GET /api/nac/actions`). Since 4.9.0 DENIS does not release them (UniFi client
+blocks excepted, which the start-up check turns into ordinary actions): *Release* on such a record answers `409` with
+`code: legacy_row` and the sentence that the record needs a manual release, and nothing is sent to any device.
+`POST /api/nac/connectors/{id}/plan` and `/apply` with `action: unblock` answer `410` with `code: retired`, as a block has since
+4.7.0. Release the block on the device yourself, then close the record with *Resolved by hand…*: a reason, your password and
+the tick that says you removed it. DENIS sends nothing and checks nothing; it closes the record as *Changed outside DENIS*, not
+as released, and audits it (`nac.<kind>.closed_by_hand`).
 
 ### The states of an action
 
