@@ -68,7 +68,7 @@ Settings; alert channels are under *Settings → Notifications*); the ☰ button
 
 ## Dashboard
 
-![Dashboard](img/dashboard.png)
+![The Dashboard on demo data: the left menu with the Records group (Traffic, Events, Audit log), the counts of open incidents, open alerts and devices, what needs attention, top exposures and the trends](img/dashboard.png)
 
 The home screen, and the first thing you see after signing in. It answers, from the top down: does something need me
 now, what is it, and what has this network been doing. Everything is on the page; nothing is folded away or behind a
@@ -184,7 +184,7 @@ and VLANs it was seen on, first contacts, alerts, incidents and what was done to
 nothing is stored for it, it is read from what DENIS already keeps ([details](asset-management.md#the-history-section)). The
 search box also answers *who had this address then*: type `10.0.20.15 @ 2026-10-21 14:02`.
 
-![The History section of a device](img/device-timeline.png)
+![The History section of the large device window: the device's addresses, contacts, alerts, incidents and responses in time order, with filters above the list](img/device-timeline.png)
 
 ### Editing a device
 
@@ -201,7 +201,7 @@ The icon row shows the current icon with **Change…** right beside it; that ope
 
 ## Alerts
 
-![Alerts](img/alerts.png)
+![The Alerts page on demo data: its own page in the Alerts menu item, with the open alerts, their score, type, device and what happened, and a link to the incident an alert belongs to](img/alerts.png)
 
 **Alerts** is the list of every signal; the number beside it in the menu is the open alerts (not acknowledged, not
 quiet), in plain colour, because an alert alone is not a call for a person. The line above the list says how many
@@ -276,7 +276,7 @@ appears on the Events page (identical dialog) and, for an address's history, on 
 
 ## Incidents
 
-![Incidents](img/incidents.png)
+![The Incidents page, with one incident opened: its state, the timeline of its alerts, the devices involved and the buttons to acknowledge or resolve it](img/incidents.png)
 
 **Incidents** is its own page in the menu, right after Alerts (the red number on it counts the open incidents that need a
 person: *Act now* or *Investigate today*). Related alerts are grouped into one incident with its own priority (*Act now* /
@@ -604,7 +604,7 @@ removed, and the audit log shows it. Check the Users page after the update.
 
 ## Settings (administrators)
 
-![Settings](img/settings.png)
+![Settings → System on demo data: the license, updates and how remote agents are updated; the other categories are in the sub-menu under Settings](img/settings.png)
 
 Everything about the installation that is not about people, in twelve categories shown as a sub-menu under
 *Settings*: System, This computer, Notifications, Sign-in & security, Capture, Response policy, Data, Integrations, AI features, Autopilot,
@@ -632,6 +632,8 @@ MSP, and Branding. (Before 4.9.0 *This computer* was part of *System*, and *MSP*
   CVEs), threat list sources (the auto-fetched abuse.ch, Spamhaus and Tor exit blocklists, each independently schedulable, and
   the free **abuse.ch Auth-Key** that ThreatFox needs), and demo data: load a fictional company to explore, remove it, or **erase all data** when you are ready
   for the real network ([details](operations.md#demo-data-and-starting-clean-erase-all-data)).
+
+  ![Settings → Data → Connection lines: the switch Record each connection, the limit of new records a second and Delete all connection lines](img/settings-connection-lines.png)
 * **Integrations** — SIEM / log export, CMDB import (Entra ID, Intune, Active Directory, Jamf Pro, Azure, AWS,
   GCP) and the vulnerability scanner (Nessus). The **Syslog input** (4.8.0, Experimental, off by default: DENIS receives
   the log lines your equipment sends, lists and searches them, and alerts on a reported burst of failed sign-ins or a
