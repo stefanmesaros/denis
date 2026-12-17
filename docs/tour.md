@@ -170,7 +170,7 @@ how well the device is identified, and its open alerts. Devices you rate *critic
 
 ### A device
 
-![A device](img/device-detail.png)
+![The large device window on demo data: the Overview section with the priority, why it is a top exposure, findings and asset information; the other sections are Alerts and incidents, Network, Traffic and History](img/device-detail.png)
 
 Everything DENIS knows: your data (owner, serial number, warranty…), what it *discovered* and the **evidence
 behind each guess** ("Why this guess"), IP history, open ports, the learned **traffic baseline** (usual

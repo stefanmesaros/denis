@@ -5,6 +5,8 @@ on your network talked to, newest first, over **all devices**. It is the same re
 *Traffic* tab shows, with filters, so you can ask "which devices talked to this address", "who used port 3389 in
 the last hour" or "what did a name resolve to" without opening devices one at a time.
 
+![The Traffic page on demo data: one row per device, remote address and service, with the protocol, direction, remote port, looked-up name and notes such as service port guessed. The devices and addresses are fictional.](img/traffic.png)
+
 **Who may open it.** Every signed-in person, whatever the role. A person who is limited to some sites sees only
 the devices of those sites, and no row or count of another site. An **API token cannot read it** (a token is how
 records leave in bulk): the routes answer `403 token_refused`. A technician of a managed service provider may search one
