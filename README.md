@@ -260,6 +260,9 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | AI assistants read DENIS (MCP, Experimental) | New in 4.8, off by default: an assistant with a token made for it can read a fixed list of tools (open incidents, one device, recent alerts), never change anything; every call is recorded, and what leaves is stated before an administrator switches it on ([MCP](docs/mcp.md)) |
 | Looking after the computer (Experimental) | New in 4.8, off by default: a small separate host helper, not DENIS, can check for updates, install security updates and restart the DENIS service on the Linux computer DENIS runs on, from a fixed list of operations ([host care](docs/host-care.md)) |
 | Planned devices | New in 4.8: devices that are ordered but not yet on the network are kept as records of their own (a CSV import, matching to the device when it appears, a notice when one is overdue); a planned device is never counted as a device ([asset management](docs/asset-management.md#planned-devices)) |
+| Traffic page | New in 4.9: which device talked to which address, with the protocol, direction, source port and the name the address had in DNS; search, filter, CSV export, and the same view in a device's own window. The records are kept per site, have their own place limit (Settings, Data) and show when records were lost. See [docs/traffic.md](docs/traffic.md). |
+| Backups and restore | New in 4.9: a backup includes the operators, MSP customers and their links, and `denis restore` puts them back (and can undo itself). The copy sent to a managing service provider never holds them, and a backup that could not include them says so in Health. See [docs/operations.md](docs/operations.md). |
+| Capture cores | New in 4.9: you choose the processor cores DENIS may use for capture (Settings, Capture, or `--capture-cpus`); nothing is pinned unless you set it. See [docs/deployment.md](docs/deployment.md). |
 | OT protocols | Modbus, S7comm, S7comm-plus, EtherNet/IP-CIP, DNP3, BACnet, OPC UA, IEC 60870-5-104, IEC 61850 MMS (and ICCP), GOOSE and Sampled Values, PROFINET IO (passive decode; CODESYS recognised only), over IPv4 and, with `--ipv6`, IPv6. Messages split across TCP segments are followed, and IP fragments are put back together within fixed limits |
 | Mirror tunnels | Opt-in, off by default: a mirror delivered inside ERSPAN, GRE, VXLAN (AWS Traffic Mirroring, Azure vTAP) or Geneve is unwrapped and read like a normal one. Verified on hand-built frames and public sample captures only, not yet on real switches or cloud mirrors ([tunnel mirroring](docs/tunnel-mirroring.md)) |
 | VLAN-aware identity | VLAN tags (and the ERSPAN header) are read and shown per device; an address claimed from two VLANs is annotated as such, and the same MAC on several VLANs is one device, flagged and never merged |
@@ -514,6 +517,10 @@ while the master is away and a master that no longer loses a batch processed onl
 threat list that blocks by itself through a trial first, retires the old block request of connectors (what it made can
 still be released), keeps a durable receipt for each change an MSP makes, ends timed actions at the second they are due,
 and moves every connector kind onto one path, with the fixes of the whole-code audit of 4.6.2 and further hardening.
+4.8.0 added the large device window, traffic judged by the time it was captured, protocols recognised by their content, planned
+devices and AI visibility. 4.9.0 adds the Traffic page, backups that include the operators and MSP customers with a restore
+command, tunnel alerts that say how a tunnel was recognised, a choice of processor cores for capture, and a more careful
+release of blocks.
 Next, without a version number yet: synthetic scale measurements up to 25,000 devices and a test round on real equipment
 for every connector kind; ending an 802.1X session and storing configurations with their differences come later
 (ROADMAP.md, "Future releases"). Still owed before a
