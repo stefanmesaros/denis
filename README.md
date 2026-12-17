@@ -27,7 +27,7 @@ including the east-west and OT/industrial traffic a perimeter box was never in a
 > 802.1X NAC, EDR, a firewall or a SIEM. Free signed binaries for personal, non-commercial use up to 100 devices;
 > organisations need a licence, with a free 30-day evaluation ([License](#license)).
 
-![The DENIS console: the Dashboard](docs/img/dashboard.png)
+![The DENIS console on demo data: the Dashboard, with the left menu (Dashboard, Devices, Alerts, Incidents, Findings, Network; Records: Traffic, Events, Audit log; and more), the counts of open incidents and alerts, what needs attention and the trends](docs/img/dashboard.png)
 
 **[See DENIS in action →](#demo-try-denis-without-installing-a-sensor)** no capture, no login, a fictional company already loaded.
 
