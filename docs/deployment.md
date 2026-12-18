@@ -1103,6 +1103,10 @@ cores. **Not yet checked:** a mirror port at load, a VLAN trunk, a card whose of
 Since 4.9.0 you can name the processor cores the **capture threads** may use, for example to keep cores free for other
 work on the same computer. Only the capture workers are limited; the analysis, the database and the web console are not.
 
+![Settings → Capture → Capture method and workers: the part Processor cores DENIS may use with These cores set to 0-3 and the line In force now](img/settings-capture-cores.png)
+
+The picture shows the card on a Linux computer with 12 threads where the cores 0-3 are reserved for capture; the line *In force now* says what the running capture threads may use, and after a change a line *From the next start* says what the next start will use.
+
 **How to set it.** On the command line `--capture-cpus 0-3,8` (or `DENIS_CAPTURE_CPUS`; `auto`, the default, is no
 limit), or in Settings → Capture → Capture method and workers → **Processor cores DENIS may use**: *Automatic* (no limit,
 nothing stored) or *These cores* with a list such as `0-3,8` (numbers and ranges separated by commas, spaces allowed, a
