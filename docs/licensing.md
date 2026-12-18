@@ -37,7 +37,8 @@ Every license can also act as an MSP license: there is no separate MSP edition o
 [MSP customers](#msp-customers-covered-by-the-msp-license)).
 
 DENIS is not sold yet. Commercial licenses are issued individually and free of charge on request; there is no
-self-service purchase. Support is not offered as a service.
+self-service purchase. Support is not offered as a service. If you are interested, get in touch through the contact form at
+<https://usedenis.com/evaluation/>.
 
 ## How devices are counted
 

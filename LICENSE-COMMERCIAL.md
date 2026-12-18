@@ -13,9 +13,9 @@ counts 100. A device is one physical device (merged identities), and it counts w
 Every license can also act as an MSP license: your customers' own masters that are linked to you are covered by it and
 their active devices are added to your count; see `docs/licensing.md`.
 
-**To get one, contact the author:** open an issue at
-<https://github.com/stefanmesaros/denis/issues> titled "Commercial license", or see the contact
-details on the project's GitHub profile. Include roughly how many devices you expect to monitor,
+**To get one, contact the author:** use the contact form at
+<https://usedenis.com/evaluation/>, or open an issue at
+<https://github.com/stefanmesaros/denis/issues> titled "Commercial license". Include roughly how many devices you expect to monitor,
 and your **installation ID** (shown under Settings → License): a license is issued for that one
 installation and does not work on any other. Nothing about this goes online — you send the ID
 yourself, once, so it works air-gapped too.
