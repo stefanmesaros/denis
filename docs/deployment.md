@@ -275,7 +275,7 @@ warning go away:
   own certificate…*, paste the chain and the private key. DENIS checks that they belong together and are valid, and starts
   using them **immediately, without a restart**. *Go back to the generated certificate* undoes it.
 
-Prefer files? `denis run --tls-cert fullchain.pem --tls-key privkey.pem` uses your files instead (re-read every hour,
+Prefer files? `denis run --tls-cert fullchain.pem --tls-key privkey.pem` uses your files instead (re-read every 6 hours,
 so a renewed certificate needs no restart), and the console's upload is then disabled. Certificates and keys live in
 `tls/` beside the database (`--tls-dir` to move it); keys are readable by the DENIS user only.
 
