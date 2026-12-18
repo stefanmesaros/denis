@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 DENIS aims to be an honest, self-hostable alternative to the asset-visibility products that cost six figures a
-year. What is still missing is under 4.8.0 and "Future releases". Pull requests welcome. The current release is 4.7.0.
+year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.9.0.
 
 ## 4.1.0: delivered; what is in, what is experimental, what is not built
 
@@ -550,6 +550,15 @@ change the choice for one click. The choice is remembered per person; links to a
 the map and the search follow it. Existing links keep working, the Back button closes the window, the window works on a
 phone and with the keyboard, and each section loads when it is opened. The screens are designed first (a design document),
 then built in small packages.
+
+## 4.9.0 (delivered 2026-12-17; the release notes are in CHANGELOG.md)
+
+* **Traffic page and connection lines:** which device talked to which address, with protocol, direction, source port and the DNS name, searchable and exportable as CSV (the record of each connection under "Future releases" is built in its first form).
+* **Backups with the operators and MSP customers** (`control.db` is part of a SQLite backup) and the command `denis restore`.
+* **A choice of processor cores for capture** (`--capture-cpus`, Settings, Capture); nothing is pinned unless set.
+* **Tunnel alerts say how the tunnel was recognised;** the severity is raised once the device type becomes known.
+* **The frozen release of the old enforcement route is removed** (ADR 0023): old rows are converted at start or closed by hand; a UniFi release checks the site as well as the controller.
+* Own OIDC client for single sign-on.
 
 ## Future releases
 
