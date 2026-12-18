@@ -36,6 +36,9 @@ device count — and any installation over the 100-device cap, needs a **commerc
 Every license can also act as an MSP license: there is no separate MSP edition or flag (see
 [MSP customers](#msp-customers-covered-by-the-msp-license)).
 
+DENIS is not sold yet. Commercial licenses are issued individually and free of charge on request; there is no
+self-service purchase. Support is not offered as a service.
+
 ## How devices are counted
 
 A **device** is one physical device, not one hardware address: the rows DENIS has merged into one identity count once

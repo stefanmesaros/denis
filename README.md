@@ -482,7 +482,7 @@ The Community edition is distributed as pre-built, signed binaries under the ter
   can also cover the linked customers of an MSP ([Licensing](docs/licensing.md)).
 
 See [LICENSE](LICENSE) for the exact terms and [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) for how to get a
-commercial license (there is no self-service purchase yet — open a GitHub issue). List of
+commercial license (commercial licenses are issued individually and free of charge on request; there is no self-service purchase yet — open a GitHub issue). List of
 [third-party software](THIRD-PARTY-LICENSES.md) DENIS depends on, each under its own permissive license.
 
 ## Roadmap
