@@ -21,7 +21,7 @@ including the east-west and OT/industrial traffic a perimeter box was never in a
 > traffic need a mirror/SPAN port or a tap and `--flows` (or `--profile ot`). Active discovery (ARP sweep, ping, light
 > port scan) is on by default and can be switched off per network or with `--passive-only`; industrial devices are never
 > probed. Response is off by default and a person approves every action. Verified on lab equipment: Cisco Catalyst
-> 2960-X, FortiGate 40F, Palo Alto PA-220, MikroTik E50UG and UniFi Cloud Gateway Ultra, and in vendor sandboxes or a
+> 2960-X, FortiGate 40F, Palo Alto PA-220, MikroTik E50UG, UniFi Cloud Gateway Ultra and TP-Link Omada (the controller's own client block), and in vendor sandboxes or a
 > lab account: Cisco Catalyst 9300 and 9200CX, Cisco FTD through FDM and through FMC (virtual) and AWS, for the actions
 > listed in [Enforcement](docs/enforcement.md); all other connectors and actions are Experimental. DENIS is not a replacement for
 > 802.1X NAC, EDR, a firewall or a SIEM. Free signed binaries for personal, non-commercial use up to 100 devices;
