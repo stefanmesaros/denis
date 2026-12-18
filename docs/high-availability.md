@@ -132,7 +132,7 @@ clients trust for that address.
 
 * **Recommended:** your own certificate from a real authority (public or your internal one) for the shared address,
   given to both nodes with `--tls-cert` and `--tls-key` (or uploaded in the console), and kept identical on both with your
-  own tooling. DENIS re-reads it every hour without a restart.
+  own tooling. DENIS re-reads it every 6 hours without a restart.
 * Out of the box, each node makes its **own** certificate authority on its first start, in `tls/` beside its data.
   Browsers and agents (`--master-ca`) that trust the first node's authority will not trust the second one after a
   failover. If you want DENIS's own certificate anyway, start the first node, copy its whole `tls/` directory (`ca.pem`,
@@ -220,10 +220,13 @@ Run this once after you set the pair up, and again after any change to either no
 
 1. **Check that exactly one node is leader:**
    ```
-   curl -sk https://node-a:8443/api/health
-   curl -sk https://node-b:8443/api/health
+   curl -sk https://node-a:8443/api/health || curl -s http://node-a:8443/api/health
+   curl -sk https://node-b:8443/api/health || curl -s http://node-b:8443/api/health
    ```
-   One must answer `{"ok":true,"role":"leader"}`, the other `{"ok":false,"role":"standby"}` with HTTP 503. If both or
+   The leader answers over HTTPS; a waiting standby answers over plain HTTP on the same port (it has no certificate
+   yet), which is why each line tries HTTPS first and HTTP second. One node must answer
+   `{"ok":true,"role":"leader",…}` (the body also carries an `ha` section), the other
+   `{"ok":false,"role":"standby","can_take_over":true}` with HTTP 503. If both or
    neither say `leader`, stop: something is already wrong (two nodes on different databases, a database problem, or a
    node still starting).
 2. **Note the time and stop the leader hard**, not gracefully, because a failover is meant for a leader that cannot clean
@@ -237,7 +240,7 @@ Run this once after you set the pair up, and again after any change to either no
 3. **Poll the standby until it says leader** and note how long it took:
    ```
    while true; do
-     curl -sk https://node-b:8443/api/health && break
+     curl -sfk https://node-b:8443/api/health && break
      sleep 0.5
    done
    ```
@@ -388,7 +391,7 @@ from the settings; it has not been measured with a real power loss on two machin
 ## What happens to the old leader
 
 The leader checks once a second that it still holds leadership. Each good answer renews a local lease of three seconds.
-If the answer says another node leads, is an error, or does not arrive within about 8 seconds (30 seconds when
+If the answer says another node leads, is an error, or does not arrive within about 10 seconds (30 seconds when
 `DENIS_PG_LOCK_SESSION_STATEMENT_TIMEOUT_SECS` is set to `0`; the writes of such a node are refused by the database meanwhile), the node gives the lease up
 and exits; your service manager starts it again as standby. This check runs on its own thread, apart from the
 console's and the jobs' work, so a database link that has gone silent cannot delay it. Once the lease has run out,
