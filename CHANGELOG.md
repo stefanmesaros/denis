@@ -6,6 +6,20 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.10.0
+
+- Sign in again after the upgrade: the session cookie has a new name behind HTTPS, for MSP technicians too.
+- Remote-access and VPN alerts say how DENIS recognised the tool: by name, content or only the port (a guess). VNC is new. When the content is not the tool, TeamViewer, RustDesk and NetSupport no longer alert from the port alone; a variant DENIS does not know is then missed. Update your agents.
+- Alerts that name another address keep a record of the connections behind them. The Traffic page shows packet counts and how far TCP got.
+- Fewer repeated alerts about address sweeps and unusual hours. Set the type of your access points to access point or mesh node.
+- New page Network, Addresses: which addresses were seen in each network.
+- Experimental: backups and data on another disk (Settings, Data). Without the data disk DENIS stops and does not start an empty database. Move the data back before going to an older version.
+- Experimental, not yet run on real equipment: a person can end one current network sign-in received over RADIUS.
+- MSP: pairing is shorter, invitations are one link, and a newly paired customer sends devices and alerts by itself. Customers paired earlier switch it on themselves.
+- Hardening: integration addresses may no longer contain a user name or password (Health names saved ones; change that password). Recovery codes are stored in a new form; an older version refuses them. Database copies are open to the DENIS user only.
+- Settings, Data has separate cards for backups and their schedule. Settings, Capture suggests processor cores.
+- Capture can read long-running connections along a shorter path, up to 39 % faster for such traffic in our in-memory test. It is off in this version (see the deployment guide).
+
 ## 4.9.0
 
 - New Traffic page: which device talked to which address, with the protocol, direction, source port and the name the address had in DNS. You can search and filter, export the result as CSV and open the same view from a device's own window. Records are kept per site, have their own place limit (Settings, Data) and show when records were lost.

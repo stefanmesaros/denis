@@ -66,6 +66,39 @@ packet capture from inside this container, on a real network, has not been verif
 development machine's own network topology is not a stand-in for that, the same honest gap as
 for the Windows build ([Quick start](quickstart.md)).
 
+## Data or backups on another disk
+
+From 4.10.0 DENIS can keep its backups, or (experimental) its data, on a second disk
+([Operations](operations.md#keeping-the-data-on-another-disk-denis-storage-4100-experimental)). A container needs that disk as a second
+volume; `/data` stays, with the key and the file that says where the data is. The installer is not used here. On the host, with
+the disk mounted at `/mnt/disk2`:
+
+```bash
+sudo install -d -o root -g root -m 700 /mnt/disk2/denis   # the user of the container: root for the "denis" service
+```
+
+In `docker-compose.yml` remove the `#` before the second volume of the `denis` service (with `docker run`:
+`--mount type=bind,source=/mnt/disk2/denis,target=/data2`), then:
+
+```bash
+docker compose up -d denis
+docker compose exec denis denis storage backups --to /data2 --db /data/denis.db    # new backups go to the disk
+
+docker compose stop denis                                                       # the data: DENIS must be stopped
+docker compose run --rm denis storage move --to /data2 --db /data/denis.db
+docker compose up -d denis
+```
+
+* The folder must belong to the user the container runs as, mode 700. That is root for the `denis` service; for a container
+  without `user: root` it is the image's user `denis` (`docker compose exec demo id` shows its number).
+* Use a bind mount of a folder on the other disk, not a named volume: a named volume is on the disk of Docker, the same as
+  `/data`, and is refused (`storage_same_disk`).
+* `--mount`, and `create_host_path: false` in Compose, make Docker refuse a folder that is not there. The short form `-v` would make an
+  empty one on the system disk when the other disk is not mounted. DENIS refuses such a folder too (`storage_not_mounted`).
+* A disk that was mounted on the host after the container started is not seen by it: restart the container.
+
+**Not verified:** this was not run in a container yet; the commands follow from the entrypoint and the checks of `denis storage`.
+
 ## Run a remote agent
 
 An agent watches the network of the machine it runs on and reports to a master (see

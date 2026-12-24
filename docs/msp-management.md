@@ -15,8 +15,8 @@ lists, as the customer sees them, in the customer's own version.
   so it works behind NAT and firewalls.
 * **Nothing is managed until a customer administrator says so.** They paste a link code the MSP gave them, compare the
   MSP's key fingerprint, choose a level and confirm with their password.
-* **A customer that is offline cannot be changed.** The MSP still sees the mirror of devices and alerts (`--report-to`,
-  read only). Nothing is queued.
+* **A customer that is offline cannot be changed.** The MSP still sees the mirror of devices and alerts (read only),
+  which a pairing switches on (4.10.0) or `--report-to` sends. Nothing is queued.
 
 ## For customers
 
@@ -25,10 +25,10 @@ lists, as the customer sees them, in the customer's own version.
 ### Pairing
 
 **With an invitation (4.4).** Your MSP sends you a **link** (or a code that starts with `dml3.` or `dml2.`, or a QR code of the link) and
-reads you **four words** by phone. Open the link in your DENIS console: it lands on *Settings, MSP* with the code
-already in place and shows the MSP's name and its address. **Type the four words** the MSP read to you (the console shows none),
-choose the level (the MSP's suggestion is filled in, you decide), what the MSP may do with rules it sends, type your password
-and press *Pair*. The words are a random secret the MSP made for this one invitation; they are in no code, link or record. The code
+reads you **four words** by phone. Open the link in your DENIS console (sign in first if asked: the code is kept for this
+browser tab): it lands on *Settings, MSP* with the code already in place and shows the consent page. **Type the four words**
+the MSP read to you (the console shows none), check what they may do (the MSP's suggestion is filled in, you decide), type
+your password and press *Allow "<the MSP's name>"*. *Not now* forgets the code and stores nothing. The words are a random secret the MSP made for this one invitation; they are in no code, link or record. The code
 carries only a commitment to them, so your console can check what you typed against the code: a code that was changed on its
 way (another MSP key, another link, another commitment) cannot match the words the real MSP read out, and a leaked code cannot be
 claimed by anyone who did not hear them (the MSP allows five wrong tries and then revokes the invitation). The link works **once**, for **24
@@ -40,6 +40,43 @@ match (wrong words, an expired or used invitation) stops before anything is stor
 `DENIS_LINK_CODE=<code> denis msp-link connect --phrase "<the four words, typed>"` (without `--phrase` it only shows who the code
 is from and stores nothing; for an invitation the fingerprint alone is not enough).
 
+**The consent page (4.10.0).** One page, one confirmation, in this order:
+
+* **The address this DENIS will connect to**, large (the host, the full address below it). It is the one thing in a code
+  you can recognise yourself: your MSP's own domain. **The name** the sender gave itself is shown small and in quotes: a
+  code can carry any name, so the name proves nothing.
+* **The four words** your MSP told you.
+* **What they may do**: *Read only*, *Read and write* or *Full*, with their suggestion ticked, the sentence of the chosen
+  level below it, and *What each level means* for all three.
+* **The mirror** box, ticked (below).
+* *More*: what the MSP may do with rules it sends, the long fingerprint, the code version and the expiry.
+* *You stay in charge* (your audit log, Disconnect is one click), your password, *Allow "<name>"* and *Not now*.
+
+The words are checked by this DENIS when you press *Allow* (the check needs the server; a wrong word stores and sends
+nothing, `words_mismatch`). After *Allow* the page says what the words proved (*The words match: this invitation is
+unchanged, address included* for a `dml3.` code) and turns into the status block: the link, the connection and the
+mirror line, which goes from *starting* to *sending* within a minute.
+
+**A private CA of the MSP (4.10.0).** When your MSP's address uses a certificate of its own certificate authority, the
+invitation names that CA (its SHA-256 and the MSP console address that publishes it at `/tls/ca.pem`). After the words
+matched, this DENIS fetches the certificate there, uses it only if its SHA-256 is exactly the one in the code, trusts it
+for the pairing and keeps it with the link for every later connection and the mirror. If it cannot be fetched or does
+not match, the pairing stops with `msp_ca_unavailable` and nothing is claimed: the same code works again once your MSP
+fixed it. Before 4.10.0 the CA was not kept, so an MSP with a private CA could not be paired by an invitation. When the
+claim does not get through at all, the message names the likely reasons: the name does not resolve from your network, a
+firewall, or a certificate this DENIS does not trust (then your MSP sets its CA under *Addresses for invitations* and
+makes a new invitation).
+
+**The mirror is switched on with the pairing (4.10.0).** The pairing page has the box *Keep a copy of the device list and
+alerts at the MSP (the mirror)*, ticked. With it ticked, your master sends its devices and alerts to the MSP it paired
+with, over the same address and with the same token the pairing stored: no second token, no environment file, no start
+option and no restart. The first copy (the whole device list as it is, and the alerts raised **from the moment you
+paired**; alerts from before are not sent, your MSP sees them in your console over the link) goes out within a minute.
+The status block under *Settings, MSP* then says *Mirror: sending* with the time of the last copy, or why it does not send
+(see [The mirror's state](#the-mirrors-state)). From a shell the pairing takes `--mirror on|off` (default on, and the
+output says which). The copy stays at the MSP when this DENIS is offline, and also after a Disconnect: that is the
+point of the mirror, and the reason it is a consent of its own.
+
 **What the four words cover (4.6.2).** An invitation code comes in two versions, and the console shows which one under
 *Code* before you pair, and under *Paired with* afterwards:
 
@@ -47,11 +84,11 @@ is from and stores nothing; for an invitation the fingerprint alone is not enoug
   master connects to, the private CA (its SHA-256 and where it is published), the MSP's name and key, the link and the
   invitation's expiry and suggestions. If the words match, the address is the one your MSP put in the code; a code
   with any of it changed is refused with the code `words_mismatch`, like mistyped words, and nothing is stored or sent.
-* **`dml2.`** (4.4 to 4.6.1, and for a customer whose version the MSP does not know): the four words cover the MSP's key
-  and the link, not the address. The console asks you to compare the address with the one your MSP reads out.
+* **`dml2.`** (4.4 to 4.6.1, and for a customer the MSP marked as running an older DENIS): the four words cover the MSP's
+  key and the link, not the address. The console asks you to compare the address with the one your MSP reads out.
 
-Your MSP's DENIS makes a `dml3.` code when your master reported DENIS 4.6.2 or newer, or when your link was already
-made with one; otherwise a `dml2.` code, unless your MSP chooses `dml3.`. Once this master paired with an MSP by a
+Your MSP's DENIS makes a `dml3.` code unless your master reported a DENIS older than 4.6.2 or your MSP asked for `dml2.`
+(4.10.0; before, a customer whose version was not known got `dml2.`). Once this master paired with an MSP by a
 `dml3.` code, an older code (`dml2.`, or a `dml1.` link code) of the same MSP or for the same link is refused here
 (`code_downgrade`), also after a Disconnect and after pairing with another MSP (this master remembers its last 32
 such pairings), and the MSP's console does not make one for you. A DENIS older than 4.6.2 cannot check a `dml3.` code: its console says the code is
@@ -84,7 +121,7 @@ You choose what the MSP may do. The role the MSP gives a technician on its side 
 
 | Level | What the MSP may do |
 | --- | --- |
-| Off | Nothing. A master started with `--report-to` also stops sending its devices and alerts to the MSP (the mirror) while the level is Off (4.6.2), and what happens while it is Off is never sent later. |
+| Off | Nothing. The mirror of devices and alerts (driven by the link, 4.10.0, or started with `--report-to`) also stops while the level is Off (4.6.2), and what happens while it is Off is never sent later. |
 | Read only | Look at everything the console shows. Optionally only some of your remote sites. |
 | Read and write (`configure`) | Also change rules, policies, zones, integrations, alerts, incidents, reports, retention, notification channels, the settings of your sites and the update mode of your agents. Secrets can be written but never read. |
 | Full | Also manage users who are not administrators, **create administrators**, issue agent tokens, **restart and update this master**, and, only for the actions you tick, enforcement. Each of those needs a second-factor proof at the MSP from the last 10 minutes. |
@@ -325,6 +362,51 @@ administrator** wait until one of your administrators approves them with their p
 through your console again, as the MSP's technician, with every check repeated against the level as it is *now*. Denying
 throws it away. It is off by default; switching it off asks for your password.
 
+### The mirror's state
+
+The mirror is the copy of your device list and alerts kept at the MSP (`msp_relay`, the same data `--report-to` sends).
+From 4.10.0 the management link drives it. Before every cycle (60 seconds, `--report-to-interval`) your master decides
+where it sends:
+
+1. **Started with `--report-to`** and its token: there, exactly as before. It is held while the link is off or names
+   another address (`other_msp`, 4.7.0), and also while you switched the mirror off in the console (an administrator's
+   *Off* is never overruled by a start option). A site limit does not hold it (as before 4.10.0; see below).
+2. **Otherwise, a link at Read or above whose mirror is on**: to the link's own address, with the token and CA the pairing
+   stored.
+3. **Otherwise** nothing, and the page says why.
+
+*Settings, MSP* shows one line *Mirror* with *Switch the mirror on* (your password: it gives the MSP more) or *Switch the
+mirror off* (any administrator, no password, the next send is stopped). From a shell: `denis msp-link mirror on|off`, and
+`denis msp-link status` prints a mirror line (as far as a shell can tell: it does not know the service's start options
+or its last copy). `GET /api/msp-link` has the object `mirror` with `wanted`, `source` (`start_option` or `link`),
+`state`, `reason`, `address` (scheme, host and port only), `last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`,
+`error` and `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` takes `{on, password}`.
+
+| `state` / `reason` | What it means |
+| --- | --- |
+| `off` / `mirror_off` | The mirror is off for this link: switched off, or never switched on. **A link paired before 4.10.0 has no choice** and the update does not start a mirror by itself: switch it on if you want it. |
+| `waiting` / `first_cycle` | It will send within a minute. |
+| `sending` | The last copy went out at `last_ok_at`. |
+| `held` / `disconnected`, `unlinked`, `unreadable` | The link is off or was removed, or the link or the mirror setting cannot be read. |
+| `held` / `other_msp` | `--report-to` names another address than the paired MSP. Remove `--report-to` from the service and the link sends to the MSP you are paired with. |
+| `held` / `site_limit` | You limited the MSP to some sites (level Read). The mirror would copy all of them, so the link does not send (fail closed). A mirror started with `--report-to` is not held by a site limit and sends every site, as before 4.10.0. |
+| `held` / `not_leader`, `process_disabled` | This node is not the active one; MSP management is off for this program (`--no-msp-management`). |
+| `held` / `no_address`, `token_unreadable`, `plain_http` | The link has no usable address; the stored token cannot be read (pair again); the MSP's address is `http://` to another host (only with `--report-to-allow-plain-http`). |
+| `failing` / `refused_token` | The MSP answered 401 or 403: it may have removed or suspended you. |
+| `failing` / `msp_unreachable`, `msp_error`, `local_error` | The MSP could not be reached, did not take the copy, or this master could not prepare it. It tries again every cycle and nothing is lost: what was not sent goes with the next copy. |
+
+Switching the mirror off works like the level Off: what is raised while it is off is never sent later, also not when
+it is switched on again (it starts from that moment). Switching it on or off writes `msp.mirror.on` or `msp.mirror.off`
+to the audit log (who, the link id), and `msp.paired` carries `mirror`. Over the MSP link the choice can be neither read
+nor changed (*What an MSP can never do*, item 1). **Health** warns when the mirror is wanted but held for a problem
+(`other_msp`, `site_limit`, `unreadable`, `no_address`, `token_unreadable`, `plain_http`) or failing for 10 minutes; off by
+choice, the link off, another active node or `--no-msp-management` is no warning.
+
+**Moving an existing `--report-to` set-up to the link.** Switch the mirror on in the console, remove `--report-to` and the
+environment file with its token from the service, restart once. If the hand-issued token had another relay id than the
+link, the MSP then has your site twice (the old copy stops updating): the MSP removes the old token
+(`denis agent-token revoke`) and its site.
+
 ### Seeing and stopping it
 
 * A **banner on every page** says *Managed by <MSP>*, the level and when the MSP last asked, with *View what they did*
@@ -348,7 +430,8 @@ throws it away. It is off by default; switching it off asks for your password.
   ([Deployment](deployment.md#msp-live-devices-and-alerts-from-a-customers-own-master)), so an MSP that has no copy of
   the earlier ones does not ask for the whole register at that moment either. A master that relays with `--report-to` and was never
   paired is not affected. The link status (`GET /api/msp-link`) gives `relay_held`: `disconnected`, `unlinked`,
-  `unreadable` (the link cannot be read, so nothing is sent until it can), `other_msp` (below, 4.7.0), or `null`.
+  `unreadable` (the link cannot be read, so nothing is sent until it can), `other_msp` (below, 4.7.0), `mirror_off`
+  or `site_limit` (4.10.0, [The mirror's state](#the-mirrors-state)), or `null`.
 * **The mirror goes only to the MSP the link is paired with (4.7.0).** A link code carries the MSP's address. While the
   link is paired with an MSP at another address than `--report-to` names (for example after an Unlink and a pairing
   with another MSP, with `--report-to` still naming the old one), the master sends no devices and alerts to the
@@ -414,9 +497,84 @@ data is kept. If you hold a license of your own, it is used and the MSP does not
 * `--public-url https://denis.msp.example`: the address of your own console, and what passkeys are bound to.
 * A **portal domain** with a wildcard certificate and a wildcard DNS record, one address per customer
   (`acme.portal.example`), pointing to your console's listener. See the next section.
-* Operators (`denis operator add`) with a **second factor** (an authenticator app or a passkey) for **every** operator who
+* Operators (technicians) with a **second factor** (an authenticator app or a passkey) for **every** operator who
   opens a customer, viewers included: opening a customer and every request after it need an enrolled factor and a proof in
-  the current session.
+  the current session. Make them under *Settings, MSP, Technicians* (4.10.0, see below) or with `denis operator add`.
+
+### Set up this DENIS as an MSP (4.10.0)
+
+*Settings, MSP* starts with a check list of what an MSP needs, in order, each line *Done*, *To do*, *Needs attention*
+or *DENIS cannot tell*, with one sentence that says what to do: remote management on, the control store kept on disk,
+a second step on your own account, the address customers connect to (the ingest listener: saved in *Settings, Capture*
+and applied at the next start; "saved but not listening yet" means a restart is pending), that it does not share the
+console's port, this console's address (`--public-url`), the names and the end date of the certificate DENIS itself
+presents (compared with the console's address and the portal domain), the address put into invitations, the portal
+domain (a domain shared with the console is never shown as done: it works and is less safe), the signing key and a
+technician with a second step. `--public-url` and `--no-msp-management` are start options: DENIS says the line to set
+and cannot restart itself with other options. Behind a reverse proxy DENIS does not present the certificate, so it says
+it cannot tell.
+
+*Test now* checks the address in invitations and the console's address from this server: it looks the name up and,
+only when the name points to an address of this computer, makes a TLS connection to it and sends nothing more. When
+the certificate that answers is the one DENIS itself serves, the line says *reached from this server*; another
+certificate (a proxy in front) or a name that points elsewhere (a router, NAT) is *DENIS cannot tell*: DENIS sends
+nothing outside this computer, so test from a customer's network. Only the saved addresses are ever tested. (documented
+from the code: the self-test was run against two local test servers, not against a real MSP set-up.)
+
+Not done by DENIS: the certificate, DNS names, the firewall and installing the service.
+
+### Technicians (4.10.0)
+
+*Settings, MSP, Technicians* is where the console administrator of the installation makes and changes the MSP's
+technicians, without a shell and without a restart: add one (a password is made and shown **once**), choose which
+customers they may open and with which role, disable or enable them, give them a new password, remove their second steps
+(a lost phone), and delete them. *Add myself as a technician* fills in your own name: the technician account stays a
+separate identity with its own password and second step, because the customer's audit log, block list and host-job
+list name the technician, never your console account.
+
+Who may do it: an administrator of the whole installation, signed in to the installation's own console with their own
+account (not an API token, not a site administrator, not a technician working in the console, not another tenant's
+console). What a change needs:
+
+* Changes that **give** something (a new technician, a customer added or a role raised, enabling, a new password, removing
+  second steps, deleting) need, in this order: an authenticator app set up on your own account, a code of it typed in
+  this sign-in session in the last 10 minutes (the dialog *Confirm it is you* asks for it when needed), and your password
+  in the same request. An account that signs in with single sign-on or only with a passkey gives a sign-in of the last
+  10 minutes instead of the password. Passkeys cannot be used for this proof yet: set up an authenticator app.
+* Changes that **take away** (disabling, a customer removed or a role lowered) need none of that: taking away is never
+  harder than giving.
+* A technician's password is shown only over HTTPS or on the computer DENIS runs on, in one answer that browsers do not
+  keep, and never in the audit log or a notification. A new technician has **no** role on your own console unless you
+  choose one under *More*, and can open no customer until they have set up a second step on the operator page.
+* A new password or removed second steps end the technician's sessions at once. Disabling signs them out at once.
+* The last enabled technician who administers this installation (the role administrator on *this console*, needed for
+  the customers list on the operator page) is not deleted: make another one first, or disable it. This guards against a
+  slip only; it is not a guarantee (the role can be removed first, and you can always make a new technician).
+* Every change is audited as `msp.technician.created`, `.access`, `.disabled`, `.enabled`, `.password_reset`,
+  `.factors_reset` or `.deleted` under your name, and every change that gives is announced on every notification channel
+  (`msp_technician_changed`), whatever the channel's filters. So is access given in the console from a customer's page
+  or while a customer is added; taking access away, or lowering it, is not.
+
+* An MSP that wants the host to stay the only root of trust starts DENIS with `--no-msp-console-admin` (or
+  `DENIS_NO_MSP_CONSOLE_ADMIN=1`): every change on this card is then refused (`msp_console_admin_off`), the list can
+  still be read, and Health says so (as information, not as a warning: it is the host's choice). It cannot be switched
+  back on from the web. It also refuses the console changes of the customers (below); the operator page is not affected.
+* What this cannot guarantee: an administrator who has no authenticator app yet can set one up with the password
+  alone, and then make technicians. DENIS does not block that, but it announces every administrator's set-up or
+  turning off of an authenticator app on every notification channel, so a stranger's set-up is seen at once. Set up
+  your own authenticator app right after installing, and require a second step for administrators under *Settings,
+  Sign-in security*. Turning your own authenticator app off needs a code of it or a recovery code (or a proof of it in
+  this sign-in session), never the password alone, also on the *Users* page; without either, another administrator
+  removes it, or the shell (`denis user reset-mfa`). An app this server can no longer open (its key was lost) is turned
+  off with a recovery code, by another administrator or from the shell. Removing an administrator's app on the *Users*
+  page, and making a user who has an app an administrator, are announced on every channel too.
+* A technician made or given a new password here must choose a password of their own at the first sign-in on the
+  operator page (4.10.0): until then every operator route but sign-in, sign-out and the password change answers
+  `operator_password_change_required`, and nothing (no customer, no tenant) can be opened. A technician made with
+  `denis operator add` is not asked (as in 4.9.0). The *Technicians* list shows who has not done it yet.
+
+A change made with `denis operator ...` while DENIS runs is seen at the next request, without a restart (4.9.0: the
+control store `control.db` is created at the first start).
 
 ### Where customer consoles are served: the portal domain
 
@@ -437,19 +595,40 @@ A small MSP may use its console's own domain instead. DENIS then asks you to ack
 host-only `__Host-` cookies tied to the technician's session, a strict content policy and no cookie sharing. DENIS always
 refuses a customer address that equals your console's address or lies under it, and refuses one on your console's
 registrable domain unless the acknowledgement is set (a heuristic without a public suffix list). What no header can stop on
-a shared domain: a hostile customer page may set a cookie for the shared parent domain (cookie tossing), which can sign
-a technician out of your console. Use a separate domain if you can.
+a shared domain: a hostile customer page may set a cookie for the shared parent domain (cookie tossing). Since 4.10.0
+the console's session cookie and the technician's own operator cookie behind TLS are `__Host-denis_session` and
+`__Host-denis_operator`, which such a cookie cannot set, replace or shadow (on plain HTTP they keep their old names and
+this protection does not apply; [details](security.md#the-session-cookie-4100)). A separate domain is still the stronger
+set-up: use one if you can.
 
 ### Adding a customer
 
-**In the console (4.4).** *Settings, MSP* (the customers list) (administrators). It uses the same operator sign-in as the operator page
-(name, password; the second factor when a change needs it), so a small *Sign in as MSP operator* panel sits at the top. First
+**In the console (4.4; 4.10.0: without an operator sign-in).** *Settings, MSP*, *MSP customers*. Since 4.10.0 the console
+administrator of the installation does this directly with the console session, under the same proof as the technicians
+(an authenticator app on your own account, a code of it in the last 10 minutes, your password in the same request; the
+dialog *Confirm it is you* asks for what is missing); the operator sign-in panel is gone. The same rules and the same
+audit actions as on the operator page apply (`operator.msp.customer_add`, `.invite`, `.invite_revoke`, `.member_set`,
+`.customer_update`, `.customer_remove`, `.defaults`, `.portal`, `.key_rotate`), with your console name as the actor and
+`"via": "console"` in the detail; an invitation made here records `console:<your name>` as who made it. From the
+console you also set who may open a customer (*Technicians*), suspend or resume it, remove it (typed name), set the
+portal domain and rotate the signing key. The earlier link code, sending rules and sending lists stay on the operator
+page. `--no-msp-console-admin` refuses these changes too. First
 set the address your customers connect to and, if your agent listener uses a private CA, its SHA-256 and the address of this
 console, which publishes the certificate at `/tls/ca.pem` (*Addresses for invitations*; they go into every invitation). The
 customer's console fetches the certificate from that address after the four words matched and uses it only if its SHA-256 is
 exactly the one in the invitation; the pairing and every later connection are then checked against that certificate alone. Then *Add customer*: the name, the customer's own console address (optional: used only
 to make the link), the access level you suggest (*Read only* by default), what you may send as rules, and the technicians who may
-open the customer. The result is shown once: the **four words** to read to the customer by phone (do not send them with the
+open the customer.
+
+**The dialog since 4.10.0.** *Add customer* shows three fields: the **name** (the only one you must fill), the **access
+you suggest** (*Read only*) and a **note** only for you (never sent to the customer; *Note* in the row changes it). Under
+*More*: the customer's console address (for a link they can click), the tick *This customer runs a DENIS older than
+4.6.2* (it makes a `dml2.` code; without it the code is `dml3.`), the technicians who may open it (nobody is preselected
+here; the list then says *No technician may open this customer yet*), the rules you may send, the customer id, its portal
+address and the relay id. The address customers connect to is not in the dialog: it comes from *Addresses for
+invitations*. When none is saved, *Add customer* first asks for it, filled in with a suggestion (the host of this
+console's public address and the port DENIS listens on for customers); check the port when DENIS is behind NAT, save it
+once (same confirmation), and the dialog opens. The result is shown once: the **four words** to read to the customer by phone (do not send them with the
 link; they are shown only now and kept nowhere, so if they are lost make a new invitation), the **link**, the **QR code** and
 the code, valid for **24 hours** and good **once**. Making an invitation changes nothing that already works: a customer that is
 already linked keeps its link until the new invitation is used (it asks for *replace*), and an invitation that is never used,
@@ -457,6 +636,61 @@ expires or is revoked leaves everything as it was. The customers table shows eac
 customer's invitation (pending, expired, revoked), whether it is paired and when it was last seen, the level it reported, its
 licence (covered, own, not covered) and its active devices (numbers only). *New invitation* revokes a pending one and makes a
 new one; *Revoke invitation* ends it at once. The operator page keeps working as before.
+
+**Waiting for the customer (4.10.0).** The invitation stays open in a panel: *1* the link (with *Copy* and the QR code),
+*2* the four words to read out by phone, *3* the waiting line, which asks every 5 seconds while the panel is open and the
+page is visible: *Waiting for the customer, 23 h left. Wrong words tried: 0 of 5*. It changes by itself to *Paired at 14:12
+from 203.0.113.7. Waiting for its first connection*, then *Paired at 14:12 from 203.0.113.7. Level they chose: Read only.
+Paired and connected. Waiting for the first devices and alerts*, and stops watching at *Paired. Devices and alerts arrive:
+last copy 14:13*. It ends with *Somebody tried wrong words five times. This invitation is ended: make a new one and send
+the link another way*, or *The invitation ran out*. *Paired* comes only from the MSP's own records (the invitation was
+used and the customer's DENIS then connected), never from what the customer reports. The four words leave the page when
+the invitation is claimed or ended and when the panel closes. The address after *from* is the one this DENIS's listener
+saw the claim come from: behind a reverse proxy it is the proxy's, and it is never proof of who paired.
+
+**One link always, a ready message and one command (4.10.0).** When this console has a public https address
+(`--public-url`), every invitation also has a link to the **join page** of this console,
+`https://<your console>/join#<code>`; the panel shows it as the link when you gave no address of the customer's own
+console, and the QR code holds it. The code is in the part after `#`, which a browser sends to no server, not even to
+yours. The join page needs no sign-in and holds no data of your installation: it shows your console's address large (the
+customer sees *your* domain in the address bar before doing anything, which is the one check that helps against a false
+invitation), *Copy code* with the three clicks to paste it (Settings, MSP management), and one field *Address of your
+DENIS* that opens `https://<what they typed>/#join=<code>`. Nothing else names where it goes: no part of the page's own
+address, no query and no header, so the page cannot send anybody elsewhere. The page makes no request at all (its content
+policy says `connect-src 'none'` and `form-action 'none'`), sends no referrer and has no inline script; it is served on
+your console only, never on a customer's portal address, and the MSP channel may never call it. *Copy message* copies a
+ready text for the customer's administrator: what to do (open the link, or paste the code), and until when; it never
+contains the four words. For a customer that has only a shell, *For a customer without a console* holds one command,
+`DENIS_LINK_CODE='<code>' denis msp-link connect --level read --phrase "<the four words>"`, with the level you suggested;
+the four words are not in it, the customer types them in place of the placeholder.
+
+**What the customers list says (4.10.0).** One sentence per customer, from your own records only (the invitation, when
+the customer last connected, when its devices and alerts last arrived); the overview carries it as `state`:
+
+| `state` | Sentence |
+|---|---|
+| `invitation_pending` | Waiting for the customer (23 h left). Wrong words tried: 0 of 5. |
+| `paired_not_connected` | Paired at 14:12 from 203.0.113.7. Waiting for its first connection. |
+| `waiting_first_data` | Paired and connected. Waiting for the first devices and alerts (the first 3 minutes after the pairing). |
+| `no_data` | Paired and connected, but no devices or alerts arrive. The customer's console says why under Settings, MSP management (the mirror may be off, or limited to some sites). |
+| `older_customer` | Paired and connected. No devices or alerts: the customer runs a DENIS older than 4.10.0, where the mirror is set up by hand on its host (`--report-to`). |
+| `receiving` | Paired. Devices and alerts arrive: last copy 14:27. |
+| `stale` | Connected, but the last devices and alerts are older than 15 minutes. |
+| `invitation_wrong_words`, `invitation_expired`, `invitation_revoked` | The invitation ended (five wrong words, ran out, revoked). |
+| `suspended`, `not_paired` | Suspended by you; never invited or connected. |
+
+**What the customer says (4.10.0).** A customer on 4.10.0 or newer also says in each round of its connection what its
+mirror does (the state and reason of its own Settings, MSP management: off, waiting, sending, held or failing, with the
+reason such as switched off or limited to some sites). Where devices and alerts are missing or old (`waiting_first_data`,
+`no_data`, `stale`), the sentence adds it, always labelled: *The customer says: mirror off (switched off)*. It is display
+only: it never decides the state, which comes from your own records, and a customer can say anything there. It is kept in
+the memory of the running program (the overview's `customer_says`), so after a restart it is back with the customer's
+next connection; an older customer says nothing and an older MSP ignores it.
+
+A row whose customer nobody may open says *No technician may open this customer yet*. The 3 and 15 minutes are best
+guesses. From a shell: `denis msp customer list` has the columns *INVITATION*, *MIRROR LAST* and *STATE* (and *LAST POLL*,
+when it last connected), and `denis msp customer status acme` prints the sentence with the records behind it (when and
+from where it paired, last poll, last copy, version, note).
 
 ![Settings, MSP customers: the customers, their state, the level they reported and the active devices each one reports](img/msp-customers.png)
 
@@ -467,18 +701,27 @@ new one; *Revoke invitation* ends it at once. The operator page keeps working as
 From a shell, with the same effect:
 
 ```
-denis msp customer add acme --name "Acme" --host acme.portal.example --url https://msp.example:9000 --invite
+denis msp defaults set --ingest-url https://msp.example:9000 [--ca-sha256 <hex> --ca-url https://msp.example:8443]
+denis msp defaults show
+denis msp customer add acme --name "Acme" --host acme.portal.example --invite
 denis msp customer invite acme [--replace] [--address https://denis.acme.example:8443] [--code dml3|dml2]
+denis msp customer list
+denis msp customer status acme
 ```
+
+`denis msp defaults set` (4.10.0) saves the same three *Addresses for invitations* as the console, with the same rules
+(https only, a private CA needs the address that publishes it); `--url` and `--ca-sha256` of `customer add` and
+`customer invite` still override them for one invitation.
 
 Both print the four words, the long fingerprint, the code (and a link when `--address` is given).
 
-**Which code (4.6.2).** An invitation is a `dml3.` code, whose four words also cover the address in it, when the
-customer's master reported DENIS 4.6.2 or newer, or when its link was already made with a `dml3.` code. When the
-customer's version is not known (a new customer, or one that never connected), it is a `dml2.` code, which every DENIS
-from 4.4 on can pair with: then read the customer the address too (the invitation shows it). You can choose `dml3.`
-yourself (*Code* in the dialogs, `--code dml3`) when you know the customer runs 4.6.2 or newer; an older DENIS says the
-code is not valid, or does not pick it up from the link. A `dml2.` code is refused for a customer that can check `dml3.` (`dml3_required`). The customers
+**Which code (4.6.2; 4.10.0).** An invitation is a `dml3.` code, whose four words also cover the address in it, so the
+customer is not asked to compare it. Since 4.10.0 that is also the case when the customer's version is not known (a new
+customer, or one that never connected); before, such a customer got `dml2.`. A customer that reported a DENIS older than
+4.6.2 gets a `dml2.` code by itself; for a new customer you know runs 4.4 to 4.6.1, tick *This customer runs a DENIS older
+than 4.6.2* (`--code dml2`): then read the customer the address too (the invitation shows it). An older DENIS given a
+`dml3.` code says the code is not valid, or does not pick it up from the link. In the API, `code: "auto"` keeps its name;
+only its meaning for an unknown version changed. A `dml2.` code is refused for a customer that can check `dml3.` (`dml3_required`). The customers
 table shows the version of each customer's latest invitation.
 
 **The earlier code, still available.** On the operator page (`/operator.html`), as an administrator of the default tenant with a
@@ -537,7 +780,10 @@ address, never on a portal address. The proof lives in memory: a restart asks th
 * `denis msp key rotate` (or the operator page) makes a new signing key. Customers follow by themselves within 7 days
   (the old key signs a notice for the new one). `--revoke-old` deletes the old key at once: every customer has to pair
   again with a new code. Use it if the key may have leaked.
-* *Suspend* (`denis msp customer suspend acme`) stops the customer's channel and refuses to open it. *Remove*
+* *Suspend* (`denis msp customer suspend acme`) stops the customer's channel and refuses to open it. Since 4.10.0 it also
+  refuses the customer's mirror: `POST /api/v1/msp-sync` answers 403 with the code `customer_suspended`, and the
+  customer's console says *Mirror: failing. The MSP refused this DENIS*. Its copies are taken again after *Resume*. A
+  mirror sent with a relay token of no remote customer (`--report-to` without pairing) is not affected. *Remove*
   forgets it, and with `--revoke-token` ends its mirror too.
 * A technician who lost their phone: `denis operator reset-factors <name>`.
 
@@ -618,5 +864,6 @@ See also [Security](security.md#msp-management) and [Deployment](deployment.md#m
 | `denis msp key rotate [--revoke-old]` · `denis msp key show` | MSP | The signing key and the fingerprint customers compare |
 | `denis msp portal [--domain D \| --clear] [--allow-same-domain \| --no-same-domain]` | MSP | Where customer consoles are served |
 | `denis operator reset-factors <name>` | MSP | Remove an operator's second factors |
-| `denis msp-link connect\|off\|status` | customer | Pair from a shell, the kill switch, the state |
+| `denis msp-link connect\|off\|status` | customer | Pair from a shell (`--mirror on\|off`, default on), the kill switch, the state |
+| `denis msp-link mirror on\|off` | customer | The mirror of devices and alerts at the MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | either | Switch the feature off for the process |

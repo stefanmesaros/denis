@@ -212,14 +212,18 @@ though: a new destination on a rotating port still alerts when nobody else on th
 *and* at least 1 MB was sent, or the port is one of the remote-administration/file-sharing/database ports
 `new_port` also flags (22, 23, 25, 445, 3389, …) — those are never auto-promoted to rotating at all, since a
 burst of new destinations there is the signal itself (SSH/SMB/RDP worm propagation, spam fan-out), not noise.
-A promoted port currently has no expiry (a follow-up, not yet built).
+A promoted port currently has no expiry (a follow-up, not yet built). DENIS keeps at most 128 of them per device and
+address family; past that the ones the device uses least are forgotten and alert again.
 
 ### `new_port`: a service port never used before *(needs `--flows`)*
 Shown as **New service port in use**. A device with an established set of ports uses a **new TCP or UDP service
 port** (below 32768, not 53/80/123/443) towards a known destination ("First time this device uses UDP port 137
 towards …"). This is observed communication, not proof that a service is open. Score 40, +15 for
-remote-administration/file-sharing/database ports (22, 23, 445, 3389, 3306, …), +10 for ≥1 MB; a UDP port that got an
-answer says so in the reasons. Protocols without ports (ICMP, ICMPv6, GRE, ESP, …) are never judged here: a first ping
+remote-administration/file-sharing/database ports (22, 23, 445, 3389, 3306, …; over UDP only when the first packets are
+the port's own protocol, such as SNMP on 161, since 4.10.0: a camera's media stream may use any number), +10 for ≥1 MB; a UDP port that got an
+answer says so in the reasons. DENIS remembers up to 1,024 ports per device; past that (a device that scans ports, say) the
+least used ones are forgotten, so using one again counts as new and can alert again; ports in regular use stay known.
+Protocols without ports (ICMP, ICMPv6, GRE, ESP, …) are never judged here: a first ping
 to a new address is `new_destination`'s.
 
 *Owners, not addresses (what DENIS keeps quiet):* the unit of novelty for `new_destination` and `new_port` is the
@@ -268,9 +272,20 @@ quiet: most of the bytes going to a provider the device never used (+15), and 20
 device that is not a server or NAS.
 
 ### `unusual_hours`: active when it never is *(needs `--flows`)*
-After a week of history, activity (≥ 50 kB) in an hour of the day that holds less than 2% of the device's
-history. Local time. Score 30–60. Six-hour cooldown. An alert that could not be stored is raised again at the next tick
-(up to three times).
+After a week of history, activity (≥ 50 kB) in an hour of the day in which the device was active on **fewer than 3** of its
+last active days. Local time. Score 40 (two days), 50 (one) or 60 (none). Six-hour cooldown. An alert that could not be
+stored is raised again at the next tick (up to three times).
+
+*Days, not amounts (4.10.0):* until then the hour had to hold 2 % of the device's activity, so a TV box or a baby monitor
+with a light but regular use in an hour alerted again and again. Now DENIS counts the days on which the device was active in
+that hour, among its last active days (at most 31; a day without activity does not count, so a holiday erases nothing). From
+the third day on the hour is usual, and it becomes unusual again when those days are more than 31 active days back. The setting
+raises the three days for a device with a long history: at 20 % the hour is usual from 7 of 31 days. *Limit:* something that
+runs in the same odd hour on three days is not reported on the fourth.
+
+*After the upgrade to 4.10.0:* the stored history has amounts, not days. An hour that was usual before stays usual, another
+hour counts the fewest days its activity can come from. So the upgrade raises no alert that the old rule would not have
+raised, and what was taken over is replaced by real days within 31 active days.
 
 ### `arp_conflict` / `arp_mismatch`: address hijacking
 Two devices claim one IP address within 5 minutes of each other, or an ARP message has an inconsistent sender
@@ -381,7 +396,26 @@ port — ARP requests are broadcast, so it is visible from any switch port. Scor
 threshold (capped at +20). The gateway is exempt outright (it routinely re-ARPs its whole client table); a
 discovery tool (Fing, a router's own "network map" feature, Home Assistant, a UniFi controller) seen sweeping
 during the learning period is remembered and never judged again. A sweep that is over in a few seconds is seen too:
-the capture passes on every distinct address a sender asks for (up to 32 per sender every 5 seconds).
+the capture passes on every distinct address a sender asks for (up to 128 per sender every 5 seconds since 4.10.0; an
+older remote sensor passes on 32, so there a sweep that is over in 5 seconds counts as 32 addresses at most).
+The alert is raised at the first address over the limit, so the number in it is the limit, not the size of the sweep.
+
+*Access points (4.10.0):* an access point asks for its clients as a router does. A device whose **type a person set** to
+*access point* or *mesh node* in the register is reported only from **100** different addresses in two minutes. Only the
+type you set counts: the type DENIS guesses rests on what a device says about itself (a name, mDNS, LLDP), which anybody can
+imitate, so a guessed access point is judged like every other device. A sweep of a whole /24 is still reported for an access
+point. *Limit:* somebody who takes over the hardware address of a named access point gets its higher limit.
+
+*Usual sweeps (4.10.0):* a device whose sweep was reported on **four days** (at least 20 hours apart, with no gap over 14
+days) is then reported only from one and a half times its usual size on. The usual size is the smallest of the last four
+reported ones, measured to the end of the sweep. The limit is never above **64** addresses, so a sweep of a whole /24, or of
+64 addresses or more, is reported every time however often it happened before. A scanner cannot train the rule quietly: only alerts that
+were really raised count (not one that an exception dropped, that stayed under the minimum score or could not be stored),
+several on one day count once, and a sweep that stayed quiet never raises the limit. After 14 days without a sweep the
+device starts over. What is remembered (at most 1,000 devices, the one that swept longest ago goes first) is stored and
+survives a restart; *Forget all learned baseline data* erases it. A sweep that was not reported is listed in *Why it did not
+raise* as *usual for this device* or *device type left out*. *Limit:* a scanner that stays small and accepts being reported on
+four days is quiet after that, below its limit. The numbers 100, 4 and 64 are a best guess, not measured on many networks.
 
 *After a restart (4.8.0):* an access point, a phone or any device that restarts asks for its neighbours right after it
 boots. When the device had been heard by this DENIS, was silent for at least 90 seconds and is heard again, its ARP
@@ -925,25 +959,68 @@ in one window. No learning. *Cooldown:* once per device and listed entry per six
 A device uses a remote-access service for the first time: AnyDesk, TeamViewer, ConnectWise ScreenConnect, Splashtop,
 RustDesk, Atera, LogMeIn, GoTo Assist, BeyondTrust (Bomgar), NinjaOne, Kaseya VSA, Zoho Assist, RemotePC, Supremo,
 NetSupport Manager, Ammyy Admin, UltraViewer, Remote Utilities, Action1, MeshCentral (public server), Chrome Remote
-Desktop, Parsec, DWService, Pulseway and AeroAdmin. Scammers talk users into installing these, and ransomware crews
-keep their way back in with them.
+Desktop, Parsec, DWService, Pulseway, AeroAdmin and (since 4.10) VNC. Scammers talk users into installing these, and
+ransomware crews keep their way back in with them.
 
 *Evidence:* the names it looks up (passive DNS: `anydesk.com` and anything under it), or the service's own protocol
 port to a public address (TeamViewer tcp/udp 5938, AnyDesk tcp/6568, ScreenConnect's relay tcp/8041, RustDesk
-tcp/21115-21117 and udp/21116, NetSupport tcp/5405, Remote Utilities tcp/5650). Services that only use HTTPS are
-seen by name only. A device that resolves names for others is not judged by name (the lookups are its clients'). The
+tcp/21115-21117 and udp/21116, NetSupport tcp/5405, Remote Utilities tcp/5650, VNC tcp/5900), or (4.10) the content of
+the first packets of a connection to a public address, **on any port**: VNC (the server's RFB banner, RFC 6143:
+documented), TeamViewer (only on its port 5938), RustDesk and NetSupport's HTTP transport (these three: best guess,
+built from public descriptions and not yet checked on real traffic). VNC has no name in the catalogue: VNC servers are
+reached by address. Services that only use HTTPS are seen by name only. A device that resolves names for others is not judged by name (the lookups are its clients'). The
 catalogue ships with DENIS and is reviewed with every release; nothing is fetched for it.
 
+*On what the alert rests (4.10.0):* every alert says it, in the summary, the first reason and each evidence line, and in
+the field `basis` (with `tool_basis` per tool and `recognition`, one entry per tool): `name` (the device looked up a name
+of the tool: "recognised by name"), `content` (the first packets of the connection are the tool's protocol:
+"recognised by content"; VNC), `content_best_guess` (the first packets match a best-guess signature: TeamViewer,
+RustDesk or NetSupport, worded "recognised by content, best guess" and scored and learned as a port guess until a real
+capture confirms the signature), or `port` (only the port number: a **port guess**). A port guess says "port guess, content not seen" and why the content
+was not seen (recognition off or paused, the connection started before DENIS saw it, or no packet with content was
+read); when the first packets were read and match no protocol DENIS knows it says that instead ("port guess: the content
+matches no protocol DENIS knows"). It no longer says the device "used" the tool, nor who opened the connection (the port
+may be the device's own, a VNC server reached from the internet): its summary reads "*device* had traffic on udp/5938
+with the internet, the port TeamViewer uses (port guess, content not seen)". When DENIS read the first packets of that
+connection and they are **another protocol** (QUIC, TLS, SSH ...), the port said nothing and **no alert is raised** and
+nothing is learned. On VNC's port 5900 the same holds when DENIS saw the connection start, read its first packets and
+found no RFB banner (the VNC server always speaks first). On the port of a tool whose signature is a best guess
+(TeamViewer 5938, RustDesk 21115 to 21117, NetSupport 5405) **no alert is raised either when the first packets were read
+and are not the tool**, on TCP and UDP alike: DENIS raises no TeamViewer alert until it recognises TeamViewer (owner
+decision of 4.10.0). The price, said plainly: the TeamViewer signature is a best guess (built from public descriptions,
+one public capture agrees), so a real TeamViewer whose first packets look different is **missed** until a capture in a
+lab confirms or corrects the signature; the same holds for RustDesk and NetSupport. A port guess stays when no content
+was read. "No match" counts only when the program that read the packets carries the signature: an agent older than
+4.10.0 does not carry the 4.10.0 signatures, so its "no match" on these ports (and on VNC's) is a port guess, never a
+dropped alert; **update the agents** for the content checks of the new protocols. AnyDesk runs TLS on its own ports
+(vendor documentation): TLS there is still a port guess, worded "the content is TLS, as AnyDesk uses; TLS does not name
+the tool", and its `recognition` entry carries `protocol` `tls` (with `basis` `port`). *What another protocol can
+and cannot say:* DENIS reads the first packets of the connections between the same two addresses on the same port
+together, so "another protocol" (or "not the tool") removes the port guess only when the record holds **one** connection.
+When the device had several connections to that address and port in the 10 second window, or the record comes from an
+agent that does not say (older than 4.10.0), the alert is raised as a port guess, as before 4.10.0, and worded "port
+guess: perhaps not every connection was read" (`partly_read` `true` on the `recognition` entry). NetSupport's gateway speaks HTTP on
+5405 (best guess); a request whose User-Agent lies beyond the first 64 bytes stays plain HTTP, which is a port guess
+worded "the content is HTTP, as NetSupport Manager uses; HTTP does not name the tool" (`protocol` `http` on the entry).
+Recognition by content says what the first packets were, not who is at the other end; and no alert does not mean no remote access (a tool
+inside TLS on port 443 is seen by name only).
+
 *Allowed tools:* on the Rules page, in this rule's details (administrators), tick the tools your organisation
-uses: their use is never reported, on any site. Part of the rules export.
+uses: their use is never reported, on any site. Part of the rules export. The tool list there says, per tool, how
+DENIS can see it (4.10: `recognised_by`, any of `content`, `name` and `port`) and, for a tool with a content signature,
+how sure that signature is (`content_evidence`: documented or best guess).
 
 *Learning:* each device learns the tools it uses. While the site is in its learning period, and for the first
 learning period after this rule first saw the site's passive DNS (for names) or flows (for ports), every use is
 learned without an alert, so an update or turning passive DNS on does not report every existing helpdesk tool.
-After that the first use of a tool by a device is reported once and learned.
+After that the first use of a tool by a device is reported once and learned. A port guess is learned apart (4.10.0):
+it does not use up the first use, so a later use of the same tool seen by name (or content) is still reported once, at
+its full score, with "earlier seen as a port guess" in its first reason. A tool learned by name is never reported as a
+port guess afterwards. Your allowed tools apply to every basis.
 
 *Score:* 45 (low) for a workstation, phone or other device; 70 (high) for a server, NAS, industrial device or a device
-you placed at Purdue level 3 or below. *Cooldown:* one alert per device per hour; a tool first seen during that hour
+you placed at Purdue level 3 or below. A port guess scores 30 (low) and 55 (medium) instead, and is never high by
+itself: with the engineering-workstation points it is held at 69. *Cooldown:* one alert per device per hour; a tool first seen during that hour
 is not learned and is reported once the hour is over. Not on the never-quiet list. Use
 `--rule-weight remote_access_tool=<weight>`.
 
@@ -997,17 +1074,39 @@ on 3389 from source port 20417 makes one flow on 3389, not one per source port (
 handshake: a UDP service a device hosts on 1024..32767, reached from a client port below 32768, is still recorded on
 the client's port, and so is a TCP connection whose handshake DENIS did not see on a port it has not seen the device
 answer on (a device's own tunnel port is never taken). GRE and ESP are recognised **by their IP protocol number**,
-which fixes the kind; every other kind is recognised **by its port only**: the flow record carries no payload, so such a
-tunnel is a port guess. The alert's summary, its first reason and each evidence line say which, for every kind
-("WireGuard (by port, content not seen)", "IPsec (by IP protocol number)"), and the field `tunnel_basis` gives it per
-tunnel (`protocol_number` or `port`). A kind seen both ways in one window (PPTP's TCP 1723 and GRE, IKE and ESP) is
-named by its protocol number in all three places, its evidence line included; the evidence has one line per kind, in a
-fixed order, so the same traffic gives the same text every time. OpenVPN on port 1194 alone scores 40 instead of 55.
-Content checks (the OpenVPN handshake) come with content classification.
+which fixes the kind. WireGuard, OpenVPN and IKE (IPsec), and since 4.10.0 L2TP (its control connection request) and
+PPTP (its control connection request or reply), are recognised **by the content** of their first packets, on any port
+(4.10.0: the flow record carries the protocol DENIS recognised, see [connection protocols](connection-protocols.md)); a
+WireGuard tunnel on UDP 443 is a tunnel. A content hit scores 55 / 70 like a tunnel by IP protocol number. One weak
+spot, said plainly: WireGuard's data message (type 4) is recognised by four bytes and a length rule (documented, since
+4.8.0), so another protocol whose packets start `04 00 00 00` with a length that is a multiple of 16 would be taken for
+WireGuard on any port and raise this alert at 55 / 70 (not measured on real traffic; none of the public captures of the
+corpus does it). Every other hit is **by its
+port only**, a port guess. The alert's summary, its first reason and each evidence line say which, for every kind
+("WireGuard (by content)", "WireGuard (by port, content not seen)", "IPsec (by IP protocol number)"; a port hit whose
+first packets were read and match no protocol DENIS knows says "by port, the content matches no protocol DENIS knows"),
+and the field
+`tunnel_basis` gives it per tunnel (`content`, `protocol_number` or `port`), with `basis` (the strongest), `content_seen`
+and `recognition` (one entry per kind; `protocol_why` says why the content was not seen) beside it. A kind seen two ways
+in one window is named by the stronger (content, then protocol number, then port) in all three places, its evidence
+line included; the evidence has one line per kind, in a fixed order, so the same traffic gives the same text every
+time. When DENIS read the first packets on a tunnel port and they say it is not that tunnel, **no alert is raised** and
+nothing is learned: another protocol recognised on any tunnel port, first packets that match nothing on WireGuard's
+port (every packet of standard WireGuard is recognisable), or on OpenVPN's TCP 1194 or PPTP's TCP 1723 after a seen
+handshake. This holds when the record is of one connection; with several in the same window, or from an agent that does
+not say, the alert stays a port guess, worded "by port, perhaps not every connection was read" (`partly_read`). Only standard WireGuard: a variant that writes into the three reserved bytes after the type (best guess:
+Cloudflare WARP does) or uses other handshake lengths does not match, so on UDP 51820 it raises nothing; DENIS cannot
+tell such a variant from other traffic. An OpenVPN data stream on UDP 1194, L2TP on UDP 1701 after its first message and
+ESP inside UDP 4500 are not recognisable, so there "no match" stays a port guess. "No match" counts only when the
+program that read the packets carries the signature: an agent older than 4.10.0 has no L2TP or PPTP signature, so its
+"no match" on 1723 is a port guess (update the agents). A kind seen by port
+alone scores 40 instead of 55 (every kind since 4.10.0; OpenVPN only before).
 
 *Learning:* each device learns the tunnel kinds it uses: silently while the site learns and for one learning period
 after these rules first saw the site's flows. Afterwards the first use of a kind by a device is reported once and
-learned. *Score:* 55 (medium); 70 (high) for a server, NAS, IoT gadget, industrial device or a device you placed at
+learned. A port guess is learned apart (4.10.0): a later use of the kind seen by content or protocol number is still
+reported once, with "earlier seen as a port guess" in its first reason. *Score:* 55 (medium), 40 (low) when every new
+kind of the alert is a port guess; +15 (70, high; 55, medium, for a port guess) for a server, NAS, IoT gadget, industrial device or a device you placed at
 Purdue level 3 or below. The extra 15 uses what DENIS knows of the device when the window with the new tunnel is
 judged: a device seen for the first time whose type is not known yet scores 55, and DENIS often learns a new device's
 type a little after its first frames. When the type becomes known after the alert was raised (within 24 hours,
@@ -1022,7 +1121,7 @@ the console, the API and the alert's history. The waiting alerts are kept in mem
 **personal** noise profile (phones open IPsec for Wi-Fi calling) is recorded in the quiet stream instead. A limit
 (documented, not changed in 4.9.0): when the score without the extra 15 is under the minimum score, nothing is
 recorded, the kind is learned all the same and nothing waits for the type, so a type learned later does not bring an
-alert. With the defaults this does not happen (55, or 40 for OpenVPN on 1194, against the minimum of 30); it does with
+alert. With the defaults this does not happen (55, or 40 for a port guess, against the minimum of 30); it does with
 a lowered weight or a raised minimum, for example weight 0.5 (28 untyped against 35 typed) or a minimum between 55 and
 70.
 *Cooldown:* one alert per device per hour; a kind first seen during that hour is reported
@@ -1956,7 +2055,23 @@ Details and examples are in the [OT guide](ot-guide.md). In short:
   register), or a connection from the internet whose handshake completed to a device at level 2 or below, or to an
   industrial device without a level (score 80). Either address family. No learning (it is about the pair and the
   levels, like `ot_purdue_skip`); once per target, source (an IPv4 /24, an IPv6 /48 or the client) and port per six
-  hours. *False positives:* a vendor's support session through an approved path: add a rule exception.
+  hours. *On what it rests (4.10.0):* the field `basis` and the summary say it. A connection from the internet is
+  judged with the flow record of the same connection: RDP or VNC whose first packets are RDP or VNC is "recognised by
+  content" (`basis` `content`, `protocol` `rdp` or `vnc`; TeamViewer and RustDesk by their best-guess signatures:
+  `content_best_guess`). A connection whose content is RDP or VNC counts **on any port**, not only on the tool's own,
+  and the content names the tool before the port does (VNC on port 3389 is reported as VNC); `port` is then the port
+  the connection used. A best-guess signature (TeamViewer, RustDesk) counts only on that tool's own port: a best guess
+  alone never raises this high alert. When the first packets of that one connection were read and are another protocol, **no alert** is raised
+  (`inbound_from_public` still reports the connection); the same when the first packets on TeamViewer's or RustDesk's
+  port were read and are not the tool (DENIS raises no TeamViewer alert until it recognises TeamViewer; a real
+  TeamViewer whose first packets look different from the best-guess signature is missed until a lab capture confirms
+  it). TLS on RDP's 3389 (RDP with TLS security, or a later window of such a connection) and on AnyDesk's ports, and HTTP
+  on RustDesk's WebSocket port 21118, are port guesses that say the content is TLS or HTTP (`protocol` `tls` or `http`).
+  Otherwise, also when the record may hold more than one connection (`partly_read`), when the first packets on 3389 or 5900 were read and match nothing (a scanner's empty connection
+  request is not decided as RDP and still looks like an RDP attempt), when the program that read them does not carry
+  the signature (an agent older than 4.10.0: update the agents), and always for east-west traffic (DENIS does not read
+  its content), the alert is a port guess: the score stays 70 / 80 and the summary ends with "(port guess)". *False positives:* a vendor's support session through an approved path: add a
+  rule exception.
 * `ot_write_rate` *(4.3)*: a path **writes more than five times its largest hour of the last 14 days**, and at least
   100 times in the clock hour. Score 55, +10 at more than 20 times (and at least 500). *Learning:* per path, the
   largest number of writes in one clock hour of each of the last 14 days; a path is judged once this rule has known it
@@ -2429,9 +2544,10 @@ decided, without adding work for every packet. The work is done where a decision
   not switched on), `excluded_type` (the rule leaves this kind of device out), `off` (the rule is switched off), `waiting` (a rule
   with a count or a sequence that has not reached it yet) and, since 4.5, `needs_sequences` (*needs Sequences and
   counts*: an own rule with a count or a sequence while *Sequences and counts* is off; before 4.5 this was reported as
-  `needs_traffic_analysis`). `off`, `held`, `paused_by_meter`, `trial`, `needs_traffic_analysis`, `needs_sequences`,
+  `needs_traffic_analysis`), and since 4.10.0 `usual` (*usual for this device*: the device does this on several days and this
+  time was no larger than usual; `lan_sweep`). `off`, `held`, `paused_by_meter`, `trial`, `needs_traffic_analysis`, `needs_sequences`,
   and `learning` for a device, are states rather than events: they are worked out when you ask, not recorded while
-  detection runs. `excluded_type` is reserved for the rules that leave a device type out; until a rule reports it, it does not appear.
+  detection runs. `excluded_type` is noted by `lan_sweep` for an access point (since 4.10.0).
 * **Where it appears.** On a rule's row, a small *N not raised* tag (with the counts per reason on hover), and in its details a
   section **Why it did not raise** with the states that keep it from raising now and its last decisions. On a device, the list
   **Rules that looked at this device** (the latest decision of each rule, for example *Cooldown, 10:42, not raised*), whether

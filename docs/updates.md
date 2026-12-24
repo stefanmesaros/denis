@@ -54,6 +54,10 @@ list block every match by itself). A database that holds neither keeps its floor
 one that holds either is restored from the copy when the update goes back. Without a restore: stop DENIS and run
 `denis secrets undo-v77` ([Operations](operations.md#rolling-back-v77)).
 
+4.10.0 does not raise the floor, but an older version refuses the recovery codes of the authenticator app that 4.10.0
+converted or made (the sign-in with the app itself is not affected):
+[Recovery codes after going back](operations.md#recovery-codes-after-going-back-4100).
+
 Limits, stated plainly:
 
 * This works between two versions that both know the floor: **4.6.0 and later, on SQLite**. Going back from 4.6.0 to

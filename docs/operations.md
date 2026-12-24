@@ -2,13 +2,14 @@
 
 ## Backup and restore
 
-**In the console** (*Health* → Backups, administrators): DENIS backs its own database up **every day** and keeps the
-newest 7 (change or switch off the schedule there, keep up to 60). *Back up now* makes one by hand; each backup can be
+**In the console** (*Settings → Data → Backups*, administrators): DENIS backs its own database up **every day** and keeps the
+newest 7 (change or switch off the schedule in the card *Backup schedule* below it, keep up to 60). *Back up now* makes one by hand; each backup can be
 **downloaded** or deleted. They are written to the `backups` folder beside the database (`/var/lib/denis/backups/`
 for the installer's layout), named `denis-auto-…`, `denis-manual-…`; the copies made before an update
 (`denis-before-…`) are listed too, but the updater looks after those. Only scheduled backups are ever removed
 automatically. DENIS refuses to make a backup when the disk could not hold it, and the Health page warns when the
-newest backup is too old. A backup on the same disk does not survive the disk: fetch some copies elsewhere. A backup is written under a temporary name
+newest backup is too old. A backup on the same disk does not survive the disk: fetch some copies elsewhere, or let DENIS write its backups to
+another disk of the computer ([below](#backups-on-another-disk-4100-experimental)). A backup is written under a temporary name
 of its own (`….partial`) and gets its real name only once it is complete and the integration secrets are taken out; two
 backups started in the same second (two clicks, or a click and the schedule) each get their own file (the second one
 named `…-2.db`), and a backup never replaces a file that is already there. If the folder cannot be written to disk right
@@ -18,6 +19,14 @@ only writes a warning to the log (no message in the console, no Health line). If
 part-way (the disk fills up, say) the unfinished file is removed, and one left by a crash or a power loss is never
 listed, never counted as the last scheduled backup, never uploaded to an MSP, and is removed by the backup job at its
 next start (with the journal file SQLite may leave beside it). The list never offers a partial copy for restore. A database file that is damaged at start is reported with its path.
+
+**Who can read the copies (4.10.0).** On Linux and macOS every copy DENIS makes of a database in the `backups` folder is
+created readable and writable by the DENIS user only (mode `0600`), and so are the copies a tenant import and the
+automatic rollback of an update put in place. The `backups` folder and the folders in it are made
+with mode `0700`, and each start sets an existing `backups` folder, `backups/tenants` and the folders in it, and the
+`backups` folder of each tenant back to `0700`. A folder it cannot change (a link to another place, another owner, a file
+system without modes) is named in the log and the start goes on. A job of another user that fetches backups needs to run
+as the DENIS user or as root.
 
 **Connection lines are not part of a backup (4.9.0).** Every backup, scheduled or by hand, leaves out the rows of the
 [connection lines](#connection-lines) (`connection_lines`) and the record of lost ones (`connection_line_loss`); the
@@ -280,6 +289,158 @@ What a restore cannot bring back, and what DENIS notices (4.5):
 before you need it: `denis serve --db /backups/denis-2026-09-21.db` opens a backup in a console **without
 capturing anything**, so you can check it safely (see below).
 
+## Keeping the data on another disk: `denis storage` (4.10.0, experimental)
+
+DENIS keeps its data in one folder (packaged: `/var/lib/denis`). `denis storage` can move the data to a folder on another
+disk of the same computer, and back. **Moving the data is experimental**: nothing moves until an administrator asks for a
+move with a typed phrase and a password. It can be done in the console ([below](#storage-in-the-console-settings-data-storage-and-disks)), with the
+command line or with the [API](api.md#storage-4100-experimental). It was tested with a stop after every step of
+the move, but not yet on real hardware with a second disk.
+
+What moves: `denis.db`, `control.db`, the databases and folders of the tenants, `backups`, GeoIP files and the agent builds.
+What stays in the folder it was in (the *system folder*): `secrets.key`, the record of revocations, the certificate, and the
+small file `storage.json`, which says where the data is. The key is therefore never on the disk whose values it opens.
+
+```bash
+denis storage status                      # where everything is, how the last move ended, which old copies are kept
+denis storage move --to /mnt/disk2/denis  # DENIS makes /mnt/disk2/denis/denis-data
+denis storage move --to home              # back to the system folder
+denis storage backups --to /mnt/disk2/denis  # only the backups, see below
+denis storage cancel                      # take back a move that has not begun
+denis storage use-old-copy                # the other disk is lost: use the copy the move left
+denis storage remove-old-copy             # delete the old copies
+```
+
+Run the commands as the user DENIS runs as, with the same `--db` (and `--data-dir`) as the service:
+`sudo systemctl stop denis`, then `sudo -u denis denis storage move --to /mnt/disk2/denis --db /var/lib/denis/denis.db`.
+If the service gets its data directory from `/etc/denis/env` (`DENIS_DATA_DIR`), give that folder with `--data-dir`: no shell reads
+that file. `storage move` and `storage backups` stop when the folder holds no `secrets.key` (`storage_data_dir_unsure`), because then it is
+not the folder the service uses. The commands `install.sh --storage` prints have the right folder.
+
+* **Before.** Take a backup, and prepare the disk (next part). Network drives, FAT, exFAT and NTFS, and file systems in
+  memory are refused. Without the preparation the packaged systemd service may not write to the disk, and DENIS does not
+  start after the move (`storage_read_only`).
+* **During.** DENIS is stopped and does not watch the network while the data is copied: minutes, depending on its size. Every
+  file is compared with its source and every database is checked before the copy is used. The change itself is one write of
+  `storage.json`. If the move fails, or the computer loses power, DENIS goes on with the data where it was; `status` and the
+  audit log (`storage.moved`, `storage.move_failed`) say how it ended. The other changes are audited too, from the command line and the API: `storage.move_cancelled`,
+  `storage.old_copy_removed`, `storage.backup_place_changed`, and `storage.move_requested` for a move asked for through the API. A move that was interrupted is not repeated by itself.
+* **After.** The old copy stays under other names (`denis.db.moved-<time>` and so on) until you delete it. It is out of date
+  from the first minute. At the old names `denis.db` and `control.db` there is now a short text file. Leave it there: it makes
+  a DENIS that does not find `storage.json`, or an older version, stop instead of starting with an empty database.
+  A second move waits until all files of the last old copy have their other names (`storage_old_copy_not_aside`). Every start of DENIS tries
+  this again and its log says what is in the way. If the old copy was on a disk that is lost for good, make an empty folder at the path it was in
+  and run `denis storage remove-old-copy`.
+* **The disk is not there.** DENIS does not start (`storage_not_mounted`) and writes nothing to the system disk. Mount the disk
+  and start again. If the disk is lost, restore a backup, or run `denis storage use-old-copy`: everything recorded since the
+  move is missing in that copy. Blocks and quarantines set after that time are not known to it: check them on the equipment.
+  If the data was in the system folder when you use an old copy on another disk, what was there is kept as the new old copy.
+* **The disk goes while DENIS runs.** DENIS checks the disk of its data every minute. When it is gone (three checks in a row, 5 seconds apart, or
+  no answer), DENIS writes an error with the code `storage_lost` to its log, sends one message to every enabled notification
+  channel and stops with an error, so that nothing is written to the system disk in its place. The message is a best effort: it is sent from settings DENIS
+  keeps in memory, gets 10 seconds, and is not repeated. It ignores a channel's minimum score, its policy and the maintenance mode. A change of the
+  channels counts for it within a minute. From the loss to the end it takes less than two minutes, less than three when the
+  disk hangs. A service manager that restarts DENIS gets `storage_not_mounted` until the disk is back.
+  There is no audit entry, because the audit log is on that disk. An agent (`denis agent`) stops in the same way without a message of its
+  own; its master reports that it went silent.
+* **The disk became read-only while DENIS runs.** DENIS goes on, but can save nothing; Health says so (`storage_read_only`).
+* **Going back to a version before 4.10.0.** Move the data home first. The older version cannot read `storage.json`; it stops at
+  the text file.
+* **PostgreSQL.** The database is on its server, so the data cannot be moved away (`storage_database_external`). Data that was
+  moved before the change to PostgreSQL can be moved home; give `--database-url` and stop every node that uses the folder.
+* **Not moved:** a database that is not in the data folder itself (`storage_database_elsewhere`), the files a restore kept
+  (`*.before-restore-*`), and anything DENIS did not make. Links in the data folder are refused (`storage_source_not_plain`).
+  After a move from another disk such files are in the folder of the old copy and are deleted with it.
+
+### Storage in the console: Settings, Data, Storage and disks
+
+An administrator of the whole installation, signed in to its main console (not with an API token, not through an MSP, not a
+tenant's console), sees the card **Storage and disks** in Settings, Data (address `#settings/storage`; the Settings search
+finds it). It shows for the data and for the backups where they are, the disk (file system, free space), the size DENIS uses,
+problems, a move that was asked for, how the last move ended, the old copies, the places backups were stored before and the
+other disks of the computer. A size or count that DENIS cannot read is shown as *not known*, never as none.
+
+* **Check** (in every dialog) runs the same checks as a change, and changes nothing.
+* **Move the data to another disk** and **Move the data back to the system disk** (Experimental) ask for the typed phrase the
+  dialog shows and your password (an account with single sign-on or only a passkey needs a sign-in of the last 10 minutes
+  instead). DENIS restarts and copies the data; the page waits and says how it ended. **Cancel the move** takes back a move
+  that has not begun. **Remove the old copies** deletes them for good.
+* **Store backups on another disk** and **Store backups with the data again** take effect at once.
+* Prepare the disk first (next part); the card names the installer command when no usable disk is listed.
+
+In Settings, Data, Backups a backup from an earlier place is marked, and the list says when a place cannot be read. The Health
+warnings about the disks have a button that opens the card.
+
+### Preparing the disk: `install.sh --storage` (4.10.0)
+
+Neither DENIS nor its installer formats, partitions or mounts a disk. That is your part, once:
+
+1. Put a file system on the disk (ext4 or xfs, for example) and make the folder it is mounted at: `sudo mkdir -p /mnt/disk2`.
+2. Add it to `/etc/fstab` by its UUID (`lsblk -f` shows it), with `nofail`, so that the computer starts without the disk too:
+   `UUID=<uuid> /mnt/disk2 ext4 defaults,nofail,x-systemd.device-timeout=30s 0 2`
+3. `sudo systemctl daemon-reload && sudo mount /mnt/disk2`, then `findmnt /mnt/disk2` must show the disk.
+4. With the [installer](deployment.md) of 4.10.0 or newer: `sudo bash install.sh --storage /mnt/disk2/denis`
+
+Step 4 makes the folder, gives it to the user `denis` (mode 700), and with systemd lets the service write there with the
+drop-in `/etc/systemd/system/denis.service.d/storage.conf`. DENIS is restarted if it runs. Where DENIS 4.10.0 or newer is installed, nothing
+is downloaded or updated; an older DENIS, or a computer without one, gets the installation or update as usual. No data moves:
+the installer prints the commands of the next step. `--dry-run` only checks. Run it again for a second disk; later updates keep the drop-in.
+
+* **Which folder.** The full path, on a mounted disk that is not the system disk. Only the last folder of the path is made. If you
+  give the mount point itself, DENIS gets the folder `denis` in it. Every folder above must belong to root, be writable by root
+  only, and let others pass (mode 755). Refused: a link anywhere in the path, folders of the system, `/home`, `/tmp` and `/run` (the
+  service does not see them as you do), quotes, `\`, `%`, `$` and backquotes in the path, and a folder with somebody else's files. A space
+  in the path is possible.
+* **If the disk is not there at a start of the computer.** The service waits for the mount, then starts anyway: without the disk
+  of the backups DENIS runs and only the backups fail; without the disk of the data DENIS itself refuses and the log says why. After
+  you mounted the disk, run `sudo systemctl reset-failed denis; sudo systemctl restart denis`, so that the service may write to it.
+* **By hand** (an installation without the installer): `sudo install -d -o denis -g denis -m 700 /mnt/disk2/denis`, and
+  `sudo systemctl edit denis` with `[Service]` and `ReadWritePaths=-/mnt/disk2/denis`, then a restart.
+* **OpenRC (Alpine), `--no-service`:** the folder is all that is needed. **Docker:** see [Docker](docker.md#data-or-backups-on-another-disk).
+* **Uninstalling.** `--uninstall` keeps everything. `--uninstall --purge` deletes `/var/lib/denis`, with the key, and **leaves and
+  names** what is on other disks, and a system folder of your own (`DENIS_DATA_DIR` in `/etc/denis/env`). Only `--uninstall --purge --purge-storage` deletes DENIS's folders there too (`denis-data`,
+  `denis-backups` and old copies, no other file). If one of the disks is not mounted, or a folder is not this installation's, it stops before
+  anything is removed.
+* **An older version.** The installer refuses `--version` before 4.10.0 while the data is on another disk: move the data home first.
+
+How sure: the installer's steps were tested with stand-ins for the system's commands. How systemd behaves with a disk that is
+absent or slow at the start is a best guess until it was checked on real hardware.
+
+### Backups on another disk (4.10.0, experimental)
+
+The backups can go to a disk of their own; the data stays where it is, and DENIS keeps running:
+
+```bash
+denis storage backups --to /mnt/disk2/denis   # DENIS makes /mnt/disk2/denis/denis-backups (also: Settings, Data, Storage and disks)
+denis storage backups --to home               # new backups go to the data's own folder again
+denis storage status                          # the place in use, and the places used before
+```
+
+It is experimental because it was not yet checked on real hardware with a second disk. The rules for the folder are those
+of a move of the data (mounted, empty, owned by the user DENIS runs as, mode 700, a local file system, not the system disk).
+Prepare the disk first (`sudo bash install.sh --storage /mnt/disk2/denis`, the part above) here too;
+without it the packaged systemd service may not write there: every backup fails and Health says so.
+
+* **What goes there.** Every backup made from then on, by hand or by the schedule: the installation's own (SQLite or a
+  PostgreSQL dump), those of each tenant (`denis-backups/of-tenants/<tenant>/`) and, on an MSP, the backups that customers and
+  agents upload (`denis-backups/from-agents/<agent>/`). `denis backup <file>` writes to the file you name, as before.
+* **What stays.** The copies before an update or a migration (`denis-before-…`) stay in the `backups` folder of the data: going
+  back to the previous version must work without the other disk. Existing backups are not copied or deleted. The console
+  still lists, downloads and deletes them. The schedule counts and removes only what is in the place in use, so the backups of an
+  earlier place stay until a person deletes them. The first scheduled backup at a new place is made at the next check, within
+  about 15 minutes. The limit for uploaded backups counts the place in use only.
+* **The disk is not there, or it became read-only.** DENIS starts and watches the network as before. No backup is made and
+  **none is written to another place**; nothing is created under the empty mount folder. *Back up now* answers
+  `backup_place_unavailable`, a scheduled backup is reported as failed and tried again every 15 minutes, an upload is refused
+  with `503`, the audit log gets `backup.failed`, and Health warns (`backup_place_unavailable`). The list shows what is in the
+  places that can be read. Connect the disk, or change the place; neither needs a restart.
+* **Restore.** `denis restore <file>` takes any backup file, from any disk, and does not need the place for backups.
+* **On the same disk as the data.** If the data was moved to another disk, `--to home` means the `backups` folder of the data on that
+  disk. The command says so when the chosen folder is on the same disk as moved data: such a backup does not survive the disk.
+* **Two nodes (PostgreSQL).** The place belongs to one computer. Run the command on each node.
+* **Going back to a version before 4.10.0.** The older version does not read `storage.json`: it writes backups to the data's own folder again and
+  does not list those on the other disk.
+
 ## Looking at a database without capturing: `denis serve`
 
 ```bash
@@ -508,7 +669,8 @@ known only for traffic between two devices (confirmed when the handshake was see
 * **Delete them all at once.** *Settings → Data → Connection lines → Delete all connection lines* (an
   administrator of the whole installation; never an API token, never through the MSP channel) deletes every line written
   until then and the record of lost ones counted until then, after a confirmation, **including the lines kept for alerts and incidents**
-  (it is an explicit delete, not the space limit). It cannot be undone. It runs in the background in chunks of 2,000
+  (it is an explicit delete, not the space limit). The [records already kept with alerts](alerting.md#the-connections-behind-an-alert)
+  stay (4.10.0). It cannot be undone. It runs in the background in chunks of 2,000
   with a pause of 15 ms, so recording and the capture go on; when it has ended it is audited as
   `connection_lines.delete_all` with the number of rows and Health shows the space again (the request itself is
   audited at once, `connection_lines.delete_all.started`, so a stop before the end leaves it on record). Relations and looked-up names
@@ -1102,6 +1264,8 @@ of what it should see is missing:
 | The capture's signal buffer was full N times | More ARP and DHCP signals arrived between two checks than the buffer holds (for example a DHCP flood or a sweep). Address conflicts and forged ARP or DHCP servers are kept ahead of routine requests, so what was dropped was mostly routine. |
 | Packet capture had to wait N times | The queue of observations waiting to be stored filled up, so the capture stopped reading packets for a moment and the network card may have dropped some. The database or disk is too slow: see [When the database cannot keep up](#when-the-database-cannot-keep-up). Shown for an hour. |
 | N traffic windows were dropped | Ten-second traffic summaries were thrown away because the part that stores traffic was behind; those flows are missing from the traffic views. Same cause and same section. Shown for an hour. |
+| No backup is made: the place for backups on another disk cannot be used (4.10.0) | The disk chosen with `denis storage backups --to` is not mounted, is read-only, or holds the folder of another installation; change the place in Settings, Data, Storage and disks if the disk is gone. The warning names the cause (`storage_not_mounted`, `storage_read_only`, `storage_marker_mismatch`). DENIS runs on and writes no backup elsewhere. See [Backups on another disk](#backups-on-another-disk-4100-experimental). |
+| The disk that holds DENIS's data is read-only now (4.10.0) | The disk the data was moved to (`denis storage move`) became read-only while DENIS runs, often after an error of the disk. Nothing is saved. Code `storage_read_only`. See [Keeping the data on another disk](#keeping-the-data-on-another-disk-denis-storage-4100-experimental). |
 | N alert notifications were not sent | Only with `--webhook-volatile` (the old in-memory queue was full). The alerts are still stored and shown in the console; check Settings → Notifications. Shown for an hour after the last dropped notification. |
 | N notifications could not be delivered in the last hour | The receiver refused them, or the alert was too old by the time it could be sent. They are given up on, listed under Settings → Notifications → Deliveries, and can be sent again from there. |
 | Notifications for a channel have been waiting for N | A channel's oldest message has waited more than 15 minutes because the receiver cannot be reached or does not accept it. They are sent again automatically. |
@@ -1125,6 +1289,7 @@ of what it should see is missing:
 | Reports of these agents went missing / Remote agents dropped N flow records / Two collectors report as the same agent (4.5) | A gap in an agent's report sequence (from 4.5.4 read from the batch ledger, so a restart of the master does not clear it; shown for a day, with the number of reports and the age of the last gap), records its full buffers pushed out while the master could not take them, or two processes with one agent id (a cloned machine). |
 | Reports of these sites were interrupted on this master / failed every time and were set aside / were refused by this master (4.5.4) | A part or all of a report a remote site sent is not in this database. Each warning names the sites with a count and the age of the newest case, for a day; **Sites** lists every case of the last 7 days with its time span and reason. See [Gaps in what a remote site reported](#gaps-in-what-a-remote-site-reported). |
 | DENIS could not read these switches from this server for N readings in a row (4.6.0) | Three or more attempts in a row to read a switch that is switched on failed. This server gets no answer; that does not say the switch is down. Check the address, the SNMP credentials and the route from this server ([Troubleshooting](troubleshooting.md)). |
+| The stored address of these integrations contains a user name or password: … (4.10.0, code `address_with_credentials`) | The integration was saved before DENIS refused such an address. It keeps working. Open each one in *Settings*: the address is shown without that part. Enter the credentials in the fields made for them, save, and change that password, because earlier backups and copies may contain it. |
 | N actions made by DENIS through a route it no longer uses have no end time (4.7.0, code `nac_no_end`) | Two kinds of record that no job ends: the expiry and the reconcile job leave them, so only a person can. Switch ports the first port control (4.0 and 4.1) switched off, and blocks made through a connector's own Block request (up to 4.6, marked "Old Block request" in the list). The note counts the records still in force, by kind and by connector. Release port actions under *Network* → *Response* → *Currently blocked by DENIS*; where DENIS can no longer do that (the switch was removed, has no write credential or another address, or the port was renamed) close the record with *Resolved by hand*. Blocks of the old Block request are released on the device by hand since 4.9.0, then closed with *Resolved by hand*. The note just before it in the list, "N enforcement actions by DENIS are in force" (code `nac_ports_disabled`), counts every action in force of every kind and ends when each one ends. |
 | Record N: DENIS cannot release / no longer releases / does not release the block of … made through … by an old Block request (4.9.0, codes `nac_old_row_manual_release`, `nac_old_row_connector_gone`, `nac_old_row_no_target` and `nac_old_row_other_destination`) | One warning per record (at most ten) that the start-up check of 4.9.0 found still in force and that DENIS does not release: since 4.9.0 it releases none of them (`nac_old_row_manual_release`; UniFi client blocks are turned into ordinary actions instead), and it names three cases on their own: its connector was removed or is of a kind this version does not know (`nac_old_row_connector_gone`), the record does not say what was blocked (`nac_old_row_no_target`), or a UniFi record names another controller or site than the connector does now, or does not say which (`nac_old_row_other_destination`: remove the block on the controller and site where it was made). Remove the block on the device by hand (the entry DENIS made has a name or comment beginning with `DENIS`), then close the record under *Network* → *Response* → *Currently blocked by DENIS* with *Resolved by hand* (the password, a reason and the tick). The warning goes when the record is closed. See [Actions with no end time](enforcement.md#actions-with-no-end-time-470). |
 | Switch readings are late (4.6.0) | The newest scheduled reading of a switch started more than two intervals after it was due. The switches are read one after another, so a slow or silent switch delays the others. |
@@ -1139,7 +1304,7 @@ the console; their codes do not change. The other warnings new in 4.6.0 carry a 
 review): `switch_unreadable`, `switch_reads_late`, `switch_counters_skipped`, `switch_counters_not_offered`,
 `switch_not_allowed`, `db_migrated_without_copy`, `backup_copy_heavy`, `db_wal_large`, `east_west_capped`,
 `passive_dns_capped`, `flows_unchecked`, `nac_unlisted_moves`, `nac_ports_disabled`, `nac_no_end` (4.7.0), `nac_old_row_connector_gone` and `nac_old_row_no_target` (4.9.0), `nac_plain_credentials`,
-`nac_invalid_config`, `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`,
+`nac_invalid_config`, `address_with_credentials`, `msp_mirror_not_sending` and `storage_read_only` (4.10.0), `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`,
 `agent_batches_dropped`, `agent_batches_lost`. The problems of the computer (4.8.0) are `host_clock_unsynchronised`,
 `host_capture_not_reading`, `host_swap_pressure`, `host_backup_space_low` and `host_restart_wanted` (advice); see
 [Problems of the computer in Health](#problems-of-the-computer-in-health-480). A script matches the code, never the
@@ -1693,7 +1858,7 @@ listed switches, controllers or RADIUS servers reported (who signed in, from whi
 device and port, since when, and how it ended), with its indexes. Nothing else changes, and V67 keeps the compatibility
 floor: a 4.6.0 build that does not know V67 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)),
 it just does not write, prune or show the table. To remove it by hand anyway, stop DENIS first (on a database at V68 or
-newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
+newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1724,7 +1889,7 @@ newest state of each PoE port), `port_hourly` and `switch_hourly` (the hourly fi
 Nothing else changes, and V68 keeps the compatibility floor: a 4.6.0 build that does not know V68 uses such a database
 as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)); it leaves the new
 columns empty and does not write or prune the four tables. To remove the tables by hand anyway, stop DENIS first (on a
-database at V69 or newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
+database at V69 or newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1759,7 +1924,7 @@ the outcome, a reason code and numbers such as the answer time, never text the t
 each check and when it is due) and `check_hourly` (the hourly figures). The checks themselves are a setting
 (`checks.list`), not a table, and stay. Nothing else changes, and V69 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the
-tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71",
+tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71",
 "Rolling back V70"), then:
 
 ```sql
@@ -1792,7 +1957,7 @@ result of the newest collection and the device's own time stamps it is compared 
 per change, save, or restart with unsaved changes), with two indexes. No configuration, command or user name is stored.
 Nothing else changes, and V70 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the tables by hand anyway, stop DENIS first (on
-a database at V71 or newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71"), then:
+a database at V71 or newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1840,7 +2005,7 @@ PRAGMA user_version = 70;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V71 creates the indexes
-again. On a database at V72 or newer, take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72"). To go further back, continue with "Rolling back
+again. On a database at V72 or newer, take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72"). To go further back, continue with "Rolling back
 V70". The SQLite steps are run against a real file in `store/sqlite/tests_v71.rs`.
 
 ### Rolling back V72
@@ -1878,7 +2043,7 @@ PRAGMA user_version = 71;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V72 creates the indexes
-again. On a database at V73 or newer, take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73"). To go further back,
+again. On a database at V73 or newer, take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73"). To go further back,
 continue with "Rolling back V71". The SQLite steps are run against a real file in `store/sqlite/tests_v72.rs`.
 
 ### Rolling back V73
@@ -1906,7 +2071,7 @@ PRAGMA user_version = 72;
 
 Nothing is lost that people see: the Sites page, Health and the notices read the same parts from the reason. The next
 start of a build with V73 adds the column again, empty; rows written before that are read by their reason. On a
-database at V74 or newer, take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74"). To go further back, continue with
+database at V74 or newer, take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74"). To go further back, continue with
 "Rolling back V72". The
 SQLite steps are run against a real file in `store/sqlite/tests_v73.rs`.
 
@@ -1935,7 +2100,7 @@ PRAGMA user_version = 73;
 
 Dropping the table drops its index with it. What is lost: the receipts of the last hour; a build with V74 that starts on
 the result makes the table again, empty, and does not know the requests of that hour (their frames are refused anyway
-once they are older than two minutes). On a database at V75 to V77, take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75"). To go further
+once they are older than two minutes). On a database at V75 to V77, take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75"). To go further
 back, continue with "Rolling back V73". The SQLite steps are run against a real file in `store/sqlite/tests_v74.rs`.
 
 ### Rolling back V75
@@ -1985,7 +2150,7 @@ row per written device row (best guess: a few microseconds each; not measured on
 cycles, so the skipped read mostly helps a quiet register. Narrowing the triggers to the columns the relay sends needs
 a new schema step and is planned, not done. On PostgreSQL drop the triggers and the function before
 the sequence: a write of the register fails while a trigger names a sequence that is gone. To go further back, continue with "Rolling back V74". The SQLite steps are run against a real file in
-`store/sqlite/tests_v75.rs`. On a database at V76 or V77, take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76").
+`store/sqlite/tests_v75.rs`. On a database at V76 or V77, take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76").
 
 ### Rolling back V76
 
@@ -2078,7 +2243,7 @@ version cannot start on that database at all. Take one of the two ways back:
    `prepare_block` unless its stored trial is readable and names a live time (a list in a trial, one with no trial text and one whose
    text cannot be read go back; its blocks wait for a person; "Rolling back V76"), sets the floor row back to
    `{"schema": 65, "version": "4.6.0"}`, the schema to version 76 and adds the audit entry `secrets.undo_v77` (with the
-   ids of those lists). A database that is not at 77 is left alone. From 4.8.0 on a database is at 78 or newer: take those off first ("Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78"), then run the command. The last line of a done undo depends on the database: on SQLite it says to start the previous version; on PostgreSQL it says the previous version does not start yet (4.6.2 accepts at most schema 72) and names the two ways on, the restore of the `pg_dump` taken before the update, or the steps "Rolling back V76" to "Rolling back V73" on the main schema and on every tenant schema. On SQLite it refuses while a `denis run` or
+   ids of those lists). A database that is not at 77 is left alone. From 4.8.0 on a database is at 78 or newer: take those off first ("Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78"), then run the command. The last line of a done undo depends on the database: on SQLite it says to start the previous version; on PostgreSQL it says the previous version does not start yet (4.6.2 accepts at most schema 72) and names the two ways on, the restore of the `pg_dump` taken before the update, or the steps "Rolling back V76" to "Rolling back V73" on the main schema and on every tenant schema. On SQLite it refuses while a `denis run` or
    `denis agent` uses the file (`already_running`) and holds the file's run lock until it is done. Nothing else is lost. On PostgreSQL the findings index of V77 stays (harmless; the SQL below drops it).
    Tenants' and agents' databases hold no single sign-on secret; run the command on them (`--db`) or the SQL below when
    they hold a list in its trial, or to set their schema number back. Do **not** start 4.7.0 or newer on it again unless
@@ -2122,7 +2287,7 @@ found that a person decides on, and the pairs a person rejected or unlinked), wi
 and V78 keeps the compatibility floor: a 4.7.x build that does not know V78 uses such a database as it is (SQLite; on
 PostgreSQL an older build refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)), it
 just does not know the planned devices. To remove the tables by hand anyway, stop DENIS first (on a database at V79 or
-newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79"), then:
+newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2183,7 +2348,7 @@ listed, with four indexes. Nothing else changes, and V80 keeps the compatibility
 such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)),
 it just does not show the syslog lines. The kind, transport and format of a row have no CHECK constraint, so a value a
 later version adds needs no rebuild of the table. To remove the table by hand anyway, stop DENIS first (on a database at
-V81 or newer, take those off first: "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81"), then:
+V81 or newer, take those off first: "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2236,6 +2401,71 @@ in batches; until a line is filled, a search by someone who may not see names fi
 fields from it. To go further back, continue with "Rolling back V80". The SQLite steps are run against a real file in
 `store/sqlite/tests_v81.rs`.
 
+### Rolling back V85
+
+Schema V85 (4.10.0) adds two tables and nothing else: `alert_evidence`, one row per alert that names another side, with
+[the record of its connections](alerting.md#the-connections-behind-an-alert), and `alert_evidence_state`, one row that
+says how far the job that writes them has got. No older table changes, and V85 keeps the compatibility floor: a build that
+does not know V85 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back without a
+restore](updates.md#going-back-without-a-restore-from-460)). It writes no records, and an alert it deletes takes its record
+along. To remove the tables by hand anyway, stop DENIS first (on a database at V86, take that off first:
+"Rolling back V86"), then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE alert_evidence_state;
+DROP TABLE alert_evidence;
+UPDATE schema_version SET version = 84 WHERE version = 85;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE alert_evidence_state;
+DROP TABLE alert_evidence;
+PRAGMA user_version = 84;
+```
+
+What is lost: the stored records of the connections behind the alerts. The alerts, the connection lines and the looked-up
+names stay. The next start of a build with V85 creates the tables again, empty; it writes records for new alerts only. To
+go further back, continue with "Rolling back V84". The SQLite steps are run against a real, filled file in
+`store/sqlite/tests_v85.rs`.
+
+### Rolling back V86
+
+Schema V86 (4.10.0) adds four columns and nothing else. On `connection_lines`: `packets_out` (the packets the device sent)
+and `tcp_seen` (which TCP segments were seen in each direction). On `dns_names`: `ttl` (the smallest lifetime in the newest
+answer, in seconds) and `chain` (the CNAME names that led to the address). An empty column means "not recorded", as in every
+row from before. V86 keeps the compatibility floor: a build that does not know V86 uses such a database as it is (SQLite;
+on PostgreSQL an older build refuses it, [Going back without a
+restore](updates.md#going-back-without-a-restore-from-460)) and leaves the columns empty. To remove them by hand anyway,
+stop DENIS first, then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+ALTER TABLE dns_names DROP COLUMN chain;
+ALTER TABLE dns_names DROP COLUMN ttl;
+ALTER TABLE connection_lines DROP COLUMN tcp_seen;
+ALTER TABLE connection_lines DROP COLUMN packets_out;
+UPDATE schema_version SET version = 85 WHERE version = 86;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+ALTER TABLE dns_names DROP COLUMN chain;
+ALTER TABLE dns_names DROP COLUMN ttl;
+ALTER TABLE connection_lines DROP COLUMN tcp_seen;
+ALTER TABLE connection_lines DROP COLUMN packets_out;
+PRAGMA user_version = 85;
+```
+
+What is lost: only those four figures; the connection lines, the names and the records kept with alerts stay. The next
+start of a build with V86 adds the columns again, empty. To go further back, continue with "Rolling back V85". The SQLite
+steps are run against a real, filled file in `store/sqlite/tests_v86.rs`.
+
 ### Rolling back V84
 
 Schema V84 (4.9.0) adds the stored revision of the Traffic records and nothing else: a value that changes whenever a
@@ -2246,7 +2476,8 @@ itself. On SQLite it is one settings row, `traffic.revision` (sixteen random byt
 deleted record is never answered "unchanged". No table or column changes, and V84 keeps the compatibility floor: a
 build that does not know V84 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going
 back without a restore](updates.md#going-back-without-a-restore-from-460)); its deletes fire the triggers, which
-change only that revision. To remove it by hand anyway, stop DENIS first, then (the triggers first):
+change only that revision. To remove it by hand anyway, stop DENIS first (on a database at V85 or newer, take that off
+first: "Rolling back V86", "Rolling back V85"), then (the triggers first):
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2369,6 +2600,49 @@ restart). **Send again those not delivered** on a channel, and **Send again** on
 a given-up message once more (alerts up to 7 days old); both are audited. The SIEM incidents stream and the command-line
 webhook are channels of the same queue. A message is kept 30 days after it was delivered and 90 days after it was given
 up on; waiting messages are never pruned by count.
+
+### Rolling back control schema C2 (4.10.0)
+
+4.10.0 adds one column to the MSP's operators in the control store: `must_change` (a technician made or given a new
+password in the console must choose their own first). It is the version 8 of the SQLite `control.db` and the control
+schema `C2` of PostgreSQL (`denis_control`). The step is additive and runs again without harm.
+
+* **SQLite:** nothing to do. An older DENIS opens a `control.db` of version 8, neither reads nor writes the column and
+  keeps working (tested: `schema_v8_adds_the_password_change_flag_runs_twice_and_an_older_build_still_works`). A
+  technician who still had to change the password can then sign in with the one-time password without being asked.
+  A control store from a 4.10.0 backup is refused by an older restore (its version is higher); restore it with 4.10.0.
+* **PostgreSQL:** an older DENIS refuses a control schema newer than its own (`C2`, newer than this build). Stop DENIS
+  on every node, then take the column off and the marker back:
+
+  ```
+  ALTER TABLE denis_control.operators DROP COLUMN IF EXISTS must_change;
+  UPDATE denis_control.schema_version SET version = 1;
+  ```
+
+  Then start the older DENIS. (documented; the PostgreSQL step was compiled, not run against a server in this change.)
+
+### Recovery codes after going back (4.10.0)
+
+4.10.0 stores the recovery codes of the authenticator app in a new form and converts the existing ones about a minute after
+its start (after an update: once the new version is confirmed). There is no schema step and the compatibility floor stays, so
+an older DENIS opens the database, but it does not know the new form: it **refuses** every converted recovery code
+and every one made with 4.10.0. Nothing is let through that should not be.
+
+* **Not affected:** the password with a code from the app, passkeys, single sign-on.
+* **An update that goes back by itself** before it was confirmed has converted nothing; only codes made with 4.10.0 in those
+  minutes are refused afterwards.
+* **Before you go back by hand:** make sure that at least one administrator can sign in with the app or a passkey, not only
+  with a recovery code.
+* **After going back:** everybody who wants recovery codes makes new ones (*My account* → *New recovery codes*, with the
+  password and a code from the app). Somebody without the app is reset by an administrator (*Users* → *Reset*) or on the
+  host with `denis user reset-mfa <name>`. The next update to 4.10.0 or later converts such codes again; converted codes that
+  were not used or replaced work again there.
+* **Restoring the copy made before the update** brings back the codes as they were then, for the older version too. Codes
+  used since that copy work again.
+* **High-availability pair:** update both nodes. If a node with an older version takes over, it refuses recovery codes
+  until a node with 4.10.0 leads again.
+
+There is no command that changes the codes back: the earlier form cannot be worked out from the new one.
 
 ## Refreshing the threat list
 

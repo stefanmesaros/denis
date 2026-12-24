@@ -260,6 +260,8 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | AI assistants read DENIS (MCP, Experimental) | New in 4.8, off by default: an assistant with a token made for it can read a fixed list of tools (open incidents, one device, recent alerts), never change anything; every call is recorded, and what leaves is stated before an administrator switches it on ([MCP](docs/mcp.md)) |
 | Looking after the computer (Experimental) | New in 4.8, off by default: a small separate host helper, not DENIS, can check for updates, install security updates and restart the DENIS service on the Linux computer DENIS runs on, from a fixed list of operations ([host care](docs/host-care.md)) |
 | Planned devices | New in 4.8: devices that are ordered but not yet on the network are kept as records of their own (a CSV import, matching to the device when it appears, a notice when one is overdue); a planned device is never counted as a device ([asset management](docs/asset-management.md#planned-devices)) |
+| Addresses of a network | New in 4.10: which addresses of a monitored network devices were seen with, and which are without a record (read only). |
+| Another disk | New in 4.10, Experimental: backups, or the data, on another disk of the computer. See [docs/operations.md](docs/operations.md). |
 | Traffic page | New in 4.9: which device talked to which address, with the protocol, direction, source port and the name the address had in DNS; search, filter, CSV export, and the same view in a device's own window. The records are kept per site, have their own place limit (Settings, Data) and show when records were lost. See [docs/traffic.md](docs/traffic.md). |
 | Backups and restore | New in 4.9: a backup includes the operators, MSP customers and their links, and `denis restore` puts them back (and can undo itself). The copy sent to a managing service provider never holds them, and a backup that could not include them says so in Health. See [docs/operations.md](docs/operations.md). |
 | Capture cores | New in 4.9: you choose the processor cores DENIS may use for capture (Settings, Capture, or `--capture-cpus`); nothing is pinned unless you set it. See [docs/deployment.md](docs/deployment.md). |
@@ -520,9 +522,11 @@ and moves every connector kind onto one path, with the fixes of the whole-code a
 4.8.0 added the large device window, traffic judged by the time it was captured, protocols recognised by their content, planned
 devices and AI visibility. 4.9.0 adds the Traffic page, backups that include the operators and MSP customers with a restore
 command, tunnel alerts that say how a tunnel was recognised, a choice of processor cores for capture, and a more careful
-release of blocks.
+release of blocks. 4.10.0 adds how a remote-access tool or tunnel was recognised, the connections kept with an alert in more detail,
+fewer repeated alerts, a page of the addresses seen in each network, and (Experimental) backups and data on another disk and ending one
+RADIUS network sign-in.
 Next, without a version number yet: synthetic scale measurements up to 25,000 devices and a test round on real equipment
-for every connector kind; ending an 802.1X session and storing configurations with their differences come later
+for every connector kind; the rest of 802.1X access control and storing configurations with their differences come later
 (ROADMAP.md, "Future releases"). Still owed before a
 commercial launch: an independent penetration test and verification on real equipment, listed in ROADMAP.md. A
 packaged Windows collector, Qualys import and SAML are also open. OIDC single sign-on is built, but its exchange with an

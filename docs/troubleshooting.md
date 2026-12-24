@@ -20,7 +20,9 @@ On the server: `denis user reset admin`. It prints a new one-time password.
 
 **The UI keeps showing the sign-in page**
 The session expired (12 h idle / 7 days), you were signed out by a password change elsewhere, or the cookie is
-marked `Secure` but you are on plain HTTP (`--secure-cookies` requires HTTPS in front).
+marked `Secure` but you are on plain HTTP (`--secure-cookies` requires HTTPS in front). After the upgrade to 4.10.0
+every console session ends once: behind TLS the session cookie has a new name (`__Host-denis_session`); sign in again.
+The same holds for an MSP technician's operator sign-in (`__Host-denis_operator`).
 
 **403 "unexpected Host header"** (`code: unexpected_host`)
 DENIS only answers requests whose `Host` is `localhost`, `127.0.0.1` or `[::1]` when bound to loopback (defence

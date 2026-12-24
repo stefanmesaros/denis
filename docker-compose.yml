@@ -61,6 +61,9 @@ services:
       DENIS_NO_TLS: ${DENIS_NO_TLS:-}
     volumes:
       - denis-data:/data
+      # Another disk for the backups or the data (4.10.0, docs/docker.md "Data or backups on another disk"): a folder of
+      # root, mode 700, on a disk that is mounted on the host. Docker does not make it when the disk is not there.
+      #- {type: bind, source: /mnt/disk2/denis, target: /data2, bind: {create_host_path: false}}
 
   # A remote agent: watches the network of the machine it runs on and reports to a master. Not part of
   # the other two services; start it on the remote machine only:

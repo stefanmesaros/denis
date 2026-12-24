@@ -150,6 +150,7 @@ clients trust for that address.
   was leader exists only on that node; if that machine is lost for good, the backup goes with it. Send backups off the
   machine with `--backup-upstream` instead of sharing the backup folder; the backup job needs the folder to itself.
   After a failover the console of the new leader lists only the backups on its own disk; the older ones are on the other node.
+  A place on another disk (`denis storage backups`, 4.10.0) is set on each node.
 * Each node's own log files and anything else about that process only.
 * **The MCP call record** (4.8.0, Experimental): only the leader answers AI assistants and writes the call files, into
   its own data directory; the anchors are in the shared audit log and name the node. After a failover the old leader's

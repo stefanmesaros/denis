@@ -48,6 +48,14 @@
 # it the installer stops (--standard is the explicit way to switch back to the standard build). Nothing else on the machine is changed: no firewall rules, no other
 # services, nothing takes over a port that is already in use.
 #
+# To keep the backups or the data on another disk of this computer (4.10.0, experimental): mount the disk yourself
+# (this script never formats, partitions or mounts), then
+#
+#   sudo bash install.sh --storage /mnt/disk2/denis
+#
+# It makes that folder for the service user and lets the service write there. Nothing is moved: it prints the
+# commands that do that. On a computer that already runs DENIS 4.10.0 or newer nothing is downloaded or updated.
+#
 # Options:
 #   --version vX.Y.Z    install that release instead of the newest
 #   --port N            web console port (default: first free from 8443, or from 8080 with --local-only)
@@ -63,7 +71,11 @@
 #   --no-signature-check  verify the SHA-256 only (for systems whose openssl cannot check Ed25519)
 #   --uninstall         stop and remove the program and service (and the host helper), keep the data
 #   --purge             with --uninstall: also delete the data (/var/lib/denis, /var/lib/denis-host-helper),
-#                       /etc/denis and the user
+#                       /etc/denis and the user. Data and backups on another disk stay, and are named
+#   --purge-storage     with --uninstall --purge: also delete DENIS's folders on other disks. Every disk must be
+#                       mounted, else nothing at all is removed
+#   --storage FOLDER    prepare FOLDER on another, mounted disk for DENIS (a mount point: the folder "denis" in it).
+#                       Repeat the run for a second disk
 #   --agent             install a remote agent instead of the master (the options below belong to it)
 #   --master URL        the master's agent address, e.g. https://192.168.1.10:8081 (its "ingest" listener)
 #   --token TOKEN       the agent's token (dat_...), from Sites -> Add agent or "denis agent-token issue".
@@ -129,11 +141,16 @@ OPENRC_AGENT_INIT=/etc/init.d/denis-agent
 LOGDIR=/var/log/denis
 STATIC_MIN_VERSION="4.1.1"  # the first release with the static builds (denis-*-unknown-linux-musl)
 SUMS_RELEASE_MIN_VERSION="4.6.1"  # the first release whose signed SHA256SUMS names it ("# denis-release <version>")
+# Another disk for the data or the backups (4.10.0, ADR 0024). A drop-in, so the unit stays as shipped and an update keeps it
+STORAGE_DROPIN=/etc/systemd/system/denis.service.d/storage.conf
+STORAGE_MIN_VERSION="4.10.0"  # the first release with "denis storage"
+STORAGE_FS="ext2 ext3 ext4 xfs btrfs f2fs zfs bcachefs jfs"  # what src/storage_place/disks.rs calls local
 INIT=systemd                # systemd, openrc or none; decided by detect_init below (the tests keep systemd)
 
 VERSION="" PORT="" LOCAL_ONLY=0 DRY=0 NOSIG=0 UNINSTALL=0 PURGE=0 NOSERVICE=0 STATIC=0 POSTGRES=0 STANDARD=0 FLAVOUR=""
 POSTGRES_MIN_VERSION="4.2.1"  # the first release with the PostgreSQL build (denis-pg-*)
 AGENT=0 MASTER_URL="" AGENT_TOKEN="" AGENT_ID="" AGENT_NAME="" AGENT_SITE="" AGENT_FLOWS=0 CA_SRC="" ALLOW_MASTER=0
+STORAGE="" STORAGE_ONLY=0 STORAGE_DIR="" STORAGE_MNT="" PURGE_STORAGE=0 CURRENT_BIN="$BIN"
 CA_PEM="" ALLOW_HTTP=0 AGENT_KEEP_ENV=0 TOKEN_FILE="" TOKEN_PROMPT=1 ENROLL_CODE="" ENROLL_FILE=""
 NAMES=()
 
@@ -375,6 +392,198 @@ names_database_url() {  # does file $1 (or standard input with -) set a PostgreS
 as_user() {  # run a command as the service user (runuser is missing on Alpine)
   if command -v runuser >/dev/null; then runuser -u "$SERVICE_USER" -- "$@"
   else su -s /bin/sh "$SERVICE_USER" -c "$(printf '%q ' "$@")"; fi
+}
+
+system_folder() {  # the folder with storage.json and secrets.key: DENIS_DATA_DIR of the settings file, as the service gets it, or $DATA
+  local v
+  v=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}DENIS_DATA_DIR=//p' "${ROOT:-}$ENVFILE" 2>/dev/null | tail -n 1 | sed 's/[[:space:]]*$//' || true)
+  case "$v" in \"*\") v="${v#\"}"; v="${v%\"}" ;; \'*\') v="${v#\'}"; v="${v%\'}" ;; esac
+  while [ "$v" != / ] && [ "$v" != "${v%/}" ]; do v="${v%/}"; done
+  echo "${v:-$DATA}"
+}
+
+data_dir_shown() {  # what a shown command needs beside --db, so that it works on the folder the service uses
+  local a; a=$(system_folder)
+  [ "$a" = "$DATA" ] || printf ' --data-dir %q' "$a"
+}
+
+data_folder() {  # where the data is: $DATA, or the folder on another disk that `denis storage move` moved it to (4.10.0)
+  local d
+  # a program before 4.10.0 has no `storage` command and its data is in $DATA
+  d="$(as_user "$CURRENT_BIN" storage status --db "$DATA/denis.db" --data-dir "$(system_folder)" 2>/dev/null | sed -n 's|^data  *\(/.*\)$|\1|p' || true)"
+  echo "${d:-$DATA}"
+}
+
+# --- another disk (--storage). The folder is typed by a person and handled as root: every folder on the way must be
+# root's alone, so nobody can exchange one between the check and its use, and no link is followed.
+
+storage_stat() { stat -c "$1" "$2"; }         # (functions of their own: the tests answer for another system)
+storage_mounts() { cat /proc/self/mountinfo; }
+
+storage_mount_of() {  # the mount that holds path $1: its file system, "ro" or "rw", its folder (one per line)
+  storage_mounts | P="$1" LC_ALL=C awk '
+    { m = $5; gsub(/\\040/, " ", m)
+      if (m != "/" && ENVIRON["P"] != m && index(ENVIRON["P"], m "/") != 1) next
+      if (length(m) < length(best)) next   # of two on the same folder the later one is on top
+      for (i = 7; i <= NF && $i != "-"; i++);
+      best = m; type = $(i + 1)
+      rw = ($6 ~ /(^|,)ro(,|$)/ || $(i + 3) ~ /(^|,)ro(,|$)/) ? "ro" : "rw" }
+    END { print type; print rw; print best }'
+}
+
+storage_root_only() {  # folder $1 is there, is no link, only root can change it, and the service user can pass through
+  local facts mode
+  [ -L "$1" ] && die "--storage: $1 is a link. Give the real folder."
+  [ -d "$1" ] || die "--storage: there is no folder $1. Mount the disk first; only the last folder of the path is made for you."
+  facts=$(storage_stat '%u %a' "$1") || die "--storage: $1 cannot be read"
+  mode=$((8#${facts#* }))
+  { [ "${facts% *}" = 0 ] && [ $((mode & 8#022)) = 0 ]; } \
+    || die "--storage: $1 can be changed by other users than root. Every folder above the one for DENIS must belong to root and be writable by root only (chown root:root, chmod 755)."
+  [ $((mode & 8#001)) != 0 ] || die "--storage: the user \"$SERVICE_USER\" cannot pass through $1 (chmod 755)"
+}
+
+storage_check() {  # may folder $1 become DENIS's? Sets STORAGE_DIR and STORAGE_MNT; changes nothing
+  local p="$1" up="" rest facts fs rw a dev
+  plain_value "$p" || die "--storage: the path has a control character in it"
+  case "$p" in /*) ;; *) die "--storage needs the full path of a folder, for example /mnt/disk2/denis" ;; esac
+  p="${p%/}"
+  case "$p/" in *//*|*/./*|*/../*) die "--storage: write the path in its plain form, without //, . or .." ;; esac
+  case "$p" in *[\"\'\\%\$\`]*) die "--storage: quotes, \\, %, \$ and \` are not possible in the path (a space is)" ;; esac
+  # the disk rule below keeps out what is on the system disk; these can be disks of their own, and the service has its
+  # own or no view of /home, /root, /run/user and /tmp
+  case "$p/" in
+    /|/bin/*|/boot/*|/dev/*|/etc/*|/home/*|/lib/*|/lib32/*|/lib64/*|/proc/*|/root/*|/run/*|/sbin/*|/sys/*|/tmp/*|/usr/*|/var/lib/*|/var/log/*|/var/tmp/*)
+      die "--storage: ${p:-/} is a folder of the system or one the service cannot use. Mount the disk under /mnt, /srv or /media." ;;
+  esac
+  storage_root_only /
+  rest="${p#/}"
+  while [ "$rest" != "${rest#*/}" ]; do
+    up="$up/${rest%%/*}"; rest="${rest#*/}"
+    storage_root_only "$up"
+  done
+  { IFS= read -r fs; IFS= read -r rw; IFS= read -r STORAGE_MNT; } <<< "$(storage_mount_of "$p")"
+  if [ "$p" = "$STORAGE_MNT" ]; then storage_root_only "$p"; p="$p/denis"; fi   # the disk itself stays root's
+  [ "${STORAGE_MNT:-/}" != / ] || die "--storage: no other disk is mounted at $p, it is on the system disk. Mount the disk first (/etc/fstab); this script mounts nothing."
+  dev=$(storage_stat %d "$STORAGE_MNT") || die "--storage: $STORAGE_MNT cannot be read"
+  a="$DATA"; while [ ! -e "$a" ]; do a=$(dirname "$a"); done
+  if [ "$dev" = "$(storage_stat %d /)" ] || [ "$dev" = "$(storage_stat %d "$a")" ]; then
+    die "--storage: $p is on the same file system as the system or $DATA; it must be another disk"
+  fi
+  case " $STORAGE_FS " in
+    *" $fs "*) ;;
+    *) die "--storage: the file system of $STORAGE_MNT is \"$fs\". DENIS needs one of this computer with owners and access rights: $STORAGE_FS. No network drive, no FAT or NTFS." ;;
+  esac
+  [ "$rw" = rw ] || die "--storage: $STORAGE_MNT is mounted read-only"
+  [ "$(printf '%s' "$p" | wc -c)" -le 255 ] || die "--storage: the path is too long"
+  [ -L "$p" ] && die "--storage: $p is a link. Give the real folder."
+  if [ -e "$p" ]; then
+    [ -d "$p" ] || die "--storage: $p is not a folder"
+    [ ! -e "$p/denis-storage.json" ] || die "--storage: $p is a folder DENIS made itself; name the one above it"
+    facts=$(storage_stat %u "$p") || die "--storage: $p cannot be read"
+    if [ "$facts" != "$(id -u "$SERVICE_USER" 2>/dev/null || echo none)" ]; then
+      { [ "$facts" = 0 ] && [ -z "$(ls -A "$p")" ]; } || die "--storage: $p is in use: it belongs to another user, or it is root's and not empty. Name a new folder."
+    fi
+  fi
+  STORAGE_DIR="$p"
+}
+
+storage_prepare() {  # make the checked folder the service user's, and let the service write there
+  if [ ! -d "$STORAGE_DIR" ]; then mkdir -m 700 "$STORAGE_DIR" || die "--storage: $STORAGE_DIR could not be made"; fi
+  { chown "$SERVICE_USER:$SERVICE_USER" "$STORAGE_DIR" && chmod 700 "$STORAGE_DIR"; } || die "--storage: $STORAGE_DIR could not be given to the user \"$SERVICE_USER\""
+  say "The folder $STORAGE_DIR is ready for DENIS (user \"$SERVICE_USER\", mode 700)"
+  if [ "$INIT" = systemd ]; then storage_dropin; fi
+  P="$STORAGE_MNT" awk '{ m = $2; gsub(/\\040/, " ", m) } $1 !~ /^#/ && m == ENVIRON["P"] { f = 1 } END { exit !f }' "$ROOT/etc/fstab" 2>/dev/null \
+    || warn "$STORAGE_MNT is not in /etc/fstab: unless something else mounts it, the disk is not there after a restart of the computer. Add it by UUID, with the option nofail."
+}
+
+storage_dropin() {  # add the folder to the drop-in; what is in it already (another disk) stays
+  # "-": a missing folder does not stop the service. Wants, not RequiresMountsFor: the service waits for the disk, but a
+  # lost disk of the backups must not keep DENIS from starting, and without its data DENIS itself refuses and says why.
+  local f="$ROOT$STORAGE_DROPIN" line unit
+  line="ReadWritePaths=\"-$STORAGE_DIR\""
+  if [ -f "$f" ] && grep -Fxq -- "$line" "$f"; then return 0; fi
+  unit=$(systemd-escape -p --suffix=mount "$STORAGE_MNT") || die "--storage: systemd-escape failed"
+  mkdir -p "$(dirname "$f")"
+  {
+    if [ -f "$f" ]; then cat "$f"
+    else echo "# Written by install.sh --storage: folders on other disks the DENIS service may write to."; fi
+    printf '\n[Unit]\nWants=%s\nAfter=%s\n[Service]\n%s\n' "$unit" "$unit" "$line"
+  } > "$f.new"
+  chmod 644 "$f.new"
+  mv -f "$f.new" "$f"
+  say "The service may write there ($STORAGE_DROPIN)"
+}
+
+storage_next() {  # what a person runs to use the folder
+  local d as sys
+  d=$(printf '%q' "$STORAGE_DIR"); sys=$(data_dir_shown)
+  as="sudo -u $SERVICE_USER"; command -v sudo >/dev/null || as="runuser -u $SERVICE_USER --"
+  if ! command -v sudo >/dev/null && ! command -v runuser >/dev/null; then as="doas -u $SERVICE_USER"; fi
+  echo "    Nothing is stored there yet. Experimental, see \"Keeping the data on another disk\" in docs/operations.md:"
+  echo "      new backups there:   $as $LINK storage backups --to $d --db $DATA/denis.db$sys"
+  echo "      the data there:      stop DENIS, then  $as $LINK storage move --to $d --db $DATA/denis.db$sys  and start DENIS"
+}
+
+installed_has_storage() {  # is a DENIS with "denis storage" installed here?
+  local v
+  [ -x "$BIN" ] || return 1
+  if [ "$(id -u)" = 0 ]; then
+    id "$SERVICE_USER" >/dev/null 2>&1 || return 1
+    v=$(as_user "$BIN" --version 2>/dev/null || true)
+  else v=$("$BIN" --version 2>/dev/null || true); fi
+  v=$(printf '%s\n' "$v" | sed -n 's/^denis \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+  [ -n "$v" ] && ! ver_lt "$v" "$STORAGE_MIN_VERSION"
+}
+
+storage_places() {  # DENIS's folders on other disks, one per line, from `denis storage status`; fails when it cannot tell
+  local out sys
+  sys=$(system_folder)
+  [ -e "$sys/storage.json" ] || return 0
+  out=$(as_user "$CURRENT_BIN" storage status --db "$DATA/denis.db" --data-dir "$(system_folder)" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' || true)
+  [ -n "$out" ] || return 1
+  printf '%s\n' "$out" | sed -n -e 's|^data  *\(/.*\)$|\1|p' -e 's|^backups  *\(/.*\)$|\1|p' -e 's|^older backups  *\(/.*\)$|\1|p' \
+      -e 's|^old copy  *\(/.*\) of [0-9][^/]* (not in use)$|\1|p' -e 's|^left behind  *\(/.*\) (not in use)$|\1|p' \
+    | D="$sys/" awk 'index($0, ENVIRON["D"]) != 1 && !seen[$0]++ && !(top != "" && index($0, top "/") == 1) { print; if (top == "") top = $0 }'
+  case "$out" in *"
+problem "*) return 1 ;; esac
+}
+
+storage_deletable() {  # is $1 a folder DENIS made, of this installation, and there? The names come from a file of the service user:
+  # everything here and the deletion itself run as that user, who can delete nothing that is not DENIS's
+  local id
+  case "${1##*/}" in
+    denis-data.partial-*) as_user test -d "$1"; return ;;   # a copy that was never finished has no marker
+    denis-data|denis-data.*|denis-backups) ;;
+    *) return 1 ;;
+  esac
+  id=$(as_user cat "$(system_folder)/storage.json" 2>/dev/null | sed -n 's/.*"installation" *: *"\([A-Za-z0-9_-][A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)
+  [ -n "$id" ] && as_user test ! -L "$1" && as_user grep -qF "\"$id\"" "$1/denis-storage.json" 2>/dev/null
+}
+
+storage_uninstall_check() {  # before anything is removed: sets PLACES and SYSTEM_KEPT; with --purge-storage every place must be deletable
+  local p sure=1
+  SYSTEM_KEPT=$(system_folder)   # a folder the person chose: --purge does not delete it
+  case "$SYSTEM_KEPT/" in "$DATA"/*) SYSTEM_KEPT="" ;; esac
+  [ -z "$SYSTEM_KEPT" ] || [ -d "$SYSTEM_KEPT" ] || SYSTEM_KEPT=""
+  PLACES=$(storage_places) || sure=0
+  [ "$PURGE_STORAGE" = 1 ] || { [ "$sure" = 1 ] || warn "DENIS keeps files on another disk and could not name all of them now (is the disk mounted?). They are not touched."; return 0; }
+  [ "$sure" = 1 ] || die "--purge-storage: DENIS cannot say now where all its files are (sudo -u $SERVICE_USER $LINK storage status --db $DATA/denis.db$(data_dir_shown)). Mount the disk, or leave out --purge-storage. Nothing was removed."
+  while IFS= read -r p; do
+    [ -z "$p" ] || storage_deletable "$p" || die "--purge-storage: $p is not there, or is not a folder of this DENIS. Mount its disk, or leave out --purge-storage. Nothing was removed."
+  done <<< "$PLACES"
+}
+
+storage_purge() {  # delete the PLACES that were checked, then the folders this script made for them if they are empty now
+  local p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    say "Deleting $p"
+    as_user rm -rf "$p" || warn "$p could not be deleted completely"
+  done <<< "$PLACES"
+  [ -f "$ROOT$STORAGE_DROPIN" ] || return 0
+  while IFS= read -r p; do   # (root's own file; an empty folder only)
+    [ -z "$p" ] || rmdir "$p" 2>/dev/null || true
+  done <<< "$(sed -n 's|^ReadWritePaths="-\(/.*\)"$|\1|p' "$ROOT$STORAGE_DROPIN")"
 }
 
 installed_is_postgres() {  # is the DENIS already here the PostgreSQL build (or set up for a database URL)?
@@ -726,6 +935,8 @@ while [ $# -gt 0 ]; do
     --no-signature-check) NOSIG=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     --purge) PURGE=1; shift ;;
+    --purge-storage) PURGE_STORAGE=1; shift ;;
+    --storage) STORAGE="${2:?--storage needs a folder}"; shift 2 ;;
     -h|--help) usage ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
@@ -744,14 +955,24 @@ if [ -n "$VERSION" ]; then
   printf '%s' "$VERSION" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$' || die "--version must look like v4.1.1"
 fi
 
+if [ "$PURGE_STORAGE" = 1 ]; then
+  [ "$UNINSTALL$PURGE$AGENT" = 110 ] || die "--purge-storage goes with --uninstall --purge, for the master"
+fi
+if [ -n "$STORAGE" ]; then
+  [ "$UNINSTALL$AGENT" = 00 ] || die "--storage is for installing the master: not with --uninstall or --agent"
+  storage_check "$STORAGE"
+  # DENIS is here already and no build or release was named: only the folder is prepared
+  if [ "$VERSION$STATIC$POSTGRES$STANDARD" = 000 ] && installed_has_storage; then STORAGE_ONLY=1; fi
+fi
+
 if [ "$POSTGRES" = 1 ] && [ "$AGENT" = 1 ]; then
   die "--postgres is for the master: an agent does not use PostgreSQL"
 fi
 [ "$POSTGRES" = 1 ] && [ "$STANDARD" = 1 ] && die "--postgres and --standard exclude each other"
-if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$POSTGRES" = 0 ] && [ "$STANDARD" = 0 ] && installed_is_postgres; then
+if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$STORAGE_ONLY" = 0 ] && [ "$POSTGRES" = 0 ] && [ "$STANDARD" = 0 ] && installed_is_postgres; then
   die "this machine runs the PostgreSQL build of DENIS (for high availability). Run the installer again with --postgres to update it, or with --standard to really switch to the standard build (it refuses --database-url, so a node on PostgreSQL would not start)."
 fi
-if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && unit_has_database_url; then
+if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$STORAGE_ONLY" = 0 ] && unit_has_database_url; then
   die "the service file ($UNIT or $OPENRC_INIT) names the PostgreSQL database itself. This installer rewrites that file, so DENIS would start without its database. Move the address into $ENVFILE as DENIS_DATABASE_URL=... (the password as DENIS_DATABASE_PASSWORD=...), take --database-url out of the service file, then run the installer again. See docs/high-availability.md."
 fi
 if [ "$AGENT" = 1 ] && [ "$UNINSTALL" = 0 ] && master_present && installed_is_postgres; then
@@ -853,6 +1074,24 @@ ensure_setcap() {
   command -v setcap >/dev/null || die "setcap is needed to let the service user capture: install it (Alpine: apk add libcap-setcap) and run this again"
 }
 
+# ------------------------------------------------------------------------------ only a folder on another disk
+if [ "$STORAGE_ONLY" = 1 ]; then
+  if [ "$DRY" = 1 ]; then
+    say "Dry run: $STORAGE_DIR would become a folder of the user \"$SERVICE_USER\"$([ "$INIT" = systemd ] && echo ", $STORAGE_DROPIN would let the service write there, and DENIS would be restarted if it runs"). Nothing was changed."
+    exit 0
+  fi
+  storage_prepare
+  if [ "$INIT" = systemd ]; then
+    systemctl daemon-reload
+    if svc_running denis; then
+      say "Restarting DENIS, so that it sees the folder"
+      systemctl restart denis || die "DENIS did not start again: journalctl -u denis -n 30"
+    fi
+  fi
+  storage_next
+  exit 0
+fi
+
 # ------------------------------------------------------------------------------ uninstall
 if [ "$UNINSTALL" = 1 ] && [ "$AGENT" = 1 ]; then
   say "Stopping and removing the DENIS agent (its data is kept unless --purge)"
@@ -873,17 +1112,33 @@ if [ "$UNINSTALL" = 1 ] && [ "$AGENT" = 1 ]; then
 fi
 if [ "$UNINSTALL" = 1 ]; then
   host_helper_no_pending
+  storage_uninstall_check
   say "Stopping and removing DENIS (data kept unless --purge)"
   svc_remove denis
   if [ "$PURGE" = 1 ]; then remove_host_helper purge; else remove_host_helper; fi
   rm -f "$LINK" "$LINK.previous"
   rm -rf "$LIBDIR"
   if [ "$PURGE" = 1 ]; then
+    if [ "$PURGE_STORAGE" = 1 ]; then storage_purge; fi
+    rm -f "$STORAGE_DROPIN"; rmdir "$(dirname "$STORAGE_DROPIN")" 2>/dev/null || true
     rm -rf "$DATA" /etc/denis "$LOGDIR"
     id "$SERVICE_USER" >/dev/null 2>&1 && delete_user || true
-    say "Everything removed, including the data."
+    if [ "$PURGE_STORAGE" = 0 ] && [ -n "$PLACES" ]; then
+      say "Removed, with the data in $DATA. Not deleted, because they are on another disk:"
+      printf '%s\n' "$PLACES" | sed 's/^/      /'
+      if [ -n "$SYSTEM_KEPT" ]; then echo "    Delete these folders yourself when you do not need them."
+      else echo "    The key for the stored credentials was in $DATA and is gone. Delete these folders yourself when you do not need them."; fi
+    elif [ -n "$SYSTEM_KEPT" ]; then say "Removed, with the data in $DATA."
+    else
+      say "Everything removed, including the data."
+    fi
+    [ -z "$SYSTEM_KEPT" ] || echo "    Not deleted either: $SYSTEM_KEPT (DENIS_DATA_DIR in the settings), with the key for the stored credentials. Delete it yourself when you do not need it."
   else
     say "Removed. Your data is still in $DATA and settings in /etc/denis (add --purge to delete them)."
+    if [ -n "$PLACES" ]; then
+      echo "    Also kept, on another disk:"
+      printf '%s\n' "$PLACES" | sed 's/^/      /'
+    fi
   fi
   exit 0
 fi
@@ -910,6 +1165,13 @@ if [ "$AGENT" = 1 ]; then
 elif [ "$(printf '%s\n%s\n' "${VERSION#v}" "$MIN_VERSION" | sort -V | head -1)" != "$MIN_VERSION" ]; then
   if [ "$DRY" = 1 ]; then warn "$VERSION is older than $MIN_VERSION: this installer's service would not fit it (dry run only)"
   else die "$VERSION is older than $MIN_VERSION, the first release this installer supports"; fi
+fi
+if [ "$AGENT" = 0 ] && ver_lt "$VERSION" "$STORAGE_MIN_VERSION"; then
+  [ -z "$STORAGE" ] || die "$VERSION is older than $STORAGE_MIN_VERSION, the first release that can keep its data or backups on another disk. Nothing was changed."
+  # it would stop at the text file at the old place of the database
+  if [ "$(id -u)" = 0 ] && [ -e "$(system_folder)/storage.json" ] && [ "$(data_folder)" != "$DATA" ]; then
+    die "the data of DENIS is on another disk ($(data_folder)), and $VERSION cannot find it there. Move it back first: stop DENIS, then  sudo -u $SERVICE_USER $LINK storage move --to home --db $DATA/denis.db$(data_dir_shown) . Nothing was changed."
+  fi
 fi
 choose_libc "$VERSION"
 TARGET="$FLAVOUR$ARCH-unknown-linux-$LIBC"
@@ -995,6 +1257,7 @@ if [ "$DRY" = 1 ]; then
   if [ "$INIT" = systemd ] && ! ver_lt "$VERSION" "$HELPER_MIN_VERSION"; then
     echo "    It would also put the host helper on the disk, switched off: $HELPER_BIN, $HELPER_SOCKET_UNIT and $HELPER_SERVICE_UNIT (neither enabled nor started)."
   fi
+  [ -z "$STORAGE" ] || echo "    It would also make $STORAGE_DIR a folder of the user \"$SERVICE_USER\" and let the service write there."
   exit 0
 fi
 
@@ -1010,6 +1273,7 @@ if [ "$LIBC" = gnu ] && ! has_pcap08; then
 fi
 
 id "$SERVICE_USER" >/dev/null 2>&1 || { say "Creating the service user \"$SERVICE_USER\""; create_user; }
+if [ -n "$STORAGE" ]; then storage_prepare; fi   # before the running DENIS is stopped: a refusal leaves it alone
 
 UPGRADE=0
 SVC=denis; [ "$AGENT" = 1 ] && SVC=denis-agent
@@ -1019,7 +1283,6 @@ SVC=denis; [ "$AGENT" = 1 ] && SVC=denis-agent
 # only allows writes under $LIBDIR, which is owned by the service user).
 OLD_LAYOUT=0
 [ -e "$LINK" ] && [ ! -L "$LINK" ] && OLD_LAYOUT=1
-CURRENT_BIN="$BIN"
 [ "$OLD_LAYOUT" = 1 ] && CURRENT_BIN="$LINK"
 if [ -x "$CURRENT_BIN" ]; then
   UPGRADE=1
@@ -1028,10 +1291,16 @@ if [ -x "$CURRENT_BIN" ]; then
   svc_stop "$SVC"
   [ "$INIT" = none ] && warn "--no-service: if DENIS is running, stop it now and start it again after this (the files are replaced underneath it)"
   if [ "$AGENT" = 0 ] && [ -f "$DATA/denis.db" ]; then
-    mkdir -p "$DATA/backups" && chown "$SERVICE_USER" "$DATA/backups"
-    B="$DATA/backups/denis-before-${VERSION#v}-$(date +%Y%m%d-%H%M%S).db"
-    as_user "$CURRENT_BIN" backup --db "$DATA/denis.db" "$B" >/dev/null 2>&1 \
-      && say "Backup written to $B" || warn "could not back up the database with the old program; copy $DATA/denis.db yourself if it matters"
+    D="$(data_folder)"
+    # nothing is made below a mount folder whose disk is away
+    if [ -f "$D/denis.db" ]; then
+      as_user mkdir -p "$D/backups" || true
+      B="$D/backups/denis-before-${VERSION#v}-$(date +%Y%m%d-%H%M%S).db"
+      as_user "$CURRENT_BIN" backup --db "$DATA/denis.db" "$B" >/dev/null 2>&1 \
+        && say "Backup written to $B" || warn "could not back up the database with the old program; copy $D/denis.db yourself if it matters"
+    else
+      warn "no backup was made: the data is in $D, and its disk is not there. DENIS will not start without it"
+    fi
   fi
   mkdir -p "$LIBDIR"
   if [ "$OLD_LAYOUT" = 1 ]; then
@@ -1204,6 +1473,7 @@ if [ "$INIT" = none ]; then
     echo "    Updated. Your data and settings are as they were; the previous program is $BIN.previous."
   fi
   echo "    The console will be at https://$(hostname):$PORT_NOW (it listens on ${LISTEN})."
+  if [ -n "$STORAGE" ]; then storage_next; fi
   echo "    Settings:  $ENVFILE     Update:  bash $(basename "$0") --no-service     Remove:  bash $(basename "$0") --uninstall"
   exit 0
 fi
@@ -1274,6 +1544,7 @@ if [ "$UPGRADE" = 0 ]; then
 else
   echo "    Updated. Your data and settings are as they were; the previous program is $BIN.previous."
 fi
+if [ -n "$STORAGE" ]; then storage_next; fi
 echo
 echo "    $(svc_status_line denis)     Settings:  $ENVFILE"
 echo "    Update:   $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0")     Remove:  $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0") --uninstall"

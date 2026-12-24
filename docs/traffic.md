@@ -69,11 +69,50 @@ and are empty until DENIS records single connections from the capture; the page 
   written before 4.9.0 have none until they are seen again (no back-fill). The answer also says why no protocol was
   read (`protocol_why`: the start of the connection was missed, the content matched nothing in the list, recognition
   was off) and how the service port was told (`port_basis`: `handshake` confirmed, `first_packet` or `ports` guessed;
-  the strongest any window gave is kept). Point at `≈ port guess` (or open the record by its time) for the reason in words:
+  the strongest any window gave is kept). Point at `≈ port guess` (or open the record) for the reason in words:
   *the start of the connection was not seen*, *the content matched no protocol in the list*, *protocol recognition is
   off* or *the content is encrypted*, and how sure the service port is: *confirmed by a handshake*, or *guessed from
   the first packet DENIS saw* or *from the port numbers*. A guessed service port also gets the note *service port
   guessed*, because a name taken from a port is weaker when the port itself is a guess.
+
+## Wide tables, column widths
+
+The table may be wider than its box: then it **scrolls sideways** (the Traffic page is the one list of the console that does; every other list
+fits its box). Nothing is hidden or wrapped because of that, and the heading row and the filter row stay in view while you scroll down the
+rows. To change the width of a column, drag the **right edge of its heading**: a thin line shows there while the pointer is over the
+heading, and clearly on the edge itself or when it has the keyboard focus (Tab reaches it; the left and right arrow keys move it by 10 pixels,
+Shift with an arrow by 40). **Double-click** the edge (or press Enter on it) to fit the column to its content. A width you set is never
+overridden by the page. The widths are kept **for you in this browser** (not on the server, not in the address). **Reset order, columns and
+widths** in the Columns menu clears them.
+
+## Opening a record
+
+A click **anywhere on a row**, or Enter or Space on a row that has the keyboard focus (Tab reaches every row), opens the record in a dialog. A
+link or a button inside the row keeps its own meaning (a device link opens the device, a value opens the **Only this** menu) and does not open
+the dialog; neither does a click while you are selecting text. The dialog shows **every field of the row, also those of columns that are hidden**: the
+device (name, hostname, IP, MAC); the remote IP, port, name, country, ASN and organisation; the looked-up name; direction; protocol with its basis
+(*confirmed by content* or *port guess*); notes; the kind of record; first and last seen and times seen; start; end with the reason in words; bytes;
+packets, and since 4.10.0 the packets sent and received and how far the TCP handshake was seen; source port; and how it was seen. Each value has a **Copy** button (nothing is sent anywhere). Escape or **Close** closes the dialog and the
+focus goes back to the row. The dialog is a snapshot of the row at the moment you opened it: a refresh underneath does not change it.
+
+### Packets in each direction and the TCP handshake
+
+Since 4.10.0 a connection line recorded by DENIS's own capture, or by an agent of 4.10.0 or newer, says how many packets the
+device **sent** and **received**, and for TCP how far the connection got:
+
+| What the record says | What DENIS saw |
+|---|---|
+| data in both directions | segments with content from both sides |
+| answered, no data in both directions | the answer to an attempt to connect (SYN+ACK), but no content from one of the sides |
+| refused with a reset | an attempt to connect (SYN) and a reset from the side it went to |
+| no answer | an attempt to connect, and no packet at all from the side it went to |
+| neither the start nor data in both directions | the record began in the middle of a connection, or only one side was seen |
+| cannot be told | an attempt to connect, and packets of the other side that do not say what came of it |
+
+A reset by one of the sides is named as well. The record is about a **run of activity**, not about one TCP connection: with
+several connections to the same service at once, "answered" means that at least one was. "No answer" means that DENIS *saw*
+none: a mirror port that carries only one direction looks the same. **Not recorded** (never 0) stands on lines between two of
+your devices, on lines from an older agent, and on lines stored before 4.10.0.
 
 ## Columns
 
@@ -81,7 +120,7 @@ By default: Last seen, Device hostname, Device name, Device IP, Device MAC, Dire
 Remote IP, Remote country, Remote ASN, Looked-up name, Remote name, Notes. In the **Columns** menu you can hide a
 column, move it up or down (with the keyboard too: the menu is a list of controls, Escape closes it), and reset to
 the default order. Off by default: Source port, Record (connection, relation or name lookup), First seen, Times seen,
-Bytes, Packets, How seen. Open a record (click its time) for a line's start, its end with the reason in words
+Bytes, Packets, How seen. Open a record (see [Opening a record](#opening-a-record)) for a line's start, its end with the reason in words
 (*closed by the device*, *closed by the other side*, *reset by ...*, *ended after a silence*, *cut after one hour,
 continued in the next record*, *not followed to its end*, *open, or its end was not seen*) and its bytes. A line whose
 bytes were shared with other connections of the same service shows `–` under Bytes and Packets (point at it: *see the
@@ -224,6 +263,13 @@ and never over the MSP channel. Rows of sites you may not read are neither writt
   lines and whether it was complete when it ends. An export the browser stops, or that a stop of DENIS cuts, has the
   first entry only. The rows are never in the log.
 
+## Records kept with an alert
+
+Since 4.10.0 an alert that names another side keeps its own copy of the connection lines and looked-up names around its time,
+for as long as the alert exists, whatever is deleted here: [The connections behind an alert](alerting.md#the-connections-behind-an-alert).
+The alert dialog shows that copy, and its **Open in Traffic** opens this page with the device and the address filled in and the time
+range **All that is kept**.
+
 ## Privacy
 
 Looked-up names and addresses show what a person does. The page shows no user names. Read
@@ -246,6 +292,13 @@ It shows **Recent connections**, the **Looked up names**, the AI services, the b
 at the full width of the window. Unlike this page it is read when you open it and when you press **Refresh**; **Auto refresh**
 is off until you press it (then it reads every 10 seconds) and is off again for every device. This page is not changed: its
 Auto refresh menu works as described above.
+
+In **Recent connections** the column *Other side* is three lines: the first holds the direction arrow, the address, the country flag, the
+organisation (for example *Cloudflare, Inc.*) and the AS number; under it the names of the address, each **once**, with a small label:
+*rDNS* (the name its owner publishes for the address) or *looked up* (a name this device asked the DNS for and got this address in the
+answer); a name that is both is shown once with both labels. The third line holds **Block this connection...** and *Initiated by*.
+The columns of this table have adjustable widths, the same control as on this page (drag the right edge of a heading, double-click to fit;
+kept for you in this browser).
 
 ## Demo data
 

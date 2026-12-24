@@ -281,6 +281,12 @@ switch. Which notice reaches which person and which channel is in the table unde
 [what is announced](switches.md#port-health-how-a-switch-is-read-and-what-is-announced-460). Like any category, it can be
 hidden from your own bell under *Show in the bell*; the channels still send it.
 
+### The disk with DENIS's data is gone (4.10.0)
+
+Only when the data was moved to another disk ([Keeping the data on another disk](operations.md#keeping-the-data-on-another-disk-denis-storage-4100-experimental), Experimental):
+when that disk goes while DENIS runs, every enabled channel gets one message (`kind` `storage_lost`, severity high) and DENIS stops. It
+is sent whatever the channel's minimum score, policy and the maintenance mode say, once and without a retry, because the list of messages to send is on that disk too.
+
 ## The generic webhook
 
 The body is JSON:
@@ -374,6 +380,62 @@ receivers live there. A refused test answers with the code `outbound_local_refus
 ## What an address-conflict alert saw
 
 An `arp_conflict`, `arp_mismatch` or `ndp_mismatch` alert names its evidence: the alert dialog shows a line such as "Seen as: an ARP reply on enx020000000001, VLAN 150" under "Evidence" (before 4.6.0 under "Why this score"; the kind of frame that made the claim, the capture interface, the VLAN when the frame was tagged, the Ethernet source, the agent that reported it, and the holder's last claim when the collector remembers it). The same facts are stored in the alert's `raw_details.evidence`, so they reach a webhook and the API. Alerts stored before 4.4.2 have no such line. The kinds and the exact shape are listed under `arp_conflict` in [detection-rules.md](detection-rules.md).
+
+## The connections behind an alert
+
+Since 4.10.0 DENIS keeps, with every alert that names another side (an address or another device), a record of the
+connections between the device and that side around the time of the alert. The [connection lines](operations.md#connection-lines)
+and the looked-up names it is made from are deleted sooner: by the retention period, or by the space limit once the alert is
+acknowledged. The record lives as long as the alert, acknowledged or not, and is in the backups.
+
+The alert dialog shows it under **Evidence** as **Connections behind this alert**; scripts read it with
+`GET /api/events/{id}/evidence` ([API](api.md)).
+
+* **What you see:** a table of the connections (time and how each ended, who opened it, service and ports, the other side's
+  address, bytes and packets, notes), the looked-up names with where each came from, and in words what was not recorded or
+  cannot be told. An empty field says "not recorded". While the record is not written the dialog says when it is due; an
+  alert without one says why. A record that cannot be read is shown as that, with **Try again**, never as an empty list.
+* **Open in Traffic** opens the [Traffic](traffic.md) page filtered to the alert's device and the other side's address,
+  over everything that is still kept. Traffic may hold less than the record (lines are deleted sooner) or more. A
+  connection the other device opened is listed there under that device.
+* **Download record (JSON)** saves the answer of the API as a file, made in your browser. It holds names and addresses
+  (personal data when a device belongs to a person) and leaves DENIS with whoever downloads it; the download is not
+  written to the audit log.
+
+* **When it is written:** two minutes after the time of the alert, once. It is not changed later: a connection that was
+  still open then says so (`open_when_written`), and its byte counters are those of the moment the open line was stored.
+* **What it holds:** the connection lines that touch the time from 15 minutes before to 1 minute after the alert, at most
+  **20** (those on the alert's own port first, then the nearest in time; `total` says how many there were), each with
+  start, end, direction, transport, protocol, both ports, bytes out and in, the packets the device sent and received, and
+  for TCP [how far the handshake was seen](traffic.md#packets-in-each-direction-and-the-tcp-handshake); and at most **8** names the device
+  looked up for the address, the newest first. A name is an inference: the device was given this address for that name, which
+  does not prove what the connection was for. A connection the other device opened is told from the alert's device.
+* **Several destinations:** when an alert lists several, the record is about the first one, and `other_destinations` is among
+  what was not recorded.
+
+**What is missing is said.** `connections` and `names` each have a `status`, and `why` lists the causes by code:
+
+| `status` | Meaning |
+|---|---|
+| `recorded` | at least one is in the record |
+| `none_found` | DENIS recorded the whole window and there is none |
+| `cannot_tell` | none was found, but it may have been missed: the history starts later (`history_starts_later`), records were lost (`records_lost`, with the times and reasons), the device had more than 20,000 lines and only the newest were searched (`search_cut`), the alert came from an agent, whose capture settings this console does not know (`agent_capture_not_known`), or the alert is dated in the future (`clock_ahead`) |
+| `not_recorded` | nothing was being recorded when the record was made: the connection lines are switched off, not confirmed, not decided yet or paused (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), this console counts no flows (`flows_off`), passive DNS is off (`passive_dns_off`), or the alert has no address (`no_address`) |
+
+Whether recording was on is read when the record is made, two minutes after the alert; a switch thrown in between is not seen.
+A field that a connection line lacks is empty and named in that line's `missing`. What DENIS does not record about any
+connection is listed in `not_recorded`: the capture interface.
+A looked-up name says how long its answer may be kept (the DNS time-to-live) and which CNAME names led to the address, or that
+this is not recorded; see [Passive DNS](passive-dns.md#time-to-live-and-cname-chain).
+
+**An alert without a record** says why (`reason`): it names no other side (`no_other_side`); it is an entry of the log, a
+quiet event or a trial (`not_an_alert`); it was raised before this version (`before_records`); it was copied from a customer's
+DENIS, where its connections were recorded (`copied_alert`: the record is not sent over the MSP link); or the table was full
+(`records_full`). An alert that is not two minutes old yet is `waiting`.
+
+**The bound.** At most 50,000 records are kept, each at most 24 KB (best guess: 1 to 5 KB for most). While there are that many,
+the stored ones stay and a new alert gets none; Health says so and counts them. There is room again when alerts leave by the
+retention period. Who may read a record is under [Security](security.md#names-on-the-wire-privacy).
 
 ## The alert dialog
 

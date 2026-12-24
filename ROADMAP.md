@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 DENIS aims to be an honest, self-hostable alternative to the asset-visibility products that cost six figures a
-year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.9.0.
+year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.10.0.
 
 ## 4.1.0: delivered; what is in, what is experimental, what is not built
 
@@ -560,6 +560,17 @@ then built in small packages.
 * **The frozen release of the old enforcement route is removed** (ADR 0023): old rows are converted at start or closed by hand; a UniFi release checks the site as well as the controller.
 * Own OIDC client for single sign-on.
 
+## 4.10.0 (delivered; the release notes are in CHANGELOG.md)
+
+* **How a remote-access tool or a tunnel was recognised** (name, content, protocol number or port) is shown with the alert; VNC is recognised too.
+* **A record of the connections kept with an alert,** with packets per direction, how far the TCP handshake got, DNS answer lifetimes and CNAME chains.
+* **Fewer repeated alerts** about address sweeps and unusual hours.
+* **Network, Addresses:** which addresses of a monitored network devices were seen with (read only).
+* **Backups and data on another disk** (Experimental); not yet tried on real hardware.
+* **Ending one network sign-in over RADIUS** (Experimental, off by default, never run against real equipment).
+* **Sealing and hardening:** recovery codes in a new form, no credentials in integration addresses, cookies another site of the same domain cannot set.
+* **MSP:** shorter pairing, invitation links, and the mirror switched on at pairing.
+
 ## Future releases
 
 Nothing here has a version number or a date. Roughly in this order:
@@ -579,6 +590,7 @@ Nothing here has a version number or a date. Roughly in this order:
   space of the disk (in GB); the limit is checked when it is set and again while DENIS runs, and a disk that fills from
   elsewhere shrinks the buffer or stops it, never the database's disk. A separate disk is recommended. Needs a test on the
   reference machine: can it take 10 Gbit/s and write it to the disk without loss while the analysis runs.
+* **Capture placement chosen from measurements on the standard appliance.** DENIS can already pin the capture workers to cores you name (`--capture-cpus`), and a next release shows the topology of the machine (cores, hybrid performance and efficiency cores, memory nodes, the node of the capture card, receive queues) and whether AF_XDP is possible, with the reason, as a suggestion. What is left after it: measure four placements on the reference machine (a Minisforum box with an Intel X710 SFP+ card: no pinning; workers on performance cores; workers on performance cores and the other tasks on efficiency cores; all cores) and set the automatic default from the winner, until then "auto" stays one worker; verify the hybrid-core logic on a real hybrid processor (until then it is a best guess); an optional AF_XDP capture backend (Experimental) only if the measurements show that the kernel's receive path is the larger share; and the appliance checks (the card's firmware LLDP agent, VLAN tags with the ring, GRO and LRO off, interrupt affinity on the capture cores). No number is published before it is measured.
 * **Scale measurements** at 100, 500, 1,000, 10,000, 20,000 and 25,000 devices, on SQLite and PostgreSQL, and several
   tenants on one installation, with what they find fixed; the sizing statement for customers comes from them. For MSPs,
   100 and more tenants measured on PostgreSQL, when an MSP customer needs it.
@@ -589,7 +601,8 @@ Nothing here has a version number or a date. Roughly in this order:
   Disconnect and sign-ins) and the sandbox runs (Meraki, a layer-2 switch image for client isolation).
 * **A penetration test** by independent people, planned after the feature set is frozen.
 * **Further connectors and profiles** of equipment vendors.
-* **Configuration backup of equipment** (what changed, not only that something changed), and **IPAM**.
+* **Configuration backup of equipment** (what changed, not only that something changed), and **IPAM** (assigning and
+  reserving addresses; 4.10.0 only shows which addresses of a monitored network a device was seen with).
 * **Full 802.1X access control through your own RADIUS server.** DENIS does not become a RADIUS server: it reads and
   steers the one you run (FreeRADIUS, Microsoft NPS, Cisco ISE and similar). Read: authentication and accounting records
   attach an identity (user or certificate) to each device, also for devices with a random hardware address on Wi-Fi.
@@ -597,13 +610,10 @@ Nothing here has a version number or a date. Roughly in this order:
   a Change of Authorization, session-exact, with the same intent record, read-back and release rules as every other
   action; a quarantine made lasting by a restrict-only verdict your RADIUS server checks at each sign-in (no answer from
   DENIS restricts nothing); a check of what a MAC-authenticated port claims against what DENIS sees. Experimental until
-  each RADIUS product is verified on real equipment.
-* **A record of each connection as evidence** (source port, packets in each direction, first and last seen, how far the
-  TCP handshake was seen, DNS answer lifetimes and name chains), kept with an alert so that an alert on a bare address
-  can be investigated.
+  each RADIUS product is verified on real equipment. 4.10.0 can end one network sign-in (Experimental); the rest is not built.
 * **Reading more endpoint tools:** the device lists of further EDR and MDM products, next to what is seen on the network
   (Intune, Jamf, Entra ID, Active Directory and Defender are already read).
-* **Sealing further secrets.**
+* **Sealing further secrets** beyond what 4.10.0 did.
 * **Simple use for small teams:** quick first result, safe defaults and licensing that suits small organisations.
 
 ## What customers asked for

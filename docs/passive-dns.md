@@ -114,6 +114,20 @@ named in the alert actually belongs to you or your provider. See [Detection rule
 for the full entry, and [Incidents](incidents.md) for how it joins the "someone is trying to become
 the network's gateway or DNS server" pattern alongside rogue DHCP/RA activity.
 
+## Time-to-live and CNAME chain
+
+Since 4.10.0 a recorded name also says, in the detail of its record on the [Traffic](traffic.md) page and in the
+[connections kept with an alert](alerting.md#the-connections-behind-an-alert):
+
+* the **DNS time-to-live**: for how many seconds the device may use the answer before it has to ask again. It is the smallest
+  value among the address records of the answers in the newest 10-second window in which the name was answered. A resolver that
+  answers from its own cache counts down, so the value differs from one lookup to the next; 0 is a real value;
+* the **CNAME chain**: the names the answer went through, in order. The first four are kept; with more, the last one of the
+  whole chain is shown after "…".
+
+**Not recorded** (never 0 or "none") stands on names recorded before 4.10.0 and on names from an older agent. The
+[answer cache](#limits-and-retention) does not change either value: a repeated answer tells its own time-to-live.
+
 ## Limits and retention
 
 * At most 1,024 names per device, oldest and least-repeated evicted first — enough for roughly 2

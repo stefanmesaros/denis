@@ -38,7 +38,7 @@ for this camera?") stop needing the console.
 
 ## The three modes
 
-You choose the mode in **Settings → Autopilot**. Each control on that page explains itself.
+You choose the mode in **Settings → Autopilot** (tab *Mode*; the other tabs are *Shadow report*, *Phone approval* and *Model*). Each control on that page explains itself.
 
 | Mode | What it does | What it does not do |
 |---|---|---|

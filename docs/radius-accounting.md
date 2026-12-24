@@ -24,12 +24,12 @@ How sure each statement on this page is:
   are not affected when DENIS is down; to be checked on the bench).
 * **Answered only after it is stored** (documented: RFC 2866 section 2). If the database cannot take a record, DENIS
   does not answer and the equipment sends it again (verified).
-* **Read only in 4.6.0.** DENIS shows sessions; it does not end them from this page. Ending a session through the
-  RADIUS Disconnect connector is described in [RADIUS Change of Authorization (CoA)](nac/radius_coa.md) and is a
-  separate, Experimental connector with its own settings (verified: the session-exact Disconnect is not built in this
-  version).
-* **No block, no VLAN change, no automation.** Nothing in this feature changes equipment, and no rule or Autopilot uses
-  it to act (verified).
+* **The receiver is read only.** It shows sessions and changes nothing. Since 4.10.0 a person can end one current sign-in
+  from the device's window (**End this network sign-in…**, Experimental, never run against real equipment). That is an
+  action of the separate [RADIUS CoA connector](nac/radius_coa.md#end-this-network-sign-in-one-recorded-session), with its
+  own settings and both lab switches, off by default. The records received here decide whether the session may be named,
+  and prove that it ended.
+* **No block, no VLAN change, no automation.** No rule and no Autopilot uses sign-ins to act.
 * **The main installation only.** Hosted tenants have no receiver in 4.6.0; their console says so (verified).
 * **No receiver on a remote agent.** The equipment must reach the master's UDP port, through a route or a VPN
   (verified).
@@ -217,7 +217,7 @@ session (the cable replugged), the switch sent a record about every minute; *Hea
 the number of sessions did not change (1 active, 2 ended) and the session stayed active. A changed interval applies to a
 new session, not to one that is already open (best guess from this run: the first minutes after the change showed nothing).
 Not exercised: 802.1X with a supplicant (EAP), the FreeRADIUS forwarding topology, binding a
-session to a known device (the lab DENIS had no devices). Disconnect/CoA is not built.
+session to a known device (the lab DENIS had no devices). Disconnect/CoA was not exercised.
 
 **The Disconnect port is not needed for accounting.** `aaa server radius dynamic-author` (UDP 1700 by default on Cisco
 IOS, 3799 on most other equipment and in RFC 5176) is what the separate [RADIUS CoA](nac/radius_coa.md) connector uses

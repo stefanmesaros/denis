@@ -69,7 +69,87 @@ Which rules may name a protocol by port at all:
 * The rules that need the **content** never do: `protocol_on_unusual_port`, `cleartext_protocol_in_use` and
   `risky_protocol_to_internet` fire only on a protocol recognised by content, and a flow with no decision is never judged
   by them.
-* The older tunnel rules read the port only; their evidence already says "port guess, content not seen".
+* `vpn_tunnel_start`, `remote_access_tool` and `ot_remote_access_path` (4.10.0) read both: a tunnel or tool recognised
+  by content counts on any port and says "by content"; a hit by port alone is a port guess that says "port guess, content
+  not seen" (or "(port guess)", or that the content was read and matches nothing) and scores lower where the rule says so;
+  and a port hit whose first packets were read and are another protocol raises no alert, nor does the port of a tool with
+  a best-guess signature whose first packets were read and are not the tool. "No match" counts only from a program that
+  carries the signature: update the agents for the content checks of the new protocols. See [detection rules](detection-rules.md).
+
+### The tags that say on what an alert rests (4.10.0)
+
+The alerts of `vpn_tunnel_start`, `remote_access_tool` and `ot_remote_access_path` end their sentence with a tag that says how
+DENIS knows. The console shows each tag in its own language, in lists, notifications and the incident view as well:
+
+| Tag | Meaning |
+|---|---|
+| (recognised by name) | the device looked up a name of the tool, or the tool's server name was read in the connection |
+| (recognised by content), (by content) | the first packets of the connection are the tool's or the tunnel's protocol |
+| (recognised by content, best guess), (by content, best guess) | the first packets match a signature that is a best guess |
+| (by IP protocol number) | GRE or ESP: the protocol number fixes the kind |
+| (port guess, content not seen), (by port, content not seen) | only the port number; the content was not read |
+| (port guess: the content is TLS), (port guess: the content is HTTP) | the content was read and is TLS or HTTP, as the tool uses on its port; it does not name the tool |
+| (port guess: perhaps not every connection was read), (by port, perhaps not every connection was read) | the content that was read is not the tool, but the device had more than one connection to that address and port at the time (or the agent, older than 4.10.0, does not say), so another one may be the tool |
+| (port guess: the content matches no protocol DENIS knows), (by port, the content matches no protocol DENIS knows) | the first packets were read and match nothing; the port alone names the tool (a tool without a signature, a UDP stream whose start may have been missed, or an agent older than 4.10.0 that does not carry the signature) |
+
+In the alert dialog the row **Recognised by** gives the sentence behind the tag: the name it looked up, or the server name it
+presented; the content of the traffic (the first packets are *X*); the IP protocol number; or "only the port number" with the
+reason the content was not seen. A claim by name, content or protocol number is drawn with a solid frame and a check mark. A
+port guess, and a match with a best-guess signature, are drawn with a dashed frame and the sign ≈, in italics, and the row adds
+what would confirm it (a lookup of the tool's name by the device, or the first packets of a new connection). The words say it
+too, so it does not depend on colour. An alert written before 4.10.0 has no row, except an alert of `remote_access_tool`,
+which says "a name the device looked up" or "only the port number" from the field it always had.
+
+## Remote access, tunnels and peer-to-peer media (4.10.0)
+
+DENIS 4.10.0 recognises these by the content of the first packets as well. They are checked only when none of the
+protocols above matched the packet, so a connection recognised before keeps its answer. *Evidence:* **documented** = the
+layout is fixed by the protocol's specification or by the program's own source code; **best guess** = built from public
+descriptions (intrusion-detection rules, open-source traffic classifiers) and not yet checked on real traffic. A best
+guess has no label and is not switched off, but `remote_access_tool` scores a tool recognised by it as a guess ("recognised
+by content, best guess"). A best-guess match never makes DENIS drop the alert of **another** tool, but the port of a tool
+whose own signature is a best guess (TeamViewer, RustDesk, NetSupport) raises no alert when its first packets were read and
+are not the tool: a real TeamViewer whose first packets differ from the signature is then missed until a lab capture
+confirms or corrects it. The first packets of 39 public captures (the project's test corpus) were checked against these
+signatures: the documented ones matched where expected. A lab capture of TeamViewer 15.85.3 showed a header that no public description lists (`11 30 ...`); the signature now reads it, and the public `17 24` form stays for older versions. Only that header over TCP is verified; other versions and UDP are not. There was no public capture of
+RustDesk or NetSupport.
+
+| Protocol (`protocol` id) | What is checked | Where | Evidence |
+|---|---|---|---|
+| VNC (`vnc`) | the 12-byte version banner `RFB xxx.yyy` that the server sends first and the client repeats | TCP, any port | documented (RFC 6143) |
+| RDP over UDP (`rdp`, the same id as RDP over TCP) | the client's SYN datagram: four `FF` bytes, the SYN flag without ACK, two MTU values of 1132 to 1232 and the datagram padded to the smaller | UDP, any port | documented (Microsoft MS-RDPEUDP) |
+| L2TP (`l2tp`) | the control connection request: version 2, tunnel and session 0, the message type first | UDP, any port | documented (RFC 2661) |
+| PPTP (`pptp`) | the control connection request or reply: 156 bytes, the magic cookie, version 1.0 | TCP, any port | documented (RFC 2637) |
+| STUN (`stun`) | the magic cookie and a length that fits the packet; over TCP also behind the two-byte length that peer-to-peer connections (ICE) put in front, which must fit the message | UDP and TCP, any port | documented (RFC 8489; RFC 4571 and RFC 6544 for the length in front) |
+| DTLS (`dtls`) | a ClientHello record of DTLS 1.0, 1.2 or 1.3 at epoch 0; also of the version `01 00` from before the standard (OpenSSL 0.9.8, Cisco AnyConnect), in one piece that fills its record | UDP, any port | documented (RFC 6347, RFC 9147; `01 00`: the source code of OpenSSL and openconnect) |
+| OpenVPN with tls-crypt-v2 (`openvpn`, the same id as before 4.10.0) | the client's first message when it announces early negotiation: message type 10, key 0, and the packet number `0F 00 00 01` (OpenVPN 2.6 and later, OpenVPN 3) or `0A 01 00 01` (development versions before 2.6) with a time after the session id. The client's first message with tls-crypt, and with tls-crypt-v2 before 2.6, carries the number 1 and was recognised before | UDP and TCP, any port | documented (OpenVPN's source code). The public capture shows only the development form; a release of 2.6 or later is not yet checked on a capture |
+| RustDesk (`rustdesk`) | a client registering with its rendezvous server (UDP), or the rendezvous server's key exchange and the NAT test (TCP) | UDP and TCP, any port | documented in the program's source code, not yet checked on a capture: treated as a best guess |
+| TeamViewer (`teamviewer`) | over TCP: the 24-byte header seen in the project's own lab captures (`11 30`, a zero byte, and the header length `18 00 00 00` at offset 20), or the two bytes `17 24` of public descriptions; over UDP: two fixed bytes at offset 11 | TCP and UDP **5938 only** (random data there matches the header about 1 in 2^56, the old two bytes about 1 in 65,000) | **TCP header: verified** on TeamViewer 15.85.3 (two captures of 2026-12-22, a Mac and a phone; only that version); `17 24` and UDP: best guess |
+| NetSupport Manager (`netsupport`) | an HTTP POST request whose second line is the `User-Agent: NetSupport Manager/` header, or a gateway reply whose second line is `Server: NetSupport Gateway/` | TCP, any port; otherwise the connection is HTTP | best guess |
+
+STUN and DTLS are not tools or tunnels: they name peer-to-peer media (cameras, calls, WebRTC) and the UDP form of some
+VPNs on the Traffic page, and no rule raises an alert for them. On a tool's or tunnel's port they count as "another
+protocol": UDP 5938 that turns out to be STUN is not TeamViewer.
+
+**What is not recognised, said plainly:**
+
+* **AnyDesk**: it runs TLS. The tool's name is in its TLS hello (the ALPN value), but beyond the 64 bytes DENIS reads
+  (at byte 270 in the public capture, and only in one of its four connections). The client's certificate carries the name
+  too, but in a later packet, when the connection is already recognised as TLS and is not read any more; TLS 1.3
+  encrypts it. So AnyDesk is TLS here and is known by the name the device looked up, or as a guess by its port.
+* **Splashtop and ScreenConnect**: TLS or their own encrypted protocol with no public description. By name and port only.
+* **TeamViewer outside port 5938** (on 443 it is TLS, its HTTP fallback has no public description) and **NetSupport's own
+  transport** on port 5405: by name and port only.
+* **SSH tunnels** (`-R`, `-L`, `-D`): the request is inside the encryption; the connection is SSH.
+* **Anything inside TLS**: SSL VPNs (SSTP, AnyConnect, FortiClient SSL), and every tool reached on port 443 when its own
+  port is closed. Classic STUN without the magic cookie (RFC 3489) and L2TP version 3 are not recognised either; L2TP is
+  almost always carried inside IPsec, where only IKE and ESP are seen.
+* **A message split over two packets**: each packet is read on its own, so a first message that arrives in two TCP
+  segments is left not decided.
+* **NetSupport behind a long request line**: when the request names a full address (`POST http://.../`), the
+  User-Agent header lies beyond the 64 bytes read and the connection stays HTTP; on NetSupport's port 5405 that is a port
+  guess that says the content is HTTP.
+* **Variants of the documented forms** (documentation only in 4.10.0): WireGuard variants that use the reserved bytes (best guess: Cloudflare WARP) are not recognised.
 
 ## The Traffic table
 
@@ -87,7 +167,8 @@ decided.* On a phone each row is a block, with a written label for each figure.
 * A tunnel inside TLS on port 443 looks like HTTPS.
 * A **port guess is a guess**. DENIS never counts it as a protocol and no rule that needs the content reads it.
 * **Who opened the connection** is a separate label (*Opened by this device / the other side*), with its own basis.
-* A protocol DENIS has no recognition for (for example Syslog, SSDP) can only ever be a port guess.
+* A protocol DENIS has no recognition for (for example Syslog, SSDP) can only ever be a port guess. The remote-access
+  tools and tunnels DENIS cannot see by content are listed in the section above.
 
 The ports of a guess come from a table shipped with DENIS (`src/port_table/ports.tsv`, generated from the IANA service name
 registry and the industrial protocols' own documents); DENIS never downloads it, and each row says whether it was checked

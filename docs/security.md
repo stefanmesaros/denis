@@ -9,7 +9,7 @@ important, what it does **not** do, so you can assess it honestly.
 |---|---|---|
 | Inventory and alerts | unauthorised reading/changing | sign-in, roles, audit log, loopback-only by default |
 | User accounts | password guessing, theft of the database, sign-in floods | Argon2id hashes, lock-out with back-off per account and address, per-address limits, a cap on simultaneous password checks ([details](#sign-in-limits-and-lock-out)), no default credentials, forced first-login change |
-| Sessions | theft, fixation, cross-site request forgery | 256-bit random tokens (only their SHA-256 is stored), HttpOnly + SameSite=Strict cookie, idle/absolute expiry, custom-header CSRF check on state changes, `Host` validation against DNS rebinding |
+| Sessions | theft, fixation, cross-site request forgery, cookie tossing | 256-bit random tokens (only their SHA-256 is stored), HttpOnly + SameSite=Strict cookie, behind TLS a `__Host-` cookie ([details](#the-session-cookie-4100)), idle/absolute expiry, custom-header CSRF check on state changes, `Host` validation against DNS rebinding |
 | Agent channel | impersonation, injection | one token per agent bound to its id, revocable, hashed at rest, throttled on failures, size limits, input validation, time and count limits per report ([details](#what-a-master-accepts-from-an-agent)) |
 | The collector process | malicious network frames | every parser bounds-checks and is fuzz-tested (the targets are listed under [Verification performed](#verification-performed)), protocol decoders verify signatures, strings from the network are sanitised, memory bounds everywhere; a crash inside the packet parser is contained to that packet, counted and shown on the Health page |
 | Users' browsers | stored XSS via device names | the UI builds DOM with `textContent` only (never HTML strings), strict Content-Security-Policy (`default-src 'self'`), HTML/CSV output escaped, CSV formula injection neutralised |
@@ -218,6 +218,16 @@ events so one stored late on PostgreSQL is still relayed. See
 and the relay is skipped; DENIS still starts. `--report-to-ca` pins the MSP's certificate authority, as `--master-ca`
 does for an agent.
 
+**The mirror driven by the link (4.10.0).** A paired customer's master sends the same data to the address of the link,
+with the standing token its pairing stored (sealed with the installation's key, opened in memory for each cycle; it is
+in no API answer, status, log line or error text). It sends only when the customer's own mirror choice for that link is
+on (ticked on the pairing page, or switched on later with the administrator's password; a link paired before 4.10.0
+has no choice and sends nothing by itself), never while a site limit is set (the mirror would copy every site), and it
+starts from the moment of the consent: no alert of before is sent. *Off* is one click by any administrator, read before
+every send, and also holds a mirror started with `--report-to`. The choice cannot be read or changed over the MSP link.
+The MSP receives nothing it could not already receive: its `msp-sync` endpoint takes the same token kind as before. The
+copy stays at the MSP after a Disconnect.
+
 ## The RADIUS accounting receiver (4.6.0, experimental)
 
 DENIS can receive RADIUS accounting records (RFC 2866) from your switches, wireless controllers or RADIUS server, to
@@ -366,6 +376,15 @@ with the filters and the number of lines; a search that names a device, an addre
 with the filters, at most one per person and filter set per hour. Neither holds a row of the result. The CSV file is at most
 50,000 lines and leaves DENIS with whoever downloads it: treat it as you treat the data in it.
 
+**The connections behind an alert** (4.10.0, [Alerting](alerting.md#the-connections-behind-an-alert)) say the same for one
+device and one other side: when they talked, and at most eight names the device looked up for that address. The record is
+readable by the same people as the Traffic page: a signed-in person, for the sites they may read, **never an API token**;
+an MSP technician through the link, within its sites. It holds no user name. It **outlives the data it was made from**: it stays
+as long as its alert, also after the passive DNS period has passed and after *delete all* of the looked-up names or of the
+connection lines. It goes with its alert: by the data retention period, with the device, with the site, or with an erase.
+The alert dialog offers the record as a JSON file made in the browser; taking it writes no audit entry, so treat the file as
+you treat the data in it.
+
 ## Enforcement (mostly experimental)
 
 Enforcement is the part of DENIS that can change your network ([Enforcement](enforcement.md)). It is **off by default**. A
@@ -471,6 +490,28 @@ until one of your administrators pairs with it, and the properties that matter:
 * **What it cannot prove.** A signature shows that the MSP's master asserted a technician's identity, not that a particular
   person acted. An attacker who takes over the MSP's master can do, to each customer, what that customer allowed,
   while it is online. Keep the level low, leave the enforcement boxes empty unless you need them, and switch on approval.
+* **For MSPs: who makes technicians (4.10.0).** The console administrator of the MSP's own installation can make and change
+  technicians under *Settings, MSP, Technicians*. That makes the console administrator's account the root of trust for
+  every customer the technicians may open, so every change that gives access needs an authenticator app on that account,
+  a code of it typed in the same sign-in session in the last 10 minutes, and the password in the same request; taking
+  access away needs none of it. A technician's password is shown once, only over HTTPS or on the computer itself, and is
+  never stored in clear, audited or sent in a notification; every change is audited under the administrator's name and
+  the ones that give are announced on every notification channel, also when the access is given from a customer's page or
+  while a customer is added. What it cannot guarantee: a console administrator whose
+  password and authenticator are both taken (or whose computer is) can make a technician and open customers, within each
+  customer's own level; and whoever first uses a new technician's one-time password sets up that account's second step.
+  Hand the password over by another way than the name, and check under *Technicians* that the second step was set up.
+  An administrator who has no authenticator app yet can set one up with the password alone: DENIS does not block it,
+  but announces every administrator's set-up, turning off or removal of an authenticator app, and a user with an app
+  being made an administrator, on every notification channel. Turning one's own app off, also on the Users page, needs a
+  code of it or a recovery code (or a proof of it in this sign-in session), never the password alone; without either,
+  another administrator removes it, or the shell (`denis user reset-mfa`). An app this server can no longer open (the
+  data key was lost) is turned off with a recovery code, by another administrator or from the shell. Since 4.10.0 the
+  same console administrator also administers the MSP's customers (*Settings, MSP*: invitations, who may open a
+  customer, suspending, removing, the defaults, the portal domain, the signing key) under exactly the same proof; opening
+  a customer always stays a technician's own sign-in. A technician made or given a new password in the console must
+  choose a password of their own at the first sign-in before anything else. `--no-msp-console-admin` keeps the shell the
+  only way to make technicians and refuses these console changes too.
 * **For MSPs**, the customer's own console runs pages in your technician's browser: serve customers on a separate portal
   domain (see the page), and give every technician, viewers included, a second factor. Opening a customer shows a page
   that says who is opening what and needs a click, so a link cannot be pushed into somebody else's browser.
@@ -557,6 +598,37 @@ What DENIS does around every call to an AI provider (verified by the tests named
   install-wide and are not held to a tenant's policy. A tenant's reverse-DNS resolver must be an address its policy
   allows.
 
+## The session cookie (4.10.0)
+
+The console's session cookie carries a random token; only its SHA-256 is stored. It is `HttpOnly` (no script reads
+it), `SameSite=Strict` (a page of another site cannot send it) and has `Path=/` and no `Domain`.
+
+* **Behind TLS** (DENIS serves HTTPS itself, which is the default, or runs with `--secure-cookies` behind a TLS proxy)
+  the cookie is called `__Host-denis_session` and is marked `Secure`. The `__Host-` prefix makes the browser accept it
+  only from a secure page, with `Path=/` and without `Domain`, so another host under the same domain (for example a
+  customer page on an MSP's shared domain) cannot set, overwrite or shadow it ("cookie tossing").
+* **On plain HTTP** (`--no-tls` without `--secure-cookies`: loopback, an SSH tunnel) the cookie keeps the name
+  `denis_session` without `Secure`, because a browser refuses a `Secure` or `__Host-` cookie from a plain HTTP page.
+  Signing in over plain HTTP keeps working as before.
+* **Why the switch decides, not the request:** the name follows the same installation setting that decides `Secure`
+  (`--tls-cert`, the built-in HTTPS, `--secure-cookies`). A header of the request (such as `X-Forwarded-Proto`) never
+  picks it, so a client cannot make the console read the weaker name.
+* **Only one name is read.** Behind TLS a `denis_session` cookie is not a session (every console session ends once at
+  the upgrade to 4.10.0: sign in again); every answer to a request that still carries it removes it from the browser.
+  On plain HTTP a `__Host-denis_session` cookie is not read. Switching an installation between TLS and plain HTTP
+  also ends the sessions once.
+* **The MSP operator's cookie follows the same rules (4.10.0).** Behind TLS a technician's own sign-in on the MSP's
+  console (`POST /api/operator/login`) sets `__Host-denis_operator` (`Secure`, `Path=/`, no `Domain`, HttpOnly,
+  SameSite=Strict); on plain HTTP it stays `denis_operator`. Only the installation's one name is read, by the operator
+  page, by work in a picked customer and by both ways of signing out. Behind TLS an old `denis_operator` cookie is not a
+  session (every operator session ends once at the upgrade: the technician signs in again) and every answer to a
+  request that still carries it removes it. A page of a customer on a shared domain can therefore no longer set or
+  overwrite the technician's sign-in.
+* **Not changed:** the single sign-on cookie (`denis_sso`) keeps its name and its `Path=/api/auth/sso`: it is not a
+  session but a ten-minute binding of one sign-in attempt to the browser that started it, and the `__Host-` prefix would
+  require `Path=/`, which would send it with every request of the console. The MSP portal cookie was `__Host-denis_msp`
+  already. API tokens are not cookies and are not affected.
+
 ## The console in the browser (4.5)
 
 What the console page itself does so that one person's session does not reach the next one at the same browser
@@ -583,6 +655,15 @@ What the console page itself does so that one person's session does not reach th
 
 A single sign-on is matched to an account by the identity provider's issuer and the person's `sub`, never by email.
 
+* **No credentials in an address (4.10.0).** The address of an integration (vulnerability scanner, Jamf, Microsoft
+  Defender, Active Directory, SIEM / log export, single sign-on, the local AI model, a mail channel's server) is refused
+  when it contains a user name or password, also when the integration is saved switched off: a credential has its own
+  field, which is stored encrypted and never shown. An address saved that way before is not changed: the integration
+  keeps working, Health names it until you save it again, the console and the API show the address without that part,
+  and a backup without secrets does not contain it. A backup or copy made earlier may contain it, so change that
+  password. In the audit log, rows of the single sign-on and AI settings from before 4.10.0 name the address; at the
+  first start DENIS takes a user name and password out of it, leaves the rest of the row as it was, and records how
+  many rows it changed (`audit.addresses_cleaned`).
 * From 4.6.2 a backup made without secrets (the default) leaves the client secret of the single sign-on settings out,
   like every integration credential: after a restore the notice at the top of Settings asks for it again
   (*Single sign-on*), and single sign-on works again once it is entered.
@@ -799,7 +880,14 @@ types a correct first code. Ten **recovery codes** are shown once.
   of `secrets.key` safely and **separately** from the database backups (not in the same place or the same archive):
   a restore needs it, because a database restored without the matching key cannot open the authenticator secrets
   (nor the integration credentials). The secret is shown once, at set-up, and never returned again. Recovery codes are
-  stored only as hashes.
+  stored only as salted Argon2id hashes (from 4.10.0; next point), without `secrets.key`, so they also work when that file
+  is lost.
+* **Recovery codes from 4.10.0.** Codes made before 4.10.0 keep working. DENIS converts them to the current stored form by
+  itself, about a minute after the start (after an update: once the new version is confirmed), one person at a time; used
+  codes stay used, and nobody has to do anything. An interrupted conversion goes on at the next start or within the hour.
+  A backup from before 4.10.0 holds the earlier form; it can be restored as before and is converted in the same way. After
+  **going back to an older version**, that version refuses the converted recovery codes and those made with 4.10.0:
+  see [Recovery codes after going back](operations.md#recovery-codes-after-going-back-4100).
 * **Upgrading from an earlier version.** Secrets saved before 4.2 are sealed once at the first start of 4.2 (in one
   transaction; on a PostgreSQL pair it does not matter which node starts first). Until then, and if sealing fails
   (it is logged and tried again at the next start), they keep working as they are, so nobody is locked out.

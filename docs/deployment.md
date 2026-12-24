@@ -116,7 +116,9 @@ command that opens the port; it does not run it.
 | `--standard` | take the standard build although a PostgreSQL build is installed (it refuses `--database-url`) |
 | `--no-signature-check` | check the SHA-256 only, for a system whose `openssl` is too old for Ed25519 |
 | `--uninstall` | stop and remove the program and service (and the host helper's units and copy), **keep the data** |
-| `--uninstall --purge` | also delete the data (and the host helper's `/var/lib/denis-host-helper` and its opt-in file `/etc/denis-host-helper/allow-shutdown`), the settings and the `denis` user |
+| `--uninstall --purge` | also delete the data (and the host helper's `/var/lib/denis-host-helper` and its opt-in file `/etc/denis-host-helper/allow-shutdown`), the settings and the `denis` user. What DENIS keeps on another disk stays and is named |
+| `--uninstall --purge --purge-storage` | also delete DENIS's folders on other disks (4.10.0). Stops before anything is removed if one of the disks is not mounted |
+| `--storage FOLDER` | prepare a folder on another, mounted disk for the data or the backups (4.10.0): see [Preparing the disk](operations.md#preparing-the-disk-installsh---storage-4100). With DENIS 4.10.0 or newer already installed, nothing is downloaded or updated |
 
 **Without a service (`--no-service`).** For a system with neither systemd nor OpenRC, or to run DENIS under your own
 supervisor (runit, s6, supervisord, a container). The installer verifies and installs the program as usual, creates
@@ -254,7 +256,8 @@ emulated and slow). The release build of the `denis` crate needs about 3 GB of m
 DENIS serves the console **and the agent port over HTTPS out of the box**. On first start it creates a small
 certificate authority ("DENIS local CA") and a server certificate for `localhost`, this machine's name and addresses
 (and any `--tls-name`). The certificate lasts about two years and is **renewed automatically** before it ends, or
-when the machine gets a new address. TLS 1.2/1.3 only, HTTP/2 offered, session cookie marked `Secure`.
+when the machine gets a new address. TLS 1.2/1.3 only, HTTP/2 offered, session cookie marked `Secure` and called
+`__Host-denis_session` ([details](security.md#the-session-cookie-4100)).
 
 The authority can only vouch for this console: it is created with X.509 name constraints that limit it to the
 console's own host names (and their subdomains) and to private, loopback, link-local and carrier-grade-NAT
@@ -307,7 +310,9 @@ denis.example.com {
 Start DENIS with `--no-tls --secure-cookies --public-url https://denis.example.com`. While the UI listens on loopback
 DENIS refuses any `Host` name it does not know (protection against DNS rebinding); `--public-url` tells it the public
 name is fine and it is also what [passkeys](security.md#passkeys) are bound to. Caddy passes the original `Host` on by
-default; with nginx use `proxy_set_header Host $host;` and `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS uses
+default; with nginx use `proxy_set_header Host $host;` (when the public port is not 443, use `proxy_set_header Host
+$http_host;` so the port is passed on: otherwise every change of *Settings, MSP* is refused with `cross_origin_refused`,
+because the browser's `Origin` names the port) and `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS uses
 the last `X-Forwarded-For` entry to rate-limit sign-in attempts per client and in the audit log). Name the proxy in
 `DENIS_TRUSTED_PROXIES` or `--trusted-proxy` (addresses or CIDR ranges, comma-separated): `--trusted-proxy 127.0.0.1`
 for a proxy on this machine (needed on a new installation since 4.6.1; an upgraded one still takes the header from a
@@ -601,9 +606,9 @@ On the customer's own install:
 DENIS_BACKUP_TOKEN=dat_… denis run --backup-upstream https://YOUR-MSP:8081
 ```
 
-* Their local scheduled backups (the Health page → Backups) are unaffected. **How often the
-  newest one is also pushed to you** is a separate schedule the customer sets themselves, right
-  below it (Health → "Uploading to your MSP"): manually only, every 8/12/24 hours, or
+* Their local scheduled backups (*Settings → Data → Backups*) are unaffected. **How often the
+  newest one is also pushed to you** is a separate schedule the customer sets themselves
+  (*Settings → Data → Backup schedule*, "Uploading to your MSP"): manually only, every 8/12/24 hours, or
   every 7 days — independent of their own local backup schedule, and only shown once
   `--backup-upstream` is configured. It never triggers a new backup by itself; it just pushes
   whatever the newest one already is when it is due.
@@ -613,8 +618,8 @@ DENIS_BACKUP_TOKEN=dat_… denis run --backup-upstream https://YOUR-MSP:8081
   [Operations](operations.md#backup-and-restore)).
 * On your side they land under `backups/from-agents/customer-a/` next to your own database's
   backups, named the same way, but with their own retention: **how many of a given customer's
-  uploads you keep** is your own setting (Health → "Customers' uploaded backups",
-  default 10), unrelated to that customer's local `keep`.
+  uploads you keep** is your own setting (*Settings → Data → Backup schedule*, "Customers' backups to keep",
+  default 10; the uploads themselves are listed in the *Backups* card), unrelated to that customer's local `keep`.
 * A customer with `--backup-upstream` set but no reachable MSP just logs a warning and keeps its
   local backup; nothing about their own install depends on you being reachable.
 * This is independent of whether that customer also reports live as an agent (`denis agent`) —
@@ -636,6 +641,13 @@ On the customer's own master:
 ```bash
 DENIS_REPORT_TOKEN=dat_… denis run --report-to https://YOUR-MSP:8081
 ```
+
+**From 4.10.0 a customer you manage needs none of this.** When the customer pairs with an invitation (see
+[MSP management](msp-management.md#the-mirrors-state)), the pairing switches the mirror on: the customer's master sends
+the same devices and alerts to the address of the link, with the token the pairing stored (kind `msp_relay`, under the
+customer's relay id, so your licence count recognises it). No token to issue by hand, no environment file, no
+`--report-to` and no restart. `--report-to` stays for a customer that mirrors without being managed, and keeps working
+as before for existing set-ups; it is used instead of the link when both are there. Everything below holds for both.
 
 **Bandwidth-conscious by design** — this was built specifically so a large customer never means a
 large, constant stream of traffic:
@@ -1076,7 +1088,8 @@ the interface's busy share near 1.0, or drops) and each needs a free core.
 
 **How to see it.** The log says `eth1: capture through 4 AF_PACKET rings in a fanout group (...)`. Health lists under
 each capture interface `workers` (per worker: frames, frames per second, the kernel's received and dropped counts,
-busy share, waits for room in the observation queue and their time) and `workers_requested`; `/metrics` has
+busy share, waits for room in the observation queue and their time; 4.10.0: `fast_path` when the fast path for settled
+flows is on, see below) and `workers_requested`; `/metrics` has
 `denis_capture_worker_packets_total`, `denis_capture_worker_dropped_total`, `denis_capture_worker_busy_ratio` and
 `denis_capture_worker_queue_wait_seconds_total` with the labels `iface` and `worker`. A worker that stops while the
 others go on is shown as stalled (a gap `worker_stalled`), its interface's workers are stopped and started again
@@ -1097,6 +1110,49 @@ adapter reported a failure; the cause was the end of the check itself, when a so
 longer counts that). **How much faster it is has not been shown**: that traffic was far too low (about 60 to 70 frames a
 second) for any gain in speed or processor use to show, and on the VM the sender and the workers share four virtual
 cores. **Not yet checked:** a mirror port at load, a VLAN trunk, a card whose offloads split frames, a 10 Gbit/s link.
+
+### Fast path for settled flows (4.10.0)
+
+Most packets on an uplink mirror belong to connections that have been running for a while: a download, a backup to the
+cloud, a video call. Each capture worker keeps a small table of the connection directions it has already read in full
+and found plain: the full read made only the flow record's count and, at most, the two sightings (the router as the next
+hop, the device's address) that are held back for a few seconds anyway. A later packet of such a direction takes a
+shorter path: its headers are read once and it is counted into the same flow record by the same code. Nothing that is
+stored, sent or alerted on changes; the reference recordings give byte-equal results with the table and without it,
+with one, two and four workers.
+
+A packet never takes the fast path when it opens, closes or resets a TCP connection; when it is a fragment; when its TTL
+(hop limit) differs from the packets before it; when its payload starts like a TLS handshake or like an HTTP request on
+an HTTP port (the name capture and the TLS fingerprint read those); on the ports of DNS, DHCP, mDNS, LLMNR, NetBIOS names
+and SSDP; when it is traffic between two local devices or out of a mirror tunnel; when it is DENIS's own. A connection
+direction goes through the full read again at least every 5 seconds, and at once when the monitored subnets, the router
+list or a capture switch change. One packet in 4,096 that could take the fast path is read in full instead and compared
+with what the table expected: a difference is counted, the table is switched off for that interface until the next start,
+and Health says so ("disagreed with the full read"). A worker whose table answers fewer than four of ten lookups for a
+second (many short or new connections, more connections than the table holds) stops asking it for 10 seconds; while it
+does not ask, a packet costs nothing more than without the table.
+
+**Memory.** 32,768 entries of 112 bytes per capture worker, allocated once: 3.5 MiB per worker (so 28 MiB with eight
+workers). This is capture memory, apart from the detection rules' limit.
+
+**Setting and Health.** The setting `capture.flow_fast_path` (a JSON boolean; nothing saved means off in 4.10.0)
+switches it on. It is read once at start: a change takes effect at the next start of DENIS. There is no console control. Health shows,
+per capture worker (`capture.interfaces[].workers[].fast_path`): the frames that took it (`hits`), the frames that could
+have and were read in full (`misses`), the entries in use, how often the table was emptied (`generation_moves`), the
+compared frames and how many disagreed, how often the worker stopped asking it, and whether it was switched off.
+
+**Off by default in 4.10.0.** The project allows a change of the capture path only when no measured mix gets more
+than 3 % slower. In the measurement below one mix without long connections (DNS lookups and answers) was 3.6 % slower
+than the build before the fast path, so 4.10.0 ships it off; switch it on with the setting where most traffic is long
+connections (an uplink mirror, a backup or video link).
+
+**What it saves (measured, Lenovo M80q with an i5-10500T, in memory: generated frames, no network card, medians of five
+runs of 10 seconds).** One capture worker, frames of long connections only (data and acknowledgements both ways): with
+256 connections 2.25 million frames a second without the fast path and 3.13 million with it (39 % more); with 4,096
+connections 2.19 and 2.88 million (32 % more); with 65,536 connections (more than the table holds) the table stops itself
+and the rate stays as it was (2 % more). The worst-case mix with everything switched on and 80 % of its frames on long
+connections: 18 % more with one worker, 8 % more with two and with four. Mixes without long connections gain nothing
+(between 4 % less and 2 % more). These are ceilings of the analysis path, not network speeds; a card was not measured.
 
 ### Processor cores for capture
 
@@ -1137,20 +1193,52 @@ is not applied on this system.
 
 **How to see it.** Health's `capture.cpus` and `GET /api/interfaces/capture-cpus` (`in_force`) give the source
 (`flag`, `saved` or `default`), the cores asked for, the three sets, the effective cores and the explanation; the log
-says `processor cores for capture: ...` at the start when cores were asked for. No processor topology is read
-(performance and efficiency cores, NUMA) and nothing chooses cores on its own.
+says `processor cores for capture: ...` at the start when cores were asked for.
+
+**A suggestion (4.10.0).** On Linux the card also suggests a core list for the capture workers of the next start, with
+*Why this choice* for each core. **Nothing chooses cores on its own**: *Automatic* stays one worker per interface that is
+not pinned. *Fill in these cores* only writes the list into the field; it is saved with **Save**, like a list you
+type yourself, and you can change it first to place the workers by hand. DENIS suggests one processor core per capture
+worker, always inside the cores it may use (the three sets above), in this order: one thread per physical core; when the
+computer has several memory (NUMA) nodes and the capture cards are all on one of them, the cores of that node first; then
+performance cores before efficiency cores. There is no suggestion, and the card says why, when the cores DENIS may use
+could not be read, when nothing is known about them, or when they are all alike for this number of workers (a virtual
+machine, or one worker on a processor with a single kind of core).
+
+**What DENIS reads about the computer (4.10.0).** *This computer: cores, capture cards and AF_XDP* on the same card, and
+*Cores, capture cards and AF_XDP* on Health, list: how many processor cores there are and on how many physical cores, the
+performance and efficiency cores where the system names them, the memory nodes, and for each capture interface its driver,
+its number of receive queues and its memory node. It is read from `/sys`; nothing is changed. What cannot be read is shown
+as not known. On macOS and Windows DENIS cannot tell. In a container the figures are those of the host.
+
+**Could AF_XDP work here? (4.10.0, detection only.)** AF_XDP is a faster way of the Linux kernel to hand packets to a
+program. **DENIS does not use it**; the lines only say, for each capture interface, *possible*, *not possible* with the
+reasons, or *cannot tell* with what is not known. DENIS looks at the kernel version (4.18 or newer), whether the card's
+driver supports it natively in that kernel (and without copying each packet), the capabilities DENIS runs with
+(`CAP_NET_ADMIN`, `CAP_NET_RAW`, and `CAP_BPF` or, before Linux 5.8, `CAP_SYS_ADMIN`) and the limit on locked memory (at
+least 16 MiB, or `CAP_IPC_LOCK`). It loads no program and changes nothing on the card. *Not possible* because of missing
+capabilities is the normal answer for a service with few rights: it is no fault and there is nothing to change.
 
 **How sure we are.** The list, the intersection and the words are tested with fake sets of the computer; pinning a
 thread to a core and reading it back is tested on Linux. Not yet checked on the customer appliance or under load.
+The suggestion is a **best guess**: no placement was measured, and hybrid processors, several memory nodes and server
+cards such as the Intel X710 were tested only with made-up descriptions of such computers. The AF_XDP answer is a best
+guess too: the driver list is documented (the driver table of docs.ebpf.io, read in December 2026), but nothing is tried,
+and a distribution may have added support to an older kernel.
 
 ### Protocol recognition by content
 
 For each flow between a device and the internet, DENIS reads the first bytes of the first two packets that carry data
 (at most 64 bytes of each) and decides from them which protocol the flow carries, on whatever port it runs: TLS, SSH,
 HTTP, FTP, SMTP, IMAP, POP3, Telnet, SIP, RTSP, MQTT, Redis, TFTP, SMB, RDP, Kerberos, MSSQL, NFS, NTP, SNMP, LDAP,
-OpenVPN, WireGuard, IKE and QUIC, and the industrial protocols listed below. The port is never the decision: a flow
+OpenVPN, WireGuard, IKE and QUIC, the industrial protocols listed below, and (4.10.0) VNC, RDP over UDP, L2TP, PPTP,
+STUN, DTLS, RustDesk, TeamViewer (on port 5938 only) and NetSupport Manager's HTTP transport, with their evidence and
+limits in [connection protocols](connection-protocols.md#remote-access-tunnels-and-peer-to-peer-media-4100). The port is never the decision: a flow
 whose first packets match none of these stays **not decided**. The answer is kept with the flow record (`protocol`,
-with `protocol_basis` `content`). Nothing of the payload is stored or sent.
+with `protocol_basis` `content`). Nothing of the payload is stored or sent. The 4.10.0 signatures cost little (measured on 2026-12-21 on a Lenovo M80q, i5-10500T,
+with frames generated in memory by the flood tool, five alternating rounds against the program without them, medians):
+between 0.8 percent fewer and 1.8 percent more frames analysed per second with every rule on at 1, 2 and 4 capture
+workers and in the payload scenario; real traffic and other hardware will differ.
 
 **Industrial protocols: confirmed by content, or a port guess only.** These are recognised from the structure of their
 first packets on any port (Modbus on port 1502 is Modbus), with checks stricter than on their usual port (a length that
@@ -1196,7 +1284,7 @@ two capture workers or interfaces report different protocols for the same flow i
 kept: any other protocol is preferred over TLS.
 
 What it cannot see: anything inside TLS, SSH or a VPN (a tunnel inside TLS on port 443 is TLS); SFTP is reported as SSH,
-FTPS, IMAPS and the like as TLS. Tor and peer-to-peer traffic are not recognised. A long connection whose start DENIS
+FTPS, IMAPS and the like as TLS. Tor is not recognised; peer-to-peer traffic only by its STUN and DTLS packets. A long connection whose start DENIS
 did not see often stays not decided (a TLS connection is still recognised by its record headers). Flows between two
 local devices are not judged in this release.
 
@@ -1396,7 +1484,7 @@ stays out of the process list).
 | `--allowed-host` | run | none | public host name a local reverse proxy forwards (repeatable) (*env* `DENIS_ALLOWED_HOSTS`) |
 | `--no-tls` | run | off | plain HTTP, for a TLS-terminating proxy or an SSH tunnel (*env* `DENIS_NO_TLS`) |
 | `--tls-name`, `--tls-dir`, `--tls-cert`, `--tls-key` | run | | names in the generated certificate, its folder, or your own certificate and key (*env* `DENIS_TLS_*`) |
-| `--secure-cookies` | run | off | mark the session cookie `Secure` behind a TLS proxy |
+| `--secure-cookies` | run | off | mark the session cookie `Secure` behind a TLS proxy (its name is then `__Host-denis_session`, an MSP operator's `__Host-denis_operator`, 4.10.0) |
 | `--learning-minutes` | run | 1440 | how long a device or site is observed before new things count as anomalies |
 | `--min-score` | run | 30 | scores below this are logged as info, not raised |
 | `--rule-weight RULE=WEIGHT` | run | none | scale a rule's score (0 disables); repeatable |
@@ -1419,6 +1507,7 @@ stays out of the process list).
 | `--backup-upstream`, `--backup-upstream-token-env` | run | none, `DENIS_BACKUP_TOKEN` | push this install's backups to an MSP; see above |
 | `--report-to`, `--report-to-token-env`, `--report-to-interval`, `--report-to-ca`, `--report-to-allow-plain-http` | run | none, `DENIS_REPORT_TOKEN`, 60, none, off | relay devices and alerts to an MSP; see above. A refused address is logged and the relay skipped |
 | `--no-msp-management` | run | off (`DENIS_NO_MSP_MANAGEMENT`) | no remote management by an MSP in this process, whatever the console says; see [MSP management](msp-management.md) |
+| `--no-msp-console-admin` | run | off (`DENIS_NO_MSP_CONSOLE_ADMIN`) | 4.10.0: the console administrator cannot make or change the MSP's technicians (Settings, MSP, Technicians); they are changed only with `denis operator` on this computer. For an MSP that wants the host to stay the only root of trust. Shown in Health; see [MSP management](msp-management.md#technicians-4100) |
 | `--master`, `--token`, `--master-ca`, `--master-ca-pem`, `--allow-plain-http`, `--id`, `--name`, `--site`, `--report-interval` | agent | `--report-interval` 15 | where and how an agent reports; see [Multiple sites](#multiple-sites-agents). `--token` can come from `DENIS_AGENT_TOKEN` |
 | `--no-self-update` | agent | off | never take an update from the master's command; the agent still reports its version (*env* `DENIS_AGENT_NO_SELF_UPDATE`); see [Updating remote agents](updates.md#updating-remote-agents) |
 | `--outbox-max-mb N` | agent | `512` | the most disk the reports waiting for the master may take, in MiB (at least 64); past it, or after 72 hours, the oldest are dropped and the master is told (*env* `DENIS_AGENT_OUTBOX_MAX_MB`); see [A site keeps collecting while the master is away](#a-site-keeps-collecting-while-the-master-is-away) |

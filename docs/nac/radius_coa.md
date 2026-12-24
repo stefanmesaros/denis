@@ -2,7 +2,7 @@
 
 Status: **Experimental.** Everything below was built from RFC 2865, 2866, 2869 and 5176 and checked against a fake access device on UDP in DENIS's own tests. It has never been run against a real wireless controller, switch, Cisco ISE, Aruba ClearPass or FreeRADIUS. Nothing here is listed as validated on hardware.
 
-Lab use: ending a session (the pre-4.1 action of this connector) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. It is the pre-4.1 "block" under a new name, so the second switch for new actions is not needed. Releasing always works.
+Lab use: ending a session (the pre-4.1 action of this connector) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. It is the pre-4.1 "block" under a new name, so the second switch for new actions is not needed. Releasing always works. *End this network sign-in* is a new action, so it needs **both** switches: that one and *Allow experimental actions (lab use)*.
 
 Besides this connector's own refusals, every action through it goes through DENIS's common guards before anything is sent: loopback, unspecified, broadcast and multicast addresses, DENIS itself, the gateway, and an address or MAC in an open `arp_conflict` alert are refused, and a list DENIS cannot read refuses the action.
 
@@ -13,6 +13,7 @@ Besides this connector's own refusals, every action through it goes through DENI
 | Action | What DENIS does | What it does not do |
 |---|---|---|
 | **End sessions** (`radius_disconnect`) | Sends one **Disconnect-Request** over UDP to the access device that authenticated the session, and reads its answer. | It ends **one session** and leaves nothing on the device. The device may sign in again at once, and what the access device's own policy gives it then is not decided by DENIS. **It is not a block.** |
+| **End this network sign-in** (`radius_disconnect_session`, since 4.10.0) | Sends one **Disconnect-Request** for **one recorded sign-in** of the device ([RADIUS accounting](../radius-accounting.md)) and then waits for the access device's own record of the end. See [below](#end-this-network-sign-in-one-recorded-session). | As above: one session, nothing stays on the device, not a block. Never automatic: no rule and no Autopilot uses it. |
 | Block device | **Unsupported.** A RADIUS Disconnect ends a session. It is not a block. | |
 | Block a connection | **Unsupported.** RADIUS cannot filter traffic. | |
 | Quarantine | **Unsupported.** A CoA quarantine is applied again by the RADIUS server at the next sign-in. Real quarantine belongs in your policy server (ISE, ClearPass, FreeRADIUS). | |
@@ -28,9 +29,42 @@ A Disconnect has no undo and leaves no state on the device. So:
 * the record is closed as **completed** as soon as the access device acknowledges (Disconnect-ACK); there is no end time and nothing for the expiry job to do;
 * a **release sends nothing** and has nothing to restore. On the action path a completed action cannot be released ("not active"). The old *Unblock…* request was retired in 4.9.0 (`410 retired`); a record of the old route is closed with *Resolved by hand…*, which sends no packet either.
 
-## DENIS has no session data, so the plan says what it sends
+## End this network sign-in: one recorded session
 
-This connector uses **no RADIUS session data**. Since 4.6.0 DENIS can receive accounting and show network sign-ins ([RADIUS accounting](../radius-accounting.md), Experimental), but this connector does not read them yet: ending the exact session from a recorded sign-in is not built in 4.6.0 (verified). A Disconnect-Request has to name the session by an attribute the access device recorded, so DENIS names it by **one attribute**, the one set in the connector as the *session attribute*:
+**Experimental, never run against real equipment.** With [RADIUS accounting](../radius-accounting.md) DENIS knows which session a device has on an access device. The button **End this network sign-in…** at a current sign-in in the device's window (*Network sign-ins*) opens the usual plan for exactly that session. The button is shown only when everything below holds and you may do it.
+
+**When DENIS refuses (and sends nothing).** The check runs in the plan, again at Apply, and once more in the same step that marks the session right before the packet:
+
+| Code | Meaning |
+|---|---|
+| `session_not_current` | The sign-in has ended, or the access device has not reported it within its time window; or the receiver is off or the source was removed. |
+| `session_unclear` | Its records contradict each other (for example an Interim record of another device under the same number). |
+| `session_not_this_device` | It is not tied by its hardware address to exactly this one device. |
+| `session_incomplete` | The access device did not send a session number and a Calling-Station-Id that DENIS holds exactly as sent. |
+| `nas_mismatch` | The connector's NAS address is not the access device that reported the sign-in. Behind a relay (for example FreeRADIUS) the NAS-IP-Address of the record counts, not the relay. |
+| `session_changed` | Since the plan it became another session: another number, user, device or access device. |
+| `disconnect_pending` | DENIS already asked for the end of this sign-in and that action is still open. |
+| `protected_connector` | Its hardware address, user name, address or session number is on the connector's list of targets never to disconnect. |
+| `session_needed`, `session_value`, `session_unreadable` | The request names no session, or brings a typed value; or DENIS could not read its own records. |
+
+DENIS's common guards (the gateway, DENIS itself, the hands-off list and so on) apply as for every action.
+
+**What is sent.** Acct-Session-Id and Calling-Station-Id exactly as the access device wrote them, NAS-IP-Address when the record has an IPv4 one, Event-Timestamp, and a signed Message-Authenticator. Two boxes in the connector's settings, both off by default, add the Cisco *audit-session-id* and the User-Name. The access device must find a session that matches all of them (documented: RFC 5176 section 3). The plan lists the attributes; it says that a User-Name is sent, never which.
+
+**An acknowledgement is not proof.** After a Disconnect-ACK DENIS looks for up to 10 seconds for one of these, and only they make the action **completed**:
+
+* the access device's own Stop record of that session, at or after the request (5 seconds of clock difference are allowed);
+* a Start record of a new session of the same hardware address on the same access device after the request.
+
+Otherwise the action is **unconfirmed**: "The access device acknowledged the request, but has not reported the end of the session yet." When the record arrives later, the action becomes completed by itself. If the access device goes on reporting the session, the action says so. After 10 minutes without proof the record closes as never confirmed. A Disconnect-NAK is **failed**, silence or an answer that is not genuine is **unconfirmed**; retries and answers are the same as below. A session that only went quiet, an access device that restarted, or a session DENIS itself closed as expired prove nothing. If the clock of the access device is more than 5 seconds behind, a real Stop does not count as proof and the action stays unconfirmed: keep NTP on.
+
+**A release sends nothing** and closes the record; the sign-in may then be tried again.
+
+**Privacy.** The user name of the session is written to the audit log entry of the request (`nac.radius_coa.session_disconnect`) and nowhere else: not to the plan, the action's record, its steps or a notification.
+
+## The other method has no session data, so the plan says what it sends
+
+*End sessions* (`radius_disconnect`) uses **no RADIUS session data**, also when DENIS receives accounting. A Disconnect-Request has to name the session by an attribute the access device recorded, so DENIS names it by **one attribute**, the one set in the connector as the *session attribute*:
 
 | Session attribute | Sent as | Where DENIS gets the value |
 |---|---|---|
@@ -78,6 +112,8 @@ A Disconnect creates no object on the access device, so there is nothing to list
 
 Only against the fake access device in `src/nac_radius_coa/orch_tests.rs` (and the authenticator tests in `src/nac_radius_coa.rs`, which check the HMAC-MD5 of RFC 2202 and a hand derived Request and Response Authenticator): the old routes send the same packet byte for byte and write the same ledger row as the pre-4.1 code, and the old unblock sends nothing; the Calling-Station-Id in every format, the Framed-IP-Address, typed User-Name and Acct-Session-Id; refusal when DENIS has no value for the attribute, for a device with no MAC or no IPv4 address, and for a protected value; the plan's statement of what is sent; NAK with its cause, silence after the bounded identical tries, a lost first packet repeated, a reply with the wrong secret; a release that sends nothing; the secret in no row, step or audit entry; the lab refusals sending zero packets; every unsupported action refused with zero packets; only Disconnect-Requests ever built. **Not verified on any real access device.**
 
+*End this network sign-in* (`src/nac_radius_coa/session_tests.rs`, `src/radius/target_tests.rs`, `src/radius/confirm_tests.rs`): the packet byte for byte against a reference computed outside DENIS, every refusal with zero packets, a session that changes between the plan and the Apply, every answer with and without the accounting record, the late record, the lost high-availability lease, the release, and that the user name is only in the audit log. **Not verified on any real access device**: whether it accepts these attributes together, whether it sends the Stop record after a Disconnect, and with which cause.
+
 Behaviours that are unproven vendor facts (marked **[verify]**):
 
 * Whether a given access device requires the Message-Authenticator (DENIS always sends it) and whether it accepts Disconnect-Requests for the attribute you chose.
@@ -103,3 +139,5 @@ The console shows a short line under each field and a short note behind its (i).
 - **MAC address format in Calling-Station-Id (dash_upper, dash_lower, colon_upper, colon_lower, dot_lower or plain_lower)**: How DENIS writes a device's MAC address into Calling-Station-Id when you end a session from a device. Your access device matches the attribute as it recorded it, so use its format: AA-BB-CC-DD-EE-FF is dash_upper (the default), aabb.ccdd.eeff is dot_lower. A value you type yourself is sent exactly as typed.
 - **Require a signed answer (Message-Authenticator)**: Tick this when your switch or access point signs every answer with a Message-Authenticator. DENIS then treats an unsigned answer as forged, so nobody on the path can report a session as ended. Left off, an unsigned answer is accepted.
 - **My access device stopped signing its answers**: Once your switch or access point has signed an answer, DENIS expects every later answer to be signed and treats an unsigned one as forged. Tick this only if the device really stopped signing (new firmware, another device at the same address): unsigned answers are accepted again until it signs one: the first signed answer after that unticks the box again (audited as `nac.radius.signing_resumed`). Pointing the connector at another access device, or removing it, forgets that the old one signed.
+- **Also send the Cisco audit session id**: Only for *End this network sign-in*. Tick it when a Cisco access device answers that it does not find the session (Error-Cause 503). DENIS then adds the `audit-session-id` the sign-in was reported with, when there was one.
+- **Also send the user name**: Only for *End this network sign-in*. Tick it when your access device wants the User-Name in a Disconnect-Request. DENIS adds the name the sign-in was reported with; a name longer than DENIS keeps in full refuses the action instead.

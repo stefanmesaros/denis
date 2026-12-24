@@ -107,10 +107,16 @@ A CEF message looks like this (LEEF and JSON carry the same fields, in their own
 ```
 
 * Facility `local4`; syslog severity error / warning / notice for high / medium / low; CEF severity 1–10.
-* Fields: `src` (IP), `smac`, `shost` (the device's name), `cs1` score, `eventId`, `site` (for agents), `msg`
+* Fields: `src` (IP), `smac`, `shost` (the device's name), `cs1` score, `eventId`, `site` (for agents), `basis` (three alert kinds, 4.10.0), `msg`
   the reasons behind the score or, for a finding, what to do about it, `rt`/`devTime` the event time.
 * Like the OpenObserve export each stream runs from its own saved position in the database, so a dead SIEM
   never affects detection, and delivery is at least once (de-duplicate on `eventId` for events).
+* **On what an alert rests (4.10.0):** an alert of `remote_access_tool`, `vpn_tunnel_start` or `ot_remote_access_path` carries
+  `basis=<value>` (JSON: `"basis"`; ECS: `labels.basis`) with one of `content`, `content_best_guess`, `name`, `protocol_number`
+  or `port`. `port` is a guess: only the port number was seen. `content_best_guess` is a match with a signature that is a best
+  guess, not yet checked on real traffic. The same words are in the summary, for example "(port guess, content not seen)". An
+  alert written before 4.10.0 has no `basis`. `basis` is not a field of the CEF dictionary; a SIEM that parses CEF strictly keeps
+  it as an extension. The other alert kinds do not carry it.
 * The demo data's alerts are never sent (4.9.0).
 * **Raised alerts (4.9.0):** an alert sent before and raised since is sent once more as an update record: the same
   `eventId`, the new severity and score (`cs1`), the reasons with the added line, and the added field `update=raised`

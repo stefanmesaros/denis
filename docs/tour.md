@@ -37,6 +37,14 @@ Product name and logo (yours, see [Branding](branding.md)), a status pill (a dot
 sentence — mode, network, devices, last sweep, health of exports — also shown on the [Health](#health) page),
 the **language** picker, the **colour theme** button (auto / day / night), your name (click it for [My account](#my-account)),
 **Help** (this documentation, with a search box on every page: press `/` to reach it, see [Overview](index.md)), **Sign out** and **Scan now** (an immediate sweep and port scan; disabled in passive-only mode).
+**Find a device** is a field in the header of every page (a magnifier button on a narrow screen; press `/` to reach it
+when you are not typing in another field). It finds devices only, by name, host name, any address or hardware address
+(a hardware address may be typed with or without colons, in any case; from four digits on), and lists the eight best
+matches with type, address, hardware address and an online dot: an exact address first, then names that start with
+what you typed, then the rest. Arrow keys move, **Enter** or a click opens the device in its large window, and the last
+line, *Show all N in Devices*, opens the Devices page with the search filled in. **Escape** closes the list, then
+empties the field. You see only the devices of the sites you may see. It searches the list the console has already
+loaded, so it asks the server for nothing while you type.
 **Ask DENIS** appears next to *Scan now* when that AI feature is on ([Settings → AI features](#settings-administrators)): a
 floating question box that stays open while you move between pages. It does five things, each answered from DENIS's
 own real data or real documentation — never from what the model already "knows" about networks in general:
@@ -60,19 +68,29 @@ or describes what is really there. A yellow banner appears while **maintenance m
 one while demo data is loaded or an update is available.
 
 The menu on the left lists *Dashboard* (with *Setup guide* above it until it is marked done, and *MSP view* on an MSP's console),
-*Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Coverage, Posture) and *Network* (Map, Equipment, Service checks,
+*Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Coverage, Posture) and *Network* (Map, Equipment, Addresses, Service checks,
 Sign-ins, Log messages, Configuration changes, Response, Network setup; the number beside *Network* is the responses DENIS has in force), then the groups
 *Records* (Traffic, Events, Audit log), *Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software, AI services) and *Manage* (Rules, Sites, Users, Health,
-Settings; alert channels are under *Settings → Notifications*); the ☰ button collapses it to an icon rail. *Settings* has twelve categories, listed
-[below](#settings-administrators). **Ask DENIS** can jump to any of these pages by name.
+Settings; alert channels are under *Settings → Notifications*). The button at the top of the menu (and the ☰ button in the header) collapses it to an
+**icon rail** to give the page more width: only the icons stay, hovering or tabbing to an icon shows the name of the page beside the rail, the numbers that
+need attention (open alerts, incidents, findings, health) become small badges on the icon, and the group headings become thin lines. The page that is open
+lists its own pages (for example the twelve *Settings* categories) in the same tip. The choice is kept per person, in this browser and on the server, so it
+follows you to another browser; the menu starts expanded. On a phone the menu keeps its own behaviour. *Settings* has twelve categories, listed
+[below](#settings-administrators).
+
+**The page pattern (4.10.0).** Every page of the console shares one layout (Alerts, Devices, Findings, Settings and the Dashboard first, the rest with 4.10.0 as well: Incidents, Network, Rules, OT, Compliance, Reports, Software, AI services, Events, Audit log, Sites, Users, Zones, Health, Planned devices, the Notification centre and My account): a head with the title and the count, one line
+that says what the page is, one status line and the page's main button on the right; then one row of controls; then the list or the cards, 12 px apart.
+Lists never scroll sideways at 1024 px and wider (the Coverage matrix, with its first column fixed, and the Traffic page are the two exceptions): a column
+that does not fit gives way and says so under the table; when no column is left to give way the cells wrap, and a heading never breaks inside a word. Notices (licence, update, demo, rule suggestion…) are at most **one line**: the most urgent one,
+with *N more notices* that opens the rest. The line that explains alert, incident and finding can be closed for good (kept per person). **Ask DENIS** can jump to any of these pages by name.
 
 ## Dashboard
 
-![The Dashboard on demo data: the left menu with the Records group (Traffic, Events, Audit log), the counts of open incidents, open alerts and devices, what needs attention, top exposures and the trends](img/dashboard.png)
+![The Dashboard on demo data (screenshot of 4.9; retaken in phase F): the left menu with the Records group (Traffic, Events, Audit log), the counts of open incidents, open alerts and devices, what needs attention, top exposures and the trends](img/dashboard.png)
 
 The home screen, and the first thing you see after signing in. It answers, from the top down: does something need me
-now, what is it, and what has this network been doing. Everything is on the page; nothing is folded away or behind a
-tab.
+now, what is it, and what has this network been doing. Everything is on the page; only Trends are folded away on a
+screen under 1,000 px high (a click on *Trends* opens them; on a taller screen they are open).
 
 * **Notices**, one line each: the learning period, new rules that are waiting, Autopilot (Experimental).
 * **Six numbers**, always the same six: open incidents (and how old the newest is), open alerts (how many high and
@@ -80,21 +98,21 @@ tab.
   the last 24 hours), devices (online now and offline). Each is a link to its filtered list. Red is kept for open
   incidents and a high open alert, amber for standing work, and a colour always comes with a mark and a word. A number
   that is not known yet is a grey bar; one that could not be read says "not known", never 0.
+* **Needs attention**, directly under the six numbers (4.10.0): what needs a person, in groups (security incidents, faults, monitoring, data gaps, notes), one
+  line per item: the severity as a word and a mark, what it is (an incident by its number, title, device and number of
+  alerts), its state, since when, and **Open**. A click on the line shows its details: where, since when, how DENIS
+  knows, and the next step. At most three lines per group and seven in all are shown; **Show all** opens a group. The
+  line about DENIS itself ("DENIS itself: 1 problem. Open Health") sits at the right of the heading.
 * **Summary**: yesterday in one sentence and the facts that are not numbers (what is left to review today, the
   posture goals not met, the sites that report, the OT devices). With an AI provider configured and **Settings → AI features →
   Dashboard AI summary** on, a switch **AI | Facts** sits at its right with AI chosen first; your choice is remembered in
   this browser. The AI text is written only when the alerts change, never on a page load, and never drives alerting.
   With AI off there is no switch and nothing mentions AI.
-* **Needs attention**: what needs a person, in groups (security incidents, faults, monitoring, data gaps, notes), one
-  line per item: the severity as a word and a mark, what it is (an incident by its number, title, device and number of
-  alerts), its state, since when, and **Open**. A click on the line shows its details: where, since when, how DENIS
-  knows, and the next step. At most three lines per group and seven in all are shown; **Show all** opens a group. The
-  line about DENIS itself ("DENIS itself: 1 problem. Open Health") sits at the right of the heading.
 * **One panel with three lists**: **Top exposures today** (the devices with a serious standing fact, each with its
   strongest reason; [how it is ranked](concepts.md#top-exposures-today); the device window shows every reason),
   **Recent alerts** and **Findings needing attention**. The three columns have the same number of rows (two to five),
   so a short list never leaves a hole; **Show all** opens the full page.
-* **Trends**, with the period at the right of its heading (last 24 hours by default, 7 days, 30 days): **Devices
+* **Trends** (folded under a screen of 1,000 px; the heading opens them), with the period at the right of the first line inside (last 24 hours by default, 7 days, 30 days): **Devices
   online** (with the devices in the register as a dashed line; the space between is offline), **New devices**,
   **Devices by type** (one strip; a part or its legend opens Devices with that type, and **OT devices** opens the OT
   page), **Traffic** (received and sent outside the network; needs `--flows`) and **Alerts raised**, then **Top
@@ -126,11 +144,11 @@ scroll to them. Every other tab is still one click away in the sidebar.
 
 Every table with four or more columns has a **Columns** button above it. **Tick** the columns you want to see,
 **move** them with the arrows (or by dragging a heading onto another), and **resize** one by dragging the right edge
-of its heading (double-click the edge to give it back its natural width). **Reset columns** puts everything back.
+of its heading (a thin line shows there when the pointer is over the heading; double-click the edge to fit the column to its content, or use the left and right arrow keys on it). **Reset columns** puts everything back.
 Your choice is kept **in this browser only**, per table: it does not change what anyone else sees, and clearing the
 browser's site data resets it. Sorting by a heading works as before, and the layout stays while the lists update.
 
-A list never scrolls sideways: when the columns you chose do not fit the width of the screen, the least important ones
+A list never scrolls sideways (the [Traffic](traffic.md) page is the one exception, by design): when the columns you chose do not fit the width of the screen, the least important ones
 are left out first (on Devices: OS guess, type, MAC, open ports, location, last seen, manufacturer and risk, then IP) and a
 line under the list names them; on a wider screen they come back. Columns you resized by hand are kept as you set them.
 
@@ -147,7 +165,8 @@ under its IP (cut to fit; point at it to read all of them).
   entered for the field falls into an "unset" group at the end. Sorting still works inside each group.
 * **Filters** combines several conditions at once (type **and** location **and** vendor **and** owner **and** a
   substring of the OS guess) — a badge on the button shows how many are set; **Clear filters** resets them.
-* **online only** hides silent devices; **needs review** shows the [review queue](asset-management.md#the-review-queue).
+* **online only** hides silent devices; **needs review** shows the [review queue](asset-management.md#the-review-queue). Both, and **Not managed
+  by any tool** below, sit in the **Filters** popover, so the control row is one line from 1280 px wide; the badge on **Filters** counts them with the other conditions.
 * **Not managed by any tool** answers *what is on my network that nothing manages?* from what DENIS already knows: the
   devices no management, directory, scanning or endpoint tool reports, and no switch or connector DENIS reads. It says
   *Cannot tell* where a tool could not be asked, and never calls such a device managed or not managed
@@ -161,8 +180,8 @@ Group-by and filters are per-browser, like table columns; they narrow what is sh
 CSV** always exports every device).
 
 **Planned devices** (4.8.0). A device that is ordered but not yet on the network is a *planned device*, a record of its own
-apart from the register. The first control of the toolbar is a switch of two buttons, **On the network** and **Planned**; the
-Planned view lists them by state or by expected date, and the device table never lists one. The addresses are `#assets`,
+apart from the register. The Planned view has its own head (the count, and **+ Add planned device**, **Import CSV…**, **CSV template** and **Export CSV** on the right); the first control of
+the row under it is a switch of two buttons, **On the network** and **Planned**; the Planned view lists them by state or by expected date, and the device table never lists one. The addresses are `#assets`,
 `#assets/planned`, `#assets/planned/arrivals` and `#assets/planned/import`. Details: [Asset management](asset-management.md#planned-devices).
 
 The **risk score** (0–100) is explained factor by factor on the device page: exposed services (Telnet, RDP…),
@@ -204,8 +223,11 @@ The icon row shows the current icon with **Change…** right beside it; that ope
 ![The Alerts page on demo data: its own page in the Alerts menu item, with the open alerts, their score, type, device and what happened, and a link to the incident an alert belongs to](img/alerts.png)
 
 **Alerts** is the list of every signal; the number beside it in the menu is the open alerts (not acknowledged, not
-quiet), in plain colour, because an alert alone is not a call for a person. The line above the list says how many
-are open and how many of them belong to an incident, with a link to [Incidents](#incidents). A row that belongs to an
+quiet), in plain colour, because an alert alone is not a call for a person. The head of the page says how many
+are open and how many of them belong to an incident, with a link to [Incidents](#incidents). Each alert is **one row of two lines** (54 px): severity and score,
+the one sentence (with the *Incident #N* chip), then the device, the kind and the time, and **Acknowledge**; the reasons behind the score are in the alert
+dialog, not in the row. *Compact rows* (a switch in the control row, kept per person) makes it one line of 36 px. The sort is a menu in the control row
+(priority order, newest, highest score, kind, device, what happened). A row that belongs to an
 incident carries a chip *Incident #N* that opens it; **Only alerts outside incidents** hides those rows. Waiting
 responses and Autopilot's questions appear in cards at the top of this page.
 
@@ -296,6 +318,12 @@ a finding. Full details, including what triggers grouping and how incidents reac
 
 ![Findings](img/findings.png)
 
+The page opens with the findings (the first 30, then **Show 30 more**), then **Work items**, then the accepted risks. The time after which DENIS confirms a
+behavioural fix is a link in the head of *Work items* (administrators), not a setting on the page.
+
+Each finding is one row: its severity, its title with the number of devices and the date it was first seen, one line of evidence, and the buttons **Check again** and
+**Accept this risk…**. **Details** opens why it matters, what to do, the evidence for every device, the device chips and the incidents that involved them.
+
 Standing weaknesses and housekeeping problems that stay until you fix the cause: Telnet or RDP open, a device
 marked *lost* still on the network, critical devices with no owner, devices nobody has reviewed, expiring
 warranties. Devices with the same problem are grouped, each with why it matters and what to do
@@ -363,7 +391,7 @@ status is in the API (`not_applicable`, and `not_applicable: true` on a measure)
 
 ## Network
 
-*Network* is a group in the left menu with eight pages: **Map**, **Equipment**, **Service checks**, **Sign-ins**, **Log messages**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe the three pages of 4.6.0).
+*Network* is a group in the left menu with nine pages: **Map**, **Equipment**, **Addresses**, **Service checks**, **Sign-ins**, **Log messages**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe the three pages of 4.6.0).
 
 **Map** draws your equipment (switches, firewalls, routers, access points, controllers) with the cables between them, internet side
 on top, and the devices under each switch port or access point; from 40 devices on a site they are grouped into one box you can open.
@@ -385,6 +413,10 @@ opens into the access points and switches it manages, read only, with the number
 product DENIS cannot yet act through without the lab settings ([what was verified](nac/validation.md)).
 
 ![Equipment](img/equipment.png)
+
+**Addresses** lists your monitored networks with how many of their addresses a device was seen with in the last 7, 30, 90 or 365 days, how
+many are without a record, and where DENIS cannot tell; *Show addresses* opens the list of one network
+([what "without a record" means](asset-management.md#addresses-of-your-networks)).
 
 ![A controller row opened: the access point it manages and how many clients it carries](img/network-equipment.png)
 
@@ -492,7 +524,9 @@ Nothing about AI traffic is verified on a real network yet. More: [AI visibility
 
 One list of what all devices talked to, newest first (group *Records*, before *Events*): a connection relation per
 device, remote address, transport and service port, and the names devices looked up. Filter by address, range, port,
-transport, direction or name; **Refresh** or **Auto refresh**; choose and order the columns. A row is a relation, not
+transport, direction or name; **Refresh** or **Auto refresh**; choose and order the columns, and drag the edge of a heading to change a
+column's width (double-click fits it to its content; this is the one list that scrolls sideways when its columns are wider than the window). Click a row
+(or press Enter on it) for a dialog with every field of the record, also those of hidden columns, each with a Copy button. A row is a relation, not
 one connection. Details and limits: [Traffic](traffic.md).
 
 ## Events
@@ -608,7 +642,13 @@ removed, and the audit log shows it. Check the Users page after the update.
 
 Everything about the installation that is not about people, in twelve categories shown as a sub-menu under
 *Settings*: System, This computer, Notifications, Sign-in & security, Capture, Response policy, Data, Integrations, AI features, Autopilot,
-MSP, and Branding. (Before 4.9.0 *This computer* was part of *System*, and *MSP* and *Branding* were three categories named *MSP management*, *MSP customers* and *Branding & MSP*; every old address still opens the right place.)
+MSP, and Branding. (Before 4.9.0 *This computer* was part of *System*, and *MSP* and *Branding* were three categories named *MSP management*, *MSP customers* and *Branding & MSP*; every old address still opens the right place.) Under *MSP*, *Technicians* (4.10.0) lists the MSP's technicians: add one
+(its password is shown once), choose the customers it may open, disable it, give it a new password or remove its second
+steps; changes that give access ask *Confirm it is you* (your password and a code of your authenticator app). Above it, *Set
+up this DENIS as an MSP* (4.10.0, slice 2) lists what an MSP needs, each line done, to do, needs attention or DENIS
+cannot tell, with *Test now*; below it the customers list works with your own console session (no operator sign-in):
+add a customer with an invitation and watch it wait for the customer (*Waiting for the customer, 23 h left*, the wrong
+words tried, *Paired*), give technicians access, suspend, remove, set the portal domain and rotate the signing key.
 
 * **System** — license, updates (check, install now or later, include pre-releases, and "If GitHub is unreachable, try
   usedenis.com"), how remote agents are updated (manually by default, automatically, from the internet or from this
@@ -649,6 +689,24 @@ MSP, and Branding. (Before 4.9.0 *This computer* was part of *System*, and *MSP*
 * **Branding** — name, logo, colour, default theme and language; the MSP view.
 
 Deep links like `#settings/tls` still open the right category.
+
+**Finding your way in Settings (4.10.0).** Every box of Settings is a card with a visible edge and a title; text columns stop at
+about 70 characters and a card at 880 pixels, so a long page reads as a stack of cards. Above the cards:
+
+* the title names the category you are in (*Settings · Data*);
+* **Find a setting…** searches every category at once, by the words of the category names, the card titles and the field labels, in the language of
+  the console (accents and capitals do not matter; every word you type must be in the text). Arrow keys and Enter choose a result, Escape clears the
+  field; the result opens its category and brings the card or the field into view, marked for two seconds. It finds what the page already shows:
+  the cards that DENIS draws from the server when their category opens (the connection-record space, the AI lists, MSP, MCP) are found by their
+  titles until that category has been opened once, and their fields afterwards;
+* **On this page** is a row of links to the cards of the category that is shown (on a page of one card, such as Notifications, to the parts inside it).
+  It is not shown on Autopilot, which has tabs.
+
+**Autopilot has four tabs**: *Mode* (the mode, what waits for you, the action classes and limits, the protection checklist and the guided setup),
+*Shadow report* (the report and the decision log), *Phone approval* (channels, phone, quiet hours and the daily briefing) and *Model* (the optional AI
+model and what may leave this machine). The status line, the Experimental notice, the pause and the **Switch Autopilot off** button stay above the tabs
+whichever tab is open. The addresses are `#settings/autopilot` (Mode), `#settings/autopilot/report`, `#settings/autopilot/phone` and
+`#settings/autopilot/model`; the old address `#settings/autopilot` still opens Autopilot.
 
 **Separate networks.** Interfaces that see the same network share one VLAN numbering and one address range. When one DENIS watches
 mirrors of two plants that both use VLAN 10 and 10.0.0.0/24, give the interfaces of the second plant a network name here: the
@@ -720,7 +778,7 @@ Every sign-in, change, user, token, channel and rule edit with who did it, filte
 
 ![My account](img/account.png)
 
-Click your name in the header. Here you change your **password** and manage your **passkeys**: sign in with a
+Click your name in the header. Every box on the page is a card. Here you change your **password** and manage your **passkeys**: sign in with a
 fingerprint, face, device PIN or security key instead of a password, one per device ([details](security.md#passkeys)),
 and an **authenticator app** as a second step after the password, with recovery codes ([details](security.md#authenticator-app-totp)).
 

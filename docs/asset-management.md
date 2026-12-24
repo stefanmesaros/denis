@@ -270,6 +270,43 @@ file and 25,000 planned devices per tenant; the line number is the row of the fi
 with counts and digests, never the content, and wakes the matching. Records made this way have the origin `csv`. The
 existing **Import CSV** of devices (it needs a `mac` column) is unchanged.
 
+## Addresses of your networks
+
+*Network → Addresses* (4.10.0) shows, for every network DENIS monitors, which addresses a device was seen with lately and which are
+without a record. It is a read of what DENIS has kept: nothing is sent into the network, nothing is assigned or reserved, and DENIS
+does not read a DHCP server. Every signed-in person sees the networks of the sites they may read.
+
+**What "without a record" means.** An address is *without a record* when DENIS holds no sighting of a device with it in the last N
+days (30 unless you choose 7, 90 or 365). It does **not** mean that nobody uses it. DENIS listens, so an address stays without a
+record when its device is switched off or says nothing where DENIS can hear it, when it sits behind a router, or when somebody
+removed the device from the register. Check an address before you give it to a device. The list tells three kinds apart:
+
+| State | Meaning |
+|---|---|
+| Seen before that | a device was seen with it, but longer ago; the time and the device are shown |
+| Planned, not seen | no sighting is kept, and a [planned device](#planned-devices) that is not matched yet expects it |
+| No record | nothing at all is kept about it; neighbouring addresses of this kind are one row |
+
+**When DENIS says "Cannot tell".** Then it cannot even say "not seen in N days", and the reason stands beside the network:
+
+* no device was seen in the network in this time, so DENIS probably does not hear it;
+* the record is younger than the days you chose: DENIS, or the monitoring of this network, started later, or its oldest devices were
+  removed. The start is the earliest sighting still kept in this network, so it can only be too late, never too early;
+* a capture interface is not working, the agent does not report, or no device of the whole site was seen for 24 hours;
+* a device in the network used more than about 20 addresses in this time: DENIS keeps the latest 20 of each device;
+* the site holds nearly as many devices as DENIS keeps (45,000 of 50,000);
+* IPv6: a network has too many addresses to count, so only the ones that were seen are listed.
+
+A network that DENIS sees only through mirrored traffic is marked as such: behind a router DENIS sees the router's hardware address
+and may miss the devices. What DENIS cannot notice here: days on which it was switched off in the middle of the period.
+
+**The numbers.** *Addresses* is what devices can have in the network (IPv4 without the network and the broadcast address). It is the sum
+of *Seen* and *Without a record*. Two devices seen with one address count as one address; both are listed, the newest first. Networks that
+overlap are counted each for itself. A device your licence does not list is counted without its name, so its address does not look
+unused. The networks are those of Settings, Capture and, for a remote site, the network its agent reports.
+
+The same is in the [API](api.md): `GET /api/network/addresses` and `GET /api/network/addresses/list`.
+
 ## Lifecycle and status
 
 * Devices with a **warranty** that expired or expires within 60 days are listed in the report under
