@@ -38,7 +38,7 @@ Die Änderungen einer Management-Sitzung sind privat für diese Sitzung, bis sie
 * **Eine Installation überträgt alles, was im Paket bereits veröffentlicht ist**, einschließlich veröffentlichter Änderungen anderer Administratoren, die noch nicht installiert wurden. DENIS zeigt das in jedem Plan (und die bestehende Warnung, dass die Installation auch jede andere ausstehende Richtlinienänderung im Paket veröffentlicht, bleibt).
 * Ein Publish und eine Installation können jeweils Minuten dauern. Die Zeitbegrenzung einer Aktion beginnt, wenn die Installation abgeschlossen ist.
 
-Ein Aufheben entfernt das Mitglied (und das Host-Objekt), veröffentlicht und installiert. Ein Aufheben, dessen früherer Versuch veröffentlicht, aber nicht installiert hat, installiert nur. Lehnt Check Point ab oder stehen unveröffentlichte Änderungen eines anderen Administrators im Weg, bleibt die Aktion aktiv, und DENIS versucht es erneut, mit wachsenden Pausen, und sagt es Ihnen.
+Ein Aufheben entfernt das Mitglied (und das Host-Objekt), veröffentlicht und installiert. Ein Aufheben, dessen früherer Versuch veröffentlicht, aber nicht installiert hat, installiert nur. DENIS installiert nur auf den Gateways, die die Konnektoreinstellungen nennen; wurde die Sperre auch auf einem Gateway installiert, das nicht mehr genannt ist, bleibt die Aktion offen und nennt dieses Gateway, bis dort eine Policy ohne die Sperre installiert ist (seit 4.10.1). Lehnt Check Point ab oder stehen unveröffentlichte Änderungen eines anderen Administrators im Weg, bleibt die Aktion aktiv, und DENIS versucht es erneut, mit wachsenden Pausen, und sagt es Ihnen.
 
 ## Einrichtung auf dem Check Point
 
@@ -70,7 +70,7 @@ Entfernen Sie in der SmartConsole zuerst das Mitglied aus Ihrer Gruppe, löschen
 * **Verifiziert (gegen einen lokalen nachgebildeten Management Server über TLS, in der Testsuite):** die Anfragefolge und dass sie für die alten Wege dieselbe ist, die Ablehnung, solange ein anderer Administrator unveröffentlichte Änderungen hat (und wenn die Sitzungen nicht gelesen werden können, und mit ausgeschalteter Prüfung), das Verwerfen nach jeder Ablehnung vor dem Publish, kein Verwerfen nach einer verlorenen Publish-Antwort, dass eine Regel innerhalb der Sitzung oben geprüft wird und eine dort nicht gelandete Regel verworfen und nie veröffentlicht wird, dass immer nur Drop-Regeln gebaut werden, dass die Quarantäne nur Mitgliedschaftsaufrufe sendet, eine Installation, die nie endet (nicht bestätigt, dann durch erneutes Fragen der Aufgabe geklärt), eine fehlgeschlagene Installation, ein Aufheben, das nur installiert, Auflisten und Entfernen verwaister Objekte nur nach Markierung, ein fremdes Objekt unter einem DENIS-Namen, das in Ruhe gelassen wird, und dass Ablehnungen nichts senden.
 * **Nicht verifiziert: alles auf einem echten Security Management Server.** Insbesondere Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]** markiert):
   * `login` liefert `sid` und die `uid` der Sitzung; `X-chkp-sid` wird bei jedem anderen Aufruf angenommen; die Anmeldeform mit API-Schlüssel funktioniert ab R81.20.
-  * **`show-sessions` (mit `view-published-sessions` false) listet die offenen Sitzungen mit `user-name`, `uid` und einer `changes`-Zahl auf**, und eine Sitzung eines anderen Administrators mit Änderungen ist unveröffentlichte Arbeit. Antwortet Ihre Version anders, lehnt DENIS ab, bis Sie die obige Option ankreuzen.
+  * **`show-sessions` (mit `view-published-sessions` false) listet die offenen Sitzungen mit `user-name`, `uid` und einer `changes`-Zahl auf**, und eine Sitzung eines anderen Administrators mit Änderungen ist unveröffentlichte Arbeit. Dokumentiert: Die API-Referenz von Check Point (2.0) führt `changes` („Number of pending changes“) für eine Sitzung auf. Beste Vermutung: dass ein Server es immer sendet; DENIS fragt nach den vollständigen Angaben, um es dort sicher zu bekommen, wo es existiert, und eine Sitzung ohne es zählt als „nicht lesbar“. Antwortet Ihre Version anders, lehnt DENIS ab, bis Sie die obige Option ankreuzen.
   * `add-host`, `add-service-tcp` und `add-service-udp` nehmen einen Text `comments`, und `set-group` nimmt `members.add` und `members.remove`; `delete-host` wird abgelehnt, solange noch eine Gruppe auf das Objekt verweist; eine **leere Gruppe wird angenommen** (DENIS erzeugt nie eine: Es weigert sich, in eine leere Gruppe einzufügen).
   * `add-access-rule` mit `position` `top` und `action` `Drop` setzt die Regel an die erste Stelle der Ebene; **`show-access-rulebase` zeigt die eigenen unveröffentlichten Änderungen der Sitzung** und verschachtelt Regeln in `access-section`-Einträgen (DENIS durchläuft sie). DENIS prüft die Position, indem es die Regelbasis selbst liest, sodass eine Version, die die Regel anderswo platziert, die Aktion fehlschlagen lässt, statt sie zu veröffentlichen.
   * `publish` und `install-policy` antworten mit einer `task-id`, und `show-task` meldet `succeeded`, `failed`, `partially succeeded` oder `in progress`. Die API von Check Point hat keinen Aufruf, der liest, was ein Gateway derzeit durchsetzt; *durchgesetzt* bedeutet daher, dass die Installationsaufgabe erfolgreich war und die Datenbank die Änderung zeigt, nicht dass DENIS gesehen hat, wie ein Gateway Datenverkehr verwirft.
@@ -121,4 +121,35 @@ Eine Gruppe, die ohne ihre Mitgliederliste beantwortet wird, ist eine Antwort, d
 Weges: Ihr Aufheben entfernt dann nichts und ist nicht „aufgehoben“). Eine in der SmartConsole umbenannte Drop-Regel einer Datenflusssperre (sie trägt noch den Kommentar von DENIS und nennt die eigenen
 Hosts der Aktion) ist eine Abweichung, nie „verschwunden“; das Aufheben entfernt sie.
 
-<!-- source-sha256: 2765b4605a3eff947fa59d087d32815748f61bbbd9925df59ced21bb697bdfcf -->
+## 4.10.1: eine bearbeitete Regel und eine Entfernung, die nicht installiert ist
+
+Aus dem Code dokumentiert; nicht auf einem echten Management Server ausprobiert.
+
+* **Eine Regel, die DENIS angelegt und eine Person bearbeitet hat, wird nicht gelöscht.** Wurden der Kommentar, die
+  Aktion, die Adressen oder der Dienst der Regel von DENIS in SmartConsole geändert, wird das Aufheben abgelehnt und
+  nennt die Regel, und die Aktion bleibt als Abweichung offen. Prüfen Sie die Regel, löschen Sie sie in SmartConsole,
+  wenn sie nicht gebraucht wird, veröffentlichen Sie, und heben Sie die Aktion erneut auf. Eine Regel, die nur
+  verschoben, deaktiviert oder umbenannt wurde, entfernt das Aufheben weiterhin. Dasselbe gilt für eine bearbeitete
+  Regel, die auch umbenannt wurde: DENIS findet sie über seine eigenen Host-Objekte.
+* **Eine bearbeitete Regel übernehmen.** Wollen Sie die Regel behalten, wählen Sie nach dem abgelehnten Aufheben *Von
+  Hand gelöst …* und bestätigen, dass Sie sie übernehmen. Das braucht einen Grund und Ihr Passwort und wird ins
+  Audit-Protokoll geschrieben. Der Datensatz schließt als *Außerhalb von DENIS geändert*; die Regel und die Objekte
+  von DENIS, die sie benutzt, bleiben, und DENIS überwacht und beendet sie nicht mehr. Eine Regel, die noch so ist,
+  wie DENIS sie gesetzt hat, wird abgelehnt: Heben Sie sie stattdessen auf.
+* **Eine Entfernung, die nicht installiert ist, ist nicht „verschwunden“.** Hat DENIS die Entfernung einer Sperre
+  veröffentlicht und die Installation schlug fehl, setzen die Gateways die Sperre weiterhin durch: Die regelmäßige
+  Prüfung antwortet „nicht feststellbar“, bis eine Gateway-Richtlinie da ist, die neuer als die letzte
+  Veröffentlichung ist. Heben Sie die Aktion erneut auf.
+* **Auch eine Entfernung, die jemand anderes veröffentlicht und nicht installiert hat, ist nicht „verschwunden“.**
+  DENIS vergleicht die Zeit der letzten Veröffentlichung (`show-last-published-session`) mit dem Installationsdatum
+  der Richtlinie jedes Gateways in den Einstellungen (`show-gateways-and-servers`). Bis jedes neuer ist, ist die
+  Aktion *nicht bestätigt*; Daten, die nicht gelesen werden können, sind „nicht feststellbar“. Installieren Sie die
+  Richtlinie in SmartConsole, oder heben Sie die Aktion auf: DENIS installiert sie dann. Auch jede spätere
+  Veröffentlichung zählt, sodass die Aktion auf einem Server mit vielen Veröffentlichungen bis zur nächsten
+  Installation offen bleiben kann. Eine Veröffentlichung während einer laufenden Installation kann installiert
+  aussehen (beste Vermutung: Check Point datiert die Installation, nicht die kompilierte Revision).
+* **Ein Gateway, das die Sperre hatte und vom Management Server nicht aufgeführt wird** (umbenannt, vor dem DENIS-Konto
+  verborgen oder außer Betrieb genommen), ist „nicht feststellbar“: DENIS weiß nicht, ob es noch sperrt. Die Aktion
+  bleibt offen und nennt das Gateway. Prüfen Sie es; wenn es nicht sperrt, markieren Sie die Aktion als *Von Hand gelöst*.
+
+<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->

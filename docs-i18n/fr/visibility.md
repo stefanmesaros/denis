@@ -60,9 +60,9 @@ session de miroir qui n’envoie rien aussi.
 
 ## Paquets abandonnés
 
-* **Abandonnés par l’ordinateur** (pertes noyau) : DENIS n’a pas lu les paquets assez vite. Mettez moins de
+* **Perdus par l’ordinateur** (pertes noyau) : DENIS n’a pas lu les paquets assez vite. Mettez moins de
   trafic en miroir, par exemple moins de ports ou un seul sens, ou utilisez un ordinateur plus rapide.
-* **Abandonnés par la carte réseau** : l’anneau de réception de la carte était plein. Regardez la taille de l’anneau avec
+* **Perdus par la carte réseau** : l’anneau de réception de la carte était plein. Regardez la taille de l’anneau avec
   `ethtool -g <interface>` et augmentez-la avec `ethtool -G <interface> rx <size>`.
 
 Un flux d’entrée est signalé quand les pertes atteignent au moins 0,1 % des paquets et au moins 100 paquets. Tout ce que DENIS

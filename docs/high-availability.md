@@ -12,9 +12,16 @@ version is in [Deployment › PostgreSQL and a second node](deployment.md#postgr
   machine and in a local fault lab (a Patroni cluster in Docker), not on managed or clustered PostgreSQL. The table
   [Where things stand](#where-things-stand) says what is covered and what is not.
 * It needs the PostgreSQL build of DENIS. A build without it refuses `--database-url`. No self-build is needed: a ready-made PostgreSQL build is attached to every release from 4.2.1 (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): static, signed like the others, so nothing needs to be built. `sudo bash install.sh --postgres` installs it, and it updates itself to the PostgreSQL build of each new release. `denis --version` ends with `(postgresql)` when it is that build.
-  Building it yourself (`cargo build --release --features postgres`) still works; a build from 4.2.1 source cannot update itself on a platform that has no PostgreSQL release file. **If you built the PostgreSQL program by hand from 4.2.0 or earlier, do not use the console Update button** (the old program does not know the flavour and would take the standard build, which refuses `--database-url`): run `sudo bash install.sh --postgres` once instead. Running the installer again without `--postgres` stops with a message when it finds a PostgreSQL installation: one it installed with `--postgres`, a program that says `(postgresql)`, or a database address in `/etc/denis/env` or in the service (unit, drop-in, OpenRC script or `/etc/conf.d/denis`). `--standard` is the explicit way back to the standard build. Keep the database address in `/etc/denis/env` (`DENIS_DATABASE_URL`, the password in `DENIS_DATABASE_PASSWORD`): the installer rewrites the service file, and stops while that file names the database itself. The PostgreSQL build backs the database up with `pg_dump` before every update: install the PostgreSQL client of your server's version (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`).
+  Building it yourself (`cargo build --release --features postgres`) still works; a build from 4.2.1 source cannot update itself on a platform that has no PostgreSQL release file. **If you built the PostgreSQL program by hand from 4.2.0 or earlier, do not use the console Update button** (the old program does not know the flavour and would take the standard build, which refuses `--database-url`): run `sudo bash install.sh --postgres` once instead. Running the installer again without `--postgres` stops with a message when it finds a PostgreSQL installation: one it installed with `--postgres`, a program that says `(postgresql)`, or a database address in `/etc/denis/env` or in the service (unit, drop-in, OpenRC script or `/etc/conf.d/denis`). `--standard` is the explicit way back to the standard build. Keep the database address in `/etc/denis/env` (`DENIS_DATABASE_URL`, the password in `DENIS_DATABASE_PASSWORD`): the installer rewrites the service file, and stops while that file names the database itself. The PostgreSQL build backs the database up with `pg_dump` before every update: install the PostgreSQL client of your server's version (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`). `DENIS_PG_BIN_DIR` (4.10.1, an environment variable) names the folder that holds `pg_dump` and `pg_restore` when several versions are installed, or when only that folder should be trusted; without it they are looked for on the `PATH`.
 * Both nodes' `--database-url` point at the same database. The password goes only in `DENIS_DATABASE_PASSWORD`, never in
   the URL or on the command line.
+* **Encryption to the database.** Add `?sslmode=require` to the address: DENIS then connects only encrypted and only to a
+  server whose certificate it can verify. The public certificate authorities are trusted; for a server with a
+  certificate of your own authority set `DENIS_DATABASE_CA_FILE` (4.10.1) to that authority's PEM file, in the same place as
+  the password. That authority is then the only one trusted, every connection over the network must be encrypted (also
+  with `sslmode=disable` in the address), and `pg_dump` gets the same file. A file that cannot be read, or holds no
+  certificate, stops DENIS from connecting. Without either, Health warns when the database is on another computer. Not
+  yet run against a real server: compiled, and the parts that need no database tested.
 * **Tenants together with a pair are Experimental (4.4).** With `--database-url` the tenants and the MSP's operators
   live in the database too (one schema and one database role per tenant), so both nodes run the same tenants. An
   install whose tenants are still in SQLite files refuses to start with `--database-url` until
@@ -57,7 +64,8 @@ serves only `/api/health`, which answers HTTP `503` with `{"ok":false,"role":"st
 not open the agent port (`--ingest-listen`) at all. A standby whose program is older than the database's schema (one
 node updated, the other not) answers `"can_take_over":false`, does not try the lock (it could not open the database
 after winning it) and leaves a note `ha.standby_incompatible` (host, version, the newest schema it opens, the schema of
-the database) for the leader; update that node to the leader's version (4.5). The leader's `/api/health` answers `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
+the database) for the leader; update that node to the leader's version (4.5). It also says `"can_take_over":false` while
+it cannot read the schema of the database several times in a row (4.10.1). The leader's `/api/health` answers `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
 
 What `/api/health` says about this node, and what it means:
 
@@ -147,8 +155,10 @@ clients trust for that address.
 
 * **The GeoIP database** (`geoip/` in the data directory). Each node downloads and refreshes its own copy.
 * **Backup files.** Only the leader runs the scheduled backup, and it writes to its own disk. A backup taken while one node
-  was leader exists only on that node; if that machine is lost for good, the backup goes with it. Send backups off the
-  machine with `--backup-upstream` instead of sharing the backup folder; the backup job needs the folder to itself.
+  was leader exists only on that node; if that machine is lost for good, the backup goes with it. Back up the PostgreSQL
+  server itself to another place, and do not share the backup folder; the backup job needs it to itself.
+  `--backup-upstream` does not send the backups of a PostgreSQL installation (the MSP takes SQLite backups only; Health
+  says so since 4.10.1).
   After a failover the console of the new leader lists only the backups on its own disk; the older ones are on the other node.
   A place on another disk (`denis storage backups`, 4.10.0) is set on each node.
 * Each node's own log files and anything else about that process only.
@@ -449,7 +459,7 @@ document has a stable id. Alerts older than 24 hours are never sent, which limit
 Automatic enforcement on a pair runs only on the leader. The fence closes the database side of a leader that lost its
 lease in the middle of a write, but an action already sent to a switch, firewall or other device cannot be recalled, so
 treat [automation](enforcement.md#automation) on a pair with care while high availability is Experimental.
-Since 4.5.2 the ASA, FMC, FDM, Check Point, UniFi and FortiGate connectors, since 4.5.3 Palo Alto, since 4.6.0 MikroTik and RADIUS CoA, and since 4.6.2 every other connector ask the lease again immediately before every request that changes something leaves, also after a wait or a repeat (a rate-limit pause, a new sign-in, the wait between two vendor tasks), so a node that lost the lease sends nothing more, a release included; a request that had already been sent is read back by the new leader. Since 4.6.2 the same question also asks the kill switch and the update hold for a request that applies or extends (never for a release). What each connector counts as one request is in [Enforcement › Active responses](enforcement.md#active-responses). Two old SNMP routes ask the lease once, at their start, not before each request: the release of a port action made before the action path (it reads the port, then sets it back) and the write test of a switch.
+Since 4.5.2 the ASA, FMC, FDM, Check Point, UniFi and FortiGate connectors, since 4.5.3 Palo Alto, since 4.6.0 MikroTik and RADIUS CoA, and since 4.6.2 every other connector ask the lease again immediately before every request that changes something leaves, also after a wait or a repeat (a rate-limit pause, a new sign-in, the wait between two vendor tasks), so a node that lost the lease sends nothing more, a release included; a request that had already been sent is read back by the new leader. Since 4.6.2 the same question also asks the kill switch and the update hold for a request that applies or extends (never for a release). What each connector counts as one request is in [Enforcement › Active responses](enforcement.md#active-responses). The write tests of a switch ask it before each SET too (since 4.7.0).
 
 ## The write fence (4.4)
 
@@ -543,7 +553,9 @@ denis secrets key-export --to /safe/place/denis-master-key.json   # a copy of th
 ```
 
 A dump without the matching `secrets.key` cannot give back the stored credentials, and the key belongs apart from the
-dump. If tenants live in the database, the dump covers all schemas; one tenant alone is `pg_dump --schema=t_<id>`.
+dump. If tenants live in the database, this dump covers all schemas only when the login role is a superuser. With an ordinary
+login role add `--schema=public --schema=denis_control` and dump each tenant by itself:
+`pg_dump --role=denis_t_<id> --schema=t_<id>` (`-` in the id is `_` in the role; without `--role` an ordinary login role is refused).
 
 **2. Update both nodes** (or follow your own rolling order, but never run 4.3 on the second node once the first node on
 4.4 has moved the secrets). The first start of 4.4 on the leader applies the schema and, as the leader, moves the secrets
@@ -602,6 +614,9 @@ sudo systemctl start denis     # on the node that was leader first, then on the 
 Behind a load balancer the shared address is down for the time between the two stops and the first start; plan it for a
 quiet moment. Agents keep their batches and send them again.
 
+Do not run your own `pg_dump` of the database while DENIS updates itself: the update waits for the locks the dump
+holds, and the dump may hold the state of half an update. Take it before or after.
+
 ## The control schema and tenant schemas on PostgreSQL (4.4)
 
 **Status: Experimental.** Tenants on PostgreSQL stay Experimental until they have been measured with 10, 50 and 100
@@ -621,7 +636,8 @@ every other tenant starts, and the log names the reason.
 control schema and each `tenants/<id>.db` into the tenant's schema (made and migrated first, then filled), one
 transaction per table, and then checks every table again: row count and a checksum over all its values on both sides.
 Secrets stay sealed exactly as stored and no value is printed. The SQLite files are only read. The command can be run
-again after an interruption and continues with the tables not finished; a tenant that already holds data of its own on
+again after an interruption and continues with the tables not finished; until it has finished, `denis run` does not load
+that tenant (`tenant_move_unfinished`, 4.10.1); a tenant that already holds data of its own on
 PostgreSQL is not overwritten unless you add `--replace-target` (which destroys that data). `default` is not moved: it
 is the installation's own database (`public`) and is not touched by this command.
 
@@ -631,17 +647,18 @@ is the installation's own database (`public`) and is not touched by this command
   `control.db` (for example `control.db.moved`) so it cannot be mistaken for the live one.
 * **Rollback.** The SQLite files were never changed: stop DENIS, start it without `--database-url` and it runs from them
   as before (anything done on PostgreSQL since is not in them). To remove what was copied: `denis tenant delete <id>
-  --yes --database-url ...` drops one tenant's schema and role; `DROP SCHEMA denis_control CASCADE` drops the control
+  --yes --leave-actions-in-force --database-url ...` drops one tenant's schema and role (the copied actions belong to the
+  SQLite side, which releases them); `DROP SCHEMA denis_control CASCADE` drops the control
   schema. `denis tenant move-to-postgres --replace-target` copies again from scratch.
 * **The command-line tools need DENIS stopped on both nodes** when `--database-url` is given (`denis tenant add | delete
   | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets ...`): they take the leader lock
   and write with the leader fence off, as `denis user` does, and are refused while a node leads. On an SQLite installation `denis tenant suspend` reaches a running DENIS within
   seconds; on a PostgreSQL installation it needs the stop in this version. `denis msp` and `denis msp-link`
   do not work on a PostgreSQL installation yet and say so. `denis tenant export` and `import` work on SQLite tenants; for
-  a PostgreSQL tenant use `pg_dump -n t_<id>`.
+  a PostgreSQL tenant use `pg_dump --role=denis_t_<id> -n t_<id>`.
 * **What stays on each node's disk.** The tenants' background files (their agents' uploaded backups, under
-  `<data dir>/tenants/<id>/`) are files, not rows: after a failover the new leader does not have the old leader's. Use
-  `--backup-upstream` as for `default`.
+  `<data dir>/tenants/<id>/`) are files, not rows: after a failover the new leader does not have the old leader's. Copy
+  that folder to another place yourself.
 * **Creating a tenant** (`denis tenant add <id> --name ... --database-url ...`) makes its schema and role and creates its
   tables at once. A login role without `CREATEROLE` is refused before anything is registered, with the exact
   `ALTER ROLE ... CREATEROLE` to run once as a superuser. A superuser login role works, and the command warns that the
@@ -673,13 +690,19 @@ tenant's table, and the cached statements of a connection are dropped at each sw
   refused by the database ("permission denied"). On PostgreSQL before 16 the user must be `NOINHERIT`
   (`ALTER ROLE denis NOINHERIT`); creating a tenant is refused with that exact command if it is not. A superuser
   ignores all of this: it works, but the tenants are kept apart only by the program's switch, and the program says so.
+* A role belongs to the whole PostgreSQL **server**, not to one database. Two DENIS databases on one server (a test and a
+  production one, for example) that have a tenant with the same id share its role: creating the second one says so, and
+  deleting a tenant drops its schema and keeps the role while the other database still uses it (4.10.1). Use a server of
+  its own for a test installation, or other tenant ids.
 * If the database user may not create roles (some managed services), creating a tenant is refused with a clear message.
   There is no weaker mode that does it anyway.
 * Each tenant schema has its own copy of the data tables and its own `schema_version`, and the write fence on every
   table. The main schema (`public`) must be at schema version 58 or newer first: the fence function, the election
   table and the standby's notes exist once, there.
-* Backups: the backup of a tenant is a `pg_dump --schema=t_acme`. The copy DENIS takes before an update holds `public`, the control schema `denis_control` and every tenant schema `t_<id>`
-  owned by its `denis_t_<id>` role (from 4.5; before, `public` only), so restoring it brings the whole install back.
+* Backups: the backup of a tenant is a `pg_dump --role=denis_t_acme --schema=t_acme`. The copy DENIS takes before an update holds `public` and the control schema `denis_control`; every tenant schema `t_<id>`
+  owned by its `denis_t_<id>` role is an archive of its own in the folder `<copy>.tenants` beside it (4.10.1; before, they
+  were in the copy itself, which needs a superuser). The archives are taken one after another, so two tenants can be some
+  minutes apart; each is consistent in itself. How to restore them: [Updates](updates.md).
   Another application's schemas in the same database are not in it.
   Removing a tenant drops its schema and role for good (backups taken earlier still hold its data).
 * PgBouncer in transaction mode does not work with DENIS (session locks and session settings); use session pooling or a

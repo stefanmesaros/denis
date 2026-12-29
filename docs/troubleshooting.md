@@ -76,7 +76,8 @@ twenty-five minutes to catch up (best guess from the pace, not measured). If the
 [A site keeps collecting while the master is away](deployment.md#a-site-keeps-collecting-while-the-master-is-away).
 
 **Database problems**
-Stop DENIS, restore the latest backup (`.backup` file) over the database file. Never edit it while running.
+Restore the latest backup with `denis restore`, or by copying the file, exactly as [Operations](operations.md#backup-and-restore)
+describes: two files beside the database must go too, or they damage the restored copy. Never edit the database.
 
 **Sign-in says "too many attempts", or the account is locked**
 Five wrong passwords or codes from one address lock that account for that address: 30 seconds, doubling with every
@@ -189,8 +190,8 @@ DENIS uses HTTPS with a certificate it created itself, which browsers do not kno
 
 ## The diagnostic bundle (4.8.0)
 
-When someone helps you, give them the diagnostic bundle instead of describing the problem: **Settings, System, Diagnostic
-bundle** (administrators of the whole installation). It is one file, `denis-diagnostics-<date>.json.gz`, made on this
+When someone helps you, give them the diagnostic bundle instead of describing the problem: **Settings, This computer,
+Diagnostic bundle** (administrators of the whole installation). It is one file, `denis-diagnostics-<date>.json.gz`, made on this
 computer and sent nowhere; you decide who gets it. **Show what the file holds** displays exactly the JSON that
 **Download the file** saves.
 

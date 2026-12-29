@@ -78,7 +78,8 @@ fünfundzwanzig Minuten zum Aufholen (beste Vermutung aus dem Tempo, nicht gemes
 [A site keeps collecting while the master is away](deployment.md#ein-standort-sammelt-weiter-während-der-master-nicht-erreichbar-ist).
 
 **Datenbankprobleme**
-Stoppen Sie DENIS und spielen Sie die neueste Sicherung (`.backup`-Datei) über die Datenbankdatei zurück. Bearbeiten Sie sie nie im laufenden Betrieb.
+Stellen Sie das neueste Backup mit `denis restore` wieder her oder kopieren Sie die Datei, genau wie [Betrieb](operations.md#backup-und-wiederherstellung)
+es beschreibt: Zwei Dateien neben der Datenbank müssen auch weg, sonst beschädigen sie die wiederhergestellte Kopie. Bearbeiten Sie die Datenbank nie.
 
 **Die Anmeldung sagt „too many attempts“, oder das Konto ist gesperrt**
 Fünf falsche Passwörter oder Codes von einer Adresse sperren dieses Konto für diese Adresse: 30 Sekunden, mit je fünf weiteren falschen
@@ -178,7 +179,7 @@ Bei S7comm-plus wird das bewusst nicht gemeldet (siehe [OT-Leitfaden](ot-guide.m
 **Eine Blockierung wird abgelehnt**
 Der Testlauf sagt warum. Häufige Gründe: Das Ziel ist DENIS selbst oder das Gateway, es steht in der Liste *Never
 block these ...* dieses Connectors, die Durchsetzung ist ausgeschaltet oder das stündliche Limit erreicht, oder die Adresse ist in einer offenen
-`arp_conflict`-Warnung genannt oder zwei Geräte halten sie im Geräteinventar jetzt (haken Sie die Bestätigung an, wenn Sie akzeptieren, dass das falsche Gerät getroffen werden kann). Eine Freigabe wird
+`arp_conflict`-Warnung genannt oder zwei Geräte halten sie im Geräteinventar jetzt (haken Sie die Bestätigung an, wenn Sie akzeptieren, dass das falsche Gerät getroffen werden kann). Eine Aufhebung wird
 aus diesen Gründen nie abgelehnt. Siehe [Zonen und Richtlinien](segmentation.md#durchsetzungs-konnektoren).
 
 **`--report-to` tut nichts**
@@ -191,7 +192,7 @@ DENIS verwendet HTTPS mit einem Zertifikat, das es selbst erstellt hat und das B
 
 ## Das Diagnosepaket (4.8.0)
 
-Wenn Ihnen jemand hilft, geben Sie ihm das Diagnosepaket, statt das Problem zu beschreiben: **Einstellungen, System, Diagnosepaket**
+Wenn Ihnen jemand hilft, geben Sie ihm das Diagnosepaket, statt das Problem zu beschreiben: **Einstellungen, Dieser Computer, Diagnosepaket**
 (Administratoren der gesamten Installation). Es ist eine Datei, `denis-diagnostics-<date>.json.gz`, auf diesem
 Computer erzeugt und nirgendwohin gesendet; Sie entscheiden, wer sie bekommt. **Anzeigen, was die Datei enthält** zeigt genau das JSON, das
 **Datei herunterladen** speichert.
@@ -224,4 +225,4 @@ Schnittstelle: `GET /api/diagnostics/preview`, `POST /api/diagnostics/bundle` ([
 weitergeben. Wie sicher wir sind: *verifiziert* für Geheimnisse (ein Test baut ein Paket aus einem Speicher mit jeder Art von Geheimnis, die DENIS
 hält), *beste Vermutung* für private Namen, die keine Hostnamen sind (ein von Ihnen selbst eingegebener Freitextwert wird nicht erkannt).
 
-<!-- source-sha256: 13936d9c5bea56e8848c953de4fdbb1addd64b843ef9a96e29c8f478638c3ccf -->
+<!-- source-sha256: eb735c7fd3666b1915132dbdd5365c7dbdf719be8312e50463f172eb0ccf2596 -->

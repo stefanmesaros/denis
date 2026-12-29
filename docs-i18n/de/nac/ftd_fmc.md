@@ -60,13 +60,13 @@ Eine Änderung in der Konfiguration des FMC bewirkt auf einem Gerät nichts, bis
 5. **Geräte für die Bereitstellung** (Modi Netzwerkgruppe und Datenfluss): die FTD-Geräte nach Name oder ID, wie das FMC sie anzeigt.
 6. **Zugriffsrichtlinie** (nur Datenflusssperren): der Name der Zugriffsrichtlinie, in die DENIS seine Sperrregeln schreibt.
 7. *Netzwerk → Ausstattung* → **Cisco Secure Firewall Management Center (FMC)** → **Hinzufügen…**: Basis-URL, Benutzername, Passwort, optional die Domäne, die Objekte und Gruppen oben, die Geräte, die Richtlinie, *Diese IP-Adressen nie blockieren* (DENIS selbst, das Gateway, das FMC, die Verwaltungsadressen der FTDs). Bei einem selbstsignierten FMC-Zertifikat fügen Sie das Zertifikat unter *Angeheftetes FMC-Zertifikat* ein, statt die Prüfung auszuschalten.
-8. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Zugriffsregeln auf dieser Firewall schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Das Einschalten braucht erneut Ihr Passwort und wird ins Audit-Protokoll geschrieben. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+8. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Zugriffsregeln auf dieser Firewall schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Das Einschalten braucht erneut Ihr Passwort und wird ins Audit-Protokoll geschrieben. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Wie eine Datenflusssperre aussieht
 
 Die Regel ist `denis-<tag>-<id>`, Aktion **BLOCK** (nicht Blockieren mit Reset), Quelle ein Host-Objekt `denis-<tag>-<id>-src`, Ziel `denis-<tag>-<id>-dst` und für ein Protokoll das Zielport-Literal (TCP ist Protokoll 6, UDP 17, ein einzelner Port oder ein Bereich, oder das ganze Protokoll, wenn kein Port angegeben ist), am Anfang der Verbindung protokolliert. Sie wird im verbindlichen (mandatory) Abschnitt mit *insert before rule 1* angelegt und steht damit zuerst. DENIS liest dann die Regeln zurück: Nur die eigenen Regeln von DENIS (gleicher Eigentümer-Tag) dürfen davor stehen. Ist sie nicht oben gelandet, entfernt DENIS sie, und die Aktion endet *failed*. Nach dem Deployment prüft es dasselbe erneut. Eine leere Richtlinie nimmt keine Position an. Die regelmäßige Prüfung aktiver Aktionen liest die Regeln in der Zugriffsrichtlinie, in die die Aktion sie geschrieben hat (ihre ID wird festgehalten), nicht in der, die die Einstellungen heute nennen; ein FMC, das nicht erreicht werden kann, die Anmeldung ablehnt oder einen Fehler antwortet, ist *nicht feststellbar*, nie *entfernt* (4.6.1).
 
-Regeln, die die Richtlinie von einer übergeordneten Zugriffsrichtlinie erbt, und Prefilter-Regeln werden vor den Regeln dieser Richtlinie ausgewertet und können den Datenfluss trotzdem erlauben. DENIS kann sie nicht sehen; der Plan sagt das. FTD-Zugriffsregeln gleichen die Adressen vor der Übersetzung ab, sodass ein Ziel hinter einem Destination-NAT über seine öffentliche Adresse getroffen wird. Bereits offene Verbindungen können weiterlaufen, bis das Gerät sie neu bewertet.
+Regeln, die die Richtlinie von einer übergeordneten Zugriffsrichtlinie erbt, und Prefilter-Regeln werden vor den Regeln dieser Richtlinie ausgewertet und können den Datenfluss trotzdem erlauben. DENIS kann sie nicht sehen; der Plan sagt das. FTD-Zugriffsregeln gleichen die echten (nicht übersetzten) Adressen ab, sodass ein Ziel hinter einem statischen NAT über seine echte Adresse getroffen wird, nicht über seine öffentliche: Nennen Sie in der Sperre die echte Adresse (von Cisco für die ASA dokumentiert und in seinen Beispielen für die FTD gezeigt; von uns nicht auf einem Gerät verifiziert). Bereits offene Verbindungen können weiterlaufen, bis das Gerät sie neu bewertet.
 
 ## Tokens, Domänen und Grenzen der API
 
@@ -178,4 +178,31 @@ Aus dem Code dokumentiert; nicht auf einem FMC ausprobiert.
   Standarddomäne des Kontos anmeldet; in einer anderen Domäne ist sie „nicht feststellbar“ mit einem eigenen Satz (nichts muss sich geändert haben:
   DENIS kann nicht sagen, in welcher Domäne die Sperre gemacht wurde), und eine Person prüft auf dem FMC und markiert die Aktion als gelöst.
 
-<!-- source-sha256: 8e878b653f245981e085b4cbccafb668f312d64d55f5e3b56e950fa647951ada -->
+## 4.10.1: was auf ein Deployment wartet, umbenannte Geräte und Richtlinien
+
+Aus dem Code dokumentiert; nicht auf einem echten FMC ausprobiert, sofern oben nichts anderes steht.
+
+* **Eine Entfernung, die nicht deployt ist, ist kein Aufheben.** Hat DENIS während eines Deployments angehalten und
+  schlägt das Deployment der Entfernung dann fehl oder wird nicht fertig, bleibt die Aktion offen, wie oft das
+  Aufheben auch versucht wird. Solange eine Änderung der Gruppe oder der Zugriffsrichtlinie noch auf das Deployment
+  wartet, antwortet die regelmäßige Prüfung „nicht feststellbar“, nie „verschwunden“.
+* **Direkt nach einer Änderung nichts zu deployen.** Führt das FMC keine zu deployende Änderung auf, obwohl DENIS die
+  Gruppe oder die Richtlinie gerade geändert hat, liest DENIS die Liste ein paarmal erneut. Bleibt sie leer, ist der
+  Ausgang offen (nicht bestätigt), nicht erledigt: Entweder kommt die Liste verspätet, oder keines der Geräte in den
+  Einstellungen benutzt diese Gruppe oder Richtlinie.
+* **Geräte** werden über ihre ID gemerkt, sodass ein auf dem FMC umbenanntes Gerät kein Aufheben verhindert. Führt das
+  FMC eines der Geräte der Aktion nicht mehr auf, entfernt das Aufheben die Sperre und deployt auf die anderen, die
+  Aktion bleibt aber offen und nennt das fehlende Gerät: DENIS kann nicht feststellen, ob dieses noch sperrt. Prüfen
+  Sie es, schließen Sie dann die Aktion mit *Von Hand gelöst* und haken Sie an, dass Sie sie entfernt haben; das
+  Audit-Protokoll hält fest, dass DENIS das Gerät nicht prüfen konnte. Vor 4.10.1 gemachte Aktionen haben nur die
+  Namen.
+* **Eine umbenannte Gruppe oder Zugriffsrichtlinie** wird über ihre ID gefunden, und die eigene ausstehende Änderung
+  von DENIS wird unter dem neuen Namen erkannt.
+* **Der auf dem FMC umbenannte Host von DENIS** bleibt in der Gruppe und sperrt weiter. DENIS findet ihn dort an der Kennung in seiner
+  Beschreibung, zeigt eine Abweichung, die ihn nennt, und das Aufheben nimmt ihn aus der Gruppe, löscht ihn und stellt bereit. Beste
+  Vermutung (nicht an einem FMC ausprobiert): Die Gruppe führt den Host unter seinem neuen Namen.
+* **Verwaiste Objekte:** Schlägt das Deployment eines entfernten Objekts fehl, bleibt das Objekt als „Entfernung nicht
+  deployt“ in der Liste, und ein erneutes Entfernen wiederholt das Deployment. Ohne Geräteliste wird eine Regel oder
+  ein Host, der in der Gruppe ist, nicht entfernt.
+
+<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->

@@ -2,9 +2,9 @@
 
 *Hinweis: Dies ist eine maschinelle Übersetzung, die nicht von einem Muttersprachler geprüft wurde. Maßgeblich ist die [englische Seite](../../../docs/nac/fortigate.md).*
 
-Status: **Verifiziert auf FortiGate 40F, FortiOS 7.2.3: Gerät blockieren (Adressgruppe), Aufheben, Ablauf, Verlängern, einen Datenfluss sperren, Sitzungen beenden (eine offene SSH-Sitzung wurde in 1-2 s getrennt) und Quarantäne über die Quarantäne-Adressgruppe (sperrt den Webzugriff; was ein Gerät in Quarantäne erreichen darf, entscheiden Ihre eigenen Richtlinien); nicht getestet: IPv6, HA, VDOM-Modus.** Auf dieser FortiGate getestet (2026-10-15 bis 2026-10-21): Gerät blockieren und sein Aufheben (von Hand in 3 s), Ablauf nach 5 Minuten, Verlängern der Zeit, eine Datenflusssperre mit Zurücklesen und echtem gestopptem Datenverkehr (Wirkung und Aufheben sofort), Sitzungen beenden (ein aktiver SSH-Kanal wurde innerhalb von 1 bis 2 s getrennt), Quarantäne über die Quarantäne-Adressgruppe (das Gerät war sofort in der Gruppe, Zurücklesen in Ordnung, Webzugriff gesperrt, und nach 5 Minuten wurde es automatisch freigegeben, und der Datenverkehr war innerhalb von 1 s wieder da) und die Bereinigung von allem, was DENIS angelegt hat. Noch nicht auf dem Gerät getestet: IPv6, HA, VDOM-Modus, eine verlorene Antwort oder ein Neustart während einer Aktion, eine gleichzeitige Bearbeitung durch einen anderen Administrator, ein Halten über 24 Stunden, wiederholte Zyklen aus Sperren und Aufheben und andere FortiOS-Versionen oder -Modelle. Alle vier Aktionen tragen kein *Experimentell*-Kennzeichen und brauchen keine der beiden Laboreinstellungen.
+Status: **Verifiziert auf FortiGate 40F, FortiOS 7.2.3: Gerät blockieren (Adressgruppe), Aufheben, Ablauf, Verlängern, einen Datenfluss sperren, Sitzungen beenden (eine offene SSH-Sitzung wurde in 1-2 s getrennt) und Quarantäne über die Quarantäne-Adressgruppe (sperrt den Webzugriff; was ein Gerät in Quarantäne erreichen darf, entscheiden Ihre eigenen Richtlinien); nicht getestet: IPv6, HA, VDOM-Modus.** Auf dieser FortiGate getestet (2026-10-15 bis 2026-10-21): Gerät blockieren und sein Aufheben (von Hand in 3 s), Ablauf nach 5 Minuten, Verlängern der Zeit, eine Datenflusssperre mit Zurücklesen und echtem gestopptem Datenverkehr (Wirkung und Aufheben sofort), Sitzungen beenden (ein aktiver SSH-Kanal wurde innerhalb von 1 bis 2 s getrennt), Quarantäne über die Quarantäne-Adressgruppe (das Gerät war sofort in der Gruppe, Zurücklesen in Ordnung, Webzugriff gesperrt, und nach 5 Minuten wurde es automatisch aufgehoben, und der Datenverkehr war innerhalb von 1 s wieder da) und die Bereinigung von allem, was DENIS angelegt hat. Noch nicht auf dem Gerät getestet: IPv6, HA, VDOM-Modus, eine verlorene Antwort oder ein Neustart während einer Aktion, eine gleichzeitige Bearbeitung durch einen anderen Administrator, ein Halten über 24 Stunden, wiederholte Zyklen aus Sperren und Aufheben und andere FortiOS-Versionen oder -Modelle. Alle vier Aktionen tragen kein *Experimentell*-Kennzeichen und brauchen keine der beiden Laboreinstellungen.
 
-Laborbetrieb: Keine der FortiGate-Aktionen (*Gerät blockieren*, *Eine Verbindung sperren*, *Quarantäne*, *Sitzungen beenden*) braucht eine Laboreinstellung: Alle vier sind auf echter Ausrüstung validiert. Das Aufheben einer Aktion und das Entfernen dessen, was DENIS angelegt hat, funktionieren immer.
+Laborbetrieb: Keine der FortiGate-Aktionen (*Gerät blockieren*, *Verbindung sperren*, *Quarantäne*, *Sitzungen beenden*) braucht eine Laboreinstellung: Alle vier sind auf echter Ausrüstung validiert. Das Aufheben einer Aktion und das Entfernen dessen, was DENIS angelegt hat, funktionieren immer.
 
 ## Schnelleinrichtung (etwa 10 Minuten)
 
@@ -107,11 +107,9 @@ dass der Platzhalter in `DENIS-BLOCK` fehlt (FortiOS behält keine leere Adressg
 
 ### Was auf der FortiGate der Reihe nach geschieht
 
-* **Gerät blockieren** für eine Dauer: DENIS legt ein Adressobjekt für das Gerät an (`denis-<tag>-<id>`, mit der DENIS-
-  Markierung im Kommentar), fügt es `DENIS-BLOCK` hinzu, beendet die offenen Sitzungen des Geräts und liest die Gruppe zurück. Die Sperr-
-  richtlinie, die Sie angelegt haben, verwirft dann den Datenverkehr. Das **Aufheben** (oder das Ende der Zeit) entfernt das Objekt aus der Gruppe, löscht es
+* **Gerät blockieren** für eine Dauer: DENIS legt ein Adressobjekt für das Gerät an (`denis-<tag>-<id>`, mit der DENIS-Markierung im Kommentar), fügt es `DENIS-BLOCK` hinzu, beendet die offenen Sitzungen des Geräts und liest die Gruppe zurück. Die Sperrrichtlinie, die Sie angelegt haben, verwirft dann den Datenverkehr. Das **Aufheben** (oder das Ende der Zeit) entfernt das Objekt aus der Gruppe, löscht es
   und liest die Gruppe zurück. Nichts anderes auf der FortiGate wird angefasst.
-* **Verlängern** setzt das neue Ende **ab jetzt**, nicht zusätzlich zum alten Ende; es braucht Ihr Passwort. Der Ablaufjob wartet etwa 30
+* **Verlängern** verlängert die Restzeit oder setzt ein neues Ende ab jetzt ([wie](../enforcement.md#aktive-reaktionen)); es braucht Ihr Passwort. Der Ablaufjob wartet etwa 30
   Sekunden über das Ende hinaus und hebt dann auf.
 * **Datenfluss sperren** (braucht *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen*) legt eine Sperrrichtlinie `denis-<tag>-<id>` für eine
   Quelle, ein Ziel, ein Protokoll und einen Port oben in der Tabelle an, liest die Tabelle zurück, um ihre Position zu prüfen, und entfernt sie
@@ -141,9 +139,9 @@ Jedes Objekt, das DENIS anlegt, trägt `DENIS managed; owner <tag>; action <id>;
 
 ## Domain sperren (4.5, Experimentell)
 
-Belegkennzeichnungen für diesen Abschnitt: **documented** (in den veröffentlichten Seiten des Herstellers), **best guess** (aus dem Produkt oder dem Code anderer, nicht in einer veröffentlichten Seite geprüft), **verified** (auf echter Ausrüstung ausprobiert, mit Datum). **Nichts in diesem Abschnitt ist verifiziert**; er wurde nur gegen das nachgebildete Gerät von DENIS gebaut und ausprobiert, daher ist die Aktion Experimentell und braucht beide Laborschalter.
+Belegkennzeichnungen für diesen Abschnitt: **dokumentiert** (in den veröffentlichten Seiten des Herstellers), **beste Vermutung** (aus dem Produkt oder dem Code anderer, nicht in einer veröffentlichten Seite geprüft), **verifiziert** (auf echter Ausrüstung ausprobiert, mit Datum). **Nichts in diesem Abschnitt ist verifiziert**; er wurde nur gegen das nachgebildete Gerät von DENIS gebaut und ausprobiert, daher ist die Aktion Experimentell und braucht beide Laborschalter.
 
-**Was DENIS schreibt** (Methode `fqdn_group`): ein Adressobjekt `denis-<tag>-<id>` vom Typ `fqdn` mit dem Namen (documented: FortiOS-Firewall-Adresstyp „FQDN“) und bei *und darunter* ein zweites Objekt `denis-<tag>-<id>-w` vom Typ `wildcard-fqdn` mit `*.name` (documented: der Typ Wildcard-FQDN; best guess, dass ein Wildcard-Objekt nicht den nackten Namen trifft, daher werden beide angelegt). Beide werden in die **Adressgruppe für Domain-Sperren** aufgenommen, die Sie selbst anlegen und in den Einstellungen des Konnektors benennen (*Adressgruppe für Domain-Sperren*). Das Aufheben entfernt sie aus der Gruppe und löscht die Objekte. Jedes Objekt trägt `DENIS managed; owner <tag>; ...` in seinem Kommentar; ein Objekt mit demselben Namen, das das nicht trägt, wird nie angefasst, und die Aktion wird abgelehnt.
+**Was DENIS schreibt** (Methode `fqdn_group`): ein Adressobjekt `denis-<tag>-<id>` vom Typ `fqdn` mit dem Namen (dokumentiert: FortiOS-Firewall-Adresstyp „FQDN“) und bei *und darunter* ein zweites Objekt `denis-<tag>-<id>-w` vom Typ `wildcard-fqdn` mit `*.name` (dokumentiert: der Typ Wildcard-FQDN; beste Vermutung, dass ein Wildcard-Objekt nicht den nackten Namen trifft, daher werden beide angelegt). Beide werden in die **Adressgruppe für Domain-Sperren** aufgenommen, die Sie selbst anlegen und in den Einstellungen des Konnektors benennen (*Adressgruppe für Domain-Sperren*). Das Aufheben entfernt sie aus der Gruppe und löscht die Objekte. Jedes Objekt trägt `DENIS managed; owner <tag>; ...` in seinem Kommentar; ein Objekt mit demselben Namen, das das nicht trägt, wird nie angefasst, und die Aktion wird abgelehnt.
 
 **Was Sie zuerst einrichten:** die Gruppe (mit einem Platzhaltermitglied, FortiOS behält keine leere Gruppe) und eine **eigene Sperrrichtlinie, die die Gruppe als Ziel verwendet**, über Ihren Erlaubnisrichtlinien. Eine Sperre „tut nichts“, wenn diese Richtlinie fehlt oder unter einer Erlaubnis steht: Das liegt außerhalb von DENIS, wie bei den anderen Gruppen. Die Gruppe muss sich von der Sperrgruppe und der Quarantänegruppe unterscheiden (diese werden als Quelle verwendet).
 
@@ -151,7 +149,7 @@ Belegkennzeichnungen für diesen Abschnitt: **documented** (in den veröffentlic
 
 **Was sie tut:** Alle Geräte hinter dieser FortiGate werden daran gehindert, den Namen zu erreichen, nicht nur das Gerät, das ihn besucht hat. Der Plan sagt das.
 
-**Was sie nicht tut:** FortiOS löst den Namen selbst auf, sodass ein Gerät, das ihn anderswo auflöst (DoH/DoT) oder sich über die Adresse verbindet, durchkommen kann (best guess). Sie beendet keine offenen Sitzungen. Die Auflösung von IPv4 und IPv6 ist die von FortiOS selbst (nicht ausprobiert). Eine Webadresse mit Pfad wird hier nicht angeboten (kein URL-Objekt).
+**Was sie nicht tut:** FortiOS löst den Namen selbst auf, sodass ein Gerät, das ihn anderswo auflöst (DoH/DoT) oder sich über die Adresse verbindet, durchkommen kann (beste Vermutung). Sie beendet keine offenen Sitzungen. Die Auflösung von IPv4 und IPv6 ist die von FortiOS selbst (nicht ausprobiert). Eine Webadresse mit Pfad wird hier nicht angeboten (kein URL-Objekt).
 
 **Was wir ausprobiert haben:** die nachgebildete FortiGate in den Tests von DENIS: die Objekte anlegen/wiederverwenden, zur Gruppe hinzufügen, zurücklesen, Aufheben, Ablauf, ein fremdes Objekt unter dem Namen (abgelehnt), das letzte Mitglied (abgelehnt), das Entfernen verwaister Objekte, eine fehlende Gruppe und eine leere Gruppe (abgelehnt). Nichts auf einer echten FortiGate.
 
@@ -162,7 +160,7 @@ Belegkennzeichnungen für diesen Abschnitt: **documented** (in den veröffentlic
 3. **API-Benutzer.** Legen Sie ihn wie in der Schnelleinrichtung oben an (*System → Administrators → REST API Admin* oder die dortigen CLI-Befehle): ein Administratorprofil mit *System* read-write (nötig für das Beenden von Sitzungen unter FortiOS 7.2.3), *Firewall*-Richtlinie, -Adresse und -Dienst read-write, *Network* read, alles andere *None*, und Trusted Hosts, auf den DENIS-Rechner beschränkt. Erzeugen Sie sein Token.
 4. **VDOM.** Sind VDOMs aktiviert, nennen Sie das, das die Gruppen enthält; sonst leer lassen.
 5. *Netzwerk → Ausstattung* → **+ Connector hinzufügen…** → **Fortinet FortiGate (Adressgruppe)**: Basis-URL, VDOM, Name der Block-Adressgruppe, API-Token, *Diese IP-Adressen nie blockieren* (DENIS selbst, das Gateway, die FortiGate) und optional der Name der Quarantäne-Adressgruppe.
-6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Richtlinien auf dieser FortiGate schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Richtlinie an und löscht keine. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Richtlinien auf dieser FortiGate schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Richtlinie an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Beispiel für Quarantänerichtlinien
 
@@ -217,7 +215,7 @@ Eine FortiOS-Richtlinie braucht eine Quell- und eine Zielschnittstelle. DENIS ve
 
 ## Was verifiziert ist
 
-**Auf einer echten FortiGate 40F (FortiOS 7.2.3):** Gerät blockieren mit Zurücklesen, Aufheben (von Hand in 3 s), Ablauf nach 5 Minuten, Verlängern der Zeit, eine Datenflusssperre mit Zurücklesen und echtem gestopptem Datenverkehr (ein Client zu einer öffentlichen Adresse auf Port 443; Wirkung und Aufheben sofort), Beenden von Sitzungen (mit *System: Read/Write* angenommen; ein aktiver SSH-Kanal wurde innerhalb von 1 bis 2 s getrennt), Quarantäne über die Quarantäne-Adressgruppe (sofort drin und zurückgelesen, Webzugriff gesperrt, nach 5 Minuten automatisch freigegeben mit Datenverkehr innerhalb von 1 s wieder da) und eine Bereinigung, die nichts auf dem Gerät zurückließ. Der erste Laborlauf bestand auch die Ablehnungen geschützter Ziele. **Nicht gezeigt:** IPv6, HA, VDOM-Modus, verlorene Antworten, Verhalten bei Neustart und gleichzeitiger Bearbeitung, ein Halten über 24 Stunden und wiederholte Zyklen. Ergebnis: Alle vier Aktionen je Aktion validiert (Entscheidung des Eigentümers, 4.2 und 2026-10-21).
+**Auf einer echten FortiGate 40F (FortiOS 7.2.3):** Gerät blockieren mit Zurücklesen, Aufheben (von Hand in 3 s), Ablauf nach 5 Minuten, Verlängern der Zeit, eine Datenflusssperre mit Zurücklesen und echtem gestopptem Datenverkehr (ein Client zu einer öffentlichen Adresse auf Port 443; Wirkung und Aufheben sofort), Beenden von Sitzungen (mit *System: Read/Write* angenommen; ein aktiver SSH-Kanal wurde innerhalb von 1 bis 2 s getrennt), Quarantäne über die Quarantäne-Adressgruppe (sofort drin und zurückgelesen, Webzugriff gesperrt, nach 5 Minuten automatisch aufgehoben mit Datenverkehr innerhalb von 1 s wieder da) und eine Bereinigung, die nichts auf dem Gerät zurückließ. Der erste Laborlauf bestand auch die Ablehnungen geschützter Ziele. **Nicht gezeigt:** IPv6, HA, VDOM-Modus, verlorene Antworten, Verhalten bei Neustart und gleichzeitiger Bearbeitung, ein Halten über 24 Stunden und wiederholte Zyklen. Ergebnis: Alle vier Aktionen je Aktion validiert (Entscheidung des Eigentümers, 4.2 und 2026-10-21).
 
 **In den eigenen Tests von DENIS, gegen eine nachgebildete FortiGate:** Anlegen, Finden nach Name, Verschieben und Löschen der Richtlinie, der Adressobjekte und des Dienstes; das Verschieben in die Quarantäne und Wiederherstellen; Beenden von Sitzungen; verlorene Antworten (die Aktion ist *unconfirmed* und lässt sich noch aufheben); ein abgelehnter Schritt nach früheren Schritten (kompensiert, nichts zurückgelassen, oder *partial* und noch aufhebbar); die Ablehnungen wegen fehlender Zustimmung und Laborschalter; verwaiste Objekte, nach Eigentümer-Tag gefunden und nur entfernt, wenn sie ihn tragen.
 
@@ -241,8 +239,7 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]
 * **Abgeschlossen, nichts offen**: FortiOS antwortete für beide Richtungen, dass keine Sitzung passte (nur eine Antwort, die das sagt, wird
   so gelesen). Nichts wurde geschlossen, weil nichts offen war; die Meldung sagt das, und seit 4.2 zählt es nicht
   gegen die Stundenbegrenzung (vor 4.2 wurde es als fehlgeschlagen gemeldet und gezählt).
-* **Fehlgeschlagen** mit „HTTP 401 or 403“: Das API-Token ist falsch oder abgelaufen, der Trusted Host enthält den DENIS-
-  Server nicht, oder dem Administratorprofil fehlt *System* read-write. „HTTP 424“: Der Sitzungsfilter fehlte oder wurde nicht
+* **Fehlgeschlagen** mit „HTTP 401 or 403“: Das API-Token ist falsch oder abgelaufen, der Trusted Host enthält den DENIS-Server nicht, oder dem Administratorprofil fehlt *System* read-write. „HTTP 424“: Der Sitzungsfilter fehlte oder wurde nicht
   angenommen. In beiden Fällen wurde nichts geschlossen.
 * **Unbestätigt**, wenn FortiOS eine Richtung angenommen, die andere aber nicht (die Meldung nennt beide) oder keine brauchbare
   Antwort gegeben hat (keine Verbindung, ein Timeout, ein unerklärter Serverfehler oder ein Erfolgscode ohne Bestätigung): Sitzungen
@@ -266,9 +263,9 @@ Aktion festgehalten und ändert nie das Ergebnis der Sperre selbst.
 
 Ist **Lesen, was diese Firewall verwaltet (nur lesend)** angekreuzt (bei einem neuen Konnektor angekreuzt; ein vor 4.4 angelegter Konnektor bleibt aus, bis Sie es ankreuzen), liest DENIS, welche FortiAP- und FortiSwitch-Einheiten diese FortiGate verwaltet, und die WLAN-Clients auf ihren FortiAPs. Die Karte zeichnet dann eine verwaltete Einheit unter die FortiGate, mit der Schnittstelle, die die FortiGate nennt, statt sie frei schweben zu lassen, und die Geräteseite eines WLAN-Clients sagt, an welchem FortiAP er ist, die SSID und das Signal. DENIS sendet nur `GET`-Anfragen, mit demselben API-Token, derselben Adresse, VDOM und Zertifikatseinstellung wie im Rest dieses Konnektors. Ein Nur-Lese-Administratorprofil (Lesezugriff auf Wireless, Switch controller und System) genügt. Jede Aussage über FortiOS unten trägt eine Kennzeichnung:
 
-* `documented` (geprüft am 2026-11-02): das Konfigurationsobjekt des Switches `GET /api/v2/cmdb/switch-controller/managed-switch` und seine Felder `switch-id`, `name`, `sn` und `fsw-wan1-peer` (die FortiGate-Schnittstelle, über die der Switch angeschlossen ist) sowie der Antwortumschlag mit `results`. Fortinets eigene Antwortreferenz für die Monitor-Aufrufe liegt hinter einem Fortinet-Entwicklerlogin, das nicht verfügbar war.
-* `best guess` (aus Berichten aus der Praxis, **nicht geprüft**): die Monitor-Aufrufe `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) und `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`) und dass die Schnittstelle eines FortiAP durch `connecting_interface` benannt wird.
-* `verified`: noch nichts. Keine FortiGate hat diese Aufrufe für DENIS beantwortet.
+* **dokumentiert** (geprüft am 2026-11-02): das Konfigurationsobjekt des Switches `GET /api/v2/cmdb/switch-controller/managed-switch` und seine Felder `switch-id`, `name`, `sn` und `fsw-wan1-peer` (die FortiGate-Schnittstelle, über die der Switch angeschlossen ist) sowie der Antwortumschlag mit `results`. Fortinets eigene Antwortreferenz für die Monitor-Aufrufe liegt hinter einem Fortinet-Entwicklerlogin, das nicht verfügbar war.
+* **beste Vermutung** (aus Berichten aus der Praxis, **nicht geprüft**): die Monitor-Aufrufe `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) und `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`) und dass die Schnittstelle eines FortiAP durch `connecting_interface` benannt wird.
+* **verifiziert**: noch nichts. Keine FortiGate hat diese Aufrufe für DENIS beantwortet.
 
 Was die Karte zeigt und was nicht:
 
@@ -302,4 +299,16 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   verschwundene Richtlinie schließt die Aktion.
 * Ein Aufheben eines Datenflusses, das seine Dienst- oder Adressobjekte nicht löschen oder lesen kann, führt sie sofort als zurückgelassen auf.
 
-<!-- source-sha256: 1856e34550ee2d95fb46724d90e2f3e8c7d4da28c3e2410718bf9348d34a6c8c -->
+## 4.10.1: geänderte Objekte
+
+* **Ein Objekt von DENIS, das noch mit anderer Adresse oder anderem Typ in der Gruppe ist, oder eines der beiden
+  Objekte einer Namenssperre, das herausgenommen wurde, ist eine Abweichung:** Die Aktion bleibt mit einer Meldung
+  offen. Nur eine Gruppe, die keines der Objekte der Aktion enthält, schließt sie.
+* Auch eine Datenflusssperre, die eine ihrer beiden Richtlinien verloren hat, ist eine Abweichung, nicht „nicht
+  feststellbar“.
+* **Ein umbenanntes Objekt wird über das Kennzeichen von DENIS gefunden.** Wurde die Richtlinie oder das Adressobjekt
+  von DENIS auf dem FortiGate umbenannt, zeigt die regelmäßige Prüfung eine Abweichung, und das Aufheben entfernt es
+  unter dem Namen, den es jetzt hat. Dass FortiOS den neuen Namen in der Gruppe zeigt, ist dokumentiert, nicht
+  verifiziert.
+
+<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->

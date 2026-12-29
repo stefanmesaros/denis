@@ -43,10 +43,10 @@ On n’agit jamais sur un modèle. On n’agit jamais sur un invité de la liste
    * `VM.Config.Network` pour modifier les options et règles de pare-feu d’un invité et le lien d’un périphérique réseau (l’ancien isolement en a besoin aussi),
    * `VM.Monitor` (Proxmox 7) ou `VM.GuestAgent.Audit` (Proxmox 8) pour que DENIS puisse demander des adresses à l’agent invité (facultatif ; sans cela un invité n’est trouvé que par les adresses de sa configuration) **[verify]**.
    Pour l’ensemble d’IP de quarantaine et pour vérifier que le pare-feu est activé, le jeton a aussi besoin de `Sys.Audit` sur `/` (pour lire les options de pare-feu de la grappe et les ensembles d’IP) et de `Sys.Modify` sur `/` (pour modifier un ensemble d’IP). Proxmox n’a pas de privilège plus étroit pour le pare-feu de la grappe **[verify]**. Si vous n’utilisez pas la quarantaine, `Sys.Audit` seul suffit. Décochez *Privilege Separation* ou donnez au jeton le rôle lui-même.
-2. **Réglages du connecteur** sous *Réseau → Équipements* → **Proxmox VE** → **Ajouter** : l’**URL de base** (`https://<host>:8006`), l’**Utilisateur du jeton** (`user@realm`, par exemple `denis@pve`), l’**ID du jeton**, le **Secret du jeton**, s’il faut **vérifier le certificat TLS** (Proxmox livre un certificat auto-signé sur chaque nœud, ne laissez donc décoché que si vous ne l’avez pas remplacé), et *Ne jamais mettre en quarantaine ces invités* : `100`, `qemu/100`, `pve1/100` ou `pve1/lxc/100`. **Mettez dans cette liste l’invité dans lequel DENIS lui-même fonctionne.**
+2. **Réglages du connecteur** sous *Réseau → Équipements* → **Proxmox VE** → **Ajouter** : l’**URL de base** (`https://<host>:8006`), l’**Utilisateur du jeton** (`user@realm`, par exemple `denis@pve`), l’**ID du jeton**, le **Secret du jeton**, s’il faut **vérifier le certificat TLS** (laissez coché ; Proxmox livre un certificat auto-signé sur chaque nœud, collez donc l’autorité du cluster, `/etc/pve/pve-root-ca.pem`, dans *Certificat épinglé*, ou décochez la vérification dans un laboratoire), et *Ne jamais mettre en quarantaine ces invités* : `100`, `qemu/100`, `pve1/100` ou `pve1/lxc/100`. Le nœud dans une entrée n’est qu’une note pour vous : le numéro est unique dans le cluster, et un invité passé sur un autre nœud reste protégé. **Mettez dans cette liste l’invité dans lequel DENIS lui-même fonctionne.**
 3. **Ensemble d’IP de quarantaine (facultatif).** Créez un ensemble d’IP de la grappe (Datacenter, Firewall, IPSet) et **vos propres règles** qui l’utilisent : par exemple un groupe de sécurité qui autorise ce dont un invité en quarantaine a besoin (DHCP, DNS, NTP, un serveur de remédiation) et abandonne le reste, inclus dans le pare-feu des invités, ou des règles de datacenter. DENIS ne les crée jamais. Saisissez le nom de l’ensemble dans *Nom de l’ensemble d’IP de quarantaine*. Laissez vide pour désactiver la quarantaine.
 4. **Le pare-feu doit être activé.** Proxmox n’applique les réglages de pare-feu d’un invité que quand le pare-feu est activé pour le datacenter (Datacenter, Firewall, Options), pour le nœud et pour l’invité, et un périphérique réseau n’est filtré que quand *Firewall* est coché sur ce périphérique. Pour les nouvelles actions, DENIS le vérifie et refuse si ce n’est pas le cas (un blocage de flux a aussi besoin du pare-feu propre de l’invité activé ; DENIS n’active jamais un pare-feu pour cela). L’ancien isolement ne vérifie pas, comme auparavant : il définit les options propres de l’invité et rien d’autre.
-5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce Proxmox* uniquement si vous acceptez que DENIS écrive des règles dans les pare-feu de vos invités. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
+5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce Proxmox* uniquement si vous acceptez que DENIS écrive des règles dans les pare-feu de vos invités. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
 
 ## Comment un blocage de flux est placé
 
@@ -70,8 +70,11 @@ Comportements qui sont des faits du fournisseur non prouvés (marqués **[verify
 * Une nouvelle règle ou politique arrête les nouvelles connexions. Le filtre de paquets accepte les paquets dans les états de suivi de connexion `ESTABLISHED` et `RELATED` avant la politique, une connexion déjà ouverte peut donc rester active. L’API n’a aucun appel qui vide la table de suivi d’un invité. La relecture confirme la configuration enregistrée ; `pve-firewall` recompile le jeu de règles selon son propre rythme et aucun appel ne confirme qu’il a rattrapé.
 * Modifier les options de pare-feu ou une règle ne demande que `VM.Config.Network` sur l’invité.
 
+* `GET /nodes` liste les nœuds avec leur `status` (`online`, `offline` ou `unknown` ; documenté dans le visualiseur d’API, pas vérifié sur un cluster).
+
 ## Limites
 
+* Tant qu’un nœud du cluster est arrêté, les invités qui s’y trouvent ne peuvent pas être lus. DENIS ne les écarte que lorsque le cluster lui-même signale le nœud comme hors ligne et qu’exactement un invité lisible a l’adresse (4.10.1) ; le plan nomme le nœud. Quand aucun invité lisible n’a l’adresse, ou qu’un invité ne peut pas être lu pour une autre raison, il refuse.
 * Une adresse par requête : IPv4 et IPv6 sont toutes deux acceptées pour les actions sur les hôtes et les flux.
 * Le trafic entre deux invités sur le même pont n’est filtré que quand le pare-feu est activé pour les deux, et une règle sur l’un ne couvre pas l’autre.
 * L’ancien isolement définit les options de l’invité pour tous ses périphériques réseau ; qu’un périphérique sans la case *Firewall* soit filtré est la décision de Proxmox, et DENIS ne le vérifie pas sur l’ancienne route.
@@ -90,9 +93,9 @@ Les instances des versions antérieures continuent de fonctionner et rien ne cha
 
 Avec **Lire les machines virtuelles de cet hôte (lecture seule)** coché (coché pour un nouveau connecteur ; un connecteur créé avant la 4.4 reste désactivé tant que vous ne le cochez pas), DENIS lit les machines virtuelles et les conteneurs de la grappe et dessine chacun sous l’hôte (nœud) sur lequel il s’exécute, avec le pont de son périphérique réseau comme port. Seules des requêtes `GET` sont envoyées, avec les mêmes jeton, adresse et réglage de certificat que le reste de ce connecteur. Un jeton avec le rôle PVEAuditor sur `/` (lecture seule) suffit. Étiquettes de preuve :
 
-* `documented` (vérifié le 2026-11-02) : `GET /api2/json/cluster/resources?type=vm` et ses champs `node`, `vmid`, `name`, `status`, `type` (`qemu` ou `lxc`) et `template`, lus dans le client de schéma d’API généré (la page officielle de consultation de l’API était trop grande pour être lue en entier) ; l’enveloppe de réponse `{"data": ...}` et l’en-tête `PVEAPIToken=user@realm!tokenid=secret` (wiki Proxmox) ; la ligne de périphérique réseau `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` et le `ipconfigN: ip=10.1.2.3/24` de cloud-init (manuel Proxmox `qm.conf`).
-* `best guess` (non vérifié sur une grappe) : la forme pour conteneur `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...`, et le fait que `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` y répond à ce jeton.
-* `verified` : rien pour l’instant. Aucune grappe Proxmox n’a répondu à ces appels pour DENIS.
+* **documenté** (vérifié le 2026-11-02) : `GET /api2/json/cluster/resources?type=vm` et ses champs `node`, `vmid`, `name`, `status`, `type` (`qemu` ou `lxc`) et `template`, lus dans le client de schéma d’API généré (la page officielle de consultation de l’API était trop grande pour être lue en entier) ; l’enveloppe de réponse `{"data": ...}` et l’en-tête `PVEAPIToken=user@realm!tokenid=secret` (wiki Proxmox) ; la ligne de périphérique réseau `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` et le `ipconfigN: ip=10.1.2.3/24` de cloud-init (manuel Proxmox `qm.conf`).
+* **meilleure estimation** (non vérifié sur une grappe) : la forme pour conteneur `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...`, et le fait que `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` y répond à ce jeton.
+* **vérifié** : rien pour l’instant. Aucune grappe Proxmox n’a répondu à ces appels pour DENIS.
 
 Limites et ce qui est laissé de côté :
 
@@ -118,18 +121,23 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
   refusée avec une phrase qui dit pourquoi.
 * **Une levée trouve l’invité par son identifiant et une adresse matérielle enregistrée** : un périphérique réseau ajouté ou régénéré
   depuis ne fait plus échouer la levée à jamais ; le résultat le dit. Le plan et l’application gardent la vérification exacte.
-* **La levée de l’isolement regarde d’abord.** Elle ne remet les anciennes options de pare-feu que tant que l’invité a encore l’isolement
-  de DENIS (`enable=1`, `DROP`, `DROP`). Les options que quelqu’un a définies depuis sont laissées telles quelles et le résultat le dit ;
-  DENIS ne désactive jamais le pare-feu d’un invité que quelqu’un a activé entre-temps.
+* **La levée de l’isolement regarde d’abord.** Elle ne remet les anciennes options de pare-feu que tant que l’invité a
+  encore l’isolement de DENIS (`enable=1`, `DROP`, `DROP`). Les options que quelqu’un a définies depuis sont laissées
+  telles quelles et le résultat le dit ; DENIS ne désactive jamais le pare-feu d’un invité que quelqu’un a activé
+  entre-temps. Depuis la 4.10.1, l’action reste ouverte tant que certaines sont encore telles que DENIS les a définies
+  (ci-dessous).
 * **Un périphérique réseau dont le pare-feu n’est pas coché** (ajouté ou modifié après un isolement) garde l’action active avec
   un avis : le trafic qui le traverse n’est pas filtré.
+* **Une quarantaine d’un invité qui ne filtre rien** (pare-feu de l’invité ou du nœud désactivé, ou périphérique réseau
+  sans la case cochée) est signalée dans le plan. L’entrée est créée et l’action est *non confirmée* tant que le pare-feu
+  n’est pas activé.
 * **La quarantaine par ensemble d’IP suit l’adresse.** L’entrée est l’adresse de l’invité au moment du blocage. Quand la
   configuration de l’invité ou l’agent montre qu’il ne détient plus cette adresse, l’action reste active avec un avis ;
   l’entrée peut désormais toucher une autre machine. Levez-la et remettez l’invité en quarantaine.
 
 ## 4.6.2 : options non définies, ensembles renommés et blocage à moitié
 
-Documented à partir du code ; un essai en laboratoire dira ce que signifie une politique d’entrée non définie sur un invité.
+Documenté à partir du code ; un essai en laboratoire dira ce que signifie une politique d’entrée non définie sur un invité.
 
 * Le plan enregistre quelles options de pare-feu l’invité n’avait pas définies ; la levée les remet comme non définies (le `delete`
   de l’API), jamais comme ACCEPT. Une ligne faite avant la 4.6.2 est restaurée comme auparavant.
@@ -140,4 +148,25 @@ Documented à partir du code ; un essai en laboratoire dira ce que signifie une 
   a été désactivé (elles agissent de nouveau une fois qu’il est activé), sont des écarts, jamais « disparu ».
 * Quand DENIS ne peut pas lire son propre registre des actions, les vérifications « déjà détenu » refusent.
 
-<!-- source-sha256: 7c3894488c2d5453ea651114832e93b1fc0cc01a6ca6a6c2dd71c8c8549d5c30 -->
+## 4.10.1 : règles propres de l’invité, et options modifiées plus tard
+
+Documenté d’après le code ; pas essayé sur un vrai cluster.
+
+* **Un invité avec ses propres règles de pare-feu activées qui laissent passer du trafic ne peut pas être isolé.**
+  Proxmox applique une règle avant la politique, une règle `ACCEPT` ou un groupe de sécurité continuerait donc à
+  laisser passer du trafic à travers l’isolement. Le plan est refusé, liste les règles et ne modifie rien sur
+  l’invité. Désactivez les règles dans Proxmox et planifiez de nouveau.
+* **La vérification demande si le blocage fonctionne, pas seulement si les réglages de DENIS sont là.** Un isolement
+  ou un blocage de flux est un écart quand le pare-feu a été désactivé pour le centre de données, le nœud (les deux aussi pour une quarantaine), l’invité
+  (blocage de flux) ou une carte réseau, et un isolement aussi quand une règle qui laisse passer du trafic a été
+  ajoutée depuis.
+* **Quelqu’un n’a modifié que certaines des options définies par DENIS** (*Firewall*, *Input Policy*, *Output
+  Policy*), par exemple a désactivé le pare-feu de l’invité et laissé les deux politiques `DROP`. La levée les laisse
+  toutes, nomme celles qui sont encore telles que DENIS les a définies, et l’action reste ouverte ; la vérification
+  régulière le signale comme un écart. Réglez les options comme vous le voulez dans Proxmox VE et levez de nouveau
+  l’action : elle se ferme quand il ne reste rien de ce que DENIS a défini. Quand ce qui reste est ce que vous voulez,
+  choisissez *Résolu à la main…* et confirmez que vous le reprenez ([Application des mesures](../enforcement.md)).
+* **Quelqu’un les a toutes modifiées** : les options sont les siennes, la levée les laisse, le dit et ferme, comme
+  avant.
+
+<!-- source-sha256: e14c9d7e0da4f018a6fdb9d4f0937bea1d986e4b1fa63021ea1a125ff2168de7 -->

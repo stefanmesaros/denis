@@ -10,7 +10,7 @@ Además de los rechazos propios del conector, toda acción a través de él se r
 
 ## Qué es en realidad el antiguo «bloqueo»
 
-Antes de la 4.1, el bloqueo de este conector trasladaba todas las interfaces de red de una VM a un grupo de seguridad de red (NSG) que usted creaba para la cuarentena. Eso siempre fue una **cuarentena de la máquina**, no el bloqueo de una dirección, y ahora DENIS lo llama así (*Cuarentena*, método `nsg_swap`). Los antiguos botones *Bloquear…* y *Desbloquear* siguen haciendo exactamente esto, por nombre de VM, y los registros antiguos siguen funcionando. Desde la 4.5.0, las rutas antiguas rechazan un nombre de VM que la lista de dispositivos de DENIS no conozca (por la importación de la nube de Azure o por un nombre de host): sin él, DENIS no puede comprobar que la VM no sea el propio DENIS, la puerta de enlace o un dispositivo protegido. Ejecute antes la importación de la nube para la suscripción.
+Antes de la 4.1, el bloqueo de este conector trasladaba todas las interfaces de red de una VM a un grupo de seguridad de red (NSG) que usted creaba para la cuarentena. Eso siempre fue una **cuarentena de la máquina**, no el bloqueo de una dirección, y ahora DENIS lo llama así (*Cuarentena*, método `nsg_swap`). Las rutas antiguas ya no existen (*Bloquear…* desde la 4.7.0, *Desbloquear…* desde la 4.9.0). Una acción rechaza un nombre de VM que la lista de dispositivos de DENIS no conozca (por la importación de la nube de Azure o por un nombre de host): sin él, DENIS no puede comprobar que la VM no sea el propio DENIS, la puerta de enlace o un dispositivo protegido. Ejecute antes la importación de la nube para la suscripción.
 
 ## Qué puede hacer DENIS en Azure
 
@@ -31,7 +31,7 @@ Por qué una regla entrante y una saliente: DENIS no puede saber si su NSG está
 3. **NSG de cuarentena** y, si quiere el bloqueo de host, un **NSG de aislamiento**: créelos y dé a DENIS sus identificadores de recurso completos. DENIS nunca crea ni edita sus reglas.
 4. **NSG para las reglas de denegación de DENIS (solo para bloqueos de flujo).** Cree un NSG destinado a las reglas de DENIS, **vincúlelo** a las interfaces de red o subredes de las máquinas que deba proteger y dé a DENIS su identificador de recurso completo. DENIS usa en él una banda de 100 números de prioridad (por defecto desde 100, configurable de 100 a 3997 como *Primer número de prioridad para las reglas de DENIS* en los ajustes del conector): los números libres más bajos de la banda. **DENIS rechaza cuando una regla suya que permite tráfico tiene un número más bajo** que el que usaría, porque esa regla todavía podría dejar pasar el tráfico. Ponga sus propias reglas de permiso en números más altos (a partir de 300 por defecto está bien).
 5. Rellene el conector: *tenant id*, *client id*, *Secreto de cliente* (secreto), *subscription id*, *resource group*, *quarantine NSG*, opcionalmente *isolation NSG* y *NSG for DENIS deny rules*, y los nombres de VM que nunca se deben bloquear.
-6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas en ese NSG. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna regla mientras esté desactivado. Necesita el identificador del NSG anterior. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
+6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas en ese NSG. Está desactivado de forma predeterminada, y DENIS no creará ninguna regla mientras esté desactivado; una regla creada antes se retira igualmente al liberar su acción. Necesita el identificador del NSG anterior. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Permisos mínimos
 
@@ -49,7 +49,7 @@ Las rutas antiguas toman un nombre de VM. Las acciones nuevas toman la **direcci
 
 ## Marcas en las interfaces de red
 
-Cada interfaz que DENIS cambia con las acciones nuevas recibe cuatro etiquetas: `denis-owner` (la etiqueta de propietario de esta instalación), `denis-action` (el identificador de la acción), `denis-prior-nsg` (el NSG que tenía, o `none`) y `denis-nsg` (el NSG que DENIS puso ahí). Sus propias etiquetas se conservan. Se quitan solas cuando la acción termina. Las etiquetas hacen visible un intercambio en el portal y permiten a DENIS encontrar un intercambio cuyo registro se perdió (un huérfano, que figura en *Estado* y se retira allí): un huérfano se devuelve a su grupo anterior solo mientras siga llevando el grupo que DENIS intercambió. Las reglas de NSG no pueden llevar etiquetas, así que una regla lleva `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` en su descripción (como máximo 140 caracteres) y el nombre `denis-<tag>-<id>`. El texto que usted escribió como motivo nunca se envía a Azure. DENIS solo elimina reglas que llevan su propia marca de propietario. Una regla con un nombre al estilo de DENIS que no la lleve nunca se toca, y la acción se rechaza.
+Cada interfaz que DENIS cambia con las acciones nuevas recibe cuatro etiquetas: `denis-owner` (la etiqueta de propietario de esta instalación), `denis-action` (el identificador de la acción), `denis-prior-nsg` (el NSG que tenía, o `none`) y `denis-nsg` (el NSG que DENIS puso ahí). Sus propias etiquetas se conservan. Se quitan solas cuando la acción termina. Las etiquetas hacen visible un intercambio en el portal y permiten a DENIS encontrar un intercambio cuya acción ha terminado o cuyo registro se perdió (un huérfano, que figura en *Estado*). DENIS devuelve un huérfano solo a partir de su propio registro de la acción, y solo mientras siga llevando el grupo que DENIS intercambió. Si el registro se perdió, DENIS rechaza y muestra lo que dice la etiqueta `denis-prior-nsg`: compruébela y devuelva el grupo usted mismo, porque cualquiera que pueda escribir etiquetas puede cambiarla. Las reglas de NSG no pueden llevar etiquetas, así que una regla lleva `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` en su descripción (como máximo 140 caracteres) y el nombre `denis-<tag>-<id>`. El texto que usted escribió como motivo nunca se envía a Azure. DENIS solo elimina reglas que llevan su propia marca de propietario. Una regla con un nombre al estilo de DENIS que no la lleve nunca se toca, y la acción se rechaza.
 
 **Una restauración nunca sobrescribe el cambio de otra persona.** Cuando una acción termina, DENIS devuelve una interfaz a su estado anterior solo mientras siga llevando el NSG que DENIS intercambió. Si un administrador la apuntó a otro sitio entretanto, DENIS la deja tranquila, quita solo sus propias etiquetas y lo anota en los pasos de la acción.
 
@@ -103,10 +103,10 @@ Las instancias de versiones anteriores siguen funcionando y nada cambia para ell
 
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
-- **Identificador de recurso del NSG de aislamiento (opcional)**: el grupo de seguridad de red que usted creó para el bloqueo de host: sin ninguna regla de permiso, de modo que una máquina cuyas interfaces de red lo lleven no puede enviar ni recibir. DENIS solo cambia el grupo de la interfaz y vuelve a poner el antiguo, y nunca crea ni edita una regla en él. Déjelo vacío para desactivar el bloqueo de host.
+- **Id de recurso del NSG de aislamiento (opcional)**: el grupo de seguridad de red que usted creó para el bloqueo de host: sin ninguna regla de permiso, de modo que una máquina cuyas interfaces de red lo lleven no puede enviar ni recibir. DENIS solo cambia el grupo de la interfaz y vuelve a poner el antiguo, y nunca crea ni edita una regla en él. Déjelo vacío para desactivar el bloqueo de host.
 - **NSG para las reglas de denegación de DENIS (opcional)**: el grupo de seguridad de red que usted nombró para las reglas de denegación de DENIS, como su identificador de recurso completo. Vincúlelo a la interfaz de red o a la subred de las máquinas que deba proteger. DENIS solo añade y elimina en él sus propias reglas y nunca edita el grupo. Solo es necesario para «Permitir que DENIS cree reglas de denegación».
 - **Permitir que DENIS cree reglas de denegación en este cortafuegos**: desactivado de forma predeterminada. Cuando está activado, DENIS puede crear reglas de denegación para un bloqueo de flujo en el grupo nombrado arriba (una regla entrante y otra saliente por cada sentido), llamadas denis-... y marcadas DENIS managed en la descripción, y eliminarlas de nuevo cuando la acción termina. Nunca crea una regla de permiso. Una regla de denegación equivocada puede cortar tráfico.
-- **Primer número de prioridad para las reglas de DENIS (opcional)**: DENIS usa los 100 números de prioridad a partir de este (de 100 a 3997, por defecto 100) para sus reglas de denegación en el grupo anterior, tomando los libres más bajos. Rechaza cuando una regla suya que permite tráfico tiene un número más bajo, así que mantenga sus propias reglas de permiso en números más altos.
+- **Primer número de prioridad de las reglas de DENIS (opcional)**: DENIS usa los 100 números de prioridad a partir de este (de 100 a 3997, por defecto 100) para sus reglas de denegación en el grupo anterior, tomando los libres más bajos. Rechaza cuando una regla suya que permite tráfico tiene un número más bajo, así que mantenga sus propias reglas de permiso en números más altos.
 
 ## 4.5.0: comprobaciones y liberaciones
 
@@ -137,4 +137,21 @@ Documentado a partir del código; no probado en Azure.
   desconocida.
 * Las rutas antiguas escriben una interfaz con su `etag`, de modo que un cambio hecho desde que DENIS la leyó se rechaza, no se sobrescribe.
 
-<!-- source-sha256: fd0f69f229cc847e48a38115089ef1272565ea8fcb67dad4d86df0d3554b5c46 -->
+## 4.10.1: escrituras aceptadas y liberaciones
+
+Documentado a partir del código; no probado en Azure.
+
+* Una escritura que Azure aceptó (`202`) y que termina en *Fallida* o *Canceled*, o cuyo estado no se puede consultar,
+  es «no conocida», nunca «rechazada, no se cambió nada»: Azure puede dejar la interfaz en el NSG nuevo. La acción
+  sigue abierta y se puede liberar.
+* Una liberación prueba todas las interfaces de la máquina. Una que no se puede devolver mantiene la acción abierta y
+  se nombra; las demás se devuelven.
+* Cuando el NSG que tenía una interfaz antes de la cuarentena se borró entretanto, la liberación lo dice y no cambia
+  nada en esa interfaz: póngale otro NSG en Azure y libere de nuevo.
+* **Liberar sin NSG.** Tras un rechazo así, la acción ofrece *Liberar sin NSG…*. Necesita una marca y su contraseña,
+  se escribe en el registro de auditoría y quita de esa interfaz el grupo de DENIS sin poner otro. Entonces solo
+  filtra la máquina el NSG de la subred, si lo hay, y puede quedar abierta a Internet. DENIS lo hace solo en una
+  interfaz cuyo NSG anterior Azure dice que está borrado, solo para la única liberación que pidió la persona, y nunca
+  cuando se acaba el tiempo, con *Reintentar ahora* ni en la automatización.
+
+<!-- source-sha256: 966d560176861ea3785605992c49bbfa66818fe33e376f239b8c22844ee0f305 -->

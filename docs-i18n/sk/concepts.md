@@ -41,17 +41,19 @@ Sieťový switch posiela každému počítaču len prevádzku adresovanú jemu a
   by sa dal zistiť); bez neho je prevádzka tejto VLAN neviditeľná: nerozpozná sa ako miestna, takže sa z nej nič
   nedekóduje a žiadna chyba sa nehlási. Pozri
   [Nasadenie](deployment.md#jedno-alebo-viac-zrkadlových-rozhraní-pre-prehľad-tokov-celej-siete).
-* **Prevádzka východ–západ** (prevádzka medzi dvoma vašimi zariadeniami: notebook a súborový server,
-  HMI a PLC) sa **predvolene nezaznamenáva**, ani s `--flows`: ukazuje vnútorné správanie, ktoré
-  DENIS inak nikdy nevidí. Zapnite ju pre kolektor v Nastavenia → Zachytávanie → Sieťové rozhranie
-  (platí hneď), alebo cez `--east-west` na vzdialenom agentovi. Potom sa uchováva ako
-  *hrany vzťahov*: kto s kým komunikoval, ktorým protokolom a portom, prvé a posledné videnie a
-  či bolo vidieť, že klient otvoril TCP spojenie (`initiator: syn`), alebo sa to len odhadlo z čísel
-  portov (`ports`). Obmedzené na každom kroku (20 000 dvojíc zariadení na 10-sekundové okno zachytávania,
-  256 hrán na zariadenie pre partnerské zariadenia a 256 pre vonkajšie adresy, všeobecná doba
-  uchovávania); čo ktorý limit odrezal, je na stránke Stav. Na prevádzku východ–západ zatiaľ nič neupozorňuje. Keď je
-  vypnutá, nezaznamenáva sa medzi dvoma vašimi zariadeniami nič okrem priemyselných konverzácií, ktoré DENIS
-  už dekóduje; pozri [Vzťahy](#vzťahy-a-časť-preskúmať) nižšie.
+* **Východo-západná prevádzka** (prevádzka medzi dvoma vašimi zariadeniami: notebook a súborový server, HMI a PLC) sa
+  **predvolene nezaznamenáva**, ani s `--flows`: ukazuje vnútorné správanie, ktoré DENIS inak nikdy nevidí. Zapnite ju
+  pre kolektor v Nastavenia → Zachytávanie → Sieťové rozhranie (platí hneď), alebo cez `--east-west` na vzdialenom
+  agentovi. Potom sa uchováva ako *hrany vzťahov*: kto s kým komunikoval, ktorým protokolom a portom, prvé a posledné
+  videnie a či bolo vidieť, že klient otvoril TCP spojenie (`initiator: syn`), alebo sa to len odhadlo z čísel portov
+  (`ports`). Obmedzené na každom kroku (20 000 dvojíc zariadení na 10-sekundové okno zachytávania, 256 hrán na
+  zariadenie pre partnerské zariadenia a 256 pre vonkajšie adresy, všeobecná doba uchovávania); čo ktorý limit
+  odrezal, je na stránke Stav. Aj po dosiahnutí limitu okna má každé ďalšie zariadenie ešte trochu miesta (asi 60
+  dvojíc), takže jedno zariadenie, ktoré okno zaplní, neskryje ostatné (4.10.1; rovnako pri spojeniach do internetu,
+  vyhľadávaniach mien a spojeniach z internetu). Pravidlá, ktoré ju používajú: `lan_scan`, `admin_into_critical` a
+  `segmentation_violation` ([Detekčné pravidlá](detection-rules.md)). Keď je vypnutá,
+  nezaznamenáva sa medzi dvoma vašimi zariadeniami nič okrem priemyselných konverzácií, ktoré DENIS už dekóduje; pozri
+  [Vzťahy](#vzťahy-a-časť-preskúmať) nižšie.
 * **Pasívne DNS** (tiež voliteľné, predvolene vypnuté) číta odpovede DNS, ktoré prechádzajú tým istým rozhraním, a
   pamätá si, ktorý názov ktoré zariadenie vyhľadalo, ale len vyhľadávania, ktoré cez rozhranie naozaj prejdú: zrkadlo na strane
   LAN (alebo DENIS bežiaci priamo na resolveri) vidí vlastné vyhľadávania každého zariadenia, zrkadlo na uplinku do
@@ -144,14 +146,17 @@ samostatných riadkov.
 
 ## Skóre rizika
 
-Každé zariadenie má aj **skóre rizika** (0–100) zostavené z toho, čo vystavuje a čo robilo: otvorené Telnet/RDP/
-FTP…, neidentifikovaný typ, kategórie „neopraviteľné z povahy“ (IoT, kamery) a jeho *nepotvrdené* upozornenia
-(nedávne a závažné sa počítajú viac). Faktory sú vypísané na stránke zariadenia. **Potvrdenie** upozornenia
-odstráni jeho príspevok: postup je *preskúmať → potvrdiť → riziko klesne*.
-Kritickosť (Upraviť zariadenie) spôsobí, že upozornenia na dôležitom zariadení vážia viac. Nečíta vlastné
-[Zistenia](detection-rules.md#zistenia-pretrvávajúce-problémy-s-opravou) ani výsledky skenerov daného zariadenia: zhoda so
-známou zneužívanou zraniteľnosťou alebo s koncom životnosti sama toto skóre nezvyšuje. Tieto trvalé skutočnosti
-zoraďuje [Najväčšie expozície dnes](#najväčšie-expozície-dnes).
+Každé zariadenie má aj **skóre rizika** (0–100) zostavené z toho, čo vystavuje a čo robilo: otvorené Telnet/RDP/ FTP…,
+neidentifikovaný typ, kategórie „neopraviteľné z povahy“ (IoT, kamery) a jeho *nepotvrdené* upozornenia (nedávne a
+závažné sa počítajú viac). Faktory sú vypísané na stránke zariadenia. **Potvrdenie** upozornenia odstráni jeho
+príspevok: postup je *preskúmať → potvrdiť → riziko klesne*. Od 4.10.1 každé pravidlo hovorí, koľko jeho upozornenia
+vážia: znaky útoku (sken, zmenená predvolená brána, ťažba kryptomien, cudzí DHCP server) a veci neobvyklé pre dobre
+vedenú sieť môžu zo zariadenia urobiť zariadenie s vysokým rizikom; nové ciele, nešifrované protokoly a podobné
+každodenné veci, a to, čo iba hlási odosielateľ syslogu, spolu pridajú najviac 30 bodov. Kritickosť (Upraviť
+zariadenie) spôsobí, že upozornenia na dôležitom zariadení vážia viac. Nečíta vlastné
+[Zistenia](detection-rules.md#zistenia-pretrvávajúce-problémy-s-opravou) ani výsledky skenerov daného zariadenia:
+zhoda so známou zneužívanou zraniteľnosťou alebo s koncom životnosti sama toto skóre nezvyšuje. Tieto trvalé
+skutočnosti zoraďuje [Najväčšie expozície dnes](#najväčšie-expozície-dnes).
 
 ## Najväčšie expozície dnes
 
@@ -221,7 +226,7 @@ sa v 4.1 nezmenil a nič o VLAN nie je jeho súčasťou:
 
 - **Lokalita.** Dve lokality môžu používať rovnaký súkromný rozsah (obe 10.0.0.0/24). Ich zariadenia sú samostatné
   zariadenia, aj s rovnakou adresou alebo rovnakou MAC. Switch alebo konektor vynucovania možno
-  **priradiť k lokalite** (Sieť → Zariadenia, Nastavenia → Politika reakcie; voľba sa objaví, keď má tenant
+  **priradiť k lokalite** (Sieť → Sieťové prvky, Nastavenia → Politika reakcie; voľba sa objaví, keď má tenant
   dve a viac lokalít): DENIS potom hľadá zariadenie len na switchoch jeho vlastnej lokality a nikdy nekoná na
   zariadení jednej lokality cez firewall inej ([Switche](switches.md), [Vynucovanie](enforcement.md)).
   Switch alebo konektor, ktorý **nie je priradený**, funguje ako predtým a je označený „Nepriradené k lokalite“,
@@ -258,7 +263,7 @@ sa v 4.1 nezmenil a nič o VLAN nie je jeho súčasťou:
   nároku na bránu (pozícia man-in-the-middle) sa nepridáva a upozornenie pomenúva obe siete. Správca
   ich môže stíšiť nastavením, ktoré stíši konflikty naprieč VLAN a sieťami
   (`cross_vlan_conflicts: quiet`); potom idú do tichého prúdu s dôvodom `gateway_other_network`
-  („The gateway address is used in two separate networks, each with its own gateway.“). Zariadenie, ktoré si nárokuje tri a viac adries, sa nikdy nestíši. Vnútri jednej siete a
+  („Adresa brány sa používa v dvoch oddelených sieťach, každá s vlastnou bránou.“). Zariadenie, ktoré si nárokuje tri a viac adries, sa nikdy nestíši. Vnútri jednej siete a
   pri predvolenom nastavení jednej siete na lokalitu sa nárok na bránu váži a nikdy nie je tichý, ako predtým. Nič z toho
   neodovzdá adresu brány druhému zariadeniu ani neznižuje jej ochranu: vynucovanie stále odmieta
   konať na bráne a kontroluje každé zariadenie na lokalite, ktoré adresu drží.
@@ -340,7 +345,7 @@ report používajú UTC a uvádzajú to.
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „Viac v dokumentácii“ v ňom vedie sem.
 
 * Zariadenia s aspoň jednou závažnou trvalou skutočnosťou (známa zneužívaná alebo kritická zraniteľnosť, nepodporovaný softvér, otvorený incident, zistenie s vysokou závažnosťou), zoradené podľa týchto skutočností a toho, čo je na zariadení v hre. Každý bod je uvedený s tým, odkiaľ pochádza.
 * Každý produkt a verzia, ktoré DENIS prečítal z bannera služby zariadenia (SSH, HTTP, FTP, SMTP, MySQL/MariaDB), zoskupené podľa softvéru namiesto zariadenia; tie isté údaje, ktoré stránka Zistenia už porovnáva so známymi zneužívanými zraniteľnosťami a dátumami ukončenia podpory, v pohľade na celú sieť.
@@ -348,4 +353,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Zistenia, s ktorými sa niekto rozhodol žiť, a prečo. Počítajú sa znova, keď uplynie čas alebo keď správca rozhodnutie odvolá.
 * DENIS ich naďalej sleduje: upozorní 14 dní a 3 dni pred koncom rozhodnutia, raz za deň znova preskenuje tie o otvorených portoch a zapíše do protokolu udalostí, keď problém zmizne.
 
-<!-- source-sha256: 45ecae84ac6f61269aede6653a33ad94a631b9e0ea7a1180e2189f0e919de7d7 -->
+<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->

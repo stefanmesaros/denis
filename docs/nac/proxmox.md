@@ -41,10 +41,10 @@ A template is never acted on. A guest on the protected list is never acted on. A
    * `VM.Config.Network` to change a guest's firewall options and rules and the link of a network device (the old isolation needs it too),
    * `VM.Monitor` (Proxmox 7) or `VM.GuestAgent.Audit` (Proxmox 8) so that DENIS can ask the guest agent for addresses (optional; without it a guest is found only by the addresses in its configuration) **[verify]**.
    For the quarantine IP set and for the checks that the firewall is on, the token also needs `Sys.Audit` on `/` (to read the cluster firewall options and the IP sets) and `Sys.Modify` on `/` (to change an IP set). Proxmox has no narrower privilege for the cluster firewall **[verify]**. If you do not use the quarantine, `Sys.Audit` alone is enough. Untick *Privilege Separation* or give the token the role itself.
-2. **Connector settings** under *Network → Equipment* → **Proxmox VE** → **Add…**: the **base URL** (`https://<host>:8006`), the **token user** (`user@realm`, for example `denis@pve`), the **token id**, the **token secret**, whether to **verify the TLS certificate** (Proxmox ships a self-signed certificate on every node, so leave it off only if you have not replaced it), and *Never quarantine these guests*: `100`, `qemu/100`, `pve1/100` or `pve1/lxc/100`. **Put the guest DENIS itself runs in on this list.**
+2. **Connector settings** under *Network → Equipment* → **Proxmox VE** → **Add…**: the **base URL** (`https://<host>:8006`), the **token user** (`user@realm`, for example `denis@pve`), the **token id**, the **token secret**, whether to **verify the TLS certificate** (leave it ticked; Proxmox ships a self-signed certificate on every node, so paste the cluster's CA, `/etc/pve/pve-root-ca.pem`, into *Pinned certificate*, or untick the check in a lab), and *Never quarantine these guests*: `100`, `qemu/100`, `pve1/100` or `pve1/lxc/100`. The node in an entry is only a note for you: the number is unique in the cluster, and a guest that moved to another node stays protected. **Put the guest DENIS itself runs in on this list.**
 3. **Quarantine IP set (optional).** Create a cluster IP set (Datacenter, Firewall, IPSet) and **your own rules** that use it: for example a security group that allows what a quarantined guest needs (DHCP, DNS, NTP, a remediation server) and drops the rest, included in the firewall of the guests, or datacenter rules. DENIS never creates these. Enter the set's name in *Quarantine IP set name*. Leave it empty to switch quarantine off.
 4. **The firewall must be on.** Proxmox applies a guest's firewall settings only when the firewall is switched on for the datacenter (Datacenter, Firewall, Options), for the node and for the guest, and a network device is filtered only when *Firewall* is ticked on that device. For the new actions DENIS checks this and refuses if it is not so (a flow block also needs the guest's own firewall on; DENIS never switches a firewall on for it). The old isolation does not check, as before: it sets the guest's own options and nothing else.
-5. **Flow blocks:** tick *Allow DENIS to create deny rules on this Proxmox* only if you accept that DENIS writes rules in your guests' firewalls. It is off by default, and DENIS will not create or delete any rule while it is off. Changing it needs your password. A wrong deny rule can cut off traffic.
+5. **Flow blocks:** tick *Allow DENIS to create deny rules on this Proxmox* only if you accept that DENIS writes rules in your guests' firewalls. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. Changing it needs your password. A wrong deny rule can cut off traffic.
 
 ## How a flow block is placed
 
@@ -68,8 +68,11 @@ Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 * A new rule or policy stops new connections. The packet filter accepts packets in the connection tracking states `ESTABLISHED` and `RELATED` ahead of the policy, so a connection that is already open may stay up. The API has no call that flushes the tracking table of a guest. The read-back confirms the stored configuration; `pve-firewall` recompiles the rule set on its own schedule and no call confirms that it has caught up.
 * Changing the firewall options or a rule needs only `VM.Config.Network` on the guest.
 
+* `GET /nodes` lists the nodes with their `status` (`online`, `offline` or `unknown`; documented in the API viewer, not checked on a cluster).
+
 ## Limits
 
+* While a node of the cluster is down, the guests on it cannot be read. DENIS leaves them out only when the cluster itself reports the node as offline and exactly one guest that can be read has the address (4.10.1); the plan names the node. When no guest that can be read has the address, or a guest cannot be read for another reason, it refuses.
 * One address per request: IPv4 and IPv6 are both accepted for host actions and flows.
 * Traffic between two guests on the same bridge is filtered only when the firewall is on for both, and a rule on one does not cover the other.
 * The old isolation sets the guest's options for all its network devices; whether a device with no *Firewall* tick is filtered is Proxmox's decision, and DENIS does not check it on the old route.
@@ -118,9 +121,12 @@ The console shows a short line under each field and a short note behind its (i).
   since no longer makes the release fail for ever; the result says so. The plan and the apply keep the exact check.
 * **The isolation release looks first.** It puts the old firewall options back only while the guest still has DENIS's
   isolation (`enable=1`, `DROP`, `DROP`). Options someone set since are left as they are and the result says so;
-  DENIS never switches a guest firewall off that someone switched on meanwhile.
+  DENIS never switches a guest firewall off that someone switched on meanwhile. Since 4.10.1 the action stays open while
+  some of them are still as DENIS set them (below).
 * **A network device whose firewall is not ticked** (added or changed after an isolation) keeps the action active with
   a notice: traffic through it is not filtered.
+* **A quarantine of a guest that filters nothing** (the guest's or the node's firewall off, or a network device without the
+  tick) is warned about in the plan. The entry is made, and the action is *not confirmed* until the firewall is on.
 * **Quarantine by IP set follows the address.** The entry is the guest's address at the time of the block. When the
   guest's configuration or agent shows that it no longer holds that address, the action stays active with a notice;
   the entry may now hit another machine. Release it and quarantine the guest again.
@@ -137,3 +143,20 @@ Documented from the code; a lab run settles what an unset input policy means on 
   isolation with one DROP policy left while the firewall is on, or with its DROP policies kept while the guest's firewall
   was switched off (they act again once it is switched on), are deviations, never "gone".
 * When DENIS cannot read its own record of actions, the "already held" checks refuse.
+
+## 4.10.1: rules of the guest's own, and options changed later
+
+Documented from the code; not tried on a real cluster.
+
+* **A guest with enabled firewall rules of its own that let traffic through cannot be isolated.** Proxmox applies a rule
+  before the policy, so an `ACCEPT` rule or a security group would keep passing traffic through the isolation. The plan is
+  refused, lists the rules and changes nothing on the guest. Switch the rules off in Proxmox and plan again.
+* **The check asks whether the block works, not only whether DENIS's settings are there.** An isolation or a flow block is a
+  deviation when the firewall was switched off for the datacenter, the node (both also for a quarantine), the guest (flow block) or a network device, and
+  an isolation also when a rule that lets traffic through was added since.
+* **Somebody changed only some of the options DENIS set** (*Firewall*, *Input Policy*, *Output Policy*), for example switched
+  the guest's firewall off and left the two `DROP` policies. The release leaves all of them, names the ones that are still
+  as DENIS set them, and the action stays open; the regular check reports it as a deviation. Set the options the way you
+  want them in Proxmox VE and release the action again: it closes once nothing DENIS set is left. When what is left is what
+  you want, choose *Resolved by hand…* and confirm that you take it over ([Enforcement](../enforcement.md)).
+* **Somebody changed all of them**: the options are theirs, the release leaves them, says so and closes, as before.

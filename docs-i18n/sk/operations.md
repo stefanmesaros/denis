@@ -5,7 +5,7 @@
 ## Zálohovanie a obnova
 
 **V konzole** (*Nastavenia → Dáta → Zálohy*, administrátori): DENIS zálohuje vlastnú databázu **každý deň** a uchováva
-najnovších 7 (rozvrh zmeníte alebo vypnete na karte *Rozvrh záloh* pod tým, uchovať sa dá až 60). *Zálohovať teraz* vytvorí
+najnovších 7 (rozvrh zmeníte alebo vypnete na karte *Plán záloh* pod tým, uchovať sa dá až 60). *Zálohovať teraz* vytvorí
 jednu ručne; každú zálohu možno **stiahnuť** alebo zmazať. Zapisujú sa do priečinka `backups` vedľa databázy
 (`/var/lib/denis/backups/` pri usporiadaní inštalátora), s názvami `denis-auto-…`, `denis-manual-…`; vypísané sú aj kópie
 urobené pred aktualizáciou (`denis-before-…`), ale tie spravuje aktualizátor. Automaticky sa odstraňujú len naplánované
@@ -29,14 +29,14 @@ aktualizácie. Priečinok `backups` a priečinky v ňom sa vytvárajú s módom 
 nemôže (odkaz na iné miesto, iný vlastník, súborový systém bez módov), sa pomenuje v logu a štart pokračuje. Úloha iného
 používateľa, ktorá sťahuje zálohy, musí bežať ako používateľ DENIS alebo ako root.
 
-**Čiary spojení nie sú súčasťou zálohy (4.9.0).** Každá záloha, naplánovaná aj ručná, vynechá riadky
-[čiar spojení](#čiary-spojení) (`connection_lines`) a záznam o stratených (`connection_line_loss`); samotné tabuľky v nej sú.
-Obnovená databáza má teda čiary spojení prázdne a od tej chvíle ich začne zaznamenávať znova; každý iný riadok (zariadenia,
+**Riadky spojení nie sú súčasťou zálohy (4.9.0).** Každá záloha, naplánovaná aj ručná, vynechá riadky
+[riadkov spojení](#riadky-spojení) (`connection_lines`) a záznam o stratených (`connection_line_loss`); samotné tabuľky v nej sú.
+Obnovená databáza má teda riadky spojení prázdne a od tej chvíle ich začne zaznamenávať znova; každý iný riadok (zariadenia,
 upozornenia, vzťahy, mená, nastavenia) je v zálohe ako predtým a oznámenie obnovenej databázy to povie. Na SQLite sa kópia
 stavia tabuľku po tabuľke z jednej snímky databázy (tak, ako funguje vlastný `VACUUM` SQLite) a riadky tých dvoch tabuliek sa
-nikdy nečítajú ani nezapisujú, takže súbor žiadny neobsahuje a počas zálohovania čiary nezaberajú miesto; na PostgreSQL sa
+nikdy nečítajú ani nezapisujú, takže súbor žiadny neobsahuje a počas zálohovania riadky nezaberajú miesto; na PostgreSQL sa
 `pg_dump` spúšťa s `--exclude-table-data` pre obe tabuľky. Záloha potrebuje na disku zálohy voľný dvojnásobok veľkosti
-databázy **bez** čiar spojení (kópia a jej zhutnenie po odstránení tajomstiev); čiary na svojom limite miesta nespôsobia
+databázy **bez** riadkov spojení (kópia a jej zhutnenie po odstránení tajomstiev); riadky na svojom limite miesta nespôsobia
 odmietnutie zálohy.
 
 **Záloha, kým DENIS ďalej zaznamenáva (SQLite, od 4.5.4).** Kópia sa číta cez vlastné databázové spojenie, takže
@@ -51,17 +51,18 @@ nech sa pokus zlyhá koľkokrát.
 Z príkazového riadka:
 
 ```bash
-denis backup /safe/place/denis-2026-09-21.db      # a verified copy, made while DENIS keeps running
+sudo -u denis denis backup /safe/place/denis-2026-09-21.db --db /var/lib/denis/denis.db   # a verified copy, made while DENIS keeps running
 ```
 
 * Kópia je konzistentná (snímka), pred ohlásením úspechu je **skontrolovaná na integritu** a čitateľná len pre vlastníka.
   Obsahuje hashe hesiel a tajomstvá notifikácií: ukladajte ju ako tajomstvo. Od 4.9.0 nesie aj riadiace úložisko, keď je
   `control.db` v priečinku `--db` (pozri nižšie).
 * Príkaz odmietne prepísať existujúci súbor.
-* Naplánujte ho, napríklad nočnou cron úlohou alebo systemd timerom:
+* Na serveri nastavenom inštalátorom beží ako používateľ `denis`, takže ten musí smieť do priečinka zapisovať.
+* Naplánujte ho, napríklad nočnou cron úlohou používateľa `denis` (`sudo crontab -u denis -e`) alebo systemd timerom:
 
 ```bash
-0 2 * * *  denis backup /backups/denis-$(date +\%F).db --db /var/lib/denis/denis.db && find /backups -name 'denis-*.db' -mtime +14 -delete
+0 2 * * *  /usr/local/bin/denis backup /backups/denis-$(date +\%F).db --db /var/lib/denis/denis.db && find /backups -name 'denis-*.db' -mtime +14 -delete
 ```
 
 **Pri viacerých tenantoch** ([Viacnájomnosť](multi-tenancy.md)): záloha z konzoly, `denis backup` a záloha pri aktualizácii
@@ -85,6 +86,9 @@ stále jeden súbor):
   aplikácie účtov databázy); prihlasovacie relácie operátorov a jednorazové kódy odovzdania portálu sa vynechávajú a kópia sa
   zhutní, aby odstránené riadky nezostali vo voľných stránkach. Hashe hesiel operátorov v nej sú, ako hashe používateľov v
   databázovej časti: ukladajte zálohu ako tajomstvo.
+* **Takú zálohu si môže stiahnuť iba človek s účtom tejto konzoly** (4.10.1): technik MSP, ktorý pracuje v
+  konzole samotnej inštalácie, sa odmietne (`msp_admin_person_only`), lebo sú v nej hashe hesiel ostatných technikov.
+  Na PostgreSQL to isté platí pre kópie urobené pred aktualizáciou.
 * **Kópia poslaná MSP cez `--backup-upstream` ho nikdy neobsahuje.** Pred odoslaním najnovšej zálohy DENIS urobí jej kópiu
   bez riadiacej časti a zhutní ju (`secure_delete`, `VACUUM`), takže v odchádzajúcich bajtoch nie je žiadny operátor, hash
   hesla, zapečatená hodnota ani spojenie zákazníka, ani vo voľnej stránke; miestna záloha si svoju časť ponechá. Obnova kópie
@@ -93,7 +97,7 @@ stále jeden súbor):
   ako tenant (`denis tenant import`) pri vstupe o riadiacu časť príde. Kópia urobená pred aktualizáciou (`denis-before-…`) ho
   tiež neobsahuje: je to kópia na návrat jedného databázového súboru a automatický návrat `control.db` nikdy nevracia (starší
   DENIS novší `control.db` otvorí).
-* Záloha potrebuje miesto aj preň: dvojnásobok databázy bez čiar spojení **plus dvojnásobok** riadiaceho úložiska.
+* Záloha potrebuje miesto aj preň: dvojnásobok databázy bez riadkov spojení **plus dvojnásobok** riadiaceho úložiska.
 * **Riadiace úložisko, ktoré sa nedá zobrať, nezastaví zálohu databázy.** Keď snímka zlyhá (`control.db` poškodený,
   nečitateľný, zaneprázdnený viac než 10 sekúnd alebo väčší než 256 MiB, ktoré obnova načíta), záloha sa urobí bez riadiacej
   časti, a to nikdy potichu: súbor zálohy to zaznamená (s dôvodom), odpoveď *Zálohovať teraz* nesie `control_part: "missing"`,
@@ -103,7 +107,8 @@ stále jeden súbor):
 * **PostgreSQL:** riadiace údaje sú schéma `denis_control` v samotnej databáze, takže sa do súboru zálohy nič nepridáva.
   Kópia urobená pred aktualizáciou dumpuje `denis_control` so všetkým ostatným; záloha z konzoly (a teda kópia poslaná cez
   `--backup-upstream`) dumpuje len vlastnú schému úložiska, takže **`denis_control` v nej nie je**: na PostgreSQL riadiace
-  údaje uchováva dump pred aktualizáciou a vlastná záloha databázy (napríklad spravovanej služby). Toto je documented, v 4.9.0
+  údaje uchováva dump pred aktualizáciou a vlastná záloha databázy (napríklad spravovanej služby). Od 4.10.1 sa záloha inštalácie PostgreSQL z konzoly neposiela MSP vôbec, pozri
+  [Nasadenie](deployment.md#msp-uchovávanie-kópie-zákazníkových-záloh). Toto je zdokumentované, v 4.9.0
   nezmenené, a záloha `denis_control` na PostgreSQL sa na skutočnom serveri PostgreSQL nespustila.
 
 **Obnova cez `denis restore` (4.9.0)**, DENIS zastavený. Spustite ho ako používateľ, pod ktorým beží služba: pri balíkovej
@@ -133,7 +138,8 @@ Súbor zálohy musí byť pre toho používateľa čitateľný (zálohu odinakia
   zastavil ďalší štart. Bez tejto premennej príkaz nevie rozpoznať dátový priečinok inštalácie PostgreSQL: nespúšťajte ho tam.
 * Odmieta sa, kým na týchto údajoch beží DENIS (`already_running`). Zámok behu drží, kým neskončí, takže medzitým žiadny
   neštartuje.
-* Všetko sa skontroluje **skôr, než sa čokoľvek nahradí**: súbor SQLite (`backup_unreadable`), `integrity_check`
+* Všetko sa skontroluje **skôr, než sa čokoľvek nahradí**: súbor SQLite (`backup_unreadable`), žiadny pohľad, trigger, virtuálna
+  tabuľka ani vypočítaný stĺpec, ktorý nie je vlastný DENIS (`backup_schema_unknown`, od 4.10.1), `integrity_check`
   (`backup_damaged`), databáza DENIS (`backup_not_denis`) so schémou, ktorú táto verzia pozná (`backup_too_new`), vlastná
   databáza inštalácie, nie tenanta (`backup_of_a_tenant`: tú importujte cez `denis tenant import`); a riadiaca časť: jej
   kontrolný súčet, `integrity_check`, tabuľky riadiaceho úložiska (`control_part_damaged`) a formát a schéma, ktoré táto verzia
@@ -192,7 +198,7 @@ znova odvolajú (pozri journal odvolaní nižšie).
 **Bloky starej požiadavky Block v obnovenej kópii (4.9.0).** Záloha urobená 4.6 alebo starším môže niesť bloky vytvorené cez
 vlastnú požiadavku Block konektora, ktoré stále platia. Pri štarte po obnove DENIS premení bloky klientov UniFi na bežné akcie
 a každý iný takýto záznam označí *vyžaduje pozornosť*; Stav každý menuje (číslo záznamu, čo blokuje, konektor). DENIS ich sám
-už neuvoľňuje: blok na zariadení uvoľnite ručne a potom záznam zatvorte v *Sieť* → *Reakcia* → *Práve blokované DENIS* cez
+už neuvoľňuje: blok na zariadení uvoľnite ručne a potom záznam zatvorte v *Sieť* → *Reakcia* → *Momentálne blokované systémom DENIS* cez
 *Vyriešené ručne* (dôvod, vaše heslo a zaškrtnutie). Pozri [Akcie bez času skončenia](enforcement.md#akcie-bez-času-konca-470).
 
 Čo obnova vrátiť nedokáže a čo si DENIS všimne (4.5):
@@ -201,10 +207,11 @@ už neuvoľňuje: blok na zariadení uvoľnite ručne a potom záznam zatvorte v
 * **Staršia kópia sa rozpozná.** DENIS drží číslo generácie v databáze a v súbore `db-generation` dátového priečinka a posúva
   ho pri každom štarte a pri každom odobratí údaja (odvolaný API alebo agentný token, zakázaný, degradovaný alebo zmazaný
   používateľ, obnovené alebo zmenené heslo, odstránený passkey alebo autentifikačná aplikácia). Keď štart zistí, že databáza
-  je za dátovým priečinkom (vrátila sa staršia kópia), skončia všetky relácie, log to povie ako chybu, auditný záznam má
+  je za dátovým priečinkom (vrátila sa staršia kópia), skončia všetky relácie, skončí sa aj každý odkaz na zdieľaný report (4.10.1: odkaz
+  ukončený po vytvorení kópie by znova fungoval; tie, ktoré potrebujete, vytvorte nanovo), log to povie ako chybu, auditný záznam má
   `store.restore_detected` a nastavenie `store.restored_from_older_copy` zaznamená kedy; stránka Stav to ukazuje 30 dní.
   Potom skontrolujte, čo kópia vrátila: zmazaní používatelia a odstránené passkeys či autentifikačné aplikácie sú späť,
-  použité záchranné kódy znova fungujú. Odvolajte alebo odstráňte ich ešte raz. Obnova na čerstvý dátový priečinok (bez súboru
+  použité záložné kódy znova fungujú. Odvolajte alebo odstráňte ich ešte raz. Obnova na čerstvý dátový priečinok (bez súboru
   `db-generation`) sa nerozpozná. Dump PostgreSQL urobený DENIS tiež vynecháva relácie (tabuľka tam je, prázdna).
 * **Odvolané tokeny a pozvánky zostávajú odvolané (4.5.2).** Každé odvolanie API tokenu, tokenu agenta (aj toho odobratého
   rotáciou alebo opakovanou registráciou) alebo pozvánky (odvolaná, prevzatá, všetky použitia spotrebované) sa pripíše aj do
@@ -224,7 +231,7 @@ už neuvoľňuje: blok na zariadení uvoľnite ručne a potom záznam zatvorte v
   Čo **nepokrýva**: obnovu do dátového priečinka bez journalu (čerstvý stroj; pri presune dátového priečinka skopírujte
   `revoked.journal` spolu so `secrets.key`), odvolania staršie než najnovších 10 000, tokeny, ktorých platnosť rotácia len
   skrátila, viacnásobný registračný kód použitý niekoľkokrát, ale nie všetky, a (v 4.5.2) riadok zatvorenej pozvánky, ktorý sa
-  zapíše hneď po uložení pozvánky. Zmazaní používatelia, passkeys, autentifikačné aplikácie a záchranné kódy v journale tiež
+  zapíše hneď po uložení pozvánky. Zmazaní používatelia, passkeys, autentifikačné aplikácie a záložné kódy v journale tiež
   nie sú (pozri vyššie). Journal píše konzola aj nástroje príkazového riadka, ktoré niečo odvolávajú (`denis agent-token`,
   `denis user`, `denis msp ...`; dátový priečinok nájdu z `--data-dir` alebo priečinka `--db`; proces, ktorý ho nepozná, to raz
   povie v logu), a uplatňuje sa na databázu každého tenanta pri jeho otvorení, nielen na predvolenú. **Pri PostgreSQL dvojici
@@ -305,6 +312,8 @@ to nie je priečinok, ktorý služba používa. Príkazy, ktoré vypíše `insta
 * **Predtým.** Urobte zálohu a pripravte disk (ďalšia časť). Sieťové disky, FAT, exFAT a NTFS a súborové systémy v pamäti sa
   odmietajú. Bez prípravy balíková služba systemd nemusí smieť na disk zapisovať a DENIS sa po presune nespustí
   (`storage_read_only`).
+  [Automatický reštart](host-care.md) môže zostať zapnutý: DENIS mu na začiatku štartu povie, že sa spúšťa, a ten
+  počká, kým DENIS beží (4.10.1).
 * **Počas.** DENIS je zastavený a počas kopírovania sieť nesleduje: minúty, podľa veľkosti. Každý súbor sa porovná so zdrojom a
   každá databáza sa skontroluje skôr, než sa kópia použije. Samotná zmena je jeden zápis `storage.json`. Ak presun zlyhá alebo
   počítač stratí napájanie, DENIS pokračuje s údajmi tam, kde boli; `status` a auditný záznam (`storage.moved`,
@@ -349,11 +358,11 @@ ako sa skončil posledný presun, staré kópie, miesta, kde sa zálohy ukladali
 počet, ktoré DENIS nevie prečítať, sa ukazujú ako *neznáme*, nikdy ako žiadne.
 
 * **Skontrolovať** (v každom dialógu) spustí tie isté kontroly ako zmena a nič nemení.
-* **Presunúť dáta na iný disk** a **Presunúť dáta späť na systémový disk** (Experimentálne) žiadajú napísanú frázu, ktorú
+* **Presun dát na iný disk** a **Presun dát späť na systémový disk** (Experimentálne) žiadajú napísanú frázu, ktorú
   dialóg ukáže, a vaše heslo (účet s jednotným prihlásením alebo len s passkey potrebuje namiesto toho prihlásenie z
   posledných 10 minút). DENIS sa reštartuje a skopíruje údaje; stránka čaká a povie, ako sa to skončilo. **Zrušiť presun**
-  stiahne presun, ktorý sa nezačal. **Odstrániť staré kópie** ich natrvalo zmaže.
-* **Ukladať zálohy na iný disk** a **Ukladať zálohy znova spolu s dátami** účinkujú hneď.
+  zruší presun, ktorý sa nezačal. **Odstránenie starých kópií** ich natrvalo zmaže.
+* **Ukladanie záloh na iný disk** a **Ukladanie záloh opäť k dátam** účinkujú hneď.
 * Najprv pripravte disk (ďalšia časť); keď nie je uvedený použiteľný disk, karta menuje príkaz inštalátora.
 
 V Nastavenia, Dáta, Zálohy je záloha zo skoršieho miesta označená a zoznam povie, keď sa miesto nedá prečítať. Varovania Stavu
@@ -441,42 +450,50 @@ počítači, školenia a ukážky. Čítanie a úpravy registra fungujú; živé
 
 ## Demo údaje a čistý štart (vymazanie všetkých údajov)
 
-**Nastavenia → Dáta → Demo dáta a reset** (administrátori) má tri tlačidlá:
+**Nastavenia → Dáta → Demo údaje a obnovenie** (administrátori) má tri tlačidlá:
 
-* **Načítať demo dáta**: fiktívna firma, aby ste si mohli prejsť každú obrazovku. Označené ako demo; kolektor a detektory ich
+* **Načítať demo údaje**: fiktívna firma, aby ste si mohli prejsť každú obrazovku. Označené ako demo; kolektor a detektory ich
   ignorujú; banner hovorí, že sú načítané. (API: `POST /api/demo`; príkazový riadok: `denis demo load`.)
-* **Odstrániť demo dáta**: zmaže len demo záznamy. (`DELETE /api/demo`; `denis demo remove`.)
+* **Odstrániť demo údaje**: zmaže len demo záznamy. (`DELETE /api/demo`; `denis demo remove`.)
 
   Načítanie dema na konzole, ktorá už drží skutočné údaje, je bezpečné a odstránenie vezme len to, čo pridalo:
 
-  * **Switche**: tri demo switche sa pridajú len vtedy, keď je zoznam switchov prázdny. Konzola so switchmi si ponechá zoznam,
+  * **Prepínače**: tri demo switche sa pridajú len vtedy, keď je zoznam switchov prázdny. Konzola so switchmi si ponechá zoznam,
     SNMP komunity a topológiu presne, ako boli (potom nemá demo topológiu switchov). Odstránenie vyberie presne tri demo switche
-    a ich topológiu; medzitým pridaný switch zostane.
+    a ich topológiu; medzitým pridaný switch zostane. Demo switche
+    majú aj týždeň vymyslených údajov o portoch pre [zdravie portov](switches.md) (4.10.1); zostávajú vypnuté, takže sa nič
+    nečíta a nevzniká žiadne oznámenie. Odstránia sa so switchmi.
+  * **Sieťové prihlásenia a plánované zariadenia** (4.10.1): niekoľko vymyslených [relácií RADIUS](radius-accounting.md) demo
+    počítačov (prijímač zostane vypnutý) a tri [plánované zariadenia](asset-management.md) na demo lokalitách. Oboje sa
+    odstráni s demo lokalitami.
+  * **Upozornenia o vzdialenom prístupe** (4.10.0 „Rozpoznané podľa“): jeden nástroj rozpoznaný podľa obsahu spojenia a jeden iba
+    podľa portu, čo je odhad.
   * **História postoja**: šesťdesiat dní demo histórie sa zapíše len pre dni, ktoré ešte vzorku nemajú; deň so skutočnou vzorkou
     si ju ponechá (pridajú sa len riadky vlastných demo lokalít). Kým je demo načítané, denná vzorka počíta demo zariadenia len v
     riadkoch demo lokalít; riadok „všetky lokality“ počíta skutočné zariadenia (na konzole, kde je len demo, počíta demo).
     Odstránenie vezme len demo riadky, aj za dni, keď bolo demo načítané.
   * **Reporty a prehľad súladu**: keď sú prítomné skutočné zariadenia, demo zariadenia, ich lokality a upozornenia sa vynechajú.
     Na konzole, kde je len demo, report ukazuje demo, navrchu hovorí „Demo data.“ a jeho názov sa končí „(demo data)“.
-  * Dve demo lokality sa nepočítajú v riadku „Agent reports“ na stránke Stav.
-  * **Prevádzka**: demo naplní [stránku Prevádzka](traffic.md) a sekciu Prevádzka svojich zariadení (asi dvesto čiar spojení,
+  * Dve demo lokality sa nepočítajú v riadku „Hlásenia agentov“ na stránke Stav.
+  * **Prevádzka**: demo naplní [stránku Prevádzka](traffic.md) a sekciu Prevádzka svojich zariadení (asi dvesto riadkov spojení,
     vzťahy, ktoré tvoria, a vyhľadané mená za posledných päť dní pre notebooky, súborový a ERP server, kameru, tlačiareň a
     firewall). Vonkajšie adresy sú dokumentačné rozsahy (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) a mená sa končia
     `.example`, takže sa nič nevyhľadáva ani neposiela; riadky sa zapisujú len do databázy a detektory ich nevidia, takže
-    nevyvolávajú upozornenia. Patria demo zariadeniam a **Odstrániť demo dáta** zmaže presne tieto riadky (čiary spojení dema
+    nevyvolávajú upozornenia. Patria demo zariadeniam a **Odstrániť demo údaje** zmaže presne tieto riadky (riadky spojení dema
     podľa zariadenia, vzťahy a mená so zariadením); riadky skutočných zariadení zostávajú.
 
-  Ak sa odstránenie zastaví v polovici (chyba databázy), demo sa stále ukazuje ako načítané; stlačte **Odstrániť demo dáta**
+  Ak sa odstránenie zastaví v polovici (chyba databázy), demo sa stále ukazuje ako načítané; stlačte **Odstrániť demo údaje**
   znova a dokončí sa: každý krok vezme len to, čo tam ešte je.
-* **Vymazať všetky dáta**: keď ste skončili so skúmaním, alebo prechádzate zo skúšky na skutočnú sieť. Zmaže **každé zariadenie,
+* **Vymazať všetky údaje**: keď ste skončili so skúmaním, alebo prechádzate zo skúšky na skutočnú sieť. Zmaže **každé zariadenie,
   úpravu, upozornenie, základný profil, komunikačný záznam, vzorku trendu a vzdialenú lokalitu** a (od 4.6.2) importované riadky
-  z adresára, cloudu a skenerov, testy spojení, históriu zlúčených zariadení a cache vyhľadávaní adries; zabudne naučené (vrátane
+  z adresára, cloudu a skenerov, testy spojení, históriu zlúčených zariadení a cache vyhľadávaní adries a (od 4.10.1) riadky, ktoré zariadenia poslali na vstup syslogu, hodinové počty zachytávania a to, čo sa našlo pre plánované zariadenia; zabudne naučené (vrátane
   známych DHCP, DHCPv6 a router advertisement serverov, sweeperov, dvojíc adries a vlastných učiacich hodín pravidiel) a začne
-  **nové obdobie učenia**. Ponechá používateľské účty a spôsoby prihlásenia (passkeys, API tokeny), notifikačné kanály, branding,
-  nastavenia pravidiel, tokeny agentov a **auditný záznam** (ktorý zaznamená, že vymazanie prebehlo a kto ho urobil). Na
+  **nové obdobie učenia**. Ponechá používateľské účty a spôsoby prihlásenia (passkeys, API tokeny), notifikačné kanály, branding, nastavenia pravidiel, zóny a politiky, zoznamy hrozieb, plánované zariadenia, ktoré ste zadali,
+kontroly služieb a ich výsledky, záznam vynucovacích akcií, denník rozhodnutí, tokeny agentov a **auditný záznam** (ktorý zaznamená, že vymazanie prebehlo a kto ho urobil). Na
   potvrdenie musíte napísať `ERASE ALL DATA`. **Nedá sa vrátiť: najprv urobte zálohu.** (`POST /api/data/erase` s
   `{"confirm": "ERASE ALL DATA"}`; so zastaveným DENIS `denis erase --yes`, ktorý tiež zabudne naučené. Od 4.6.1 `denis erase`
-  odmietne, kým na tej databáze beží DENIS.)
+  odmietne, kým na tej databáze beží DENIS, a od 4.10.1 aj vtedy, keď na `--db` žiadna databáza nie je, a na inštalácii
+  PostgreSQL, kde to robí konzola.)
 
 **Jeden DENIS na databázu (4.6.1).** `denis run` na SQLite a `denis agent` držia zámok po celý čas behu: `denis-run.lock` v
 dátovom priečinku a `<database>.run.lock` vedľa súboru databázy. Druhý `denis run` na tom istom dátovom priečinku alebo tom
@@ -501,7 +518,7 @@ uložené reporty si ponechávajú najnovšie, plánované podľa počtu v rozvr
 počet (4.6.2, *Reporty*; pred 4.7.0 to bolo 50). Tá istá stránka nastavuje, ako dlho sa uchováva **rozhodovací záznam** (kto,
 kedy a prečo potvrdil, vyriešil alebo znova otvoril ktoré upozornenie alebo incident): predvolene 1095 dní (3 roky), 90 až 3650
 dní, alebo 0 pre navždy. Je nezávislý od obdobia vyššie, takže rozhodnutie sa dá prečítať aj po zmazaní upozornenia. Riadky
-rozhodovacieho záznamu nič iné neodstraňuje: ani zmazanie či zlúčenie zariadenia, ani *Vymazať všetky dáta* (riadky okrem
+rozhodovacieho záznamu nič iné neodstraňuje: ani zmazanie či zlúčenie zariadenia, ani *Vymazať všetky údaje* (riadky okrem
 používateľského mena a poznámky, ktorú človek napísal, neobsahujú osobné údaje).
 
 Upozornenie patriace incidentu, ktorý ešte nikto nevyriešil, a ten incident sa uchovávajú až rok nad obdobie, aby pomalé
@@ -517,18 +534,18 @@ najviac 2 000 riadkov hlásení uplatnených celých a najviac 20 000 ostatných
 História zdravia portov switchov (4.6.0: vzorky prevádzky a chýb každého portu a záznam každého čítania switcha) má vlastné
 obdobie: predvolene 8 dní, 1 až 30, orezáva sa každú hodinu po dávkach. Nastavuje sa v *Retencia dát* v konzole alebo cez
 `port_history_days` v `PUT /api/retention`. Ručne uložená hodnota mimo 1 až 30 sa číta ako 8. Riadok nastavenia, ktorý sa nedá
-prečítať, v tú hodinu nič neoreže. Otvorené stavy (sledovaný odkaz, ktorý je dole) sa podľa veku nikdy neorezávajú. Pri 50
+prečítať, v tú hodinu nič neoreže. Otvorené stavy (sledovaná linka, ktorá je dole) sa podľa veku nikdy neorezávajú. Pri 50
 switchoch so 48 portami čítaných každých 5 minút je 8 dní asi 200 až 400 MB (najlepší odhad, zatiaľ nezmerané); pozri
 [Switche](switches.md#história-a-jej-veľkosť).
 
 ### Miesto pre záznamy o spojeniach
 
-*Nastavenia → Dáta → Miesto pre záznamy o spojeniach* (4.9.0, administrátori celej inštalácie) obmedzuje miesto na disku, ktoré
-smú zabrať záznamy o spojeniach: [čiary spojení](#čiary-spojení) (`connection_lines`, 4.9.0), vzťahy (`edges`) a vyhľadané
+*Nastavenia → Dáta → Miesto pre záznamy spojení* (4.9.0, administrátori celej inštalácie) obmedzuje miesto na disku, ktoré
+smú zabrať záznamy o spojeniach: [riadky spojení](#riadky-spojení) (`connection_lines`, 4.9.0), vzťahy (`edges`) a vyhľadané
 mená (`dns_names`), ktoré ukazuje stránka [Prevádzka](traffic.md) a okno každého zariadenia. Keď zaberajú viac než limit, DENIS
-maže najstaršie záznamy, kým nezaberajú menej než 90 % limitu: **najprv najstaršie čiary spojení** (podľa začiatku), a vzťahy a
-mená (podľa času posledného videnia), len keď neostala žiadna čiara, ktorú možno zmazať, takže na „toto zariadenie komunikovalo
-s tou adresou“ sa dá odpovedať aj po zmiznutí čiar. Obdobie retencie údajov vyššie stále platí: maže ten limit, ktorý sa
+maže najstaršie záznamy, kým nezaberajú menej než 90 % limitu: **najprv najstaršie riadky spojení** (podľa začiatku), a vzťahy a
+mená (podľa času posledného videnia), len keď neostala žiadny riadok, ktorý možno zmazať, takže na „toto zariadenie komunikovalo
+s tou adresou“ sa dá odpovedať aj po zmiznutí riadkov. Obdobie retencie údajov vyššie stále platí: maže ten limit, ktorý sa
 dosiahne skôr. Netýka sa to priemyselných konverzácií (držia sa so zariadením), základných profilov ani upozornení.
 
 * **Hodnota.** 1 až 2 000 GB (1 GB = 10^9 bajtov). Predvolene menšie z 10 GB a 10 % disku s databázou (10 GB na PostgreSQL,
@@ -539,114 +556,117 @@ dosiahne skôr. Netýka sa to priemyselných konverzácií (držia sa so zariade
   znížiť.
 * **Inštalácia povýšená z verzie bez tohto nastavenia len varuje.** Prvý priechod po aktualizácii zapíše predvolenú hodnotu s
   režimom `warn`, keď databáza už obsahuje záznam alebo upozornenie staršie než deň: Stav ukáže poznámku a od 90 % limitu
-  varovanie a pre miesto sa nič nezmaže, kým administrátor nepotvrdí nastavenie tlačidlom *Keď sa zaplní, mazať najstaršie*;
+  varovanie a pre miesto sa nič nezmaže, kým administrátor nepotvrdí nastavenie tlačidlom *Vymazať najstaršie, keď je plné*;
   *Uložiť* ponechá režim, ktorý karta ukazuje, a mazanie nepotvrdzuje. Nová inštalácia začína s `delete`.
 * **Kedy beží.** Každú hodinu po časových orezaniach a skôr, keď vyprázdnenie hrán od posledného priechodu zapísalo 100 000
-  riadkov, alebo 1 000 000 čiar spojení, na tej istej úlohe na pozadí ako hodinové orezania (nikdy na ceste zachytávania).
-  Maže po dávkach najviac 2 000 riadkov, každá dávka je jedna krátka transakcia s pauzou 15 ms po nej, najviac 2 500 dávok čiar
-  a 200 dávok vzťahov a mien na priechod; zvyšok čaká na ďalší priechod. Čiary zmazaného zariadenia maže priechod v tých istých
-  dávkach, nie mazanie samotného zariadenia (môžu ich byť milióny). Čiary zariadenia, ktoré sa **zlúčilo** do iného (dva záznamy
+  riadkov, alebo 1 000 000 riadkov spojení, na tej istej úlohe na pozadí ako hodinové orezania (nikdy na ceste zachytávania).
+  Maže po dávkach najviac 2 000 riadkov, každá dávka je jedna krátka transakcia s pauzou 15 ms po nej, najviac 2 500 dávok riadkov
+  a 200 dávok vzťahov a mien na priechod; zvyšok čaká na ďalší priechod. Riadky zmazaného zariadenia maže priechod v tých istých
+  dávkach, nie mazanie samotného zariadenia (môžu ich byť milióny). Riadky zariadenia, ktoré sa **zlúčilo** do iného (dva záznamy
   jedného zariadenia), priechod v tých istých dávkach odovzdá zariadeniu, do ktorého sa zlúčilo, namiesto zmazania. Reštart v
   polovici nič nestratí: dávka sa zmaže celá alebo vôbec a ďalší priechod začne znova od najstarších.
 * **Pre miesto sa nikdy nezmaže:** vzťah medzi zariadením a druhou stranou upozornenia, ktoré nie je potvrdené, alebo
   upozornenia patriaceho incidentu, ktorý nikto nevyriešil, a vyhľadané mená toho zariadenia pre tú adresu. Čiara spojenia toho
   zariadenia a druhej strany sa ponechá len vtedy, keď začala v rozmedzí 7 dní pred až 1 deň po takom upozornení (inak by jedna
-  zhovorčivá dvojica s nepotvrdeným upozornením udržala milióny čiar a limit by prestal niečo znamenať); Stav varuje
-  (`record_space_protected`), keď ponechané čiary zaberajú viac než 20 % limitu. Keď sú samotné ponechané čiary nad cieľom
+  zhovorčivá dvojica s nepotvrdeným upozornením udržala milióny riadkov a limit by prestal niečo znamenať); Stav varuje
+  (`record_space_protected`), keď ponechané riadky zaberajú viac než 20 % limitu. Keď sú samotné ponechané riadky nad cieľom
   priechodu (90 % limitu), mazanie vzťahov a mien by záznamy pod limit nedostalo, preto priechod kvôli tomu žiadne nezmaže:
-  záznamy zostanú nad limitom, kým sa upozornenia nepotvrdia, incidenty nevyriešia, alebo časová retencia čiary neodstráni.
+  záznamy zostanú nad limitom, kým sa upozornenia nepotvrdia, incidenty nevyriešia, alebo časová retencia riadky neodstráni.
   Časová retencia ich všetky odstráni po skončení ich obdobia.
 * **Disk.** Priechod zakaždým kontroluje voľné miesto disku databázy. Keď ho zapĺňa iný program, priestor pre záznamy sa s ním
   zmenšuje (85 % toho, čo zaberajú, plus voľné) a v režime `delete` odchádzajú najstaršie skôr; Stav to povie
   (`record_space_disk`). Na SQLite sa ako voľné počítajú aj bajty vnútri súboru databázy, ktoré nič nedržia (voľné stránky a
   nevyužitá časť stránok záznamov): mazanie ich tam necháva pre nové záznamy, kým voľné miesto disku zostáva rovnaké, takže
   priechod, ktorý raz zmazal, nemaže znova, keď sa nič nové nezapísalo. V režime `warn` sa nič nemaže a Stav varuje.
-* **Hodiny.** Kým záznam nesie čas viac než 10 minút po hodinách tohto počítača (hodiny sa vrátili dozadu), záznamy napísané
-  odvtedy by vyzerali ako najstaršie, preto sa pre miesto nič nemaže, kým hodiny nedobehnú; Stav to povie
-  (`record_space_clock`).
+* **Hodiny.** Keď sa hodiny tohto počítača vrátili dozadu, záznamy napísané odvtedy by vyzerali ako najstaršie. DENIS to
+  zistí zo záznamov: viac než 20 záznamov jedného druhu (vzťahy, vyhľadané mená, riadky spojení) a viac než jeden z 20
+  z nich nesie čas viac než 10 minút po hodinách. Potom sa pre miesto nič nemaže, kým hodiny nedobehnú, a Stav to povie
+  (`record_space_clock`). Menší počet takých záznamov (zapísaných raz so zlými hodinami) priechod
+  nezastaví: zostanú a zmažú sa najstaršie z ostatných. Vzťah alebo meno, ktoré hlási agent s rýchlymi hodinami,
+  sa uloží s časom tohto počítača.
 * **Ako sa meria.** Na SQLite stránky vzťahov a mien a ich indexov (tabuľka `dbstat` SQLite), čítané cez vlastné spojenie, aby
-  zápisy zachytávania nečakali, kým sa prechádza každá stránka. Čiary spojení sa merajú rovnako, kým majú pod asi 256 MB; nad
-  tým sa **odhadujú** (čiary spočítané pri poslednom presnom meraní, plus zapísané odvtedy, mínus zmazané priechodom odvtedy,
-  krát bajty, ktoré vtedy čiara zaberala; presné meranie sa opakuje raz denne) a údaj to povie. Priechod nikdy nemaže na
-  základe odhadu: keď je odhad nad limitom, čiary sa najprv presne zmerajú a o mazaní rozhoduje len ten údaj. Zmazané záznamy
+  zápisy zachytávania nečakali, kým sa prechádza každá stránka. Riadky spojení sa merajú rovnako, kým majú pod asi 256 MB; nad
+  tým sa **odhadujú** (riadky spočítané pri poslednom presnom meraní, plus zapísané odvtedy, mínus zmazané priechodom odvtedy,
+  krát bajty, ktoré vtedy riadok zaberala; presné meranie sa opakuje raz denne) a údaj to povie. Priechod nikdy nemaže na
+  základe odhadu: keď je odhad nad limitom, riadky sa najprv presne zmerajú a o mazaní rozhoduje len ten údaj. Zmazané záznamy
   uvoľňujú stránky vnútri databázy, ktoré nové záznamy využijú; súbor sa nezmenšuje (`VACUUM` so zastaveným DENIS vráti miesto
   disku). Na PostgreSQL `pg_total_relation_size` troch tabuliek v schéme tenanta vrátane indexov; zmazané riadky sa počítajú,
   kým neprebehne autovacuum, s čím ráta 90 % cieľ.
-* **Stav** ukazuje riadok *Miesto pre záznamy o spojeniach* v *Práca na pozadí* (využité z limitu, najstarší záznam, posledné
+* **Stav** ukazuje riadok *Miesto pre záznamy spojení* v *Práca na pozadí* (využité z limitu, najstarší záznam, posledné
   mazanie pre miesto) a vyššie uvedené poznámky. `GET /api/retention/connection-records` vracia tie isté údaje; `PUT` nastaví
   hodnotu ([API](api.md)). Pri limitoch vzťahov a mien na zariadenie (512 vzťahov a 1 024 mien) sa predvolená hodnota nimi len
-  zriedka dosiahne; zapĺňajú ju čiary spojení.
+  zriedka dosiahne; zapĺňajú ju riadky spojení.
 
-### Čiary spojení
+### Riadky spojení
 
-Od 4.9.0 DENIS zaznamenáva **čiaru spojenia**: jeden uložený riadok na úsek aktivity zariadenia s jednou vzdialenou službou
+Od 4.9.0 DENIS zaznamenáva **riadok spojenia**: jeden uložený riadok na úsek aktivity zariadenia s jednou vzdialenou službou
 (zariadenie, druhá strana, transport, port služby, začiatok, trvanie, bajty a pakety, protokol prečítaný z obsahu). Úsek sa
-skončí po 60 sekundách ticha svojej služby a po hodine sa rozreže (ďalší riadok povie, že pokračuje). Čiary sa robia z
+skončí po 60 sekundách ticha svojej služby a po hodine sa rozreže (ďalší riadok povie, že pokračuje). Riadky sa robia z
 desaťsekundových okien tokov, ktoré analýza už má, po zachytení. Jediná vec, ktorú zachytávanie pre ne pridáva, je poznámka o
 **zdrojovom porte**: pre prvý paket každého zariadenia, druhej strany, transportu a portu služby v okne port na strane klienta
 (vlastný port zariadenia, keď spojenie otvorilo ono, port druhej strany, keď ho otvorila druhá strana). Čiara vezme zdrojový
-port svojho prvého paketu a nesie poznámku *možné sú ďalšie zdrojové porty*, lebo neskoršie pakety sa neporovnávajú
-(documented). Poznámka sa robí, len kým sa čiary zaznamenávajú, nestojí nič pre ostatné pakety a nemení nič iné, čo
-zachytávanie zaznamenáva. Čiary zapísané pred zavedením tejto poznámky, čiary prevádzky medzi dvoma zariadeniami a čiary od
-agentov nemajú zdrojový port. Smer čiary je známy len pre prevádzku medzi dvoma zariadeniami (potvrdený, keď bol videný
-handshake). Stránka [Prevádzka](traffic.md) ich vypisuje (*Spojenia*).
+port svojho prvého paketu a nesie poznámku *možné ďalšie zdrojové porty*, lebo neskoršie pakety sa neporovnávajú
+(zdokumentované). Poznámka sa robí, len kým sa riadky zaznamenávajú, nestojí nič pre ostatné pakety a nemení nič iné, čo
+zachytávanie zaznamenáva. Riadky zapísané pred zavedením tejto poznámky, riadky prevádzky medzi dvoma zariadeniami a riadky od
+agentov nemajú zdrojový port. Smer riadka je známy len pre prevádzku medzi dvoma zariadeniami (potvrdený, keď bol videný
+handshake). Stránka [Prevádzka](traffic.md) ich vypisuje (*Pripojenia*).
 
-* **Len kým nastavenie miesta maže najstaršie.** Čiary sa zaznamenávajú len kým je *Miesto pre záznamy o spojeniach* v režime
+* **Len kým nastavenie miesta maže najstaršie.** Riadky sa zaznamenávajú len kým je *Miesto pre záznamy o spojeniach* v režime
   `delete` a jeho prepínač *Zaznamenávať každé spojenie* zapnutý (predvolene). Inštalácia povýšená z verzie bez nastavenia,
-  ktorá len varuje, **žiadne** čiary nezaznamenáva, kým administrátor nastavenie nepotvrdí, takže si disk nezaplní; Stav to
+  ktorá len varuje, **žiadne** riadky nezaznamenáva, kým administrátor nastavenie nepotvrdí, takže si disk nezaplní; Stav to
   povie (`connection_lines_not_confirmed`).
 * **Zachytávanie ani upozornenia na ne nikdy nečakajú.** Analýza odovzdá záznamy každého okna do frontu najviac 131 072
   položiek a pokračuje; zapisovač na pozadí ich zapisuje každé 2 sekundy v krátkych transakciách (500 riadkov na
   transakciu). Keď je front plný, odchádza jeho **najstaršia** položka, takže zoznam vždy siaha po prítomnosť a medzera je
-  jeden úsek minulosti. Najviac *n* nových čiar za sekundu sa prijme (`lines_per_second`, predvolene 2 000, 50 až 50 000); čo
+  jeden úsek minulosti. Najviac *n* nových riadkov za sekundu sa prijme (`lines_per_second`, predvolene 2 000, 100 až 50 000); čo
   je nad tým, sa počíta ako stratené. Čiara stále otvorená 30 sekúnd po začiatku sa zapíše otvorená a raz sa aktualizuje, keď
-  skončí. Keď sa DENIS zastaví, zapíše sa, čo je ešte vo fronte, a otvorená čiara sa zapíše otvorená a zostane otvorená
+  skončí. Keď sa DENIS zastaví, zapíše sa, čo je ešte vo fronte, a otvorený riadok sa zapíše otvorený a zostane otvorený
   (jej koniec sa nevidel); tento posledný zápis má 3 sekundy a čo dovtedy nestihne, počíta sa ako stratené (`shutdown`).
 * **Každá strata sa počíta s dôvodom a časom:** `queue_full`, `rate`, `write_failed` (transakcia, ktorá zlyhala, sa
   neopakuje), `device_unknown` (zariadenie ešte neuložené, ktoré nedostane ani vzťah), `window_dropped` (okno tokov, ktoré
   analýza nikdy neposúdila), `shutdown` (DENIS sa zastavil pred koncom posledného zápisu), `paused` (záznamy, ktoré prišli
   počas pauzy zapisovača). Uchovávajú sa na minútu a dôvod (`connection_line_loss`), takže odpoveď Prevádzky hovorí, kde
   záznamy chýbajú (`lost`). Stratu zapíše ďalší beh zapisovača (asi do 2 sekúnd), aj keď po nej žiadny záznam nenasleduje.
-  Po troch zlyhaných behoch zapisovača za sebou sa zaznamenávanie pozastaví na päť minút (`connection_lines_paused`); záznamy
-  tých minút sa počítajú ako stratené `paused`.
+  Po troch zlyhaných behoch zapisovača za sebou sa zaznamenávanie pozastaví na päť minút (`connection_lines_paused`), a tak
+  to urobí aj, skôr než zapíše, kým má disk databázy SQLite menej než 1 GiB voľného; záznamy tých minút sa počítajú ako stratené `paused`.
 * **Čo počítadlá počítajú.** `offered` počíta **záznamy okien** odovzdané do frontu (jeden na zariadenie, službu a
-  desaťsekundové okno; nie čiary a nie značky konca okna, ktoré front tiež nesie). Každý buď začne čiaru (`started`, čo
-  počíta aj riadok pokračujúci čiaru rozrezanú po hodine), vloží sa do už otvorenej čiary (`merged`), je nad limitom rýchlosti
+  desaťsekundové okno; nie riadky a nie značky konca okna, ktoré front tiež nesie). Každý buď začne riadok (`started`, čo
+  počíta aj riadok, ktorý pokračuje za riadok rozrezaný po hodine), vloží sa do už otvoreného riadka (`merged`), je nad limitom rýchlosti
   (`rate`), zahodí sa z plného frontu (`queue_full`), alebo ešte čaká vo fronte, takže
-  `offered = started + merged + rate + queue_full + queued`. `written` počíta vložené čiary (čiara otvorená na viac okien je
-  jedna čiara); `device_unknown` a `window_dropped` sú záznamy, ktoré do frontu nikdy nedorazili.
-* **Stav** ukazuje riadok *Čiary spojení* (zapísané, front, otvorené čiary, stratené za poslednú hodinu a od štartu podľa
+  `offered = started + merged + rate + queue_full + queued`. `written` počíta vložené riadky (riadok
+  otvorený na viac okien je jeden riadok); `device_unknown` a `window_dropped` sú záznamy, ktoré do frontu nikdy nedorazili.
+* **Stav** ukazuje riadok *Riadky spojení* (zapísané, front, otvorené riadky, stratené za poslednú hodinu a od štartu podľa
   dôvodu, posledná strata) a varovanie `connection_lines_lost`, keď sa za poslednú hodinu stratili záznamy; `/metrics` má
   `denis_connection_lines_offered_total` (záznamy okien, ako `offered`), `denis_connection_lines_started_total`,
   `denis_connection_lines_merged_total`, `denis_connection_lines_written_total`,
   `denis_connection_lines_lost_total{reason}` a `denis_connection_lines_queue_items`.
 * **Veľkosť a zálohy.** Čiara zaberá na SQLite s dvoma indexmi asi 100 bajtov (merané na syntetických riadkoch): 1 000 nových
-  spojení za sekundu je asi 0,36 GB za hodinu. Čiary sú v hlavnej databáze, ale **nie v jej zálohách**
+  spojení za sekundu je asi 0,36 GB za hodinu. Riadky sú v hlavnej databáze, ale **nie v jej zálohách**
   ([Zálohovanie a obnova](#zálohovanie-a-obnova)): obnova ich začne prázdne. Uchovávajú sa po všeobecné obdobie retencie a skôr
   ich maže limit miesta, pred vzťahmi a menami.
-* **Kto ich číta.** Tí istí ľudia ako stránku Prevádzka; nikdy API token. Čiary zariadenia sa mažú po zariadení (priechodom
+* **Kto ich číta.** Tí istí ľudia ako stránku Prevádzka; nikdy API token. Riadky zariadenia sa mažú po zariadení (priechodom
   pre miesto). Zaznamenávanie zastavíte vypnutím *Zaznamenávať každé spojenie* (`PUT /api/retention/connection-records` s
   `"lines": false`); zaznamenané zostáva, kým to neodstráni retencia alebo limit miesta.
 * **Karta v Nastaveniach.** *Nastavenia → Dáta → Riadky spojení* (administrátor celej inštalácie) má prepínač *Zaznamenávať
   každé spojenie*, pole *Najviac toľko nových záznamov za sekundu* (100 až 50 000) a jedno **Uložiť**. Nad nimi slovami
-  hovorí, čo DENIS práve robí: *Zaznamenáva sa*, *Pozastavené* (po opakovaných chybách zápisu na päť minút) alebo *Vypnuté* s
+  hovorí, čo DENIS práve robí: *Zaznamenáva sa*, *Pozastavené* (po opakovaných chybách zápisu alebo kým je disk takmer plný, na päť minút) alebo *Vypnuté* s
   dôvodom (vypnuté, nastavenie miesta len varuje a ešte nie je potvrdené, alebo ešte nerozhodnuté). Nižšie sú počítadlá
-  Stavu (zapísané, začaté, vložené do otvorenej čiary, čakajúce, ponúknuté, otvorené, stratené od štartu podľa dôvodu a za
+  Stavu (zapísané, začaté, vložené do otvoreného riadka, čakajúce, ponúknuté, otvorené, stratené od štartu podľa dôvodu a za
   poslednú hodinu). Uložiť posiela limit a režim miesta tak, ako sú uložené, a nemení ich, s revíziou prečítaného nastavenia:
   keď ho medzitým uložil iný administrátor, uloženie sa odmietne (`record_space_changed`) a nič sa neprepíše; prečítajte
   kartu znova a uložte ešte raz. Strop, ktorý nie je celé číslo od 100 do 50 000 (prázdne, desatinné), sa ukáže pri poli a nič
   sa neodošle. Dve uloženia nikdy nenechajú zaznamenávanie v inom stave než uloženom: uloženie a prepnutie zaznamenávania po
-  ňom sú pre tenanta jeden krok. Nedá sa použiť, kým nie je rozhodnuté o nastavení miesta. Karta tiež hovorí, že čiary sú v
+  ňom sú pre tenanta jeden krok. Nedá sa použiť, kým nie je rozhodnuté o nastavení miesta. Karta tiež hovorí, že riadky sú v
   hlavnej databáze, počítajú sa do miesta pre záznamy o spojeniach a nie sú v zálohách.
 * **Zmazanie všetkých naraz.** *Nastavenia → Dáta → Riadky spojení → Odstrániť všetky riadky spojení* (administrátor celej
-  inštalácie; nikdy API token, nikdy cez kanál MSP) po potvrdení zmaže každú dovtedy zapísanú čiaru a dovtedy spočítaný
-  záznam stratených, **vrátane čiar uchovaných pre upozornenia a incidenty** (je to výslovné zmazanie, nie limit miesta).
+  inštalácie; nikdy API token, nikdy cez kanál MSP) po potvrdení zmaže každý dovtedy zapísaný riadok a dovtedy spočítaný
+  záznam stratených, **vrátane riadkov uchovaných pre upozornenia a incidenty** (je to výslovné zmazanie, nie limit miesta).
   [Záznamy už uchované s upozorneniami](alerting.md#spojenia-za-upozornením) zostávajú (4.10.0). Nedá sa vrátiť. Beží
   na pozadí po dávkach 2 000 s pauzou 15 ms, takže zaznamenávanie aj zachytávanie pokračujú; po skončení sa audituje ako
   `connection_lines.delete_all` s počtom riadkov a Stav znova ukáže miesto (samotná požiadavka sa audituje hneď,
   `connection_lines.delete_all.started`, takže zastavenie pred koncom o nej nechá záznam). Vzťahy a vyhľadané mená zostávajú.
-  Hranica je daná pri začiatku: záznam stratených sa vymaže naraz, v tej istej transakcii, ktorá poznačí najnovšiu čiaru,
-  takže čiary zapísané a záznamy stratené počas behu zostávajú (aj počet pridaný k minúte, ktorá tam už bola). Požiadavka
+  Hranica je daná pri začiatku: záznam stratených sa vymaže naraz, v tej istej transakcii, ktorá poznačí najnovší riadok,
+  takže riadky zapísané a záznamy stratené počas behu zostávajú (aj počet pridaný k minúte, ktorá tam už bola). Požiadavka
   prerušená pred začatím mazania (prehliadač odišiel) neblokuje ďalšiu.
 
 Ku zdravotným funkciám 4.6.0 patria ešte štyri obdobia. Každé je kľúčom uloženého nastavenia retencie, má vlastné hranice a
@@ -666,7 +686,7 @@ zachová kľúče, ktoré nedostalo.**
 Surové vzorky portov sa mažú len pre hodiny, ktoré sa už zhrnuli (pozri [Switche](switches.md#história-a-jej-veľkosť)). Hodinové
 tabuľky portov majú strop 5 000 000 riadkov a udalosti konfigurácie 100 000 riadkov, najstaršie odchádzajú prvé.
 
-Bez časového limitu sa uchovávajú (documented, žiadne obdobie ich neorezáva): auditný záznam, záznam zlúčených zariadení
+Bez časového limitu sa uchovávajú (zdokumentované, žiadne obdobie ich neorezáva): auditný záznam, záznam zlúčených zariadení
 (mapuje staré id zlúčeného zariadenia na to, ktorým sa stalo), história zmien segmentácie a odvolané API tokeny, tokeny agentov
 a push odbery. Rastú s tým, čo ľudia robia, nie s prevádzkou. Z výsledkov ručne spustených testov spojení sa uchováva
 najnovších 200, najstaršie odchádzajú prvé.
@@ -677,9 +697,9 @@ Keď sú zapnutí AI asistenti (MCP), každé volanie nástroja je riadok v
 `<data directory>/tenants/<customer id>/mcp-calls/calls-<day>-<start>-<random>.jsonl` (`default` pri inštalácii bez
 zákazníkov; priečinok mód 700, súbory mód 600). Nový súbor sa začína pri každom štarte DENIS, pri zmene dňa v UTC a pri 8 MiB.
 Súbory sa mažú, keď sú staršie než retencia na karte (predvolene 90 dní, 7 až 730), a od najstarších, keď priečinok zákazníka
-prekročí 256 MiB; každé zmazanie je auditný riadok `mcp.log_pruned`. Súbor, ktorý zanechal otvorený zastavený alebo spadnutý
-proces, sa pri ďalšom štarte skontroluje a zatvorí s auditným riadkom `mcp.log_closed` (`unclean: true`, keď bol jeho posledný
-riadok odrezaný).
+prekročí 256 MiB; každé zmazanie je auditný riadok `mcp.log_pruned`. Bežné zastavenie DENIS
+zatvorí otvorený súbor s auditným riadkom `mcp.log_closed`; súbor, ktorý zanechal otvorený spadnutý proces, sa pri ďalšom
+štarte skontroluje a zatvorí (`unclean: true`, keď bol jeho posledný riadok odrezaný).
 
 **Súbory volaní nie sú v zálohe databázy** a obnova ich nevráti. Ak ich chcete uchovať, pridajte priečinok do zálohy súborov.
 Ak sa do priečinka nedá zapísať (žiadne miesto, zlý vlastník alebo mód, na jeho mieste odkaz), volania nástrojov sa odmietajú
@@ -721,7 +741,7 @@ zlyhávajúce exporty a notifikačné kanály, režim údržby, čas behu. Neobs
 upozornení**. Naraz sa počíta jeden scrape: scrape, ktorý príde počas počítania iného, naň počká a dostane ten istý text.
 
 Potrebuje to isté prihlásenie ako konzola. Počty sú za každú lokalitu, preto ich dostane len ten, kto smie čítať každú
-lokalitu: osoba odopretá z lokality, alebo ňou vytvorený token, dostane `403`. Pre Prometheus vytvorte **API token prehliadača**
+lokalitu: osoba odopretá z lokality, alebo ňou vytvorený token, dostane `403`. Pre Prometheus vytvorte **API token s rolou čitateľ**
 (*Používatelia* → API tokeny) ako účet, ktorý číta každú lokalitu, a dajte ho ako bearer token:
 
 ```yaml
@@ -735,7 +755,8 @@ scrape_configs:
 ```
 
 Užitočné upozornenia: `denis_channel_failing == 1` (notifikačný kanál je pokazený; označenie `channel` je názov kanála a od
-4.6.2 označenie `channel_id` nesie jeho id ako v Nastaveniach), `denis_export_failing == 1`,
+4.6.2 označenie `channel_id` nesie jeho id ako v Nastaveniach), `denis_metrics_section_failed` (4.10.1: časť metrík,
+ktorú pomenúva označenie `section`, sa nedala prečítať a v tomto zbere chýba), `denis_export_failing == 1` (označenie `export` hovorí ktorý: `openobserve` alebo `siem`),
 `denis_site_last_report_age_seconds > 900` (vzdialená lokalita stíchla), `denis_alerts_unacknowledged{severity="high"} > 0`,
 `denis_health_warnings > 0` (stránka Stav má čo povedať: od 4.6.2 počíta každé varovanie, ktoré stránka uvádza
 administrátorovi každej lokality, vrátane RADIUS, kontrol služieb, stráženia konfigurácie, spojenia MSP, hlučných pravidiel a
@@ -753,7 +774,7 @@ hodnoty len na vlastnej konzole inštalácie; konzola tenanta ich vypisuje bez h
 2 `denis_ot_sv_sampled_out_total` (rámce Sampled Values preskočené vzorkovaním jeden za sekundu) a
 `denis_ot_l2_appid_refused_total` (riadiace bloky odmietnuté, lebo zariadenie už má najviac, koľko ich drží), a pre IP
 fragmenty priemyselnej prevádzky `denis_ot_fragments_reassembled_total`,
-`denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed"}`,
+`denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed|truncated"}`,
 `denis_ot_fragments_duplicate_total` a `denis_ot_checksum_mismatch_total{reassembled="false|true"}` (priemyselné správy s
 chybným kontrolným súčtom TCP/UDP, stále dekódované; pozri limity OT príručky). Od 4.6.2 aj `denis_industrial_decoding` (`1`,
 kým vlastné zachytávanie tejto konzoly dekóduje priemyselné protokoly, `0`, kým je to vypnuté), `denis_new_asset_queue_depth`
@@ -778,7 +799,7 @@ Pre kontroly služieb (4.6.0): `denis_checks_runs_total{outcome}` (behy od štar
 `warning`, `no_answer`, `not_run`), `denis_checks_state{state}` (koľko kontrol je v každom zo štyroch stavov, bez vzorky na
 kontrolu), `denis_checks_skipped_total` (behy, ktoré čakali, lebo ich bolo priveľa naraz) a `denis_checks_last_pass_seconds`
 (sekundy od posledného dokončeného priechodu úlohy; pred prvým žiadna vzorka; hodnota, ktorá stále rastie, znamená, že úloha
-stojí). Pre zmeny konfigurácie: `denis_config_events_total{kind}` (`changed`, `saved`, `restart_unsaved`) a
+stojí). Pre zmeny konfigurácie: `denis_config_events_total{kind}` (`changed`, `saved`, `restart_unsaved`, `log_reset`) a
 `denis_config_unsaved` (switche, ktorých zmeny nie sú uložené). Mená a adresy nikdy nie sú označeniami.
 
 Na záznamové rozhranie (označenie `iface`): `denis_capture_dropped_packets_by_iface` (zahodené medzi jadrom a DENIS) a
@@ -788,7 +809,7 @@ ktorých hlavičku nebolo možné prečítať), `denis_capture_truncated_frames_
 `denis_capture_oversize_frames_total` (rámce dlhšie, než sieť prenesie: karta zlučuje pakety, pozri
 [Nasadenie, receive offload](deployment.md#receive-offload-grolro-na-záznamovom-rozhraní)) a, kým je IPv6 vypnuté,
 `denis_capture_ipv6_while_off_packets` (pakety IPv6 v poslednej 10-sekundovej vzorke).
-`denis_ot_unclassified_segments_total` počíta TCP segmenty na priemyselnom porte, ktoré žiadny dekodér nerozpoznal.
+`denis_ot_unclassified_segments_total` počíta TCP segmenty na priemyselnom porte, ktoré žiadny dekodér nerozpoznal (pri CODESYS a HART-IP sa počíta aj druhý segment dlhšej správy, lebo DENIS ich správy nesleduje naprieč segmentmi).
 
 Duplicitné pakety na zdroj zachytávania (označenie `source`, názov rozhrania; 4.3): SPAN relácia zrkadliaca oba smery dvoch
 portov podá DENIS každý paket medzi nimi dvakrát. DENIS takéto kópie počíta a žiadne neodstraňuje (Nastavenia → Zachytávanie →
@@ -800,7 +821,7 @@ zdroj vzdala ešte vnútri okna); `denis_capture_dedup_observing` je 1 počas po
 limit, DSCP/ECN, kontrolný súčet hlavičky a značka VLAN sa môžu líšiť: ten istý paket videný na oboch stranách routera), s
 rovnakou hlavičkou L4 a prvými 64 bajtmi obsahu. Retransmisia TCP zvyčajne príde o stovky milisekúnd neskôr a kópiou nie je.
 Pri zapnutom odstraňovaní sa pakety, ktorých bajty nedokážu, že sú kópiami, počítajú, ale nikdy neodstraňujú: každý paket
-IPv6, IPv4 s ID 0, segmenty TCP bez obsahu a IP fragmenty. Stav varuje (`W_DUPLICATES`), keď boli kópiami viac než 5 % paketov,
+IPv6, IPv4 s ID 0, UDP bez kontrolného súčtu s viac než 64 bajtmi, segmenty TCP bez obsahu a IP fragmenty. Stav varuje (`W_DUPLICATES`), keď boli kópiami viac než 5 % paketov,
 ktoré rozhranie dostalo za poslednú minútu, pokiaľ ich rozhranie neodstraňuje. Od 4.3.0 môže administrátor odstraňovanie
 zapnúť na rozhranie (`denis_capture_dedup_removed_total`: rámce odstránené pred parsovaním, nikdy priemyselný) a zlučovať
 kópie naprieč záznamovými rozhraniami jedného DENIS (`denis_capture_dedup_merged_total` a na dvojicu
@@ -821,6 +842,7 @@ Tieto počítadlá to ukazujú, oddelene od paketov, ktoré zahadzuje jadro (`de
 
 | Metrika | Význam |
 |---|---|
+| `denis_capture_not_read_total{reason}` | Čo zachytávanie neodovzdalo inventáru a pravidlám. `sender`: jedno zariadenie menovalo za päť sekúnd viac adries, než sa prečíta z jedného zariadenia (nároky na adresu routera sa čítajú vždy). `full`: viac odosielateľov, než sa naraz pamätá, ako pri záplave vymyslených adries. `ipv6_chain`: paket IPv6 s viac než 16 rozširujúcimi hlavičkami; jeho tok sa ponechá bez portov. |
 | `denis_observation_queue_full_total` | Koľkokrát muselo zachytávanie čakať, lebo front k zvyšku DENIS bol plný. Rastie: databáza alebo disk je na prevádzku pomalý. |
 | `denis_flow_windows_dropped_total` | Desaťsekundové okná prevádzky neposúdené, lebo detekcia minútu nevzala žiadne okno (zaseknutá, nie pomalá). Každé chýba v pohľadoch na prevádzku a zaznamená sa ako medzera v pokrytí. Od 4.8.0 okno najprv čaká na miesto. |
 | `denis_flow_windows_waited_total` | Okná prevádzky, ktoré čakali na miesto, lebo detekcia zaostávala o 256 okien (4.8.0). Kým okno čaká, čaká aj zachytávanie. |
@@ -829,7 +851,7 @@ Tieto počítadlá to ukazujú, oddelene od paketov, ktoré zahadzuje jadro (`de
 | `denis_flow_window_lag_seconds`, `denis_flow_window_queue_depth` | O koľko neskoro sa skontrolovalo posledné okno prevádzky (sekundy po jeho zatvorení, merané od času zachytenia jeho paketov) a koľko okien čakalo. Oneskorenie, ktoré stále rastie, znamená, že detekcia je pomalšia než prevádzka; pri 256 čakajúcich oknách ďalšie čakajú na miesto a s nimi zachytávanie. |
 | `denis_analysis_delay_seconds` | O koľko analýza zaostáva za sieťou: čas teraz mínus čas zachytenia, po ktorý kolektor analyzoval (0, kým sa 30 sekúnd nezachytil žiadny paket). Bežne blízko nuly; rastie, kým DENIS dobieha po dávke. DENIS posudzuje každý paket podľa času zachytenia, takže oneskorenie má upozornenia spomaliť, nie zmeniť; okno prevádzky, ktoré detekcia nevzala do minúty (`denis_flow_windows_dropped_total`), chýba a zaznamená sa ako medzera a hlásenia vzdialených agentov sa posudzujú podľa hodín servera. Pri viacerých záznamových rozhraniach sa meria po to, ktoré zaostáva najviac. |
 | `denis_ot_conversations_dropped_total`, `denis_ot_control_conversations_dropped_total` | Priemyselné správy nezapočítané, lebo tabuľka konverzácií desaťsekundového okna bola plná, a koľko z nich boli riadiace príkazy (držia sa ako prvé, takže bežne nula). Stránka Stav varuje, kým je prvé nad nulou. |
-| `denis_ot_stream_carried_total`, `_completed_total`, `_gaps_total`, `_oversize_total`, `_duplicates_total`, `_capped_total`, `_evicted_total` | Čo robilo sledovanie správ priemyselných protokolov: neúplné správy držané pre ďalší TCP segment a dokončené, pokračovania stratené pre chýbajúce alebo nezoradené pakety, správy priveľké na prečítanie, ignorované presné duplicitné segmenty, segmenty s viac správami, než sa čítajú, a stavy spojení zabudnuté, lebo ich bolo otvorených priveľa. Stav varuje pri akomkoľvek capped alebo evicted a pri tisícoch medzier alebo pridlhých správ. |
+| `denis_ot_stream_carried_total`, `_completed_total`, `_gaps_total`, `_oversize_total`, `_duplicates_total`, `_capped_total`, `_evicted_total` | Čo robilo sledovanie správ priemyselných protokolov: neúplné správy držané pre ďalší TCP segment a dokončené, pokračovania stratené pre chýbajúce alebo nezoradené pakety, správy priveľké na prečítanie, ignorované presné duplicitné segmenty, segmenty s viac správami, než sa čítajú, a stavy spojení zabudnuté, lebo ich bolo otvorených priveľa. Stav varuje pri akomkoľvek capped alebo evicted a pri tisícke medzier alebo pridlhých správ. |
 | `denis_db_flush_total`, `denis_db_flush_failures_total`, `denis_db_flush_overruns_total` | Vykonané zápisy zariadení, neúspešné (ich riadky sa držia a skúsia znova) a kolá preskočené, lebo predchádzajúci zápis ešte bežal. |
 | `denis_db_flush_seconds_last`, `denis_db_flush_seconds_max`, `denis_db_flush_seconds_sum` | Ako dlho trval posledný, najpomalší a všetky zápisy zariadení. Zápis pravidelne blízko dvoch sekúnd je signál pozrieť sa na disk. |
 | `denis_inventory_flush_snapshot_seconds_last`, `denis_inventory_flush_snapshot_seconds_max` | Ako dlho DENIS držal zoznam zariadení zamknutý, aby skopíroval zmenené zariadenia na zápis (posledný a najdlhší od štartu). Kým ho drží, z frontu sa neberú pozorovania; kópia pravidelne nad pár desiatok milisekúnd na rušnom zrkadle stojí za nahlásenie. |
@@ -841,7 +863,7 @@ Tieto počítadlá to ukazujú, oddelene od paketov, ktoré zahadzuje jadro (`de
 Každé pravidlo detekcie sa meria na beh: jedno desaťsekundové okno prevádzky jedného záznamového rozhrania, jeden zápis zoznamu
 zariadení (každé dve sekundy) alebo jedno hlásenie agenta. Meranie sú dve čítania hodín na pravidlo a beh (pri pravidlách
 prevádzky na zariadenie), nikdy na paket, a drží sa v obyčajných počítadlách; zachytávacie vlákna sa nezúčastňujú. Stránka
-Stav ho ukazuje v **Pravidlá detekcie** (čas na beh, najdlhší za posledných päť minút, rozpočet, posledné upozornenie a stav
+Stav ho ukazuje v **Detekčné pravidlá** (čas na beh, najdlhší za posledných päť minút, rozpočet, posledné upozornenie a stav
 každého pravidla) a `/metrics` ho exportuje s označením `rule`:
 
 | Metrika | Význam |
@@ -888,15 +910,15 @@ ovládačov). Sú tri nastavenia, jedno na druh pravidiel, každé s jednoduchý
 
 | Riadok na stránke Pravidlá | Nastavenie | Voľby | Predvolené |
 |---|---|---|---|
-| **Vstavané pravidlá IT** (pravidlá dodávané s DENIS) | `detection.overload_policy` | **Pozastaviť pravidlo, ktoré preťažuje detekciu (odporúčané: chráni zachytávanie paketov)** (`pause_rule`), alebo **Nechať všetky pravidlá bežať a akceptovať, že pakety môžu byť zahodené** (`accept_drops`) | `pause_rule` |
-| **Vaše vlastné pravidlá IT** (sieťové pravidlá, ktoré ste definovali, `it_watch`) | `detection.overload_policy_own` | tie isté dve voľby | `pause_rule` a kým sa neuloží, riadi sa nastavením vstavaných |
-| **Priemyselné pravidlá (OT)** (pokročilé: každé pravidlo `ot_*`, aj tie vaše, `ot_command_watch`) | `detection.overload_policy_ot` | **Priemyselné pravidlo nikdy nepozastaviť, iba varovať** (`warn_only`), alebo **Pozastaviť priemyselné pravidlo, ktoré nie je kritické pre bezpečnosť** (`pause_rule`, so silným varovaním a najprv otázkou) | `warn_only` |
+| **Vstavané IT pravidlá** (pravidlá dodávané s DENIS) | `detection.overload_policy` | **Pozastaviť pravidlo, ktoré preťažuje detekciu (odporúčané: chráni zachytávanie paketov)** (`pause_rule`), alebo **Nechať bežať všetky pravidlá a akceptovať, že sa môžu stratiť pakety** (`accept_drops`) | `pause_rule` |
+| **Vaše vlastné IT pravidlá** (sieťové pravidlá, ktoré ste definovali, `it_watch`) | `detection.overload_policy_own` | tie isté dve voľby | `pause_rule` a kým sa neuloží, riadi sa nastavením vstavaných |
+| **Priemyselné (OT) pravidlá** (pokročilé: každé pravidlo `ot_*`, aj tie vaše, `ot_command_watch`) | `detection.overload_policy_ot` | **Priemyselné pravidlo nikdy nepozastaviť, iba varovať** (`warn_only`), alebo **Pozastaviť priemyselné pravidlo, ktoré nie je kritické pre bezpečnosť** (`pause_rule`, so silným varovaním a najprv otázkou) | `warn_only` |
 
 Prečo pozastaviť: pravidlo oveľa pomalšie než rozpočet oneskoruje celú detekciu; keď detekcia dostatočne zaostane, okná
 prevádzky sa zahadzujú a zachytávanie musí čakať, takže jadro zahadzuje pakety. Pozastavenie jedného pomalého pravidla
 zachová zachytávanie celé. Prečo ho nechať bežať: pozastavené pravidlo nič nenájde a niektoré lokality radšej stratia pakety
 než pravidlo. **Pozastavené priemyselné pravidlo prestáva chrániť vašu priemyselnú sieť**: preto sa na priemyselné pravidlá
-len varuje, pokiaľ sa neprihlásite, a konzola sa pri tom pýta znova.
+len varuje, pokiaľ to sami nepovolíte, a konzola sa pri tom pýta znova.
 
 **Rozsah pozastavenia.** Nech nastavenia hovoria čokoľvek, tieto pravidlá sa **nikdy nepozastavia**, len sa na ne varuje:
 
@@ -966,7 +988,7 @@ Pozastavené pravidlo, ktoré nové nastavenia už nedovoľujú pozastaviť (nap
 uloženým pozastavením pri štarte. Nastavenia sú v úložisku nastavení (`detection.overload_policy`,
 `detection.overload_policy_own`, `detection.overload_policy_ot`), pozastavené pravidlá v `detection.paused_rules`.
 
-**Notifikácie.** Okrem Stavu to DENIS povie administrátorom cez zvonček a každý nastavený notifikačný kanál (Slack, Teams,
+**Oznámenia.** Okrem Stavu to DENIS povie administrátorom cez zvonček a každý nastavený notifikačný kanál (Slack, Teams,
 e-mail, ...; minimálne skóre kanála, režim údržby a strop platia ako pri každom oznámení). Tri udalosti:
 
 | Udalosť | Kedy | Závažnosť |
@@ -994,12 +1016,13 @@ počítadlá vynuluje.
 Upratovacie mazania (hodinové odstraňovanie starých udalostí, vzoriek trendov, vzťahov, mien a histórie switchov) bežia po
 dávkach 2 000 riadkov s krátkou pauzou medzi dávkami, takže už nedržia databázu po celé mazanie.
 
-**Voliteľné samostatné čítacie spojenie (SQLite).** Predvolene čítania konzoly a vlastné zápisy DENIS zdieľajú jedno databázové
-spojenie. Nastavenie premennej `DENIS_SQLITE_READ_CONNECTION=1` pred štartom DENIS dá každej databáze (predvolenej lokalite aj
-každému tenantovi, každej vlastné) druhé spojenie len na čítanie, ktoré používajú čítania zoznamov a detailov konzoly
-(upozornenia, incidenty, vzťahy, vzorky trendov, audit, história switchov, mená). Dlhý dotaz konzoly potom neoneskorí zápisy a
-zápisy neoneskoria jeho. Vidí každú potvrdenú zmenu. Predvolene je vypnuté; nechajte ho nenastavené, pokiaľ sa konzola veľkej
-inštalácie pri rušnom zachytávaní nezdá pomalá. S PostgreSQL nemá účinok.
+**Samostatné čítacie spojenie (SQLite).** Každá databáza (predvolená lokalita aj každý tenant, každá vlastnú) má druhé
+spojenie len na čítanie, ktoré používajú čítania zoznamov a detailov konzoly (register, upozornenia, incidenty, vzťahy, vzorky
+trendov, audit, história switchov, mená). Dlhý dotaz konzoly neoneskorí zápisy a zápisy neoneskoria jeho.
+Vidí každú potvrdenú zmenu. Čítanie na ňom, ktoré trvá dlhšie než 60 sekúnd, sa zastaví (`503 read_too_long`), aby jeden
+dotaz nezdržal konzolu všetkým ani nebránil zloženiu write-ahead logu späť. Od 4.10.1 je predvolene zapnuté
+(predtým sa muselo zapnúť); `DENIS_SQLITE_READ_CONNECTION=0` pred štartom DENIS ho odoberie.
+S PostgreSQL nemá účinok.
 
 ## Čo znamenajú štyri stavy
 
@@ -1018,21 +1041,21 @@ posúdený a odkedy trvá.
 * **Prečo?** Vedľa stavu, ktorý nie je *V poriadku*, v tabuľkách Stavu, na Zmeny konfigurácie a na Kontroly služieb otvorí
   *Prečo?* malý panel: dôvod, ktorý server uvádza, odkedy, kde a kedy bol posúdený, a cesty k údajom v Stave a k nastaveniu
   toho monitora.
-* **Piaty stav neexistuje.** „Offline“ a „dole“ v programe ako stavy neexistujú (verified: žiadna cesta kódu ich nevie
+* **Piaty stav neexistuje.** „Offline“ a „dole“ v programe ako stavy neexistujú (overené: žiadna cesta kódu ich nevie
   vytvoriť a test prehľadáva formulácie).
-* **Bez údajov je to *Neznáme*, nikdy „offline“.** Niečo, čo nič nemonitoruje (vypnuté zdravie switcha, vypnutá kontrola,
-  switch s vypnutým strážením), je *Neznáme* a zobrazené sivo ako „Nesleduje sa“; to nikdy nie je položka *Vyžaduje
-  pozornosť*. Niečo zapnuté, čo ešte nebolo posúdené, je tiež *Neznáme*.
-* **Priveľmi starý úsudok je *Neznáme*.** Po troch intervaloch (kontrola: tri intervaly plus jej časový limit) sa posledný stav
+* **Bez údajov je to *Nie je známe*, nikdy „offline“.** Niečo, čo nič nemonitoruje (vypnuté zdravie switcha, vypnutá kontrola,
+  switch s vypnutým strážením), je *Nie je známe* a zobrazené sivo ako „Nesleduje sa“; to nikdy nie je položka *Vyžaduje
+  pozornosť*. Niečo zapnuté, čo ešte nebolo posúdené, je tiež *Nie je známe*.
+* **Priveľmi starý úsudok je *Nie je známe*.** Po troch intervaloch (kontrola: tri intervaly plus jej časový limit) sa posledný stav
   už neukazuje ako aktuálny, takže zastavená úloha alebo pohotovostný uzol, ktorý prevzal, nikdy neukáže staré „V poriadku“.
-  Úsudok datovaný ďalej pred hodinami tohto servera než ten vek (aspoň 10 minút) je tiež *Neznáme*: hodiny sa po jeho
+  Úsudok datovaný ďalej pred hodinami tohto servera než ten vek (aspoň 10 minút) je tiež *Nie je známe*: hodiny sa po jeho
   vytvorení vrátili dozadu (pozri „Keď sa hodiny servera posunú dozadu“ v [switches.md](switches.md)) a o súčasnosti nič
   nehovorí.
 * **Keď je niečo *Nedostupné*, to, čo visí pod ním, sa medzitým neposudzuje.** Porty switcha, ktorý sa nedá prečítať, sa
   zložia do jednej položky „Strata monitorovania“, nevypisujú sa ako vlastné poruchy.
 * **„Tento server nevie skontrolovať“ nie je „Nedostupné“.** Prvé znamená, že z tohto servera neodišla žiadna otázka (napríklad
-  nesmie poslať ping): *Neznáme*. Druhé znamená, že otázka odišla a nič sa nevrátilo.
-* **Stav je všade rovnaký.** Neznáma uložená hodnota sa číta ako *Neznáme*, nikdy ako *V poriadku*.
+  nesmie poslať ping): *Nie je známe*. Druhé znamená, že otázka odišla a nič sa nevrátilo.
+* **Stav je všade rovnaký.** Neznáma uložená hodnota sa číta ako *Nie je známe*, nikdy ako *V poriadku*.
 
 
 ## Stránka Stav
@@ -1043,21 +1066,22 @@ ktorý ukazuje na druhú. Od 4.6.0 má stránka päť častí, vždy v tomto por
 
 1. **Verdikt**: „Všetko, čo DENIS potrebuje, funguje.“ alebo počet problémov a poznámok a kedy sa Stav čítal.
 2. **Problémy** (`#health/problems`), len keď nejaký je, v skupinách: *Sieťové prihlásenia*, *Kontroly služieb*, *Zmeny
-   konfigurácie*, *Switche* a *Samotný DENIS* (všetko ostatné vrátane disku a záloh). **Problém** treba preveriť; **Poznámka**
+   konfigurácie*, *Prepínače* a *DENIS samotný* (všetko ostatné vrátane disku a záloh). **Problém** treba preveriť; **Poznámka**
    je upratovanie a nefarbí odznak ponuky na červeno. Každá má svoju cestu, napríklad *Otvoriť Prihlásenia*, ktoré otvorí
    Sieť → Prihlásenia na karte Nastavenie. Od 4.7.0 má zoznam tvar Vyžaduje pozornosť: jeden riadok na položku (kliknutím na
    vetu ju prečítate celú), najviac tri riadky na skupinu s **Zobraziť všetko** a nad skupinami dve tlačidlá, **Problémy** a
    **Poznámky**, ktoré jednotlivé druhy ukazujú alebo skrývajú. Kým je nejaký problém, poznámky sú skryté, kým nestlačíte
    **Poznámky**; riadok vedľa tlačidiel hovorí, koľko sa neukazuje.
-3. **Monitorovanie** (`#health/monitoring`): jeden riadok na funkciu, aj na vypnutú: *Zachytávanie*, *Čítania switchov*,
-   *Kontroly služieb*, *Sieťové prihlásenia* a *Zmeny konfigurácie*, každá so stavom slovami a jedným riadkom. Vypnutá funkcia
+3. **Monitorovanie** (`#health/monitoring`): jeden riadok na funkciu, aj na vypnutú: *Zachytávanie*, *Čítania prepínačov*,
+   *Kontroly služieb*, *Sieťové prihlásenia*, *Zmeny konfigurácie* a *Príjem syslogu*, každá so stavom slovami a jedným riadkom. Vypnutá funkcia
    hovorí sivo **Vypnuté** s **Nastaviť**: vypnutie je rozhodnutie, nie porucha. Riadok sa otvorí do podrobnej tabuľky tej
-   funkcie (`#health/capture`, `#health/switches`, `#health/checks`, `#health/sign-ins`, `#health/config`); riadok, ktorého
+   funkcie (`#health/capture`, `#health/switches`, `#health/checks`, `#health/sign-ins`, `#health/config`,
+   `#health/syslog-in`); riadok, ktorého
    funkcia nemôže pracovať (switch nedostupný z tohto servera, prijímač, ktorý nemôže načúvať), sa otvorí sám.
 4. **Tento server** (`#health/server`): verzia, databáza, voľný disk, zálohy, zahodené pakety, posledný sken siete;
    voliteľné zaznamenávanie (prevádzka medzi zariadeniami, pasívny DNS, stráženie internetového pripojenia, dodávané zoznamy)
-   s tým, kde sa každé nastavuje; *Čo DENIS nevidí* (jeden riadok, kým nie je čo hlásiť, otvorené samo, keď je) a *Pravidlá
-   detekcie*.
+   s tým, kde sa každé nastavuje; *Čo DENIS nevidí* (jeden riadok, kým nie je čo hlásiť, otvorené samo, keď je) a *Detekčné
+pravidlá*.
 5. **Práca na pozadí** (`#health/jobs`): periodické úlohy, služby a strážené úlohy (otvorené samo, keď má niektorá chybu), čo
    je v databáze a vlastný stavový riadok tejto konzoly.
 
@@ -1082,7 +1106,7 @@ nikdy; konzola tenanta odpovie `404` s kódom `not_available_here`; v prvej seku
   ho nemá); priemerná záťaž; na hybridnom procesore Intel, ktoré CPU sú *výkonné* a ktoré *úsporné* (`/sys/devices/cpu_core` a
   `cpu_atom`; inde „neponúka“, nikdy neodhadnuté z frekvencií); frekvencia každého CPU a či jadro frekvenciu obmedzilo (počty
   throttle, len Intel).
-* **Samotný DENIS**: jeho CPU (100 je jedno celé CPU), rezidentná a špičková pamäť, vlákna a CPU, ktoré smie používať.
+* **DENIS samotný**: jeho CPU (100 je jedno celé CPU), rezidentná a špičková pamäť, vlákna a CPU, ktoré smie používať.
 * **Pamäť**: celková, dostupná, využitý swap a stránky odswapované a naswapované za sekundu.
 * **Voľné miesto** priečinka databázy a priečinka záloh (jeden riadok, keď sú na jednom súborovom systéme).
 * **Čas behu** počítača a procesu DENIS, oddelene.
@@ -1119,6 +1143,9 @@ sekúnd: žiadna zámka, a prvé čítanie, ktoré nesedí, ho zruší.
 | `host_backup_space_low` | zálohy sú na inom súborovom systéme než databáza a ten má pod 1 GB alebo pod 10 % voľného (limit varovania o disku databázy) | problém |
 | `host_restart_wanted` | existuje `/run/reboot-required` | upozornenie |
 
+Keď sa 90 sekúnd nič neprečíta (disk záloh, ktorý neodpovedá, môže čítanie zdržať), týchto päť
+sa už neposudzuje zo starých údajov; Stav to namiesto toho povie kódom `host_figures_old` (4.10.1).
+
 `host_clock_unsynchronised` číta vlastný príznak jadra (`adjtimex`). Virtuálny stroj, ktorého hodiny nastavujú nástroje
 hypervízora (synchronizácia času Hyper-V, VMware Tools) bez služby NTP, môže príznak držať, hoci má správny čas (najlepší
 odhad z toho, ako tie nástroje hodiny nastavujú); varovanie hovorí „the kernel reports“ a na takom stroji pred zapnutím NTP
@@ -1134,7 +1161,7 @@ procesor, priemerná záťaž a swap, ktorý sa len používa, sa ukazujú, nie 
 obmedzená: dva časy, najviac 121 čítaní pamäte DENIS a jeden malý stav na záznamové rozhranie (najviac 64). Čas „for“ hodín a
 uviaznutého zachytávania je to, čo DENIS videl od štartu, takže je aspoň taký dlhý.
 
-Documented pravidlá; verified na pevných čítaniach v testoch, zatiaľ nie na bežiacom linuxovom počítači.
+Zdokumentované pravidlá; overené na pevných čítaniach v testoch, zatiaľ nie na bežiacom linuxovom počítači.
 
 Každý údaj je `{"available": true, "value": ...}` alebo `{"available": false, "why": ...}`; údaj, ktorý sa nedá zmerať, nikdy
 nie je nula. Dôvody: `not_linux` (kolektor číta len linuxové súbory; na inom systéme to hovorí každý údaj), `not_offered`
@@ -1155,7 +1182,7 @@ keď ho má. Pamäť sa meria voči limitu pamäte kontajnera (`memory.scope` je
 je hostiteľova (`memory.scope` je `host`). Teploty, ventilátory, frekvencie a throttling opisujú hostiteľa a hovoria
 `container`.
 
-Documented súbory jadra; verified len na zaznamenaných stromoch v testoch, zatiaľ nie na bežiacom linuxovom počítači.
+Zdokumentované súbory jadra; overené len na zaznamenaných stromoch v testoch, zatiaľ nie na bežiacom linuxovom počítači.
 
 ### Kde ich konzola ukazuje (4.8.0)
 
@@ -1168,17 +1195,17 @@ tenanta) to povie jedným riadkom namiesto panela.
   jadro od posledného čítania obmedzilo frekvenciu), využitá pamäť, využitý swap, voľné miesto (jedna karta pre databázu a
   zálohy, alebo po jednej), ako dlho beží počítač a ako dlho DENIS (oddelene), teplota (najteplejší senzor) a či sú hodiny
   synchronizované.
-* Jeden graf posledných 10 minút s tromi pásmami na jednej časovej osi: *Pakety za sekundu* (čiara), *Najvyťaženejšie CPU* v
+* Jeden graf posledných 10 minút s tromi pásmami na jednej časovej osi: *Paketov za sekundu* (čiara), *Najvyťaženejší procesor* v
   percentách (čiara, pevne 0 až 100) a *Stratené pakety za sekundu* (stĺpce, len kde je nad nulou). Každé pásmo má vlastnú
-  mierku a aktuálnu hodnotu; druhá os neexistuje. Jedna veta pod grafom ho číta („No packet was lost in the last 10 minutes.“
+  mierku a aktuálnu hodnotu; druhá os neexistuje. Jedna veta pod grafom ho číta („Za posledných 10 minút sa nestratil žiadny paket.“
   alebo „Packets were lost for 10 s, 2 min ago. The busiest CPU was at 97 % then. One CPU was the limit, not the whole
   computer.“), pretože straty vedľa najvyťaženejšieho CPU sú otázkou, na ktorú spoločná os odpovedá. Server, ktorý plní
   `series.packets_per_s` a `series.losses_per_s`, urobí graf plný už pri otvorení stránky; starší server to nerobí a stránka
   potom obe pásma kreslí z počítadiel, ktoré Stav už číta (prijaté rámce a rámce zahodené zachytávaním DENIS alebo sieťovou
   kartou), zbieraných, kým je stránka otvorená, takže začínajú prázdne a zapĺňajú sa. Reštart, odstránené rozhranie alebo
   medzera dlhšia než minúta a pol čiaru ukončí; nikdy sa nenakreslí špička.
-* Za *CPU po jadrách* nasleduje jeden riadok, „DENIS môže použiť: CPU 0 až 15 (všetky).“, z CPU, na ktorých smie proces bežať.
-* *CPU po jadrách*: jeden riadok na logické CPU s jeho vyťažením (jadro na 90 % a viac je zvýraznené a číslo sa vždy píše),
+* Za *Procesor po jadrách* nasleduje jeden riadok, „DENIS môže použiť: CPU 0 až 15 (všetky).“, z CPU, na ktorých smie proces bežať.
+* *Procesor po jadrách*: jeden riadok na logické CPU s jeho vyťažením (jadro na 90 % a viac je zvýraznené a číslo sa vždy píše),
   jeho frekvencia, kde sa ponúka, a **P** alebo **E** pre výkonné a úsporné jadrá, kde to jadro systému povie. Kde nie, žiadne
   písmená sa neodhadujú a dôvod sa napíše raz.
 * *Sieťové rozhrania*: rozhrania, na ktorých DENIS zachytáva, prvé (linka, rýchlosť, ovládač, kedy prišiel posledný rámec,
@@ -1188,7 +1215,7 @@ tenanta) to povie jedným riadkom namiesto panela.
   viet, keď platí: **tichá linka** (ani karta nepočíta rámce; nikdy porucha) alebo **karta počíta rámce, ktoré DENIS nečíta**
   (porucha: zachytávanie na tom rozhraní mohlo uviaznuť). Obe počítadlá sa čítajú o chvíľu od seba, takže malý rozdiel porucha
   nie je. Oba stĺpce sa ukazujú len, keď server má počítadlo karty (`interfaces[].card_rx_per_s`).
-* *Záťaž na zachytávacieho workera*: rozhranie, worker, rámce za sekundu, jeho CPU („38 % jedného CPU“) a či čakal na analýzu
+* *Záťaž na worker zachytávania*: rozhranie, worker, rámce za sekundu, jeho CPU („38 % jedného CPU“) a či čakal na analýzu
   („čaká teraz“, „čakal 6 krát od štartu“ alebo „nie“). Ukazuje sa, len keď má rozhranie viac než jedného workera.
 * Karta teploty hovorí v druhom riadku, či sa procesor od posledného čítania spomalil.
 
@@ -1201,7 +1228,7 @@ stroji alebo kontajneri riadok povie, čo údaje opisujú.
 beží na počítači, virtuálnom stroji alebo v kontajneri, sieťové adaptéry s ovládačmi a zoznam údajov, ktoré tento počítač
 neponúka, každý s dôvodom. Číta sa pri otvorení stránky.
 
-Verified na zaznamenaných stromoch v testoch konzoly (`tools/host-panel-test.mjs`); na bežiacom linuxovom počítači so skutočným
+Overené na zaznamenaných stromoch v testoch konzoly (`tools/host-panel-test.mjs`); na bežiacom linuxovom počítači so skutočným
 prehliadačom zatiaľ nepozreté.
 
 ## Varovania Stavu, ktoré ukazujú na údaje, ktoré nevidíte
@@ -1214,46 +1241,51 @@ notifikačné kanály, povie to tiež. Toto sú tie, ktoré znamenajú, že DENI
 
 | Varovanie hovorí | Význam a čo robiť |
 |---|---|
-| The packet parser crashed on N packets | Parser zachytil paniku na pakete, preskočil ho a pokračoval, takže ten paket sa neanalyzoval. Detekciu môže obchádzať neobvyklý alebo zámerne chybný paket. Uchovajte log služby a nahláste to; reštart príčinu neodstráni. |
-| Remote agents are sending records with a time DENIS cannot trust | Hodiny agenta sú viac než 1 hodinu pred masterom, alebo sú jeho záznamy staršie než 7 dní; tie záznamy sa zahadzujú. Varovanie menuje každého agenta, koľko záznamov sa zahodilo a kedy. Nastavte na tom stroji čas (zapnite NTP); potom sa znova prijíma. Ukazuje sa, kým k zahodeniu došlo za poslednú hodinu. |
-| Some switches gave back only part of their SNMP tables | Tabuľka bola priveľká na prečítanie v bezpečnostných limitoch (riadky, čas alebo bajty). Z topológie môžu chýbať porty, MAC adresy alebo susedia, takže zariadenie môže vyzerať odpojené. Karta switcha ukazuje „Incomplete data“ a menuje tabuľky. |
-| The capture's signal buffer was full N times | Medzi dvoma kontrolami prišlo viac ARP a DHCP signálov, než buffer pojme (napríklad DHCP záplava alebo sweep). Konflikty adries a falošné ARP či DHCP servery sa držia pred bežnými požiadavkami, takže zahodené bolo väčšinou rutinné. |
-| Packet capture had to wait N times | Front pozorovaní čakajúcich na uloženie sa zaplnil, takže zachytávanie na chvíľu prestalo čítať pakety a sieťová karta mohla niektoré zahodiť. Databáza alebo disk je pomalý: pozri [Keď databáza nestíha](#keď-databáza-nestíha). Ukazuje sa hodinu. |
-| N traffic windows were dropped | Desaťsekundové súhrny prevádzky sa zahodili, lebo časť, ktorá prevádzku ukladá, zaostávala; tie toky chýbajú v pohľadoch na prevádzku. Rovnaká príčina a sekcia. Ukazuje sa hodinu. |
-| No backup is made: the place for backups on another disk cannot be used (4.10.0) | Disk zvolený cez `denis storage backups --to` nie je pripojený, je len na čítanie, alebo drží priečinok inej inštalácie; ak je disk preč, zmeňte miesto v Nastavenia, Dáta, Úložisko a disky. Varovanie menuje príčinu (`storage_not_mounted`, `storage_read_only`, `storage_marker_mismatch`). DENIS beží ďalej a zálohy nezapisuje inam. Pozri [Zálohy na inom disku](#zálohy-na-inom-disku-4100-experimentálny). |
-| The disk that holds DENIS's data is read-only now (4.10.0) | Disk, na ktorý sa údaje presunuli (`denis storage move`), sa za behu DENIS zmenil na len na čítanie, často po chybe disku. Nič sa neukladá. Kód `storage_read_only`. Pozri [Uchovávanie údajov na inom disku](#uchovávanie-údajov-na-inom-disku-denis-storage-4100-experimentálny). |
-| N alert notifications were not sent | Len s `--webhook-volatile` (starý front v pamäti bol plný). Upozornenia sú stále uložené a ukázané v konzole; skontrolujte Nastavenia → Notifikácie. Ukazuje sa hodinu po poslednej zahodenej notifikácii. |
-| N notifications could not be delivered in the last hour | Prijímateľ ich odmietol, alebo bolo upozornenie priveľmi staré, keď sa dalo poslať. Vzdávajú sa, sú vypísané v Nastavenia → Notifikácie → Doručenia a odtiaľ sa dajú poslať znova. |
-| Notifications for a channel have been waiting for N | Najstaršia správa kanála čaká viac než 15 minút, lebo prijímateľ nie je dosiahnuteľný alebo ju neprijíma. Posielajú sa znova automaticky. |
-| N notifications were not queued because too many were waiting | Dlho nefunkčný kanál dosiahol 1 000 čakajúcich správ (20 000 pre všetky kanály); upozornenia sú stále v konzole. |
-| Agent reports (a service line) | Agenti sú zaregistrovaní, ale 6 hodín žiadny nehlásil. Upozornenie. Dve demo lokality sa nepočítajú. |
-| Saving devices and sightings (or east-west connections, or passive DNS names) to the database failed N times | Zápis do databázy zlyhal v posledných 15 minútach: čo sa vtedy videlo, nie je uložené. Skontrolujte voľné miesto na disku a databázu (na PostgreSQL: prijíma primárny zápisy?); log služby menuje chybu. Kým zápisy zlyhávajú, riadok služby **Database writes** sa posudzuje z posledného vyprázdnenia bez nového zlyhania. |
-| The last backup needed *time* to copy the database, and the database's write-ahead log … grew to *size* meanwhile (4.5.4) | Upozornenie, SQLite. Posledná záloha od štartu DENIS trvala 10 minút alebo viac, alebo súbor `denis.db-wal` počas nej dosiahol 1 GiB. Zaznamenávanie počas kópie pokračovalo; log sa po nej zloží späť. Skontrolujte voľné miesto: log to miesto potrebuje pri každej zálohe. Ukazuje sa, kým sa DENIS nereštartuje alebo ďalšia záloha nie je rýchla a malá. |
-| These tenants could not be loaded when DENIS started and are not running (4.6.1) | Master MSP s tenantmi: tenant, ktorého databáza alebo nastavenia sa pri štarte nedali otvoriť, nebeží a jeho konzola a agenti dostávajú HTTP 503, kým sa DENIS nereštartuje. Log hovorí pre každého prečo (kód `tenants_not_loaded`). |
-| DENIS could not create its control store … when it started (4.9.0, code `control_store_not_durable`) | `control.db` sa pri štarte nedal vytvoriť v dátovom priečinku (priečinok, do ktorého DENIS nesmie zapisovať, jeho oprávnenia). DENIS beží ďalej, ale každá zmena operátorov, zákazníkov MSP, tenantov a podpisového kľúča MSP sa odmieta (`503 control_store_not_durable`), namiesto toho, aby sa držala v pamäti do reštartu. Dajte službe DENIS právo zápisu do dátového priečinka a reštartujte DENIS. Pozri [Viacnájomnosť](multi-tenancy.md#účty-operátorov-msp). |
-| Industrial decoding is switched off on this collector (4.6.2) | Poznámka, nie problém: niekto ho vypol v *Nastavenia → Zachytávanie → Sieťové rozhranie → Pokročilé → Priemyselné protokoly*, alebo spustil DENIS s `--industrial-decoding=false`. Priemyselné protokoly sa nedekódujú a priemyselné pravidlá nevidia nič nové; evidencia prevádzky, LLDP a CDP sú nedotknuté. Poznámka odkazuje na nastavenie a zmizne, len čo sa dekódovanie zase zapne (kód `industrial_decoding_off`; `/metrics` `denis_industrial_decoding 0`). |
-| The database's write-ahead log … is *size* (4.5.4) | Upozornenie, SQLite. `denis.db-wal` má teraz 1 GiB alebo viac. Zloží sa späť, keď nič nečíta starší stav databázy; ak zostane taký veľký, hľadajte program, ktorý drží databázu otvorenú (iný príkaz `denis`, nástroj na kopírovanie alebo zálohu) a skontrolujte voľné miesto. |
-| Part of the database could not be read for this page | Stránka Stav nedokázala prečítať štatistiky databázy alebo nastavenia záloh. Zvyšok stále ukazuje; údaje, ktoré potrebujú databázu, sú prázdne. |
-| *Job*: the last N attempts failed | Periodická úloha (Zistenia, Vzorky postoja, Plánované reporty, Sonda služby, Limity tenantov z riadiaceho úložiska, Nastavenie údržby pre notifikácie; pri Údajoch o zraniteľnostiach, aktualizácii databázy GeoIP, importe z Entra ID a Intune, importe zo skenera zraniteľností a od 4.5 pri importoch Active Directory, Jamf Pro, Microsoft Defender, AWS, Azure a Google Cloud len upozornenie) zlyhala trikrát po sebe. Čo udržiava aktuálne, je z posledného dokončeného behu. Chyba je vo varovaní a v **Práca na pozadí**. |
-| The background job *X* failed N times in a row (4.5) | Jedna z úloh, ktoré zosúlaďujú pracovné položky alebo zlučujú spojené zariadenia, stále zlyháva. Chyba je vo varovaní; log služby má viac. |
-| Passkeys are off on this console / The stored passkeys were made for *old* (4.5) | Povie sa pri štarte a zostane na stránke: politika prihlásenia žiada passkeys, ale pri tomto štarte sa nedajú použiť (chýba `--public-url`, alebo nová verejná adresa). Účty obmedzené na passkeys sa prihlasujú heslom, kým passkeys zase nefungujú; `denis user reset-passkeys <name>` odstráni staré passkeys účtu. Od 4.7.0 aj vtedy, keď je politika passkeys vypnutá, ale politika *povinný druhý krok* pokrýva účty, ktorých jediný druhý krok je passkey (bez autentifikačnej aplikácie): kým sú passkeys vypnuté, prihlasujú sa len heslom. Počíta sa aj účet, ktorého autentifikačná aplikácia sa nedá prečítať (DENIS nevie zistiť, že ju má). Len oznámenie; prihlasovanie sa správa ako predtým. |
-| This database is older than the one this installation last ran (4.5) | Pri štarte bola zistená obnova zo staršej kópie (pozri vyššie). Ukazuje sa 30 dní. |
-| The standby *host* runs DENIS *version* … (4.5) | Pohotovostný uzol PostgreSQL dvojice nevie otvoriť schému databázy a neprevzal by. Aktualizujte ho. |
-| The export to *target* has not worked for *age* / The saved SIEM export settings do not pass this version's checks (4.5) | Export do SIEM alebo OpenObserve zlyháva 15 minút, alebo jeho uložené nastavenia neprejdú kontrolou tejto verzie (export beží ďalej, ako je nastavený). |
-| The local TLS authority in *dir* cannot be read (4.5) | `ca.pem`/`ca.key` tam sú, ale neotvoria sa; samy sa nenahradzujú (agenti ich pripínajú). Obnovte ich, alebo zmažte oba a vytvorí sa nová. |
-| N devices were deleted from the database while discovery still had them / N devices … were removed (4.5, advisory) | Živý inventár zahodil riadky, ktoré databáza už nemala, alebo prechod starnutím takmer plnej lokality odstránil zariadenia, na ktoré nič neodkazuje. Keď ich znova uvidí, vrátia sa ako nové zariadenia. |
-| Reports of these agents went missing / Remote agents dropped N flow records / Two collectors report as the same agent (4.5) | Medzera v postupnosti hlásení agenta (od 4.5.4 z evidencie dávok, takže ju reštart mastera nevymaže; ukazuje sa deň, s počtom hlásení a vekom poslednej medzery), záznamy, ktoré vytlačili jeho plné buffre, kým ich master nevedel prevziať, alebo dva procesy s jedným id agenta (klonovaný stroj). |
-| Reports of these sites were interrupted on this master / failed every time and were set aside / were refused by this master (4.5.4) | Časť alebo celé hlásenie, ktoré vzdialená lokalita poslala, v tejto databáze nie je. Každé varovanie menuje lokality s počtom a vekom najnovšieho prípadu, deň; **Lokality** vypisujú každý prípad za posledných 7 dní s časovým rozpätím a dôvodom. Pozri [Medzery v tom, čo vzdialená lokalita nahlásila](#medzery-v-tom-čo-vzdialená-lokalita-nahlásila). |
-| DENIS could not read these switches from this server for N readings in a row (4.6.0) | Tri alebo viac pokusov po sebe prečítať zapnutý switch zlyhali. Tento server nedostáva odpoveď; to nehovorí, že switch je dole. Skontrolujte adresu, údaje SNMP a trasu z tohto servera ([Riešenie problémov](troubleshooting.md)). |
-| The stored address of these integrations contains a user name or password: … (4.10.0, code `address_with_credentials`) | Integrácia bola uložená skôr, než DENIS takú adresu začal odmietať. Funguje ďalej. Otvorte každú v *Nastaveniach*: adresa sa ukáže bez tej časti. Zadajte údaje do polí na to určených, uložte a heslo zmeňte, lebo ho môžu obsahovať skoršie zálohy a kópie. |
-| N actions made by DENIS through a route it no longer uses have no end time (4.7.0, code `nac_no_end`) | Dva druhy záznamov, ktoré žiadna úloha neukončí: úlohy expirácie a zosúladenia ich nechávajú, takže to môže len človek. Porty switchov, ktoré vypla prvá správa portov (4.0 a 4.1), a bloky vytvorené cez vlastnú požiadavku Block konektora (do 4.6, v zozname označené „Old Block request“). Poznámka počíta stále platné záznamy podľa druhu a konektora. Akcie portov uvoľnite v *Sieť* → *Reakcia* → *Práve blokované DENIS*; kde to DENIS už nevie (switch bol odstránený, nemá údaj na zápis, má inú adresu alebo sa port premenoval), zatvorte záznam cez *Vyriešené ručne*. Bloky starej požiadavky Block sa od 4.9.0 uvoľňujú na zariadení ručne a potom zatvoria cez *Vyriešené ručne*. Poznámka tesne pred ňou v zozname, „N enforcement actions by DENIS are in force“ (kód `nac_ports_disabled`), počíta každú platnú akciu každého druhu a končí, keď skončí každá. |
-| Record N: DENIS cannot release / no longer releases / does not release the block of … made through … by an old Block request (4.9.0, codes `nac_old_row_manual_release`, `nac_old_row_connector_gone`, `nac_old_row_no_target` and `nac_old_row_other_destination`) | Jedno varovanie na záznam (najviac desať), ktorý kontrola pri štarte 4.9.0 našla stále platný a ktorý DENIS neuvoľňuje: od 4.9.0 neuvoľňuje žiadny z nich (`nac_old_row_manual_release`; bloky klientov UniFi sa namiesto toho menia na bežné akcie) a tri prípady menuje osobitne: jeho konektor bol odstránený alebo je druhu, ktorý táto verzia nepozná (`nac_old_row_connector_gone`), záznam nehovorí, čo bolo zablokované (`nac_old_row_no_target`), alebo záznam UniFi menuje iný controller alebo lokalitu, než má konektor teraz, alebo nehovorí ktorú (`nac_old_row_other_destination`: odstráňte blok na tom controlleri a lokalite, kde vznikol). Blok na zariadení odstráňte ručne (položka, ktorú DENIS vytvoril, má názov alebo komentár začínajúci `DENIS`) a potom záznam zatvorte v *Sieť* → *Reakcia* → *Práve blokované DENIS* cez *Vyriešené ručne* (heslo, dôvod a zaškrtnutie). Varovanie zmizne po zatvorení záznamu. Pozri [Akcie bez času skončenia](enforcement.md#akcie-bez-času-konca-470). |
-| Switch readings are late (4.6.0) | Najnovšie naplánované čítanie switcha sa začalo viac než dva intervaly po termíne. Switche sa čítajú jeden po druhom, takže pomalý alebo mlčiaci switch zdržuje ostatné. |
-| The traffic counters of … were left out of some readings (4.6.0) | Aspoň v 3 z posledných 12 čítaní switcha počítadlá trvali dlhšie než svojich 5 sekúnd a preskočili sa. Zoznam portov a topológia sa stále prečítali. |
-| … offers no traffic counters DENIS can use (4.6.0) | Zdravie portov je zapnuté a najnovšie čítanie switcha nenašlo žiadne počítadlo bajtov (ani 64-bitové, ani 32-bitové). Port, ktorého jediné počítadlá sú 32-bitové, priveľmi malé na jeho rýchlosť pri tomto intervale, hovorí „Not offered by this switch“ vo vlastnom riadku bez tohto varovania. |
-| … is not read: *reason* (4.6.0) | Najnovší pokus z posledného intervalu nedovolila politika tejto inštalácie (politika odchádzajúcich spojení tenanta). |
-| Service checks (4.6.0, codes `checks_job_stalled`, `checks_late`, `checks_icmp_not_permitted`, `checks_store_failing`; advice: `checks_passive_only`, `checks_near_limit`) | Úloha nedokončila priechod celé minúty; kontroly meškajú; tento server nesmie posielať ping (dajte službe `CAP_NET_RAW` alebo nastavte `net.ipv4.ping_group_range`); kontroly sa nedajú prečítať z databázy; server bol spustený len pasívne; uvedených je 90 a viac z najviac 100 kontrol. Každé je vysvetlené v [Kontrolách služieb](service-checks.md#varovania-stavu-kontrol-služieb). |
-| Configuration changes (4.6.0, codes `config_partial`, `config_read_failing`; advice: `config_not_supported`) | Prečítala sa len časť časových pečiatok konfigurácie switcha; viac než 3 čítania sa nedali prečítať; switch žiadne neponúka. Neprečítané sa neporovnáva. Pozri [Zmeny konfigurácie](config-changes.md#upozornenia-a-stavy-v-stave). |
+| Analyzátor paketov spadol na N paketoch | Parser zachytil paniku na pakete, preskočil ho a pokračoval, takže ten paket sa neanalyzoval. Detekciu môže obchádzať neobvyklý alebo zámerne chybný paket. Uchovajte log služby a nahláste to; reštart príčinu neodstráni. |
+| Vzdialení agenti posielajú záznamy s časom, ktorému DENIS nemôže veriť | Hodiny agenta sú viac než 1 hodinu pred masterom, alebo sú jeho záznamy staršie než 7 dní; tie záznamy sa zahadzujú. Varovanie menuje každého agenta, koľko záznamov sa zahodilo a kedy. Nastavte na tom stroji čas (zapnite NTP); potom sa znova prijíma. Ukazuje sa, kým k zahodeniu došlo za poslednú hodinu. |
+| Niektoré prepínače vrátili len časť svojich tabuliek SNMP | Tabuľka bola priveľká na prečítanie v bezpečnostných limitoch (riadky, čas alebo bajty). Z topológie môžu chýbať porty, MAC adresy alebo susedia, takže zariadenie môže vyzerať odpojené. Karta switcha ukazuje „Neúplné údaje“ a menuje tabuľky. |
+| Vyrovnávacia pamäť signálov zachytávania bola N-krát plná | Medzi dvoma kontrolami prišlo viac ARP a DHCP signálov, než buffer pojme (napríklad DHCP záplava alebo sweep). Konflikty adries a falošné ARP či DHCP servery sa držia pred bežnými požiadavkami, takže zahodené bolo väčšinou rutinné. |
+| Zachytávanie paketov muselo N-krát čakať | Front pozorovaní čakajúcich na uloženie sa zaplnil, takže zachytávanie na chvíľu prestalo čítať pakety a sieťová karta mohla niektoré zahodiť. Databáza alebo disk je pomalý: pozri [Keď databáza nestíha](#keď-databáza-nestíha). Ukazuje sa hodinu. |
+| N okien prevádzky bolo zahodených | Desaťsekundové súhrny prevádzky sa zahodili, lebo časť, ktorá prevádzku ukladá, zaostávala; tie toky chýbajú v pohľadoch na prevádzku. Rovnaká príčina a sekcia. Ukazuje sa hodinu. |
+| Nevytvára sa žiadna záloha: miesto na zálohy na inom disku sa nedá použiť (4.10.0) | Disk zvolený cez `denis storage backups --to` nie je pripojený, je len na čítanie, alebo drží priečinok inej inštalácie; ak je disk preč, zmeňte miesto v Nastavenia, Dáta, Úložisko a disky. Varovanie menuje príčinu (`storage_not_mounted`, `storage_read_only`, `storage_marker_mismatch`). DENIS beží ďalej a zálohy nezapisuje inam. Pozri [Zálohy na inom disku](#zálohy-na-inom-disku-4100-experimentálny). |
+| Disk s údajmi DENIS je teraz len na čítanie (4.10.0) | Disk, na ktorý sa údaje presunuli (`denis storage move`), sa za behu DENIS zmenil na len na čítanie, často po chybe disku. Nič sa neukladá. Kód `storage_read_only`. Pozri [Uchovávanie údajov na inom disku](#uchovávanie-údajov-na-inom-disku-denis-storage-4100-experimentálny). |
+| N oznámení sa za poslednú hodinu nepodarilo doručiť | Prijímateľ ich odmietol, alebo bolo upozornenie priveľmi staré, keď sa dalo poslať. Vzdávajú sa, sú vypísané v Nastavenia → Notifikácie → Doručenia a odtiaľ sa dajú poslať znova. |
+| Oznámenia pre kanál čakajú už N | Najstaršia správa kanála čaká viac než 15 minút, lebo prijímateľ nie je dosiahnuteľný alebo ju neprijíma. Posielajú sa znova automaticky. |
+| N oznámení sa nezaradilo do frontu, lebo ich čakalo príliš veľa | Dlho nefunkčný kanál dosiahol 1 000 čakajúcich správ (20 000 pre všetky kanály); upozornenia sú stále v konzole. |
+| Hlásenia agentov (riadok služby) | Agenti sú zaregistrovaní, ale 6 hodín žiadny nehlásil. Upozornenie. Dve demo lokality sa nepočítajú. |
+| Ukladanie zariadení a pozorovaní (alebo spojení východ-západ, alebo mien pasívneho DNS) do databázy zlyhalo N-krát | Zápis do databázy zlyhal v posledných 15 minútach: čo sa vtedy videlo, nie je uložené. Skontrolujte voľné miesto na disku a databázu (na PostgreSQL: prijíma primárny zápisy?); log služby menuje chybu. Kým zápisy zlyhávajú, riadok služby **Zápisy do databázy** sa posudzuje z posledného vyprázdnenia bez nového zlyhania. |
+| Posledná záloha potrebovala *čas* na skopírovanie databázy a zápisový žurnál databázy … medzitým narástol na *veľkosť* (4.5.4) | Upozornenie, SQLite. Posledná záloha od štartu DENIS trvala 10 minút alebo viac, alebo súbor `denis.db-wal` počas nej dosiahol 1 GiB. Zaznamenávanie počas kópie pokračovalo; log sa po nej zloží späť. Skontrolujte voľné miesto: log to miesto potrebuje pri každej zálohe. Ukazuje sa, kým sa DENIS nereštartuje alebo ďalšia záloha nie je rýchla a malá. |
+| Týchto tenantov sa pri spustení DENIS nepodarilo načítať a nebežia (4.6.1) | Master MSP s tenantmi: tenant, ktorého databáza alebo nastavenia sa pri štarte nedali otvoriť, nebeží a jeho konzola a agenti dostávajú HTTP 503, kým sa DENIS nereštartuje. Log hovorí pre každého prečo (kód `tenants_not_loaded`). |
+| Títo pozastavení tenanti nebežia, lebo chýba súbor ich databázy (4.10.1) | Pozastavený tenant sa pri štarte načíta, aby sa jeho časované vynucovacie akcie aj tak skončili. Keď jeho databázový súbor tam nie je, DENIS namiesto neho neurobí prázdny: vráťte súbor alebo pripojte disk, na ktorom je, a reštartujte DENIS (kód `tenant_database_missing`). Ak sú údaje navždy preč, `denis tenant resume <id>` a reštart začnú s prázdnou databázou. |
+| DENIS pri štarte nemohol vytvoriť svoje riadiace úložisko … (4.9.0, kód `control_store_not_durable`) | `control.db` sa pri štarte nedal vytvoriť v dátovom priečinku (priečinok, do ktorého DENIS nesmie zapisovať, jeho oprávnenia). DENIS beží ďalej, ale každá zmena operátorov, zákazníkov MSP, tenantov a podpisového kľúča MSP sa odmieta (`503 control_store_not_durable`), namiesto toho, aby sa držala v pamäti do reštartu. Dajte službe DENIS právo zápisu do dátového priečinka a reštartujte DENIS. Pozri [Viacnájomnosť](multi-tenancy.md#účty-operátorov-msp). |
+| Dekódovanie priemyselných protokolov je na tomto kolektore vypnuté (4.6.2) | Poznámka, nie problém: niekto ho vypol v *Nastavenia → Zachytávanie → Sieťové rozhranie → Rozšírené → Priemyselné protokoly*, alebo spustil DENIS s `--industrial-decoding=false`. Priemyselné protokoly sa nedekódujú a priemyselné pravidlá nevidia nič nové; evidencia prevádzky, LLDP a CDP sú nedotknuté. Poznámka odkazuje na nastavenie a zmizne, len čo sa dekódovanie zase zapne (kód `industrial_decoding_off`; `/metrics` `denis_industrial_decoding 0`). |
+| Zápisový žurnál databázy … má *veľkosť* (4.5.4) | Upozornenie, SQLite. `denis.db-wal` má teraz 1 GiB alebo viac. Zloží sa späť, keď nič nečíta starší stav databázy; ak zostane taký veľký, hľadajte program, ktorý drží databázu otvorenú (iný príkaz `denis`, nástroj na kopírovanie alebo zálohu) a skontrolujte voľné miesto. |
+| Časť databázy sa pre túto stránku nepodarilo prečítať | Stránka Stav nedokázala prečítať štatistiky databázy alebo nastavenia záloh. Zvyšok stále ukazuje; údaje, ktoré potrebujú databázu, sú prázdne. |
+| Pravidlo *X* je zapnuté, ale táto verzia DENIS ho nevie spustiť (4.10.1) | Pravidlo uložila iná verzia alebo sa zmenilo mimo konzoly a jeho podmienky tu nie sú platné. Nič nevyvoláva. Otvorte ho v Pravidlách, opravte, čo editor menuje, a uložte, alebo ho vypnite. |
+| Zoznam hardvérových adries používaných viacerými zariadeniami sa nedá prečítať (4.10.1) | Uložené nastavenie je poškodené alebo databáza neodpovedala. DENIS nevie určiť, ktoré hardvérové adresy sú zdieľané, preto odmietne každú akciu, ktorá pomenúva zariadenie jeho hardvérovou adresou. Akcia na porte switcha alebo na adrese stále funguje. Ak varovanie zostane, hoci databáza funguje, obnovte nastavenie zo zálohy. |
+| Uložená kópia zoznamu hrozieb sa nedá prečítať (4.10.1) | Uložený zoznam je poškodený. DENIS proti tomu zoznamu nič neporovnáva; ostatné zoznamy fungujú ďalej. Obnovte ho v Nastavenia, Dáta, Zdroje zoznamov hrozieb. DENIS ho tiež sám znova stiahne pri ďalšej kontrole, každých 6 hodín. |
+| Učenie celej siete je pozastavené už … (4.10.1, kód `learning_paused`) | Niekto pozastavil *Reštartovať režim učenia* na stránke Pravidlá. Pozastavenie zastaví odpočet, nie ticho: DENIS nevyvolá upozornenie pre žiadne zariadenie, kým človek obdobie nepokračuje alebo neukončí. Po 7 dňoch to hovorí aj zoznam *Vyžaduje pozornosť* na Prehľade. |
+| *Úloha*: posledných N pokusov zlyhalo | Periodická úloha (Zistenia, Vzorky postoja, Plánované reporty, Sonda služby, Limity tenantov z riadiaceho úložiska, Nastavenie údržby pre notifikácie; pri Údajoch o zraniteľnostiach, aktualizácii databázy GeoIP, importe z Entra ID a Intune, importe zo skenera zraniteľností a od 4.5 pri importoch Active Directory, Jamf Pro, Microsoft Defender, AWS, Azure a Google Cloud len upozornenie) zlyhala trikrát po sebe. Čo udržiava aktuálne, je z posledného dokončeného behu. Chyba je vo varovaní a v **Práca na pozadí**. |
+| Úloha na pozadí *X* zlyhala N-krát za sebou (4.5) | Jedna z úloh, ktoré zosúlaďujú pracovné položky alebo zlučujú spojené zariadenia, stále zlyháva. Chyba je vo varovaní; log služby má viac. |
+| Úloha na pozadí *X* beží už … a neskončila (4.10.1) | Jeden beh úlohy na pozadí trvá viac než šesť hodín, preto sa úloha znova nespustí. Log služby menuje, čo robila naposledy; reštart služby DENIS ju spustí nanovo. |
+| Passkeys sú na tejto konzole vypnuté / Uložené passkeys boli vytvorené pre *predtým* (4.5) | Povie sa pri štarte a zostane na stránke: politika prihlásenia žiada passkeys, ale pri tomto štarte sa nedajú použiť (chýba `--public-url`, alebo nová verejná adresa). Účty obmedzené na passkeys sa prihlasujú heslom, kým passkeys zase nefungujú; `denis user reset-passkeys <name>` odstráni staré passkeys účtu. Od 4.7.0 aj vtedy, keď je politika passkeys vypnutá, ale politika *povinný druhý krok* pokrýva účty, ktorých jediný druhý krok je passkey (bez autentifikačnej aplikácie): kým sú passkeys vypnuté, prihlasujú sa len heslom. Počíta sa aj účet, ktorého autentifikačná aplikácia sa nedá prečítať (DENIS nevie zistiť, že ju má). Len oznámenie; prihlasovanie sa správa ako predtým. |
+| Táto databáza je staršia než tá, ktorú táto inštalácia naposledy používala (4.5) | Pri štarte bola zistená obnova zo staršej kópie (pozri vyššie). Ukazuje sa 30 dní. |
+| Záložný uzol *host* používa DENIS *verzia* … (4.5) | Pohotovostný uzol PostgreSQL dvojice nevie otvoriť schému databázy a neprevzal by. Aktualizujte ho. |
+| Export do *cieľ* nefunguje už *čas* / Uložené nastavenia exportu SIEM neprejdú kontrolami tejto verzie (4.5) | Export do SIEM alebo OpenObserve zlyháva 15 minút, alebo jeho uložené nastavenia neprejdú kontrolou tejto verzie (export beží ďalej, ako je nastavený). |
+| Miestna autorita TLS v *priečinok* sa nedá prečítať (4.5) | `ca.pem`/`ca.key` tam sú, ale neotvoria sa; samy sa nenahradzujú (agenti ich pripínajú). Obnovte ich, alebo zmažte oba a vytvorí sa nová. |
+| N zariadení bolo zmazaných z databázy, kým ich zisťovanie ešte malo / N zariadení … bolo odstránených (4.5, odporúčanie) | Živý inventár zahodil riadky, ktoré databáza už nemala, alebo prechod starnutím takmer plnej lokality odstránil zariadenia, na ktoré nič neodkazuje. Keď ich znova uvidí, vrátia sa ako nové zariadenia. |
+| Hlásenia týchto agentov sa cestou stratili / Vzdialení agenti zahodili N záznamov tokov / Dva kolektory sa hlásia ako ten istý agent (4.5) | Medzera v postupnosti hlásení agenta (od 4.5.4 z evidencie dávok, takže ju reštart mastera nevymaže; ukazuje sa deň, s počtom hlásení a vekom poslednej medzery), záznamy, ktoré vytlačili jeho plné buffre, kým ich master nevedel prevziať, alebo dva procesy s jedným id agenta (klonovaný stroj). |
+| Hlásenia týchto lokalít boli na tomto masteri prerušené / zlyhali pri každom pokuse a boli odložené / tento master ich odmietol (4.5.4) | Časť alebo celé hlásenie, ktoré vzdialená lokalita poslala, v tejto databáze nie je. Každé varovanie menuje lokality s počtom a vekom najnovšieho prípadu, deň; **Lokality** vypisujú každý prípad za posledných 7 dní s časovým rozpätím a dôvodom. Pozri [Medzery v tom, čo vzdialená lokalita nahlásila](#medzery-v-tom-čo-vzdialená-lokalita-nahlásila). |
+| DENIS nemohol tieto prepínače prečítať z tohto servera pri N čítaniach za sebou (4.6.0) | Tri alebo viac pokusov po sebe prečítať zapnutý switch zlyhali. Tento server nedostáva odpoveď; to nehovorí, že switch je dole. Skontrolujte adresu, údaje SNMP a trasu z tohto servera ([Riešenie problémov](troubleshooting.md)). |
+| Uložená adresa týchto integrácií obsahuje používateľské meno alebo heslo: … (4.10.0, kód `address_with_credentials`) | Integrácia bola uložená skôr, než DENIS takú adresu začal odmietať. Funguje ďalej. Otvorte každú v *Nastaveniach*: adresa sa ukáže bez tej časti. Zadajte údaje do polí na to určených, uložte a heslo zmeňte, lebo ho môžu obsahovať skoršie zálohy a kópie. |
+| N akcií, ktoré DENIS urobil cestou, ktorú už nepoužíva, nemá čas konca (4.7.0, kód `nac_no_end`) | Dva druhy záznamov, ktoré žiadna úloha neukončí: úlohy expirácie a zosúladenia ich nechávajú, takže to môže len človek. Porty switchov, ktoré vypla prvá správa portov (4.0 a 4.1), a bloky vytvorené cez vlastnú požiadavku Block konektora (do 4.6, v zozname označené „Stará požiadavka Block“). Poznámka počíta stále platné záznamy podľa druhu a konektora. Akcie portov uvoľnite v *Sieť* → *Reakcia* → *Momentálne blokované systémom DENIS*; kde to DENIS už nevie (switch bol odstránený, nemá údaj na zápis, má inú adresu alebo sa port premenoval), zatvorte záznam cez *Vyriešené ručne*. Bloky starej požiadavky Block sa od 4.9.0 uvoľňujú na zariadení ručne a potom zatvoria cez *Vyriešené ručne*. Poznámka tesne pred ňou v zozname, „N enforcement actions by DENIS are in force“ (kód `nac_ports_disabled`), počíta každú platnú akciu každého druhu a končí, keď skončí každá. |
+| Záznam N: DENIS nemôže uvoľniť / už neuvoľňuje / neuvoľní blokovanie … urobené cez … starou požiadavkou Block (4.9.0, kódy `nac_old_row_manual_release`, `nac_old_row_connector_gone`, `nac_old_row_no_target` a `nac_old_row_other_destination`) | Jedno varovanie na záznam (najviac desať), ktorý kontrola pri štarte 4.9.0 našla stále platný a ktorý DENIS neuvoľňuje: od 4.9.0 neuvoľňuje žiadny z nich (`nac_old_row_manual_release`; bloky klientov UniFi sa namiesto toho menia na bežné akcie) a tri prípady menuje osobitne: jeho konektor bol odstránený alebo je druhu, ktorý táto verzia nepozná (`nac_old_row_connector_gone`), záznam nehovorí, čo bolo zablokované (`nac_old_row_no_target`), alebo záznam UniFi menuje iný controller alebo lokalitu, než má konektor teraz, alebo nehovorí ktorú (`nac_old_row_other_destination`: odstráňte blok na tom controlleri a lokalite, kde vznikol). Blok na zariadení odstráňte ručne (položka, ktorú DENIS vytvoril, má názov alebo komentár začínajúci `DENIS`) a potom záznam zatvorte v *Sieť* → *Reakcia* → *Momentálne blokované systémom DENIS* cez *Vyriešené ručne* (heslo, dôvod a zaškrtnutie). Varovanie zmizne po zatvorení záznamu. Pozri [Akcie bez času skončenia](enforcement.md#akcie-bez-času-konca-470). |
+| Čítania prepínača meškajú (4.6.0) | Najnovšie naplánované čítanie switcha sa začalo viac než dva intervaly po termíne. Switche sa čítajú jeden po druhom, takže pomalý alebo mlčiaci switch zdržuje ostatné. |
+| Počítadlá prevádzky … boli pri niektorých čítaniach vynechané (4.6.0) | Aspoň v 3 z posledných 12 čítaní switcha počítadlá trvali dlhšie než svojich 5 sekúnd a preskočili sa. Zoznam portov a topológia sa stále prečítali. |
+| … neposkytuje žiadne počítadlá prevádzky, ktoré by DENIS mohol použiť (4.6.0) | Zdravie portov je zapnuté a najnovšie čítanie switcha nenašlo žiadne počítadlo bajtov (ani 64-bitové, ani 32-bitové). Port, ktorého jediné počítadlá sú 32-bitové, priveľmi malé na jeho rýchlosť pri tomto intervale, hovorí „Tento prepínač to neponúka“ vo vlastnom riadku bez tohto varovania. |
+| … sa nečíta: *dôvod* (4.6.0) | Najnovší pokus z posledného intervalu nedovolila politika tejto inštalácie (politika odchádzajúcich spojení tenanta). |
+| Kontroly služieb (4.6.0, kódy `checks_job_stalled`, `checks_late`, `checks_icmp_not_permitted`, `checks_store_failing`; odporúčania: `checks_passive_only`, `checks_near_limit`) | Úloha nedokončila priechod celé minúty; kontroly meškajú; tento server nesmie posielať ping (dajte službe `CAP_NET_RAW` alebo nastavte `net.ipv4.ping_group_range`); kontroly sa nedajú prečítať z databázy; server bol spustený len pasívne; uvedených je 90 a viac z najviac 100 kontrol. Každé je vysvetlené v [Kontrolách služieb](service-checks.md#varovania-stavu-kontrol-služieb). |
+| Zmeny konfigurácie (4.6.0, kódy `config_partial`, `config_read_failing`; odporúčanie: `config_not_supported`) | Prečítala sa len časť časových pečiatok konfigurácie switcha; viac než 3 čítania sa nedali prečítať; switch žiadne neponúka. Neprečítané sa neporovnáva. Pozri [Zmeny konfigurácie](config-changes.md#upozornenia-a-stavy-v-stave). |
 
 Tieto riadky Stavu vytvárajú samy kontroly a stráženie konfigurácie a ukazujú sa na stránke Stav ako v konzole; ich kódy sa
 nemenia. Aj ostatné varovania nové v 4.6.0 nesú stabilný `code` (od revízie 4.6.0): `switch_unreadable`, `switch_reads_late`,
@@ -1263,7 +1295,7 @@ nemenia. Aj ostatné varovania nové v 4.6.0 nesú stabilný `code` (od revízie
 `nac_plain_credentials`, `nac_invalid_config`, `address_with_credentials`, `msp_mirror_not_sending` a `storage_read_only`
 (4.10.0), `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`, `agent_batches_dropped`,
 `agent_batches_lost`. Problémy počítača (4.8.0) sú `host_clock_unsynchronised`, `host_capture_not_reading`,
-`host_swap_pressure`, `host_backup_space_low` a `host_restart_wanted` (upozornenie); pozri
+`host_swap_pressure`, `host_backup_space_low`, `host_restart_wanted` (upozornenie) a `host_figures_old` (4.10.1); pozri
 [Problémy počítača v Stave](#problémy-počítača-v-stave-480). Skript porovnáva kód, nikdy vetu.
 
 Osoba, ktorá smie čítať len niektoré lokality, vidí varovania, ktoré menujú agentov (hlásenia, ktoré chýbajú, boli prerušené,
@@ -1275,17 +1307,18 @@ nepočíta sa do odznaku ponuky.
 posielanie oznámenia, pracovná položka, tenant, správa v doručovacom fronte), má dovolené zmeny v jednej tabuľke. Od 4.7.0 sa
 vynucovacia akcia neposunie dopredu zmenou, ktorú jej tabuľka neuvádza: nič sa nezapíše a log to povie kódom `unlisted_move`.
 Uvoľnenie, vypršanie alebo kontrola, ktorá zistí, že zmena je preč, sa nikdy neodmietne; keď nie je v tabuľke, zapíše sa,
-poznačí v zázname stavu akcie a započíta na stránke Stav ako predtým. Značka aktualizácie, návrhy Autopilota, návrhy identity,
-oznámenia, pracovné položky a tenanti sú v prvom vydaní s tabuľkou: zmena, ktorú neuvádza, sa stále zapíše a zaloguje sa jeden
-riadok `error` s kódom `unlisted_move`. Vydanie, ktorého log takýto riadok nenesie, dovolí neskoršej verzii aj tie zmeny
-odmietať. Pozrieť sa: `grep unlisted_move` v logu služby (`journalctl -u denis` na Linuxe). Správu v doručovacom fronte už
+poznačí v zázname stavu akcie a započíta na stránke Stav ako predtým. Od 4.10.1 platí to isté pravidlo pre návrhy Autopilota, návrhy identity,
+oznámenia, pracovné položky a tenantov: zmena, ktorú ich tabuľka neuvádza, sa odmietne a zaloguje s týmto
+kódom. Výnimkou je značka aktualizácie: neuvedená zmena sa zapíše a zaloguje ako `error`, lebo
+odmietnutie by tam mohlo zastaviť aktualizáciu alebo návrat na predchádzajúcu verziu v polovici. Pozrieť sa: `grep unlisted_move` v
+logu služby (`journalctl -u denis` na Linuxe). Správu v doručovacom fronte už
 databázové príkazy posúvali len podľa jej tabuľky; od 4.7.0 sa posielanej správy môže vzdať len uzol, ktorý ju posiela (v
 dvojici uzol, ktorého nárok prevzal druhý, už nemôže ukončiť posielanie druhého).
 
 **Práca na pozadí** (naspodku stránky Stav, zbalená) vypisuje každú periodickú úlohu s posledným dokončeným behom, posledným
 pokusom a poslednou chybou; každý riadok služby so stavom a posledným dobrým časom; a každú stráženú úlohu so stavom,
 reštartami a poslednou chybou. Periodické úlohy vedú záznam v databáze (nastavenia `jobrun.<job>`), takže prežije reštart.
-Keď sa samotná stránka Stav nedá prečítať (`/api/system` zlyhá), stránka povie „Health could not be read“ s dôvodom a odznak
+Keď sa samotná stránka Stav nedá prečítať (`/api/system` zlyhá), stránka povie „Stav sa nepodarilo načítať“ s dôvodom a odznak
 ponuky ukáže **!**, namiesto ponechania poslednej dobrej stránky.
 
 Tieto varovania zmiznú, keď príčina pominie. Reštart počítadlá vynuluje (nie príčinu).
@@ -1304,10 +1337,10 @@ Pre toho, kto prevádzkuje DENIS:
 * **Rozpočet čítania.** Switche sa čítajú jeden po druhom, jeden zámok na switch (opätovné čítanie pri akcii portu čaká na tom
   istom zámku). Počítadlá sa čítajú vnútri čítania switcha, hneď po zozname portov, s časovým limitom 5 sekúnd na všetky a
   jedným opakovaním na požiadavku; keď vyprší, počítadlá sú pre to čítanie „preskočené“ a zvyšok switcha sa číta ako vždy.
-  Čítajú sa len, keď je posledné meranie portu staré aspoň 4 minúty, takže **Prečítať teraz** hneď po naplánovanom čítaní,
+  Čítajú sa len, keď je posledné meranie portu staré aspoň 4 minúty, takže **Načítať teraz** hneď po naplánovanom čítaní,
   alebo interval 60 sekúnd, nepridá druhé meranie. 5 sekúnd a 4 minúty sú v 4.6.0 pevné.
 * **Spomaľovanie.** Switch, ktorý zlyhal v troch naplánovaných čítaniach po sebe, sa číta len v každom druhom intervale, kým
-  čítanie neuspeje; úspešné **Prečítať teraz** ho hneď vráti do bežného rozvrhu. Čítanie, ktoré politika odchádzajúcich spojení
+  čítanie neuspeje; úspešné **Načítať teraz** ho hneď vráti do bežného rozvrhu. Čítanie, ktoré politika odchádzajúcich spojení
   tenanta nedovoľuje, zapíše najviac jeden riadok „nedovolené“ za interval.
 * **Vysoká dostupnosť.** Switche číta len aktívny uzol; uzol, ktorý stratí prenájom, kým switch odpovedá, z toho čítania nič
   nezapíše.
@@ -1318,6 +1351,9 @@ Pre toho, kto prevádzkuje DENIS:
   Čítanie nikdy nezlyhajú. Pozri [Switche](switches.md#údaje-zariadenia-procesor-pamäť-doba-behu-460).
 * **Hodinové zhrnutie** beží v hodinovom retenčnom cykle na aktívnom uzle, najviac 48 hodín na switch na priechod. Zlyhanie sa
   zapíše do logu a skúsi ďalšiu hodinu; surové vzorky, ktoré pokrýva, sa držia, kým neuspeje.
+  Keď sú uložené hodiny (portov alebo kontrol služieb) novšie než hodiny tohto počítača, riadok v logu povie, aby ste skontrolovali hodiny,
+  a zhrnutie pokračuje od najnovšej hodiny pred hodinami počítača. Z novších hodín sa tie, ktorých surové vzorky sa ešte držia, odstránia a spočítajú
+  znova, keď príde ich čas; ostatné zostávajú, takže hodiny, ktoré meškajú, nestratia žiadnu históriu.
 * **Metriky**: `denis_switch_read_fail_streak` a `denis_switch_read_lag_seconds`, pozri
   [Monitorovanie samotného DENIS](#monitorovanie-samotného-denis-prometheus).
 * **Záloha a obnova.** Tabuľky zdravia portov (`port_samples`, `port_last`, `switch_polls`, `infra_conditions` a od 4.6.0
@@ -1325,9 +1361,9 @@ Pre toho, kto prevádzkuje DENIS:
   údaj (text chyby čítania sa ukladá bez tajomstiev). Komunity SNMP a heslá SNMPv3 sa zo záloh vynechávajú ako ostatné
   tajomstvá integrácií: po obnove ich zadajte znova, inak čítania tých switchov zlyhajú a po troch sa otvorí „nedá sa
   prečítať“ (najlepší odhad toho, čo operátor uvidí; neskúšané). Obnovená história končí v čase zálohy: keď je diera dlhšia než
-  tri intervaly (aspoň hodina), prvé čítanie po obnove ukáže „Not known: too long since the reading before“ namiesto priemeru
+  tri intervaly (aspoň hodina), prvé čítanie po obnove ukáže „Nie je známe: od predchádzajúceho čítania uplynulo príliš veľa času“ namiesto priemeru
   cez ňu a ďalšie čítanie sa zase meria. Stavy sú také, aké boli v čase zálohy, a posúdia sa znova od ďalšieho čítania.
-* **Vymazať všetky dáta** zmaže štyri tabuľky so zvyškom inventára; odstránenie switcha zo zoznamu zmaže jeho riadky; hodinové
+* **Vymazať všetky údaje** zmaže štyri tabuľky so zvyškom inventára; odstránenie switcha zo zoznamu zmaže jeho riadky; hodinové
   orezanie dodržiava [obdobie histórie portov](#retencia).
 * **Návrat.** Schéma V66 drží minimálnu kompatibilitu: na SQLite build, ktorý podlahu pozná, ale končí pri V65, otvorí databázu
   s tabuľkami zdravia portov, ako je, a nechá ich aj riadky na pokoji, takže návrat je výmena programu a história tam pre ďalšiu
@@ -1351,7 +1387,7 @@ Obe sú experimentálne a vypnuté, kým administrátor nepridá kontrolu alebo 
   `config_events`) sú súčasťou databázy a každej zálohy. Zoznam kontrol je nastavenie (`checks.list`) a je súčasťou nastavení;
   priemyselné nastavenie je `checks.ot_policy`. V žiadnom z nich nie je heslo, tajomstvo ani konfigurácia. Po obnove kontroly
   znova bežia od ďalšieho termínu a prvé čítanie konfigurácie switcha po obnove je zase prvé (nevytvorí udalosť).
-* **Vymazať všetky dáta** zmaže tabuľky oboch; odstránenie kontroly alebo switcha zmaže jeho riadky.
+* **Vymazať všetky údaje** zmaže tabuľky oboch; odstránenie kontroly alebo switcha zmaže jeho riadky.
 * **Návrat.** Schémy V68, V69, V70, V71 a V72 držia minimum kompatibility: build 4.6.0, ktorý ich nepozná, takú databázu
   používa, ako je, a nové tabuľky, stĺpce a indexy nechá na pokoji (pozri
   [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ich chcete odstrániť ručne:
@@ -1369,14 +1405,14 @@ nielen že niečo bolo.
 Výsledok hodnotí pripojenie samostatne pre prehliadanie webu, videohovor a 1080p/4K streaming — každé má inú toleranciu straty
 a jitteru, takže jedno je často v poriadku a iné na hrane alebo zlé, každé s konkrétnym číslom, ktoré ho prekročilo. Hovorí
 tiež, či sa vlastná nedávna sieťová aktivita DENIS (sweep alebo sken) prekryla s testom a zhoršila veci merateľne, nemala vplyv,
-alebo vôbec nebežala — to je otázka, na ktorú táto funkcia odpovedá. Každý výsledok sa uloží a ukáže na stránke **Stav** s
+alebo vôbec nebežala (počíta sa aj sweep, ktorý už bežal, keď test začal) — to je otázka, na ktorú táto funkcia odpovedá. Každý výsledok sa uloží a ukáže na stránke **Stav** s
 krátkou históriou, takže vzor naprieč testami (povedzme sweep, ktorý vždy koreluje s problémom) sa časom ukáže.
 
 ## Sledovanie opravy: pracovné položky
 
-Zistenie alebo položku z Najväčšie riziká možno zmeniť na **pracovnú položku** (*Sledovať opravu…*, z panela zariadenia alebo
+Zistenie alebo položku z Najväčšie riziká možno zmeniť na **pracovnú položku** (*Sledovať nápravu…*, z panela zariadenia alebo
 zo stránky Zistenia): vlastník, stav, termín a poznámky a voliteľne prepojený lístok Jira alebo ServiceNow (DENIS ho môže
-vytvoriť, alebo existujúci prepojíte ručne). DENIS opravu potvrdí sám jednou z troch metód podľa toho, čo dáva pre dané
+vytvoriť, alebo existujúci prepojíte ručne). Keď bol lístok založený, ale jeho odpoveď sa stratila, ďalší pokus ten lístok nájde a prepojí namiesto založenia druhého (od 4.10.1). DENIS opravu potvrdí sám jednou z troch metód podľa toho, čo dáva pre dané
 zistenie zmysel: opätovným skenom zariadenia, kontrolou, že podkladový záznam je jednoducho preč, alebo sledovaním, že
 nastavený počet hodín (predvolene 24, administrátor ho vie zmeniť) nedošlo k ďalšiemu kontaktu zodpovedajúcemu problému, kým
 zariadenie zostáva online. Potvrdená oprava sa sleduje 30 dní a sama sa znova otvorí, ak sa problém vráti.
@@ -1389,12 +1425,12 @@ vytvorená zo stránky Zistenia alebo panela zariadenia žiadny nemá.
 
 Funkcia, ktorá je vypnutá alebo nemá na čom pracovať, na pozadí nerobí nič okrem občasného krátkeho pohľadu. Merané testom,
 ktorý spúšťa úlohy na pozadí novej inštalácie (žiadny kanál, switch, vynucovacia akcia, Autopilot vypnutý, žiadne spojenie MSP)
-desať simulovaných minút: asi 420 prístupov do databázy namiesto asi 1 640 (verified testom `idle_cost_tests`; zlyhá, keď sa
+desať simulovaných minút: asi 420 prístupov do databázy namiesto asi 1 640 (overené testom `idle_cost_tests`; zlyhá, keď sa
 niektorá úloha zase rozbehne viac). Čo si môžete všimnúť:
 
 | Úloha | Kým nečinná | Kedy začne pracovať |
 |---|---|---|
-| Notifikácie | čakajúce oznámenia sa stále posielajú; zoznam zariadení sa číta, len keď má kanál nové upozornenia | nezmenené |
+| Oznámenia | čakajúce oznámenia sa stále posielajú; zoznam zariadení sa číta, len keď má kanál nové upozornenia | nezmenené |
 | Doručovací front | prázdny front sa pozrie raz za minútu namiesto každých 5 sekúnd | hneď, keď DENIS zaradí správu; čakajúce opakovanie drží 5 sekúnd |
 | Časované vynucovacie akcie | bez akcie v evidencii jedno čítanie každých 30 sekúnd a žiadny zápis (4.7.0; predtým každých 10 sekúnd) | úloha sa zobudí, keď akcia dostane koniec alebo skorší, a spí po najskorší koniec; akcia skončí do 10 sekúnd po termíne, najviac 30 |
 | Autopilot (vypnutý) | upratovanie beží raz za hodinu namiesto každej minúty | znova každú minútu, kým je ešte otvorený, odložený alebo schválený návrh spred vypnutia, takže skončí načas |
@@ -1414,11 +1450,7 @@ prehliadačov, preto to čítajte ako rádový odhad:
 | 10 000 | 16 | zapisovací cyklus trvá do 1,9 s (celý cyklus) a stránky do 1,3 s |
 | 50 000 | 1 občasný | zapisovací cyklus trvá 1,1 s, najhoršie 1,9 s; so štyrmi používateľmi zaostáva. Nepodporované |
 
-Obmedzuje to, že všetka práca zdieľa jedno databázové spojenie: jedna pomalá stránka (zoznam zariadení pri 50 000 trvá 0,25 až
-0,45 s, report až 1,5 s) zdržuje zápisy za sebou. Samotný engine limitom nie je. Zásoba čítacích spojení by to v testoch
-opravila (zapisovací cyklus zostal na 0,3 až 0,4 s so 16 používateľmi pri 50 000 zariadeniach), ale **nie je postavená**: údaje
-pre zásobu sú z prototypu v testovacom prípravku. Oddelené databázy (jedna na tenanta) majú oddelené spojenia; viac lokalít v
-jednej databáze sa nemeralo.
+Tieto čísla sú spred 4.10.1, keď všetka práca zdieľala jedno databázové spojenie: jedna pomalá stránka (zoznam zariadení pri 50 000 trvá 0,25 až 0,45 s, report až 1,5 s) zdržiavala zápisy za sebou. Samotný engine limitom nebol. Od 4.10.1 majú čítania zoznamov a detailov vlastné spojenie (vyššie) a zápisy už nezdržujú; tabuľka sa znova nemerala. Zásoba viacerých čítacích spojení nie je postavená (prototyp v testovacom prípravku držal zapisovací cyklus na 0,3 až 0,4 s so 16 používateľmi pri 50 000 zariadeniach). Oddelené databázy (jedna na tenanta) majú oddelené spojenia; viac lokalít v jednej databáze sa nemeralo.
 
 **So živým zachytávaním (4.5.1).** Druhá sada meraní spustila naraz celý reťazec na tom istom notebooku: syntetickú prevádzku
 35 000 rámcov za sekundu, detektor, 2-sekundový zapisovací cyklus a čítačov konzoly (jednotlivé 60-sekundové behy na
@@ -1432,7 +1464,7 @@ zaneprázdnenom stroji, takže rozdiely pod asi 30 % sú šum):
 V žiadnom z týchto behov sa nestratil rámec. Pred 4.5.1 bol najdlhší zapisovací cyklus pri týchto veľkostiach 3,3 až 3,9 s,
 pretože čakal za dlhými zápismi spojení a mien pasívneho DNS a za periodickým ukladaním detektora; tie teraz idú do databázy po
 malých krokoch. Pri 149 000 rámcoch za sekundu a pri 50 000 zariadeniach sa rovnaké nastavenie s 4.5.1 neopakovalo a treba ho
-čítať z údajov 4.5.0, ktoré sa tam zastavili. **Verified do 30 000 zariadení pri 35 000 rámcoch za sekundu. Čítajte to ako
+čítať z údajov 4.5.0, ktoré sa tam zastavili. **Overené do 30 000 zariadení pri 35 000 rámcoch za sekundu. Čítajte to ako
 najväčšiu veľkosť, pri ktorej sa jedna inštalácia SQLite na tomto notebooku preukázala; ďalej nie je zmerané.** Čítači tohto
 testu pri každom volaní načítajú celý zoznam zariadení, ako konzola bez stropu, a každé dekódovanie je veľké: pre 30 000
 zariadení s viacerými ľuďmi v konzole rátajte s 2 GB pamäte a viac. Volania stavu a expozície konzoly, ktoré 4.5.1 číta bez
@@ -1470,7 +1502,7 @@ prípady viditeľnými a obmedzenými:
 
 | Čo sa stalo | Čo master robí | Čo vidíte |
 |---|---|---|
-| Master sa počas uplatňovania hlásenia zastavil alebo zlyhal (pád, reštart, chyba databázy) | Agent hlásenie pošle znova. Master pokračuje za poslednou začatou časťou. Časť začatá, keď sa zastavil, sa **neuplatní znova** (nevie povedať, či skončila, a nič sa nikdy nepočíta dvakrát); všetko po nej sa uplatní. | Hlásenie je uvedené ako neúplné s chýbajúcou časťou (napríklad „flow records“). Ak sa zastavil pred začiatkom akejkoľvek počítanej časti, opätovné poslanie uplatní všetko a nič sa neuvádza. |
+| Master sa počas uplatňovania hlásenia zastavil alebo zlyhal (pád, reštart, chyba databázy) | Agent hlásenie pošle znova. Master pokračuje za poslednou začatou časťou. Časť začatá, keď sa zastavil, sa **neuplatní znova** (nevie povedať, či skončila, a nič sa nikdy nepočíta dvakrát); všetko po nej sa uplatní. | Hlásenie je uvedené ako neúplné s chýbajúcou časťou (napríklad „záznamy tokov“). Ak sa zastavil pred začiatkom akejkoľvek počítanej časti, opätovné poslanie uplatní všetko a nič sa neuvádza. |
 | Master sa zastavil a agent hlásenie už neposlal (vzdal to, alebo ho preinštalovali) | Po 6 hodinách bez opätovného poslania sa hlásenie uzavrie. | Uvedené ako „interrupted and not sent again“ od časti, kde sa zastavilo. Predtým, od 10 minút, ako „waiting for the site to send it again“. |
 | Hlásenie zlyhalo 10-krát po sebe chybou programu (panika), aj cez reštarty mastera | Odloží sa: agentovi sa povie, aby ho zahodil, a nič ďalšie z neho sa neuplatní. Chyba vnútri jednej počítanej časti stojí len tú časť: opätovné poslanie ju vynechá a uplatní zvyšok. | Uvedené ako „set aside“. Uchovajte log služby a nahláste to. |
 | Hlásenia nikdy neprišli (agent ich zahodil: master bol priveľmi dlho preč, hlásenie bolo priveľké alebo odmietnuté) | Ďalšie hlásenie, ktoré príde, ukáže dieru v číslach. | Uvedené ako „N reports never arrived“ s časovým rozpätím medzi hlásením pred a po. |
@@ -1481,7 +1513,7 @@ rozpätie, dôvod, číslo hlásenia) 7 dní; **Stav** varuje deň; zvonček dos
 jedno za hodinu, opakovania započítané), ktoré nasleduje vaše notifikačné kanály ako každé oznámenie. Samotný čas „posledného
 hlásenia“ lokality to nepovie: lokalita môže hlásiť každých pár sekúnd a aj tak mať medzeru.
 
-Čo to nerobí (documented): nevracia chýbajúcu časť a nerobí trvalou vlastnú pamäť detektora. Počty objemu a základných
+Čo to nerobí (zdokumentované): nevracia chýbajúcu časť a nerobí trvalou vlastnú pamäť detektora. Počty objemu a základných
 profilov sa držia v pamäti a ukladajú podľa rozvrhu detektora, ako pri miestnom zachytávaní, takže pád mastera môže stratiť ich
 pár minút pre hlásenia, ktoré evidencia nazýva uplatnenými. Krok, ktorého dokončenie sa nedalo zapísať (databáza vtedy zmizla),
 sa považuje za prerušený: evidencia sa mýli na stranu „neúplné“, nikdy na stranu dvojitého počítania.
@@ -1816,7 +1848,7 @@ nahlásili uvedené switche, controllery alebo RADIUS servery (kto sa prihlásil
 prístupovom zariadení a porte, odkedy a ako sa skončilo), s jej indexmi. Nič iné sa nemení a V67 drží minimum kompatibility:
 build 4.6.0, ktorý V67 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne; pozri
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len tú tabuľku nezapisuje, neorezáva ani neukazuje.
-Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V68 alebo novšej najprv zrušte novšie: „Návrat z V86“,
+Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V68 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
 „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“,
 „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“, „Návrat z V72“,
 „Návrat z V71“, „Návrat z V70“, „Návrat z V69“, „Návrat z V68“), potom:
@@ -1849,7 +1881,7 @@ Power over Ethernet a ktorý zdroj odpovedal), dva v `port_last` (ako často sa 
 kompatibility: build 4.6.0, ktorý V68 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne;
 pozri [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)); nové stĺpce nechá prázdne a štyri tabuľky
 nezapisuje ani neorezáva. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V69 alebo novšej najprv
-zrušte novšie: „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
+zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
 „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“,
 „Návrat z V73“, „Návrat z V72“, „Návrat z V71“, „Návrat z V70“, „Návrat z V69“), potom:
 
@@ -1885,7 +1917,7 @@ Schéma V69 (4.6.0) pridáva tri tabuľky pre kontroly dostupnosti služieb: `ch
 výsledok, kód dôvodu a čísla ako čas odpovede, nikdy text, ktorý poslal cieľ), `check_state` (stav každej kontroly a kedy je na
 rade) a `check_hourly` (hodinové údaje). Samotné kontroly sú nastavenie (`checks.list`), nie tabuľka, a zostávajú. Nič iné sa
 nemení a V69 drží minimum kompatibility (SQLite; na PostgreSQL starší build novšiu databázu odmietne). Ak chcete tabuľky aj tak
-odstrániť ručne, najprv zastavte DENIS (na databáze V70 alebo novšej najprv zrušte novšie: „Návrat z V86“, „Návrat z V85“,
+odstrániť ručne, najprv zastavte DENIS (na databáze V70 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“,
 „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“,
 „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“, „Návrat z V72“, „Návrat z V71“,
 „Návrat z V70“), potom:
@@ -1920,7 +1952,7 @@ výsledok najnovšieho zberu a vlastné časové pečiatky zariadenia, voči kto
 zmenu, uloženie alebo reštart s neuloženými zmenami), s dvoma indexmi. Neukladá sa žiadna konfigurácia, príkaz ani meno
 používateľa. Nič iné sa nemení a V70 drží minimum kompatibility (SQLite; na PostgreSQL starší build novšiu databázu odmietne).
 Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V71 alebo novšej najprv zrušte novšie:
-„Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
 „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“,
 „Návrat z V72“, „Návrat z V71“), potom:
 
@@ -1971,7 +2003,7 @@ PRAGMA user_version = 70;
 ```
 
 Nič sa nestratí: len tieto čítania sú na veľkej tabuľke pomalšie. Ďalší štart buildu s V71 indexy znova vytvorí. Na databáze V72
-alebo novšej najprv zrušte novšie („Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“,
 „Návrat z V74“, „Návrat z V73“, „Návrat z V72“). Ak chcete ísť ďalej späť, pokračujte „Návratom z V70“. Kroky SQLite sa
 spúšťajú proti skutočnému súboru v `store/sqlite/tests_v71.rs`.
@@ -2011,7 +2043,7 @@ PRAGMA user_version = 71;
 ```
 
 Nič sa nestratí: len tieto čítania sú na veľkej tabuľke pomalšie. Ďalší štart buildu s V72 indexy znova vytvorí. Na databáze V73
-alebo novšej najprv zrušte novšie („Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“,
 „Návrat z V74“, „Návrat z V73“). Ak chcete ísť ďalej späť, pokračujte „Návratom z V71“. Kroky SQLite sa spúšťajú proti
 skutočnému súboru v `store/sqlite/tests_v72.rs`.
@@ -2041,7 +2073,7 @@ PRAGMA user_version = 72;
 
 Nič, čo ľudia vidia, sa nestratí: stránka Lokality, Stav a oznámenia čítajú tie isté časti z dôvodu. Ďalší štart buildu s V73
 stĺpec znova pridá, prázdny; riadky zapísané predtým sa čítajú podľa dôvodu. Na databáze V74 alebo novšej najprv zrušte novšie
-(„Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+(„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
 „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“). Ak chcete ísť ďalej späť,
 pokračujte „Návratom z V72“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v73.rs`.
 
@@ -2070,8 +2102,7 @@ PRAGMA user_version = 73;
 
 
 Odstránením tabuľky zmizne aj jej index. Čo sa stratí: potvrdenia poslednej hodiny; build s V74, ktorý sa na výsledku spustí,
-tabuľku vytvorí znova prázdnu a požiadavky tej hodiny nepozná (ich rámce sa aj tak odmietnu, keď sú staršie než dve minúty). Na
-databáze V75 až V77 najprv zrušte novšie („Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+tabuľku vytvorí znova prázdnu a požiadavky tej hodiny nepozná (ich rámce sa aj tak odmietnu, keď sú staršie než dve minúty). Na databáze V75 alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“). Ak chcete ísť
 ďalej späť, pokračujte „Návratom z V73“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v74.rs`.
 
@@ -2122,7 +2153,7 @@ zapisuje vždy, keď je videné, sieť s aktívnymi zariadeniami posúva revízi
 pomáha hlavne tichému registru. Zúženie triggerov na stĺpce, ktoré relay posiela, potrebuje nový krok schémy a je naplánované,
 neurobené. Na PostgreSQL odstráňte triggery a funkciu pred sekvenciou: zápis registra zlyhá, kým trigger menuje zmiznutú
 sekvenciu. Ak chcete ísť ďalej späť, pokračujte „Návratom z V74“. Kroky SQLite sa spúšťajú proti skutočnému súboru v
-`store/sqlite/tests_v75.rs`. Na databáze V76 alebo V77 najprv zrušte novšie („Návrat z V86“, „Návrat z V85“, „Návrat z V84“,
+`store/sqlite/tests_v75.rs`. Na databáze V76 alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“,
 „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“,
 „Návrat z V76“).
 
@@ -2218,7 +2249,7 @@ vôbec nespustí. Vyberte jednu z dvoch ciest späť:
    nečitateľným textom sa vrátia; jeho bloky čakajú na človeka; „Návrat z V76“), nastaví riadok minima späť na
    `{"schema": 65, "version": "4.6.0"}`, schému na verziu 76 a pridá auditnú položku `secrets.undo_v77` (s id tých zoznamov).
    Databáza, ktorá nie je na 77, sa nechá na pokoji. Od 4.8.0 je databáza na 78 alebo novšej: najprv zrušte novšie
-   („Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+   („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
    „Návrat z V79“, „Návrat z V78“) a potom spustite príkaz. Posledný riadok hotového zrušenia závisí od databázy: na SQLite
    hovorí spustiť predchádzajúcu verziu; na PostgreSQL hovorí, že predchádzajúca verzia sa zatiaľ nespustí (4.6.2 prijíma
    najviac schému 72) a menuje dve cesty ďalej, obnovu `pg_dump` urobeného pred aktualizáciou, alebo kroky „Návrat z V76“ až
@@ -2266,7 +2297,7 @@ ktorých našla párovacia úloha a rozhoduje o nich človek, a dvojice, ktoré 
 iné sa nemení a V78 drží minimum kompatibility: build 4.7.x, ktorý V78 nepozná, takú databázu používa, ako je (SQLite; na
 PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len plánované
 zariadenia nepozná. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V79 alebo novšej najprv
-zrušte novšie: „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
+zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
 „Návrat z V80“, „Návrat z V79“), potom:
 
 ```sql
@@ -2331,7 +2362,7 @@ administrátorom, so štyrmi indexmi. Nič iné sa nemení a V80 drží minimum 
 databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len syslog riadky neukazuje. Druh, transport a formát
 riadka nemajú obmedzenie CHECK, takže hodnota, ktorú pridá neskoršia verzia, nepotrebuje prestavbu tabuľky. Ak chcete tabuľku
-aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V81 alebo novšej najprv zrušte novšie: „Návrat z V86“,
+aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V81 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
 „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“), potom:
 
 ```sql
@@ -2391,8 +2422,8 @@ Schéma V85 (4.10.0) pridáva dve tabuľky a nič iné: `alert_evidence`, jeden 
 ďaleko sa úloha, ktorá ich zapisuje, dostala. Žiadna staršia tabuľka sa nemení a V85 drží minimum kompatibility: build, ktorý
 V85 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Záznamy nezapisuje a upozornenie, ktoré zmaže, si
-svoj záznam vezme so sebou. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V86 ju najprv
-zrušte: „Návrat z V86“), potom:
+svoj záznam vezme so sebou. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V86 alebo novšej ich najprv zrušte:
+„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2410,7 +2441,7 @@ DROP TABLE alert_evidence;
 PRAGMA user_version = 84;
 ```
 
-Čo sa stratí: uložené záznamy spojení za upozorneniami. Upozornenia, čiary spojení a vyhľadané mená zostávajú. Ďalší štart
+Čo sa stratí: uložené záznamy spojení za upozorneniami. Upozornenia, riadky spojení a vyhľadané mená zostávajú. Ďalší štart
 buildu s V85 tabuľky znova vytvorí prázdne; záznamy zapisuje len pre nové upozornenia. Ak chcete ísť ďalej späť, pokračujte
 „Návratom z V84“. Kroky SQLite sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v85.rs`.
 
@@ -2421,7 +2452,7 @@ Schéma V86 (4.10.0) pridáva štyri stĺpce a nič iné. V `connection_lines`: 
 sekundách) a `chain` (mená CNAME, ktoré viedli k adrese). Prázdny stĺpec znamená „nezaznamenané“, ako v každom riadku spred. V86
 drží minimum kompatibility: build, ktorý V86 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
 odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), a stĺpce nechá prázdne. Ak ich chcete aj tak
-odstrániť ručne, najprv zastavte DENIS, potom:
+odstrániť ručne, najprv zastavte DENIS (na databáze V87 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2443,21 +2474,132 @@ ALTER TABLE connection_lines DROP COLUMN packets_out;
 PRAGMA user_version = 85;
 ```
 
-Čo sa stratí: len tie štyri údaje; čiary spojení, mená a záznamy uchované s upozorneniami zostávajú. Ďalší štart buildu s V86
+Čo sa stratí: len tie štyri údaje; riadky spojení, mená a záznamy uchované s upozorneniami zostávajú. Ďalší štart buildu s V86
 stĺpce znova pridá, prázdne. Ak chcete ísť ďalej späť, pokračujte „Návratom z V85“. Kroky SQLite sa spúšťajú proti skutočnému
 naplnenému súboru v `store/sqlite/tests_v86.rs`.
+
+### Návrat z V87
+
+Schéma V87 (4.10.1) pridáva jednu tabuľku a nič iné: `sign_in_addresses`, adresy, z ktorých sa každý účet za posledných
+30 dní prihlásil (najviac 8 na účet), ktoré používajú [limity prihlásenia](security.md#limity-prihlásenia-a-zablokovanie). V87 drží
+minimum kompatibility: build, ktorý V87 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
+odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Známe adresy drží
+iba v pamäti a účet, ktorý zmaže, si svoje riadky vezme so sebou. Ak chcete tabuľku aj tak odstrániť ručne, najprv zastavte DENIS (na
+databáze V88 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“), potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE sign_in_addresses;
+UPDATE schema_version SET version = 86 WHERE version = 87;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE sign_in_addresses;
+PRAGMA user_version = 86;
+```
+
+Čo sa stratí: len tie adresy; účty a všetko ostatné zostáva. Ďalší štart buildu s V87 tabuľku znova
+vytvorí, prázdnu, a napĺňa ju, ako sa ľudia prihlasujú. Ak chcete ísť ďalej späť, pokračujte „Návratom z V86“. Kroky SQLite
+sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v87.rs`.
+
+### Návrat z V88
+
+Schéma V88 (4.10.1) pridáva jeden stĺpec a nič iné: `switch_polls.poe_limit_pct`, ako blízko bola pri čítaní
+[skupina PoE](switches.md) najbližšia k svojmu vlastnému prahu využitia, v percentách toho prahu. Prázdny stĺpec
+znamená „neznáme“, ako v každom riadku predtým. V88 drží minimum kompatibility: build, ktorý V88 nepozná,
+takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)) a stĺpec nechá prázdny. Ak ho chcete aj tak odstrániť ručne,
+najprv zastavte DENIS (na databáze V89 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“), potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+ALTER TABLE switch_polls DROP COLUMN poe_limit_pct;
+UPDATE schema_version SET version = 87 WHERE version = 88;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+ALTER TABLE switch_polls DROP COLUMN poe_limit_pct;
+PRAGMA user_version = 87;
+```
+
+Čo sa stratí: len ten údaj posledných čítaní. Ďalší štart buildu s V88 stĺpec znova pridá, prázdny, a
+`poe_budget` sa znova posudzuje po troch čítaniach. Ak chcete ísť ďalej späť, pokračujte „Návratom z V87“. Kroky SQLite
+sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v88.rs`.
+
+### Návrat z V89
+
+Schéma V89 (4.10.1) pridáva jeden index a nič iné: `syslog_messages_entry`, uložené [riadky syslogu](syslog-input.md)
+podľa položky odosielateľa, aby strop riadkov vedel zobrať najstaršie riadky položky, ktorá drží viac než svoj podiel. V89 drží
+minimum kompatibility: build, ktorý V89 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
+odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ho chcete
+aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V90 ju najprv zrušte: „Návrat z V90“), potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP INDEX syslog_messages_entry;
+UPDATE schema_version SET version = 88 WHERE version = 89;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP INDEX syslog_messages_entry;
+PRAGMA user_version = 88;
+```
+
+Čo sa stratí: nič; index nedrží vlastné údaje. Ďalší štart buildu s V89 ho znova vytvorí. Ak chcete
+ísť ďalej späť, pokračujte „Návratom z V88“. Kroky SQLite sa spúšťajú proti skutočnému naplnenému súboru v
+`store/sqlite/tests_v89.rs`.
+
+### Návrat z V90
+
+Schéma V90 (4.10.1) pridáva tri stĺpce a jeden index: `switch_hourly.cpu_n`, `mem_n` a `poe_n`, za koľko čítaní
+[switcha](switches.md) stoja hodinové priemery procesora, pamäte a PoE, a `agent_outbox_weight`, čas a
+veľkosť každého hlásenia vo fronte vzdialeného agenta. Prázdny stĺpec znamená „neznáme“, ako v každom riadku predtým: grafy
+potom takú hodinu vážia jej zodpovedanými čítaniami, ako predtým. V90 drží minimum kompatibility: build,
+ktorý V90 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ho chcete aj tak odstrániť ručne, najprv zastavte DENIS,
+potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP INDEX agent_outbox_weight;
+ALTER TABLE switch_hourly DROP COLUMN poe_n;
+ALTER TABLE switch_hourly DROP COLUMN mem_n;
+ALTER TABLE switch_hourly DROP COLUMN cpu_n;
+UPDATE schema_version SET version = 89 WHERE version = 90;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP INDEX agent_outbox_weight;
+ALTER TABLE switch_hourly DROP COLUMN poe_n;
+ALTER TABLE switch_hourly DROP COLUMN mem_n;
+ALTER TABLE switch_hourly DROP COLUMN cpu_n;
+PRAGMA user_version = 89;
+```
+
+Čo sa stratí: len tie počty; priemery zostávajú. Ak chcete ísť ďalej späť, pokračujte „Návratom z V89“. Kroky SQLite
+sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v90.rs`.
 
 ### Návrat z V84
 
 Schéma V84 (4.9.0) pridáva uloženú revíziu záznamov Prevádzky a nič iné: hodnotu, ktorá sa zmení vždy, keď sa zmaže vzťah,
-vyhľadané meno alebo čiara spojenia (retencia, zmazané zariadenie, zmazanie histórie spojení) a vždy, keď sa započíta stratený
+vyhľadané meno alebo riadok spojenia (retencia, zmazané zariadenie, zmazanie histórie spojení) a vždy, keď sa započíta stratený
 záznam spojenia, nech to zapíše čokoľvek, posúvanú triggermi samotnej databázy. Na SQLite je to jeden riadok nastavenia,
 `traffic.revision` (šestnásť náhodných bajtov); na PostgreSQL sekvencia `traffic_revision_seq`, ktorú zápis posunie bez
 zamknutia riadka. Automatické obnovovanie stránky Prevádzka ju porovnáva, takže na zmazaný záznam sa nikdy neodpovie
 „nezmenené“. Žiadna tabuľka ani stĺpec sa nemení a V84 drží minimum kompatibility: build, ktorý V84 nepozná, takú databázu
 používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)); jeho mazania spúšťajú triggery, ktoré menia len tú
-revíziu. Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V85 alebo novšej ju najprv zrušte: „Návrat z
+revíziu. Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V85 alebo novšej ju najprv zrušte: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z
 V86“, „Návrat z V85“), potom (najprv triggery):
 
 ```sql
@@ -2486,7 +2628,7 @@ PRAGMA user_version = 83;
 ```
 
 Nič sa nestratí: bez riadka (SQLite) alebo sekvencie (PostgreSQL) každé automatické obnovenie stránky Prevádzka číta riadky,
-ako stlačenie **Obnoviť**. **Čo V84 stojí na SQLite:** každý zmazaný riadok vzťahu, mena alebo čiary (retenčný priechod,
+ako stlačenie **Obnoviť**. **Čo V84 stojí na SQLite:** každý zmazaný riadok vzťahu, mena alebo riadka spojenia (retenčný priechod,
 zmazané zariadenie) a každá započítaná stratená minúta prepíše v tej istej transakcii aj jeden riadok nastavenia (najlepší
 odhad: pár mikrosekúnd na riadok; nezmerané). Nový záznam nespustí žiadny trigger. Ak chcete ísť ďalej späť, pokračujte
 „Návratom z V83“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v84.rs`.
@@ -2498,7 +2640,7 @@ alebo úsek aktivity: zariadenie, druhá strana, porty, začiatok, trvanie, bajt
 `connection_line_loss` počíta na minútu a dôvod záznamy, ktoré sa nezapísali. `edges` dostane tri nulovateľné stĺpce,
 `protocol`, `protocol_why` a `port_basis`. Nič, čo starší program číta, sa nemení a V83 drží minimum kompatibility: build,
 ktorý V83 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
-[Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Čiary spojení nezapisuje, nemaže ani neorezáva, takže
+[Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Riadky spojení nezapisuje, nemaže ani neorezáva, takže
 miesto, ktoré zaberajú, zostane obsadené (a je v každej zálohe), kým znova nebeží build s V83 alebo sa tabuľky neodstránia. Ak
 ich chcete odstrániť ručne, najprv zastavte DENIS (na databáze V84 alebo novšej ich najprv zrušte), potom:
 
@@ -2525,7 +2667,7 @@ PRAGMA user_version = 82;
 ```
 
 Odstránením tabuľky zmiznú aj jej indexy. Súbor sa nezmenšuje: uvoľnené stránky sa využijú, alebo ich vráti `VACUUM`. Čo sa
-stratí: čiary spojení, záznam toho, čo sa stratilo, a protokol uložený pri vzťahoch. Samotné vzťahy zostávajú a v sieti sa nič
+stratí: riadky spojení, záznam toho, čo sa stratilo, a protokol uložený pri vzťahoch. Samotné vzťahy zostávajú a v sieti sa nič
 nemení. Ďalší štart buildu s V83 tabuľky a stĺpce znova vytvorí prázdne. Ak chcete ísť ďalej späť, pokračujte „Návratom z
 V82“. Kroky SQLite sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v83.rs`.
 
@@ -2573,8 +2715,8 @@ ktoré stále zlyháva, ich nikdy neoneskorí a nikdy sa nezložia do súhrnu. �
 `denis_delivery_oldest_seconds`, `denis_delivery_dead_total`, `denis_delivery_dropped_total`,
 `denis_delivery_attempts_total`) a ako varovania Stavu.
 
-V konzole *Nastavenia → Notifikácie* ukazuje tie isté údaje na kanál (čakajúce správy a vek najstaršej, doručené a vzdané za 24
-hodín, posledný úspech a chyba, z databázy, takže prežijú reštart). **Znova odoslať nedoručené** na kanáli a **Odoslať znova**
+V konzole *Nastavenia → Oznámenia* ukazuje tie isté údaje na kanál (čakajúce správy a vek najstaršej, doručené a vzdané za 24
+hodín, posledný úspech a chyba, z databázy, takže prežijú reštart). **Odoslať znova nedoručené** na kanáli a **Odoslať znova**
 na riadku zoznamu *Doručenia* zaradia vzdanú správu ešte raz (upozornenia staré najviac 7 dní); obe sa auditujú. Prúd
 incidentov SIEM a webhook z príkazového riadka sú kanály toho istého frontu. Správa sa uchováva 30 dní po doručení a 90 dní po
 vzdaní; čakajúce správy sa nikdy neorezávajú podľa počtu.
@@ -2597,11 +2739,49 @@ doplnkový a opakované spustenie neublíži.
   UPDATE denis_control.schema_version SET version = 1;
   ```
 
-  Potom spustite starší DENIS. (documented; krok PostgreSQL sa skompiloval, v tejto zmene sa proti serveru nespustil.)
+  Potom spustite starší DENIS. (zdokumentované; krok PostgreSQL sa skompiloval, v tejto zmene sa proti serveru nespustil.)
+
+### Návrat z riadiacej schémy C3 (4.10.1)
+
+4.10.1 pridáva do riadiaceho úložiska jednu tabuľku: `operator_addresses`, adresy, z ktorých sa technik MSP za posledných
+30 dní prihlásil (najviac 8 na technika). Je to verzia 9 SQLite `control.db` a riadiaca schéma `C3`
+PostgreSQL (`denis_control`). Krok je aditívny a dá sa spustiť znova bez škody.
+
+* **SQLite:** netreba nič robiť. Starší DENIS otvorí `control.db` verzie 9, tabuľku nečíta ani nezapisuje a
+  funguje ďalej. Riadiace úložisko zo zálohy 4.10.1 staršia obnova odmietne (jeho verzia je vyššia); obnovte ho s
+  4.10.1.
+* **PostgreSQL:** starší DENIS odmietne riadiacu schému novšiu než vlastnú (`C3`, newer than this build). Zastavte DENIS na
+  každom uzle, potom odstráňte tabuľku a vráťte značku:
+
+  ```
+  DROP TABLE IF EXISTS denis_control.operator_addresses;
+  UPDATE denis_control.schema_version SET version = 2;
+  ```
+
+  Potom spustite starší DENIS (ak chcete ísť pred 4.10.0, pokračujte „Návratom z riadiacej schémy C2“). (zdokumentované; krok
+  PostgreSQL sa skompiloval, v tejto zmene sa proti serveru nespustil.)
+
+### Návrat z riadiacej schémy C4 (4.10.1)
+
+4.10.1 pridáva do riadiaceho úložiska druhú tabuľku: `remote_used_hosts`, mená portálov, ktoré uvoľnili zákazníci, ktorí sa už
+pripojili; také meno sa nikdy nedá inému zákazníkovi. Je to verzia 10 SQLite `control.db` a riadiaca schéma
+`C4` PostgreSQL (`denis_control`). Krok je aditívny a dá sa spustiť znova bez škody.
+
+* **SQLite:** netreba nič robiť. Starší DENIS súbor otvorí, tabuľku nečíta a funguje ďalej; meno uvoľnené, kým
+  beží starší DENIS, sa neuchová.
+* **PostgreSQL:** zastavte DENIS na každom uzle, potom odstráňte tabuľku a vráťte značku (uchované mená sa stratia):
+
+  ```
+  DROP TABLE IF EXISTS denis_control.remote_used_hosts;
+  UPDATE denis_control.schema_version SET version = 3;
+  ```
+
+  Potom spustite starší DENIS (ak chcete ísť pred 4.10.1, pokračujte „Návratom z riadiacej schémy C3“). (zdokumentované; krok
+  PostgreSQL sa skompiloval, v tejto zmene sa proti serveru nespustil.)
 
 ### Záchranné kódy po návrate (4.10.0)
 
-4.10.0 ukladá záchranné kódy autentifikačnej aplikácie v novej podobe a existujúce prevedie asi minútu po štarte (po
+4.10.0 ukladá záložné kódy autentifikačnej aplikácie v novej podobe a existujúce prevedie asi minútu po štarte (po
 aktualizácii: keď sa nová verzia potvrdí). Krok schémy neexistuje a minimum kompatibility zostáva, takže starší DENIS databázu
 otvorí, ale novú podobu nepozná: **odmietne** každý prevedený záchranný kód a každý vytvorený v 4.10.0. Neprejde nič, čo by
 nemalo.
@@ -2611,13 +2791,13 @@ nemalo.
   minútach.
 * **Skôr, než sa vrátite ručne:** uistite sa, že aspoň jeden administrátor sa vie prihlásiť aplikáciou alebo passkey, nie len
   záchranným kódom.
-* **Po návrate:** kto chce záchranné kódy, vytvorí si nové (*Môj účet* → *Nové záchranné kódy*, s heslom a kódom z aplikácie).
-  Niekoho bez aplikácie resetuje administrátor (*Používatelia* → *Obnoviť heslo*) alebo na hostiteľovi
+* **Po návrate:** kto chce záložné kódy, vytvorí si nové (*Môj účet* → *Nové záložné kódy*, s heslom a kódom z aplikácie).
+  Niekoho bez aplikácie resetuje administrátor (*Používatelia* → *Resetovať*) alebo na hostiteľovi
   `denis user reset-mfa <name>`. Ďalšia aktualizácia na 4.10.0 alebo novšiu také kódy znova prevedie; prevedené kódy, ktoré
   neboli použité ani nahradené, tam znova fungujú.
 * **Obnovenie kópie urobenej pred aktualizáciou** vráti kódy, aké boli vtedy, aj pre staršiu verziu. Kódy použité od tej kópie
   znova fungujú.
-* **Dvojica s vysokou dostupnosťou:** aktualizujte oba uzly. Ak prevezme uzol so staršou verziou, záchranné kódy odmieta, kým
+* **Dvojica s vysokou dostupnosťou:** aktualizujte oba uzly. Ak prevezme uzol so staršou verziou, záložné kódy odmieta, kým
   zase nevedie uzol s 4.10.0.
 
 Žiadny príkaz kódy nezmení späť: staršia podoba sa z novej nedá vypočítať.
@@ -2627,7 +2807,7 @@ nemalo.
 `--threat-list bad-ips.txt` sa číta znova, kedykoľvek sa súbor zmení, takže obnovovanie je cron úloha, ktorá súbor nahradí
 (zapíšte pod dočasným názvom a premenujte, aby DENIS nikdy nečítal napoly zapísaný súbor). Keď je nový súbor poškodený, DENIS
 ponechá starý zoznam a zapíše varovanie. Verejné blocklisty (abuse.ch Feodo Tracker, ThreatFox a URLhaus, Spamhaus DROP a
-ASN-DROP, zoznam výstupných uzlov Tor) si DENIS vie sťahovať a obnovovať sám, po prihlásení v *Nastavenia* → **Dáta** →
+ASN-DROP, zoznam výstupných uzlov Tor) si DENIS vie sťahovať a obnovovať sám, po zapnutí v *Nastavenia* → **Dáta** →
 **Zdroje zoznamov hrozieb**, pozri
 [Pravidlá detekcie › `threat_list_match`](detection-rules.md#threat_list_match-kontakt-so-známou-škodlivou-adresou-potrebuje---flows-a-zoznam-hrozieb).
 
@@ -2647,4 +2827,4 @@ popisku, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 * 1 až 1095 dní (3 roky). 180 dní (6 mesiacov) je rozumná predvolená hodnota; rušná sieť so zapnutou evidenciou tokov môže za
   dlhé obdobia vytvoriť veľkú databázu, preto ju držte tak krátku, ako dovoľujú vaše potreby reportovania.
 
-<!-- source-sha256: 44b0eae6a32a2fa206d97dcafdaebd86f860b4950f73832767d54b70540e89b8 -->
+<!-- source-sha256: 35a837a1680c95f7ae1504d2e43c82361af71e1a0ece14ec074be35089ad43b6 -->

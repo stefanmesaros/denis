@@ -8,7 +8,7 @@ stránka hovorí, kde nájsť SBOM pre DENIS, čo obsahuje, ako ho skenovať a �
 
 **Dostupnosť:** súbory SBOM vytvára release workflow od prvého vydania po 2026-10-20. Vydania pred týmto dátumom
 ich nemajú; pre ne si rovnaké súbory môžete vytvoriť sami zo zdrojového stromu (pozri
-[Vytvorte si ho sami](#vytvorte-si-ho-sami)). Vydania od 4.2.0 ich obsahujú (verified na zverejnených vydaniach
+[Vytvorte si ho sami](#vytvorte-si-ho-sami)). Vydania od 4.2.0 ich obsahujú (overené na zverejnených vydaniach
 4.2.0, 4.3.0, 4.4.0, 4.5.0 a 4.6.2).
 
 ## Kde ho nájdete

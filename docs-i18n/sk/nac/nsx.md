@@ -24,7 +24,7 @@ Každé pravidlo, ktoré DENIS vytvorí, má id a zobrazované meno `denis-<tag>
 
 ## Nastavenie
 
-1. **Blokovacia skupina.** V NSX Manageri vytvorte **skupinu** (*Inventory, Groups*) určenú pre DENIS so statickým výrazom IP adries (môže začať prázdna) a **zakazujúce pravidlo** distribuovaného firewallu, ktoré skupinu používa, blízko vrchu bezpečnostnej politiky. **DENIS vlastní celý `IPAddressExpression` tejto skupiny.** Nepridávajte do nej ručne iné IP adresy: ďalšie čítanie, úprava a zápis DENIS nahradí prečítaný zoznam. Výraz iného druhu (podmienka na tag alebo meno) v tej istej skupine sa zapíše späť nedotknutý.
+1. **Blokovacia skupina.** V NSX Manageri vytvorte **skupinu** (*Inventory, Groups*) určenú pre DENIS so statickým výrazom IP adries (môže začať prázdna; keď DENIS vyberie poslednú adresu, odstráni celý výraz, lebo NSX v ňom žiada aspoň jednu adresu: najlepší odhad, neoverené na manageri) a **zakazujúce pravidlo** distribuovaného firewallu, ktoré skupinu používa, blízko vrchu bezpečnostnej politiky. Skupinu nechajte pre DENIS. Adresa, ktorú do nej pridáte ručne, v nej zostane: DENIS pridáva a odstraňuje iba vlastnú adresu a všetko ostatné v skupine zapíše späť tak, ako to prečítal. Skupina, ktorej zoznam adries je spojený s inou podmienkou cez **AND**, sa pre blokovanie odmietne, lebo adresa v nej by sama osebe nebola blokovaná.
 2. **Karanténna skupina (voliteľná).** Vytvorte druhú skupinu toho istého druhu a vlastné pravidlá pre ňu (povoľte DHCP, DNS, NTP a nápravný server, zvyšok zakážte). Dajte DENIS jej id. Ak nastavenie necháte prázdne, karanténa je vypnutá.
 3. **Bezpečnostná politika pre zakazujúce pravidlá (len pre blokovanie tokov).** Vytvorte bezpečnostnú politiku (*Security, Distributed Firewall*) určenú pre pravidlá DENIS, v tej istej doméne, a dajte DENIS jej id:
    * jej **applied to** musí byť celý distribuovaný firewall (`DFW`). DENIS odmietne politiku s obmedzeným rozsahom, lebo pravidlo v nej by nepokrylo každú záťaž;
@@ -34,14 +34,15 @@ Každé pravidlo, ktoré DENIS vytvorí, má id a zobrazované meno `denis-<tag>
 5. **Id domény.** Predvolené id pre jednu lokalitu v NSX-T je `default`. Každá akcia zaznamenáva doménu, v ktorej vznikla, a jej uvoľnenie
    a spätné čítanie idú tam. Kým má konektor aktívne akcie, zmena id domény potrebuje rovnaké potvrdenie
    ako zmena skupín alebo politiky.
-6. Vyplňte konektor: *Base URL*, *username*, *password* (tajomstvo), *domain id*, *block group id*, voliteľne *quarantine group id* a *security policy for DENIS deny rules* a IP adresy, ktoré sa nikdy neblokujú.
-7. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto NSX Manageri zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Potrebuje id bezpečnostnej politiky vyššie. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+6. Vyplňte konektor: *Základná URL*, *username*, *password* (tajomstvo), *domain id*, *block group id*, voliteľne *quarantine group id* a *security policy for DENIS deny rules* a IP adresy, ktoré sa nikdy neblokujú. Ak má NSX Manager samopodpísaný certifikát, nechajte *Overovať TLS certifikát* zaškrtnuté a vložte ho ako PEM do poľa *Pripnutý certifikát*.
+7. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto NSX Manageri zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Potrebuje id bezpečnostnej politiky vyššie. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Realizácia a čo znamená „hotovo“
 
 NSX ukladá to, čo DENIS zapíše, ako *zámer* a o chvíľu ho realizuje na hostiteľoch. DENIS preto po každom zápise zaznamenáva **wait for realization** ako samostatný krok a pýta sa na realizovaný stav skupiny alebo politiky, po sekunde, najviac 30-krát:
 
-* `success` alebo `partial_success` je hotovo;
+* `success` je hotovo;
+* `partial_success` nechá akciu *nepotvrdenú*: NSX hlási, že niektorí hostitelia zmenu nemajú;
 * `failed` je odmietnutá akcia: zmena, ktorú DENIS uložil, sa vezme späť, akcia skončí ako *zlyhalo* a ak sa ani toto upratanie nedá realizovať, akcia je *čiastočne použitá* a zostáva aktívna, kým sa neuvoľní;
 * dopytovanie, ktoré vyprší bez odpovede, necháva akciu *nepotvrdenú*: zmena je v NSX uložená a môže byť v platnosti, ale DENIS to netvrdí. Stále sa dá uvoľniť a úloha zosúladenia sa pozrie znova.
 
@@ -49,7 +50,7 @@ Spätné čítanie po zápise znova prečíta skupinu alebo zoznam pravidiel, ni
 
 ## Súbežné úpravy a limity rýchlosti
 
-* **Zápis skupiny nesie prečítanú `_revision`.** Ak medzitým skupinu zmenil niekto iný, NSX zápis odmietne (`409` alebo `412`) a DENIS skupinu znova prečíta a zmenu zopakuje, najviac trikrát, namiesto toho, aby cudziu úpravu prepísal. Po treťom pokuse odmietne a povie to; skupina je nezmenená. Staré cesty (nižšie) si ponechávajú skoršie správanie a revíziu neposielajú.
+* **Zápis skupiny nesie prečítanú `_revision`.** Ak medzitým skupinu zmenil niekto iný, NSX zápis odmietne (`409` alebo `412`) a DENIS skupinu znova prečíta a zmenu zopakuje, najviac trikrát, namiesto toho, aby cudziu úpravu prepísal. Po treťom pokuse odmietne a povie to; skupina je nezmenená.
 * **Limity rýchlosti.** NSX Manager odpovie `429` s `Retry-After`, keď sa klient pýta príliš rýchlo. DENIS počká (zakaždým najviac 10 sekúnd) a požiadavku zopakuje najviac trikrát. `429`, ktorý nezmizne, je odmietnutie, ktoré nič nezmenilo.
 
 ## Minimálne oprávnenia
@@ -96,9 +97,9 @@ Inštancie zo starších verzií fungujú ďalej a nič sa im nemení: tá istá
 
 So zaškrtnutým **Čítať virtuálne stroje tohto hostiteľa (len čítanie)** (pre nový konektor zaškrtnuté; konektor vytvorený pred 4.4 zostáva vypnutý, kým to nezaškrtnete) DENIS číta z NSX Managera virtuálne stroje, ich virtuálne rozhrania, logické porty a segmenty a kreslí každý virtuálny stroj pod hostiteľom (transportným uzlom), na ktorom beží, s jeho segmentom ako portom. Posielajú sa len požiadavky `GET`, s tou istou adresou, používateľom, heslom a nastavením certifikátu ako zvyšok tohto konektora. Stačí účet len na čítanie (Auditor). Označenia dôkazov:
 
-* `documented` (skontrolované 2026-11-02, príručka NSX API od Broadcom): odpoveď so zoznamom sa stránkuje cez `cursor`, ktorý sa vracia pre ďalšiu stránku, s `result_count`. HTTP Basic je to, čo tento konektor už používa.
-* `best guess` (cesty koncových bodov pomenúvajú nástroje tretích strán, napríklad matica NSX-T od IP Fabric; zoznamy polí sa nepodarilo získať, sú v súbore OpenAPI bežiaceho manažéra na `/api/v1/spec/openapi/nsx_api.json`): `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` s `ip_address` a `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`) a väzby medzi nimi (`external_id` VM = `owner_vm_id` rozhrania; `lport_attachment_id` rozhrania = `attachment.id` portu; `logical_switch_id` portu = `unique_id` segmentu).
-* `verified`: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny NSX Manager neodpovedal.
+* **zdokumentované** (skontrolované 2026-11-02, príručka NSX API od Broadcom): odpoveď so zoznamom sa stránkuje cez `cursor`, ktorý sa vracia pre ďalšiu stránku, s `result_count`. HTTP Basic je to, čo tento konektor už používa.
+* **najlepší odhad** (cesty koncových bodov pomenúvajú nástroje tretích strán, napríklad matica NSX-T od IP Fabric; zoznamy polí sa nepodarilo získať, sú v súbore OpenAPI bežiaceho manažéra na `/api/v1/spec/openapi/nsx_api.json`): `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` s `ip_address` a `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`) a väzby medzi nimi (`external_id` VM = `owner_vm_id` rozhrania; `lport_attachment_id` rozhrania = `attachment.id` portu; `logical_switch_id` portu = `unique_id` segmentu).
+* **overené**: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny NSX Manager neodpovedal.
 
 Obmedzenia a čo sa vynecháva:
 
@@ -111,7 +112,7 @@ Obmedzenia a čo sa vynecháva:
 
 Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznámku. Úplné vysvetlenie každého poľa je tu.
 
-- **Id karanténnej skupiny (voliteľné)**: Skupina, ktorú ste vytvorili pre karanténu. DENIS do nej presunie jednu adresu a späť, a nič iné (vlastní celý zoznam adries skupiny): o tom, kam skupina dosiahne, rozhodujú vaše vlastné pravidlá distribuovaného firewallu. DENIS nikdy nevytvára povoľujúce pravidlo. Ak ho necháte prázdne, karanténa je vypnutá.
+- **Id karanténnej skupiny (voliteľné)**: Skupina, ktorú ste vytvorili pre karanténu. DENIS do nej presunie jednu adresu a späť, a nič iné (adresa, ktorú ste pridali ručne, zostáva): o tom, kam skupina dosiahne, rozhodujú vaše vlastné pravidlá distribuovaného firewallu. DENIS nikdy nevytvára povoľujúce pravidlo. Ak ho necháte prázdne, karanténa je vypnutá.
 - **Bezpečnostná politika pre zakazujúce pravidlá DENIS (voliteľné)**: Bezpečnostná politika, ktorú ste vytvorili pre zakazujúce pravidlá DENIS, v tej istej doméne, uplatnená na celý distribuovaný firewall a prvá vo svojej kategórii. DENIS v nej pridáva a maže len svoje pravidlá a samotnú politiku nikdy neupravuje. Potrebné len pre „Povoliť DENIS vytvárať zakazujúce pravidlá“.
 - **Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle**: Predvolene vypnuté. Keď je zapnuté, DENIS môže v uvedenej bezpečnostnej politike vytvoriť jedno pravidlo drop na blokovanie toku, s najnižšími poradovými číslami tejto politiky, s menom denis-... a otagované denis-owner, a po skončení akcie ho znova zmazať. Povoľujúce pravidlo nikdy nevytvára. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
@@ -124,8 +125,17 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
   ručne.
 * **4.6.1: cez čítanie skupiny, ktoré DENIS nedokáže prečítať, sa nikdy nezapisuje.** Odpoveď, ktorá nie je skupina s revíziou, je
   chyba, nie prázdna skupina; každá úprava skupiny nesie revíziu, z ktorej bola postavená (NSX ju odmietne, keď sa skupina
-  medzitým zmenila: best guess z dokumentácie, na skutočnom NSX Manageri neoverené), a DENIS upravuje skupinu po jednom.
+  medzitým zmenila: najlepší odhad z dokumentácie, na skutočnom NSX Manageri neoverené), a DENIS upravuje skupinu po jednom.
 * **`partial_success` nie je „realizované“.** NSX Manager hlási, že niektorí hostitelia zmenu nemajú; krok je *neznáme* s
   „realized on some hosts only“ a akcia zostáva *nepotvrdená*, kým NSX nenahlási úplný úspech.
 
-<!-- source-sha256: a011977c2e53bf4485aaaacea030b38e563293b0d8ccb094b909f0177301d96c -->
+### 4.10.1
+
+* **Blokovanie toku, ktorého pravidlá niekto v NSX Manageri presunul, vypol alebo upravil, alebo ktoré prišlo o jedno
+  zo svojich dvoch pravidiel, je odchýlka:** akcia zostane otvorená s oznámením. Ako preč sa zavrie iba vtedy, keď v
+  politike už nie je ani jedno pravidlo alebo samotná politika v doméne akcie už nie je.
+* **Politika pre pravidlá DENIS potrebuje nižšie poradové číslo než každá iná politika jej kategórie.** Odmietne sa aj
+  rovnaké číslo, lebo NSX nehovorí, ktorú z dvoch uplatní ako prvú (najlepší odhad, neoverené na skutočnom NSX
+  Manageri). Keď sa pred ňu neskôr dostane iná politika, pravidelná kontrola ukáže odchýlku.
+
+<!-- source-sha256: b7c91cb46a3d0f49167861f875e08f1768cc703b4dbab90125a707828b6d363d -->

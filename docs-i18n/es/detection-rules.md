@@ -155,13 +155,13 @@ que para usted es errónea), y ninguna hace nada hasta que usted haya añadido u
 | Regla | Qué detecta | Necesita | Nunca en silencio |
 |---|---|---|---|
 | [`threat_list_domain`](#threat_list_domain-se-ha-consultado-o-contactado-un-nombre-de-su-lista-de-amenazas-necesita-dns-pasivo-o-la-captura-de-nombres-de-servidor-y-una-lista-con-nombres) | un dispositivo consulta o contacta un nombre que figura en una de sus listas (y los inferiores, cuando la entrada lo indica) | DNS pasivo o captura de nombres | **sí** |
-| [`threat_list_url`](#threat_list_url-se-ha-solicitado-por-http-sin-cifrar-una-dirección-web-de-su-lista-de-amenazas) | un dispositivo solicita, por HTTP sin cifrar, una dirección web (host y ruta) que figura en una de sus listas | captura de peticiones HTTP sin cifrar (un paso posterior de la 4.5) | **sí** |
+| [`threat_list_url`](#threat_list_url-se-ha-solicitado-por-http-sin-cifrar-una-dirección-web-de-su-lista-de-amenazas) | un dispositivo solicita, por HTTP sin cifrar, una dirección web (host y ruta) que figura en una de sus listas | captura de peticiones HTTP sin cifrar | **sí** |
 | [`threat_list_address`](#threat_list_address-se-ha-contactado-una-dirección-de-su-lista-de-amenazas-necesita---flows-y-una-lista-con-direcciones) | un dispositivo contacta una dirección o red que figura en una de sus listas | `--flows` | **sí** |
 
 **Lo que un sensor puede y no puede ver** decide lo que cada una puede encontrar. DENIS ve el nombre en una respuesta DNS *sin
 cifrar*; DNS sobre HTTPS y DNS sobre TLS lo ocultan, y también un resolutor que el dispositivo use en un enlace que DENIS no
-capture. Verá el nombre de servidor TLS y el host y la ruta de una petición HTTP sin cifrar cuando la captura de esos nombres
-esté activada (un paso posterior de la 4.5; está desactivada de forma predeterminada). **No puede ver la ruta de una petición
+capture. Ve el nombre de servidor TLS y el host y la ruta de una petición HTTP sin cifrar cuando la captura de esos nombres
+está activada (está desactivada de forma predeterminada). **No puede ver la ruta de una petición
 HTTPS**: una entrada de lista con ruta solo coincide con HTTP sin cifrar, una entrada `https` no coincide con nada (la lista
 dice cuántas contiene), y para HTTPS solo puede coincidir el host, que es una regla de nombres. Encrypted Client Hello y QUIC
 ocultan también el nombre del servidor. Una coincidencia dice que un dispositivo pidió el nombre o la dirección, nunca que lo
@@ -169,12 +169,13 @@ que recibió fuera malicioso.
 
 ## Las reglas añadidas en la 4.8, de un vistazo
 
-DENIS 4.8 añade tres detecciones que leen el **protocolo reconocido por el contenido** (vea
-[Reconocimiento de protocolos por contenido](deployment.md#reconocimiento-de-protocolos-por-contenido)). Cada una juzga solo un flujo cuyo
+DENIS 4.8 añade ocho detecciones: tres leen el **protocolo reconocido por el contenido** (vea
+[Reconocimiento de protocolos por contenido](deployment.md#reconocimiento-de-protocolos-por-contenido)), dos leen lo que informa un emisor de syslog y tres
+miran el uso de servicios de IA. Cada una de las tres primeras juzga solo un flujo cuyo
 protocolo se decidió a partir de los primeros paquetes; un flujo sin decisión (una conexión cuyo inicio DENIS no vio, un túnel
-dentro de TLS, el reconocimiento desactivado o en pausa) nunca se juzga, y ninguna regla aquí lee un puerto para adivinar un
+dentro de TLS, el reconocimiento desactivado o en pausa) nunca se juzga, y ninguna de ellas lee un puerto para adivinar un
 protocolo. **En una instalación que ya existía llegan desactivadas** y llevan la marca **Nueva en la 4.8.0**
-([cómo funciona](#reglas-nuevas-en-una-versión)); ninguna se recomienda, porque cada una tiene causas corrientes. Las tres necesitan
+([cómo funciona](#reglas-nuevas-en-una-versión)); ninguna se recomienda, porque cada una tiene causas corrientes. Las tres primeras necesitan
 `--flows` en el enlace a internet: el reconocimiento trabaja sobre el tráfico entre un dispositivo e internet, y **en esta
 versión no se juzgan los flujos entre dos dispositivos locales**.
 
@@ -260,7 +261,7 @@ direcciones de hardware nuevas (`mac_flood`), un dispositivo que responde consul
 y un dispositivo nuevo (salvo un regreso reconocido con MAC privada). Un flujo que use un puerto de administración remota o de
 base de datos, que coincida con la lista de amenazas o que envíe ≥10 MB en su primera ventana a un propietario que el
 dispositivo nunca había usado sigue generando alerta, sea quien sea el propietario. Un solo interruptor lo apaga todo:
-«Quiet routine alerts» (ajuste `noise`, `enabled`, activado de forma predeterminada).
+«Alertas rutinarias silenciosas» (ajuste `noise`, `enabled`, activado de forma predeterminada).
 
 *Perfiles de silencio:* cada dispositivo tiene un perfil que dice cuánto ruido rutinario produce su función, sugerido a partir
 de su tipo y modificable por dispositivo: **dispositivo IoT en la nube** (cámaras, televisores, altavoces, aparatos: un
@@ -272,6 +273,9 @@ silencia una regla industrial) y **estándar**. Un perfil solo mueve eventos al 
 que nunca se silencian y las vías de escape no dependen de él. Un recién llegado con MAC privada cuyo nombre de host coincide
 con un dispositivo con MAC privada visto en los últimos 30 días puntúa 25 como «probablemente <name> con una nueva dirección
 privada», y se silencia para un dispositivo personal; un recién llegado con MAC de fabricante nunca se trata así.
+
+*Desde la 4.10.1* esto solo vale cuando el dispositivo anterior ya se había ido antes de que llegara el nuevo. Mientras siga en la red, el nuevo
+es un dispositivo nuevo corriente: un nombre de host es fácil de copiar.
 
 ### `volume_anomaly`: volumen de salida inusual *(necesita `--flows`)*
 Los bytes enviados al exterior en una ventana de 5 minutos superan la media propia del dispositivo en ≥3 desviaciones estándar
@@ -290,6 +294,9 @@ duplica. El suelo es de 5 MB, 25 MB para un dispositivo IoT en la nube hacia un 
 usado) y 50 MB para un dispositivo personal; las transferencias menores que habrían alertado se registran en silencio
 (`profile_floor`). Nunca en silencio: que la mayoría de los bytes vaya a un proveedor que el dispositivo nunca había usado
 (+15), y 200 MB o más en un tramo desde un dispositivo que no sea un servidor o un NAS.
+
+*Una transferencia avisada todavía no es habitual (4.10.1):* el pico de un día cuenta a partir del mediodía del día siguiente. Hasta entonces
+la misma cantidad se vuelve a avisar, como máximo una vez por hora.
 
 ### `unusual_hours`: activo cuando nunca lo está *(necesita `--flows`)*
 Tras una semana de historial, actividad (≥ 50 kB) en una hora del día en la que el dispositivo estuvo activo en **menos de 3**
@@ -319,18 +326,31 @@ minutos.
 la del propio host de captura, la evidencia añade la pregunta «¿dos direcciones de hardware de una sola máquina?» (una segunda
 interfaz de red de ese host que responde por la misma dirección). Es solo un indicio: la alerta no se suprime y la puntuación
 es la misma.
+*La propia dirección de DENIS (4.10.1):* una reclamación de la dirección que usa DENIS se lee como cualquier otra, y también una reclamación o un anuncio de router
+IPv6 que lleva la dirección de hardware propia de esta máquina como origen Ethernet pero nombra otra. La dirección de DENIS sigue siendo de
+esta máquina por mucho tiempo que pase sin oírla, así que otro dispositivo que la reclame es siempre un conflicto. Otra interfaz de red de la
+misma máquina que responda por ella no genera nada. DENIS lee la dirección de la máquina al arrancar: después de que cambie su dirección DHCP,
+un dispositivo que reciba la antigua no es un conflicto.
+
 
 *Interfaces hermanas:* un router o punto de acceso suele responder por la misma IP desde varias radios o interfaces cuyas
 direcciones de hardware solo difieren en el último byte (visto en equipos mesh de ASUS). Un par así puntúa 50 menos, de modo
-que solo se registra, salvo que la dirección disputada sea la puerta de enlace. (Por tanto, a un falsificador que elija una
-dirección hermana solo se le detecta cuando el objetivo es la puerta de enlace.)
+que solo se registra. Un conflicto sobre la dirección de la puerta de enlace no recibe ese descuento, ni en IPv4 (desde la 4.10.1) ni en
+IPv6, y tampoco uno sobre la dirección de un servidor, un NAS, un dispositivo industrial o un dispositivo que usted calificó
+de importancia alta o crítica (desde la 4.10.1). (Por tanto, un falsificador que elija una dirección hermana de cualquier otro
+dispositivo solo queda registrado.)
 
 *Mismo dispositivo y pares conocidos:* cuando los dos reclamantes comparten un nombre de host o el nombre de su registro, las
 dos direcciones pertenecen a un solo dispositivo (una segunda interfaz de red, o una nueva dirección privada): −40, y el evento
-se mantiene en silencio (`same_device`). Un par (reclamante, titular, dirección) que usted confirmó como comportamiento esperado
+se mantiene en silencio (`same_device`). Un nombre que usted puso en el registro cuenta siempre. Un nombre de host,
+que anuncia el propio dispositivo, cuenta solo cuando el reclamante se conoce desde hace más que el tiempo de aprendizaje, y nunca para
+la dirección de un servidor, un NAS, un dispositivo industrial o uno que usted calificó de importancia alta o crítica (desde la 4.10.1):
+por eso un servidor con dos interfaces en una red genera alertas hasta que el par es conocido; ponga a ambos el mismo nombre en el
+registro para silenciarlo enseguida. Un par (reclamante, titular, dirección) que usted confirmó como comportamiento esperado
 o falso positivo, o que se repitió al menos tres veces a lo largo de un día mientras ambos dispositivos seguían en servicio
 (típico de un host con dos interfaces en una red), queda en silencio a partir de entonces (`known_pair`); la primera vez siempre
-se genera. Un dispositivo que usa una MAC privada (administrada localmente) y toma una dirección una vez es un relevo, no un
+se genera. Un administrador ve estos pares en los detalles de la regla, en *Pares de dispositivos silenciados*, y puede **olvidar** uno
+(4.10.1): el siguiente conflicto se juzga de nuevo, se haya confirmado lo que se haya confirmado antes. Un dispositivo que usa una MAC privada (administrada localmente) y toma una dirección una vez es un relevo, no un
 conflicto; solo pasa a serlo si el titular anterior reclama la dirección de inmediato. La puerta de enlace, y un reclamante que
 toma tres o más direcciones, nunca se silencian.
 
@@ -388,6 +408,11 @@ es opcional y una alerta almacenada antes de la 4.4.2 no tiene objeto `evidence`
 interfaz y el id del agente se cortan a 64 caracteres. `arp_mismatch` y `ndp_mismatch` llevan el mismo objeto. Las puntuaciones
 y los demás textos no cambian.
 
+*Un nombre no siempre es una prueba (4.10.1):* un dispositivo anuncia él mismo su nombre de host. Por eso un nombre de host compartido solo cuenta
+cuando el reclamante se conoce desde hace más tiempo que el periodo de aprendizaje, y nunca para la dirección de un servidor o NAS, de un
+dispositivo industrial o de un dispositivo que usted valoró como alto o crítico. El mismo nombre de registro en ambos, que puso una persona,
+cuenta siempre. La puntuación más baja de las interfaces hermanas tampoco se aplica a esas direcciones.
+
 ### `lan_scan`: escaneo de la red interna *(necesita análisis de tráfico en un puerto espejo)*
 Un dispositivo **ya conocido** toca de pronto muchos hosts locales distintos, o muchos puertos distintos de un mismo host local,
 en una ventana móvil corta: la firma de un dispositivo comprometido que escanea la LAN, que `new_device_burst` (muchos
@@ -415,6 +440,10 @@ puertos, también con puertos dinámicos mezclados; un escaneo que solo toque el
 puertos (mejor estimación: es raro, un escáner prueba primero los puertos de servicio). El barrido de hosts (muchas direcciones)
 no cambia. Los dos umbrales no se pueden fijar por debajo de 5; un valor guardado inferior se sube a 5 una vez, con una entrada
 de auditoría y una nota de Estado.
+Una conexión cuyos primeros paquetes muestran que la abrió el otro lado no cuenta (4.10.1): un servidor al que llegan muchos clientes no es
+un escáner. Cuando el registro no dice quién la abrió, cuenta como antes. También cuenta una conexión de la que solo se vio la respuesta del
+dispositivo (SYN+ACK): por eso una captura que ve una sola dirección (un puerto espejo de lo que el switch envía al dispositivo o desde él)
+puede contar las respuestas de un servidor muy usado a sus clientes. Duplique las dos direcciones.
 *Falso positivo típico:* un escáner de vulnerabilidades o un servidor de supervisión que barre legítimamente la LAN: añádalo como
 excepción.
 
@@ -462,7 +491,7 @@ parece un reinicio a esta regla; un barrido de un /24 completo o mayor se sigue 
 
 ### `iot_initiates_admin`: un dispositivo IoT abre una sesión de administración *(necesita contabilidad este-oeste o un puerto espejo)*
 Una cámara, impresora, televisor, aparato de hogar inteligente, teléfono, tableta o dispositivo industrial de campo (PLC, RTU,
-variador, sensor, controlador de edificio; no un HMI, servidor SCADA, historiador ni estación de ingeniería) **abre** SSH (22),
+variador, sensor, controlador de seguridad o de edificio, robot y similares; no un HMI, servidor SCADA, historiador ni estación de ingeniería) **abre** SSH (22),
 Telnet (23), SMB (445, 139), RDP (3389), VNC (5900-5903), WinRM (5985, 5986) o ADB (5555) hacia otro dispositivo de su red. Esos
 dispositivos casi nunca administran otros; una cámara comprometida que se propaga hacia dentro (al estilo Mirai) sí. Solo cuentan
 las conexiones cuyo iniciador demostró la captura mediante el protocolo de enlace TCP (registros este-oeste con un iniciador
@@ -501,7 +530,7 @@ leer la carga útil. La misma evidencia de protocolo de enlace que `iot_initiate
 alerta dice que el origen **intentó abrir** el servicio, no que lo abrió, la evidencia dice que la conexión no se aceptó
 (`accepted: false`) y la puntuación es 20 menor: un intento contra un dispositivo alto o crítico sigue mereciendo una mirada,
 pero no se llegó a nada. Un intento nunca se aprende como administrador habitual, así que una sesión posterior desde el mismo
-origen se sigue juzgando una vez terminado el enfriamiento. Límite conocido: un SYN en el último momento de una ventana de captura
+origen se sigue juzgando; el enfriamiento de un intento solo retiene otros intentos (4.10.1). Límite conocido: un SYN en el último momento de una ventana de captura
 cuyo SYN-ACK cae en la ventana siguiente se lee como intento (mejor estimación: es raro, los dos están separados por
 milisegundos).
 
@@ -510,7 +539,9 @@ que calificar más tarde un servidor como crítico no comunique sus administrado
 `iot_initiates_admin` (periodo de aprendizaje del sitio más el primer periodo de aprendizaje de datos este-oeste); después, un
 origen nuevo hacia un dispositivo alto o crítico se comunica y se aprende, y hacia cualquier otro dispositivo solo se aprende. Un
 origen etiquetado como **admin-workstation** (panel del dispositivo, etiquetas) se aprende sin alerta. Se conservan como máximo 8
-orígenes por dispositivo (vea la nota de aprendizaje de `iot_initiates_admin`).
+orígenes por dispositivo (vea la nota de aprendizaje de `iot_initiates_admin`). Para un dispositivo que tuvo
+más, la alerta dice que el origen no está entre los habituales más recientes, no que nunca se conectara antes, y la
+puntuación es 20 puntos menor (4.10.1); etiquete a los administradores conocidos como **admin-workstation**.
 
 *Puntuación:* 60 (media); +10 cuando el destino está calificado como crítico; +10 cuando el origen no es un ordenador, portátil,
 servidor, máquina virtual, cliente ligero, hipervisor o estación de ingeniería; 20 menos para un intento que el destino no
@@ -526,7 +557,8 @@ Mirai y de los bots de spam. A diferencia de `lan_scan` (que ignora las direccio
 (cuya supresión de ráfagas por rotación oculta activamente una difusión a partir de las primeras), esto se juzga de nuevo cada
 vez: el puerto nunca se aprende como normal ni se promueve a «rotatorio». Puntuación 75, +1 por cada dirección por encima del
 umbral. Los dispositivos tipificados como `server`, o cuyo tipo contiene «mail», están exentos (un servidor de correo se difunde
-legítimamente en el 25). Las direcciones IPv6 públicas también cuentan cuando los flujos IPv6 están activados, en la misma ventana
+legítimamente en el 25). Las conexiones que abrió la dirección exterior, hacia un servicio que ofrece este dispositivo, no cuentan (4.10.1); un registro que
+no dice quién la abrió sí cuenta. Las direcciones IPv6 públicas también cuentan cuando los flujos IPv6 están activados, en la misma ventana
 por puerto que las IPv4.
 
 ### `new_destination_v6` / `ndp_mismatch`: las contrapartes de IPv6
@@ -572,14 +604,23 @@ vea más arriba.
 Un dispositivo que estuvo en línea en ≥90 % de las horas de la última semana (y observado ≥48 h) no se ha visto durante
 `--silent-minutes` (120 de forma predeterminada). Puntuación 45, +15 para routers/NAS/servidores/cámaras, +10 si prácticamente
 nunca estuvo desconectado, −10 para dispositivos con MAC privada. Una alerta por corte; un evento informativo cuando vuelve. Si un
-agente remoto deja de informar, se genera **una** alerta `agent_offline` en lugar de una por dispositivo. Cualquiera de las dos
-alertas se genera de nuevo en la siguiente comprobación cuando no se pudo almacenar.
-*Necesita barridos activos:* desactivada con `--passive-only`.
+agente remoto deja de informar, se genera **una** alerta `agent_offline` en lugar de una por dispositivo; su puntuación se pondera con
+`device_silent`, así que un peso 0 ahí convierte también la alerta sobre un agente en un evento informativo (el mensaje propio de los canales de
+notificación sobre un agente desconectado no depende de ello). Cualquiera de las dos
+alertas se genera de nuevo en la siguiente comprobación cuando no se pudo almacenar. Mientras el barrido ARP está desactivado (*Ajustes → Captura → Sondeo activo*) no se juzgan los dispositivos que DENIS
+vigila por sí mismo, porque un dispositivo callado se ve entonces igual que uno que ha desaparecido: tampoco se comunica un servidor que de verdad
+se detiene. Después de volver a activar el barrido se juzgan cuando ha terminado un barrido y han pasado 15 minutos. Los dispositivos
+comunicados por un agente se juzgan como antes.
+*Necesita barridos activos:* con `--passive-only` no se juzgan los dispositivos que DENIS vigila por sí mismo; los agentes remotos y sus dispositivos sí.
+
+*Tras la caída de un agente (4.10.1):* nadie observaba el sitio mientras su agente no estaba, así que el silencio de sus dispositivos cuenta
+desde el regreso del agente.
 
 ### `rogue_dhcp`: un servidor DHCP nuevo
 Un dispositivo que no había respondido antes a peticiones DHCP empieza a repartir direcciones (OFFER/ACK vistos en el cable).
 Los servidores vistos durante el periodo de aprendizaje son los normales y se recuerdan entre reinicios. Puntuación 70; 40 si es
-la puerta de enlace predeterminada (un router que acaba de activar DHCP). Se comunica una vez por dispositivo. Un servidor DHCP
+la puerta de enlace predeterminada (un router que acaba de activar DHCP). También se juzga una respuesta que lleva como origen la propia dirección de DENIS,
+salvo que la haya enviado otra interfaz de esta máquina (4.10.1). Se comunica una vez por dispositivo. Un servidor DHCP
 no autorizado puede dar a todos los clientes una puerta de enlace o un servidor DNS erróneos, así que conviene saberlo desde el
 primer día.
 *Investigar:* la MAC y el puerto del switch en la alerta; active DHCP snooping en los switches gestionados.
@@ -588,7 +629,8 @@ primer día.
 Un servidor DHCP que DENIS ya conoce empieza a repartir un router (opción 3) o un servidor DNS (opción 6) distintos de los de
 antes: el patrón DNSChanger/GhostDNS, invisible para `rogue_dhcp` porque la MAC del servidor no cambia nunca.
 Puntuación 60, o 75 cuando el nuevo servidor DNS es una dirección pública que ningún dispositivo de la red usa ya. Se aprende de
-nuevo por cada servidor, haya o no periodo de aprendizaje, y se conserva entre reinicios; una alerta por servidor cada seis horas.
+nuevo por cada servidor y, desde la 4.10.1, por cada red para la que responde (un mismo servidor o relay ofrece a cada VLAN su propio router),
+haya o no periodo de aprendizaje, y se conserva entre reinicios; una alerta por servidor cada seis horas.
 Cuando la alerta no se puede almacenar, se conservan como línea base el router y el servidor DNS anteriores, de modo que la
 siguiente respuesta la genera de nuevo.
 *Falso positivo típico:* en realidad ninguno: un administrador que cambia de proveedor DNS o sustituye un router es exactamente lo
@@ -603,7 +645,8 @@ pregunta a `8.8.8.8` aprende `8.8.8.8` una vez y no vuelve a alertar por ello. P
 una dirección pública que ningún otro dispositivo de esta red usa, +15 si es un dispositivo local que no es ni la puerta de enlace
 ni un servidor DNS que reparta su DHCP, −10 para un resolutor público conocido (Google, Cloudflare, Quad9, OpenDNS, …), −30 si es
 el servidor DNS que su propio servidor DHCP reparte actualmente (lo más probable es una renovación de concesión), −20 si al menos
-otros 3 dispositivos de aquí ya lo usan (un resolutor establecido). Una alerta por dispositivo cada seis horas; si tres o más
+otros 3 dispositivos de aquí ya lo usan (un resolutor establecido). Una alerta por dispositivo cada seis horas; otro resolutor nuevo usado dentro de ellas se comunica
+cuando vuelve a usarse después (desde la 4.10.1), cada resolutor una vez. Si tres o más
 dispositivos cambian al *mismo* resolutor nuevo en una hora, se registran, pero solo los tres primeros generan alerta, con una
 nota de que parece un cambio deliberado en toda la red. Si se dispara aquí, se suprime durante diez minutos el `new_destination`
 correspondiente en el puerto 53, así que un cambio de resolutor es una alerta, no dos. *Rotación de prefijo IPv6:* un nuevo
@@ -619,7 +662,7 @@ ya que exportarían datos de navegación sin ningún valor para la detección.
 
 ### `port_move`: un dispositivo se ha cambiado a otro puerto de switch *(necesita switches leídos por SNMP — vea [Switches](switches.md))*
 Un dispositivo registrado que había estado conectado a un puerto durante **al menos 7 días** (y visto allí en al menos 3
-consultas) aparece en otro puerto, confirmado por dos consultas consecutivas. Puntuación base 30, +25 para un dispositivo que
+consultas) aparece en otro puerto, del mismo switch o de otro switch del mismo sitio, confirmado por dos consultas consecutivas. Puntuación base 30, +25 para un dispositivo que
 normalmente no se mueve (equipo industrial, un servidor, impresora, cámara, punto de acceso, cortafuegos, punto de venta, …),
 +15 si usted calificó su criticidad como alta o crítica, +15 si el nuevo puerto o VLAN es uno que vigila, +10 si se cambió a otro
 switch, −40 para un dispositivo móvil (portátil, teléfono, tableta o una dirección aleatoria), −10 si el nombre del nuevo puerto es
@@ -714,7 +757,7 @@ que usted marcó con **Permitir este proveedor** en el cuadro de diálogo de la 
 que el puerto sea arriesgado o industrial. El interruptor general del flujo silencioso, las excepciones de regla y la puntuación
 mínima por regla se aplican como en todas las reglas.
 
-*Marcar cosas como esperadas:* un origen con **Source <address> is expected for <device>** en la sección propia de la alerta
+*Marcar cosas como esperadas:* un origen con **Source <owner> is expected for <device>** en la sección propia de la alerta
 (administradores; es la misma acción que **Permitir este proveedor** con la propia clave de propietario del origen,
 `POST /api/owners/allow`, así que se limita a los sitios que usted puede cambiar, se audita y mantiene en silencio los contactos
 posteriores de ese propietario en lugar de silenciarlos), la red de origen con **Permitir este proveedor** (para este dispositivo o
@@ -740,6 +783,11 @@ LAN), donde la dirección de origen pública sigue siendo visible. En el lado WA
 un doble NAT o un proxy inverso, el origen es la dirección del proxy.
 *Falso positivo típico:* la nube del fabricante que se conecta a través de una redirección de puerto que usted abrió a propósito:
 marque su red como esperada. *Investigar:* la redirección de puerto o la regla UPnP del router y las contraseñas del dispositivo.
+
+*Un segundo puerto (4.10.1):* un dispositivo se avisa como máximo una vez cada seis horas por el mismo puerto. Un puerto que ninguna alerta ha
+nombrado todavía también se avisa una vez en ese tiempo, salvo que la misma red de origen se haya avisado en la última hora.
+
+Mientras no se pueda leer el reloj de aprendizaje de la regla, la regla ni aprende ni juzga.
 
 ### `inbound_bruteforce`: adivinación de contraseñas desde internet *(necesita `--flows` en el enlace a internet)*
 Una red de origen (un /24 IPv4 o un /48 IPv6) completa **30 o más protocolos de enlace TCP en diez minutos** contra un puerto de
@@ -936,6 +984,8 @@ reiniciado a mano la mantiene por debajo del umbral de alerta, como a todas las 
 *Puntuación:* 80 (alta); 20 menos cuando el dispositivo resuelve nombres para otros dispositivos (un servidor o reenviador DNS local: el
 dispositivo que preguntó está detrás de él). *Enfriamiento:* una vez por dispositivo y entrada listada cada seis horas. **Nunca se silencia
 ni se pausa**, como `threat_list_match`: «Esto es normal» no puede ocultarla. Use `--rule-weight dns_threat_domain=<weight>`.
+*Incidente:* una alerta de gravedad alta abre por sí sola un incidente (4.10.1), igual que un nombre de una lista que usted añadió; una
+de un servidor DNS local puntúa menos y no abre ninguno.
 
 *Falso positivo típico:* una fuente que lista un host que usted usa a propósito (un sitio legítimo comprometido): comuníquelo al editor (la
 siguiente descarga lo retira), añada una excepción de regla para los dispositivos que lo usan, desactive esa fuente o baje el peso de la
@@ -980,7 +1030,7 @@ dispositivo y entrada listada cada seis horas. **Nunca se silencia ni se pausa.*
 *La acción de la lista* (`alert`, `prepare_block`, `auto_block`, un ajuste de la lista) se almacena con la lista. Esta regla crea la alerta;
 para las otras dos también pone en cola un bloqueo preparado (con un tope de 50, uno por lista y entrada), que se convierte en una propuesta
 en *Esperando su aprobación* (un bloqueo por nombre en equipos que pueden bloquear por nombre; si no, las direcciones a las que se
-resuelve, etiquetadas como «addresses only, may change»; vea Listas de amenazas, «What a block from a list does»). La alerta dice en
+resuelve, etiquetadas como «solo direcciones, pueden cambiar»; vea Listas de amenazas, «What a block from a list does»). La alerta dice en
 `response` si existe una vía (`offered`). El bloqueo automático es Experimental y está desactivado de forma predeterminada.
 
 *Falso positivo típico:* una entrada que para usted es errónea, o un nombre que usa a propósito (un servicio compartido). Retírelo de la
@@ -1043,7 +1093,7 @@ clientes). El catálogo se entrega con DENIS y se revisa en cada versión; no se
 (con `tool_basis` por herramienta y `recognition`, una entrada por herramienta): `name` (el dispositivo consultó un nombre de la herramienta:
 «recognised by name»), `content` (los primeros paquetes de la conexión son del protocolo de la herramienta: «recognised by content»; VNC),
 `content_best_guess` (los primeros paquetes coinciden con una firma de mejor estimación: TeamViewer, RustDesk o NetSupport, redactado
-«recognised by content, best guess», y puntuado y aprendido como una conjetura de puerto hasta que una captura real confirme la firma), o
+«recognised by content, mejor estimación», y puntuado y aprendido como una conjetura de puerto hasta que una captura real confirme la firma), o
 `port` (solo el número de puerto: una **conjetura por el puerto**). Una conjetura por el puerto dice «port guess, content not seen» y por qué
 no se vio el contenido (reconocimiento desactivado o en pausa, la conexión empezó antes de que DENIS la viera, o no se leyó ningún paquete
 con contenido); cuando los primeros paquetes se leyeron y no coinciden con ningún protocolo que DENIS conozca, dice eso en su lugar («port
@@ -1065,6 +1115,7 @@ sigue siendo una conjetura por el puerto, redactada «the content is TLS, as Any
 `recognition` lleva `protocol` `tls` (con `basis` `port`). *Qué puede y no puede decir otro protocolo:* DENIS lee juntos los primeros
 paquetes de las conexiones entre las mismas dos direcciones en el mismo puerto, así que «otro protocolo» (o «no es la herramienta») elimina la
 conjetura por el puerto solo cuando el registro contiene **una** conexión. Cuando el dispositivo tuvo varias conexiones a esa dirección y
+Dos conexiones se distinguen por el puerto del cliente o, cuando es el mismo, por el protocolo de enlace TCP (4.10.1).
 puerto en la ventana de 10 segundos, o el registro procede de un agente que no lo dice (anterior a la 4.10.0), la alerta se genera como
 conjetura por el puerto, como antes de la 4.10.0, y redactada «port guess: perhaps not every connection was read» (`partly_read` `true` en la
 entrada `recognition`). La pasarela de NetSupport habla HTTP en el 5405 (mejor estimación); una petición cuyo User-Agent queda más allá de los
@@ -1088,9 +1139,13 @@ comunica después como conjetura por el puerto. Sus herramientas permitidas se a
 
 *Puntuación:* 45 (baja) para una estación de trabajo, teléfono u otro dispositivo; 70 (alta) para un servidor, NAS, dispositivo industrial o un
 dispositivo que usted colocó en nivel Purdue 3 o inferior. Una conjetura por el puerto puntúa en cambio 30 (baja) y 55 (media), y nunca es alta
-por sí misma: con los puntos de estación de ingeniería se queda en 69. *Enfriamiento:* una alerta por dispositivo y hora; una herramienta
+por sí misma: con los puntos de estación de ingeniería o un peso de regla superior a 1 se queda en 69. *Enfriamiento:* una alerta por dispositivo y hora; una herramienta
 vista por primera vez durante esa hora no se aprende y se comunica cuando pasa la hora. No está en la lista de reglas que nunca se silencian.
 Use `--rule-weight remote_access_tool=<weight>`.
+
+Una alerta cuyo otro extremo está en un puerto de riesgo (VNC, tcp/5900) nunca se silencia: no se puede marcar como normal,
+y una marca anterior «Esto es normal» para ese destino no la cubre. Si su organización usa la herramienta, permítala en su
+lugar.
 
 *Falso positivo típico:* la propia herramienta de su servicio de asistencia en un portátil nuevo: permita la herramienta. *Investigar:*
 pregunte al usuario del dispositivo; si nadie la instaló, elimínela y cierre sus sesiones.
@@ -1107,7 +1162,7 @@ pregunta nombres tipo hash bajo su propio dominio es un solo dominio; una consul
 `example`. Las etiquetas sueltas (las pruebas aleatorias de intranet de Chrome), `.arpa`, `.local` y otros sufijos solo locales nunca se
 juzgan, ni tampoco un dispositivo que resuelve nombres para otros.
 *Aprendizaje:* mientras el sitio aprende, cada dispositivo aprende su propio pico; después su umbral es el doble de ese pico cuando eso supera 50
-(como máximo 56). *Puntuación:* 55 (media). *Enfriamiento:* una alerta por dispositivo cada seis horas. No está en la lista de reglas que nunca
+(como máximo 56; un dispositivo cuyo pico aprendido es 56 o más no se juzga). *Puntuación:* 55 (media). *Enfriamiento:* una alerta por dispositivo cada seis horas. No está en la lista de reglas que nunca
 se silencian; puede pausarse por sobrecarga. Use `--rule-weight dns_nxdomain_burst=<weight>`.
 *Falso positivo típico:* un producto de seguridad que comprueba reputaciones por DNS bajo muchos dominios. *Investigar:* los ejemplos de la
 alerta y qué se ejecuta en el dispositivo.
@@ -1158,10 +1213,11 @@ protocolo, luego puerto) en los tres lugares, incluida su línea de evidencia; l
 mismo tráfico da siempre el mismo texto. Cuando DENIS leyó los primeros paquetes en un puerto de túnel y dicen que no es ese túnel, **no se
 genera ninguna alerta** ni se aprende nada: otro protocolo reconocido en cualquier puerto de túnel, primeros paquetes que no coinciden con nada en
 el puerto de WireGuard (todos los paquetes de WireGuard estándar son reconocibles), o en TCP 1194 de OpenVPN o TCP 1723 de PPTP tras un protocolo
-de enlace visto. Esto vale cuando el registro es de una sola conexión; con varias en la misma ventana, o de un agente que no lo dice, la alerta
+de enlace visto. Esto vale cuando el registro es de una sola conexión (un solo puerto de cliente y, desde la 4.10.1, sin una segunda conexión abierta desde él); con varias en la misma ventana, o de un agente que no lo dice, la alerta
 queda como conjetura por el puerto, redactada «by port, perhaps not every connection was read» (`partly_read`). Solo WireGuard estándar: una
 variante que escribe en los tres bytes reservados que siguen al tipo (mejor estimación: Cloudflare WARP lo hace) o usa otras longitudes de
-protocolo de enlace no coincide, así que en UDP 51820 no genera nada; DENIS no puede distinguir esa variante de otro tráfico. Un flujo de datos
+protocolo de enlace no coincide, así que en UDP 51820 no genera nada; DENIS no puede distinguir esa variante de otro tráfico. Un mensaje DNS bien formado nunca se toma por un túnel, sea cual sea su id de transacción (4.10.1;
+antes, una consulta corriente podía generar por casualidad «OpenVPN (by content)»); un protocolo de enlace real de OpenVPN o WireGuard en el puerto 53 sigue siéndolo. Un flujo de datos
 OpenVPN en UDP 1194, L2TP en UDP 1701 después de su primer mensaje y ESP dentro de UDP 4500 no son reconocibles, así que allí «no coincide» sigue
 siendo una conjetura por el puerto. «No coincide» cuenta solo cuando el programa que leyó los paquetes lleva la firma: un agente anterior a la
 4.10.0 no tiene firma de L2TP ni de PPTP, así que su «no coincide» en 1723 es una conjetura por el puerto (actualice los agentes). Un tipo visto
@@ -1219,7 +1275,9 @@ parte el mayor recuento de los 13 días anteriores (un dispositivo que siempre a
 *Aprendizaje:* los recuentos diarios se registran en silencio mientras el sitio aprende y durante un periodo de aprendizaje después de que estas
 reglas vean por primera vez datos este-oeste del sitio, y siempre después; antes no se juzga nada. Un día que se disparó se registra como
 cualquier otro: mañana el mismo comportamiento es la nueva normalidad. Solo se almacenan los días que llegaron a 5 (un byte por día, 14 días, en
-la línea base del dispositivo); los pares del día se guardan solo en memoria (como máximo 40 por dispositivo, 10.000 dispositivos).
+la línea base del dispositivo); los pares del día se guardan solo en memoria (como máximo 160 por dispositivo, 4.000 dispositivos).
+*Límite:* un dispositivo que administró 128 o más dispositivos en uno de los 13 días anteriores no se juzga, porque el
+conjunto del día termina antes de que se alcance un cuarto más (antes de la 4.10.1 esto empezaba en 32).
 *Puntuación:* 60 (media); +10 con 20 dispositivos o más; 20 menos para un servidor, hipervisor, NAS, cabina de almacenamiento o máquina virtual, o
 un dispositivo etiquetado como `admin-workstation`, `monitoring` o `backup` (las herramientas de despliegue, copia de seguridad y supervisión
 hacen esto por diseño). *Enfriamiento:* una alerta por dispositivo cada 24 horas. No está en la lista de reglas que nunca se silencian; puede
@@ -1229,7 +1287,7 @@ trabajo. *Investigar:* pregunte a quien use el dispositivo; si nadie puede expli
 
 ### `new_admin_listener`: un dispositivo empieza a ofrecer administración remota *(necesita contabilidad este-oeste o un puerto espejo)*
 Una cámara, impresora, televisor, aparato de hogar inteligente o dispositivo industrial de campo (PLC, RTU, variador, sensor, controlador de
-edificio) empieza a **servir** SSH, Telnet, SMB, RDP, VNC, WinRM o ADB a otros dispositivos: una puerta trasera, o un acceso remoto que alguien
+seguridad o de edificio, robot y similares) empieza a **servir** SSH, Telnet, SMB, RDP, VNC, WinRM o ADB a otros dispositivos: una puerta trasera, o un acceso remoto que alguien
 activó. El dispositivo tiene que haber respondido con datos en una conexión cuyo iniciador demostró el protocolo de enlace, así que una conexión a
 un puerto cerrado que solo obtuvo un reinicio nunca cuenta. Los teléfonos y tabletas (las aplicaciones de gestión de archivos comparten archivos)
 y los ordenadores, servidores y NAS (servir es su trabajo) no se juzgan. IPv4 e IPv6.
@@ -1296,8 +1354,9 @@ resuelve. *Evidencia:* el registro y la presencia, no hace falta tráfico. El de
 (reconstruido a partir del registro como máximo una vez por minuto: una edición se ve en un minuto) y, en su ciclo de 5 segundos, mira los
 dispositivos marcados entre los que el registro de cambios dice que se han escrito (un dispositivo que el inventario volcó porque se vio), y de
 inmediato un dispositivo que acaba de marcarse. Un dispositivo se considera **visto** cuando su última vez vista está dentro de los últimos 15
-minutos; una edición en la consola de un dispositivo marcado no es un avistamiento. Una interfaz fusionada de un dispositivo no se juzga; sí el
-dispositivo al que pertenece, por su propio estado. *Aprendizaje:* ninguno, se juzga desde el primer minuto. *Puntuación:* 70 (alta) para perdido
+minutos y es posterior a la última consulta del registro antes de que usted lo marcara, así que un dispositivo marcado justo después de irse se comunica cuando
+vuelve; una edición en la consola de un dispositivo marcado no es un avistamiento. Una interfaz fusionada se juzga por el estado
+del dispositivo al que pertenece: la alerta se archiva bajo la interfaz que se vio y lo dice. *Aprendizaje:* ninguno, se juzga desde el primer minuto. *Puntuación:* 70 (alta) para perdido
 y robado, 45 para retirado. *Enfriamiento:* una alerta por dispositivo cada 24 horas (perdido, robado) o cada 7 días (retirado), con el propietario y
 la ubicación del registro. Un dispositivo perdido o robado **nunca se silencia** y la regla **nunca se pausa**; una alerta de un dispositivo retirado
 se puede bajar o silenciar como cualquier otra. Use `--rule-weight lifecycle_device_seen=<weight>`.
@@ -1364,9 +1423,10 @@ Un switch seguido durante menos que el periodo de aprendizaje no se juzga (su pr
 registro.** Genera alerta en un puerto que usted marcó como **vigilado** (página de Switches) o cuando el dispositivo anuncia capacidad de
 **router**; en caso contrario, la alerta se almacena con gravedad *info* y aparece en el registro de eventos, no en la lista de alertas. Un vecino
 en un puerto no vigilado no recibe una entrada propia en el registro: cuando no está en el registro, la alerta se archiva bajo el propio
-dispositivo del switch con la dirección de hardware del vecino en ella (cuando el switch tampoco está en el registro, el registro lo dice).
+dispositivo del switch con la dirección de hardware del vecino en ella y `filed_under_switch` en sus detalles, y la consola no ofrece ninguna acción desde ella
+(cuando el switch tampoco está en el registro, el registro lo dice).
 *Puntuación:* 55; 15 más en un puerto vigilado; 10 más por capacidad de router; 10 más cuando antes se aprendieron dispositivos finales en ese
-puerto. *Enfriamiento:* una alerta por dispositivo (captura) o chasis (switch) cada 7 días. No es de las que nunca se silencian; la protección
+puerto. *Enfriamiento:* una alerta por dispositivo (captura) o chasis (switch) cada 7 días; un registro que no generó alerta tiene sus propios 7 días y no retiene una alerta posterior. No es de las que nunca se silencian; la protección
 contra sobrecarga puede pausarla. Use `--rule-weight rogue_network_device=<weight>`. *Falso positivo típico:* un switch de mesa o punto de acceso
 aprobado.
 *Investigar:* el puerto de la alerta; qué está conectado; desconéctelo si no es suyo.
@@ -1418,7 +1478,8 @@ los nombres de DNS pasivo registrados en la base de datos (unas pocas comprobaci
 se comunica. **Qué no hace.** No juzga un dispositivo que consultó muchos dominios nuevos mientras la red aprendía (más de 24: un servidor de
 correo, un rastreador: es «parlanchín» y nunca se juzga), un dispositivo más reciente en el registro que el periodo de aprendizaje, un dispositivo
 que resuelve nombres para otros, nombres solo locales (`.local`, `.lan`, `.arpa`), nombres de DNS dinámico (tienen su propia regla) ni consultas
-fallidas. **Fuentes de hora (4.6.2).** A un dispositivo que toma la hora del NTP Pool (`pool.ntp.org`, también las zonas de fabricante como
+fallidas. Los sufijos de país como `co.uk` y `or.jp` proceden de una lista incluida de los más comunes; bajo un sufijo que no está en ella, y en
+una plataforma en la nube donde cada cliente tiene un nombre bajo un mismo dominio (`amazonaws.com`, `azurewebsites.net`), todo el sufijo cuenta como un solo dominio. **Fuentes de hora (4.6.2).** A un dispositivo que toma la hora del NTP Pool (`pool.ntp.org`, también las zonas de fabricante como
 `0.synology.pool.ntp.org`) se le entrega cada vez un servidor voluntario distinto, y algunos dispositivos consultan después el nombre propio de ese
 servidor (a menudo un nombre inverso de un proveedor de internet o de un alojamiento de aficionados), que es nuevo para el sitio cada vez. Un nombre
 así no se juzga cuando el dispositivo habla NTP (el puerto UDP 123 está entre los puertos que se aprendió que usa, a partir del análisis de
@@ -1579,9 +1640,12 @@ está prevista; si no, cierre el puerto en el cortafuegos y examine el dispositi
 ### `syslog_login_failures`: fallos de inicio de sesión comunicados por syslog *(necesita la entrada syslog; Experimental)*
 *Añadida en la 4.8. Recomendada: no hace nada hasta que se active la entrada syslog y el dispositivo figure como emisor.*
 
-**Qué detecta.** Al menos 10 fallos de inicio de sesión (`syslog_login_failures_count`) que los reconocedores de la entrada syslog leyeron de un
+**Qué detecta.** Al menos 10 fallos de inicio de sesión (`syslog_login_failures_count`, como máximo 64) que los reconocedores de la entrada syslog leyeron de un
 dispositivo en 5 minutos (`syslog_login_failures_window_min`), según la hora de recepción de DENIS. *Puntuación:* 55 (media); 75 (alta) cuando se
-comunica un inicio de sesión correcto desde una de las direcciones remotas que fallaban dentro de la ventana (la alerta lo dice).
+comunica un inicio de sesión correcto desde una de las direcciones remotas que fallaban dentro de la ventana (la alerta lo dice): antes de él hubo al menos 3
+fallos de esa misma dirección o, cuando ninguna dirección falló 3 veces, tantos como la más activa, o (4.10.1)
+un fallo desde ella cuando el nombre que inició sesión es uno que también habían probado otras direcciones. Una línea «message repeated N times»
+cuenta como N fallos, como máximo tantos como necesite la alerta.
 *Enfriamiento:* 30 minutos por dispositivo. Un inicio de sesión correcto desde una de las direcciones que fallaban, comunicado después de la
 alerta media y todavía dentro de la ventana de los fallos, genera una vez la alerta alta (`follows_earlier_alert: true`), incluso dentro del
 enfriamiento. La evidencia contiene los id de los mensajes (como máximo 20), el recuento, la primera y la última hora de recepción, las
@@ -1646,7 +1710,8 @@ cientos de megabytes; ponga `quiet_allowed_uploads` en la política para no comu
 una **mejor estimación**: mida el uso normal de su red y cámbielos. **Qué dispositivos:** los mismos que `daily_upload_new_owner` (ni
 servidores, hipervisores, almacenamiento, NAS, equipos de red, el host de DENIS ni la puerta de enlace predeterminada; un servidor que llama a un
 servicio de IA es de `ai_service_from_unusual_device`). **Aprendizaje:** un dispositivo que envió el umbral o más a un servicio de IA mientras el
-sitio aprendía es un usuario habitual intensivo y esta regla no lo juzga. *Puntuación:* 45 (baja); +10 a partir de 200 MB; +10 para un servicio
+sitio aprendía es un usuario habitual intensivo y esta regla no lo juzga, **salvo** en un servicio que su política marca como **No permitido**:
+ese se juzga siempre, para todo dispositivo y también mientras el sitio aprende (4.10.1). *Puntuación:* 45 (baja); +10 a partir de 200 MB; +10 para un servicio
 marcado como No permitido; +15 en un dispositivo IoT o industrial. *Enfriamiento:* 24 horas por dispositivo y servicio. La alerta da el servicio,
 los bytes, cuándo empezó el día, el umbral, los nombres y lo que DENIS no puede ver (qué se envió). No es de las que nunca se silencian; la
 protección contra sobrecarga puede pausarla. Use `--rule-weight upload_to_ai_service=<weight>`.
@@ -1709,13 +1774,14 @@ desactivada (la marca «Nueva en la 4.4.0» en la página de Reglas).*
 usaba antes. Un reloj desplazado rompe la correlación de los registros y el sentido de los registros de secuencia de eventos. **Evidencia.** Tres
 tipos: un intercambio NTP (puerto UDP 123) entre el dispositivo y otro dispositivo en los registros este-oeste (la fuente es el otro dispositivo;
 qué lado preguntó es una conjetura a partir de los puertos, porque UDP no tiene protocolo de enlace, así que la regla juzga el lado cliente del
-registro cuando ese lado es industrial: mejor estimación); un flujo NTP del dispositivo a una dirección fuera de su red (IPv4, una fuente por /24,
-así que un nombre NTP de un grupo que responde cada vez con una dirección nueva es una sola fuente; a partir de los registros de flujo); y un
+registro cuando ese lado es industrial: mejor estimación); un flujo NTP del dispositivo a una dirección fuera de su red (IPv4, una fuente por /24;
+el NTP Pool es una sola fuente, responda el servidor que responda, cuando DENIS vio en las últimas 24 horas la consulta del nombre del pool
+por el dispositivo; si no, cada /24 nueva es una fuente nueva; a partir de los registros de flujo); y un
 comando de sincronización de reloj IEC 60870-5-104 (tipo 103) hacia una estación remota (la estación controladora que lo envió es la fuente).
 **Aprendizaje.** Por dispositivo, hasta cuatro huellas de fuente (4 bytes cada una) en su línea base, aprendidas en silencio mientras el sitio
 aprende y durante el periodo de gracia del decodificador del protocolo; un dispositivo sin ninguna fuente aprendida aprende también después la
 primera en silencio, porque no hay con qué comparar. Después, una fuente que no está en la lista se comunica y se aprende (se retira cuando la
-alerta se pierde); una quinta fuente expulsa la más antigua. *Puntuación:* 45; 15 más para una fuente fuera de su red; 10 más para un dispositivo
+alerta se pierde); una quinta fuente expulsa la que lleva más tiempo sin usarse. *Puntuación:* 45; 15 más para una fuente fuera de su red; 10 más para un dispositivo
 calificado como alto o crítico. *Enfriamiento:* una alerta por dispositivo cada 24 horas. Por debajo de la puntuación mínima (un periodo de
 aprendizaje reiniciado), la fuente nueva se aprende y se comunica una sola vez, así que se almacena como evento informativo, sin enfriamiento. No
 es de las que nunca se silencian; la protección contra sobrecarga puede pausarla con la inclusión industrial. Use
@@ -1772,7 +1838,8 @@ lee como una frase:
   regla que coincidiría con todos los flujos: cada uno se marca donde está, y *Guardar la regla* permanece desactivado (su descripción emergente
   dice por qué) hasta que se corrijan.
 * **Deshacer.** Después de guardar, un mensaje con **Deshacer** permanece 20 segundos: una regla nueva se quita, una regla editada vuelve a como
-  estaba.
+  estaba. La respuesta de la regla es un ajuste aparte: cuando se cambió en el mismo guardado se queda como se puso, y el mensaje lo dice
+  (4.10.1).
 
 Los dos tipos se describen a continuación, con sus id.
 
@@ -1864,7 +1931,7 @@ El editor es una frase que es también el formulario: usted elige qué vigilar, 
 en grupos de *todos de*, *cualquiera de*, *ninguno de* o *no todos de* (un nivel de grupo dentro de la regla, como máximo 12 condiciones) y dice
 lo grave que es una coincidencia, cada cuánto puede repetirse y si cuenta solo la primera vez. Mientras escribe, DENIS comprueba la regla, muestra
 su coste (barata, moderada o cara, en palabras) y lo que habría hecho en los últimos 7 días (contado para las reglas industriales, este-oeste y de
-nombres, estimado para los flujos; para las conexiones entrantes y para las reglas con un recuento o una secuencia no hay vista previa). Guardar
+nombres, estimado para los flujos y para toda regla con una condición sobre una cantidad o sobre comandos industriales; para las conexiones entrantes y para las reglas con un recuento o una secuencia no hay vista previa). Guardar
 permanece desactivado hasta que la regla es válida, y un rechazo se dice en una frase. Una regla nueva se **guarda activada**; el interruptor **La
 regla está activada** de la sección *Entonces* del editor la guarda desactivada (figura en la lista y no juzga nada hasta que la active). Las
 reglas de TI y de OT antiguas se pueden ver en la forma nueva, de solo lectura: *Mostrar en la forma nueva* en los detalles de su fila.
@@ -1888,7 +1955,9 @@ Las **condiciones** se agrupan como *todos de* / *cualquiera de* con *no*, un ni
 una lista. Una condición es un campo y sus valores:
 
 * el dispositivo: `subject` (dispositivos, tipos, etiquetas, redes, zonas, niveles Purdue), `subject_type`, `subject_vendor`, `criticality`; y para
-  `edge` y `ot` el otro dispositivo: `peer`, `peer_type`, `peer_vendor`, `peer_criticality`;
+  `edge` y `ot` el otro dispositivo: `peer`, `peer_type`, `peer_vendor`, `peer_criticality`. Un dispositivo cuyo fabricante DENIS no conoce no tiene ninguna de las
+  palabras de una condición de fabricante, así que *el fabricante no es Siemens* también se cumple para él: añada una condición sobre el tipo
+  cuando esos dispositivos deban quedar fuera;
 * el tráfico: `proto` (tcp, udp, icmp), `port`, `bytes_kb` (al menos), y para `flow` e `inbound` la dirección: `remote` (`private`, `public`, una
   dirección o una red), `peer_country`, `peer_asn`;
 * el nombre: `name_suffix` (un dominio y sus subdominios);
@@ -1955,7 +2024,7 @@ coincidencia:
 Ambas son **Experimental** y necesitan el ajuste **Secuencias y recuentos (experimental)** (`rule_sequences` en `PUT /api/rules`,
 administradores; desactivado de forma predeterminada y no forma parte de un archivo de reglas exportado). Por qué un ajuste: guardan en memoria un
 pequeño registro por cada dispositivo que siguen. Con el ajuste **desactivado** no se asigna nada y las reglas que los usan no hacen nada (*Por
-qué no alertó* dice «Needs Sequences and counts (Experimental), which is not switched on»); las reglas se siguen guardando y exportando. Con él
+qué no alertó* dice «Necesita Secuencias y recuentos (experimental), que no está activado»); las reglas se siguen guardando y exportando. Con él
 **activado**, DENIS usa como máximo unos 4,4 MB más: 896 dispositivos por regla con recuento, 25 de esas reglas como máximo y 1.792 alertas
 recordadas; cuando una tabla está llena se descartan las entradas que terminan antes, así que una avalancha de dispositivos distintos no puede
 hacerla crecer ni llenar la tabla de otra regla. Desactivar el ajuste libera la memoria de inmediato.
@@ -1964,7 +2033,7 @@ Una regla con un recuento o una secuencia no admite vista previa y cuesta más p
 **Almacenamiento y API.** Cada regla es un elemento guardado con una revisión y un historial. `GET /api/rules/v2` (todos los que hayan iniciado
 sesión) enumera las reglas con su estado, su coste y las alertas de los últimos 7 días, y describe los campos y los límites;
 `POST /api/rules/v2/validate` comprueba una regla y devuelve su forma canónica, su coste y las advertencias; `POST /api/rules/v2/preview` dice lo
-que una regla habría hecho sobre los últimos 7 días de datos almacenados (contado para `ot`, `edge` y `dns`, estimado para `flow`, no disponible
+que una regla habría hecho sobre los últimos 7 días de datos almacenados (contado para `ot`, `edge` y `dns` salvo que la regla tenga una condición sobre una cantidad o sobre comandos, estimado para `flow`, no disponible
 para `inbound`, cuyas conexiones no se almacenan); `PUT` y `DELETE` `/api/rules/v2/{id}` (administradores) crean, sustituyen y eliminan. Las
 reglas están también en el archivo de reglas (`rules_v2`), e importar un archivo comprueba cada regla y rechaza un formato más nuevo. Un id es un
 solo nombre en las reglas de TI, las de OT y estas.
@@ -1975,7 +2044,9 @@ nombre. *Importar reglas* lee un archivo así (o un archivo de reglas completo d
 primero un **plan** con una fila por regla: *Nuevo*, *Ya existe, igual*, *Ya existe, distinta* (con la revisión que sustituiría), *Conflicto* (el
 id pertenece a una de sus reglas de TI o de OT) o *No se puede importar*, cada rechazo con su motivo: más de 12 condiciones, una lista con más de
 200 entradas, una zona o un dispositivo que aquí no existen (o un número de zona que aquí es otra zona), más de 25 reglas con un recuento o una
-secuencia, más de 500 reglas. No se cambia nada hasta que elija Importar. Una regla que ya está aquí **nunca se sustituye salvo que usted lo
+secuencia, más de 500 reglas. No se cambia nada hasta que elija Importar. Todas estas reglas juntas pueden enumerar 20.000 valores
+(direcciones, puertos, nombres; 4.10.1): un guardado que añadiera más se rechaza, un conjunto mayor guardado antes se queda como está y solo
+puede reducirse. Una regla que ya está aquí **nunca se sustituye salvo que usted lo
 elija** (sustituirla, importarla como copia o dejarla fuera); una importación nunca activa ni desactiva una regla existente y nunca activa
 *Secuencias y recuentos (experimental)* (una regla que lo necesite se importa y lo dice). **Toda regla importada llega desactivada** y nada se
 activa solo: usted la activa cuando esté listo. Una regla que sustituye a una suya **conserva el estado de la regla que sustituye** (una regla
@@ -1988,6 +2059,11 @@ internet*, *Un controlador se comunica con internet*, *Escritura industrial por 
 extienden y luego una subida grande*): cada una abre el editor relleno, con un borrador que tiene condiciones y aún no tiene nombre propio. Las
 importaciones y exportaciones se auditan (`rules.import`, `rules.export`, solo los id; la misma selección como máximo una vez por cuenta y hora),
 y sobre un enlace de gestión son de la misma clase que los demás cambios de reglas (Configure; también una ejecución de prueba).
+
+**Un archivo que además contiene ajustes (4.10.1).** *Importar desde archivo…*, al final de la página Reglas, lee también un archivo con pesos,
+umbrales y excepciones. Cuando el archivo además lleva reglas propias de usted, esos ajustes se aplican solo si marca *Also apply the other
+settings of this file*; la casilla está desactivada y el plan dice cuántas reglas reciben el peso 0, cuántas excepciones entran y cuántas
+herramientas de acceso remoto quedarían permitidas. Hasta la 4.10.0 se aplicaban junto con las reglas.
 
 ![Las plantillas: reglas listas, cada una abre el editor relleno](../../docs/img/rule-templates.png)
 
@@ -2160,7 +2236,7 @@ Los detalles y ejemplos están en la [guía de OT](ot-guide.md). En resumen:
 * `ot_write_rate` *(4.3)*: una ruta **escribe más de cinco veces su mayor hora de los últimos 14 días**, y al menos 100 veces en la hora de reloj.
   Puntuación 55, +10 con más de 20 veces (y al menos 500). *Aprendizaje:* por ruta, el mayor número de escrituras en una hora de reloj de cada uno de
   los últimos 14 días; una ruta se juzga una vez que esta regla la conoce desde hace un periodo de aprendizaje, el sitio y el decodificador están
-  maduros y la ruta ya había escrito. La hora que alertó también se aprende: un nuevo ritmo estable (un cambio de receta que se queda) alerta una
+  maduros. Una ruta conocida que no escribió nada en los últimos 14 días (un lote mensual) no tiene ninguna hora con la que compararse y alerta a partir de 500 escrituras en la hora. La hora que alertó también se aprende: un nuevo ritmo estable (un cambio de receta que se queda) alerta una
   vez. Los ritmos aprendidos se guardan cada diez minutos y se vuelven a leer tras un reinicio. Una vez por ruta cada seis horas. Como máximo 20.000
   rutas.
 * `ot_offhours_command` *(4.3)*: un **comando de escritura o control a un dispositivo industrial fuera del horario de operación declarado para su
@@ -2221,7 +2297,8 @@ través de un agente remoto, ni nada en absoluto cuando DENIS se ejecuta con `--
 * **Puertos TLS** (443, 465, 636, 993, 995, 2376, 5001, 5986, 6443, 8006, 8443, 9443, 10250): un protocolo de enlace TLS 1.2/1.3 corriente lee el
   certificado (sujeto, emisor, caducidad, si se firmó a sí mismo) y el protocolo y el cifrado; dos protocolos de enlace cortos adicionales preguntan
   si el servicio todavía aceptaría TLS 1.0/1.1, o cifrados RC4, 3DES, NULL, de grado de exportación o anónimos, y se cierran en cuanto responde. A un
-  dispositivo que solo habla TLS 1.0 se le lee igualmente el certificado (antes de TLS 1.3 se envía sin cifrar).
+  dispositivo que solo habla TLS 1.0 se le lee igualmente el certificado (antes de TLS 1.3 se envía sin cifrar); cuando ninguno de estos dio un certificado, un protocolo de enlace más pregunta
+  con los cifrados antiguos de TLS 1.2 (4.10.1).
 * **Puertos web** (80, 3000, 8000, 8080, 8888, y 443, 5001, 8006, 8443, 9443 sobre TLS): un `GET /`, como máximo 64 kB leídos, y se conserva el
   `<title>` de la página. Nunca se siguen redirecciones.
 
@@ -2280,10 +2357,11 @@ leer el banner y dice si sigue anunciando esa versión; *Aceptar el riesgo* func
 
 **De dónde vienen los datos y cómo se guardan.** `data/vulndata.json` se entrega dentro de DENIS (su fecha se muestra en *Ajustes* → *Datos* →
 **Versiones de software**). Lo construye `tools/build-vulndata.py` (necesita `curl`), que puede ejecutar usted mismo: descarga las tres fuentes,
-conserva una CVE solo cuando sus rangos de versiones son inequívocos y escribe el archivo para que usted lo lea y lo confirme. La consola también
+conserva una CVE solo cuando sus rangos de versiones son inequívocos y escribe el archivo para que usted lo lea y lo confirme. El canal de CISA de
+avisos de fabricantes solo contiene los más recientes, así que una reconstrucción conserva los más antiguos del archivo anterior (hasta 2000; los más viejos salen primero). La consola también
 puede **actualizar** las fechas de soporte desde endoflife.date, semanalmente (activado de forma predeterminada; un administrador puede
-desactivarlo) o a petición: eso contacta con un sitio público y no envía nada sobre su red. La lista de explotadas conocidas llega con las versiones
-nuevas de DENIS.
+desactivarlo) o a petición; la lista de explotadas conocidas se actualiza igual desde CISA, NVD y FIRST.org (arriba). Eso contacta con cuatro
+sitios públicos y no envía nada sobre su red.
 DENIS nunca envía una versión ni un nombre de dispositivo a ningún sitio para consultarlo.
 
 ## Adaptar las reglas a su red
@@ -2384,7 +2462,7 @@ Cada hallazgo de la página de **Hallazgos** tiene dos botones.
 | **Sigue presente** | se escaneó ahora mismo y el puerto sigue abierto, o el registro todavía lo muestra |
 | **Sin respuesta** | el dispositivo no respondió al escaneo (puede estar apagado), así que *no se confirma nada*: un dispositivo que calla no se trata como «corregido» |
 | **Excluido de los escaneos** | la dirección está dentro de un rango `--exclude`: DENIS nunca lo sondea |
-| **No escaneado** | los dispositivos industriales **nunca** se escanean (compruebe el dispositivo y actualice sus puertos a mano); o este DENIS no puede sondear (modo de visor `denis serve`, o `--passive-only`), y en ese caso lo dice |
+| **No escaneado** | los dispositivos industriales **nunca** se escanean (compruebe el dispositivo y actualice sus puertos a mano); o este DENIS no puede sondear (modo de lector `denis serve`, o `--passive-only`), y en ese caso lo dice |
 
 La lista de puertos nueva se escribe también en el registro. Puede verificar un dispositivo (el botón *Verificar* de la lista de aceptados) o todos
 los dispositivos de un hallazgo.
@@ -2510,7 +2588,7 @@ nueva no tiene sección propia ni estado de espera: está en su grupo entre las 
 * **El filtro y la franja.** El filtro **Nuevas en la 4.4.0 (n)** muestra solo las reglas que todavía llevan la marca, y una línea encima de la
   lista dice **n reglas nuevas llegaron con la 4.4.0 y están desactivadas** con tres botones: **Activar todas n**, **Activar las m recomendadas** y
   **Marcar todas como revisadas** (esto solo quita las marcas; no se activa nada). Cada uno responde con un aviso que tiene **Deshacer**. La
-  etiqueta y la franja desaparecen con la última marca. Un visor ve la frase sin los botones. En una instalación nueva la franja dice *Las 2 reglas
+  etiqueta y la franja desaparecen con la última marca. Un lector ve la frase sin los botones. En una instalación nueva la franja dice *Las 2 reglas
   recomendadas de la 4.4.0 están activadas. Otras 10 están desactivadas.*
 * **El interruptor decide.** Activar una regla nueva con su interruptor la activa y además registra la decisión (auditada como `rules.new_accept` con
   `mode: "switch"`); en la 4.4.0 el interruptor de una regla que todavía esperaba respondía *activada* y no cambiaba nada, lo que corrige la 4.4.1.
@@ -2584,13 +2662,13 @@ que el mismo cambio habría hecho a las alertas de los últimos 30 días, por ej
   depende de lo que DENIS ha aprendido sobre cada dispositivo, que no se guarda con cada alerta. Para esos la respuesta lo dice claramente y **no da
   ningún número**. Una regla desactivada que no tiene nada en el historial lo dice en lugar de mostrar 0.
 * **Límites.** Se leen como máximo 30 días y 50.000 eventos almacenados, los más recientes primero, por páginas; si el tope detiene la lectura, el
-  recuadro dice hasta dónde llegan los números. Solo se cuentan las alertas de los sitios que usted puede leer (un visor limitado a algunos sitios ve
+  recuadro dice hasta dónde llegan los números. Solo se cuentan las alertas de los sitios que usted puede leer (un lector limitado a algunos sitios ve
   solo esas), y la llamada no escribe nada (una prueba la ejecuta sobre una base de datos abierta de solo lectura).
 
 API: `POST /api/rules/what-if` con `{change, days?, site?}`, donde `change` es uno de `{kind: "weight", rule, value}`,
 `{kind: "min_score", rule?, value}` (sin `rule`: el mínimo general; `value: null` quita el mínimo propio de una regla),
 `{kind: "exception", rule, scope: {kind, value}}`, `{kind: "exception_remove", rule}`, `{kind: "mode", rule, state: "on"|"off"}` (`"trial"` ya no se
-ofrece) o `{kind: "param"}`. Cualquier lector con sesión iniciada puede llamarla (rol de visor; tokens de API en el área *alerts*; la clase
+ofrece) o `{kind: "param"}`. Cualquier lector con sesión iniciada puede llamarla (rol de lector; tokens de API en el área *alerts*; la clase
 Configure en un maestro remoto, como la ejecución de prueba). Vea la [referencia de la API](api.md).
 
 ## Por qué generó la alerta y por qué no
@@ -2638,7 +2716,7 @@ sin añadir trabajo por cada paquete. El trabajo se hace donde se toma una decis
   toda la instalación; una persona limitada a algunos sitios ve solo los dispositivos de sus sitios y su parte de los recuentos.
 
 API: `GET /api/rules/{rule}/judgements?asset=` (las últimas decisiones de la regla, los recuentos, los estados y, con `asset`, el aprendizaje de ese
-dispositivo) y `GET /api/assets/{id}/judgements` (el panel del dispositivo). Cualquier lector con sesión iniciada puede llamarlas (rol de visor;
+dispositivo) y `GET /api/assets/{id}/judgements` (el panel del dispositivo). Cualquier lector con sesión iniciada puede llamarlas (rol de lector;
 tokens de API en las áreas *alerts* e *inventory*; clase de lectura en un maestro remoto). Vea la [referencia de la API](api.md).
 
 ## Modo de aprendizaje y olvidar una línea base
@@ -2696,7 +2774,7 @@ Los ajustes de las reglas se pueden **exportar como archivo e importar** en otra
 ## Detalles desde la consola
 
 Explicaciones que antes se imprimían en las pantallas de la consola. La consola muestra una versión corta detrás del pequeño botón (i) después de la
-etiqueta que explica; «More in the docs» allí lleva hasta aquí.
+etiqueta que explica; «Más en la documentación» allí lleva hasta aquí.
 
 * Desactivado de forma predeterminada. Cuando está activado, el tráfico entre dos de sus propios dispositivos (un portátil y el servidor de
   archivos, un HMI y un PLC) se registra como relaciones: quién habla con quién, sobre qué servicio y desde cuándo. Es un comportamiento interno que
@@ -2706,7 +2784,7 @@ etiqueta que explica; «More in the docs» allí lleva hasta aquí.
 ## Actualizar las listas incluidas
 
 Dos reglas, `dynamic_dns_first_use` y `upload_to_file_share`, leen listas que se entregan con DENIS (`data/ddns_suffixes.json`,
-`data/file_share_domains.json`). Se actualizan con cada versión. **Ajustes, Datos, «Update the shipped lists automatically»** (4.4) permite que
+`data/file_share_domains.json`). Se actualizan con cada versión. **Ajustes, Datos, «Actualizar automáticamente las listas incluidas»** (4.4) permite que
 DENIS obtenga además una copia más nueva entre versiones. Está **desactivado de forma predeterminada, y mientras esté desactivado DENIS no hace
 ninguna llamada para esto**: las listas en uso son las que venían con la versión, se haya descargado lo que se haya descargado antes.
 
@@ -2738,4 +2816,4 @@ ninguna llamada para esto**: las listas en uso son las que venían con la versi�
   una, y no toca la Auth-Key de abuse.ch (que se guarda solo para ThreatFox y URLhaus y se muestra en Ajustes, Datos, Fuentes de listas de
   amenazas).
 
-<!-- source-sha256: e43ca0b82a8bcbffd32bb6ccb4685c94cf67eccb3d4b6e496f2914cdff45d1b7 -->
+<!-- source-sha256: b2d2d7e2fa6db03ca6024374e47f99e9e2ae9c59dce505d652ee385f7526b56f -->

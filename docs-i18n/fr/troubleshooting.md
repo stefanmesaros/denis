@@ -72,13 +72,14 @@ est répété toutes les dix minutes. Rien n’est perdu tant que la file est so
 were dropped, oldest first` ; après le retour de la liaison, la page **Santé** du maître nomme le site avec le nombre de
 rapports et la période, et le journal d’audit contient `agent.batches_dropped`. Les enregistrements de trafic de cette période ne peuvent pas
 être récupérés. Après le retour de la liaison, la file se vide à environ un rapport par seconde : une panne d’un jour demande à peu près
-vingt-cinq minutes de rattrapage (meilleure supposition d’après le rythme, non mesuré). Si le disque de l’agent est plein, le journal dit
+vingt-cinq minutes de rattrapage (meilleure estimation d’après le rythme, non mesuré). Si le disque de l’agent est plein, le journal dit
 `a report could not be written to the queue on disk` ; l’agent garde alors un rapport en mémoire, comme avant la
 4.5.4, jusqu’à ce que le disque ait de nouveau de la place. Voir
 [Un site continue de collecter pendant que le maître est absent](deployment.md#un-site-continue-de-collecter-pendant-labsence-du-maître).
 
 **Problèmes de base de données**
-Arrêtez DENIS, restaurez la dernière sauvegarde (fichier `.backup`) par-dessus le fichier de la base de données. Ne la modifiez jamais pendant qu’il tourne.
+Restaurez la dernière sauvegarde avec `denis restore`, ou en copiant le fichier, exactement comme le décrit [Exploitation](operations.md#sauvegarde-et-restauration) :
+deux fichiers à côté de la base doivent partir aussi, sinon ils endommagent la copie restaurée. Ne modifiez jamais la base de données.
 
 **La connexion dit « trop de tentatives », ou le compte est verrouillé**
 Cinq mots de passe ou codes erronés depuis une adresse verrouillent ce compte pour cette adresse : 30 secondes, en doublant tous les
@@ -88,11 +89,11 @@ la fin du verrouillage). 20 échecs depuis une même adresse
 en 10 minutes répondent HTTP 429 jusqu’à la fin de la fenêtre. Une rafale de connexions au même instant peut répondre HTTP 503 avec
 `Retry-After` : attendez et réessayez. Détails : [Sécurité](security.md#limites-de-connexion-et-verrouillage). Un redémarrage efface tout cela.
 
-**« passkey obligatoire » après la connexion**
-Un administrateur a rendu une passkey obligatoire (*Réglages → Connexion et sécurité*) et votre compte n’en a pas. DENIS l’impose désormais
-lui-même à chaque requête : ajoutez une passkey sous *Mon compte*, puis continuez. Si les passkeys sont désactivées sur cette
-console, l’exigence n’est pas appliquée, puisqu’elle ne pourrait pas être remplie. Un compte uniquement par passkey dont un administrateur a réinitialisé
-le mot de passe peut toujours se connecter avec la passkey.
+**« clé d’accès obligatoire » après la connexion**
+Un administrateur a rendu une clé d’accès obligatoire (*Réglages → Connexion et sécurité*) et votre compte n’en a pas. DENIS l’impose désormais
+lui-même à chaque requête : ajoutez une clé d’accès sous *Mon compte*, puis continuez. Si les clés d’accès sont désactivées sur cette
+console, l’exigence n’est pas appliquée, puisqu’elle ne pourrait pas être remplie. Un compte uniquement par clé d’accès dont un administrateur a réinitialisé
+le mot de passe peut toujours se connecter avec la clé d’accès.
 
 **Un jeton d’API voit soudain moins de sites, ou a cessé de fonctionner**
 Un jeton suit le compte qui l’a créé : il cesse de fonctionner tant que ce compte est désactivé ou supprimé, ne dépasse jamais son
@@ -144,7 +145,7 @@ un intervalle plus long.
 **Les compteurs de trafic sont « Ignoré »**
 La lecture des compteurs a pris plus que les 5 secondes qui leur sont accordées ; ils ont donc été écartés de cette lecture ; la liste des ports
 et la topologie ont tout de même été lues, et la lecture suivante mesure toute la période. La page Santé avertit quand cela arrive dans 3 des
-12 dernières lectures d’un commutateur. Un commutateur avec beaucoup de ports ou un agent SNMP lent en est la cause habituelle (meilleure supposition) ; un
+12 dernières lectures d’un commutateur. Un commutateur avec beaucoup de ports ou un agent SNMP lent en est la cause habituelle (meilleure estimation) ; un
 intervalle plus long ne change rien aux 5 secondes.
 
 **Un port dit « Non proposé par ce commutateur »**
@@ -191,7 +192,7 @@ DENIS utilise HTTPS avec un certificat qu’il a créé lui-même, que les navig
 
 ## Le paquet de diagnostic (4.8.0)
 
-Quand quelqu’un vous aide, donnez-lui le paquet de diagnostic au lieu de décrire le problème : **Réglages, Système, Paquet de
+Quand quelqu’un vous aide, donnez-lui le paquet de diagnostic au lieu de décrire le problème : **Réglages, Cet ordinateur, Paquet de
 diagnostic** (administrateurs de toute l’installation). C’est un seul fichier, `denis-diagnostics-<date>.json.gz`, créé sur cet
 ordinateur et envoyé nulle part ; c’est vous qui décidez qui le reçoit. **Afficher le contenu du fichier** montre exactement le JSON que
 **Télécharger le fichier** enregistre.
@@ -222,6 +223,6 @@ Chaque téléchargement est écrit dans le journal d’audit sous `diagnostics.b
 d’octets). Un jeton d’API ne peut pas le créer, et le MSP non plus ; la console d’un client ne répond qu’à son propre administrateur.
 Interface : `GET /api/diagnostics/preview`, `POST /api/diagnostics/bundle` ([API](api.md)). Regardez le fichier avant de le
 transmettre. Notre degré de certitude : *vérifié* pour les secrets (un test construit un paquet à partir d’un stockage contenant toutes sortes de secrets que DENIS
-conserve), *meilleure supposition* pour les noms privés qui ne sont pas des noms d’hôte (une valeur en texte libre que vous avez saisie vous-même n’est pas reconnue).
+conserve), *meilleure estimation* pour les noms privés qui ne sont pas des noms d’hôte (une valeur en texte libre que vous avez saisie vous-même n’est pas reconnue).
 
-<!-- source-sha256: 13936d9c5bea56e8848c953de4fdbb1addd64b843ef9a96e29c8f478638c3ccf -->
+<!-- source-sha256: eb735c7fd3666b1915132dbdd5365c7dbdf719be8312e50463f172eb0ccf2596 -->

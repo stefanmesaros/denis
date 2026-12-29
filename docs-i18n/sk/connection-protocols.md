@@ -47,7 +47,7 @@ takže odpoveď je rovnaká ako s jedným workerom, nech boli pakety riadka rozd
 náhodnými rozdeleniami tých istých paketov na 1, 2 a 4 workery). Platí to, kým sú časové pečiatky workerov
 porovnateľné: hodiny workera nikdy nejdú dozadu a rámec, ktorý sa k workerovi dostane viac ako sekundu neskoro po
 nečinnom období, môže dostať neskoršiu pečiatku, než keď bol zachytený, takže v tom zriedkavom prípade sa poradie
-naprieč workermi môže líšiť od poradia na linke (best guess: potrebuje to nahromadenie viac ako sekundu hneď po
+naprieč workermi môže líšiť od poradia na linke (najlepší odhad: potrebuje to nahromadenie viac ako sekundu hneď po
 nečinnej linke). Jedna výnimka: dva pakety riadka s rovnakou mikrosekundou na rôznych workeroch sa berú v pevnom
 poradí (rozpoznaný protokol prvý), ktoré sa môže líšiť od poradia, v akom by ich prečítal jeden worker.
 
@@ -79,7 +79,7 @@ Ktoré pravidlá smú vôbec pomenovať protokol podľa portu:
   rozpoznaný podľa obsahu sa počíta na ktoromkoľvek porte a hovorí „podľa obsahu“; zhoda iba podľa portu je odhad z
   portu, ktorý hovorí „odhad z portu, obsah nevidený“ (alebo „(odhad z portu)“, alebo že obsah bol prečítaný a
   nezodpovedá ničomu) a tam, kde to pravidlo hovorí, má nižšie skóre; a zhoda portu, ktorej prvé pakety boli
-  prečítané a sú iným protokolom, nevyvolá upozornenie, ani port nástroja so signatúrou best guess, ktorého prvé
+  prečítané a sú iným protokolom, nevyvolá upozornenie, ani port nástroja so signatúrou najlepší odhad, ktorého prvé
   pakety boli prečítané a nie sú tým nástrojom. „Nezodpovedá“ sa počíta iba od programu, ktorý tú signatúru nesie:
   kvôli kontrolám obsahu nových protokolov aktualizujte agentov. Pozri [pravidlá detekcie](detection-rules.md).
 
@@ -93,7 +93,7 @@ incidentu:
 |---|---|
 | (rozpoznané podľa názvu) | zariadenie vyhľadalo názov nástroja, alebo sa názov servera nástroja prečítal v spojení |
 | (rozpoznané podľa obsahu), (podľa obsahu) | prvé pakety spojenia sú protokolom nástroja alebo tunela |
-| (rozpoznané podľa obsahu, najlepší odhad), (podľa obsahu, najlepší odhad) | prvé pakety zodpovedajú signatúre, ktorá je best guess |
+| (rozpoznané podľa obsahu, najlepší odhad), (podľa obsahu, najlepší odhad) | prvé pakety zodpovedajú signatúre, ktorá je najlepší odhad |
 | (podľa čísla IP protokolu) | GRE alebo ESP: číslo protokolu určuje druh |
 | (odhad z portu, obsah nevidený), (podľa portu, obsah nevidený) | iba číslo portu; obsah sa nečítal |
 | (odhad z portu: obsah je TLS), (odhad z portu: obsah je HTTP) | obsah sa prečítal a je TLS alebo HTTP, ako nástroj na svojom porte používa; nástroj neurčuje |
@@ -103,7 +103,7 @@ incidentu:
 V dialógu upozornenia riadok **Rozpoznané podľa** uvádza vetu za značkou: názov, ktorý zariadenie vyhľadalo, alebo
 názov servera, ktorý predložilo; obsah prevádzky (prvé pakety sú *X*); číslo IP protokolu; alebo „iba číslo portu“ s
 dôvodom, prečo obsah nebol videný. Tvrdenie podľa názvu, obsahu alebo čísla protokolu je nakreslené s plným
-rámčekom a fajkou. Odhad z portu a zhoda so signatúrou best guess sa kreslia s čiarkovaným rámčekom a znakom ≈,
+rámčekom a fajkou. Odhad z portu a zhoda so signatúrou najlepší odhad sa kreslia s čiarkovaným rámčekom a znakom ≈,
 kurzívou, a riadok dodá, čo by to potvrdilo (vyhľadanie názvu nástroja zariadením alebo prvé pakety nového
 spojenia). Hovoria to aj slová, takže to nezávisí od farby. Upozornenie zapísané pred 4.10.0 riadok nemá, okrem
 upozornenia `remote_access_tool`, ktoré uvádza „názov, ktorý zariadenie vyhľadalo“ alebo „iba číslo portu“ z poľa,
@@ -113,31 +113,31 @@ ktoré vždy malo.
 
 DENIS 4.10.0 rozpoznáva aj tieto podľa obsahu prvých paketov. Kontrolujú sa iba vtedy, keď sa s paketom
 nezhodoval žiadny z protokolov vyššie, takže spojenie rozpoznané predtým si ponechá svoju odpoveď. *Dôkaz:*
-**documented** = rozloženie je pevne určené špecifikáciou protokolu alebo vlastným zdrojovým kódom programu;
-**best guess** = postavené z verejných opisov (pravidlá detekcie prienikov, open-source klasifikátory prevádzky) a
-zatiaľ neoverené na skutočnej prevádzke. Odhad best guess nemá žiadne označenie a nie je vypnutý, ale
+**zdokumentované** = rozloženie je pevne určené špecifikáciou protokolu alebo vlastným zdrojovým kódom programu;
+**najlepší odhad** = postavené z verejných opisov (pravidlá detekcie prienikov, open-source klasifikátory prevádzky) a
+zatiaľ neoverené na skutočnej prevádzke. Odhad najlepší odhad nemá žiadne označenie a nie je vypnutý, ale
 `remote_access_tool` hodnotí nástroj rozpoznaný takto ako odhad („rozpoznané podľa obsahu, najlepší odhad“). Zhoda
-best guess nikdy nespôsobí, že DENIS zahodí upozornenie **iného** nástroja, ale port nástroja, ktorého vlastná
-signatúra je best guess (TeamViewer, RustDesk, NetSupport), nevyvolá upozornenie, keď boli jeho prvé pakety
+najlepší odhad nikdy nespôsobí, že DENIS zahodí upozornenie **iného** nástroja, ale port nástroja, ktorého vlastná
+signatúra je najlepší odhad (TeamViewer, RustDesk, NetSupport), nevyvolá upozornenie, keď boli jeho prvé pakety
 prečítané a nie sú tým nástrojom: skutočný TeamViewer, ktorého prvé pakety sa líšia od signatúry, sa potom
 prehliadne, kým ho laboratórne zachytenie nepotvrdí alebo neopraví. Prvé pakety 39 verejných zachytení (testovací
-korpus projektu) boli porovnané s týmito signatúrami: documented sa zhodovali podľa očakávania. Laboratórne
+korpus projektu) boli porovnané s týmito signatúrami: zdokumentované sa zhodovali podľa očakávania. Laboratórne
 zachytenie TeamViewer 15.85.3 ukázalo hlavičku, ktorú žiadny verejný opis neuvádza (`11 30 ...`); signatúra ju
-teraz číta a verejný tvar `17 24` ostáva pre staršie verzie. Verified je iba táto hlavička cez TCP; iné verzie a UDP
+teraz číta a verejný tvar `17 24` ostáva pre staršie verzie. Overené je iba táto hlavička cez TCP; iné verzie a UDP
 nie. Verejné zachytenie pre RustDesk ani NetSupport nebolo.
 
 | Protokol (id `protocol`) | Čo sa kontroluje | Kde | Dôkaz |
 |---|---|---|---|
-| VNC (`vnc`) | 12-bajtový banner verzie `RFB xxx.yyy`, ktorý server pošle prvý a klient ho zopakuje | TCP, ktorýkoľvek port | documented (RFC 6143) |
-| RDP cez UDP (`rdp`, rovnaké id ako RDP cez TCP) | datagram SYN klienta: štyri bajty `FF`, príznak SYN bez ACK, dve hodnoty MTU 1132 až 1232 a datagram vyplnený na menšiu z nich | UDP, ktorýkoľvek port | documented (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | požiadavka na riadiace spojenie: verzia 2, tunel a relácia 0, typ správy prvý | UDP, ktorýkoľvek port | documented (RFC 2661) |
-| PPTP (`pptp`) | požiadavka alebo odpoveď riadiaceho spojenia: 156 bajtov, magic cookie, verzia 1.0 | TCP, ktorýkoľvek port | documented (RFC 2637) |
-| STUN (`stun`) | magic cookie a dĺžka, ktorá sa zmestí do paketu; cez TCP aj za dvojbajtovou dĺžkou, ktorú pred ne dávajú peer-to-peer spojenia (ICE) a ktorá musí sedieť so správou | UDP a TCP, ktorýkoľvek port | documented (RFC 8489; RFC 4571 a RFC 6544 pre dĺžku vpredu) |
-| DTLS (`dtls`) | záznam ClientHello DTLS 1.0, 1.2 alebo 1.3 v epoche 0; aj verzie `01 00` spred štandardu (OpenSSL 0.9.8, Cisco AnyConnect), v jednom kuse, ktorý vyplní svoj záznam | UDP, ktorýkoľvek port | documented (RFC 6347, RFC 9147; `01 00`: zdrojový kód OpenSSL a openconnect) |
-| OpenVPN s tls-crypt-v2 (`openvpn`, rovnaké id ako pred 4.10.0) | prvá správa klienta, keď ohlasuje skoré vyjednávanie: typ správy 10, kľúč 0 a číslo paketu `0F 00 00 01` (OpenVPN 2.6 a novší, OpenVPN 3) alebo `0A 01 00 01` (vývojové verzie pred 2.6) s časom za id relácie. Prvá správa klienta s tls-crypt, a s tls-crypt-v2 pred 2.6, nesie číslo 1 a rozpoznávala sa predtým | UDP a TCP, ktorýkoľvek port | documented (zdrojový kód OpenVPN). Verejné zachytenie ukazuje iba vývojový tvar; vydanie 2.6 alebo novšie zatiaľ nie je overené na zachytení |
-| RustDesk (`rustdesk`) | klient, ktorý sa registruje u svojho rendezvous servera (UDP), alebo výmena kľúčov rendezvous servera a test NAT (TCP) | UDP a TCP, ktorýkoľvek port | documented v zdrojovom kóde programu, zatiaľ neoverené na zachytení: zaobchádza sa s tým ako s best guess |
-| TeamViewer (`teamviewer`) | cez TCP: 24-bajtová hlavička videná vo vlastných laboratórnych zachyteniach projektu (`11 30`, nulový bajt a dĺžka hlavičky `18 00 00 00` na pozícii 20), alebo dva bajty `17 24` z verejných opisov; cez UDP: dva pevné bajty na pozícii 11 | TCP a UDP **iba 5938** (náhodné dáta tam zodpovedajú hlavičke asi 1 z 2^56, staré dva bajty asi 1 zo 65 000) | **Hlavička TCP: verified** na TeamViewer 15.85.3 (dve zachytenia z 2026-12-22, Mac a telefón; iba táto verzia); `17 24` a UDP: best guess |
-| NetSupport Manager (`netsupport`) | požiadavka HTTP POST, ktorej druhý riadok je hlavička `User-Agent: NetSupport Manager/`, alebo odpoveď brány, ktorej druhý riadok je `Server: NetSupport Gateway/` | TCP, ktorýkoľvek port; inak je spojenie HTTP | best guess |
+| VNC (`vnc`) | 12-bajtový banner verzie `RFB xxx.yyy`, ktorý server pošle prvý a klient ho zopakuje | TCP, ktorýkoľvek port | zdokumentované (RFC 6143) |
+| RDP cez UDP (`rdp`, rovnaké id ako RDP cez TCP) | datagram SYN klienta: štyri bajty `FF`, príznak SYN bez ACK, dve hodnoty MTU 1132 až 1232 a datagram vyplnený na menšiu z nich | UDP, ktorýkoľvek port | zdokumentované (Microsoft MS-RDPEUDP) |
+| L2TP (`l2tp`) | požiadavka na riadiace spojenie: verzia 2, tunel a relácia 0, typ správy prvý | UDP, ktorýkoľvek port | zdokumentované (RFC 2661) |
+| PPTP (`pptp`) | požiadavka alebo odpoveď riadiaceho spojenia: 156 bajtov, magic cookie, verzia 1.0 | TCP, ktorýkoľvek port | zdokumentované (RFC 2637) |
+| STUN (`stun`) | magic cookie a dĺžka, ktorá sa zmestí do paketu; cez TCP aj za dvojbajtovou dĺžkou, ktorú pred ne dávajú peer-to-peer spojenia (ICE) a ktorá musí sedieť so správou | UDP a TCP, ktorýkoľvek port | zdokumentované (RFC 8489; RFC 4571 a RFC 6544 pre dĺžku vpredu) |
+| DTLS (`dtls`) | záznam ClientHello DTLS 1.0, 1.2 alebo 1.3 v epoche 0; aj verzie `01 00` spred štandardu (OpenSSL 0.9.8, Cisco AnyConnect), v jednom kuse, ktorý vyplní svoj záznam | UDP, ktorýkoľvek port | zdokumentované (RFC 6347, RFC 9147; `01 00`: zdrojový kód OpenSSL a openconnect) |
+| OpenVPN s tls-crypt-v2 (`openvpn`, rovnaké id ako pred 4.10.0) | prvá správa klienta, keď ohlasuje skoré vyjednávanie: typ správy 10, kľúč 0 a číslo paketu `0F 00 00 01` (OpenVPN 2.6 a novší, OpenVPN 3) alebo `0A 01 00 01` (vývojové verzie pred 2.6) s časom za id relácie. Prvá správa klienta s tls-crypt, a s tls-crypt-v2 pred 2.6, nesie číslo 1 a rozpoznávala sa predtým | UDP a TCP, ktorýkoľvek port | zdokumentované (zdrojový kód OpenVPN). Verejné zachytenie ukazuje iba vývojový tvar; vydanie 2.6 alebo novšie zatiaľ nie je overené na zachytení |
+| RustDesk (`rustdesk`) | klient, ktorý sa registruje u svojho rendezvous servera (UDP), alebo výmena kľúčov rendezvous servera a test NAT (TCP) | UDP a TCP, ktorýkoľvek port | zdokumentované v zdrojovom kóde programu, zatiaľ neoverené na zachytení: zaobchádza sa s tým ako s najlepší odhad |
+| TeamViewer (`teamviewer`) | cez TCP: 24-bajtová hlavička videná vo vlastných laboratórnych zachyteniach projektu (`11 30`, nulový bajt a dĺžka hlavičky `18 00 00 00` na pozícii 20), alebo dva bajty `17 24` z verejných opisov; cez UDP: dva pevné bajty na pozícii 11 | TCP a UDP **iba 5938** (náhodné dáta tam zodpovedajú hlavičke asi 1 z 2^56, staré dva bajty asi 1 zo 65 000) | **Hlavička TCP: overené** na TeamViewer 15.85.3 (dve zachytenia z 2026-12-22, Mac a telefón; iba táto verzia); `17 24` a UDP: najlepší odhad |
+| NetSupport Manager (`netsupport`) | požiadavka HTTP POST, ktorej druhý riadok je hlavička `User-Agent: NetSupport Manager/`, alebo odpoveď brány, ktorej druhý riadok je `Server: NetSupport Gateway/` | TCP, ktorýkoľvek port; inak je spojenie HTTP | najlepší odhad |
 
 STUN a DTLS nie sú nástroje ani tunely: na stránke Prevádzka pomenúvajú peer-to-peer médiá (kamery, hovory, WebRTC)
 a UDP podobu niektorých VPN a žiadne pravidlo pre ne nevyvoláva upozornenie. Na porte nástroja alebo tunela sa
@@ -162,11 +162,11 @@ počítajú ako „iný protokol“: UDP 5938, z ktorého sa vykľuje STUN, nie 
   User-Agent leží za 64 čítanými bajtmi a spojenie ostane HTTP; na porte 5405 NetSupport je to odhad z portu, ktorý
   hovorí, že obsah je HTTP.
 * **Varianty zdokumentovaných tvarov** (v 4.10.0 iba dokumentácia): varianty WireGuard, ktoré používajú vyhradené
-  bajty (best guess: Cloudflare WARP), sa nerozpoznávajú.
+  bajty (najlepší odhad: Cloudflare WARP), sa nerozpoznávajú.
 
 ## Tabuľka Prevádzka
 
-**Nedávne spojenia** (zoznam, ktorý sa volal *Nedávne ciele*) má jeden riadok na druhú stranu, transport a port
+**Nedávne spojenia** (zoznam, ktorý sa volal *Posledné ciele*) má jeden riadok na druhú stranu, transport a port
 služby, od najnovšieho. Nad ním sú filtračné štítky: **Všetko**, po jednom štítku na každý protokol potvrdený
 obsahom (s počtom) a dva čiarkované štítky, **≈ Odhad z portu** a **? Neurčené**. Odhad z portu nikdy nevytvorí
 štítok protokolu, pokiaľ nezaškrtnete *filtre protokolov zahŕňajú odhady z portu*, a aj vtedy si riadok ponechá
@@ -187,7 +187,7 @@ blok s napísaným popisom každého údaja.
 
 Porty odhadu pochádzajú z tabuľky dodávanej s DENIS (`src/port_table/ports.tsv`, vygenerovanej z registra názvov
 služieb IANA a z vlastných dokumentov priemyselných protokolov); DENIS ju nikdy nesťahuje a každý riadok uvádza,
-či bol porovnaný s registrom (*documented*), alebo nie (*best guess*).
+či bol porovnaný s registrom (*zdokumentované*), alebo nie (*najlepší odhad*).
 
 ## V API
 

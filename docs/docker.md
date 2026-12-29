@@ -24,6 +24,10 @@ address, and a container reachable through a published port is not one. Restarti
 does not reload or wipe the data (the entrypoint only loads the demo the first time the volume is
 empty) — remove the `denis-demo-data` volume to start over.
 
+The demo is published on this computer only (`127.0.0.1:8080`), because it speaks plain HTTP. To open it from another
+computer, use an SSH tunnel, or change the port line in `docker-compose.yml` on a network you trust. A first start that was
+interrupted while the demo data was being loaded starts the load again (4.10.1).
+
 This path needs no special network mode or Linux capabilities: ordinary bridge networking, nothing
 about a real network is touched.
 
@@ -35,7 +39,33 @@ DENIS_LISTEN=0.0.0.0:8443 docker compose up -d denis
 
 The service passes `DENIS_LISTEN` (default `0.0.0.0:8443`) and `DENIS_NO_TLS` (default empty, so HTTPS with the built-in
 certificate) to the container. Use `DENIS_LISTEN=127.0.0.1:8443` to keep the console local, or `DENIS_NO_TLS=true` behind a
-reverse proxy.
+reverse proxy. With plain `docker run` the image's own defaults apply: plain HTTP on every address. Set `DENIS_NO_TLS=` (empty) as
+well whenever the container uses the host's network, or passwords cross your network unencrypted:
+`docker run --network host -e DENIS_NO_TLS= -e DENIS_LISTEN=0.0.0.0:8443 …`.
+
+**Only x86-64.** The published image (`ghcr.io/stefanmesaros/denis`) is built for x86-64 (amd64). On an ARM64 machine (a
+Raspberry Pi, a Mac with Apple silicon) use the [installer](deployment.md#installing-on-a-linux-server-a-permanent-service), which has ARM64 programs, or
+[build the image yourself](#building-it-yourself) on that machine.
+
+**Check the image (4.10.1).** From 4.10.1 on every published image is signed by the workflow that builds the release, with
+[cosign](https://docs.sigstore.dev/) and without a stored key. With cosign 3:
+
+```bash
+cosign verify \
+  --certificate-identity https://github.com/stefanmesaros/denis-src/.github/workflows/release.yml@refs/tags/v4.10.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/stefanmesaros/denis:4.10.1
+```
+
+It ends with an error when the image is not signed or was signed by anything else. Put your version in both places. For `latest`, name
+the version you expect in the identity: the check fails when `latest` is another one. `denis-src` is the
+(private) source repository whose release workflow signs; the signature is recorded in Sigstore's public log. A tag
+can be moved later; to be sure of what you start, check and start the digest that `docker pull` prints
+(`ghcr.io/stefanmesaros/denis@sha256:…`) instead of the tag. This is a different trust anchor than that of the
+downloaded programs: Sigstore and GitHub vouch for the workflow, not the DENIS release key. Images before 4.10.1 are not signed.
+
+The service starts again by itself after a crash and after a restart of the host (`restart: unless-stopped`);
+`docker compose stop denis` keeps it stopped.
 
 This is the one that needs real trade-offs, spelled out rather than hidden in a flag:
 
@@ -114,7 +144,7 @@ docker run -d --name denis-agent --restart unless-stopped --no-healthcheck \
   -e DENIS_AGENT_ID=branch-1 -e DENIS_AGENT_NAME="Branch office" -e DENIS_AGENT_SITE=Branch \
   -e DENIS_FLOWS=true \
   -e DENIS_MASTER_CA_PEM="$(cat ca.pem)" \
-  ghcr.io/stefanmesaros/denis:4.4.0 agent
+  ghcr.io/stefanmesaros/denis:latest agent
 ```
 
 Or with Compose, from a checkout of this repository (it builds the image locally):
@@ -156,9 +186,8 @@ appear under *Sites* on your own setup, the same honest gap stated for the colle
   `Run.listen` — setting the environment variable silently did nothing, and the console kept
   binding to `127.0.0.1` inside the container, unreachable through the published port. Fixed in
   `src/main.rs` to match `Run`'s existing convention.
-* `DENIS_NO_TLS=1` is not a valid value — clap parses a plain `bool` env var with Rust's own
-  `bool::from_str`, which only accepts the literal strings `true`/`false`. `denis run` refused to
-  start at all until the Dockerfile used `true`.
+* `DENIS_NO_TLS=1` was not a valid value: `denis run` refused to start until the Dockerfile used `true`. From 4.10.1 every
+  on/off setting takes `true`, `1`, `yes` or `on`, and `false`, `0`, `no`, `off` or nothing.
 
 None of these would have been caught by reading the Dockerfile; all three only showed up by
 actually building the image and starting a container from it.

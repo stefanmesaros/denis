@@ -55,7 +55,7 @@ Seules les petites lignes des clés de données sont chiffrées à nouveau (une 
 4. Tout est relu avec la nouvelle clé.
 5. Alors seulement `secrets.key` est remplacé (de façon atomique). La clé précédente reste en **`secrets.key.old`** : les sauvegardes faites avant la rotation ne s’ouvrent qu’avec elle. La valeur de contrôle de la paire dans la base partagée est mise à jour.
 
-Si quelque chose échoue, `secrets.key` est toujours l’ancienne clé et les bases sont soit encore sous elle, soit en partie sous la nouvelle ; **relancez la commande** (ne supprimez pas `secrets.key.new` ni le journal). `denis secrets status` dit quand une rotation est inachevée.
+Si quelque chose échoue, `secrets.key` est toujours l’ancienne clé et les bases sont soit encore sous elle, soit en partie sous la nouvelle ; **relancez la commande** (ne supprimez pas `secrets.key.new` ni le journal). D’ici là, un locataire dont la clé de données est déjà sous la nouvelle clé maîtresse n’est pas ouvert avec l’ancienne, et rien n’est modifié dans sa base. `denis secrets status` dit quand une rotation est inachevée.
 
 Quand vous n’avez plus besoin des sauvegardes d’avant la rotation, et après qu’un démarrage a montré que tout fonctionne :
 
@@ -64,6 +64,15 @@ denis secrets retire-old-key --confirm
 ```
 
 Il vérifie que rien dans l’installation n’a encore besoin de l’ancienne clé, écrase le fichier et le supprime.
+
+**Un locataire sans sa base de données** (4.10.1). Quand la base d’un locataire enregistré n’est pas là (un disque non
+monté, un fichier mis de côté), `rotate-master` et `retire-old-key` le nomment et s’arrêtent : ses secrets resteraient
+sous l’ancienne clé et seraient perdus avec elle. Remettez la base en place, ou ajoutez `--without-missing` quand ce
+locataire n’en a pas. Un locataire dont la clé de données ne s’ouvre pas avec le `secrets.key` actuel n’est pas
+ouvert, et rien n’est modifié dans sa base.
+
+Avec SQLite, `rotate-master`, `migrate` et `downgrade-envelope` sont refusés tant que DENIS tourne sur la base, et
+DENIS ne démarre pas tant qu’ils ne sont pas terminés (4.10.1).
 
 **Sur une paire PostgreSQL** (la paire est Expérimentale, comme dans [Haute disponibilité](high-availability.md)) :
 
@@ -120,4 +129,4 @@ Le locataire actif à la source n’est pas modifié. Le fichier d’export rest
 
 Testé sur SQLite et sur PostgreSQL 16 : une rotation relit chaque valeur (identifiants de connecteurs, clés d’IA, canaux de notification, communautés SNMP, clés Autopilot, abonnements push, applications d’authentification), un échec au milieu ne change rien, la rotation de la clé maîtresse peut être interrompue et terminée, et les états dangereux sont refusés avant toute écriture. Non testé : une rotation d’une très grande installation (meilleure estimation : quelques secondes), la procédure pour une paire sur deux nœuds réels.
 
-<!-- source-sha256: e4ef9773df1a98401fa01f6aedfe3037e169cc78c3320475f648da30090d195b -->
+<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->

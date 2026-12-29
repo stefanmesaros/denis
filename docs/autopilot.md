@@ -44,11 +44,11 @@ You choose the mode in **Settings → Autopilot** (tab *Mode*; the other tabs ar
 |---|---|---|
 | **Off** (the default on every install) | Nothing. | Decides nothing, proposes nothing, sends nothing. |
 | **Shadow** | Watches and records what it *would* have done: which alerts it would have interrupted you about, which it would have put in the briefing, what it would have proposed. Shows you a report. | Changes nothing, files nothing, sends no message, and a shadow proposal cannot be applied. |
-| **Active** | Acts within the allowed action classes, below. | Never blocks, unless you also switched on [Autopilot may block](#autopilot-may-block-experimental). Every action has an undo and an audit entry. |
+| **Active** | Acts within the allowed action classes, below. | Never blocks, unless you also switched on [Autopilot may block](#autopilot-may-block-experimental). Every action has an audit entry, and an undo unless it only confirmed a fact (the table below). |
 
 Turning Autopilot on always starts in shadow mode. To go from shadow to active you need all of:
 
-* at least **7 days** in shadow (14 is suggested for a business; the minimum can be raised, not lowered),
+* at least **7 days** in shadow on which DENIS really watched (a pause and a stopped service do not count; 14 is suggested for a business; the minimum can be raised, not lowered),
 * to have **opened the shadow report** during that shadow period (it counts, and so does its agreement figure for
   auto-filing, only when opened by an administrator who may decide for the whole installation: not through an API
   token, an MSP connection or an account limited to some sites),
@@ -74,14 +74,17 @@ what you actually did:
 * the questions it would have asked and whether you later did the same thing by hand,
 * what the AI cost, and how often its answers were rejected.
 
-Auto-file (below) cannot be switched on until the agreement is **95 %** or better.
+Auto-file (below) cannot be switched on until the agreement is **95 %** or better over at least 10 alerts that you
+closed yourself, in the report of the whole shadow period (not of a shorter window you chose). When a later report shows
+less, auto-file files nothing until it is reached again.
 
 ## What it decides: four buckets
 
 Every alert, or group of related alerts about one device, goes to one of:
 
-1. **Interrupt now**: a message to your phone, immediately.
-2. **Daily briefing**: one message a day at your briefing time (08:00 by default).
+1. **Interrupt now**: a message to your phone, within about a minute.
+2. **Daily briefing**: one message a day at your briefing time (08:00 by default). It covers the time since the
+   briefing before it (at least 24 hours, at most 7 days), so a late or missed briefing leaves nothing out.
 3. **Weekly report**: a section of the weekly report.
 4. **Filed**: acknowledged with a reason, visible and undoable (only with auto-file on, see below).
 
@@ -102,15 +105,14 @@ hold back everything except what must interrupt.
 ## What it may do: action classes
 
 Autopilot only ever proposes actions from a closed list, built by DENIS from facts it holds. Each has a
-class that sets how much proof it needs from you.
+class that sets how much proof it needs from you. In this release Autopilot proposes: confirming a device, allowing a
+provider for a device, filing low alerts, acknowledging a cluster as expected, and a link to a block suggestion.
 
 | Class | What | Who decides | From a phone | Undo |
 |---|---|---|---|---|
 | 1 File | acknowledge `low` alerts you already called expected, on routine kinds of device | Autopilot, **only if** auto-file is on and the agreement gate was met | not applicable | 30 days, listed in the briefing |
-| 2 Confirm facts | "Is this device yours?"; mark a device sensitive | you | one tap | edit the device |
-| 3a Watch more | turn on passive DNS; pause Autopilot | you | one tap | one click |
-| 3b Accept as normal | allow one provider for one device; a quiet exception for one rule on one device; acknowledge a cluster as expected | you | tap **and** your password or passkey on the phone | 30 days; the exception itself lasts 180 days, then you are asked again |
-| 3c Tune | an existing rule-settings draft; make a device's noise profile quieter | you | passkey (or your password) on the phone | 30 days |
+| 2 Confirm facts | "Is this device yours?" | you | one tap | edit the device |
+| 3b Accept as normal | allow one provider for one device; acknowledge a cluster as expected | you | tap **and** your password or passkey on the phone | 30 days |
 | 4 Enforce | **none**: Autopilot only links to the console's block review (unless the separate, off-by-default [Autopilot may block](#autopilot-may-block-experimental) is switched on) | an administrator in the console | link only, no approve button | the block review's own unblock |
 
 A **refusal list** is checked when an option is built and again when it is applied. Among other things,
@@ -118,9 +120,8 @@ Autopilot never quiets, files or allows: a kind that is never routine, an alert 
 hatch (a risky port, a large first transfer to a new provider, a threat-list match), an alert that
 belongs to an incident that needs attention, the gateway, the DENIS host or an industrial device; never
 files anything above `low`; never works on more than one device at a time; never creates an exception
-that drops alerts; never disables a rule, sets a weight to zero or raises a minimum score; and takes no
-action about a device whose name looks like an instruction to an AI system (except marking it sensitive
-or confirming it).
+that drops alerts; never disables a rule, sets a weight to zero, lowers the score of a rule or raises a minimum score; and takes no
+action about a device whose name looks like an instruction to an AI system (except confirming it).
 
 Before an approved action is applied, Autopilot checks again that the alerts still exist and are still
 open, that nothing more serious has joined them, that the device still exists and that the action is
@@ -197,19 +198,26 @@ administrator, so it works only while that account is an enabled administrator w
 otherwise every tap is refused and nothing is spent. Messages without tokens (the briefing, an
 interruption) still go to every installed web app.
 
-* Classes 2 and 3a: the token alone (one tap).
+* Class 2: the token alone (one tap).
 * Class 3b: the token **and** your password or passkey on the phone.
-* Class 3c: a passkey tied to this one question (or your password if you have no passkey).
 * Class 4: never from a phone.
 
-Phones are paired with a one-time code from the console. Paths: ntfy (works behind NAT, no open port
-needed), the installed web app with Web Push, and a Telegram bot. Actionable ntfy messages need an
-access-controlled topic.
+Phones are paired with a one-time code from the console. Revoking the phones of an account also
+takes away its right to approve from a phone; pairing one again gives it back (4.10.1). Paths: ntfy (works behind NAT, no open port
+needed), the installed web app with Web Push, and a Telegram bot. ntfy messages have buttons only on an
+access-controlled topic and with a **reply token** of their own (4.10.1): a second access token, made on your ntfy
+server, that may only write to the reply topic (*Pair a phone*, *Enter a reply token*). Everybody who can read a message can
+read the token in its buttons, so DENIS never puts the channel's own token there. Without a reply token a message carries
+the Details link only; a pairing made before 4.10.1 has none until you enter it.
+
+When an account is disabled or deleted or loses the administrator role, the ntfy and Telegram pairings it made are
+removed with its web app subscriptions (4.10.1). A pairing made before 4.10.1 does not say who made it and is
+removed then too: pair again.
 
 Messages are sent to the paired ntfy topics, Web Push subscriptions and Telegram chats, and to every
 channel whose policy is *autopilot*. When one of those channels has not delivered for an hour, an
 interruption also goes to the other channels that take important or Autopilot alerts, so one broken
-channel never means silence. Delivery is tested against local simulations of ntfy, Web Push and the
+channel never means silence. The Telegram bot writes in English only. Delivery is tested against local simulations of ntfy, Web Push and the
 Telegram bot API; round trips with real phones are not verified yet (see below).
 
 ## Questions over time
@@ -219,6 +227,9 @@ Telegram bot API; round trips with real phones are not verified yet (see below).
   mode in force; in shadow mode nothing can be approved.
 * When a cluster gets new alerts, a new question about the same alerts replaces the older one (the older
   one is *superseded*), so only one waits.
+* When alerts only leave a cluster (you acknowledge one, one grows older than Autopilot looks back, an incident's window
+  ends), what is left was said already: there is no second message, and a question that still waits stays as it was asked
+  (4.10.1). A new alert, a higher priority or a change of the incident is a new message.
 * A block suggestion that keeps matching is one decision and one message, not one per observation.
 * An approved proposal whose apply was stopped half way (a restart, a lost lease) is marked *failed*
   with the note "stopped while being applied: check" after 10 minutes; when what it did can be taken
@@ -267,8 +278,8 @@ same checks, the kill switch, the hourly limit, the ledger and the audit log.
 
 **What it never does.**
 
-* It never acts on the model's opinion alone: the trigger is a rule or detector severity. The model can only lower: an
-  answer of "likely benign" ends it.
+* It never acts on the model's opinion: the trigger is a rule or detector severity, and the AI model is not asked about
+  an alert that must interrupt, so its answer can neither start nor stop an automatic block.
 * It never acts on OT devices, network or server infrastructure, the gateway, DENIS itself, a device you marked
   sensitive, or anything the guards refuse (uplinks, protected addresses, the address you are signed in from).
 * A block suggestion of a rule is acted on no further than the rule would act by itself (4.6.1): its response is set to

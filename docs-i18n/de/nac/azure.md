@@ -10,7 +10,7 @@ Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehn
 
 ## Was die alte „Sperre“ wirklich ist
 
-Vor 4.1 verschob die Sperre dieses Konnektors jede Netzwerkschnittstelle einer VM in eine Netzwerksicherheitsgruppe (NSG), die Sie für die Quarantäne angelegt haben. Das war immer eine **Quarantäne der Maschine**, keine Sperre einer Adresse, und DENIS nennt es jetzt so (*Quarantäne*, Methode `nsg_swap`). Die alten Schaltflächen *Blockieren* und *Entsperren* tun weiterhin genau dies, nach VM-Name, und alte Datensätze funktionieren weiter. Seit 4.5.0 lehnen die alten Wege einen VM-Namen ab, den die Geräteliste von DENIS nicht kennt (durch den Azure-Cloud-Import oder einen Hostnamen): Ohne ihn kann DENIS nicht prüfen, dass die VM nicht DENIS selbst, das Gateway oder ein geschütztes Gerät ist. Führen Sie zuerst den Cloud-Import für das Abonnement aus.
+Vor 4.1 verschob die Sperre dieses Konnektors jede Netzwerkschnittstelle einer VM in eine Netzwerksicherheitsgruppe (NSG), die Sie für die Quarantäne angelegt haben. Das war immer eine **Quarantäne der Maschine**, keine Sperre einer Adresse, und DENIS nennt es jetzt so (*Quarantäne*, Methode `nsg_swap`). Die alten Wege gibt es nicht mehr (*Blockieren …* seit 4.7.0, *Entsperren …* seit 4.9.0). Eine Aktion lehnt einen VM-Namen ab, den die Geräteliste von DENIS nicht kennt (durch den Azure-Cloud-Import oder einen Hostnamen): Ohne ihn kann DENIS nicht prüfen, dass die VM nicht DENIS selbst, das Gateway oder ein geschütztes Gerät ist. Führen Sie zuerst den Cloud-Import für das Abonnement aus.
 
 ## Was DENIS auf Azure tun kann
 
@@ -31,7 +31,7 @@ Warum eine eingehende und eine ausgehende Regel: DENIS kann nicht wissen, ob Ihr
 3. **Quarantäne-NSG** und, wenn Sie die Host-Sperre wollen, eine **Isolations-NSG**: Legen Sie sie an und geben Sie DENIS ihre vollständigen Ressourcen-IDs. DENIS legt ihre Regeln nie an und ändert sie nie.
 4. **NSG für die Sperrregeln von DENIS (nur für Datenflusssperren).** Legen Sie eine NSG an, die für die Regeln von DENIS gedacht ist, **hängen Sie sie** an die Netzwerkschnittstellen oder Subnetze der Maschinen, die sie schützen soll, und geben Sie DENIS ihre vollständige Ressourcen-ID. DENIS verwendet darin ein Band von 100 Prioritätsnummern (standardmäßig ab 100, in den Konnektor-Einstellungen als *Erste Prioritätsnummer für DENIS-Regeln* von 100 bis 3997 einstellbar): die niedrigsten freien Nummern des Bandes. **DENIS lehnt ab, wenn eine Regel von Ihnen, die Datenverkehr erlaubt, eine niedrigere Nummer hat** als die Nummer, die es verwenden würde, weil diese Regel den Datenverkehr noch durchlassen könnte. Geben Sie Ihren eigenen Erlaubnisregeln höhere Nummern (ein Standard ab 300 ist in Ordnung).
 5. Füllen Sie den Konnektor aus: *Mandanten-ID*, *Client-ID*, *Client-Secret* (Geheimnis), *Abonnement-ID*, *Ressourcengruppe*, *Quarantäne-NSG*, optional *Isolations-NSG* und *NSG für DENIS-Sperrregeln* sowie die VM-Namen, die nie gesperrt werden sollen.
-6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln in dieser NSG schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Es braucht die NSG-ID oben. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln in dieser NSG schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Es braucht die NSG-ID oben. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Minimale Berechtigungen
 
@@ -49,7 +49,7 @@ Die alten Wege nehmen einen VM-Namen. Die neuen Aktionen nehmen die **private IP
 
 ## Markierungen an den Netzwerkschnittstellen
 
-Jede Schnittstelle, die DENIS über die neuen Aktionen ändert, bekommt vier Tags: `denis-owner` (der Eigentümer-Tag dieser Installation), `denis-action` (die Aktions-ID), `denis-prior-nsg` (die NSG, die sie hatte, oder `none`) und `denis-nsg` (die NSG, die DENIS dort eingesetzt hat). Ihre eigenen Tags bleiben erhalten. Sie entfernen sich selbst, wenn die Aktion endet. Die Tags machen einen Tausch im Portal sichtbar und lassen DENIS einen Tausch finden, dessen Datensatz verloren ging (ein verwaistes Objekt, unter *Zustand* aufgeführt und dort entfernt): Ein verwaistes Objekt wird nur dann auf seine frühere Gruppe zurückgesetzt, solange es noch die Gruppe trägt, die DENIS hineingetauscht hat. NSG-Regeln können keine Tags tragen, daher trägt eine Regel `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` in ihrer Beschreibung (höchstens 140 Zeichen) und den Namen `denis-<tag>-<id>`. Text, den Sie als Begründung eingetippt haben, wird nie an Azure gesendet. DENIS löscht nur Regeln, die seine eigene Eigentümermarkierung tragen. Eine Regel mit einem Namen im DENIS-Stil, die sie nicht trägt, wird nie angefasst, und die Aktion wird abgelehnt.
+Jede Schnittstelle, die DENIS über die neuen Aktionen ändert, bekommt vier Tags: `denis-owner` (der Eigentümer-Tag dieser Installation), `denis-action` (die Aktions-ID), `denis-prior-nsg` (die NSG, die sie hatte, oder `none`) und `denis-nsg` (die NSG, die DENIS dort eingesetzt hat). Ihre eigenen Tags bleiben erhalten. Sie entfernen sich selbst, wenn die Aktion endet. Die Tags machen einen Tausch im Portal sichtbar und lassen DENIS einen Tausch finden, dessen Aktion beendet ist oder dessen Datensatz verloren ging (ein verwaistes Objekt, unter *Zustand* aufgeführt). DENIS setzt ein verwaistes Objekt nur anhand seines eigenen Datensatzes der Aktion zurück und nur, solange es noch die Gruppe trägt, die DENIS hineingetauscht hat. Ist der Datensatz verloren, lehnt DENIS ab und zeigt, was das Tag `denis-prior-nsg` sagt: Prüfen Sie es und setzen Sie es selbst zurück, denn jeder, der Tags schreiben darf, kann es ändern. NSG-Regeln können keine Tags tragen, daher trägt eine Regel `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` in ihrer Beschreibung (höchstens 140 Zeichen) und den Namen `denis-<tag>-<id>`. Text, den Sie als Begründung eingetippt haben, wird nie an Azure gesendet. DENIS löscht nur Regeln, die seine eigene Eigentümermarkierung tragen. Eine Regel mit einem Namen im DENIS-Stil, die sie nicht trägt, wird nie angefasst, und die Aktion wird abgelehnt.
 
 **Ein Wiederherstellen überschreibt nie die Änderung eines anderen.** Wenn eine Aktion endet, setzt DENIS eine Schnittstelle nur zurück, solange sie noch die NSG trägt, die DENIS hineingetauscht hat. Hat ein Administrator sie inzwischen anderswohin gerichtet, lässt DENIS sie in Ruhe, nimmt nur seine eigenen Tags ab und vermerkt das in den Schritten der Aktion.
 
@@ -137,4 +137,22 @@ Aus dem Code dokumentiert; nicht auf Azure ausprobiert.
   unbekannt.
 * Die alten Wege schreiben eine Schnittstelle mit ihrem `etag`, sodass eine seit dem Lesen durch DENIS gemachte Änderung abgelehnt, nicht überschrieben wird.
 
-<!-- source-sha256: fd0f69f229cc847e48a38115089ef1272565ea8fcb67dad4d86df0d3554b5c46 -->
+## 4.10.1: angenommene Schreibvorgänge und Aufhebungen
+
+Aus dem Code dokumentiert; nicht auf Azure ausprobiert.
+
+* Ein Schreibvorgang, den Azure angenommen hat (`202`) und der mit *Fehlgeschlagen* oder *Canceled* endet oder dessen Status
+  nicht abgefragt werden kann, ist „nicht bekannt“, nie „abgelehnt, nichts wurde geändert“: Azure kann die
+  Schnittstelle auf der neuen NSG lassen. Die Aktion bleibt offen und kann aufgehoben werden.
+* Ein Aufheben versucht jede Schnittstelle der Maschine. Eine, die nicht zurückgesetzt werden kann, hält die Aktion
+  offen und wird genannt; die anderen werden zurückgesetzt.
+* Wurde die NSG, die eine Schnittstelle vor der Quarantäne hatte, inzwischen gelöscht, sagt das Aufheben das und
+  ändert an dieser Schnittstelle nichts: Setzen Sie in Azure eine andere NSG darauf, und heben Sie dann erneut auf.
+* **Aufheben ohne NSG.** Nach einer solchen Ablehnung bietet die Aktion *Ohne NSG aufheben…* an. Das braucht ein
+  Häkchen und Ihr Passwort, wird ins Audit-Protokoll geschrieben und nimmt die Gruppe von DENIS von dieser
+  Schnittstelle, ohne eine andere zu setzen. Dann filtert nur die NSG des Subnetzes, falls es eine gibt, die Maschine,
+  und sie kann zum Internet offen sein. DENIS tut das nur bei einer Schnittstelle, deren frühere NSG laut Azure
+  gelöscht ist, nur für das eine Aufheben, das die Person verlangt hat, und nie, wenn die Zeit abläuft, bei *Jetzt
+  erneut versuchen* oder in der Automatisierung.
+
+<!-- source-sha256: 966d560176861ea3785605992c49bbfa66818fe33e376f239b8c22844ee0f305 -->

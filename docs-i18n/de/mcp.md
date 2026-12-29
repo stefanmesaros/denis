@@ -38,7 +38,7 @@ wird (**Einstellungen, KI-Funktionen, Assistenten, die DENIS lesen (MCP)**). Kur
   Chat-Vorlagen (`<|`, `</`) zählen weiterhin (durch Tests verifiziert).
 * **Nie**: Passwörter, Token, Schlüssel, Sitzungen, Lizenzschlüssel, gespeicherte Einstellungen, Verantwortliche, Abteilungen, die
   Notizen eines Geräts, Preise, E-Mail-Adressen, die Benutzernamen von Personen (wer ein Gerät angelegt oder bearbeitet, eine
-  Warnung oder einen Vorfall bestätigt oder geschlossen, eine Reaktion gestartet oder freigegeben, über einen Vorschlag entschieden
+  Warnung oder einen Vorfall bestätigt oder geschlossen, eine Reaktion gestartet oder aufgehoben, über einen Vorschlag entschieden
   hat) und warum, was eine Bearbeitung geändert hat (die alten und neuen Werte), Konversationen zwischen Geräten, Verzeichnisnamen,
   Fehlertexte, Dateipfade.
 * **Der Verlauf eines Geräts** (`device_history`): Jeder Satz der Zeitachse gibt nur die für ihn in `docs/mcp-tools.json`
@@ -143,14 +143,16 @@ Feld-Erlaubnisliste gekürzt. Kein Werkzeug schreibt, handelt, exportiert oder l
 | `planned_device_counts` | Geplante Geräte | `GET /api/planned-devices/counts` | keine | Wie weit ist der Plan der Geräte? |
 <!-- mcp-tools:end -->
 
-Jede Antwort ist ein Umschlag: `tool`, ein konstanter `notice`, `as_of` (die Zeit des Lesens, UTC), `item` oder `items`,
-`rows`, `total`, wo das Lesen es kennt, `truncated`, `next_cursor`, `suspicious` und `console_path` (wo der Datensatz in der
-Konsole liegt). Eine Seite hat standardmäßig 25 Zeilen und höchstens 100; ein Ergebnis ist höchstens 64 KiB groß. Eine Seite, die
-eine Grenze überschreiten würde, endet bei der letzten passenden Zeile und sagt `truncated: true` mit einem Cursor für die nächste
-Seite; Zeilen werden nie still weggelassen. `list_alerts` blättert nach Zeit und ID (das `before_id` der Route, 4.9.0), geht also
-durch eine Sekunde mit mehr als 1.000 Warnungen weiter; `truncated: true` ohne Cursor bleibt für den Fall, dass ein Lesen von der
-Route selbst abgeschnitten wird (schränken Sie die Frage mit `since`, `until`, `kind` oder `device_id` ein). Ein Cursor ist an sein
-Werkzeug, seine Argumente und sein Token gebunden und läuft ab, wenn DENIS neu startet oder das Paar umschaltet („Neu beginnen“).
+Jede Antwort ist ein Umschlag: `tool`, ein konstanter `notice`, `as_of` (die Zeit des Lesens, UTC), `item` oder
+`items`, `rows`, `total`, wo das Lesen es kennt, `truncated`, `next_cursor`, `suspicious` und `console_path` (wo der
+Datensatz in der Konsole liegt). Eine Seite hat standardmäßig 25 Zeilen und höchstens 100; ein Ergebnis ist höchstens
+32 KiB groß (die ganze Antwort, die es zweimal trägt, 80 KiB). Eine Seite, die eine Grenze überschreiten würde, endet
+bei der letzten passenden Zeile und sagt `truncated: true` mit einem Cursor für die nächste Seite; Zeilen werden nie
+still weggelassen. `list_alerts` blättert nach Zeit und ID (das `before_id` der Route, 4.9.0), geht also durch eine
+Sekunde mit mehr als 1.000 Warnungen weiter; `truncated: true` ohne Cursor bleibt für den Fall, dass ein Lesen von der
+Route selbst abgeschnitten wird (schränken Sie die Frage mit `since`, `until`, `kind` oder `device_id` ein). Ein
+Cursor ist an sein Werkzeug, seine Argumente und sein Token gebunden und läuft ab, wenn DENIS neu startet oder das
+Paar umschaltet („Neu beginnen“).
 
 ## Was nie verfügbar ist
 
@@ -220,14 +222,16 @@ Adresse des Aufrufers.
   behalten wollen.
 * **Aufbewahrt** standardmäßig 90 Tage (7 bis 730, auf der Karte); über 256 MiB je Kunde gehen die ältesten Dateien zuerst. Jedes
   Löschen ist eine Audit-Zeile `mcp.log_pruned`.
-* **Manipulationssicher erkennbar gegen eine Änderung allein an der Datei**: Jede Zeile trägt den Hash der vorhergehenden Zeile,
-  und alle 5 Minuten mit Aufrufen erhält das Audit-Protokoll je Token eine Zeile `mcp.calls` mit dem Hash der letzten Zeile.
-  **Einstellungen, KI, Assistenten, die DENIS lesen (MCP), Werkzeugaufrufe** listet die Dateien, zeigt ihre Zeilen und prüft eine
-  Datei: `ok`, `broken_at` (die erste Zeile, die nicht passt), `no_anchor` (noch nennt keine Audit-Zeile sie) oder `cannot_tell`
-  (der andere Computer eines Hochverfügbarkeitspaars hat sie geschrieben). Wer sowohl die Dateien als auch die Datenbank ändern
-  kann, kann beides ändern; das Audit-Protokoll an ein SIEM zu senden hält die Anker außerhalb des Rechners. Zeilen nach dem
-  neuesten Anker (höchstens 5 Minuten) können bis zum nächsten unbemerkt abgeschnitten werden.
-* **Export**: Ein Administrator des Kunden kann eine Datei so, wie sie ist, herunterladen (auditiert als `mcp.log_exported`; kann
+* **Manipulationssicher erkennbar gegen eine Änderung allein an der Datei**: Jede Zeile trägt den Hash der
+  vorhergehenden Zeile, und alle 5 Minuten mit Aufrufen erhält das Audit-Protokoll je Token eine Zeile `mcp.calls` mit
+  dem Hash der letzten Zeile. **Einstellungen, KI, Assistenten, die DENIS lesen (MCP), Werkzeugaufrufe** listet die
+  Dateien, zeigt ihre Zeilen und prüft eine Datei: `ok`, `broken_at` (die erste Zeile, die nicht passt), `no_anchor`
+  (noch nennt keine Audit-Zeile sie) oder `cannot_tell` (der andere Computer eines Hochverfügbarkeitspaars hat sie
+  geschrieben). Wer sowohl die Dateien als auch die Datenbank ändern kann, kann beides ändern; das Audit-Protokoll an
+  ein SIEM zu senden hält die Anker außerhalb des Rechners. Zeilen nach dem neuesten Anker (höchstens 5 Minuten)
+  können bis zum nächsten unbemerkt abgeschnitten werden; auch die Zeile, die eine Datei schließt (`mcp.log_closed`,
+  geschrieben bei einem gewöhnlichen Stopp oder beim nächsten Start nach einem Absturz), ist ein Anker (4.10.1).
+* **Exportieren**: Ein Administrator des Kunden kann eine Datei so, wie sie ist, herunterladen (auditiert als `mcp.log_exported`; kann
   diese Audit-Zeile nicht geschrieben werden, wird der Download abgelehnt, `503 mcp_audit_failed`). Ein MSP-Techniker darf die
   Dateien auflisten und prüfen, ihre Zeilen weder lesen noch exportieren (`403 mcp_remote_never`).
 
@@ -263,4 +267,4 @@ All das, hier mit seinen Belegen festgehalten: Eine Person hat es mit zwei echte
 Injektionskorpus wurde durch einen echten Client geschickt, und was das Modell tat, ist aufgeschrieben; die Sicherheitsprüfung hat
 nichts Offenes gefunden; eine Version wurde mit eingeschaltetem MCP benutzt.
 
-<!-- source-sha256: 709860c4c8fde91bb7d0f31fde454fa9c565ac99cd32c87bfff6ded6dc70238a -->
+<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->

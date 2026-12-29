@@ -144,12 +144,12 @@ none does anything until you have added a list.
 | Rule | What it detects | Needs | Never quiet |
 |---|---|---|---|
 | [`threat_list_domain`](#threat_list_domain-a-name-on-your-threat-list-looked-up-or-contacted-needs-passive-dns-or-the-capture-of-server-names-and-a-list-with-names) | a device looks up or contacts a name that one of your lists holds (and below, where the entry says so) | passive DNS or name capture | **yes** |
-| [`threat_list_url`](#threat_list_url-a-web-address-on-your-threat-list-requested-over-plain-http) | a device requests, over plain HTTP, a web address (host and path) that one of your lists holds | capture of plain-HTTP requests (a later step of 4.5) | **yes** |
+| [`threat_list_url`](#threat_list_url-a-web-address-on-your-threat-list-requested-over-plain-http) | a device requests, over plain HTTP, a web address (host and path) that one of your lists holds | capture of plain-HTTP requests | **yes** |
 | [`threat_list_address`](#threat_list_address-an-address-on-your-threat-list-contacted-needs---flows-and-a-list-with-addresses) | a device contacts an address or network that one of your lists holds | `--flows` | **yes** |
 
 **What a sensor can and cannot see** decides what each can find. DENIS sees the name in a *plain* DNS answer; DNS over HTTPS
-and DNS over TLS hide it, and so does a resolver the device uses on a link DENIS does not capture. It will see the TLS server name
-and the host and path of a plain-HTTP request where the capture of those names is switched on (a later step of 4.5; it is off
+and DNS over TLS hide it, and so does a resolver the device uses on a link DENIS does not capture. It sees the TLS server name
+and the host and path of a plain-HTTP request where the capture of those names is switched on (it is off
 by default). **It cannot see the path of an HTTPS request**: a list entry with a path matches plain HTTP only, an `https`
 entry matches nothing (the list says how many it holds), and for HTTPS only the host can match, which is a name rule.
 Encrypted Client Hello and QUIC hide the server name too. A match says a device asked for the name or the address, never that
@@ -157,12 +157,13 @@ what it got was bad.
 
 ## The rules added in 4.8, at a glance
 
-DENIS 4.8 adds three detections that read the **protocol recognised by content** (see
-[Protocol recognition by content](deployment.md#protocol-recognition-by-content)). Each judges only a flow whose protocol was
+DENIS 4.8 adds eight detections: three read the **protocol recognised by content** (see
+[Protocol recognition by content](deployment.md#protocol-recognition-by-content)), two read what a syslog sender reports and three
+look at the use of AI services. Each of the first three judges only a flow whose protocol was
 decided from the first packets; a flow with no decision (a connection DENIS did not see begin, a tunnel inside TLS,
-recognition switched off or paused) is never judged, and no rule here reads a port to guess a protocol. **On an installation
+recognition switched off or paused) is never judged, and none of them reads a port to guess a protocol. **On an installation
 that already existed they arrive switched off** and carry the mark **New in 4.8.0** ([how that works](#new-rules-in-a-release));
-none is recommended, because each has ordinary causes. All three need `--flows` on the link to the internet: the recognition
+none is recommended, because each has ordinary causes. The first three need `--flows` on the link to the internet: the recognition
 works on traffic between a device and the internet, and **flows between two local devices are not judged in this release**.
 
 | Rule | What it detects | Needs | Never quiet |
@@ -255,6 +256,9 @@ it. A private-MAC newcomer whose hostname matches a device with a private MAC se
 as "probably <name> with a new private address", and is quiet for a personal device; a vendor-MAC newcomer is
 never treated this way.
 
+*Since 4.10.1* this holds only when the earlier device was gone before the newcomer came. While it is still on the network, the newcomer is
+an ordinary new device: a host name is easy to copy.
+
 ### `volume_anomaly`: unusual outbound volume *(needs `--flows`)*
 Bytes sent outside in a 5-minute window exceed the device's own average by ≥3 standard deviations (the
 deviation is floored so very regular devices do not alert on trivial changes; buckets under 5 MB are ignored).
@@ -270,6 +274,9 @@ floor is 5 MB, 25 MB for an IoT cloud device towards a provider it uses (5 MB to
 for a personal device; smaller transfers that would have alerted are recorded quietly (`profile_floor`). Never
 quiet: most of the bytes going to a provider the device never used (+15), and 200 MB or more in one bucket from a
 device that is not a server or NAS.
+
+*A raised transfer is not usual yet (4.10.1):* a day's peak counts from noon of the next day on. Until then the same amount is raised
+again, at most once an hour.
 
 ### `unusual_hours`: active when it never is *(needs `--flows`)*
 After a week of history, activity (≥ 50 kB) in an hour of the day in which the device was active on **fewer than 3** of its
@@ -297,16 +304,28 @@ takes ≥3 addresses in 10 minutes. Not subject to learning. At most 5 alerts pe
 own, the evidence adds the question "two hardware addresses of one machine?" (a second network interface of that host that
 answers for the same address). It is a hint only: the alert is not suppressed and the score is the same.
 
+*DENIS's own address (4.10.1):* a claim of the address DENIS itself uses is read like any other, and so is a claim or an IPv6 router
+advertisement that carries this machine's own hardware address as its Ethernet source but names another one. DENIS's address stays
+with this machine however long it was not heard, so another device that claims it is always a conflict. Another network interface of
+the same machine that answers for it raises nothing. DENIS reads the machine's address at its start: after its DHCP address changed,
+a device that got the old one is no conflict.
+
 *Sibling interfaces:* one router or access point often answers for the same IP from several radios or
 interfaces whose hardware addresses differ only in the last byte (seen on ASUS mesh gear). Such a pair scores 50
-lower, so it is only logged, unless the contested address is the gateway. (A forger who picks a sibling
-address is therefore only caught when the target is the gateway.)
+lower, so it is only logged. A conflict over the gateway's address gets no such discount, for IPv4 (since 4.10.1) as for
+IPv6, nor does one over the address of a server, a NAS, an industrial device or a device you rated high or critical
+(4.10.1). (A forger who picks a sibling address of any other device is therefore only logged.)
 
 *Same device and known pairs:* when both claimants share a hostname or your register name, the two addresses
 belong to one device (a second network interface, or a new private address): −40, and the event is kept quiet
-(`same_device`). A (claimant, holder, address) pair that you acknowledged as expected behaviour or a false positive,
+(`same_device`). A name you gave in the register always counts. A hostname, which a device announces itself, counts only when
+the claimant has been known for longer than the learning time, and never for the address of a server, a NAS, an industrial
+device or one you rated high or critical (4.10.1): a server with two interfaces on one network therefore raises alerts until
+the pair is known; give both the same name in the register to quiet it at once. A (claimant, holder, address) pair that you acknowledged as expected behaviour or a false positive,
 or that recurred at least three times over a day while both devices stayed in service (typical of a host with two
-interfaces on one network), is quiet from then on (`known_pair`); the first occurrence is always raised. A device
+interfaces on one network), is quiet from then on (`known_pair`); the first occurrence is always raised. An
+administrator sees these pairs in the rule's details under *Pairs of devices that are quiet* and can **Forget** one
+(4.10.1): the next conflict is judged afresh, whatever was acknowledged before. A device
 using a private (locally administered) MAC that takes over an address once is a hand-over, not a conflict; it
 only becomes one if the previous holder claims the address straight back. The gateway, and a claimant that
 takes three or more addresses, are never quieted.
@@ -361,6 +380,11 @@ key is optional and an alert stored before 4.4.2 has no `evidence` object; it ne
 interface name and agent id are cut at 64 characters. `arp_mismatch` and `ndp_mismatch` carry the same object. Scores
 and the other texts are unchanged.
 
+*A name is not always proof (4.10.1):* a device announces its host name itself. A shared host name therefore counts only when the claimant
+is known for longer than the learning period, and never for the address of a server or NAS, of an industrial device or of a device you rated
+high or critical. The same register name on both, which a person gave, always counts. The lower score of sibling interfaces does not apply
+to those addresses either.
+
 ### `lan_scan`: internal network scan *(needs traffic analysis on a mirror port)*
 An **already-known** device suddenly touches many different local hosts, or many different ports on one local
 host, within a short rolling window — the signature of a compromised device scanning the LAN, which `new_device_burst`
@@ -386,6 +410,10 @@ client's own, nearly consecutive source ports. A scan of service ports still cou
 ports mixed in; a scan that only touches the dynamic range is not reported as a port scan (best guess: rare, a
 scanner tries service ports first). The host sweep (many addresses) is unchanged. The two thresholds cannot be set below 5; a saved lower value is raised to 5
 once, with an audit entry and a Health note.
+A connection whose first packets show that the other side opened it does not count (4.10.1): a server reached by many
+clients is not a scanner. Where the record does not say who opened it, it counts as before. A connection of which only
+the device's answer (SYN+ACK) was seen counts too: a capture that sees one direction only (a mirror port of what the
+switch sends to the device or from it) can therefore count a busy server's answers to its clients. Mirror both directions.
 *Typical false positive:* a vulnerability scanner or monitoring server that legitimately sweeps the LAN — add it
 as an exception.
 
@@ -426,8 +454,8 @@ before DENIS started (nothing proves it was away), and a device that has been up
 within 5 minutes looks like a restart to this rule; a sweep of a whole /24 or any larger one is still reported.
 
 ### `iot_initiates_admin`: an IoT device opens an admin session *(needs east-west accounting or a mirror port)*
-A camera, printer, TV, smart-home gadget, phone, tablet or industrial field device (PLC, RTU, drive, sensor, building
-controller; not an HMI, SCADA server, historian or engineering workstation) **opens** SSH (22), Telnet (23), SMB
+A camera, printer, TV, smart-home gadget, phone, tablet or industrial field device (PLC, RTU, drive, sensor, safety or
+building controller, robot and similar; not an HMI, SCADA server, historian or engineering workstation) **opens** SSH (22), Telnet (23), SMB
 (445, 139), RDP (3389), VNC (5900-5903), WinRM (5985, 5986) or ADB (5555) to another device on your network. Such
 devices almost never administer others; a compromised camera spreading inward (Mirai-style) does. Only connections
 whose opener the capture proved by the TCP handshake count (east-west records with a confirmed initiator), never one
@@ -463,14 +491,16 @@ admin share cannot be told from a file share without reading the payload. Same h
 them), the alert says the source **tried to open** the service, not that it opened it, the evidence says the
 connection was not accepted (`accepted: false`), and the score is 20 lower: an attempt on a high or critical device is
 still worth a look, but nothing was reached. An attempt is never learned as a usual administrator, so a later session
-from the same source is still judged once the cooldown is over. Known limit: a SYN in the last moment of a capture
+from the same source is still judged; the cooldown of an attempt holds back only further attempts (4.10.1). Known limit: a SYN in the last moment of a capture
 window whose SYN-ACK falls in the next window reads as an attempt (best guess: rare, the two are milliseconds apart).
 
 *Learning:* the sources of admin sessions are learned for **every** device, rated or not, so rating a server critical
 later does not report its usual administrators. Learning as `iot_initiates_admin` (site learning period plus the first
 learning period of east-west data); after it, a new source into a high or critical device is reported and learned,
 and into any other device only learned. A source tagged **admin-workstation** (device panel, tags) is learned without
-an alert. At most 8 sources are kept per device (see the learning note of `iot_initiates_admin`).
+an alert. At most 8 sources are kept per device (see the learning note of `iot_initiates_admin`). For a device that had
+more, the alert says that the source is not one of the latest usual ones, not that it never connected before, and the
+score is 20 lower (4.10.1); tag the known administrators **admin-workstation**.
 
 *Score:* 60 (medium); +10 when the target is rated critical; +10 when the source is not a computer, laptop, server,
 virtual machine, thin client, hypervisor or engineering workstation; 20 less for an attempt the target did not accept. *Cooldown:* once per source and target per 24
@@ -485,7 +515,8 @@ spam-bot signature. Unlike `lan_scan` (which ignores public addresses by design)
 rotation-burst suppression actively hides a fan-out after the first few), this is judged fresh every time — the
 port is never learned as normal and never promoted to "rotating". Score 75, +1 per address beyond the
 threshold. Devices typed `server`, or whose type contains "mail", are exempt (a mail server legitimately fans
-out on 25). Public IPv6 addresses count too when IPv6 flows are on, in the same per-port window as IPv4 ones.
+out on 25). Connections the outside address opened, to a service this device offers, do not count (4.10.1); a record that
+does not say who opened it does. Public IPv6 addresses count too when IPv6 flows are on, in the same per-port window as IPv4 ones.
 
 ### `new_destination_v6` / `ndp_mismatch`: the IPv6 counterparts
 *Opt-in (`--ipv6`); see [IPv6](concepts.md#ipv6-optional).*
@@ -529,14 +560,23 @@ restarts (`router_advertisers_v6`). A challenger to the router's address is `arp
 A device that was online in ≥90% of hours over the last week (and observed ≥48 h) has not been seen for
 `--silent-minutes` (default 120). Score 45, +15 for routers/NAS/servers/cameras, +10 if it was essentially
 never offline, −10 for private-MAC devices. One alert per outage; an info event when it returns. If a remote
-agent stops reporting, **one** `agent_offline` alert is raised instead of one per device. Either alert is raised again at
-the next check when it could not be stored.
-*Needs active sweeps:* disabled under `--passive-only`.
+agent stops reporting, **one** `agent_offline` alert is raised instead of one per device; its score is weighted with
+`device_silent`, so weight 0 there also turns the alert about an agent into an info event (the notification channels'
+own message about an agent that is offline does not depend on it). Either alert is raised again at
+the next check when it could not be stored. While the ARP sweep is switched off (*Settings → Capture → Active probing*) the devices DENIS
+watches itself are not judged, because a quiet device then looks the same as one that is gone: a server that really stops is not
+reported either. After the sweep is switched on again they are judged once a sweep has finished and 15 minutes have passed. Devices
+reported by an agent are judged as before.
+*Needs active sweeps:* under `--passive-only` the devices DENIS watches itself are not judged; remote agents and their devices are.
+
+*After an agent's outage (4.10.1):* nobody watched the site while its agent was away, so the silence of its devices counts from the
+agent's return.
 
 ### `rogue_dhcp`: a new DHCP server
 A device that has not answered DHCP requests before starts handing out addresses (OFFER/ACK seen on the wire).
 Servers seen during the learning period are the normal ones and are remembered across restarts. Score 70; 40 if it
-is the default gateway (a router newly switching DHCP on). Reported once per device. A rogue DHCP server can give
+is the default gateway (a router newly switching DHCP on). An answer that carries DENIS's own address as its source is judged too,
+unless another interface of this machine sent it (4.10.1). Reported once per device. A rogue DHCP server can give
 every client a wrong gateway or DNS server, so this is worth knowing about on the first day.
 *Investigate:* the MAC and switch port in the alert; enable DHCP snooping on managed switches.
 
@@ -544,7 +584,8 @@ every client a wrong gateway or DNS server, so this is worth knowing about on th
 A DHCP server DENIS already knows starts handing out a different router (option 3) or DNS server (option 6) than
 it did before — the DNSChanger/GhostDNS pattern, invisible to `rogue_dhcp` since the server's MAC never changes.
 Score 60, or 75 when the new DNS server is a public address no device on the network already uses. Learned fresh
-per server, learning period or not, and persisted across restarts; one alert per server every six hours. When the alert
+per server and, since 4.10.1, per network it answers for (one server or relay offers each VLAN its own router),
+learning period or not, and persisted across restarts; one alert per server every six hours. When the alert
 cannot be stored, the previous router and DNS server are kept as the baseline, so the next reply raises it again.
 *Typical false positive:* none really — an administrator switching DNS providers or replacing a router is exactly
 what this is meant to surface, and it is a single acknowledgeable alert.
@@ -558,7 +599,8 @@ once and never alerts for it again. Base score 40, +25 if the new resolver is a 
 this network uses, +15 if it is a local device that is neither the gateway nor a DNS server your DHCP hands out,
 −10 for a well-known public resolver (Google, Cloudflare, Quad9, OpenDNS, …), −30 if it is the DNS server your own
 DHCP server currently hands out (a lease renewal, most likely), −20 if at least 3 other devices here already use
-it (an established resolver). One alert per device every six hours; three or more devices switching to the *same*
+it (an established resolver). One alert per device every six hours; another new resolver used within them is reported
+when it is used again afterwards (since 4.10.1), each resolver once. Three or more devices switching to the *same*
 new resolver within an hour are recorded but only the first three raise an alert, with a note that this looks like
 a deliberate network-wide change. Firing here suppresses the matching `new_destination` on port 53 for ten minutes,
 so one resolver change is one alert, not two. *IPv6 prefix rotation:* a new global IPv6 resolver with the same
@@ -573,7 +615,7 @@ resolver address — since they would export browsing data for no detection valu
 
 ### `port_move`: a device moved to another switch port *(needs switches read over SNMP — see [Switches](switches.md))*
 A registered device that had been plugged into one port for **at least 7 days** (and seen there on at least 3 polls)
-turns up on another port, confirmed by two consecutive polls. Base score 30, +25 for a device that normally stays put
+turns up on another port, of the same switch or of another switch of the same site, confirmed by two consecutive polls. Base score 30, +25 for a device that normally stays put
 (industrial equipment, a server, printer, camera, access point, firewall, point of sale, …), +15 if you rated its
 criticality high or critical, +15 if the new port or VLAN is one you watch, +10 if it moved to a different switch, −40
 for a mobile device (laptop, phone, tablet or a randomised address), −10 if the new port's name is a guess because the
@@ -660,7 +702,7 @@ scanner that hits 50 devices gives one alert listing them; further hits are coun
 **Allow this provider** in the alert dialog, is stored quietly (`known_owner`) unless the port is a risky or industrial
 one. The quiet stream's kill switch, rule exceptions and the per-rule minimum score apply as for every rule.
 
-*Marking things as expected:* a source with **Source <address> is expected for <device>** in the alert's own section
+*Marking things as expected:* a source with **Source <owner> is expected for <device>** in the alert's own section
 (administrators; it is the same action as **Allow this provider** with the source's own owner key, `POST /api/owners/allow`,
 so it is scoped to the sites you may change, audited, and keeps that owner's later contacts quiet instead of silencing
 them), the source network with **Allow this provider** (for this device or for all devices of a
@@ -685,6 +727,11 @@ collector in the LAN), where the public source address is still visible. On the 
 all. Behind double NAT or a reverse proxy the source is the proxy's address.
 *Typical false positive:* the vendor's cloud connecting in through a port forward you opened on purpose: mark its
 network as expected. *Investigate:* the port forward or UPnP rule on the router, and the device's passwords.
+
+*A second port (4.10.1):* a device is reported at most once in six hours for the same port. A port no alert named yet is reported once
+within that time as well, unless the same source network was reported within the last hour.
+
+While the rule's learning clock cannot be read, it neither learns nor judges.
 
 ### `inbound_bruteforce`: password guessing from the internet *(needs `--flows` on the link to the internet)*
 One source network (an IPv4 /24 or an IPv6 /48) completes **30 or more TCP handshakes within ten minutes** to one
@@ -874,6 +921,8 @@ restarted by hand holds it below the alert threshold like every rule.
 *Score:* 80 (high); 20 less when the device resolves names for other devices (a local DNS server or forwarder: the
 device that asked is behind it). *Cooldown:* once per device and listed entry per six hours. **Never quiet and never
 paused**, like `threat_list_match`: "This is normal" cannot hide it. Use `--rule-weight dns_threat_domain=<weight>`.
+*Incident:* an alert of high severity opens an incident on its own (4.10.1), as a name on a list you added does; one
+of a local DNS server scores lower and opens none.
 
 *Typical false positive:* a feed listing a host you use on purpose (a compromised but legitimate site): report it to
 the publisher (the next fetch drops it), add a rule exception for the devices that use it, switch that feed off, or
@@ -997,6 +1046,7 @@ dropped alert; **update the agents** for the content checks of the new protocols
 the tool", and its `recognition` entry carries `protocol` `tls` (with `basis` `port`). *What another protocol can
 and cannot say:* DENIS reads the first packets of the connections between the same two addresses on the same port
 together, so "another protocol" (or "not the tool") removes the port guess only when the record holds **one** connection.
+Two connections are told apart by the client's port or, when it is the same one, by the TCP handshake (4.10.1).
 When the device had several connections to that address and port in the 10 second window, or the record comes from an
 agent that does not say (older than 4.10.0), the alert is raised as a port guess, as before 4.10.0, and worded "port
 guess: perhaps not every connection was read" (`partly_read` `true` on the `recognition` entry). NetSupport's gateway speaks HTTP on
@@ -1020,9 +1070,12 @@ port guess afterwards. Your allowed tools apply to every basis.
 
 *Score:* 45 (low) for a workstation, phone or other device; 70 (high) for a server, NAS, industrial device or a device
 you placed at Purdue level 3 or below. A port guess scores 30 (low) and 55 (medium) instead, and is never high by
-itself: with the engineering-workstation points it is held at 69. *Cooldown:* one alert per device per hour; a tool first seen during that hour
+itself: with the engineering-workstation points or a rule weight above 1 it is held at 69. *Cooldown:* one alert per device per hour; a tool first seen during that hour
 is not learned and is reported once the hour is over. Not on the never-quiet list. Use
 `--rule-weight remote_access_tool=<weight>`.
+
+An alert whose other side is on a risky port (VNC, tcp/5900) is never quieted: it cannot be marked as normal, and an
+earlier "this is normal" mark for that destination does not cover it. Allow the tool instead if your organisation uses it.
 
 *Typical false positive:* your helpdesk's own tool on a new laptop: allow the tool. *Investigate:* ask the device's
 user; if nobody installed it, remove it and end its sessions.
@@ -1039,7 +1092,7 @@ telemetry service asking hash-like names under its own domain is one domain; a s
 (`wpad.corp.example.com`) is judged by `example`. Single labels (Chrome's random intranet probes), `.arpa`, `.local`
 and other local-only suffixes are never judged, and neither is a device that resolves names for others.
 *Learning:* while the site learns, each device learns its own peak; afterwards its threshold is twice that peak when
-that is above 50 (at most 56). *Score:* 55 (medium). *Cooldown:* one alert per device per six hours. Not on the
+that is above 50 (at most 56; a device whose learned peak is 56 or more is not judged). *Score:* 55 (medium). *Cooldown:* one alert per device per six hours. Not on the
 never-quiet list; may be paused under overload. Use `--rule-weight dns_nxdomain_burst=<weight>`.
 *Typical false positive:* a security product that checks reputations by DNS under many domains. *Investigate:* the
 examples in the alert, and what runs on the device.
@@ -1092,14 +1145,16 @@ in one window is named by the stronger (content, then protocol number, then port
 line included; the evidence has one line per kind, in a fixed order, so the same traffic gives the same text every
 time. When DENIS read the first packets on a tunnel port and they say it is not that tunnel, **no alert is raised** and
 nothing is learned: another protocol recognised on any tunnel port, first packets that match nothing on WireGuard's
-port (every packet of standard WireGuard is recognisable), or on OpenVPN's TCP 1194 or PPTP's TCP 1723 after a seen
-handshake. This holds when the record is of one connection; with several in the same window, or from an agent that does
+port (every packet of standard WireGuard is recognisable), on L2TP's UDP 1701 (4.10.1: on its port every message of L2TP
+version 2, and of version 3 over UDP, is recognised, also in the middle of a tunnel), or on OpenVPN's TCP 1194 or PPTP's TCP 1723 after a seen
+handshake. This holds when the record is of one connection (one client port, and since 4.10.1 no second connection opened from it); with several in the same window, or from an agent that does
 not say, the alert stays a port guess, worded "by port, perhaps not every connection was read" (`partly_read`). Only standard WireGuard: a variant that writes into the three reserved bytes after the type (best guess:
 Cloudflare WARP does) or uses other handshake lengths does not match, so on UDP 51820 it raises nothing; DENIS cannot
-tell such a variant from other traffic. An OpenVPN data stream on UDP 1194, L2TP on UDP 1701 after its first message and
+tell such a variant from other traffic. A well-formed DNS message is never taken for a tunnel, whatever its transaction id (4.10.1;
+before, an ordinary query could raise "OpenVPN (by content)" by chance); a real OpenVPN or WireGuard handshake on port 53 still is one. An OpenVPN data stream on UDP 1194 and
 ESP inside UDP 4500 are not recognisable, so there "no match" stays a port guess. "No match" counts only when the
-program that read the packets carries the signature: an agent older than 4.10.0 has no L2TP or PPTP signature, so its
-"no match" on 1723 is a port guess (update the agents). A kind seen by port
+program that read the packets carries the signature: an agent older than 4.10.0 has no L2TP or PPTP signature (one of 4.10.0 knows only the first L2TP message), so its
+"no match" on 1723 or 1701 is a port guess (update the agents). A kind seen by port
 alone scores 40 instead of 55 (every kind since 4.10.0; OpenVPN only before).
 
 *Learning:* each device learns the tunnel kinds it uses: silently while the site learns and for one learning period
@@ -1156,7 +1211,9 @@ above the largest count of the previous 13 days (a device that always administer
 *Learning:* the daily counts are recorded silently while the site learns and for one learning period after these rules
 first saw east-west data from the site, and always afterwards; nothing is judged before. A day that fired is recorded
 like any other: tomorrow the same behaviour is the new normal. Only days that reached 5 are stored (one byte a day, 14
-days, in the device's baseline); the day's peers are kept in memory only (at most 40 per device, 10,000 devices).
+days, in the device's baseline); the day's peers are kept in memory only (at most 160 per device, 4,000 devices).
+*Limit:* a device that administered 128 or more others on one of the previous 13 days is not judged, because the day's
+set ends before a quarter more is reached (before 4.10.1 this began at 32).
 *Score:* 60 (medium); +10 at 20 devices or more; 20 less for a server, hypervisor, NAS, storage array or virtual machine,
 or a device tagged `admin-workstation`, `monitoring` or `backup` (deployment, backup and monitoring tools do this by
 design). *Cooldown:* one alert per device per 24 hours. Not on the never-quiet list; may be paused under overload. Use
@@ -1164,7 +1221,7 @@ design). *Cooldown:* one alert per device per 24 hours. Not on the never-quiet l
 ask whoever uses the device; if nobody can explain it, isolate it and check the devices it reached (named in the alert).
 
 ### `new_admin_listener`: a device starts offering remote administration *(needs east-west accounting or a mirror port)*
-A camera, printer, TV, smart-home gadget or industrial field device (PLC, RTU, drive, sensor, building controller)
+A camera, printer, TV, smart-home gadget or industrial field device (PLC, RTU, drive, sensor, safety or building controller, robot and similar)
 starts **serving** SSH, Telnet, SMB, RDP, VNC, WinRM or ADB to other devices: a backdoor, or remote access somebody
 switched on. The device must have answered with data on a connection whose opener the handshake proved, so a connection to
 a closed port that only drew a reset never counts. Phones and tablets (file-manager apps share files) and computers,
@@ -1234,8 +1291,9 @@ the state until it is resolved. *Evidence:* the register and presence, no traffi
 of flagged devices (rebuilt from the register at most once a minute: an edit is seen within a minute) and, on its 5-second
 tick, looks at the flagged devices among those the register log says were written (a device the inventory flushed because
 it was seen), and at once at a device that was just flagged. A device is **seen** when its last-seen time is within 15
-minutes; a console edit of a flagged device is not a sighting. A merged interface of a device is not judged; the device it
-belongs to is, by its own status. *Learning:* none, judged from the first minute. *Score:* 70 (high) for lost and stolen,
+minutes and later than the last look at the register before you marked it, so a device marked just after it left is
+reported when it returns; a console edit of a flagged device is not a sighting. A merged interface is judged by the status
+of the device it belongs to: the alert is filed under the interface that was seen and says so. *Learning:* none, judged from the first minute. *Score:* 70 (high) for lost and stolen,
 45 for retired. *Cooldown:* one alert per device per 24 hours (lost, stolen) or 7 days (retired), carrying the owner and
 location from the register. A lost or stolen device is **never quiet** and the rule is **never paused**; an alert for a
 retired device can be turned down or quieted like any other. Use `--rule-weight lifecycle_device_seen=<weight>`.
@@ -1295,10 +1353,11 @@ A switch tracked for less than the learning period is not judged (its first poll
 recorded.** It is raised on a port you marked **watched** (Switches page) or when the device announces **router** capability;
 otherwise the alert is stored with severity *info* and shows in the event log, not in the alert list. A neighbour on a port
 that is not watched gets no register entry of its own: when it is not in the register, the alert is filed under the
-switch's own device with the neighbour's hardware address in it (when the switch is not in the register either, the log says
-so). *Score:* 55; 15 more on a
+switch's own device with the neighbour's hardware address in it and `filed_under_switch` in its details, and the console
+offers no action from it (when the switch is not in the register either, the log says so). *Score:* 55; 15 more on a
 watched port; 10 more for router capability; 10 more when end devices were learned on that port before. *Cooldown:* one alert
-per device (capture) or chassis (switch) per 7 days. Not never-quiet; the breaker may pause it. Use
+per device (capture) or chassis (switch) per 7 days; a record that was not raised has its own 7 days and does not hold back
+a later alert. Not never-quiet; the breaker may pause it. Use
 `--rule-weight rogue_network_device=<weight>`. *Typical false positive:* an approved desk switch or access point.
 *Investigate:* the port in the alert; what is plugged in; unplug it if it is not yours.
 
@@ -1344,7 +1403,9 @@ is in it. The set lives in memory, so after a restart a candidate is first check
 database (a few checks per window): a domain the site resolved before is never reported. **What it does not do.** It does not
 judge a device that looked up many new domains while the network learned (more than 24: a mail server, a crawler: it is "chatty"
 and never judged), a device newer in the register than the learning period, a device that resolves names for others, local-only
-names (`.local`, `.lan`, `.arpa`), dynamic-DNS names (their own rule) or failed lookups. **Time sources (4.6.2).** A device
+names (`.local`, `.lan`, `.arpa`), dynamic-DNS names (their own rule) or failed lookups. Country suffixes such as `co.uk`
+and `or.jp` come from a shipped list of the common ones; under a suffix that is not on it, and on a cloud platform where every
+customer has a name under one domain (`amazonaws.com`, `azurewebsites.net`), the whole suffix counts as one domain. **Time sources (4.6.2).** A device
 that takes its time from the NTP Pool (`pool.ntp.org`, also the vendor zones such as `0.synology.pool.ntp.org`) is handed a
 different volunteer server again and again, and some devices then look up that server's own name (often a reverse name of an
 internet provider or a hobby host), which is new to the site each time. Such a name is not judged when the device talks NTP
@@ -1494,9 +1555,12 @@ connection is planned; if not, close the port at the firewall and look at the de
 ### `syslog_login_failures`: sign-in failures reported by syslog *(needs the syslog input; Experimental)*
 *Added in 4.8. Recommended: it does nothing until the syslog input is switched on and the device is listed as a sender.*
 
-**What it detects.** At least 10 sign-in failures (`syslog_login_failures_count`) that the syslog input's recognisers read
+**What it detects.** At least 10 sign-in failures (`syslog_login_failures_count`, at most 64) that the syslog input's recognisers read
 for one device within 5 minutes (`syslog_login_failures_window_min`), on DENIS's receive time. *Score:* 55 (medium); 75 (high)
-when a successful sign-in from one of the failing remote addresses is reported within the window (the alert says so).
+when a successful sign-in from one of the failing remote addresses is reported within the window (the alert says so): at least 3
+failures of that very address came before it, or, where no address failed 3 times, as many as the busiest one had, or (4.10.1)
+one failure of it when the name that signed in is one that other addresses had tried too. A line "message repeated N times"
+counts for N failures, at most for as many as the alert needs.
 *Cooldown:* 30 minutes per device. A successful sign-in from one of the failing addresses that is reported after the medium alert, still within the window of the failures, raises the high alert once (`follows_earlier_alert: true`), even inside the cooldown. The evidence holds the message ids (at most 20), the count, the first and last receive time,
 the remote addresses (at most 8), how many user names (`user_count`; the names themselves never go into an alert, its lines
 show them, hidden from tokens, the MSP technician and roles below the setting, as RADIUS accounting), the transport and the sender entry, and `reported: true`. **Reported, not observed:** the sender stated it and DENIS
@@ -1556,7 +1620,8 @@ hundreds of megabytes to it; set `quiet_allowed_uploads` in the policy to never 
 thresholds are **best guess**: measure normal use on your network and change them. **Which devices:** the same as
 `daily_upload_new_owner` (not servers, hypervisors, storage, NAS, network equipment, the DENIS host and the default gateway;
 a server calling an AI service is `ai_service_from_unusual_device`'s). **Learning:** a device that sent the threshold or more to
-an AI service while the site learned is a regular heavy user and is not judged by this rule. *Score:* 45 (low); +10 from 200 MB;
+an AI service while the site learned is a regular heavy user and is not judged by this rule, **except** for a service your
+policy marks **Not allowed**: that one is always judged, for every device and also while the site learns (4.10.1). *Score:* 45 (low); +10 from 200 MB;
 +10 for a service marked Not allowed; +15 on an IoT or industrial device. *Cooldown:* 24 hours per device and service. The alert
 gives the service, the bytes, when the day started, the threshold, the names and what DENIS cannot see (what was sent). Not
 never-quiet; the breaker may pause it. Use `--rule-weight upload_to_ai_service=<weight>`.
@@ -1616,12 +1681,12 @@ published behaviour, not captured from a running tool (best guess).
 did not use before. A moved clock breaks the correlation of logs and the meaning of sequence-of-events records. **Evidence.** Three
 kinds: an NTP exchange (UDP port 123) between the device and another device in the east-west records (the source is the other
 device; which side asked is a guess from the ports, because UDP has no handshake, so the rule judges the record's client side
-when that side is industrial: best guess); an NTP flow from the device to an address outside your network (IPv4, one source per /24, so a pooled NTP name that answers with a new address each time is one source; from the flow
-records); and an IEC 60870-5-104 clock synchronisation command (type 103) towards an outstation (the controlling station that sent
+when that side is industrial: best guess); an NTP flow from the device to an address outside your network (IPv4, one source per /24; the NTP Pool is one source, whichever of its servers answers, when DENIS saw the device's lookup of the
+pool name in the last 24 hours, else each new /24 is a new source; from the flow records); and an IEC 60870-5-104 clock synchronisation command (type 103) towards an outstation (the controlling station that sent
 it is the source). **Learning.** Per device, up to four source fingerprints (4 bytes each) in its baseline, learned silently while
 the site learns and for the protocol's decoder grace period; a device with no learned source learns its first one silently after
 that too, because there is nothing to compare with. After that a source not on the list is reported and learned (taken back when
-the alert is lost); a fifth source pushes the oldest out. *Score:* 45; 15 more for a source outside your network; 10 more for a
+the alert is lost); a fifth source pushes out the one used longest ago. *Score:* 45; 15 more for a source outside your network; 10 more for a
 device rated high or critical. *Cooldown:* one alert per device per 24 hours. Under the minimum score (a restarted learning period)
 the new source is learned and told once, so it is stored as an info event, with no cooldown. Not never-quiet; the breaker
 may pause it with the industrial opt-in. Use `--rule-weight ot_time_source_changed=<weight>`. *Typical false positive:* a replaced time server or a
@@ -1674,7 +1739,8 @@ what is sent to other tools are the same, and an alert raised before the update 
   network, an empty name, a rule that would match every flow: each is marked where it is, and *Save rule* stays off
   (its tooltip says why) until they are fixed.
 * **Undo.** After saving, a message with **Undo** stays for 20 seconds: a new rule is removed, an edited rule goes back
-  to what it was.
+  to what it was. The rule's response is a setting of its own: when it was changed in the same save it stays as set, and
+  the message says so (4.10.1).
 
 The two kinds are described below, with their ids.
 
@@ -1768,7 +1834,7 @@ The editor is a sentence that is also the form: you choose what to watch, add co
 evidence) in groups of *all of*, *any of*, *none of* or *not all of* (one group level inside the rule, at most 12
 conditions), and say how serious a match is, how often it may repeat and whether it counts only the first time. While you
 write, DENIS checks the rule, shows its cost (cheap, moderate or expensive, in words) and what it would have done in the
-last 7 days (counted for industrial, east-west and name rules, estimated for flows; for connections coming in and for
+last 7 days (counted for industrial, east-west and name rules, estimated for flows and for every rule with a condition on an amount or on industrial commands; for connections coming in and for
 rules with a count or a sequence the preview is unavailable). Save stays off until the rule is valid, and a refusal is said in a sentence.
 A new rule is **saved on**; the switch **Rule is on** in the *Then* section of the editor saves it off instead (listed, judging nothing until
 you turn it on). The older IT and OT rules can be seen in the new form, read only: *Show in the new form* in the details of their row.
@@ -1792,7 +1858,9 @@ read in the same model (`GET /api/rules/v2` shows them, read only), and their co
 in a list. A condition is a field and its values:
 
 * the device: `subject` (devices, types, tags, networks, zones, Purdue levels), `subject_type`, `subject_vendor`, `criticality`; and for `edge` and `ot`
-  the other device: `peer`, `peer_type`, `peer_vendor`, `peer_criticality`;
+  the other device: `peer`, `peer_type`, `peer_vendor`, `peer_criticality`. A device whose vendor DENIS does not know has
+  none of the words of a vendor condition, so *the vendor is not Siemens* is true for it too: add a condition on the type
+  when such devices should stay out;
 * the traffic: `proto` (tcp, udp, icmp), `port`, `bytes_kb` (at least), and for `flow` and `inbound` the address: `remote`
   (`private`, `public`, an address or a network), `peer_country`, `peer_asn`;
 * the name: `name_suffix` (a domain and its subdomains);
@@ -1868,7 +1936,7 @@ A rule with a count or a sequence cannot be previewed and costs more points in t
 **Storage and the API.** Each rule is one saved item with a revision and a history. `GET /api/rules/v2` (everybody signed
 in) lists the rules with their state, cost and alerts of the last 7 days, and describes the fields and limits;
 `POST /api/rules/v2/validate` checks a rule and returns its canonical form, its cost and warnings; `POST /api/rules/v2/preview`
-says what a rule would have done over the last 7 days of stored data (counted for `ot`, `edge` and `dns`, estimated for
+says what a rule would have done over the last 7 days of stored data (counted for `ot`, `edge` and `dns` unless the rule has a condition on an amount or on commands, estimated for
 `flow`, not available for `inbound`, whose connections are not stored); `PUT` and `DELETE`
 `/api/rules/v2/{id}` (administrators) create, replace and delete. The rules are also in the rules file (`rules_v2`), and
 importing a file checks every rule and refuses a newer format. An id is one name across IT rules, OT rules and these.
@@ -1879,7 +1947,9 @@ name. *Import rules* reads such a file (or a whole rules file of an earlier vers
 shows a **plan** with one row per rule: *New*, *Already here, the same*, *Already here, different* (with the revision it would
 replace), *Conflict* (the id belongs to one of your IT or OT rules) or *Cannot be imported*, each refusal with its reason: more than 12
 conditions, a list with more than 200 entries, a zone or a device that does not exist here (or a zone number that is another zone
-here), more than 25 rules with a count or a sequence, more than 500 rules. Nothing is changed until you choose Import. A rule that is
+here), more than 25 rules with a count or a sequence, more than 500 rules. Nothing is changed until you choose Import. All these rules
+together may list 20,000 values (addresses, ports, names; 4.10.1): a save that would add to more is refused, a larger set
+saved before stays as it is and can only shrink. A rule that is
 already here is **never replaced unless you choose it** (replace it, import it as a copy, or leave it out); an import never switches an
 existing rule on or off and never switches *Sequences and counts (Experimental)* on (a rule that needs it is imported and says so).
 **Every imported rule arrives off** and nothing turns on by itself: you turn it on when you are ready. A rule that replaces one of
@@ -1892,6 +1962,11 @@ desktop to the internet*, *Controller talks to the internet*, *Industrial write 
 then a big upload*): each opens the editor filled in, with a draft that has conditions and no name of its own yet. Imports and
 exports are audited (`rules.import`, `rules.export`, ids only; the same selection at most once per account and hour), and over a management link they are the same class as the other
 rule changes (Configure; a dry run too).
+
+**A file that also holds settings (4.10.1).** *Import from file…* at the end of the Rules page reads a file with weights, thresholds and exceptions
+too. When the file also carries your own kind of rules, those settings are applied only if you tick *Also apply the other
+settings of this file*; the box is off, and the plan says how many rules get the weight 0, how many exceptions come in
+and how many remote access tools would be allowed. Up to 4.10.0 they were applied together with the rules.
 
 ![The templates: ready-made rules, each opening the editor filled in](img/rule-templates.png)
 
@@ -1957,6 +2032,11 @@ Details and examples are in the [OT guide](ot-guide.md). In short:
   addresses used by VPN and proxy software (`240.0.0.0/4`, `198.18.0.0/15`, `192.0.0.0/24`) are never "the internet":
   they are judged like another internal network (50). GE-SRTP (18245), PC Worx (1962) and Niagara Fox (1911) are
   TCP only, like Modbus and S7.
+  *Content (4.10.1):* when DENIS read the first packets and they are clearly another protocol (SSH, HTTP and every other
+  one it recognises by a documented signature), the finding scores 35 (low) whatever the tier above, its text says what
+  the content is, and `tier` is `content_other` with the protocol in `content`. Industrial protocols do not lower it, nor
+  do TLS and DTLS (what runs inside them is not visible), a record of several connections, or content that matches no
+  protocol DENIS knows.
   *Ports added in 4.3:* Unitronics PCOM (TCP 20256: the PLCs defaced in water utilities in 2023), Red Lion Crimson
   (TCP 789), Niagara Fox over TLS (TCP 4911), MELSEC (TCP 5006) and EtherNet/IP I/O messaging (**UDP** 2222 only:
   TCP 2222 is a common alternative SSH port and is not judged). Each is judged only on its own transport, and only
@@ -2075,7 +2155,8 @@ Details and examples are in the [OT guide](ot-guide.md). In short:
 * `ot_write_rate` *(4.3)*: a path **writes more than five times its largest hour of the last 14 days**, and at least
   100 times in the clock hour. Score 55, +10 at more than 20 times (and at least 500). *Learning:* per path, the
   largest number of writes in one clock hour of each of the last 14 days; a path is judged once this rule has known it
-  for one learning period, the site and decoder are mature and the path wrote before. The hour that alerted is
+  for one learning period and the site and decoder are mature. A known path that wrote nothing in the last 14 days (a
+  monthly batch) has no hour to compare with and alerts from 500 writes in the hour on. The hour that alerted is
   learned as well: a new steady rate (a recipe change that stays) alerts once. The learned rates are saved every ten
   minutes and read back after a restart. Once per path per six hours. At most 20,000 paths.
 * `ot_offhours_command` *(4.3)*: a **write or control command to an industrial device outside the operating schedule
@@ -2129,13 +2210,15 @@ only for devices that have been scanned (never industrial devices).
 Under *Settings* → **Network** → **Certificates and web pages** an administrator can switch on the **service probe**
 (off by default; daily or weekly). It connects only to ports the port scan **already found open** — it never looks for
 new ones — on local devices the scan is allowed to touch: never an industrial device, an excluded range, a device seen
-only through a remote agent, or anything at all when DENIS runs `--passive-only`.
+only through a remote agent, or anything at all when DENIS runs `--passive-only` or its ARP
+sweep is switched off (*only listen*).
 
 * **TLS ports** (443, 465, 636, 993, 995, 2376, 5001, 5986, 6443, 8006, 8443, 9443, 10250): one ordinary TLS 1.2/1.3
   handshake reads the certificate (subject, issuer, expiry, whether it signed itself) and the protocol and cipher; two
   short extra handshakes ask whether the service would still agree to TLS 1.0/1.1, or to RC4, 3DES, NULL, export-grade
   or anonymous ciphers, and are closed as soon as it answers. A device that only speaks TLS 1.0 still has its
-  certificate read (it is sent unencrypted before TLS 1.3).
+  certificate read (it is sent unencrypted before TLS 1.3); when none of these gave a certificate, one more handshake asks
+  with the older TLS 1.2 ciphers (4.10.1).
 * **Web ports** (80, 3000, 8000, 8080, 8888, and 443, 5001, 8006, 8443, 9443 over TLS): one `GET /`, at most 64 kB
   read, and the page's `<title>` kept. Redirects are never followed.
 
@@ -2197,10 +2280,12 @@ says whether it still announces that version; *Accept risk* works as for any fin
 
 **Where the data comes from and how it is kept.** `data/vulndata.json` ships inside DENIS (its date is shown under *Settings* →
 *Data* → **Software versions**). It is built by `tools/build-vulndata.py` (needs `curl`), which you can run yourself: it fetches the three
-sources, keeps a CVE only when its version ranges are unambiguous, and writes the file for you to read and commit. The support
+sources, keeps a CVE only when its version ranges are unambiguous, and writes the file for you to read and commit. CISA's feed of
+manufacturer advisories holds only the newest ones, so a rebuild keeps the older ones of the previous file (up to 2000, the oldest
+go first). The support
 dates can also be **refreshed by the console** from endoflife.date, weekly (on by default; an administrator can turn it
-off) or on demand: that contacts one public site and sends nothing about your network. The known-exploited list arrives
-with new DENIS releases.
+off) or on demand; the known-exploited list is refreshed in the same way from CISA, NVD and FIRST.org (above). That contacts four
+public sites and sends nothing about your network.
 DENIS never sends a version or a device name anywhere to look it up.
 
 ## Making the rules fit your network
@@ -2322,6 +2407,9 @@ decision only exists while the problem exists: if the device is fixed the entry 
 
 * **Warnings before the end**: an event `risk_expiring` (severity low, so it can go to your notification channels) 14 days
   and again 3 days before a decision ends, and `risk_expired` when it has ended and counts again.
+* **Something new under an old decision**: a decision covers the whole finding on that device, also a vulnerability or a
+  product that appears there later. When that happens, an event `risk_changed` (severity medium) and an audit entry
+  (`risk.changed`, by *system*) name what is new, once; the decision itself stays until a person changes it.
 * **Rechecks**: once a day, DENIS scans the accepted *open-port* findings again (only those devices, never industrial
   ones, and only when the console can scan), so a fix is noticed without anyone pressing *Verify*.
 * **Problem gone**: an `info` event `risk_gone` and an audit entry (`risk.gone`, by *system*) when the problem is no

@@ -31,12 +31,18 @@ Con la salud de puertos activada en un switch (Experimental, 4.6.0), la misma le
 y de errores de sus puertos y el tiempo de actividad del switch, en solo lectura: vea
 [Salud de puertos](#salud-de-puertos-tráfico-errores-y-reinicios-experimental-460).
 
-Una consulta solo lee, siempre con la comunidad de lectura (SNMPv2c) o el usuario de lectura (SNMPv3). DENIS envía **un solo
-tipo de SET**: `ifAdminStatus` de **un puerto**, solo en un switch al que usted dio una **comunidad de escritura** o un
-**usuario de escritura** aparte, y solo cuando un **administrador lo pide y lo confirma** con su contraseña (vea
-[Desactivar un puerto](#desactivar-un-puerto)). En un switch sin comunidad de escritura nunca se escribe. Una tabla que un
-switch no implementa simplemente se omite; solo un switch que no responde en absoluto es un error, que se muestra en la línea
-del switch con el motivo.
+Una consulta solo lee, siempre con la comunidad de lectura (SNMPv2c) o el usuario de lectura (SNMPv3). DENIS escribe
+**tres objetos** y nada más: `ifAdminStatus` de **un puerto** (apagarlo y encenderlo) y, para la VLAN de cuarentena,
+`vmVlan` (Cisco IOS) o `dot1qPvid` (otros switches, experimental) de **un puerto**. Solo en un switch al que usted dio una
+**comunidad de escritura** o un **usuario de escritura** aparte, y solo cuando un **administrador lo pide y lo confirma**
+con su contraseña (vea [Desactivar un puerto](#desactivar-un-puerto)), cuando termina una duración que usted fijó, o
+cuando deja que lo haga la [automatización](enforcement.md#automatización). En un switch sin comunidad de escritura nunca se
+escribe. SNMPv2c no cifra ni firma sus respuestas (documentado, RFC 3584 y RFC 3414): quien esté en el camino entre
+DENIS y el switch puede leerlas y cambiarlas, incluidas las tablas de quién está enchufado dónde. Para un switch cuyos
+puertos DENIS puede apagar, use SNMPv3 con autenticación y cifrado, o mantenga su gestión en una red propia. El plan
+de una acción de puerto en un switch leído por SNMPv2c también lo dice (4.10.1). Una tabla que un switch no implementa
+simplemente se omite; solo un switch que no responde en absoluto es un error, que se muestra en la línea del switch
+con el motivo.
 
 ## Cualquier switch gestionado con SNMP estándar (Experimental, 4.3)
 
@@ -117,8 +123,8 @@ cuyo apagado y encendido de puertos está verificado. Una línea solo se muestra
 * **Alimentación por Ethernet** (POWER-ETHERNET-MIB): si el switch la responde. Solo lectura.
 
 Cuando falta una tabla se muestra en su lugar un motivo breve (por ejemplo, *no forwarding table over SNMP*, *LLDP is off or
-not offered*, *the VLAN table answered only in part*). Evidencia: `documented` (los nombres de las tablas y los OID son los de
-las MIB estándar, RFC 4188, RFC 4363, RFC 3621, IEEE 802.1AB); `verified` (2026-10: Cisco Catalyst 2960-X y D-Link
+not offered*, *the VLAN table answered only in part*). Evidencia: **documentado** (los nombres de las tablas y los OID son los de
+las MIB estándar, RFC 4188, RFC 4363, RFC 3621, IEEE 802.1AB); **verificado** (2026-10: Cisco Catalyst 2960-X y D-Link
 DGS-1100-08V2, vea abajo); toda otra marca es `mejor estimación` hasta que haya respondido un switch real de esa marca.
 
 ### Unión de puertos: el puerto de un punto de acceso o switch que un controlador no nombró
@@ -139,7 +145,7 @@ propio switch. Usa lo ya leído (sin consultas adicionales) y solo cuando la res
   `uplink.via` puesto a `learned from <switch> by lldp` o `learned from <switch> by mac table`.
 * **Límites:** `mejor estimación`: la dirección MAC que el controlador da para un punto de acceso es la que aprende su switch.
   Algunos puntos de acceso usan una dirección MAC base distinta en su puerto Ethernet; entonces no se encuentra nada y el
-  puerto queda vacío. `verified`: todavía no en equipo real (probado solo con datos de prueba grabados).
+  puerto queda vacío. **verificado**: todavía no en equipo real (probado solo con datos de prueba grabados).
 
 ### Verificado con
 
@@ -175,7 +181,7 @@ una fecha). **Aquí nada está verificado: DENIS no ha consultado ningún switch
 | Los modelos JetStream responden a las tablas de reenvío estándar IF-MIB, BRIDGE-MIB/Q-BRIDGE-MIB y a LLDP-MIB. | mejor estimación | Los datos de las pruebas de DENIS se construyen a partir de nombres de producto de TP-Link, no capturados. DENIS lee la tabla que responda y dice en el detalle del switch cuáles lo hicieron. |
 | Los switches Easy Smart (`TL-SG105E`, `TL-SG108E`, `TL-SG1016DE`, ...) responden poco o nada por SNMP. | mejor estimación | Las fichas de venta y un informe de usuario se contradicen. DENIS lee lo que responde; un switch que solo responde a `ifTable` se lee como «solo puertos», sin ubicación. |
 | Un EAP autónomo no es un switch SNMP; DENIS lo ve por captura pasiva, DHCP y LLDP. | mejor estimación | Vea abajo. |
-| Escribir `ifAdminStatus` (apagar un puerto) funciona en algún modelo TP-Link. | **no documentado** | Ninguna página de TP-Link que DENIS encontrara lo dice. El control de puertos por la vía genérica sigue siendo **Experimental** para todo modelo TP-Link. |
+| Escribir `ifAdminStatus` (apagar un puerto) funciona en cualquier modelo TP-Link. | **no documentado** | Ninguna página de TP-Link que DENIS encontrara lo dice. El control de puertos por la vía genérica sigue siendo **Experimental** para todo modelo TP-Link. |
 
 **Cómo se reconoce un dispositivo TP-Link.** Tres indicios independientes, cada uno un voto, ninguno una orden: la **marca** a
 partir de `sysObjectID` y `sysDescr` (las filas de la empresa 11863: `t1600`, `t2600` y `t3700` JetStream, `sg3` JetStream
@@ -212,10 +218,10 @@ y [D-Link DGS-1100](nac/snmp.md#configuración-rápida-d-link-dgs-1100). A conti
    solo lectura**, y permita que la use **solo la dirección del servidor de DENIS** (una lista de acceso en el switch). En v2c la
    comunidad viaja sin cifrar, así que dele un nombre largo y aleatorio y trátela como una contraseña que cualquiera que pueda
    observar ese enlace podría averiguar.
-2. *Red* → *Equipos* → **+ Añadir un switch…**: un nombre, la dirección del switch (`192.168.1.2`, o `192.168.1.2:1161` para
-   otro puerto), la **Versión de SNMP** y la comunidad o, para SNMPv3, el usuario y sus contraseñas. La comunidad y las
-   contraseñas se guardan cifradas, no se vuelven a mostrar (déjelas vacías al editar para conservarlas) y nunca aparecen en el
-   registro de auditoría.
+2. *Red* → *Equipos* → **+ Añadir equipo…**, *Añadir un switch*: un nombre, la dirección del switch (`192.168.1.2`, o
+   `192.168.1.2:1161` para otro puerto), la **Versión de SNMP** (un switch nuevo empieza en SNMPv3, 4.10.1) y la
+   comunidad o, para SNMPv3, el usuario y sus contraseñas. La comunidad y las contraseñas se guardan cifradas, no se
+   vuelven a mostrar (déjelas vacías al editar para conservarlas) y nunca aparecen en el registro de auditoría.
 3. Pulse **Leer ahora**. Dice cuántos puertos, vecinos y direcciones MAC se leyeron, o por qué no («no hay respuesta del
    dispositivo»: compruebe que SNMP está activado, la comunidad y que UDP 161 es accesible desde el servidor de DENIS).
 4. Abra **Red** → *Mapa* para ver los switches y cables, y **Red** → *Equipos* (abra la fila del switch) para ver lo leído. El
@@ -224,7 +230,7 @@ y [D-Link DGS-1100](nac/snmp.md#configuración-rápida-d-link-dgs-1100). A conti
 
 ![Añadir equipo: elija el producto y DENIS pide solo lo que necesita](../../docs/img/network-add-equipment.png)
 
-La consulta se ejecuta desde el recolector de DENIS (no en un visor `denis serve`). El intervalo es de 5 minutos de forma
+La consulta se ejecuta desde el recolector de DENIS (no en una consola de lectura `denis serve`). El intervalo es de 5 minutos de forma
 predeterminada (de 60 a 3600 segundos).
 
 ## Desactivar un puerto
@@ -239,12 +245,12 @@ contraseña. Cada bloqueo se registra, se anuncia en todos los canales de alerta
 
 ### Activarlo (dos veces)
 
-1. *Ajustes* → **Aplicación**: *Permitir que los administradores bloqueen dispositivos desde DENIS* (desactivado de forma
+1. *Ajustes* → **Política de respuesta**: *Permitir que los administradores bloqueen dispositivos desde DENIS* (desactivado de forma
    predeterminada; este único interruptor cubre también los conectores de cortafuegos y de nube, vea
    [Zonas y políticas](segmentation.md#conectores-de-aplicación)), y el máximo de bloqueos por hora de todos los
    administradores juntos (10 de forma predeterminada). Desactivarlo detiene de inmediato los bloqueos nuevos; no vuelve a
    activar los puertos ya apagados, y volver a activarlos desde DENIS sigue funcionando.
-2. Por switch: *Red* → *Equipos* → el switch → *Editar* → **Permitir que DENIS desactive puertos en este conmutador**, e
+2. Por switch: *Red* → *Equipos* → el switch → *Editar* → **Permitir que DENIS desactive puertos en este switch**, e
    introduzca una **comunidad de escritura**. La línea de cada switch dice entonces *Control de puertos* (o *Control de puertos
    (desactivado)* mientras el paso 1 está apagado) en lugar de *Solo lectura*. Como la comunidad de lectura, no se vuelve a
    mostrar ni se registra ni audita (el registro de auditoría solo dice `port_control: true`); déjela vacía para conservarla, o
@@ -263,7 +269,7 @@ para la lectura, pero para una credencial que puede tirar puertos. SNMPv3 (abajo
 
 ### Quién puede y cómo
 
-Solo un **administrador** con sesión iniciada con permiso para desactivar puertos: nunca un observador o editor, nunca un token
+Solo un **administrador** con sesión iniciada con permiso para desactivar puertos: nunca un lector o editor, nunca un token
 de API, nunca con `--insecure-no-auth`. Un puerto se apaga desde el menú **Responder** (el panel de un dispositivo, o un puerto
 de la tabla de puertos de un switch), a través del cuadro de diálogo de respuesta y la API de acciones
 (`POST /api/nac/actions/plan` y después `/api/nac/actions/apply`). Las rutas anteriores a 4.2 (`POST /api/nac/plan` y
@@ -301,11 +307,14 @@ nombre de otro puerto (algunos switches renumeran los puertos tras un reinicio o
   Catalyst);
 * el puerto del **dispositivo que usted está usando** para esta misma petición (la dirección de su sesión pertenece a un
   dispositivo detrás del puerto: `own_session`);
-* una **tabla de reenvío leída solo en parte** (`snapshot_truncated`): un recorrido Q-BRIDGE o BRIDGE que se detuvo en un
-  límite, o las tablas por VLAN de un switch Cisco cortadas (el límite de filas, contextos de VLAN que no respondieron, o una
-  VLAN no alcanzada que ninguna consulta ha leído todavía). Las VLAN no alcanzadas que se arrastran de la consulta que las leyó
-  por última vez están completas. La lectura justo antes de una acción de puerto recorre las VLAN de un switch Cisco por páginas
-  como la consulta habitual (su propio ajuste de *VLAN leídas por consulta*, continuando donde se detuvo la última);
+* una **tabla de reenvío leída solo en parte** (`snapshot_truncated`): un recorrido Q-BRIDGE o BRIDGE que se detuvo en
+  un límite, o las tablas por VLAN de un switch Cisco cortadas (el límite de filas, contextos de VLAN que no
+  respondieron, o una VLAN no alcanzada que ninguna consulta ha leído todavía). También cuenta como leída en parte una
+  tabla que el switch devuelve desordenada, que deja de responder o que no responde aunque lo hizo en una consulta
+  anterior; una tabla Q-BRIDGE que no responde nunca se sustituye por la de BRIDGE-MIB, más corta. Las VLAN no
+  alcanzadas que se arrastran de la consulta que las leyó por última vez están completas. La lectura justo antes de
+  una acción de puerto recorre las VLAN de un switch Cisco por páginas como la consulta habitual (su propio ajuste de
+  *VLAN leídas por consulta*, continuando donde se detuvo la última);
 * una lista que DENIS no puede leer (el registro, las alertas de conflicto de direcciones, las acciones activas, las puertas de
   enlace confirmadas, las marcas de puertos y las interfaces de un dispositivo: `unreadable`): nunca se lee como vacía. Las
   alertas de conflicto de direcciones solo se consultan sobre los dispositivos detrás del puerto (su tabla de reenvío, sus
@@ -330,7 +339,7 @@ nombre de otro puerto (algunos switches renumeran los puertos tras un reinicio o
 * más del límite por hora, otra acción en curso en el mismo switch, un switch sin comunidad de escritura, o uno que no se lee
   con regularidad (DENIS no podría notar que el puerto vuelve).
 
-Permitido, pero solo tras marcar *I understand this also cuts off the devices listed above*: **varias MAC** detrás del puerto
+Permitido, pero solo tras marcar que entiende qué más se queda sin red (por ejemplo *Entiendo que esto deja sin red todo lo que hay detrás de este puerto.*): **varias MAC** detrás del puerto
 (un teléfono de mesa con un PC detrás, un switch pequeño bajo una mesa), un **vecino LLDP que no es un switch** (un punto de
 acceso: todos los clientes inalámbricos detrás de él), o **nada observado** ahora mismo en el puerto.
 
@@ -350,7 +359,7 @@ apagarlo:
 | `trunk_port` | el switch dice que el puerto es un **troncal 802.1Q** (Cisco IOS), aunque tenga una sola MAC detrás |
 | `lag_member` | el puerto es miembro de un **EtherChannel/LAG** (en cualquier switch que lo informe) |
 | `cdp_neighbour` | un dispositivo Cisco se anuncia en el puerto por **CDP** (un switch, un punto de acceso, un router, un teléfono IP Cisco) |
-| `class_unknown` | un puerto Cisco IOS cuyo modo troncal el switch no informó, salvo que detrás haya exactamente un dispositivo y ningún vecino |
+| `class_unknown` | un puerto Cisco IOS cuyo modo troncal el switch no informó, salvo que detrás haya exactamente un dispositivo y ningún vecino; o cualquier puerto mientras el switch solo haya dado una parte de una tabla que nombra vecinos, troncales o agregación de enlaces (cuando DENIS no puede mostrar que su propio camino al switch va por otro puerto, una tabla de vecinos leída en parte rechaza con `denis_path`) |
 | `behind_port` | cualquier puerto que la regla de un solo puerto no llame puerto de acceso normal (un enlace ascendente, un troncal, equipo de red aprendido ahí, spanning tree, un puerto marcado como equipo no gestionado), con el recuento y los nombres de lo que hay detrás |
 
 Estos puertos DENIS **nunca los propone** (el cuadro Responder los enumera en *Solo a mano*, con la advertencia, nunca como la
@@ -392,7 +401,7 @@ WS-C2960X-48TS-L (IOS 15.2(7)E4) con SNMPv2c y SNMPv3.
   [los pasos de SNMPv3](#configurar-snmpv3-en-un-switch-cisco-ios-catalyst-2960-x). Con solo `ifAdminStatus` en la vista,
   *Desactivar puerto* funciona y *Mover el puerto a la VLAN de cuarentena* falla en el switch.
 * **SNMPv2c:** la **Comunidad SNMP de escritura** en el formulario del switch (*Permitir que DENIS desactive puertos en este
-  conmutador*), con una vista de escritura que contenga los mismos dos objetos. **Sin la comunidad de escritura el switch no
+  switch*), con una vista de escritura que contenga los mismos dos objetos. **Sin la comunidad de escritura el switch no
   ofrece ninguna acción de puerto:** *Desactivar puerto* y *Mover el puerto a la VLAN de cuarentena* simplemente faltan en el
   cuadro Responder, sin ningún error. Si faltan las acciones, compruebe primero la comunidad de escritura.
 * Para la VLAN de cuarentena, además la propia VLAN y la marca *He probado esta VLAN* (vea
@@ -435,7 +444,7 @@ y `192.0.2.2` el switch.
 |---|---|---|---|
 | «VLANs 20, 30 did not answer their per-VLAN read; the others were read.» | Las VLAN no tienen ningún puerto activo, o el usuario de lectura no tiene contexto para ellas | `show vlan brief` (¿está la VLAN, qué puertos), `show interfaces status` (¿está *connected* alguno de esos puertos), `show spanning-tree vlan 20` (¿existe la instancia) | Ningún puerto activo: nada que arreglar, la VLAN se lee cuando haya un dispositivo en ella. Puertos activos: añada la línea `context vlan- match prefix` al grupo de lectura (SNMPv3) |
 | «The switch did not answer the per-VLAN reads (VLANs ...)» | Ningún contexto de VLAN funciona para este usuario o comunidad | `show snmp group` (el grupo de lectura necesita una segunda línea con `context vlan-`), `show snmp user` (el usuario está en ese grupo) | Añada `snmp-server group <RO group> v3 priv context vlan- match prefix read <read view>`; en SNMPv2c compruebe que la comunidad se acepta con `@<vlan>` (prueba más abajo) |
-| Desactivar puerto y Mover el puerto a la VLAN de cuarentena faltan en el cuadro Responder | No hay usuario de escritura (SNMPv3) ni comunidad de escritura (SNMPv2c) en el formulario del switch | El formulario del switch, *Permitir que DENIS desactive puertos en este conmutador* | Introduzca el usuario de escritura o la comunidad de escritura |
+| Desactivar puerto y Mover el puerto a la VLAN de cuarentena faltan en el cuadro Responder | No hay usuario de escritura (SNMPv3) ni comunidad de escritura (SNMPv2c) en el formulario del switch | El formulario del switch, *Permitir que DENIS desactive puertos en este switch* | Introduzca el usuario de escritura o la comunidad de escritura |
 | El movimiento de cuarentena falla, Desactivar puerto funciona | La vista de escritura no contiene `vmVlan` | `show snmp view \| include DENIS` (deben figurar en la vista de escritura `1.3.6.1.2.1.2.2.1.7` y `1.3.6.1.4.1.9.9.68.1.2.2.1.2`), `show snmp group` (qué vista usa el grupo de escritura) | Añada `snmp-server view <write view> 1.3.6.1.4.1.9.9.68.1.2.2.1.2 included` |
 | «The switch rejected the authentication ...» | El protocolo o la contraseña difieren entre el switch y DENIS | `show snmp user` (protocolo de autenticación y de privacidad del usuario) | IOS 15.2: SHA-1 y AES-128 en DENIS; introduzca de nuevo las contraseñas |
 | «No answer from the device» | UDP 161 bloqueado, lista de acceso, usuario o comunidad erróneos, contraseña de privacidad errónea | `show snmp user`, `show snmp group`, la lista de acceso que nombran | Permita la dirección del servidor de DENIS en la lista de acceso; compruebe el usuario y las contraseñas |
@@ -466,7 +475,7 @@ tabla de reenvío por SNMP (Cisco IOL) se leen solo para los puertos; DENIS no m
 ### Deshacer, desviaciones y qué se anuncia
 
 * **Activar** (*Red* → *Respuesta* → *Bloqueado actualmente por DENIS*, o la tarjeta del puerto en *Equipos*) requiere una
-  confirmación ordinaria y ninguna contraseña, y funciona mientras el control de puertos está desactivado. DENIS solo activa
+  confirmación ordinaria y ninguna contraseña, y funciona aunque el control de puertos esté desactivado. DENIS solo activa
   los puertos que **él** desactivó (su propio libro de acciones), tras comprobar que el índice sigue llevando el mismo nombre
   de puerto.
 * Quitar un switch, o su comunidad de escritura, mientras los puertos que DENIS desactivó siguen apagados pide antes una
@@ -476,7 +485,10 @@ tabla de reenvío por SNMP (Cisco IOL) se leen solo para los puertos; DENIS no m
   anuncia. DENIS nunca lo vuelve a desactivar por su cuenta.
 * **Reinicios**: en muchos switches un puerto desactivado por SNMP solo está apagado en la configuración en ejecución y vuelve
   a encenderse cuando el switch se reinicia, salvo que alguien guarde la configuración. **No se garantiza que un bloqueo de
-  DENIS sobreviva a un reinicio del switch.**
+  DENIS sobreviva a un reinicio del switch.** También ocurre lo contrario: si alguien guarda la configuración del switch mientras
+  DENIS mantiene un puerto apagado (o en la VLAN de cuarentena), la configuración guardada también lo contiene. DENIS solo
+  restablece la configuración en ejecución, así que tras un reinicio posterior el puerto puede volver a estar apagado (o en
+  la VLAN de cuarentena). Guarde la configuración de nuevo cuando DENIS haya liberado el puerto. (Mejor estimación: por la forma en que los switches conservan su configuración, no probado en ninguno.)
 * Todo bloqueo, activación, resultado *no confirmado* y desviación va a **todos los canales de alerta activados**, sin importar
   su puntuación mínima ni el modo de mantenimiento. Mientras haya alguna acción de DENIS en vigor, **Estado** muestra una
   advertencia que las cuenta. Los puertos que apagó el primer control de puertos (4.0 y 4.1, antes de 4.2) no tienen un final
@@ -556,6 +568,10 @@ leerla de nuevo.
   nombre y el puerto se encuentra solo por el número de puerto local de LLDP (el ifIndex solo en algunos switches), el
   dispositivo se muestra allí pero nunca como una ubicación de la que DENIS esté seguro (`via: lldp_number`, motivo
   `location_by_number`).
+* **Aprendido en un puerto que el switch no nombró (4.10.1).** Cuando un segundo switch, leído hace poco, tiene el
+  dispositivo solo en un puerto que no asoció a ninguna interfaz, el dispositivo puede estar enchufado allí: la
+  ubicación en el primer switch se muestra, pero DENIS no está seguro de ella (motivo `no_ifindex`). Un puerto sin
+  nombre que tiene también otros dispositivos lleva a otro sitio y no cuenta.
 * **VLAN de Cisco arrastradas (4.5).** Las entradas de una VLAN que una consulta no alcanzó se toman de la consulta anterior solo
   cuando esa consulta leyó el mismo dispositivo (identificador de chasis, nombre, sysObjectID) y tiene como máximo tres horas.
   Si no, la VLAN cuenta como no leída y las acciones en sus puertos se rechazan.
@@ -687,7 +703,7 @@ Algunos switches no pueden decir qué dirección MAC está en qué puerto. El **
 Un administrador puede decir en su lugar «este dispositivo está en el puerto N»:
 
 * **Dónde.** En el panel del dispositivo, en *Ubicación y respuesta*, **Ubicarlo a mano…** (un switch, un puerto de la lista de puertos de acceso normales que tienen enlace, mostrados con su rol, y una nota). El panel muestra entonces **ubicado a mano** con quién lo hizo y cuándo termina, y **Cambiar**, **Confirmar de nuevo** y **Borrar**. *Red → Equipos* muestra **Ubicados a mano…** (en el menú **⋯** de la fila y en su detalle) en un switch sin tabla de reenvío, con la lista de sus ubicaciones (confirmar de nuevo, borrar). La API es `GET/PUT /api/switches/{id}/manual-ports` y `DELETE …/{entry}`; fijar una requiere un administrador que pueda actuar, y todo cambio se audita (`nac.manual_port.set`, `nac.manual_port.clear`).
-* **Solo donde DENIS no tiene una palabra mejor.** Una ubicación se rechaza cuando el switch informa una tabla de reenvío (nunca se anula; si aparece una después la ubicación se ignora), cuando el switch no se ha leído últimamente, cuando el puerto no es un puerto de acceso normal con enlace y nada anunciándose (no un enlace ascendente, troncal, agregación de enlaces, puerto de gestión ni un puerto con un vecino LLDP o CDP), cuando el dispositivo es el propio DENIS, la puerta de enlace, un servidor DNS o de directorio o intocable, o cuando un switch que sabe más dice que el dispositivo está en otro sitio. Dos dispositivos en un puerto requieren que el administrador diga que compartirlo es intencionado.
+* **Solo donde DENIS no tiene una palabra mejor.** Una ubicación se rechaza cuando el switch informa una tabla de reenvío (nunca se anula; si aparece una después la ubicación se ignora), cuando el switch no se ha leído últimamente, cuando el puerto no es un puerto de acceso normal con enlace y nada anunciándose (no un enlace ascendente, troncal, agregación de enlaces, puerto de gestión ni un puerto con un vecino LLDP o CDP), cuando el dispositivo es el propio DENIS, la puerta de enlace, un servidor DNS o de directorio (por el tipo que usted le dio) o intocable, o cuando un switch que sabe más dice que el dispositivo está en otro sitio. Dos dispositivos en un puerto requieren que el administrador diga que compartirlo es intencionado.
 * **Qué permite.** Solo **apagar** el puerto. Un movimiento de VLAN se rechaza para un puerto así (necesita lo que el switch dice sobre la VLAN del puerto). En el plan, el rechazo «sin tabla de reenvío» se convierte en **una advertencia que hay que marcar** («{who} placed a device on this port by hand on {date}. DENIS cannot verify what is on this port.»), el nombre del puerto tecleado se mantiene, y el dispositivo ubicado cuenta en «lo que esto corta», así que DENIS mismo, la puerta de enlace y los dispositivos intocables se rechazan como en cualquier puerto.
 * **Cuánto dura.** 30 días (se muestra el final; un clic la confirma de nuevo), y no más allá de un cambio del enlace del puerto: DENIS lee `ifLastChange` y rechaza una ubicación hecha antes del último cambio del enlace, o cuando el switch no lo dice. Se rechaza cuando el puerto no tiene enlace, y cuando el propio DENIS está detrás del switch (otro switch aprende a DENIS en un puerto que lleva a él), porque entonces cualquier puerto podría ser el camino hacia DENIS. Es **Experimental**: necesita el segundo interruptor de laboratorio como toda acción nueva, además del interruptor de emergencia, el límite por hora y la contraseña como siempre.
 * **Justo antes de escribir.** El switch se vuelve a leer; el enlace, los vecinos, la antigüedad y el cambio de enlace se juzgan de nuevo, y `ifAdminStatus` se lee y se vuelve a leer como en toda acción de puerto. No hay tabla de reenvío que comparar, así que la habitual comparación «los mismos dispositivos siguen detrás del puerto» se sustituye por esas comprobaciones.
@@ -714,7 +730,7 @@ switch. Es **Experimental**: se ha probado solo contra un switch simulado, todav
 [Qué está verificado y qué no](#qué-está-verificado-y-qué-no)). En esta versión eso significa:
 
 * **Desactivada en un switch que ya estaba antes de la actualización**, hasta que un administrador la active. Su fila en *Red* →
-  *Equipos* dice «Off. DENIS reads the ports of this switch but not how busy they are.» con **Activar**. Una tarjeta sobre la
+  *Equipos* dice «Desactivado. DENIS lee los puertos de este switch, pero no lo cargados que están.» con **Activar**. Una tarjeta sobre la
   tabla (*Tráfico y errores*, solo administradores de toda la instalación) ofrece **Activar para todos**, **Elegir…** y
   **Dejarlos desactivados** para todo switch sobre el que nadie ha decidido aún, y la
   [guía de configuración](quickstart.md#2a-la-guía-de-configuración-su-primer-vistazo-a-la-red) muestra el paso *Activar los
@@ -730,7 +746,7 @@ switch. Es **Experimental**: se ha probado solo contra un switch simulado, todav
 * **La lee este servidor de DENIS**, desde la red de gestión, nunca el agente de un sitio remoto. Un switch en un sitio remoto solo
   se lee si este servidor tiene una ruta o una VPN a su dirección de gestión (y un cortafuegos intermedio deja pasar el puerto
   UDP 161 desde este servidor). La consola dice «Read from this DENIS server» en cada switch y, para un switch ligado a un sitio
-  remoto, «This server needs a route or a VPN to the switch's management address.»
+  remoto, «Este servidor necesita una ruta o una VPN hasta la dirección de gestión del switch.»
 * **Historial de 8 días** de muestras de forma predeterminada (de 1 a 30) y, desde 4.6.0, cifras horarias de hasta un año, vea
   [Historial y su tamaño](#historial-y-su-tamaño).
 * **Los umbrales son fijos en esta versión** y no son ajustes: errores en 3 de las 4 últimas lecturas buenas, uso igual o superior
@@ -766,7 +782,7 @@ ninguna petición de contadores.
 **Contadores de 32 bits.** Un contador de bytes de 32 bits vuelve a cero tras 4 GiB, y DENIS no puede ver cuántas veces ocurrió
 entre dos lecturas. Solo confía en un contador así mientras el tiempo entre dos lecturas es menor que la mitad de lo que el puerto
 necesita a plena velocidad para contar hasta el máximo. Con el intervalo predeterminado de 5 minutos eso solo vale para un puerto
-de 10 Mbit/s; un puerto más rápido con contadores de solo 32 bits dice «Not offered by this switch» (deducido de la regla del
+de 10 Mbit/s; un puerto más rápido con contadores de solo 32 bits dice «Este switch no lo ofrece» (deducido de la regla del
 código, documentado). La mayoría de los switches gestionados tienen los contadores de 64 bits (mejor estimación).
 
 ### Qué muestra un puerto
@@ -783,7 +799,7 @@ lo dice, o solo da el máximo de 32 bits, que según RFC 2863 significa «más r
 **Tráfico de salida** son la media medida entre dos lecturas, y el **Uso** es el mayor de los dos como parte de la velocidad del
 enlace (no se conoce cuando no se conoce la velocidad). Los errores y descartes son los recuentos entre las dos lecturas.
 
-Al hacer clic en un puerto se abre su tarjeta: los valores actuales (bajo «Now», o «Last known values (not current)»), los
+Al hacer clic en un puerto se abre su tarjeta: los valores actuales (bajo «Now», o «Últimos valores conocidos (no actuales)»), los
 gráficos **Últimas 24 horas** y **Últimos 7 días**, los cambios que DENIS vio en el puerto (enlace activo y caído, encendido y
 apagado, velocidad), los dispositivos conectados (un dispositivo silencioso que el mapa solo recuerda en este puerto aparece
 aparte, bajo **Visto aquí por última vez**: el switch no lo enumera ahora, y el control de apagado del puerto, encima, actúa
@@ -816,8 +832,7 @@ detrás, estén caídos: este servidor no obtuvo respuesta, y es todo lo que sab
 *Huecos en este gráfico* bajo el gráfico (y el texto emergente) da el motivo en palabras (el switch se reinició o sus contadores
 volvieron a empezar, cambió la lista de puertos, no plausible, demasiado desde la lectura anterior, leído en parte, omitido, no
 ofrecido, midiendo) y la hora de la última medición válida anterior. Un puerto que no tenía enlace es un cero medido, no un hueco
-(«No link»). Un tramo de más de tres pasos del gráfico en el que el switch no se leyó en absoluto es «Loss of monitoring: the
-switch was not read from this server». El gráfico de 24 horas tiene pasos de 5 minutos, el de 7 días de 35 minutos.
+(«Sin enlace»). Un tramo de más de tres pasos del gráfico en el que el switch no se leyó en absoluto es «Pérdida de supervisión: el switch no se leyó desde este servidor». El gráfico de 24 horas tiene pasos de 5 minutos, el de 7 días de 35 minutos.
 
 ### Vigilar un enlace
 
@@ -852,7 +867,7 @@ las marcas de puerto. Los elementos van en grupos, siempre en este orden: incide
 datos y notas (los informes incompletos de un sitio son un hueco de datos, un switch que este servidor no puede leer es
 supervisión). Se muestran como máximo tres líneas por grupo y siete en total; **Mostrar todo** bajo un grupo abre el resto. Cada
 línea dice la gravedad, qué pasó, su estado, desde cuándo y **Abrir**; un clic en la línea muestra sus detalles: dónde, desde
-cuándo, cómo lo sabe DENIS («Read over SNMP from this DENIS server», el último intento y la última lectura válida) y el paso
+cuándo, cómo lo sabe DENIS («Leído por SNMP desde este servidor DENIS», el último intento y la última lectura válida) y el paso
 siguiente. Un switch que este servidor no puede leer es **Loss of monitoring**: el estado del propio switch no se conoce, y las
 condiciones de puertos de ese switch se pliegan en esa sola línea. Una lista vacía dice qué se está vigilando y qué no (switches
 leídos, cuántos con contadores, enlaces vigilados, sitios que informan), no «todo bien». Cada persona ve solo los sitios que puede
@@ -882,11 +897,11 @@ identificadores son los de los textos de las MIB (documentado) y no se ha leído
 | Cifra | Se pide en este orden | Objeto |
 |---|---|---|
 | Carga del procesador | solo de un switch que DENIS reconoce como Cisco: `cpmCPUTotal5minRev` (CISCO-PROCESS-MIB, `1.3.6.1.4.1.9.9.109.1.1.1.1.8`); después `hrProcessorLoad` (HOST-RESOURCES-MIB, media de los procesadores); después `100 - ssCpuIdle` (UCD-SNMP-MIB) | porcentaje |
-| Uso de memoria | solo de un switch Cisco: el grupo 1, «Processor», de CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` y `Free`; en IOS XE puede describir solo el grupo de un proceso, mejor estimación); después las filas `hrStorageRam` de `hrStorageTable`; después `memTotalReal` y `memAvailReal` (UCD-SNMP-MIB) | porcentaje del total |
+| Uso de memoria | solo de un switch Cisco: el grupo 1, «Procesador», de CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` y `Free`; en IOS XE puede describir solo el grupo de un proceso, mejor estimación); después las filas `hrStorageRam` de `hrStorageTable`; después `memTotalReal` y `memAvailReal` (UCD-SNMP-MIB). Un switch que ejecuta Linux con net-snmp cuenta los búferes y la caché como usados; DENIS los descuenta donde el switch los enumera (`Memory buffers`, `Cached memory`, `memBuffer`, `memCached`; desde la 4.10.1, mejor estimación) | porcentaje del total |
 | Tiempo en marcha | `sysUpTime` y `hrSystemUptime`, que toda lectura ya tomaba | se muestra como cifra desde 4.6.0 |
 
 La consola muestra la cifra con la fuente que respondió (`GET /api/switches/{id}/device-health` la nombra en `sources`). Una cifra
-que el switch no ofrece es «Not offered by this switch» y no se juzga nada. Una cifra que no se pudo leer esta vez (se acabó el
+que el switch no ofrece es «Este switch no lo ofrece» y no se juzga nada. Una cifra que no se pudo leer esta vez (se acabó el
 tiempo, el switch calló) es «no se sabe»: una marca abierta pasa a gris y una despejada sigue despejada. Ninguna se muestra nunca
 como 0 %, y ninguna dice que el switch esté caído.
 
@@ -904,13 +919,17 @@ detección y la clase de cada puerto PoE.
 
 * **Estado y clase, no vatios.** La MIB estándar no tiene una cifra para la potencia de un puerto, así que DENIS muestra el estado
   de un puerto PoE (desactivado, buscando, entregando potencia, fallo, prueba, otro fallo) y la clase, y lo dice (documentado).
-* **`poe_fault`** (una marca, solo campana): un puerto informa un fallo mientras su alimentación está encendida, en 2 lecturas
-  seguidas. **`poe_budget`** (una marca, solo campana): la fuente informa un fallo, o su uso es igual o superior al umbral propio
-  del switch (90 % de su potencia cuando no da ninguno) en 3 de las 4 últimas lecturas.
-* **¿Qué puerto es?** RFC 3621 no dice cómo se relaciona un puerto PoE (grupo y número) con una interfaz. DENIS asigna uno solo
-  cuando exactamente el nombre de una interfaz física termina en `/<port>` dentro de ese módulo, o cuando el switch tiene un grupo y
-  tantos puertos PoE como puertos físicos; si no, el puerto PoE se enumera por su propio número y sin asignar. Toda respuesta dice
-  cómo se asignó (`name` o `position`), y es una **mejor estimación** (verificado solo contra un switch simulado).
+* **`poe_fault`** (una marca, solo campana): un puerto informa un fallo mientras su alimentación está encendida, en 2
+  lecturas seguidas. **`poe_budget`** (una marca, solo campana): la fuente informa un fallo, o el uso de un grupo PoE
+  (a menudo un miembro de una pila) es igual o superior al umbral propio de ese grupo (90 % de su potencia cuando no
+  da ninguno) en 3 de las 4 últimas lecturas. Los vatios mostrados son la suma de los grupos; la marca se juzga por
+  grupo, así que los demás no ocultan a un miembro lleno. Los grupos que comparten su potencia también se juzgan uno
+  por uno (mejor estimación).
+* **¿Qué puerto es?** RFC 3621 no dice cómo se relaciona un puerto PoE (grupo y número) con una interfaz. DENIS asigna
+  uno solo cuando exactamente el nombre de una interfaz física termina en `/<port>` dentro de ese módulo (de varios,
+  el de los puertos integrados, `1/0/5` y no `1/1/5`), o cuando el switch tiene un grupo y tantos puertos PoE como
+  puertos físicos; si no, el puerto PoE se enumera por su propio número y sin asignar. Toda respuesta dice cómo se
+  asignó (`name` o `position`), y es una **mejor estimación** (verificado solo contra un switch simulado).
 * Un switch sin PoE responde «no ofrecido», no un error. `GET /api/switches/{id}/poe` responde `200` con `"offered": false`.
 
 ### Un enlace que no deja de cambiar (4.6.0)
@@ -922,9 +941,11 @@ nunca un cambio (verificado). Un enlace que rebotó tres veces entre dos lectura
 lectura puede ver.
 
 * La tarjeta del puerto muestra el **número de cambios de enlace en las últimas 24 horas**.
-* Para un enlace que usted vigila, la condición **`flapping`** se abre con 3 cambios anotados en 60 minutos y se cierra cuando pasan
-  60 minutos sin ninguno (campana y canales). Antes de 4.6.0 un enlace que rebotaba entre lecturas no abría nada; si el recuento
-  coincide con lo que una persona llamaría oscilación en un switch real es una mejor estimación.
+* Para un enlace que usted vigila, la condición **`flapping`** se abre con 3 cambios anotados en 60 minutos y se
+  cierra cuando pasan 60 minutos sin ninguno (campana y canales). Un switch que se lee con menos frecuencia que cada
+  10 minutos se juzga en cambio por sus 6 últimas lecturas, porque una lectura anota un cambio. Antes de 4.6.0 un
+  enlace que rebotaba entre lecturas no abría nada; si el recuento coincide con lo que una persona llamaría oscilación
+  en un switch real es una mejor estimación.
 
 ### Historial y su tamaño
 
@@ -975,11 +996,11 @@ pondría en gris, a él y a todo el switch, mientras el puerto siga desenchufado
 | `link_down` | un enlace vigilado | el enlace está caído, ausente o caído en una capa inferior mientras el puerto está encendido | el enlace está activo | 2 | 2 | campana y canales |
 | `errors` | un puerto con historial | errores de entrada o salida en al menos 3 de las 4 últimas muestras buenas | ningún error en las 4 últimas muestras buenas | 1 | 1 | solo campana |
 | `busy` | un puerto con historial y velocidad conocida | uso igual o superior al 90 % en al menos 3 de las 4 últimas muestras buenas | uso inferior al 80 % en las 4 últimas muestras buenas | 1 | 1 | solo campana |
-| `flapping` | un enlace vigilado | 3 o más cambios de enlace anotados en los últimos 60 minutos | ningún cambio de enlace en los últimos 60 minutos | 1 | 1 | campana y canales |
+| `flapping` | un enlace vigilado | 3 o más cambios de enlace anotados en los últimos 60 minutos (6 lecturas, cuando tardan más) | ningún cambio de enlace en ese tiempo | 1 | 1 | campana y canales |
 | `cpu_high` | un switch que ofrece su carga de procesador | procesador igual o superior al 90 % en al menos 3 de las 4 últimas lecturas que lo conocían | inferior al 80 % en las 4 últimas lecturas que lo conocían | 1 | 1 | solo campana |
 | `mem_high` | un switch que ofrece su uso de memoria | uso de memoria igual o superior al 90 % en al menos 3 de las 4 últimas lecturas que lo conocían | inferior al 85 % en las 4 últimas lecturas que lo conocían | 1 | 1 | solo campana |
 | `poe_fault` | un puerto PoE | el puerto informa un fallo mientras su alimentación está encendida | el puerto entrega potencia, busca o está desactivado | 2 | 2 | solo campana |
-| `poe_budget` | un switch que ofrece su fuente PoE | la fuente está averiada, o su uso es igual o superior al umbral propio del switch (si no, 90 % de su potencia) en al menos 3 de las 4 últimas lecturas | por debajo de eso en las 4 últimas lecturas | 1 | 1 | solo campana |
+| `poe_budget` | un switch que ofrece su fuente PoE | la fuente está averiada, o el uso de un grupo PoE es igual o superior a su propio umbral (si no, 90 % de su potencia) en al menos 3 de las 4 últimas lecturas | por debajo de eso en las 4 últimas lecturas | 1 | 1 | solo campana |
 
 | Desde | Mala | Buena | Ninguna | Desconocida | Nada que juzgar |
 |---|---|---|---|---|---|
@@ -1018,13 +1039,15 @@ tarjeta del puerto del switch leen estas filas. Se escriben para todo switch, co
 cierra. El aviso dice lo que vio este servidor: «DENIS could not read switch … from this server». Nunca dice que el switch, o un
 dispositivo detrás de él, esté caído o desconectado.
 
-**El estado de un switch** (Estado, Red -> Equipos, el mapa, la página de un dispositivo) se juzga a partir de su intento más
-reciente. Un switch cuyo intento más reciente no estaba permitido por la política de salida del inquilino es *No se sabe* (motivo
-`not_allowed`: no se preguntó nada), nunca *En buen estado*. Tras un intento fallido que todavía no lo ha convertido en «no se puede
-leer» (menos de tres seguidos), el switch conserva su último estado según la última lectura que lo leyó, y ese estado queda
-desactualizado por sí solo cuando ninguna lectura tiene éxito durante tres intervalos y dos minutos. Una clase de condición que esta
-versión no conoce (escrita por una versión más nueva) es *No se sabe*, nunca se omite. La advertencia «no permitido» de Estado
-permanece mientras sigan llegando las filas rechazadas (también cuando el switch se prueba cada dos intervalos tras los fallos), y un
+**El estado de un switch** (Estado, Red -> Equipos, el mapa, la página de un dispositivo) se juzga a partir de su
+intento más reciente. Un switch cuyo intento más reciente no estaba permitido por la política de salida del inquilino
+es *No se sabe* (motivo `not_allowed`: no se preguntó nada), nunca *En buen estado*; sus condiciones abiertas (un
+enlace que estaba caído) son *desconocidas* hasta que se vuelva a leer, y ningún aviso dice que hayan terminado. Tras
+un intento fallido que todavía no lo ha convertido en «no se puede leer» (menos de tres seguidos), el switch conserva
+su último estado según la última lectura que lo leyó, y ese estado queda desactualizado por sí solo cuando ninguna
+lectura tiene éxito durante tres intervalos y dos minutos. Una clase de condición que esta versión no conoce (escrita
+por una versión más nueva) es *No se sabe*, nunca se omite. La advertencia «no permitido» de Estado permanece mientras
+sigan llegando las filas rechazadas (también cuando el switch se prueba cada dos intervalos tras los fallos), y un
 switch no permitido no se enumera como «could not be read N times».
 
 **Cuando se atrasa el reloj del servidor.** DENIS sella cada lectura con el reloj de este servidor. Cuando ese reloj iba adelantado y
@@ -1142,7 +1165,7 @@ fuertes que ofrezca el switch: el **Catalyst 2960-X con IOS 15.2 solo ofrece SHA
 él; sigue siendo mucho mejor que SNMPv2c.
 
 **Dos usuarios, como con las dos comunidades.** El **usuario de lectura** se usa en cada consulta y solo necesita acceso de lectura.
-El **usuario de escritura** se usa solo cuando un administrador desactiva o activa un puerto (vea
+El **usuario de escritura** se usa solo para apagar y encender un puerto y para moverlo a la VLAN de cuarentena y de vuelta (vea
 [Desactivar un puerto](#desactivar-un-puerto)); dele acceso de escritura solo a `ifAdminStatus` (en un switch Cisco también
 `vmVlan` para la VLAN de cuarentena, vea abajo), y manténgalo como un usuario distinto, para que la consulta nunca lleve permisos de
 escritura. Deje vacío el nombre del usuario de escritura y DENIS se queda en solo lectura en ese switch. El control de puertos por
@@ -1202,7 +1225,7 @@ snmp-server user denis-rw DENIS-RW v3 auth sha <auth password> priv aes 128 <pri
 
 Después, en DENIS: *Red* → *Equipos* → añada o edite el switch → **Versión de SNMP: SNMPv3** → usuario `denis-ro`, nivel
 `authPriv`, autenticación **SHA-1**, privacidad **AES-128** y las dos contraseñas. Para el control de puertos, abra *Permitir que
-DENIS desactive puertos en este conmutador* e introduzca `denis-rw` y sus contraseñas.
+DENIS desactive puertos en este switch* e introduzca `denis-rw` y sus contraseñas.
 
 **La vista de escritura necesita las dos líneas.** `1.3.6.1.2.1.2.2.1.7` (`ifAdminStatus`) es lo que escribe *Desactivar puerto*;
 `1.3.6.1.4.1.9.9.68.1.2.2.1.2` (`vmVlan`, CISCO-VLAN-MEMBERSHIP-MIB `vmMembershipEntry.2`) es lo que escribe *Mover el puerto a la
@@ -1247,4 +1270,4 @@ Explicaciones que antes se imprimían en las pantallas de la consola. La consola
 
 * Las líneas curvas muestran detrás de qué puerta de enlace está un dispositivo, no quién habla con quién: un solo recolector no puede ver el tráfico ordinario entre dispositivos. Las flechas discontinuas son conversaciones reales que DENIS decodificó para protocolos industriales (OT), mostradas en sitios de hasta 60 dispositivos. Los arcos punteados agrupan dispositivos de un mismo tipo. El color es el nivel de riesgo; los nodos atenuados no se han visto recientemente; un punto rojo marca alertas sin confirmar. Arrastre para desplazar; Ctrl o ⌘ + rueda (o pellizco) para hacer zoom.
 
-<!-- source-sha256: 8482343667f1e200613a2c596c3f56038fdaeaa747546513528be17c4c2cf076 -->
+<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->

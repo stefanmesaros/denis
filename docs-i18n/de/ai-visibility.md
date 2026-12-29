@@ -334,13 +334,15 @@ ohne Passwort. DENIS findet sie auf zwei Wegen und sagt Ihnen, wie sicher es ist
 | `Ollama (port guess)` | Ein Gerät hat den Port offen, den Ollama gewöhnlich nutzt (11434). Ports lassen sich ändern, und eine Portnummer beweist nie einen Dienst. | beste Vermutung (IANA hat 11434 für Ollama registriert, der Port ist also dokumentiert; dass dieses Gerät ihn betreibt, ist eine Vermutung) |
 | `Ollama, confirmed by its answer` | Der Dienst hat auf ein einzelnes schlichtes `GET /` mit `Ollama is running` im letzten Port-Scan des Geräts geantwortet. DENIS behält den Zeitpunkt des Scans zusammen mit der Antwort; wurde die Antwort bei einem späteren Scan nicht erneut gelesen (der Port antwortete nicht rechtzeitig, oder dort antwortet jetzt ein anderer Dienst), ist es wieder eine Port-Vermutung, bis Ollama erneut antwortet. | dokumentiert (das ist die Antwort, die die eigene Dokumentation von Ollama beschreibt); von DENIS noch nicht an echten Geräten gesehen |
 
-Die Ports sind: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, auch text-generation-webui und Langflow), 8188 (ComfyUI),
-6333 (Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (llama.cpp-Server). Abgesehen von Ollama sind diese Ports **beste Vermutung**.
-Die Ports 3000, 8000, 8080 und 8888 sind keine KI-Ports (viele andere Dinge nutzen sie): Dort entscheidet allein der
-Seitentitel, und nur solange die Dienstabfrage (Einstellungen, Erfassung, Zertifikate und Webseiten) an ist: „Open WebUI“,
-„ComfyUI“, „vLLM“ und „Jupyter“ werden so erkannt. Jupyter ist ein Notebook-Server, kein KI-Server: Er wird auf dieselbe Weise
-benannt, seine Rolle ist aber „Notebook-Server“, und die Warnung sagt **Notebook-Server aus dem Internet erreichbar, Passwort:
-nicht feststellbar**.
+Die Ports sind: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, auch text-generation-webui und Langflow), 8188
+(ComfyUI), 6333 (Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (llama.cpp-Server). Abgesehen von Ollama sind diese Ports
+**beste Vermutung**. Die Ports 3000, 8000, 8080 und 8888 sind keine KI-Ports (viele andere Dinge nutzen sie): Dort
+entscheidet allein der Seitentitel, und nur solange die Dienstabfrage (Einstellungen, Erfassung, Zertifikate und
+Webseiten) an ist: „Open WebUI“, „ComfyUI“, „vLLM“ und „Jupyter“ werden so erkannt. Ein Titel zählt, solange die
+Dienstabfrage ihn höchstens 14 Tage vor dem neuesten Port-Scan des Geräts gelesen hat; ein älterer, oder einer, der
+vor 4.10.1 und seitdem nicht wieder gelesen wurde, zählt nichts, bis die Abfrage ihn erneut liest. Jupyter ist ein
+Notebook-Server, kein KI-Server: Er wird auf dieselbe Weise benannt, seine Rolle ist aber „Notebook-Server“, und die
+Warnung sagt **Notebook-Server aus dem Internet erreichbar, Passwort: nicht feststellbar**.
 
 Wie es funktioniert und was es nicht tut:
 
@@ -359,4 +361,4 @@ Wie es funktioniert und was es nicht tut:
 * Die Abhilfe liegt bei dem, der den Server betreibt: ihn nur auf der lokalen Adresse lauschen lassen oder hinter einen Proxy
   stellen, der ein Passwort verlangt. DENIS verändert den Server nicht.
 
-<!-- source-sha256: 4c203dce8f2a51ad8fbdaf7aa13d5ab22cfac05a3c4069739490e07ee8cf9b3a -->
+<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->

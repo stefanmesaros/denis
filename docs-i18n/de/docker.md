@@ -26,6 +26,11 @@ lauscht, und ein über einen veröffentlichten Port erreichbarer Container ist k
 lädt die Daten weder neu noch löscht er sie (der Entrypoint lädt die Demo nur beim ersten Mal, wenn das Volume
 leer ist) — entfernen Sie das Volume `denis-demo-data`, um neu zu beginnen.
 
+Die Demo ist nur auf diesem Computer veröffentlicht (`127.0.0.1:8080`), weil sie unverschlüsseltes HTTP spricht. Um
+sie von einem anderen Computer zu öffnen, verwenden Sie einen SSH-Tunnel oder ändern Sie die Port-Zeile in
+`docker-compose.yml` in einem Netzwerk, dem Sie vertrauen. Ein erster Start, der beim Laden der Demodaten unterbrochen
+wurde, beginnt das Laden erneut (4.10.1).
+
 Dieser Weg braucht weder einen besonderen Netzwerkmodus noch Linux-Capabilities: gewöhnliches Bridge-Networking, nichts
 an einem echten Netzwerk wird berührt.
 
@@ -35,9 +40,39 @@ an einem echten Netzwerk wird berührt.
 DENIS_LISTEN=0.0.0.0:8443 docker compose up -d denis
 ```
 
-Der Dienst übergibt `DENIS_LISTEN` (Standard `0.0.0.0:8443`) und `DENIS_NO_TLS` (Standard leer, also HTTPS mit dem eingebauten
-Zertifikat) an den Container. Verwenden Sie `DENIS_LISTEN=127.0.0.1:8443`, um die Konsole lokal zu halten, oder `DENIS_NO_TLS=true` hinter einem
-Reverse Proxy.
+Der Dienst übergibt `DENIS_LISTEN` (Standard `0.0.0.0:8443`) und `DENIS_NO_TLS` (Standard leer, also HTTPS mit dem
+eingebauten Zertifikat) an den Container. Verwenden Sie `DENIS_LISTEN=127.0.0.1:8443`, um die Konsole lokal zu halten,
+oder `DENIS_NO_TLS=true` hinter einem Reverse Proxy. Mit einfachem `docker run` gelten die eigenen Vorgaben des
+Images: unverschlüsseltes HTTP auf jeder Adresse. Setzen Sie zusätzlich `DENIS_NO_TLS=` (leer), wann immer der
+Container das Netzwerk des Hosts benutzt, sonst gehen Passwörter unverschlüsselt durch Ihr Netzwerk: `docker run
+--network host -e DENIS_NO_TLS= -e DENIS_LISTEN=0.0.0.0:8443 …`.
+
+**Nur x86-64.** Das veröffentlichte Image (`ghcr.io/stefanmesaros/denis`) ist für x86-64 (amd64) gebaut. Auf einer
+ARM64-Maschine (einem Raspberry Pi, einem Mac mit Apple-Chip) verwenden Sie den
+[Installer](deployment.md#installation-auf-einem-linux-server-ein-dauerhafter-dienst), der ARM64-Programme hat, oder [bauen Sie
+das Image selbst](#selbst-bauen) auf dieser Maschine.
+
+**Das Image prüfen (4.10.1).** Ab 4.10.1 wird jedes veröffentlichte Image von dem Workflow signiert, der die Version
+baut, mit [cosign](https://docs.sigstore.dev/) und ohne gespeicherten Schlüssel. Mit cosign 3:
+
+```bash
+cosign verify \
+  --certificate-identity https://github.com/stefanmesaros/denis-src/.github/workflows/release.yml@refs/tags/v4.10.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/stefanmesaros/denis:4.10.1
+```
+
+Der Befehl endet mit einem Fehler, wenn das Image nicht signiert ist oder von etwas anderem signiert wurde. Setzen Sie
+Ihre Version an beiden Stellen ein. Bei `latest` nennen Sie in der Identität die Version, die Sie erwarten: Die
+Prüfung schlägt fehl, wenn `latest` eine andere ist. `denis-src` ist das (private) Quell-Repository, dessen
+Release-Workflow signiert; die Signatur ist im öffentlichen Log von Sigstore verzeichnet. Ein Tag kann später
+verschoben werden; um sicher zu sein, was Sie starten, prüfen und starten Sie statt des Tags den Digest, den `docker
+pull` ausgibt (`ghcr.io/stefanmesaros/denis@sha256:…`). Das ist ein anderer Vertrauensanker als der der
+heruntergeladenen Programme: Für den Workflow bürgen Sigstore und GitHub, nicht der Release-Schlüssel von DENIS.
+Images vor 4.10.1 sind nicht signiert.
+
+Der Dienst startet nach einem Absturz und nach einem Neustart des Hosts von selbst wieder (`restart: unless-stopped`);
+`docker compose stop denis` hält ihn gestoppt.
 
 Dies ist der Weg, der echte Abwägungen verlangt, hier offen dargelegt statt in einem Schalter versteckt:
 
@@ -116,7 +151,7 @@ docker run -d --name denis-agent --restart unless-stopped --no-healthcheck \
   -e DENIS_AGENT_ID=branch-1 -e DENIS_AGENT_NAME="Branch office" -e DENIS_AGENT_SITE=Branch \
   -e DENIS_FLOWS=true \
   -e DENIS_MASTER_CA_PEM="$(cat ca.pem)" \
-  ghcr.io/stefanmesaros/denis:4.4.0 agent
+  ghcr.io/stefanmesaros/denis:latest agent
 ```
 
 Oder mit Compose, aus einem Checkout dieses Repositorys (es baut das Image lokal):
@@ -158,9 +193,8 @@ auf Ihrem eigenen Aufbau unter *Standorte* erscheinen gesehen haben, dieselbe eh
   `Run.listen` — das Setzen der Umgebungsvariable tat stillschweigend nichts, und die Konsole band sich weiter
   an `127.0.0.1` im Container, über den veröffentlichten Port nicht erreichbar. Behoben in
   `src/main.rs`, passend zur bestehenden Konvention von `Run`.
-* `DENIS_NO_TLS=1` ist kein gültiger Wert — clap parst eine einfache `bool`-Umgebungsvariable mit Rusts eigenem
-  `bool::from_str`, das nur die literalen Zeichenketten `true`/`false` akzeptiert. `denis run` weigerte sich überhaupt
-  zu starten, bis das Dockerfile `true` verwendete.
+* `DENIS_NO_TLS=1` war kein gültiger Wert: `denis run` weigerte sich zu starten, bis das Dockerfile `true` verwendete. Ab 4.10.1 nimmt jede
+  Ein/Aus-Einstellung `true`, `1`, `yes` oder `on` und `false`, `0`, `no`, `off` oder nichts.
 
 Keiner davon wäre beim Lesen des Dockerfiles aufgefallen; alle drei zeigten sich erst beim
 tatsächlichen Bauen des Images und Starten eines Containers daraus.
@@ -187,4 +221,4 @@ Mehrstufig, mit [`cargo-chef`](https://github.com/LukeMathWalker/cargo-chef), so
 Quellcode von DENIS nicht jedes Mal das Neukompilieren des gesamten Abhängigkeitsbaums erzwingt —
 nur der erste Build (oder eine Änderung an `Cargo.lock`) zahlt diesen Preis.
 
-<!-- source-sha256: a60eca2def800bf03b27d2252d9c2806dbf4c490e1ead0022d23afd8e62a2496 -->
+<!-- source-sha256: 5bc392d36ef889ab056520dba92cc648cd1e0cd2e66a2c00524307c01a53e919 -->

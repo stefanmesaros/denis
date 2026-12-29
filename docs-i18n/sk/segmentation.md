@@ -77,7 +77,7 @@ a históriou, do ktorej sa len pridáva (takže „politika 17 v revízii 3“ j
   to, čo vždy posudzovali: tok (miestne zariadenie na adresu **mimo** sietí, ktoré DENIS
   monitoruje) pri `it_watch`, dekódovanú priemyselnú konverzáciu pri `ot_watch`. Upravujú sa na
   stránke *Pravidlá* ako predtým. Zobrazenie **Politiky** na karte Zóny ich vypisuje tiež, len na čítanie, každé
-  so štítkom „IT rule“ alebo „OT rule“, s tým, čo hľadá a koho sa týka, a tlačidlom
+  so štítkom „IT pravidlo“ alebo „OT pravidlo“, s tým, čo hľadá a koho sa týka, a tlačidlom
   **Upraviť v Pravidlách**, ktoré otvorí stránku Pravidlá na tom pravidle; stránka Pravidlá odkazuje späť
   (**Politiky zón**), takže všetko, čo vie upozorniť na prevádzku, je v jednom zozname. Prečo pravidlo IT nie je riešením pre „tieto dve zariadenia by mali hovoriť len medzi sebou“, keď sú obe
   v sieťach, ktoré DENIS monitoruje, pozri v [Detekčné pravidlá › vaše vlastné pravidlá IT](detection-rules.md#it_watch-vaše-it-pravidlá-potrebuje---flows)
@@ -100,18 +100,18 @@ pri pravidle OT *ciele* a *povolení odosielatelia*; nikdy vo výnimke). Ukladá
 a znamená presne to, čo znamená zóna: zariadenia, ktoré sa do nej vyriešia (prvá zhodná zóna podľa pozície, pripnutie
 zariadenia prvé). Čo je dobré vedieť pred použitím:
 
-* **Pravidlo sleduje zónu.** Úprava zóny, úprava inej zóny, ktorá z nej berie zariadenia (vyhráva prvá zhodná
-  zóna), alebo presun zariadenia (štítok, pole registra, úroveň Purdue, adresa) menia, ktoré zariadenia pravidlo pokrýva,
-  bez úpravy pravidla. Vlastné
-  atribúty zariadenia sa čítajú v čase porovnania, ako pri každom inom subjekte pravidla; definície zón sú tie, ktoré
-  segmentačný modul skompiloval pri poslednom načítaní (do sekúnd po úprave zóny). Živý detektor si zóny tiež
-  prestavuje raz za minútu, takže zariadenie, ktorému sa zmenil štítok, typ alebo adresa, alebo nové zariadenie v sieti zóny sa do minúty posudzuje v novej
-  zóne; načítanie, ktoré zlyhá (databáza bola krátko nedostupná), sa skúsi znova o 5 sekúnd.
+* **Pravidlo sleduje zónu.** Úprava zóny, úprava inej zóny, ktorá z nej berie zariadenia (vyhráva prvá zhodná zóna),
+  alebo presun zariadenia (štítok, pole registra, úroveň Purdue, adresa) menia, ktoré zariadenia pravidlo pokrýva, bez
+  úpravy pravidla. Vlastné atribúty zariadenia sa čítajú v čase porovnania, ako pri každom inom subjekte pravidla;
+  definície zón sú tie, ktoré segmentačný modul skompiloval pri poslednom načítaní (do sekúnd po úprave zóny). Živý
+  detektor si zóny tiež prestavuje raz za minútu, takže zariadenie, ktorému sa zmenil štítok, typ alebo adresa, alebo
+  nové zariadenie v sieti zóny sa do minúty posudzuje v novej zóne (dovtedy to, čo robí nové zariadenie, neposudzuje
+  žiadna politika); načítanie, ktoré zlyhá (databáza bola krátko nedostupná), sa skúsi znova o 5 sekúnd.
 * **Pozorované zaradenia sa počítajú.** Zariadenie, ktoré je v zóne len podľa adresy (`cidr`) alebo detegovaného typu, je
   pokryté ako každé iné; náhľad hlási, koľko ich je v zóne len týmto spôsobom, keďže tieto veci si zariadenie môže
   zmeniť samo.
 * **Pravidlá IT vidia len vonkajšiu prevádzku.** Zóna v pravidle IT znamená prevádzku týchto zariadení na adresy
-  mimo sietí, ktoré DENIS monitoruje. Karta, formulár a zoznam Politiky majú popis *outside traffic only*.
+  mimo sietí, ktoré DENIS monitoruje. Karta, formulár a zoznam Politiky majú popis *iba vonkajšia prevádzka*.
   Pravidlá OT vidia dekódované priemyselné konverzácie medzi zariadeniami, vrátane východ-západ.
 * **Chýbajúca zóna pravidlo pozastaví.** Pravidlo, ktoré pomenúva zónu, ktorá neexistuje (zmazaná, zóny ešte
   neskompilované alebo nenájdená po importe), sa nezhoduje s ničím a na stránke Pravidlá sa ukazuje ako pozastavené; nikdy sa
@@ -132,10 +132,12 @@ zariadenia prvé). Čo je dobré vedieť pred použitím:
   alebo *ciele* pomenúva len zóny, potom nenájde nič, ale zóna v zozname *nikdy pre* alebo *povolení odosielatelia* nevylúči
   nikoho, takže také pravidlo bude upozorňovať na viac. Pred znížením verzie odstráňte subjekty zón.
 
-`zone_rule` alebo `allow_list` má **režim**: `alert` (predvolený po ručnom uložení) alebo `record`.
-V režime `record` sa presne tie isté porušenia ukladajú so závažnosťou `info` — viditeľné v Udalostiach a v
-počte porušení samotnej politiky — a nikdy sa nevyvolajú ako upozornenie ani sa nikam neposielajú. Takto sa politika
-vyskúša skôr, než niekoho vie zobudiť.
+`zone_rule` alebo `allow_list` má **režim**: `alert` (predvolený po ručnom uložení) alebo `record`. V režime `record`
+sa presne tie isté porušenia ukladajú so závažnosťou `info` — viditeľné v Udalostiach a v počte porušení samotnej
+politiky — a nikdy sa nevyvolajú ako upozornenie ani sa nikam neposielajú. Takto sa politika vyskúša skôr, než niekoho
+vie zobudiť. Politika v režime `record` nikdy nestojí pred inou (4.10.1): keď to isté spojenie porušuje aj politiku v
+režime `alert` alebo predvoľbu hranice, tá svoje upozornenie vyvolá, a čo sa iba zaznamená, nemíňa hodinový počet
+upozornení klienta.
 
 Limity (zvýšenie tých, ktoré mali vaše pravidlá predtým, nie ich odstránenie): 500 `it_watch`, 500 `ot_watch`,
 1000 `zone_rule`, 500 `allow_list` (každý do 200 položiek), 64 zón.
@@ -155,11 +157,11 @@ Pre hranu so stranou klienta C a stranou servera S:
    jeho zozname `allowed` nezodpovedá prevádzke z pohľadu toho subjektu, je to porušenie.
 2. **Kontrola zón** (len keď sa C a S vyriešia do rôznych zón):
    * zapnuté `zone_rule` **deny** pokrývajúce dvojicu a službu vyhráva priamo (kontroluje sa pred každým
-     povolením, takže výslovný zákaz nikdy nemôže prebiť širšie povolenie);
+     povolením, takže širšie povolenie nikdy nemôže prebiť výslovný zákaz);
    * inak zapnuté `zone_rule` **allow**, ktoré ju pokrýva, prevádzku prepustí;
    * inak, ak je **predvolené správanie dnu** cieľovej zóny alebo **predvolené správanie von** zdrojovej
      zóny `deny`, prechod je porušením („hranica zóny, ktorú nič nepovoľuje“);
-   * inak je prechod jednoducho *neskontrolovaný* — opísaný, bez upozornenia.
+   * inak je prechod jednoducho *neposúdené* — opísaný, bez upozornenia.
    * Keď smer hrany nie je potvrdený (tok, alebo uhádnutá zhoda portu), kontrolujú sa obe orientácie
      a **porušenie sa vyvolá, len keď to hovoria obe** — pochybnosť ide v prospech
      prevádzky, takže uhádnutý smer nikdy nezmení povolenú cestu opačne na
@@ -190,10 +192,9 @@ možno na stránke Pravidlá vypnúť, ak sa pre lokalitu stane nadbytočným.
 
 * **Posudzovanie prevádzky, vyvolávanie upozornení a určovanie členstva v zónach sú automatické** — sú to
   pozorovania, rovnaká latka, akú DENIS uplatňuje všade inde.
-* **Vytvorenie, úprava, preusporiadanie, zmazanie či obnova zóny alebo politiky je vždy na
-  administrátorovi**, cez konzolu, s náhľadom zmeny pred uložením a verzovaním
-  po ňom (`revision`, 409 pri zastaranej úprave, história a obnova). Žiadne opätovné potvrdenie heslom —
-  toto mení to, čo DENIS *hovorí*, nie sieť, rovnaká latka ako pri `PUT /api/rules`.
+* **Vytvorenie, úprava, zmazanie či obnova zóny alebo politiky je vždy na administrátorovi**, cez konzolu, s náhľadom
+  zmeny pred uložením a verzovaním po ňom (`revision`, 409 pri zastaranej úprave, história a obnova). Žiadne opätovné
+  potvrdenie heslom — toto mení to, čo DENIS *hovorí*, nie sieť, rovnaká latka ako pri `PUT /api/rules`.
 * **DENIS sa politiku nikdy nenaučí sám.** Nič nepovýši pozorovanú prevádzku na „povolenú“ samo;
   politiku vytvorí alebo rozšíri len uloženie človekom.
 * **Nič tu predvolene neblokuje ani nemení nič v sieti.** Žiadna zóna, politika ani porušenie
@@ -228,21 +229,21 @@ možno na stránke Pravidlá vypnúť, ak sa pre lokalitu stane nadbytočným.
 
 Predvolené zobrazenie karty Zóny: úloha na pozadí raz za 5 minút prejde `edges`, posúdi každý riadok
 tým istým `segmentation::judge`, ktorý používa živý detektor, a výsledok zoskupí podľa dvojice zón. Bunka ukazuje
-*porušenie* (červená), *neskontrolované* (jantárová), *povolené* alebo *zakázané, nič nevidené* (zelená — to druhé
+*porušenie* (červená), *neposúdené* (jantárová), *povolené* alebo *zamietnuté, nič nezaznamenané* (zelená — to druhé
 je bunka pre dôkaz o súlade: zakazujúce pravidlo alebo predvolená hranica dvojicu pokrýva a vo zvolenom okne
-nič neprešlo), *nič nevidené* (prázdna — žiadne pravidlo, žiadna prevádzka) alebo **nepokryté** (šrafovaná sivá).
+nič neprešlo), *nič nezaznamenané* (prázdna — žiadne pravidlo, žiadna prevádzka) alebo **nepokryté** (šrafovaná sivá).
 
 **Nepokryté je jediný stav, ktorý sa oplatí čítať pozorne.** Prevádzka miestne ↔ miestne iná než dekódované
 priemyselné protokoly je viditeľná len tam, kde je zapnuté účtovanie východ-západ (Nastavenia → Rozhrania
 zachytávania; predvolene vypnuté). Dvojica zón tej istej lokality, ktorej jediným možným dôkazom je prevádzka východ-západ
-a ktorej lokalita ho nemá zapnutý, ukazuje *nepokryté* — nikdy *nič nevidené* a nikdy *zakázané, nič
-nevidené* — lebo DENIS naozaj nemá dôkaz ani jedným smerom. Záhlavie matice to hovorí
+a ktorej lokalita ho nemá zapnutý, ukazuje *nepokryté* — nikdy *nič nezaznamenané* a nikdy *zamietnuté, nič
+nezaznamenané* — lebo DENIS naozaj nemá dôkaz ani jedným smerom. Záhlavie matice to hovorí
 jednoduchými slovami vždy, keď niektorá lokalita nie je pokrytá. Dvojica naprieč zónami, ktorú by sa cez dvojicu zariadení tej istej
 lokality nikdy nedalo pozorovať (žiadna lokalita nemá členov v oboch zónach), tejto bráne nepodlieha: ukazuje
 svoj obyčajný stav, keďže nebolo nikdy čo skrývať.
 
 Kliknutím na bunku sa otvorí zásuvka s dvojicami zariadení a službami za ňou (najnovšie prvé,
-obmedzené na lokality rovnako ako iné vzťahové dopyty prehliadača) a tlačidlá *Povoliť…*/*Zakázať…*,
+obmedzené na lokality rovnako ako iné vzťahové dopyty prehliadača) a tlačidlá *Povoliť…*/*Zamietnuť…*,
 ktoré otvoria formulár pravidla zóny predvyplnený tou dvojicou a rozhodnutím — ten istý skontrolovaný formulár, ktorým
 prechádza každá iná politika zóny, nikdy sa nepoužije automaticky. Vlastná časť
 *Segmentácia* upozornenia `segmentation_violation` (zóny, príčina, politika, istota smeru) má to isté tlačidlo *Povoliť toto…*,
@@ -287,7 +288,7 @@ zóny“), rovnako nad 200 rôznych protistrán/služieb v skupine.
 žiadna politika sama nič neblokuje. Všetko je vypnuté, kým to niekto nezapne, a každé blokovanie je rozhodnutím
 jedného administrátora, urobeným pre jedno zariadenie naraz.
 
-* **Prepínač.** *Allow administrators to block devices from DENIS* je predvolene vypnutý. Jeho vypnutie hneď zastaví nové blokovania
+* **Prepínač.** *Správcom povoliť blokovanie zariadení z DENIS* je predvolene vypnutý. Jeho vypnutie hneď zastaví nové blokovania
   a žiadne nevráti. Na tej istej stránke sa nastavuje najviac blokovaní za hodinu (predvolene 10, najviac 100, za všetkých
   administrátorov spolu). Prepínač a limit platia pre porty switchov aj pre každý konektor nižšie.
 * **Kto a ako.** Len prihlásený administrátor (nikdy API token, nikdy `--insecure-no-auth`). Blokovanie sa začína
@@ -301,13 +302,14 @@ jedného administrátora, urobeným pre jedno zariadenie naraz.
   uvedené, bez tlačidla. Blokovanie vytvorené cez starú požiadavku *Blokovať…* konektora (do 4.6) DENIS od 4.9.0
   neuvoľňuje (staré *Odblokovať…* odpovedá `410 retired`): uvoľnite ho na zariadení a potom záznam zavrite cez
   *Vyriešené ručne…* ([Vynucovanie](enforcement.md)).
-* **Konektory.** Zapojených je všetkých dvadsať druhov v kóde: porty switchov cez SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD cez FDM a cez FMC,
-  SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (zoznam adries a dve pravidlá forward drop cez REST API; testované len
-  simulátorom, pozri `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox a RADIUS Disconnect. Každý má
-  stránku nastavenia v `docs/nac/` (uvedenú pod *Setup notes* konektora). Firewally blokujú adresu zmenou skupiny alebo zoznamu,
-  ktorý vlastníte; UniFi a Meraki blokujú MAC; AWS, Azure, Hyper-V a Proxmox presunú VM do karanténnej skupiny alebo firewallu; RADIUS ukončí
-  reláciu. Okrem ovládania portov cez SNMP, ktoré bolo vyskúšané na jednom skutočnom switchi, je každý z nich označený *Experimentálny* (testované len
-  simulátorom) a skôr, než smie blokovať, potrebuje laboratórny prepínač; pozri [Vynucovanie](enforcement.md).
+* **Konektory.** Zapojených je všetkých dvadsaťdva druhov v kóde: porty switchov cez SNMP, FortiGate, Palo Alto, Check
+  Point, Juniper SRX, Cisco ASA, Cisco FTD cez FDM a cez FMC, SonicWall, WatchGuard, OPNsense, MikroTik RouterOS
+  (zoznam adries a dve pravidlá forward drop cez REST API),
+  NSX-T, UniFi, TP-Link Omada, Meraki, Cisco Catalyst 9800, AWS, Azure, Hyper-V, Proxmox a RADIUS Disconnect. Každý má
+  stránku nastavenia v `docs/nac/` (uvedenú pod *Setup notes* konektora). Firewally blokujú adresu zmenou skupiny
+  alebo zoznamu, ktorý vlastníte; UniFi, Omada a Meraki blokujú MAC; AWS, Azure, Hyper-V a Proxmox presunú VM do
+  karanténnej skupiny alebo firewallu; RADIUS a Catalyst 9800 ukončia reláciu. Ktoré akcie sú označené *Experimentálne* a
+  potrebujú laboratórne prepínače a ktoré nie, je po jednotlivých akciách v [matici schopností](enforcement.md#matica-schopností).
 * **Chránené zoznamy.** Každý konektor má vlastný zoznam *Never block these ...* (adresy, MAC, mená VM, id inštancií,
   hostia alebo ciele). Dajte naň samotný DENIS, bránu a svojich správcovských hostiteľov; pri Hyper-V a Proxmox musí uvádzať
   VM alebo hosťa, v ktorom DENIS beží.
@@ -319,18 +321,18 @@ jedného administrátora, urobeným pre jedno zariadenie naraz.
   áno). „Teraz drží“ sa riadi pravidlom [adries, ktoré má zariadenie teraz](enforcement.md): vyhráva najnovší
   nárok, takže zariadenie videné s adresou pred dňami, než ju prevzalo iné zariadenie, nie je druhým držiteľom; dve zariadenia
   sa počítajú len vtedy, keď boli obe s ňou videné do dvoch minút od seba (pätnástich minút pri IPv6). Skúšobný beh
-  ukáže upozornenie a políčko **I understand that two devices claim this address and the block may hit the wrong one**, ktoré administrátor musí zaškrtnúť; ak
+  ukáže upozornenie a políčko **Rozumiem, že túto adresu si nárokujú dve zariadenia a blokovanie môže zasiahnuť nesprávne**, ktoré administrátor musí zaškrtnúť; ak
   DENIS nevie prečítať upozornenia alebo zariadenia, blokovanie je odmietnuté bez políčka. Zaškrtnutie sa zaznamená do auditu. Ciele typu VM a
   inštancia nie sú adresy, takže platí len ich chránený zoznam.
 
-**Experimentálne konektory.** Konzola označí konektor *Experimentálny* vedľa jeho mena; čo bolo overené, kde a kedy, je v
-[Overení](nac/validation.md). **Laboratórny prepínač:** kým je *Povoliť experimentálne konektory (laboratórne použitie)* (Nastavenia →
-Vynucovanie, len administrátori, auditované) vypnutý, čo je predvolené pri novej inštalácii, DENIS cez takýto konektor odmietne blokovať,
-v náhľade aj znova pri použití; testovanie, čítanie a uvoľňovanie fungujú. Inštalácia,
+**Experimentálne akcie.** Konzola označí akciu *Experimentálna* tam, kde taká je; čo bolo overené, kde a kedy, je v
+[Overení](nac/validation.md). **Laboratórne prepínače:** kým sú *Povoliť experimentálne konektory (laboratórne použitie)* a
+*Povoliť experimentálne akcie (laboratórne použitie)* (Nastavenia → Politika reakcie, len administrátori, auditované) vypnuté, čo je predvolené
+pri novej inštalácii, DENIS experimentálnu akciu odmietne, v náhľade aj znova pri použití; testovanie, čítanie a uvoľňovanie fungujú. **Akcia,
+ktorá nie je experimentálna, sa na tieto prepínače nepýta:** každé nové blokovanie zastaví prepínač *Správcom povoliť blokovanie zariadení z DENIS*. Inštalácia,
 ktorá už mala konektor pri aktualizácii, dostane prepínač jednorazovo zapnutý, s oznámením v konzole a
-auditným záznamom (`nac.lab.auto_enabled`), takže nič ticho neprestane fungovať; administrátor ho môže vypnúť. Druhy
-overené na skutočnom zariadení sú uvedené v jednej tabuľke, `VALIDATED_ON_HARDWARE` v `src/nac_registry.rs` (dnes: SNMP). Prvé blokovanie na každom berte ako skúšku na zariadení, ktoré môžete stratiť, a uvoľnite ho, aby ste overili
-cestu späť. Ovládanie portov cez SNMP bolo vyskúšané na jednom skutočnom switchi ([Switche](switches.md#čo-je-overené-a-čo-nie)).
+auditným záznamom (`nac.lab.auto_enabled`), takže nič ticho neprestane fungovať; administrátor ho môže vypnúť. Prvé blokovanie cez každý konektor berte ako skúšku na zariadení, ktoré môžete stratiť, a uvoľnite ho, aby ste overili
+cestu späť.
 
 Bezpečnostný model, päť akcií, karanténu, trvania, oprávnenia a tabuľku toho, čo ktorý konektor vie,
 pozri v [Vynucovaní](enforcement.md).
@@ -350,4 +352,4 @@ Zóny a politiky samy nič neblokujú. Napájajú blokovanie dvoma spôsobmi:
   DENIS, bráne, priemyselných (OT) zariadeniach ani sieťovej infraštruktúre a každá automatická akcia je časovo
   obmedzená a auditovaná. Pozri [Vynucovanie, automatizácia](enforcement.md#automatizácia).
 
-<!-- source-sha256: e992a18741f2f0f704feaaad6e55e92c2c0f182c3cbb2fc9f65ef7bb08966a7e -->
+<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->

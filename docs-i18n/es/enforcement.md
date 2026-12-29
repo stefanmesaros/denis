@@ -36,7 +36,7 @@ está disponible hoy. La configuración de cada tipo de dispositivo está en su 
   se han probado contra switches simulados
   ([detalles](switches.md#cualquier-switch-gestionado-con-snmp-estándar-experimental-43)).
 * **Bloqueo, cuarentena y fin de sesiones mediante los conectores** (cortafuegos, UniFi, Meraki, AWS, Azure, NSX-T, Hyper-V,
-  Proxmox, RADIUS Disconnect), cada uno con el botón **Bloquear** propio del conector en *Ajustes → Política de respuesta*.
+  Proxmox, RADIUS Disconnect), por la vía general de abajo.
   Algunas acciones de UniFi, FortiGate, Palo Alto y MikroTik están validadas en dispositivos reales (la tabla siguiente dice
   cuáles); los demás conectores son Experimental.
 * **La vía general**, con planes, duraciones, caducidad, permisos por acción, un libro de registro de acciones y una API
@@ -53,21 +53,23 @@ está disponible hoy. La configuración de cada tipo de dispositivo está en su 
 | Cisco Catalyst 2960-X (WS-C2960X-48TS-L, IOS 15.2(7)E4), SNMPv2c y SNMPv3 | lectura, desactivar puerto, VLAN de cuarentena, liberación, ampliación, rechazo de enlace ascendente (desde 4.2 una advertencia que marcar a mano, aún no probada en el switch), ubicación por LLDP | **Validado** ([configuración](nac/snmp.md#configuración-rápida-cisco-catalyst-2960-x)) |
 | D-Link DGS-1100-08V2 (firmware 1.00.015), SNMPv2c | lectura, apagar y encender puerto; sin tabla de reenvío, sin LLDP, sin VLAN por SNMP (un límite del modelo, los dispositivos se ubican a mano) | **Probado en parte**: apagar y encender un puerto funciona; la ubicación a mano es experimental ([configuración](nac/snmp.md#configuración-rápida-d-link-dgs-1100)) |
 | Fortinet FortiGate 40F (FortiOS 7.2.3) | bloqueo de dispositivo (grupo de direcciones, liberado a mano en 3 s), bloqueo de flujo (efecto y liberación inmediatos), caducidad, ampliación, finalizar sesiones (una sesión SSH abierta cortada en 1-2 s), cuarentena mediante el grupo de direcciones (entra enseguida, acceso web bloqueado, liberada tras 5 minutos con el tráfico de vuelta en 1 s), limpieza | **Validado** para estas acciones; no probado: IPv6, HA, modo VDOM ([configuración](nac/fortigate.md#configuración-rápida-unos-10-minutos)) |
-| MikroTik E50UG (RouterOS 7.21.4) | bloqueo de flujo, cuarentena por dirección, liberación, caducidad, ampliación; bloqueo de dispositivo (aplicado, pero antes de 4.2 DENIS informó de que su relectura falló) | **Validado** para bloquear un flujo y cuarentena por dirección; no probado: bloqueo de dispositivo (la corrección de la relectura de 4.2), desactivar un puerto, eliminar conexiones ([configuración](nac/mikrotik.md#configuración-rápida-unos-10-minutos)) |
-| Palo Alto PA-220 (PAN-OS 10.1.14-h9) | prueba de conexión, bloqueo de dispositivo mediante el grupo dinámico de direcciones (sin commit, en efecto en 10 s, liberado en 8 s), bloqueo de un flujo con la regla de denegación estática y un commit (liberación anticipada unos 2,5 minutos), caducidad automática, ampliación, finalizar sesiones (una sesión SSH abierta cortada, Hecha en 3 s), cuarentena mediante el grupo dinámico (entrada y salida en unos 10 s), la etiqueta sobreviviendo a un reinicio del cortafuegos con un bloqueo activo | **Validado** para estas acciones; no probado: bloqueo mediante el grupo de direcciones estático, cuarentena mediante el grupo estático, volver a registrar una etiqueta perdida, HA, IPv6 ([configuración](nac/paloalto.md)) |
+| MikroTik E50UG (RouterOS 7.21.4) | bloqueo de dispositivo, bloqueo de flujo, cuarentena por dirección, eliminar conexiones (con sus requisitos previos), liberación, caducidad, ampliación; con un hAP ax lite detrás: bloqueo y desconexión de un cliente Wi-Fi mediante CAPsMAN | **Validado** para estas; no probado: desactivar un puerto, IPv6 ([configuración](nac/mikrotik.md#configuración-rápida-unos-10-minutos)) |
+| Palo Alto PA-220 (PAN-OS 10.1.14-h9) | prueba de conexión, bloqueo de dispositivo mediante el grupo dinámico de direcciones (sin commit, en efecto en 10 s, liberado en 8 s), bloqueo de un flujo con la regla de denegación estática y un commit (liberación antes de tiempo en unos 2,5 minutos), caducidad automática, ampliación, finalizar sesiones (una sesión SSH abierta cortada, Hecha en 3 s), cuarentena mediante el grupo dinámico (entrada y salida en unos 10 s), la etiqueta sobreviviendo a un reinicio del cortafuegos con un bloqueo activo | **Validado** para estas acciones; no probado: bloqueo mediante el grupo de direcciones estático, cuarentena mediante el grupo estático, volver a registrar una etiqueta perdida, HA, IPv6 ([configuración](nac/paloalto.md)) |
 | Ubiquiti UniFi Cloud Gateway Ultra (UniFi OS 5.1.33, Network 10.6.106), clave de API | bloqueo de dispositivo (política de cortafuegos), bloquear un flujo, liberación a mano, anticipada y al caducar; con un punto de acceso nanoHD en el laboratorio del propietario, 29 de octubre de 2026, solo para **clientes inalámbricos**: bloqueo por MAC del cliente (el teléfono no pudo volver a unirse; liberado a mano; caducidad automática tras 5 minutos) y desconexión del cliente inalámbrico | **Validado** para estas acciones; no validado: el bloqueo por MAC de un cliente por cable, las acciones de puerto ([configuración](nac/unifi.md)) |
 | Cisco Catalyst C9300-24UX (IOS XE 17.15.1, SNMPv2c) y C9200CX-12P-2X2G (IOS XE 26.02.1, SNMPv3), entorno de pruebas DevNet de Cisco, 29 de octubre de 2026 | lectura, prueba de escritura, desactivar puerto y liberarlo, VLAN de cuarentena y liberación, cada una confirmada releyendo el switch; no había ningún cliente conectado al puerto de prueba | **Verificado en el entorno de pruebas** (los mismos métodos están Validados en el 2960-X); no probado: tráfico de clientes, pilas, rechazos por LAG y troncal, LLDP |
 | Cisco FTD 7.0.1-84 mediante FDM, entorno de pruebas DevNet de Cisco, 29 de octubre de 2026 (virtual) | prueba de conexión, bloqueo de dispositivo mediante el grupo de red con su despliegue, liberación, limpieza | **Verificado en el entorno de pruebas**, dispositivo virtual, no equipo real; toda otra acción de FDM es Experimental ([configuración](nac/ftd_fdm.md)) |
 | Cisco Secure Firewall Management Center 7.7.12 mediante FMC, entorno de pruebas DevNet de Cisco, 29 de octubre de 2026 (virtual) | inicio de sesión, listados, objetos dinámicos, bloqueo de dispositivo mediante el objeto dinámico y liberación (vea la página del conector) | **Verificado en el entorno de pruebas**, dispositivo virtual, no equipo real; toda otra acción de FMC es Experimental ([configuración](nac/ftd_fmc.md)) |
+| Amazon Web Services, cuenta de laboratorio (eu-central-1), 3 de noviembre de 2026 | bloquear un servidor mediante el grupo de aislamiento, cuarentena cambiando sus grupos de seguridad, liberación al caducar, rechazo de una dirección sin servidor y de servidores y redes protegidos | **Validado** para estas acciones, en un laboratorio en la nube ([configuración](nac/aws.md)) |
+| Controlador TP-Link Omada 5.15.24.19 con un ER605 y un EAP110 | lectura, y el bloqueo de cliente propio del controlador; **el bloqueo y la liberación mediante DENIS todavía no se han probado** | El bloqueo de cliente no necesita ningún ajuste de laboratorio; lo que se probó está en [su página](nac/omada.md) |
 
-Todos los demás conectores de la matriz siguiente son Experimental.
+La matriz siguiente dice, acción por acción, qué está *Built* y qué es *Experimental*.
 
 **La validación es por acción** (4.2). Una acción validada en equipo real no muestra ninguna marca *Experimental* y no necesita ni
 *Permitir conectores experimentales (uso de laboratorio)* ni *Permitir acciones experimentales (uso de laboratorio)*, por decisión
-del propietario. Las demás acciones del mismo conector conservan la marca y los ajustes de laboratorio: en UniFi, el bloqueo de
-cliente por MAC, la desconexión Wi-Fi y las acciones de puerto; FortiGate no tiene ninguna pendiente; en Palo Alto, el bloqueo
-mediante el grupo de direcciones estático y el grupo de cuarentena estático; en MikroTik, el bloqueo de dispositivo, desactivar un
-puerto y eliminar conexiones. La marca *Experimental* aparece en el cuadro Responder como una píldora en el título, en el valor
+del propietario. Las demás acciones del mismo conector conservan la marca y los ajustes de laboratorio: en UniFi, el bloqueo por MAC de
+un cliente que no es inalámbrico y las acciones de puerto; FortiGate no tiene ninguna pendiente; en Palo Alto, el bloqueo
+mediante el grupo de direcciones estático, el grupo de cuarentena estático y el bloqueo de dominio; en MikroTik, desactivar un
+puerto y el bloqueo de dominio. La marca *Experimental* aparece en el cuadro Responder como una píldora en el título, en el valor
 *Mediante* y en el método que es Experimental en la lista *Mediante*, y solo donde se aplica.
 
 ## Matriz de capacidades
@@ -84,9 +86,8 @@ puerto y eliminar conexiones. La marca *Experimental* aparece en el cuadro Respo
 
 Cada celda nombra además el método, el nombre que DENIS da a la forma en que se hace la acción. Cuando un conector tiene dos
 métodos para una acción (por ejemplo, la cuarentena de MikroTik, Meraki y Palo Alto), se enumeran ambos con su propio estado.
-«Built» y «Experimental» significan que el código existe. Un conector que se ha pasado a la vía de plan y aplicación (vea *Qué
-está disponible hoy*) ofrece sus acciones Experimentales por esa vía; en los demás, a la acción existente de un fabricante se llega
-con el botón Block propio del conector.
+«Built» y «Experimental» significan que el código existe; todos los conectores ofrecen sus acciones por la
+vía de plan y aplicación (vea *Qué está disponible hoy*).
 
 <!-- matrix:begin -->
 
@@ -207,7 +208,9 @@ lee el plan y da su contraseña. Una lista puesta en *Bloqueo automático* (**Ex
 aplica un bloqueo por nombre por sí sola solo mientras la *aplicación automática* está activada con los dos interruptores de
 laboratorio, solo en un conector que ofrezca el bloqueo por nombre, durante como máximo la duración automática, dentro del límite
 horario de acciones automáticas, una vez por nombre y día, y nunca cuando el plan tiene una advertencia o un rechazo (así que nunca
-la alternativa por direcciones). Todo bloqueo automático se audita (`nac.automation.lists.run`) y se anuncia con un enlace para
+la alternativa por direcciones). Desde la 4.10.1 un plan advierte cuando **5 o más dispositivos usaron el nombre en los últimos 7 días**, así que la automatización deja un nombre así a una
+persona: puede ser uno con el que trabaja su red, o la lista puede haber sido manipulada. DENIS cuenta los dispositivos a partir del
+[DNS pasivo](passive-dns.md); mientras está desactivado, o todavía no ha recogido nada, DENIS no puede saberlo y la automatización deja todos los nombres a una persona (una persona lo lee como una nota del plan). Todo bloqueo automático se audita (`nac.automation.lists.run`) y se anuncia con un enlace para
 deshacerlo.
 
 ## Ajustes para bloqueos de flujo en un conector
@@ -229,6 +232,8 @@ Los habituales:
 
 | Código | Qué significa y qué hacer |
 |---|---|
+| `enforcement_unreadable` | DENIS no pudo leer si la aplicación está activada, así que no bloquea nada. Inténtelo de nuevo; si se repite, compruebe la base de datos. |
+| `connectors_unreadable` | DENIS no pudo leer los ajustes de sus conectores, así que no cambió nada. Inténtelo de nuevo; si se repite, compruebe la base de datos. |
 | `enforcement_off` | El interruptor de emergencia está apagado. Un administrador lo enciende en *Ajustes → Política de respuesta*. |
 | `needs_lab` | Falta un interruptor de laboratorio. El texto dice cuál. |
 | `needs_config` | El conector necesita antes un ajuste, por ejemplo el grupo o la VLAN de cuarentena. Fíjelo en los ajustes del conector. |
@@ -241,7 +246,9 @@ Los habituales:
 | `reason`, `duration` | El motivo debe tener de 3 a 200 caracteres. La duración debe ser de 5 minutos a 365 días, en minutos enteros, o permanente. |
 | `target_kind`, `target` | La acción no encaja con el destino (un dispositivo, un flujo o un puerto), o la petición no nombra una dirección utilizable. |
 | `target_pair` | La dirección y la dirección de hardware del destino no van juntas. Desde 4.2.1 el texto dice qué caso es: la dirección no es una que el dispositivo tenga ahora (el texto nombra su dirección actual; elija el dispositivo del inventario), otra dirección de hardware se vio con la dirección después de esta (el texto la nombra), el dispositivo elegido ya no tiene esa dirección de hardware, o DENIS no pudo leer el inventario. Una fila antigua de otro dispositivo, o una dirección que el dispositivo tenía antes de moverse, ya no rechaza. |
-| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | El destino es su propia dirección (en un puerto de switch: el dispositivo que usa está detrás de él), o el propio DENIS, la puerta de enlace (también una confirmada por una persona) o un servidor DNS o de directorio. Esto nunca cambia. |
+| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | El destino es su propia dirección (en un puerto de switch: el dispositivo que usa está detrás de él), o el propio DENIS, la puerta de enlace (también una confirmada por una persona) o un servidor DNS o de directorio: un dispositivo al que una persona puso ese tipo. Esto nunca cambia. En AWS y Azure, `protected_infra` rechaza también un servidor que solo lo parece (vea `protected_infra_unconfirmed`), porque esas acciones no hacen esa pregunta. |
+| `protected_infra_unconfirmed` (una advertencia que marcar) | El dispositivo parece un servidor DNS o de directorio solo por un puerto abierto (53, 88 con 389, 636, 3268, 3269) o por el tipo que dedujo DENIS (4.10.1; antes se rechazaba). Cualquier dispositivo puede abrir un puerto así, por lo que un administrador puede seguir adelante después de comprobar que la red no depende de él: bloquear uno real deja sin resolución de nombres o sin inicio de sesión. La automatización nunca actúa en ese caso. Ponga el tipo *DNS server* o *Domain controller* a sus servidores reales y DENIS los rechaza siempre. |
+| `server_behind_port` (una advertencia que marcar) | Hay un servidor DNS o de directorio detrás del puerto de switch que quiere apagar o mover con SNMP: uno cuyo tipo puso una persona, o uno que lo parece por un puerto abierto o un tipo deducido (4.10.1; antes el plan no lo mencionaba). Cuenta cada registro del dispositivo. La automatización nunca actúa en ese caso. Cuando el servidor se conoció solo después de hacer el plan, la aplicación se rechaza y un plan nuevo muestra la advertencia. Las acciones de puerto de un controlador conservan su propia respuesta para un servidor cuyo tipo puso una persona: lo rechazan (`protected_infra`). |
 | `protected_net` | La dirección está en una red que este conector tiene configurada para no bloquear nunca (su ajuste *protected networks*). Puede cambiar ese ajuste. Cuando el dispositivo se nombra por su dirección de hardware (una cuarentena desde la página del dispositivo), el texto nombra la dirección que coincidió y cuándo se vio por última vez: su dirección más reciente, o una vista en el día anterior a su avistamiento más reciente (siete días en IPv6). |
 | `protected_net_earlier` (una advertencia que marcar) | El dispositivo, nombrado por su dirección de hardware, estuvo antes en una red protegida y desde entonces se ha visto en otra dirección, hoy, dentro de una red que el conector enruta (cuando sus *redes enrutadas* están fijadas). La advertencia nombra ambas direcciones y sus horas; márquela solo si el dispositivo ya no usa la antigua. Sin ese avistamiento reciente la acción se rechaza en su lugar. |
 | `protected_earlier` (una advertencia que marcar) | El propio DENIS, una puerta de enlace o un servidor DNS o de directorio se vio con la dirección solo más de un día antes de su propio avistamiento más reciente, y desde entonces se ha visto con ella otro dispositivo del mismo sitio (4.2.1). Márquela tras comprobar que el dispositivo protegido ya no usa la dirección. La automatización nunca actúa sobre ella. |
@@ -260,6 +267,11 @@ Los habituales:
 | `cap_reached` | El límite por hora está agotado. Espere, o súbalo en *Ajustes → Política de respuesta*. |
 | `same_subnet`, `no_endpoint_here` | Rechazos de flujo, explicados en *Bloquear una conexión*. |
 | `no_effect`, `effect`, `observe` | El conector no pudo decir qué cambiaría o con qué desharía, así que DENIS no actúa. |
+
+Cada lugar que pregunta «¿es un dispositivo protegido?» lo pregunta por el dispositivo entero (4.10.1): por todas las
+filas que DENIS tiene para su dirección de hardware, en todos los sitios, y por las demás interfaces vinculadas a él.
+Una sola fila que diga puerta de enlace, el propio DENIS, no tocar o industrial las protege todas, para un
+dispositivo, para el puerto en el que está y para cada conector.
 
 Otras situaciones:
 
@@ -286,6 +298,11 @@ Otras situaciones:
   MikroTik que perdió la marca; lo dice y sigue abierta: compruébela en el router. En el Juniper SRX la liberación saca del conjunto de
   direcciones un objeto cuya descripción se editó y deja el objeto (listado como dejado); antes de 4.6.2 esa liberación se rechazaba
   para siempre.
+* **Una regla estrechada es una desviación (4.10.1).** Una regla de DENIS que alguien invirtió, puso en un horario o
+  limitó a usuarios, servicios o lugares ya no bloquea lo que dice la acción, así que se muestra como desviación
+  (OPNsense, FortiGate, Palo Alto, Check Point, FDM; FMC, UniFi y WatchGuard ya lo hacían antes). No se compara: el
+  contenido de los objetos de dirección dentro de un grupo suyo. Probado con respuestas simuladas, no en los
+  dispositivos.
 * **Los controladores y las nubes leen del mismo modo (4.6.2).** Una liberación que no puede encontrar lo que tiene que deshacer es «no
   determinable» también en estos tipos: un controlador TP-Link Omada o el Meraki Dashboard que ya no conoce el cliente (a Meraki además
   se le pregunta en la red en que se hizo el bloqueo, no en la del ajuste de hoy), una respuesta de AWS que no enumera una interfaz
@@ -306,6 +323,11 @@ Otras situaciones:
   completado que empezó después de la hora propia de WatchGuard Cloud de su respuesta a la eliminación, donde la dio, y dice desde
   cuándo cuenta un despliegue. Vea [WatchGuard Firebox](nac/watchguard.md). Documentado por el código y la documentación del
   fabricante; no ejecutado contra una cuenta real.
+* **Solo un cambio que de verdad ha desaparecido cierra una acción (4.10.1).** Cada capacidad dice exactamente qué hay
+  en el dispositivo: en vigor, cambiado allí, configurado pero sin desplegar, o desaparecido. Una respuesta que dice
+  solo «no como lo puso DENIS» es «no determinable» y mantiene la acción abierta. «No está» por sí solo significa
+  «desaparecido» únicamente cuando el cambio es un solo valor en el dispositivo (un cliente está bloqueado o no, un
+  puerto está encendido o apagado).
 * **La mitad de un bloqueo es una desviación (4.6.2).** Un bloqueo hecho de varias partes de las que algunas siguen ahí es una
   desviación, nunca «desaparecido»: un bloqueo de flujo de Azure con una regla ausente, editada o superada por una regla de permiso,
   la mitad de un aislamiento o bloqueo de flujo de Hyper-V, un bloqueo de flujo de Proxmox con una regla ausente o empujada hacia
@@ -335,16 +357,22 @@ Otras situaciones:
   el puerto: si sigue apagado, no se cierra nada (`still_present`); si está encendido, el registro se cierra como comprobado; si DENIS
   no puede leerlo, solo su marca lo cierra, «bajo su palabra». No escribe nada en el switch. El registro de estados da el motivo
   `resolved_by_hand`; una liberación por el propio DENIS es `legacy_port_release` (antes de 4.7.0 también decía `resolved_by_hand`).
-* **`rollback_failed`.** DENIS no pudo deshacerlo, y sigue en vigor. DENIS reintenta por su cuenta; usted puede reintentar ahora o,
-  si lo quitó usted en el dispositivo, marcarlo como resuelto a mano (hace falta la contraseña). Mire el dispositivo y los pasos de la
-  acción antes de hacer cualquiera de las dos cosas. *Resuelto a mano* lee antes el dispositivo y se rechaza (`still_present`)
-  mientras siga habiendo algo del cambio de DENIS: en vigor, cambiado por alguien (una desviación), configurado y aún sin desplegar, o
-  una etiqueta de PAN-OS todavía registrada mientras el grupo no lista la dirección (4.7.0; antes, un cambio modificado o sin
-  desplegar se respondía como *no determinable* y la marca cerraba el registro). Libérelo en su lugar: la liberación lo quita y lo
-  relee. Una eliminación que espera porque otra persona tiene cambios pendientes en el dispositivo (PAN-OS sin commits acotados, Check
-  Point, FDM, grupos de red de FMC, Juniper, SonicWall: el commit o despliegue que necesita DENIS publicaría su trabajo) lo dice
-  (*The removal waits: …*, código `held_by_pending` en la verificación de la fila) y se reintenta cada 5 minutos en lugar de la espera
-  creciente; el plan de una acción así lo dice por adelantado.
+* **`rollback_failed`.** DENIS no pudo deshacerlo, y sigue en vigor. DENIS reintenta por su cuenta; usted puede
+  reintentar ahora o, si lo quitó usted en el dispositivo, marcarlo como resuelto a mano (hace falta la contraseña).
+  Mire el dispositivo y los pasos de la acción antes de hacer cualquiera de las dos cosas. *Resuelto a mano* lee antes
+  el dispositivo y se rechaza (`still_present`) mientras siga habiendo algo del cambio de DENIS: en vigor, cambiado
+  por alguien (una desviación), configurado y aún sin desplegar, o una etiqueta de PAN-OS todavía registrada mientras
+  el grupo no lista la dirección (4.7.0; antes, un cambio modificado o sin desplegar se respondía como *no
+  determinable* y la marca cerraba el registro). Libérelo en su lugar: la liberación lo quita y lo relee. Desde la
+  4.10.1 un caso tiene salida: cuando alguien editó lo que hizo DENIS y por eso la liberación lo deja (una regla de
+  Check Point, algunas de las opciones de cortafuegos de un invitado de Proxmox), la petición responde
+  `edited_on_device`, y usted puede confirmar que lo asume. El registro se cierra entonces como *Cambiado fuera de
+  DENIS* (motivo `taken_over` en el registro de estados, una entrada de auditoría propia); no se envía nada al
+  dispositivo, y DENIS ya no vigila ni termina lo que queda allí. Una eliminación que espera porque otra persona tiene
+  cambios pendientes en el dispositivo (PAN-OS sin commits acotados, Check Point, FDM, grupos de red de FMC, Juniper,
+  SonicWall: el commit o despliegue que necesita DENIS publicaría su trabajo) lo dice (*The removal waits: …*, código
+  `held_by_pending` en la verificación de la fila) y se reintenta cada 5 minutos en lugar de la espera creciente; el
+  plan de una acción así lo dice por adelantado.
 * **`restored_elsewhere` tras un reinicio.** Un switch que se reinició desde la acción perdió el cambio de DENIS (está solo en la
   configuración en ejecución). Cuando el tiempo de actividad del switch es menor que en la aplicación, la fila lo dice y el registro de
   estados lleva el motivo `device_restarted` en lugar de `drift`.
@@ -358,15 +386,18 @@ Otras situaciones:
 * **Una petición repetida.** Una petición enviada dos veces devuelve la primera respuesta con `"replayed": true` y no toca el
   dispositivo una segunda vez. Una aplicación que se rechazó antes de escribir nada (falta una marca, un motivo demasiado corto, el
   límite por hora) no gasta su plan: enviarla de nuevo responde el mismo rechazo, o sigue adelante cuando desaparece la causa (4.5).
-* **DENIS se detuvo a medias (una actualización, un reinicio, una pérdida del arrendamiento de HA)** (4.5). Una acción conserva el
-  final que debía tener desde el momento en que se escribe, así que una que quedó cortada sigue terminando a tiempo (con retraso en el
-  peor caso, y se dice). Una acción en *Iniciando* o *Retirándose* que no avanza durante dos minutos dice que está tardando más de lo
-  habitual y cuándo la vuelve a mirar DENIS (`stalled_until` en la API): diez minutos después de que se detuviera cuando la dejó otro
-  arranque de DENIS, 45 minutos cuando este puede seguir en ello (un commit o un despliegue de cortafuegos puede tardar tanto). Una
-  aplicación cortada que había hecho algunos de sus pasos pasa a *Hecho en parte*, se libera al llegar su fin y se puede liberar
-  ahora; una que no hizo nada pasa a *Fallida*. *Resuelto a mano* sobre una acción *Hecha en parte* se acepta solo bajo su palabra (la
-  marca), porque leer el dispositivo no puede mostrar la parte que se hizo. Unas *Finalizar sesiones* cortadas, o sin confirmar, salen
-  solas de la lista activa (no tienen nada que deshacer).
+* **DENIS se detuvo a medias (una actualización, un reinicio, una pérdida del arrendamiento de HA)** (4.5). Una acción
+  conserva el final que debía tener desde el momento en que se escribe, así que una que quedó cortada sigue terminando
+  a tiempo (con retraso en el peor caso, y se dice). Una acción en *Iniciando* o *Retirándose* que no avanza durante
+  dos minutos dice que está tardando más de lo habitual y cuándo la vuelve a mirar DENIS (`stalled_until` en la API):
+  diez minutos después de que se detuviera cuando la dejó otro arranque de DENIS, 45 minutos cuando este puede seguir
+  en ello (un commit o un despliegue de cortafuegos puede tardar tanto). Cuando la hora escrita en la acción está en el futuro (un reloj que iba adelantado), los diez minutos se cuentan desde que este DENIS miró por primera vez una acción así, y en un par de HA no antes de que este nodo pasara a ser el líder (4.10.1). Una aplicación cortada que había hecho
+  algunos de sus pasos pasa a *Hecho en parte*, se libera al llegar su fin y se puede liberar ahora; una sin ningún
+  paso registrado pasa a *Sin confirmar*, conserva su fin y pasa a *Fallida* solo cuando una segunda lectura, en una
+  comprobación posterior, tampoco encuentra el cambio (4.10.1: un dispositivo lento aún puede haberlo hecho; una
+  etiqueta de Palo Alto se cierra en la primera). *Resuelto a mano* sobre una acción *Hecha en parte* se acepta solo
+  bajo su palabra (la marca), porque leer el dispositivo no puede mostrar la parte que se hizo. Unas *Finalizar
+  sesiones* cortadas, o sin confirmar, salen solas de la lista activa (no tienen nada que deshacer).
 * **Durante una actualización** (4.6.0). Todo cambio que DENIS hace en un dispositivo empieza por una misma puerta. Mientras DENIS
   sustituye su programa (segundos), toda aplicación, liberación, ampliación, eliminación de un objeto sobrante, prueba de escritura y
   encendido de puerto se rechaza con `updating` y no se envía nada: vuelva a intentarlo un minuto después; la tarea de caducidad y las
@@ -408,8 +439,16 @@ Otras situaciones:
   añaden) dice cuándo el cambio de DENIS está configurado en el dispositivo pero aún no está en vigor, o sigue ahí pero debilitado (ya
   no es el primero, está deshabilitado, cambiado). La acción queda entonces activa (*Sin confirmar*, o en vigor con la diferencia
   indicada) y nunca se cierra como *Cambiado fuera de DENIS*.
-* **La última persona que puede liberar.** Se rechaza deshabilitar, degradar o borrar al último administrador que puede liberar
-  acciones de un tipo que siguen activas, igual que quitar el permiso (`nac_last_holder`, `409`) (4.5).
+* **Un camino hacia una cuenta que puede más** (4.10.1). Nadie da permisos que no tiene, y nadie toma tampoco el
+  control de una cuenta que los tiene: volver a hacerla administradora habilitada, restablecer su contraseña o
+  vincularle una identidad de inicio de sesión único necesita un llamante que tenga todos los permisos guardados para
+  ella (`nac_holder_protected`, `403`). Si no, quite primero los permisos (queda en la auditoría) o use `denis user
+  reset` y `denis user enable` en el servidor.
+* **La última persona que puede liberar.** Se rechaza deshabilitar, degradar o borrar al último administrador que
+  puede liberar acciones de un tipo que siguen activas, igual que quitar el permiso (`nac_last_holder`, `409`) (4.5).
+  Un administrador limitado a algunos sitios cuenta solo para las acciones que puede liberar (equipos vinculados a un
+  sitio que puede cambiar), y limitar una cuenta a algunos sitios se rechaza del mismo modo (4.10.1). Quitar un límite
+  así siempre es posible.
 
 Hay ayuda más general en la página [Solución de problemas](troubleshooting.md).
 
@@ -490,6 +529,17 @@ misma vía, con la regla como actor:
   puertos de gestión, el puerto detrás del que están DENIS o la puerta de enlace, y las direcciones de sus listas de «nunca
   bloquear». Un enlace ascendente, un troncal u otro puerto que no sea un puerto de acceso normal siempre lleva una advertencia, así
   que la automatización nunca actúa sobre él (una persona sí puede, a mano).
+* **No en un dispositivo que otra persona acaba de mover bajo la regla** (4.10.1). Las etiquetas, el tipo, la zona, el
+  nivel Purdue y el perfil de silencio de un dispositivo deciden qué reglas se le aplican, y un editor o un token de API
+  puede cambiarlos. DENIS registra quién cambió por última vez uno de estos campos. Cuando fue cualquiera que no sea
+  un administrador completo (un editor, un administrador limitado a algunos sitios, un token de API, un enlace de
+  dispositivo previsto, una aprobación por teléfono, un cliente retransmitido), la automatización deja el dispositivo
+  a una persona durante 24 horas y hasta que la regla se marque de nuevo después del cambio (código
+  `placement_changed`, en los mismos lugares que los códigos de arriba). Para marcar de nuevo una regla, ábrala,
+  escriba su contraseña en *Responder automáticamente* y guarde sin cambios: la prueba y el estado activo se
+  conservan. Para el bloqueo de Autopilot, desactívelo y vuelva a activarlo. Marcar confirma todos los dispositivos
+  cambiados hasta entonces, así que mírelos primero (el historial de un dispositivo dice quién cambió qué). La acción
+  propia de una persona no se retiene, y un dispositivo cambiado por última vez antes de la 4.10.1 tampoco.
 * **Se comprueba cada vez.** El administrador que activó la automatización debe seguir existiendo, seguir siendo un administrador
   habilitado sin limitación de sitios y seguir teniendo el permiso. Si no, la automatización se detiene sola, lo dice en todos los
   canales de notificación y escribe `nac.automation.suspended` en el registro de auditoría. Una lectura de base de datos que falle
@@ -521,7 +571,7 @@ nivel (b); además, Autopilot puede hacer 2 por hora, 6 al día y una por dispos
 Desactivar el nivel (b) desactiva el nivel (c) en la misma escritura. El nivel (c) actúa solo sobre un hallazgo visto en los últimos
 15 minutos, y después de que Autopilot se desactivara o pasara a modo sombra y volviera, espera hasta que se vuelva a activar el
 nivel (c); el cuadro muestra «On, but not blocking right now» con el motivo. Cada cambio de interruptor y de límite se escribe como un
-solo paso sobre el ajuste almacenado, así que un «Switch off now» nunca queda deshecho por un cambio que otra persona guardó en el
+solo paso sobre el ajuste almacenado, así que un «Desactivar ahora» nunca queda deshecho por un cambio que otra persona guardó en el
 mismo momento. Un límite alcanzado se escribe en el registro de auditoría una vez por respuesta en espera y hora.
 
 ### Auditoría
@@ -542,9 +592,11 @@ aplicar.
 
 ## Dispositivos «No tocar»
 
-DENIS nunca actúa sobre algunos dispositivos, le pida lo que le pida: su propia dirección, la puerta de enlace, un servidor DNS o de directorio y los switches que lee. Cada conector tiene además sus propias listas de «nunca bloquear» (direcciones, redes, direcciones de hardware, nombres de máquinas virtuales). Esas se quedan exactamente como están.
+DENIS nunca actúa sobre algunos dispositivos, le pida lo que le pida: su propia dirección, la puerta de enlace, un servidor DNS o de directorio (por el tipo que usted le dio) y los switches que lee. Cada conector tiene además sus propias listas de «nunca bloquear» (direcciones, redes, direcciones de hardware, nombres de máquinas virtuales). Esas se quedan exactamente como están.
 
 Encima de ellas hay una lista para toda la instalación, la **Lista «No tocar»**, en la sección *Dispositivos «No tocar»* de **Red → Preparación**: dispositivos sobre los que DENIS nunca actúa. Un dispositivo que esté en ella lo rechazan todos los conectores y toda acción de puerto de switch («nunca toques mi PLC de seguridad», dicho una vez). Una entrada es un dispositivo del registro, una dirección IP, una dirección MAC o una red. La misma pantalla muestra además, solo de lectura, las reglas incorporadas de DENIS y las listas de los conectores, así que la respuesta a «¿está protegido este dispositivo, y por qué?» está en un solo lugar.
+
+Una acción en un puerto de switch pregunta también por los dispositivos **detrás del puerto**. Donde el equipo los nombra (puertos de UniFi, Meraki y MikroTik, el adaptador de red de un invitado de Proxmox o de una máquina de Hyper-V), DENIS rechaza el puerto cuando uno de ellos está en la lista «No tocar», es DENIS, la puerta de enlace o infraestructura, está en la lista de «nunca bloquear» propia del conector, o es el dispositivo desde el que ha iniciado sesión. El plan nombra los dispositivos que quedan aislados. Se vuelven a leer justo antes de escribir, así que también se ve un dispositivo que se puso en la lista, o se enchufó, después del plan; una lista que no se puede leer rechaza el puerto. Cuando el equipo no nombra ningún dispositivo, o más de 100, el plan tiene una advertencia que usted marca, y la automatización deja el puerto a una persona. Esto nunca retiene una liberación.
 
 Una entrada de dispositivo sigue al dispositivo: cuando se fusionan dos copias de un mismo dispositivo (la copia de un sitio unido en la local) o se vuelve a juntar una dirección de hardware dividida, la entrada nombra entonces al dispositivo que queda, como hacen las excepciones de reglas y las vigilancias. Desde 4.6.2 lo mismo vale para un miembro de zona y para los sujetos, los sujetos exceptuados y los pares de una lista de permitidos que eligen el dispositivo (cada cambio con su propia fila de historial), y para los registros de prueba de una regla y un plan preparado. Esto se hace a partir del registro de la fusión, así que también ocurre tras un reinicio intermedio.
 
@@ -574,7 +626,7 @@ escribir su motivo, teclear su contraseña y pulsar **Aplicar**. Hasta entonces 
 
 Cambiar una fila vuelve a derivar lo que depende de ella y lo dice. Cuando usted cambia la respuesta, el equipo se mantiene cuando
 puede hacer la nueva respuesta (con su método preferido); si no, se toma la recomendación para la nueva respuesta, y la nota bajo
-*Mediante* empieza con *Changed to fit this response.* Cuando nada puede hacerlo y no se recomienda nada, *Mediante* pasa a ser
+*Mediante* empieza con *Adaptado a esta respuesta.* Cuando nada puede hacerlo y no se recomienda nada, *Mediante* pasa a ser
 **Elegir el equipo** y se abre su lista.
 
 **Qué recomienda DENIS y qué nunca hace por usted.** El equipo recomendado se elige solo entre el equipo que se sabe que está en la
@@ -611,8 +663,7 @@ rechazo no se puede anular, así que la salida está arriba, en las filas (cambi
 
 ![El cuadro Responder cuando DENIS no sabe qué equipo lleva el tráfico](../../docs/img/enforcement-respond-hand.png)
 
-Cuando nada es posible, el cuadro no muestra filas, solo el primer paso que lo cambiaría («Switch enforcement on», «Add a firewall
-connector», «Tell DENIS which networks … routes», «Open the write credential», «Place it on a switch port by hand…») y todas las
+Cuando nada es posible, el cuadro no muestra filas, solo el primer paso que lo cambiaría («Activar la aplicación de acciones», «Añadir un conector de cortafuegos», «Tell DENIS which networks … routes», «Abrir la credencial de escritura», «Colocarlo a mano en un puerto de switch…») y todas las
 causas bajo **No disponible aquí**. Un dispositivo que está en **No tocar** lo dice, con la forma de quitarlo de la lista.
 
 Lo que no está disponible se pliega en **No disponible aquí (n)**, con **una fila por causa**, no una por respuesta: una etiqueta que
@@ -648,18 +699,21 @@ direcciones de hardware, así que dos direcciones actuales: el plan enumera la o
 usted responde a un dispositivo, la acción toma su dirección actual más nueva en una red que el cortafuegos enruta; si no, su dirección
 IPv4 actual más nueva; el plan muestra la dirección sobre la que actúa. El plan juzga la ruta sobre todas las direcciones actuales del
 dispositivo, no solo sobre esa: un cortafuegos que solo enruta una más antigua no está en la ruta, y el plan le pide marcar su
-advertencia. Cuando no se puede leer la lista de dispositivos, DENIS no recurre a una sola fila: la ruta no se conoce.
+advertencia. Mientras un dispositivo usa dos direcciones IPv4 a la vez (vistas con menos de dos minutos de diferencia), todo cortafuegos que enruta solo una de ellas lleva esa advertencia, sea cual sea la dirección vista en último lugar (4.10.1), así que la automatización no actúa entonces. Cuando no se puede leer la lista de dispositivos, DENIS no recurre a una sola fila: la ruta no se conoce.
 
-Los rechazos por el propio DENIS, la puerta de enlace y los servidores DNS o de directorio siguen mirando todas las direcciones que un
-dispositivo así haya tenido. Una dirección con la que se vio solo más de un día antes de su propio avistamiento más reciente, y con la
-que desde entonces se ha visto otro dispositivo del mismo sitio, ya no rechaza: el plan lleva en su lugar la advertencia
-`protected_earlier`, que una persona marca tras comprobar que el dispositivo protegido ya no la usa; la automatización nunca actúa
-sobre ella. Una dirección IPv6 de enlace local (`fe80::`) nunca pierde su protección de este modo. La dirección de una puerta de
-enlace que DENIS encontró (manual, segura o probable) siempre rechaza, se haya visto con quien se haya visto la última vez, cuando algo
-además de las respuestas DHCP la muestra (una persona la confirmó, el equipo que captura enruta a través de ella, lleva tráfico de
-Internet, o un switch consultado enruta allí). Una dirección que solo las respuestas DHCP nombran como router (en las dos últimas
-semanas) lleva en su lugar la advertencia `protected_dhcp_router`: una persona la marca tras comprobar que no es la puerta de enlace;
-la automatización nunca actúa sobre ella. Cuando no se pueden leer los datos de la puerta de enlace, la acción se rechaza (4.2.2).
+Los rechazos por el propio DENIS, la puerta de enlace y los servidores DNS o de directorio (desde la 4.10.1 una
+advertencia cuando solo lo dice un puerto abierto o un tipo deducido) siguen mirando todas las direcciones que un
+dispositivo así haya tenido. Una dirección con la que se vio solo más de un día antes de su propio avistamiento más
+reciente, y con la que desde entonces se ha visto otro dispositivo del mismo sitio, ya no rechaza: el plan lleva en su
+lugar la advertencia `protected_earlier`, que una persona marca tras comprobar que el dispositivo protegido ya no la
+usa; la automatización nunca actúa sobre ella. Una dirección IPv6 de enlace local (`fe80::`) nunca pierde su
+protección de este modo. La dirección de una puerta de enlace que DENIS encontró (manual, segura o probable) siempre
+rechaza, se haya visto con quien se haya visto la última vez, cuando algo además de las respuestas DHCP la muestra
+(una persona la confirmó, el equipo que captura enruta a través de ella, lleva tráfico de Internet, o un switch
+consultado enruta allí). Una dirección que solo las respuestas DHCP nombran como router (en las dos últimas semanas)
+lleva en su lugar la advertencia `protected_dhcp_router`: una persona la marca tras comprobar que no es la puerta de
+enlace; la automatización nunca actúa sobre ella. Cuando no se pueden leer los datos de la puerta de enlace, la acción
+se rechaza (4.2.2).
 
 **El propio dispositivo del conector (4.2.1).** Un conector nunca actúa sobre el dispositivo que gestiona: la dirección que está
 configurado para alcanzar, toda dirección que su dispositivo liste él mismo por una conexión autenticada, toda dirección de hardware
@@ -693,7 +747,7 @@ sabe que está enchufado el dispositivo: la acción de puerto propia de un route
 switch de otro fabricante, y la lista de capacidades la marca *No es el switch de este dispositivo*.
 
 **Ubicación.** El cuadro dice dónde está enchufado el dispositivo (en la línea bajo el título y en la lista de equipos), cómo lo sabe
-DENIS (*anunciado por el propio dispositivo* por LLDP, o *aprendido del conmutador*, de su tabla de reenvío) y qué antigüedad tiene la
+DENIS (*anunciado por el propio dispositivo* por LLDP, o *aprendido del switch*, de su tabla de reenvío) y qué antigüedad tiene la
 lectura («switch read 3 minutes ago»). Un anuncio LLDP en un puerto donde la tabla de reenvío del mismo switch ya no aprende el
 dispositivo, mientras lo aprende en otro puerto, es donde estaba el dispositivo, no donde está: manda la tabla de reenvío. Una
 ubicación en otro puerto en las dos últimas lecturas hace incierta la ubicación hasta que las lecturas coincidan, así que entretanto
@@ -733,7 +787,7 @@ flujo nombra su protocolo y puerto, o dice que abarca cualquier protocolo y cual
 el sentido inverso queda cubierto. Las mismas frases se guardan con la acción (*Respuestas activas* y los detalles de la acción), en el
 registro de auditoría y en la notificación.
 
-En el cuadro el plan es un bloque corto, **Qué cambia** (lo que hace, lo que abarca, su primer límite), con **Detalles** debajo: las líneas exactas, lo que abarca y lo que no, lo que corta, cada límite, si sobrevive a un reinicio, cómo se deshace, notas y si el método se probó en equipo real o en el entorno de pruebas del fabricante. Siguen las advertencias, solo cuando las hay, con primero las casillas que solo una persona puede marcar. Con **una** advertencia su marca es la confirmación; con dos o más, las sigue una línea más, *I have read these n warnings*. El **motivo** es obligatorio (de 5 a 200 caracteres, con sus propias palabras, porque va al registro de auditoría; crece hasta cuatro líneas y nunca se recorta) y empieza vacío. El pie es una fila: *Nothing changes until you apply*, cuántas del límite por hora se han usado, *Comprobar de nuevo*, su contraseña, **Cancelar** y **Aplicar** (en un teléfono el pie se apila con **Aplicar** primero). **Bloquear una conexión…** conserva sus campos (la conexión registrada, protocolo, puerto, ambos sentidos) en una fila compacta, cada uno con una etiqueta que dice de dónde salió el valor.
+En el cuadro el plan es un bloque corto, **Qué cambia** (lo que hace, lo que abarca, su primer límite), con **Detalles** debajo: las líneas exactas, lo que abarca y lo que no, lo que corta, cada límite, si sobrevive a un reinicio, cómo se deshace, notas y si el método se probó en equipo real o en el entorno de pruebas del fabricante. Siguen las advertencias, solo cuando las hay, con primero las casillas que solo una persona puede marcar. Con **una** advertencia su marca es la confirmación; con dos o más, las sigue una línea más, *I have read these n warnings*. El **motivo** es obligatorio (de 5 a 200 caracteres, con sus propias palabras, porque va al registro de auditoría; crece hasta cuatro líneas y nunca se recorta) y empieza vacío. El pie es una fila: *No cambia nada hasta que aplique*, cuántas del límite por hora se han usado, *Comprobar de nuevo*, su contraseña, **Cancelar** y **Aplicar** (en un teléfono el pie se apila con **Aplicar** primero). **Bloquear una conexión…** conserva sus campos (la conexión registrada, protocolo, puerto, ambos sentidos) en una fila compacta, cada uno con una etiqueta que dice de dónde salió el valor.
 
 
 ## Respuestas activas
@@ -760,6 +814,10 @@ aplicación esté activada y a que se confirme una actualización. Es una escrit
 sigue un bloqueo nuevo (4.6.2): mientras el conector está en pausa, o los interruptores de laboratorio que necesita la acción están
 apagados, no se vuelve a poner nada; la acción registra por qué (`repair_held` en su verificación) y el aviso de desviación dice que
 DENIS no lo cambió. Una liberación sigue funcionando.
+
+**Ampliar vuelve a consultar las protecciones (4.10.1).** Una ampliación se rechaza (`409 not_extendable`)
+mientras el conector está en pausa, y cuando el dispositivo se ha convertido entretanto en uno que DENIS nunca bloquea
+(«No tocar», la puerta de enlace, el propio DENIS). Una liberación sigue funcionando.
 
 **Ampliar lee antes el dispositivo.** Antes de mover el final, DENIS relee el bloqueo en el equipo (salvo cuando el conector renueva
 el final en el propio dispositivo, como hace Palo Alto para una etiqueta temporizada). En vigor, o cambiado pero todavía ahí: la
@@ -883,6 +941,16 @@ hora y después cada hora); una acción que una pasada no pudo tomar (una amplia
 después. La primera pasada tras un arranque espera 20 segundos, como antes. Documentado y comprobado por pruebas con un reloj de prueba
 (`nac_jobs_tests`); no medido en equipo real.
 
+**Un dispositivo lento no retiene a los demás (4.10.1).** El trabajo de caducidad libera en hasta cuatro dispositivos
+a la vez; las liberaciones en un mismo dispositivo siguen yendo una tras otra. Mientras espera a un dispositivo lento
+(un despliegue en un cortafuegos Cisco tarda minutos), vuelve a leer el libro cada 10 segundos y libera lo que ha
+vencido en los demás dispositivos. La comprobación horaria deja un dispositivo que no dijo nada durante un minuto
+hasta su siguiente pasada y sigue con los demás. Tras el reinicio de un cortafuegos Palo Alto que perdió sus
+etiquetas, DENIS marca primero cada bloqueo afectado como sin confirmar y después vuelve a registrar las etiquetas,
+durante dos minutos como máximo en una pasada; la siguiente pasada continúa. Límites: más de cuatro dispositivos que
+no responden a la vez siguen haciendo esperar a los demás, y varias liberaciones en un mismo Cisco FTD se despliegan
+una tras otra.
+
 **Las tareas recorren todo el conjunto a lo largo de los ciclos (4.5.3, cuarta revisión).** Una pasada de la tarea de caducidad lee como
 máximo 40 páginas de 50 filas. Una pasada que se detiene ahí guarda su posición (`nac.expiry_cursor`, un ajuste del almacén, así que
 sobrevive a un reinicio y a una conmutación por error); la siguiente continúa detrás de ella y, cuando llega al final del conjunto,
@@ -978,7 +1046,7 @@ Los registros desde 4.1.0 guardan la dirección y en ese caso se rechazan (`swit
 congelado y sin cambios; si sustituyó un switch bajo el mismo identificador, mire el switch y el puerto del registro antes de cerrarlo.
 
 **Bloqueos hechos mediante la antigua petición Block.** Hasta 4.6 también se podía hacer un bloqueo con la propia petición *Bloquear…*
-del conector (retirada en 4.7.0). La lista marca cada uno como «Old Block request» (`legacy: true` en
+del conector (retirada en 4.7.0). La lista marca cada uno como «Antigua solicitud Block» (`legacy: true` en
 `GET /api/nac/connectors/blocked` y en `GET /api/nac/actions`). Desde 4.9.0 DENIS no los libera (salvo los bloqueos de cliente de
 UniFi, que la comprobación del arranque convierte en acciones corrientes): *Liberar* sobre un registro así responde `409` con
 `code: legacy_row` y la frase de que el registro necesita una liberación manual, y no se envía nada a ningún dispositivo.
@@ -1005,9 +1073,9 @@ fallan con él.
 | `pending` | Iniciando | sí | warn | `pending` | ninguno | `disabled`, `unconfirmed`, `partial`, `failed`, `completed` |
 | `disabled` | En vigor | sí | neutral | `enforced` | `check`, `release`, `extend`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `unconfirmed` | Sin confirmar | sí | warn | `unconfirmed` | `check`, `release`, `extend`, `resolve_by_hand` | `disabled`, `partial`, `rolling_back`, `restored`, `restored_elsewhere`, `failed`, `completed` |
-| `partial` | Hecho en parte | sí | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored` |
+| `partial` | Hecho en parte | sí | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `rolling_back` | Retirándose | sí | warn | `rolling_back` | ninguno | `disabled`, `unconfirmed`, `partial`, `rolling_back`, `rollback_failed`, `restored`, `completed` |
-| `rollback_failed` | Falló la retirada | sí | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored` |
+| `rollback_failed` | Falló la retirada | sí | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored`, `restored_elsewhere` |
 | `restored` | Liberada | no (historial) | ok | `restored` | ninguno | ninguno |
 | `restored_elsewhere` | Cambiado fuera de DENIS | no (historial) | neutral | `restored` | ninguno | ninguno |
 | `failed` | Fallida | no (historial) | bad | `failed` | ninguno | `unconfirmed` |
@@ -1127,6 +1195,14 @@ la ruta») y el tipo de regla lo permite.
   después, para comparar.
 * **Dos coincidencias.** Una regla IT actúa por sí sola solo tras 2 coincidencias separadas por al menos 10 minutos. Un bloqueo de
   conexión necesita además que el administrador que activó la automatización tenga el permiso para bloquear conexiones.
+* **Solo lo que el dispositivo abrió por sí mismo.** Una conexión con una dirección exterior se registra en el
+  dispositivo local, la abriera quien la abriera. Por eso, una política de zona, una regla IT y Autopilot ante una
+  sugerencia de bloqueo actúan por sí solos únicamente cuando DENIS vio los apretones de manos TCP y el dispositivo
+  abrió suficientes de las conexiones que motivan la respuesta: tantas como hacen una sugerencia de bloqueo (3 por
+  defecto) para una política de zona, 2 coincidencias con al menos 10 minutos de diferencia para una regla IT. Cuando
+  las abrió el otro lado, cuando DENIS no vio el inicio (una conexión abierta desde hace mucho, un agente antiguo), o
+  con UDP y otros protocolos sin apretón de manos, la respuesta queda preparada y le espera a usted (código
+  `opener_not_confirmed`).
 * **Conexiones de una regla IT.** Los registros de flujo de DENIS no guardan ningún sentido (el puerto es el menor de los dos), así que
   un bloqueo de conexión que prepara una regla IT dice que el sentido es una suposición de DENIS. El plan advierte de ello, así que un
   bloqueo así siempre le espera a usted; bloquee el dispositivo si debe ocurrir por sí solo. Una conexión a una dirección IPv6 se
@@ -1151,7 +1227,7 @@ cualquier otra acción.
 registros de «habría bloqueado», el 90 % de los juzgados correctos, ningún «dispositivo equivocado» en los últimos 7 días, y después la
 contraseña y **AUTOMATIC ENFORCEMENT**), con dos diferencias: usted juzga sus registros en el cuadro de prueba propio de la lista
 (aprobar o rechazar un bloqueo preparado no juzga ninguno), y una vez activa solo bloquea lo que coincidió después de activarse. Una
-lista que se bloqueaba sola antes de 4.7.0 sigue haciéndolo desde el principio, sin periodo de prueba (activada o desactivada en la
+lista que ya bloqueaba por sí sola antes de 4.7.0 sigue haciéndolo desde el principio, sin periodo de prueba (activada o desactivada en la
 actualización). Vea [Listas de amenazas](threat-lists.md#el-periodo-de-prueba-de-una-lista-que-bloquea-por-sí-sola).
 
 ![Una respuesta esperando aprobación en la página de Alertas](../../docs/img/enforcement-prompts.png)
@@ -1186,9 +1262,9 @@ actualización). Vea [Listas de amenazas](threat-lists.md#el-periodo-de-prueba-d
 
 **Red** es un grupo del menú izquierdo, como Ajustes, con siete páginas: Mapa, Equipos, Comprobaciones de servicio, Inicios de sesión, Cambios de configuración, Respuesta y Configuración de red (las tres páginas de 4.6.0 se describen en [Comprobaciones de servicio](service-checks.md), [Contabilidad RADIUS](radius-accounting.md) y [Cambios de configuración](config-changes.md)). Las de equipos y respuestas:
 
-* *Red → Mapa* (antes *Topology*): la puerta de enlace que DENIS conoce, sus switches y los cables entre ellos; pulse un switch para ver sus puertos con un papel y su motivo (enlace ascendente, troncal, agregación de enlaces, gestión, infraestructura, acceso). **Leer ahora** está en cada switch (en *Equipos*).
+* *Red → Mapa* (antes *Topología*): la puerta de enlace que DENIS conoce, sus switches y los cables entre ellos; pulse un switch para ver sus puertos con un papel y su motivo (enlace ascendente, troncal, agregación de enlaces, gestión, infraestructura, acceso). **Leer ahora** está en cada switch (en *Equipos*).
 * *Red → Equipos*: cada switch que lee DENIS y cada cortafuegos, controlador o plataforma en la nube a través de los que actúa, en una sola tabla (antes eran *Ajustes → Switches* y *Ajustes → Conectores*). Añada un switch o un conector, lea o pruebe uno y la **prueba de escritura** de un switch. Cuando DENIS reconoce su puerta de enlace como un cortafuegos, ofrece configurar ese conector.
-  Una fila por dispositivo físico: un switch que DENIS lee y un conector a través del que actúa son una sola fila con dos papeles (*Ports · SNMP*, *Enforcement · kind*) cuando la capa de identidad dice que son un mismo dispositivo, o cuando ambos están configurados en la misma dirección (la fila dice cuál: *same address*, *reported by the device*, *joined by admin*); la fila toma el nombre del conector, y los ajustes, las credenciales, Editar y Eliminar siguen siendo por papel. La fila muestra el estado en pocas palabras (*read 2m ago*, *Tested 1d ago*, *no forwarding table*, *Simulator only*); la flecha abre el detalle con las frases completas, lo que puede hacer, la última acción, el sitio y dónde está cableado. *Leer ahora*, *Probar* y *Editar* siguen visibles, el resto (*Probar la escritura*, *Bloquear…*, *Placed by hand…*, *Eliminar…*) está en el menú **⋯**.
+  Una fila por dispositivo físico: un switch que DENIS lee y un conector a través del que actúa son una sola fila con dos papeles (*Ports · SNMP*, *Enforcement · kind*) cuando la capa de identidad dice que son un mismo dispositivo, o cuando ambos están configurados en la misma dirección (la fila dice cuál: *misma dirección*, *indicado por el dispositivo*, *unido por el administrador*); la fila toma el nombre del conector, y los ajustes, las credenciales, Editar y Eliminar siguen siendo por papel. La fila muestra el estado en pocas palabras (*read 2m ago*, *Tested 1d ago*, *sin tabla de reenvío*, *Simulator only*); la flecha abre el detalle con las frases completas, lo que puede hacer, la última acción, el sitio y dónde está cableado. *Leer ahora*, *Probar* y *Editar* siguen visibles, el resto (*Probar la escritura*, *Bloquear…*, *Ubicados a mano…*, *Eliminar…*) está en el menú **⋯**.
 * *Red → Respuesta*: una franja que dice si la aplicación está activada, el límite por hora y lo que su cuenta puede y no puede hacer, *Bloqueado actualmente por DENIS* (cada respuesta en vigor con su origen: una persona, una política de automatización por su nombre, Autopilot; liberar una automática también puede pausar su política), las respuestas que esperan su aprobación y *Dispositivos «No tocar»* (agrupados: incorporados, su lista, listas de conectores). Lo que puede hacer cada equipo está en *Red → Equipos*.
 * *Red → Configuración de red*: una configuración guiada en siete pasos (descubrir, confirmar la puerta de enlace, añadir equipo, ¿mismo dispositivo?, cables de los que DENIS no está seguro, credenciales de escritura, ensayo).
 
@@ -1207,7 +1283,7 @@ Las direcciones antiguas siguen funcionando: `#topology` abre *Red → Mapa*, `#
 Campos que comparten todos los conectores de cortafuegos. La consola muestra una línea corta bajo cada campo y una nota corta detrás de su (i); la explicación completa está aquí. Los campos propios de un conector se explican en la página de ese conector.
 
 - **Como máximo este número de reglas de denegación de DENIS**: DENIS rechaza un bloqueo de flujo nuevo cuando ya gestiona ese número de reglas de denegación en este conector (50 de forma predeterminada, de 1 a 1000). Liberar un bloqueo libera un hueco.
-- **Redes entre las que enruta este cortafuegos (CIDR, p. ej. 10.0.0.0/24)**: opcional. Cuando está fijado, DENIS advierte antes de bloquear un flujo en el que un dispositivo no está en ninguna de estas redes, porque el tráfico puede no pasar nunca por este cortafuegos. Déjelo vacío si no está seguro: DENIS no dice entonces nada sobre la ruta.
+- **Redes entre las que enruta este cortafuegos (CIDR, p. ej. 10.0.0.0/24)**: opcional. Cuando está fijado, DENIS advierte antes de bloquear un flujo en el que un dispositivo no está en ninguna de estas redes, porque el tráfico puede no pasar nunca por este cortafuegos. Vacío significa que DENIS no puede saber si el cortafuegos está en el camino: sus acciones aparecen entonces en *Otros equipos*, nunca se recomiendan y la automatización nunca las usa.
 
 ## Las páginas de los conectores
 
@@ -1220,4 +1296,4 @@ Campos que comparten todos los conectores de cortafuegos. La consola muestra una
 comprobación del laboratorio del propietario, está en [Validación de la aplicación](nac/validation.md). La visión general de los conectores está en
 [Zonas y políticas](segmentation.md#conectores-de-aplicación); la API de acciones está en [API](api.md).
 
-<!-- source-sha256: dcb3345e79031de80c21bc15da9dc8e3121963851a5a9bfd839ebb0505be9e37 -->
+<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->

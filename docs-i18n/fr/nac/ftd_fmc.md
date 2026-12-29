@@ -60,13 +60,13 @@ Les modifications d’objets dynamiques n’ont besoin de rien de tout cela et n
 5. **Appareils de déploiement** (modes groupe réseau et flux) : les appareils FTD par nom ou identifiant, tels que FMC les montre.
 6. **Politique d’accès** (blocages de flux uniquement) : le nom de la politique d’accès dans laquelle DENIS écrit ses règles de refus.
 7. *Réseau → Équipements* → **Cisco Secure Firewall Management Center (FMC)** → **Ajouter** : URL de base, nom d’utilisateur, mot de passe, en option le domaine, les objets et groupes ci-dessus, les appareils, la politique, *Ne jamais bloquer ces adresses IP* (DENIS lui-même, la passerelle, le FMC, les adresses de gestion des FTD). Avec un certificat FMC auto-signé, collez le certificat dans *Certificat FMC épinglé* au lieu de désactiver la vérification.
-8. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles d’accès sur ce pare-feu. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. L’activer demande à nouveau votre mot de passe et est écrit dans le journal d’audit. Une mauvaise règle de refus peut couper du trafic.
+8. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles d’accès sur ce pare-feu. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. L’activer demande à nouveau votre mot de passe et est écrit dans le journal d’audit. Une mauvaise règle de refus peut couper du trafic.
 
 ## Comment un blocage de flux est construit
 
 La règle est `denis-<tag>-<id>`, action **BLOCK** (pas block-with-reset), source un objet hôte `denis-<tag>-<id>-src`, destination `denis-<tag>-<id>-dst`, et pour un protocole le littéral de port de destination (TCP est le protocole 6, UDP le 17, un port unique ou une plage, ou tout le protocole quand aucun port n’est donné), journalisée au début de la connexion. Elle est créée dans la section obligatoire avec *insert before rule 1*, elle est donc en premier. DENIS relit ensuite les règles : seules les propres règles de DENIS (même étiquette de propriétaire) peuvent se trouver avant elle. Si elle n’a pas atterri en tête, DENIS la retire et l’action se termine en *échec*. Après le déploiement, il vérifie de nouveau la même chose. Une politique vide ne prend aucune position. La vérification régulière des actions actives lit les règles dans la politique d’accès dans laquelle l’action les a écrites (son identifiant est enregistré), pas dans celle que les réglages nomment aujourd’hui ; un FMC injoignable, qui refuse la connexion ou répond une erreur est *impossible à dire*, jamais *retiré* (4.6.1).
 
-Les règles que la politique hérite d’une politique d’accès parente, et les règles de préfiltre, sont évaluées avant les règles de cette politique et peuvent quand même autoriser le flux. DENIS ne peut pas les voir ; le plan le dit. Les règles d’accès FTD correspondent aux adresses avant traduction, une destination derrière un NAT de destination est donc reconnue par son adresse publique. Les connexions déjà ouvertes peuvent continuer jusqu’à ce que l’appareil les réévalue.
+Les règles que la politique hérite d’une politique d’accès parente, et les règles de préfiltre, sont évaluées avant les règles de cette politique et peuvent quand même autoriser le flux. DENIS ne peut pas les voir ; le plan le dit. Les règles d’accès FTD correspondent aux adresses réelles (non traduites), une destination derrière un NAT statique est donc reconnue par son adresse réelle, pas par son adresse publique : indiquez l’adresse réelle dans le blocage (documenté par Cisco pour l’ASA et montré dans ses exemples pour le FTD ; pas vérifié par nous sur un appareil). Les connexions déjà ouvertes peuvent continuer jusqu’à ce que l’appareil les réévalue.
 
 ## Jetons, domaines et limites de l’API
 
@@ -140,13 +140,13 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 * **Un déploiement échoué vers plusieurs appareils** a pu passer sur certains d’entre eux : l’action reste ouverte
   (non confirmée) et sa levée déploie le retrait (« Le FMC a signalé que le déploiement a échoué, sur au moins l’un
   des appareils ... »). Avec un seul appareil, un déploiement échoué reste « rien n’a été déployé ».
-* **Un jeton par FMC et utilisateur.** Les clients de DENIS partagent un jeton dans le processus (best guess d’après le
+* **Un jeton par FMC et utilisateur.** Les clients de DENIS partagent un jeton dans le processus (meilleure estimation d’après le
   comportement documenté selon lequel une nouvelle connexion du même utilisateur peut mettre fin au jeton antérieur), une relecture ne met donc plus fin
   au jeton d’une action qui attend son déploiement. La fenêtre de cadence reste propre à chaque client.
 
 ## 4.6.2 : objets renommés et réponses illisibles
 
-Documented à partir du code ; non essayé sur un FMC.
+Documenté à partir du code ; non essayé sur un FMC.
 
 * L’objet dynamique et le groupe réseau d’une action sont trouvés par leur nom, puis par l’identifiant que l’action a enregistré, un
   renommage dans FMC est donc suivi par la levée. Un introuvable sous les deux, alors que l’hôte de DENIS est toujours là, est « impossible à dire » :
@@ -167,8 +167,7 @@ Documented à partir du code ; non essayé sur un FMC.
   une telle levée avant toute modification que lorsque la modification du blocage n’est positivement en attente nulle part (la liste en attente
   de chaque appareil lue). Quand DENIS ne peut pas le dire (une liste qu’il ne peut pas lire, un appareil qui ne montre rien sur le blocage), il sort
   quand même sa propre modification de la configuration en attente, pour que le prochain déploiement de quiconque ne mette pas le blocage en
-  vigueur ; son déploiement attend alors comme pour les modifications d’autres personnes et la levée reste ouverte jusqu’à son déploiement. Best
-  guess : ce qu’un FMC liste comme en attente après un ajout et un retrait jamais déployés n’a pas été essayé.
+  vigueur ; son déploiement attend alors comme pour les modifications d’autres personnes et la levée reste ouverte jusqu’à son déploiement. Meilleure estimation : ce qu’un FMC liste comme en attente après un ajout et un retrait jamais déployés n’a pas été essayé.
 * Un blocage de flux dont la politique d’accès (celle enregistrée avec l’action) a été supprimée sur le FMC : ses règles sont parties avec elle. La
   vérification lit le blocage disparu (clos après la deuxième lecture, comme toujours), et une levée retire les hôtes et est
   confirmée. Tout autre échec de lecture de la politique reste « impossible à dire » et un refus. Depuis la 4.6.2, l’action enregistre aussi
@@ -178,4 +177,30 @@ Documented à partir du code ; non essayé sur un FMC.
   domaine par défaut du compte ; dans un autre domaine, il est « impossible à dire » avec sa propre phrase (rien n’a forcément changé :
   DENIS ne peut pas dire dans quel domaine le blocage a été fait), et une personne vérifie sur le FMC et marque l’action comme résolue.
 
-<!-- source-sha256: 8e878b653f245981e085b4cbccafb668f312d64d55f5e3b56e950fa647951ada -->
+## 4.10.1 : ce qui attend un déploiement, appareils et politiques renommés
+
+Documenté d’après le code ; pas essayé sur un vrai FMC sauf mention contraire ci-dessus.
+
+* **Un retrait qui n’est pas déployé n’est pas une levée.** Quand DENIS s’est arrêté pendant un déploiement et que le
+  déploiement du retrait échoue ensuite ou ne se termine pas, l’action reste ouverte, quel que soit le nombre d’essais
+  de levée. Tant qu’une modification du groupe ou de la politique d’accès attend encore son déploiement, la
+  vérification régulière répond « impossible à dire », jamais « disparu ».
+* **Rien à déployer juste après une modification.** Quand le FMC ne liste aucune modification à déployer alors que
+  DENIS vient de modifier le groupe ou la politique, DENIS relit la liste quelques fois. Si elle reste vide, l’issue
+  est ouverte (non confirmée), pas terminée : soit la liste est en retard, soit aucun des appareils des réglages
+  n’utilise ce groupe ou cette politique.
+* **Les appareils** sont mémorisés par leur identifiant, un appareil renommé sur le FMC n’empêche donc pas une levée.
+  Quand le FMC ne liste plus l’un des appareils de l’action, la levée retire le blocage et déploie sur les autres,
+  mais l’action reste ouverte et nomme l’appareil manquant : DENIS ne peut pas dire si celui-là bloque encore.
+  Vérifiez-le, puis fermez l’action avec *Résolu à la main* et cochez que vous l’avez retiré ; le journal d’audit note
+  que DENIS n’a pas pu vérifier l’appareil. Les actions faites avant la 4.10.1 n’ont que les noms.
+* **Un groupe ou une politique d’accès renommés** sont trouvés par leur identifiant, et la propre modification en
+  attente de DENIS est reconnue sous le nouveau nom.
+* **L’hôte de DENIS renommé dans le FMC** reste dans le groupe et bloque toujours. DENIS l’y trouve par le marqueur dans sa
+  description, montre un écart qui le nomme, et la levée le retire du groupe, le supprime et déploie. Meilleure estimation
+  (non essayé sur un FMC) : le groupe liste l’hôte sous son nouveau nom.
+* **Objets orphelins :** quand le déploiement d’un objet retiré échoue, l’objet reste dans la liste comme « retrait non
+  déployé », et le retirer de nouveau répète le déploiement. Sans liste d’appareils, une règle, ou un hôte qui est
+  dans le groupe, n’est pas retirée.
+
+<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->

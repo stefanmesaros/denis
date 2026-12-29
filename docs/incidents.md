@@ -34,10 +34,15 @@ Three different things can start one, and DENIS tells you which by what the inci
   * *A device that just joined immediately probed or impersonated the network.*
   * *Several reliably-online devices went quiet together.*
 
+  One alert can be a step of several of these (a scan belongs to four of them): since 4.10.1 each pattern is judged by
+  itself, with its own time limit, and an alert counts as one step only.
+
   Each one carries its own priority logic (below); the title on the Incidents page is exactly the plain-language
   description above — nothing to decode.
 * **One standalone high-severity alert**, for an alert kind serious enough that it never needs a second alert to
   justify its own incident (contact with a known-bad address, a rogue DHCP server, an ARP conflict on the gateway…).
+  It does so also when the same device already had an earlier, unrelated sign that was still waiting for a second one
+  (4.10.1): the incident then holds both.
 * **Several unrelated alert kinds about the same device, close together** — even when none of them individually
   matches a named pattern above, two or more genuinely different kinds of alert about one device in a short window is
   itself worth a look, so DENIS opens a plain "related alerts" incident for it.
@@ -119,6 +124,10 @@ device). The combination maps to:
 | 🟡 | **Review** | worth a look when you get to it |
 | ⚪ | **Can wait** | low confidence and low stakes — likely noise, but recorded in case it is not |
 
+Since 4.10.1 the impact is the highest of the device that did it **and the device it was done to**: a laptop that writes
+to a controller at Purdue level 1 is *Act now*, although the laptop itself matters little. An incident from before 4.10.1
+is rated again when the next alert joins it.
+
 The incident list sorts by priority first, so *Act now* and *Investigate today* always float to the top regardless of
 when they came in; the sidebar badge on **Incidents** only counts those two. Click an incident for the full picture: a
 timeline of every member alert in order, which devices are involved, and the same score/confidence/impact factors
@@ -163,7 +172,7 @@ alongside or instead of the individual-alert stream — see [Export](export.md).
 
 ## API
 
-`GET /api/incidents` lists them (site-filtered like everything else); `GET /api/incidents/{id}` returns one with its
+`GET /api/incidents` lists them (site-filtered like everything else; in pages with `?limit=`); `GET /api/incidents/{id}` returns one with its
 full timeline and its related findings; `POST /api/incidents/{id}/ack`, `/resolve` (with a required `reason`) and
 `/reopen` make the decisions above; `GET /api/incidents/{id}/log` and `GET /api/events/{id}/log` read the history. The history has its own retention (default 3 years, administrators can change it or keep it for ever
 under *Settings → Data → Data retention*) and outlives the alerts and incidents: each alert row records the alert's kind,

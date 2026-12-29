@@ -13,25 +13,37 @@ Kurzfassung steht in [Bereitstellung › PostgreSQL und ein zweiter Knoten](depl
 * **Hochverfügbarkeit ist experimentell** (seit 4.4 und noch in 4.7). Sie ist mit einem Datenbank-Container, mit zwei Prozessen
   auf einem Rechner und in einem lokalen Fehlerlabor (ein Patroni-Cluster in Docker) getestet, nicht auf verwaltetem oder
   geclustertem PostgreSQL. Die Tabelle [Wo die Dinge stehen](#wo-die-dinge-stehen) sagt, was abgedeckt ist und was nicht.
-* Sie braucht den PostgreSQL-Build von DENIS. Ein Build ohne ihn lehnt `--database-url` ab. Selbst bauen ist nicht nötig: Seit
-  4.2.1 liegt jeder Version ein fertiger PostgreSQL-Build bei (`denis-pg-x86_64-unknown-linux-musl`,
-  `denis-pg-aarch64-unknown-linux-musl`): statisch, wie die anderen signiert, es muss also nichts gebaut werden.
-  `sudo bash install.sh --postgres` installiert ihn, und er aktualisiert sich auf den PostgreSQL-Build jeder neuen Version.
-  `denis --version` endet mit `(postgresql)`, wenn es dieser Build ist.
-  Selbst bauen (`cargo build --release --features postgres`) funktioniert weiterhin; ein aus 4.2.1-Quellen gebautes Programm
-  kann sich auf einer Plattform ohne PostgreSQL-Release-Datei nicht selbst aktualisieren. **Wenn Sie das PostgreSQL-Programm von
-  Hand aus 4.2.0 oder früher gebaut haben, verwenden Sie nicht die Aktualisieren-Schaltfläche der Konsole** (das alte Programm
-  kennt die Variante nicht und würde den Standard-Build nehmen, der `--database-url` ablehnt): Führen Sie stattdessen einmal
-  `sudo bash install.sh --postgres` aus. Läuft das Installationsprogramm erneut ohne `--postgres`, bricht es mit einer Meldung
-  ab, wenn es eine PostgreSQL-Installation findet: eine, die es mit `--postgres` installiert hat, ein Programm, das
-  `(postgresql)` sagt, oder eine Datenbankadresse in `/etc/denis/env` oder im Dienst (Unit, Drop-in, OpenRC-Skript oder
-  `/etc/conf.d/denis`). `--standard` ist der ausdrückliche Weg zurück zum Standard-Build. Halten Sie die Datenbankadresse in
-  `/etc/denis/env` (`DENIS_DATABASE_URL`, das Passwort in `DENIS_DATABASE_PASSWORD`): Das Installationsprogramm schreibt die
-  Dienstdatei neu und bricht ab, solange diese Datei die Datenbank selbst nennt. Der PostgreSQL-Build sichert die Datenbank vor
-  jeder Aktualisierung mit `pg_dump`: Installieren Sie den PostgreSQL-Client in der Version Ihres Servers (Alpine:
-  `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`).
+* Sie braucht den PostgreSQL-Build von DENIS. Ein Build ohne ihn lehnt `--database-url` ab. Selbst bauen ist nicht
+  nötig: Seit 4.2.1 liegt jeder Version ein fertiger PostgreSQL-Build bei (`denis-pg-x86_64-unknown-linux-musl`,
+  `denis-pg-aarch64-unknown-linux-musl`): statisch, wie die anderen signiert, es muss also nichts gebaut werden. `sudo
+  bash install.sh --postgres` installiert ihn, und er aktualisiert sich auf den PostgreSQL-Build jeder neuen Version.
+  `denis --version` endet mit `(postgresql)`, wenn es dieser Build ist. Selbst bauen (`cargo build --release
+  --features postgres`) funktioniert weiterhin; ein aus 4.2.1-Quellen gebautes Programm kann sich auf einer Plattform
+  ohne PostgreSQL-Release-Datei nicht selbst aktualisieren. **Wenn Sie das PostgreSQL-Programm von Hand aus 4.2.0 oder
+  früher gebaut haben, verwenden Sie nicht die Aktualisieren-Schaltfläche der Konsole** (das alte Programm kennt die
+  Variante nicht und würde den Standard-Build nehmen, der `--database-url` ablehnt): Führen Sie stattdessen einmal
+  `sudo bash install.sh --postgres` aus. Läuft das Installationsprogramm erneut ohne `--postgres`, bricht es mit einer
+  Meldung ab, wenn es eine PostgreSQL-Installation findet: eine, die es mit `--postgres` installiert hat, ein
+  Programm, das `(postgresql)` sagt, oder eine Datenbankadresse in `/etc/denis/env` oder im Dienst (Unit, Drop-in,
+  OpenRC-Skript oder `/etc/conf.d/denis`). `--standard` ist der ausdrückliche Weg zurück zum Standard-Build. Halten
+  Sie die Datenbankadresse in `/etc/denis/env` (`DENIS_DATABASE_URL`, das Passwort in `DENIS_DATABASE_PASSWORD`): Das
+  Installationsprogramm schreibt die Dienstdatei neu und bricht ab, solange diese Datei die Datenbank selbst nennt.
+  Der PostgreSQL-Build sichert die Datenbank vor jeder Aktualisierung mit `pg_dump`: Installieren Sie den
+  PostgreSQL-Client in der Version Ihres Servers (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install
+  postgresql-client`). `DENIS_PG_BIN_DIR` (4.10.1, eine Umgebungsvariable) nennt den Ordner mit `pg_dump` und
+  `pg_restore`, wenn mehrere Versionen installiert sind oder nur diesem Ordner vertraut werden soll; ohne sie werden
+  sie im `PATH` gesucht.
 * Die `--database-url` beider Knoten zeigt auf dieselbe Datenbank. Das Passwort gehört nur in `DENIS_DATABASE_PASSWORD`, nie in
   die URL oder auf die Befehlszeile.
+* **Verschlüsselung zur Datenbank.** Hängen Sie `?sslmode=require` an die Adresse an: DENIS verbindet sich dann nur
+  verschlüsselt und nur mit einem Server, dessen Zertifikat es prüfen kann. Den öffentlichen Zertifizierungsstellen
+  wird vertraut; für einen Server mit einem Zertifikat Ihrer eigenen Zertifizierungsstelle setzen Sie
+  `DENIS_DATABASE_CA_FILE` (4.10.1) auf deren PEM-Datei, an derselben Stelle wie das Passwort. Dann wird nur noch
+  dieser Stelle vertraut, jede Verbindung über das Netzwerk muss verschlüsselt sein (auch bei `sslmode=disable` in der
+  Adresse), und `pg_dump` bekommt dieselbe Datei. Eine Datei, die nicht gelesen werden kann oder kein Zertifikat
+  enthält, hindert DENIS am Verbinden. Ohne beides warnt Zustand, wenn die Datenbank auf einem anderen Computer liegt.
+  Noch nicht gegen einen echten Server gelaufen: kompiliert, und die Teile, die keine Datenbank brauchen, sind
+  getestet.
 * **Mandanten zusammen mit einem Paar sind experimentell (4.4).** Mit `--database-url` liegen auch die Mandanten und die
   Operatoren des MSP in der Datenbank (ein Schema und eine Datenbankrolle je Mandant), sodass beide Knoten dieselben Mandanten
   betreiben. Eine Installation, deren Mandanten noch in SQLite-Dateien liegen, verweigert den Start mit `--database-url`, bis
@@ -68,13 +80,15 @@ rückgängig machen) steht in einem Abschnitt: [Ein Paar auf 4.4 aktualisieren](
 
 ## Wie das Paar arbeitet
 
-Beide Knoten starten und versuchen, eine installationsweite Sperre in der Datenbank zu nehmen. Wer sie bekommt, wird der
-**Leader**: Er schneidet mit, erkennt, sendet Benachrichtigungen und stellt die Konsole und den Agentenport bereit. Der andere ist
-in **Bereitschaft**: Er bedient nur `/api/health`, das mit HTTP `503` und `{"ok":false,"role":"standby","can_take_over":true}`
-antwortet, und öffnet den Agentenport (`--ingest-listen`) gar nicht. Ein Standby, dessen Programm älter ist als das Schema der
-Datenbank (ein Knoten aktualisiert, der andere nicht), antwortet `"can_take_over":false`, versucht die Sperre nicht (er könnte die
-Datenbank nach dem Gewinnen nicht öffnen) und hinterlässt für den Leader eine Notiz `ha.standby_incompatible` (Host, Version,
-das neueste Schema, das er öffnet, das Schema der Datenbank); aktualisieren Sie diesen Knoten auf die Version des Leaders (4.5).
+Beide Knoten starten und versuchen, eine installationsweite Sperre in der Datenbank zu nehmen. Wer sie bekommt, wird
+der **Leader**: Er schneidet mit, erkennt, sendet Benachrichtigungen und stellt die Konsole und den Agentenport
+bereit. Der andere ist in **Bereitschaft**: Er bedient nur `/api/health`, das mit HTTP `503` und
+`{"ok":false,"role":"standby","can_take_over":true}` antwortet, und öffnet den Agentenport (`--ingest-listen`) gar
+nicht. Ein Standby, dessen Programm älter ist als das Schema der Datenbank (ein Knoten aktualisiert, der andere
+nicht), antwortet `"can_take_over":false`, versucht die Sperre nicht (er könnte die Datenbank nach dem Gewinnen nicht
+öffnen) und hinterlässt für den Leader eine Notiz `ha.standby_incompatible` (Host, Version, das neueste Schema, das er
+öffnet, das Schema der Datenbank); aktualisieren Sie diesen Knoten auf die Version des Leaders (4.5). Er sagt auch
+`"can_take_over":false`, solange er das Schema der Datenbank mehrmals hintereinander nicht lesen kann (4.10.1).
 `/api/health` des Leaders antwortet `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
 
 Was `/api/health` über diesen Knoten sagt und was es bedeutet:
@@ -113,8 +127,7 @@ DENIS prüft es. Der erste Knoten, der als Leader startet, hält in der gemeinsa
 (ein HMAC eines festen Texts unter dem Schlüssel; er lässt sich nicht in den Schlüssel zurückrechnen). Ein Knoten, dessen
 Schlüssel abweicht, verweigert den Start, wenn er Leader wird, bevor er irgendetwas versiegelt oder öffnet, mit einem Fehler, der
 das sagt; der andere Knoten behält oder übernimmt die Führung, und seine Zustandsseite nennt den verweigernden Knoten, bis dieser
-Knoten mit dem richtigen Schlüssel startet. Ohne diese Prüfung würde ein Knoten mit anderem Schlüssel neue Authenticator-
-Geheimnisse unter seinem eigenen Schlüssel versiegeln, und nach dem nächsten Failover könnte der andere Knoten sie nicht lesen:
+Knoten mit dem richtigen Schlüssel startet. Ohne diese Prüfung würde ein Knoten mit anderem Schlüssel neue Authenticator-Geheimnisse unter seinem eigenen Schlüssel versiegeln, und nach dem nächsten Failover könnte der andere Knoten sie nicht lesen:
 Die Codes dieser Personen würden abgelehnt.
 
 Ein Knoten, der noch auf die Führung wartet, macht denselben Vergleich einmal beim Start (er liest nur den festgehaltenen Wert;
@@ -170,11 +183,12 @@ Clients für diese Adresse vertrauen.
 
 * **Die GeoIP-Datenbank** (`geoip/` im Datenverzeichnis). Jeder Knoten lädt und aktualisiert seine eigene Kopie.
 * **Backup-Dateien.** Nur der Leader führt das geplante Backup aus, und er schreibt auf seine eigene Platte. Eine
-  Backup, das entstand, während ein Knoten Leader war, existiert nur auf diesem Knoten; ist dieser Rechner endgültig verloren,
-  geht das Backup mit ihm. Senden Sie Backups mit `--backup-upstream` vom Rechner weg, statt den Backup-Ordner zu
-  teilen; die Backup-Aufgabe braucht den Ordner für sich. Nach einem Failover listet die Konsole des neuen Leaders nur die
-  Backups auf seiner eigenen Platte; die älteren liegen auf dem anderen Knoten. Ein Ort auf einer anderen Platte
-  (`denis storage backups`, 4.10.0) wird auf jedem Knoten gesetzt.
+  Backup, das entstand, während ein Knoten Leader war, existiert nur auf diesem Knoten; ist dieser Rechner endgültig
+  verloren, geht das Backup mit ihm. Sichern Sie den PostgreSQL-Server selbst an einen anderen Ort, und teilen Sie den
+  Backup-Ordner nicht; die Backup-Aufgabe braucht ihn für sich. `--backup-upstream` sendet die Backups einer
+  PostgreSQL-Installation nicht (der MSP nimmt nur SQLite-Backups; Zustand sagt das seit 4.10.1). Nach einem Failover
+  listet die Konsole des neuen Leaders nur die Backups auf seiner eigenen Platte; die älteren liegen auf dem anderen
+  Knoten. Ein Ort auf einer anderen Platte (`denis storage backups`, 4.10.0) wird auf jedem Knoten gesetzt.
 * Die eigenen Protokolldateien jedes Knotens und alles andere, das nur diesen Prozess betrifft.
 * **Das MCP-Aufrufprotokoll** (4.8.0, experimentell): Nur der Leader beantwortet KI-Assistenten und schreibt die
   Aufrufdateien, in sein eigenes Datenverzeichnis; die Anker stehen im gemeinsamen Audit-Protokoll und nennen den Knoten. Nach
@@ -490,12 +504,10 @@ anderes Gerät schon gesendete Aktion kann nicht zurückgerufen werden; behandel
 4.5.2 fragen die Connectoren für ASA, FMC, FDM, Check Point, UniFi und FortiGate, seit 4.5.3 Palo Alto, seit 4.6.0 MikroTik und
 RADIUS CoA und seit 4.6.2 jeder andere Connector unmittelbar vor jeder Anfrage, die etwas ändert, erneut nach der Lease, auch nach
 einem Warten oder einer Wiederholung (eine Ratenbegrenzungspause, eine neue Anmeldung, das Warten zwischen zwei Aufgaben des
-Herstellers), sodass ein Knoten, der die Lease verlor, nichts mehr sendet, ein Freigeben eingeschlossen; eine schon gesendete
+Herstellers), sodass ein Knoten, der die Lease verlor, nichts mehr sendet, das Aufheben eingeschlossen; eine schon gesendete
 Anfrage liest der neue Leader zurück. Seit 4.6.2 fragt dieselbe Frage auch den Notschalter und die Aktualisierungssperre für eine
-Anfrage, die anwendet oder verlängert (nie für ein Freigeben). Was jeder Connector als eine Anfrage zählt, steht in
-[Durchsetzung › Aktive Reaktionen](enforcement.md#aktive-reaktionen). Zwei alte SNMP-Wege fragen die Lease einmal, zu Beginn, nicht
-vor jeder Anfrage: das Freigeben einer vor dem Aktionsweg vorgenommenen Port-Aktion (es liest den Port und stellt ihn dann
-zurück) und der Schreibtest eines Switches.
+Anfrage, die anwendet oder verlängert (nie für das Aufheben). Was jeder Connector als eine Anfrage zählt, steht in
+[Durchsetzung › Aktive Reaktionen](enforcement.md#aktive-reaktionen). Die Schreibtests eines Switches fragen sie auch vor jedem SET (seit 4.7.0).
 
 ## Die Schreibsperre (4.4)
 
@@ -594,8 +606,11 @@ sha256sum <data directory>/secrets.key     # the same value must come out on bot
 denis secrets key-export --to /safe/place/denis-master-key.json   # a copy of the key under a passphrase, kept apart from the dump
 ```
 
-Ein Dump ohne die passende `secrets.key` kann die gespeicherten Zugangsdaten nicht zurückgeben, und der Schlüssel gehört getrennt vom
-Dump. Liegen Mandanten in der Datenbank, deckt der Dump alle Schemas ab; ein Mandant allein ist `pg_dump --schema=t_<id>`.
+Ein Dump ohne die passende `secrets.key` kann die gespeicherten Zugangsdaten nicht zurückgeben, und der Schlüssel
+gehört getrennt vom Dump. Liegen Mandanten in der Datenbank, deckt dieser Dump nur dann alle Schemas ab, wenn die
+Login-Rolle ein Superuser ist. Bei einer gewöhnlichen Login-Rolle fügen Sie `--schema=public --schema=denis_control`
+hinzu und sichern jeden Mandanten einzeln: `pg_dump --role=denis_t_<id> --schema=t_<id>` (`-` in der ID ist `_` in der
+Rolle; ohne `--role` wird eine gewöhnliche Login-Rolle abgelehnt).
 
 **2. Aktualisieren Sie beide Knoten** (oder folgen Sie Ihrer eigenen rollierenden Reihenfolge, aber lassen Sie nie 4.3 auf dem zweiten
 Knoten laufen, sobald der erste Knoten auf 4.4 die Geheimnisse umgestellt hat). Der erste Start von 4.4 auf dem Leader wendet das
@@ -657,6 +672,10 @@ sudo systemctl start denis     # on the node that was leader first, then on the 
 Hinter einem Load Balancer ist die gemeinsame Adresse für die Zeit zwischen den beiden Stopps und dem ersten Start nicht erreichbar;
 planen Sie das für einen ruhigen Moment ein. Agenten behalten ihre Stapel und senden sie erneut.
 
+Führen Sie kein eigenes `pg_dump` der Datenbank aus, während DENIS sich aktualisiert: Die Aktualisierung wartet auf
+die Sperren, die der Dump hält, und der Dump kann den Stand einer halben Aktualisierung enthalten. Machen Sie ihn
+vorher oder nachher.
+
 ## Das Control-Schema und die Mandantenschemas auf PostgreSQL (4.4)
 
 **Status: experimentell.** Mandanten auf PostgreSQL bleiben experimentell, bis sie mit 10, 50 und 100 Mandanten auf einem
@@ -671,33 +690,37 @@ Paars betreiben dann dieselben Mandanten: Der Leader lädt jeden Mandanten, der 
 Ein Mandant, dessen Schema fehlt oder dessen Tabellen nicht auf den neuesten Stand gebracht werden können, wird nicht geladen und
 antwortet 503; jeder andere Mandant startet, und das Protokoll nennt den Grund.
 
-**Von SQLite-Mandanten dorthin.** Stoppen Sie DENIS und führen Sie dann `denis tenant move-to-postgres --database-url ...` aus (fügen
-Sie zuerst `--dry-run` hinzu: Es liest, meldet Tabellen, Zeilen und Probleme und ändert nichts). Es kopiert `control.db` in das
-Control-Schema und jede `tenants/<id>.db` in das Schema des Mandanten (zuerst angelegt und migriert, dann befüllt), eine Transaktion je
-Tabelle, und prüft dann jede Tabelle erneut: Zeilenzahl und Prüfsumme über alle Werte auf beiden Seiten. Geheimnisse bleiben genau wie
-gespeichert versiegelt, und kein Wert wird ausgegeben. Die SQLite-Dateien werden nur gelesen. Der Befehl kann nach einer Unterbrechung
-erneut ausgeführt werden und setzt bei den noch nicht fertigen Tabellen fort; ein Mandant, der auf PostgreSQL schon eigene Daten hält,
-wird nicht überschrieben, sofern Sie nicht `--replace-target` angeben (was diese Daten vernichtet). `default` wird nicht umgezogen: Es
-ist die eigene Datenbank der Installation (`public`) und wird von diesem Befehl nicht angefasst.
+**Von SQLite-Mandanten dorthin.** Stoppen Sie DENIS und führen Sie dann `denis tenant move-to-postgres --database-url
+...` aus (fügen Sie zuerst `--dry-run` hinzu: Es liest, meldet Tabellen, Zeilen und Probleme und ändert nichts). Es
+kopiert `control.db` in das Control-Schema und jede `tenants/<id>.db` in das Schema des Mandanten (zuerst angelegt und
+migriert, dann befüllt), eine Transaktion je Tabelle, und prüft dann jede Tabelle erneut: Zeilenzahl und Prüfsumme
+über alle Werte auf beiden Seiten. Geheimnisse bleiben genau wie gespeichert versiegelt, und kein Wert wird
+ausgegeben. Die SQLite-Dateien werden nur gelesen. Der Befehl kann nach einer Unterbrechung erneut ausgeführt werden
+und setzt bei den noch nicht fertigen Tabellen fort; bis er fertig ist, lädt `denis run` diesen Mandanten nicht
+(`tenant_move_unfinished`, 4.10.1); ein Mandant, der auf PostgreSQL schon eigene Daten hält, wird nicht überschrieben,
+sofern Sie nicht `--replace-target` angeben (was diese Daten vernichtet). `default` wird nicht umgezogen: Es ist die
+eigene Datenbank der Installation (`public`) und wird von diesem Befehl nicht angefasst.
 
 * **`control.db` bleibt die Quelle, bis die Kopie verifiziert ist.** `denis run --database-url` verweigert den Start, solange eine
   `control.db` im Datenverzeichnis Mandanten, Operatorkonten, entfernte Kunden oder MSP-Schlüssel enthält, die noch nicht in der
   Datenbank sind, mit dem auszuführenden Befehl. Behalten Sie die Dateien nach dem Umzug eine Weile; sobald Sie sich auf PostgreSQL
   verlassen, benennen Sie `control.db` um (zum Beispiel `control.db.moved`), damit sie nicht mit der aktiven verwechselt werden kann.
-* **Zurückrollen.** Die SQLite-Dateien wurden nie geändert: Stoppen Sie DENIS, starten Sie es ohne `--database-url`, und es läuft wie
-  zuvor aus ihnen (was seither auf PostgreSQL getan wurde, ist nicht darin). Um das Kopierte zu entfernen:
-  `denis tenant delete <id> --yes --database-url ...` löscht Schema und Rolle eines Mandanten; `DROP SCHEMA denis_control CASCADE`
-  löscht das Control-Schema. `denis tenant move-to-postgres --replace-target` kopiert von vorn.
-* **Die Befehlszeilenwerkzeuge brauchen DENIS auf beiden Knoten gestoppt**, wenn `--database-url` angegeben ist (`denis tenant add |
-  delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets ...`): Sie nehmen die Leader-Sperre und
-  schreiben bei abgeschalteter Schreibsperre, wie `denis user`, und werden abgelehnt, solange ein Knoten führt. Auf einer
-  SQLite-Installation erreicht `denis tenant suspend` ein laufendes DENIS innerhalb von Sekunden; auf einer PostgreSQL-Installation
-  braucht es in dieser Version das Anhalten. `denis msp` und `denis msp-link` funktionieren auf einer PostgreSQL-Installation noch
-  nicht und sagen das. `denis tenant export` und `import` funktionieren für SQLite-Mandanten; für einen PostgreSQL-Mandanten verwenden
-  Sie `pg_dump -n t_<id>`.
-* **Was auf der Platte jedes Knotens bleibt.** Die Hintergrunddateien der Mandanten (die hochgeladenen Backups ihrer Agenten
-  unter `<data dir>/tenants/<id>/`) sind Dateien, keine Zeilen: Nach einem Failover hat der neue Leader die des alten nicht.
-  Verwenden Sie `--backup-upstream` wie für `default`.
+* **Zurückrollen.** Die SQLite-Dateien wurden nie geändert: Stoppen Sie DENIS, starten Sie es ohne `--database-url`,
+  und es läuft wie zuvor aus ihnen (was seither auf PostgreSQL getan wurde, ist nicht darin). Um das Kopierte zu
+  entfernen: `denis tenant delete <id> --yes --leave-actions-in-force --database-url ...` löscht Schema und Rolle
+  eines Mandanten (die kopierten Aktionen gehören der SQLite-Seite, die sie aufhebt); `DROP SCHEMA denis_control
+  CASCADE` löscht das Control-Schema. `denis tenant move-to-postgres --replace-target` kopiert von vorn.
+* **Die Befehlszeilenwerkzeuge brauchen DENIS auf beiden Knoten gestoppt**, wenn `--database-url` angegeben ist
+  (`denis tenant add | delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets
+  ...`): Sie nehmen die Leader-Sperre und schreiben bei abgeschalteter Schreibsperre, wie `denis user`, und werden
+  abgelehnt, solange ein Knoten führt. Auf einer SQLite-Installation erreicht `denis tenant suspend` ein laufendes
+  DENIS innerhalb von Sekunden; auf einer PostgreSQL-Installation braucht es in dieser Version das Anhalten. `denis
+  msp` und `denis msp-link` funktionieren auf einer PostgreSQL-Installation noch nicht und sagen das. `denis tenant
+  export` und `import` funktionieren für SQLite-Mandanten; für einen PostgreSQL-Mandanten verwenden Sie `pg_dump
+  --role=denis_t_<id> -n t_<id>`.
+* **Was auf der Platte jedes Knotens bleibt.** Die Hintergrunddateien der Mandanten (die hochgeladenen Backups ihrer
+  Agenten unter `<data dir>/tenants/<id>/`) sind Dateien, keine Zeilen: Nach einem Failover hat der neue Leader die
+  des alten nicht. Kopieren Sie diesen Ordner selbst an einen anderen Ort.
 * **Einen Mandanten anlegen** (`denis tenant add <id> --name ... --database-url ...`) legt sein Schema und seine Rolle an und
   erzeugt sofort seine Tabellen. Eine Login-Rolle ohne `CREATEROLE` wird abgelehnt, bevor etwas registriert wird, mit dem genauen
   `ALTER ROLE ... CREATEROLE`, das einmal als Superuser auszuführen ist. Eine Superuser-Login-Rolle funktioniert, und der Befehl
@@ -730,18 +753,26 @@ anderen Mandanten zurückfällt, und die zwischengespeicherten Anweisungen einer
   von der Datenbank abgelehnt („permission denied“). Auf PostgreSQL vor 16 muss der Benutzer `NOINHERIT` sein
   (`ALTER ROLE denis NOINHERIT`); sonst wird das Anlegen eines Mandanten mit genau diesem Befehl abgelehnt. Ein Superuser ignoriert
   all das: Es funktioniert, aber die Mandanten werden nur durch den Wechsel des Programms getrennt, und das Programm sagt das.
+* Eine Rolle gehört zum ganzen PostgreSQL-**Server**, nicht zu einer Datenbank. Zwei DENIS-Datenbanken auf einem
+  Server (etwa eine Test- und eine Produktionsdatenbank), die einen Mandanten mit derselben ID haben, teilen sich
+  seine Rolle: Beim Anlegen des zweiten wird das gesagt, und das Löschen eines Mandanten entfernt sein Schema und
+  behält die Rolle, solange die andere Datenbank sie noch benutzt (4.10.1). Nehmen Sie für eine Testinstallation einen
+  eigenen Server oder andere Mandanten-IDs.
 * Darf der Datenbankbenutzer keine Rollen anlegen (manche verwaltete Dienste), wird das Anlegen eines Mandanten mit einer klaren
   Meldung abgelehnt. Einen schwächeren Modus, der es trotzdem tut, gibt es nicht.
 * Jedes Mandantenschema hat seine eigene Kopie der Datentabellen und seine eigene `schema_version` und die Schreibsperre auf jeder
   Tabelle. Das Hauptschema (`public`) muss zuerst auf Schemaversion 58 oder neuer sein: Die Sperrfunktion, die Wahltabelle und die
   Notizen des Standby existieren einmal, dort.
-* Backups: Das Backup eines Mandanten ist ein `pg_dump --schema=t_acme`. Die Kopie, die DENIS vor einer Aktualisierung
-  nimmt, enthält `public`, das Control-Schema `denis_control` und jedes Mandantenschema `t_<id>`, das seiner Rolle `denis_t_<id>`
-  gehört (seit 4.5; davor nur `public`), sodass ihre Wiederherstellung die ganze Installation zurückbringt. Die Schemas anderer
-  Anwendungen in derselben Datenbank sind nicht darin. Das Entfernen eines Mandanten löscht sein Schema und seine Rolle endgültig
-  (früher gemachte Backups enthalten seine Daten noch).
+* Backups: Das Backup eines Mandanten ist ein `pg_dump --role=denis_t_acme --schema=t_acme`. Die Kopie, die DENIS vor
+  einer Aktualisierung nimmt, enthält `public` und das Control-Schema `denis_control`; jedes Mandantenschema `t_<id>`,
+  das seiner Rolle `denis_t_<id>` gehört, ist ein eigenes Archiv im Ordner `<copy>.tenants` daneben (4.10.1; davor
+  lagen sie in der Kopie selbst, was einen Superuser braucht). Die Archive werden nacheinander erstellt, sodass zwei
+  Mandanten einige Minuten auseinanderliegen können; jedes ist in sich konsistent. Wie man sie wiederherstellt:
+  [Aktualisierungen](updates.md). Die Schemas anderer Anwendungen in derselben Datenbank sind nicht darin. Das
+  Entfernen eines Mandanten löscht sein Schema und seine Rolle endgültig (früher gemachte Backups enthalten seine
+  Daten noch).
 * PgBouncer im Transaktionsmodus funktioniert nicht mit DENIS (Sitzungssperren und Sitzungseinstellungen); verwenden Sie
   Sitzungs-Pooling oder eine direkte Verbindung.
 * Zahlen für viele Mandanten (10, 50, 100) wurden nicht gemessen, und keine werden zugesagt.
 
-<!-- source-sha256: b748724a3331e9d303eb3e7cdf6ccedbd21c19feacd56052fb9da824d0ab51c2 -->
+<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->

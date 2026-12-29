@@ -19,11 +19,20 @@ default for a new installation since 4.2, one switch to turn off): see
 
 | Step | Detail |
 |---|---|
-| Verify | The release's checksum list must carry a valid **signature** from the project's release key (the public key is built into your DENIS). A file that does not match the signed checksum is refused. A compromised GitHub account alone cannot push code to you. |
+| Verify | The release's checksum list must carry a valid **signature** from one of the project's [two release keys](#the-two-release-keys) (the public keys are built into your DENIS). A file that does not match the signed checksum is refused. A compromised GitHub account alone cannot push code to you. |
 | Test | The new program is asked for its version before anything is replaced; if it cannot run on this machine the update stops with nothing changed. |
-| Back up | **From 4.6.0 on SQLite the copy belongs to the migration:** the new program, at its first start and before it changes anything, writes a verified copy of each database it is about to upgrade to the `backups` folder (`denis-before-<version>-<time>.db`, owner-only; the newest five per folder are kept; tenants in `backups/tenants/<id>/`). That covers every way of updating (this button, a package, a container image, a person replacing the program), and nothing can be written between the copy and the upgrade. The installer only checks first that the copies will fit and does not start the update otherwise: twice the size of each database (with its write-ahead log) that the new program upgrades, added up for all the databases whose copies go to the same disk; a database the new program does not upgrade needs no room. The new program checks again before each copy: twice the database's size, or once when an update installed by 4.5.x already holds a copy of that database (see [Free space for an update](#free-space-for-an-update)). If the copy cannot be made at start, the database is **not** upgraded and the start fails (the previous program still opens the untouched file); `DENIS_MIGRATE_WITHOUT_COPY=1` upgrades without the copy, at your own risk (Health says so). On PostgreSQL the installer still takes a `pg_dump` before the switch; an update made outside the built-in updater takes none there, so take one yourself. Updates installed by 4.5.x took the copy in the old program, as before. |
+| Back up | **From 4.6.0 on SQLite the copy belongs to the migration:** the new program, at its first start and before it changes anything, writes a verified copy of each database it is about to upgrade to the `backups` folder (`denis-before-<version>-<time>.db`, owner-only; the newest five per folder are kept; tenants in `backups/tenants/<id>/`). That covers every way of updating (this button, a package, a container image, a person replacing the program), and nothing can be written between the copy and the upgrade. The installer only checks first that the copies will fit and does not start the update otherwise: twice the size of each database (with its write-ahead log) that the new program upgrades, added up for all the databases whose copies go to the same disk; a database the new program does not upgrade needs no room. The new program checks again before each copy: twice the database's size, or once when an update installed by 4.5.x already holds a copy of that database (see [Free space for an update](#free-space-for-an-update)). If the copy cannot be made at start, the database is **not** upgraded and the start fails (the previous program still opens the untouched file); `DENIS_MIGRATE_WITHOUT_COPY=1` upgrades without the copy, at your own risk (Health says so). On PostgreSQL the installer still takes a `pg_dump` before the switch (tenants: one archive each beside it; if one of them fails, the update does not start); an update made outside the built-in updater takes none there, so take one yourself. Updates installed by 4.5.x took the copy in the old program, as before. |
 | Switch | The old program is kept as `denis.previous`, the new one takes its place, and DENIS restarts **in place** (same process, same arguments). |
 | Confirm | The update counts as done when the new version has run for at least a minute **and** its mandatory parts work (see [How an update is confirmed](#how-an-update-is-confirmed)); time alone does not confirm it. Until then (at most about eleven minutes after the new version has finished starting) DENIS starts no automatic response by itself; see [Never in the middle of an enforcement action](#never-in-the-middle-of-an-enforcement-action). If the new version fails to start twice, the **previous version comes back automatically**. From 4.6.0 the database is put back from its copy only when the previous version cannot use the upgraded one ([Going back without a restore](#going-back-without-a-restore-from-460)); the console tells you what happened. |
+
+### The two release keys
+
+From 4.10.1 a DENIS accepts a signature from either of two keys built into it. The **main key** signs every release. The
+**standby key** signs nothing while the main key is safe; its private half is kept offline. If the main key is ever lost or
+leaked, the next release is signed with the standby key and installs like any other, and it no longer accepts the old main
+key. Whatever this documentation says about "the release key" holds for both: the update button, automatic updates, the
+fallback host, remote agents, the signed lists and the installer. A DENIS older than 4.10.1 knows only the main key and would then have to
+be updated by hand with the installer. The keys that sign licenses are different ones.
 
 Your data is not changed by updating: the database is migrated forward by the new version exactly as in any manual
 upgrade, after the backup exists. Only newer versions are offered; a downgrade is never installed.
@@ -72,6 +81,9 @@ Limits, stated plainly:
 
 ### When it cannot go back by itself
 
+The starts are counted once the new program has read its options, taken its lock and found its data. A version that fails
+before that (it refuses an option you use, say) is not counted: put the old program back by hand.
+
 After a switch the new program must run for at least a minute and show that it works (see below). If it fails to start twice, the third start puts the previous
 program back (and, on SQLite, the pre-update database when its format had changed). From 4.6.1 a start counts as a failed
 start only within 24 hours of the install, and not while an agent runs and waits for its master (state *confirmed pending
@@ -84,14 +96,19 @@ refused instead of half-done, and the new program keeps starting:
   leave both nodes unable to start. DENIS records the schema version before the update and the one the new program
   found after it opened the database; when they differ it does not put the old program back. The note (in the console's
   update box and in the log at every start) names both versions and the pre-update dump. To go back by hand: stop DENIS
-  on both nodes, restore that dump with `pg_restore --clean`, then start the previous version. From 4.5 the dump holds the
-  main schema, the control schema and every tenant schema, so one restore takes all of them back. A new version that fails
+  on both nodes, restore that dump with `pg_restore --clean`, then start the previous version. The dump holds the main schema and the control
+  schema. From 4.10.1 every tenant schema has an archive of its own beside it, in the folder `denis-before-<version>-<time>.db.tenants`
+  (from 4.5 to 4.10.0 they were in the dump itself). With tenants, restore into a new, empty database: first the dump as the user
+  DENIS connects with, then each `t_<id>.dump` as the database administrator with `pg_restore --dbname=<new database>`: its
+  tables belong to the tenant's role, which must exist (it does on the same server). A new version that fails
   before it opens the database is rolled back as before.
 * **`denis.previous` is missing.** Nothing is changed (the database neither), and the note says so.
 * **A restore copy cannot be made or does not pass the check** (no space, a damaged backup, a missing backup of a
   database whose format changed). Since 4.5.2 every database's restore copy (the default one and each tenant's) is
   written beside the database, synced and checked with SQLite's integrity check *before* anything is changed; if any
-  of them fails nothing is changed, the program is not put back, and the note names the database.
+  of them fails nothing is changed, the program is not put back, and the note names the database. From 4.10.1 a reason
+  that can pass (no space, a database another program is writing to) is not final: the next starts try again, five times
+  in all.
 
 Once the copies are ready the marker is rewritten as "restoring" and the program is put back; each database is then
 switched with one rename (the replaced one, with its write-ahead log, stays beside it as `...failed-<time>`; the
@@ -158,7 +175,7 @@ running version has shown that its mandatory parts work:
 
 | Mode | Confirmed when |
 |---|---|
-| Collector (console) | the console answers on its own address, the database accepts a write, and capture is not down on every interface. A quiet network is healthy: no traffic count is looked at. |
+| Collector (console) | the console answers a request on its own address (from 4.10.1; until then an open port was enough), the database accepts a write, and capture is not down on every interface. A quiet network is healthy: no traffic count is looked at. |
 | Standby of a pair | the health responder answers. |
 | Agent | the first report was delivered to the master. |
 
@@ -266,7 +283,7 @@ An update holds enforcement in two ways, named apart (4.6.0):
 | How long | seconds: from just before the program is replaced until the new one runs | minutes: from the moment the installer checks space until the switch, and in the new version from its start until the update is confirmed, **at most about eleven minutes after the start-up has finished** (30 minutes after the start if the start-up never finishes) |
 | What waits | every write to a device: a block, a quarantine, a port change, its removal, an expiry, an extension, *Enable port*, the switch write test | what DENIS starts by itself and that is not an undo: an automatic block by a rule or Autopilot, an automatic extension of a block, the Palo Alto re-registration. From 4.6.1 also a person's **new** block, quarantine or port switched off, but only while going back from the update would put the database back from its copy (the update status says `rollback_kind: restore`) |
 | What always runs | reads | **a release, an expiry, *Enable port*, an extension, a check of a device**, and a person's new change while going back would only swap the program |
-| Running actions | waited for, up to a minute; otherwise the update stops with nothing changed and is tried again shortly after | not waited for: it only stops new ones |
+| Running actions | waited for, up to a minute (a new block, quarantine or port switched off by hand waits meanwhile, a release does not, 4.10.1); otherwise the update stops with nothing changed. An automatic update tries again after 15 minutes, a planned one 10 minutes later (three attempts in all); one started by hand is started again by hand | not waited for: it only stops new ones |
 | What you see | "DENIS is installing an update and restarts in a moment" (code `updating`) | for an automatic response: "DENIS was updated a few minutes ago and has not confirmed the new version yet. It does not start responses by itself until then. A person can still apply this by hand, unless going back from the update would put the database back from its copy." (code `update_unconfirmed`); for a person's new change while going back would restore the copy: "... If the update is rolled back now, DENIS puts its database back from the copy taken before the update and would forget this change while the device keeps it, so new blocks, quarantines and ports switched off wait until the update is confirmed (at most about eleven minutes). Releases and expiries still run. Nothing was changed; try again after the confirmation." (code `update_unconfirmed_restore`) |
 
 Hold (a) is the hold of earlier versions; a release that is refused in those seconds runs again at the next pass of the
@@ -301,7 +318,7 @@ automatic, a person's apply or approval is not; verified by reading the code of 
 |---|---|
 | Installed | *Update X was installed* (info), with the version before and "installed automatically" |
 | Failed before anything was replaced (download, signature, test of the new program) | *Automatic update to X failed* (high), with the reason. Nothing changed; tried again after a day |
-| The new version did not start and the previous one came back | *Update X did not start and was rolled back* (high). That version is not tried automatically again; install it by hand once the cause is known |
+| The new version did not start and the previous one came back | *Update X did not start and was rolled back* (high); from 4.10.1 *Update X did not work and was rolled back* when it started and was judged [degraded](#how-an-update-is-confirmed), with the reason. That version is not tried automatically again; install it by hand once the cause is known |
 | The new version did not start and the previous one could not come back | The console's update box and the log say why (see [When an automatic rollback is not possible](#when-an-automatic-rollback-is-not-possible)); the new version keeps running |
 | A release marked as a security fix that is not installed by itself (automatic updates off, or it starts a new line) | *Security update X is available* (high). Also for a security release of the running line while the update bar offers a newer line |
 
@@ -337,12 +354,12 @@ not asked, and a later start with the other value changes it. **Once an administ
 console, the saved choice wins**, like the other settings that are kept in the database (`--update-channel` works the
 same way). Without the flag a new installation starts with them on and an existing one is asked.
 
-**A pair of nodes (PostgreSQL).** The leader installs. The standby installs a version only after the leader has run
-it for six hours (the shared record says the leader installed it and started on it), or once it becomes the leader
-itself; until then it keeps running the old version. At most one automatic install starts within six hours on the
+**A pair of nodes (PostgreSQL).** Only the leader installs by itself. A standby does not run the updater while it waits:
+it keeps the old version until you update it by hand (`denis update` on that computer), or until it becomes the leader,
+when it follows a version the other node has run for six hours. Update the standby soon after the leader: a version that
+changed the database can keep an older standby from taking over. At most one automatic install starts within six hours on the
 pair, whatever its version, and the start is recorded with a compare-and-set in the shared database, so the two nodes
-can never both start one. If the leader installed a version by hand, the standby is not updated automatically: update
-it by hand too. This order is covered by tests; it has not been tried on a real pair.
+can never both start one. This order is covered by tests; it has not been tried on a real pair.
 
 **Customers of an MSP.** The setting belongs to the installation, like the other update settings (a customer's
 console cannot change it). A customer's agents follow it the same way as the installation's own agents until the
@@ -367,7 +384,7 @@ before you update a production installation:
 * **Licensing counts devices seen in the last 30 days**, in the tiers DENIS 500, DENIS 5000 and DENIS 20000
   ([Licensing](licensing.md)).
 * **MSP management is no longer marked Experimental.** Rules an MSP sends you are *not allowed* until you change the
-  setting (the other choices are *ask me* and *into a trial*) ([MSP management](msp-management.md)).
+  setting (the other choices are *ask me* and *take new rules at once*; they arrive off) ([MSP management](msp-management.md)).
 * **Shipped lists can update themselves; this is off by default.** The abuse.ch lists use the current ThreatFox and
   URLhaus interfaces with your Auth-Key.
 * **Alerts and notices go through a durable queue.** A receiver that is down, a restart or a failover no longer loses a
@@ -500,7 +517,9 @@ window is marked **pre-release** next to its version, with its release notes fro
 
 **Everything else is identical to a stable update:** the same release key signs it, the same checks run (signature,
 checksum, the new program is asked for its version, a verified database backup, automatic rollback if it does not
-start), and snooze, skip and schedule work per version.
+start), and snooze, skip and schedule work per version. When a newer version comes out before the planned time, the plan is
+cancelled and a notice says so; an attempt that failed because a network action was running or the download did not
+answer is made again ten minutes later, three attempts in all (4.10.1).
 
 **How the newest version is chosen.** With the setting off, DENIS asks GitHub for the *latest* release, exactly as
 before, and a pre-release is never offered. With it on, DENIS reads the list of releases, ignores drafts, and offers
@@ -582,6 +601,9 @@ mode of their own, which always wins. The command
 an agent receives is the same in every mode, so agents of 4.1 understand it.
 
 Agents are always brought to **the version of the master**, never past it: update the master first, then its agents.
+Since 4.10.1 this also holds when GitHub cannot be reached and the agent uses usedenis.com: if that host does not offer
+exactly the version, nothing is installed and the attempt is shown as failed. A planned installation is held to its
+version in the same way.
 
 **Where the agent gets the new version** (same page):
 

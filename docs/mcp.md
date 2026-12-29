@@ -138,7 +138,7 @@ tool writes, acts, exports or reads two routes.
 
 Every answer is one envelope: `tool`, a constant `notice`, `as_of` (the time of the read, UTC), `item` or `items`,
 `rows`, `total` where the read knows it, `truncated`, `next_cursor`, `suspicious` and `console_path` (where the record is
-in the console). A page holds 25 rows by default and 100 at most; a result is at most 64 KiB. A page that would pass a
+in the console). A page holds 25 rows by default and 100 at most; a result is at most 32 KiB (the whole answer, which carries it twice, 80 KiB). A page that would pass a
 bound ends at the last row that fits and says `truncated: true` with a cursor for the next page; rows are never dropped
 silently. `list_alerts` pages by time and id (the route's `before_id`, 4.9.0), so it goes on through a second that holds more than 1,000
 alerts; `truncated: true` without a cursor stays for the case that a read is cut by the route itself (narrow the question with
@@ -216,7 +216,8 @@ caller's address.
   `broken_at` (the first line that does not hold), `no_anchor` (no audit row names it yet) or `cannot_tell` (the other
   computer of a high-availability pair wrote it). Someone who can change both the files and the database can change
   both; sending the audit log to a SIEM keeps the anchors off the machine. Lines after the newest anchor (at most 5
-  minutes) can be cut off unnoticed until the next one.
+  minutes) can be cut off unnoticed until the next one; the row that closes a file (`mcp.log_closed`, written at an
+  ordinary stop, or at the next start after a crash) is an anchor too (4.10.1).
 * **Export**: an administrator of the customer can download a file as it is (audited `mcp.log_exported`; when that
   audit row cannot be written the download is refused, `503 mcp_audit_failed`). An MSP technician may list and check the
   files, not read their lines or export them (`403 mcp_remote_never`).

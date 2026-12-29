@@ -21,11 +21,22 @@ seit 4.2 standardmäßig an, mit einem Schalter abschaltbar): siehe
 
 | Schritt | Einzelheit |
 |---|---|
-| Prüfen | Die Prüfsummenliste des Releases muss eine gültige **Signatur** mit dem Release-Schlüssel des Projekts tragen (der öffentliche Schlüssel ist in Ihr DENIS eingebaut). Eine Datei, die nicht zur signierten Prüfsumme passt, wird abgelehnt. Ein kompromittiertes GitHub-Konto allein kann Ihnen keinen Code unterschieben. |
+| Prüfen | Die Prüfsummenliste des Releases muss eine gültige **Signatur** mit einem der [beiden Release-Schlüssel](#die-zwei-release-schlüssel) des Projekts tragen (die öffentlichen Schlüssel sind in Ihr DENIS eingebaut). Eine Datei, die nicht zur signierten Prüfsumme passt, wird abgelehnt. Ein kompromittiertes GitHub-Konto allein kann Ihnen keinen Code unterschieben. |
 | Testen | Das neue Programm wird nach seiner Version gefragt, bevor etwas ersetzt wird; kann es auf diesem Rechner nicht laufen, hält die Aktualisierung an, ohne etwas zu ändern. |
-| Sichern | **Ab 4.6.0 gehört auf SQLite die Kopie zur Migration:** Das neue Programm schreibt bei seinem ersten Start und bevor es etwas ändert eine geprüfte Kopie jeder Datenbank, die es aktualisieren wird, in den Ordner `backups` (`denis-before-<version>-<time>.db`, nur für den Eigentümer; die neuesten fünf je Ordner bleiben; Mandanten in `backups/tenants/<id>/`). Das deckt jeden Weg der Aktualisierung ab (diesen Knopf, ein Paket, ein Container-Image, eine Person, die das Programm ersetzt), und zwischen Kopie und Upgrade kann nichts geschrieben werden. Das Installationsprogramm prüft vorher nur, ob die Kopien hineinpassen, und beginnt die Aktualisierung sonst nicht: das Doppelte der Größe jeder Datenbank (mit ihrem Write-Ahead-Log), die das neue Programm aktualisiert, addiert über alle Datenbanken, deren Kopien auf dieselbe Platte gehen; eine Datenbank, die das neue Programm nicht aktualisiert, braucht keinen Platz. Das neue Programm prüft vor jeder Kopie erneut: das Doppelte der Datenbankgröße oder das Einfache, wenn eine von 4.5.x installierte Aktualisierung bereits eine Kopie dieser Datenbank besitzt (siehe [Freier Speicherplatz für eine Aktualisierung](#freier-speicherplatz-für-eine-aktualisierung)). Lässt sich die Kopie beim Start nicht erstellen, wird die Datenbank **nicht** aktualisiert, und der Start scheitert (das vorherige Programm öffnet die unberührte Datei weiterhin); `DENIS_MIGRATE_WITHOUT_COPY=1` aktualisiert ohne die Kopie, auf eigenes Risiko (die Zustandsseite sagt es). Auf PostgreSQL macht das Installationsprogramm weiterhin vor dem Wechsel einen `pg_dump`; eine außerhalb des eingebauten Updaters durchgeführte Aktualisierung macht dort keinen, machen Sie also selbst einen. Von 4.5.x installierte Aktualisierungen machten die Kopie wie bisher im alten Programm. |
+| Sichern | **Ab 4.6.0 gehört auf SQLite die Kopie zur Migration:** Das neue Programm schreibt bei seinem ersten Start und bevor es etwas ändert eine geprüfte Kopie jeder Datenbank, die es aktualisieren wird, in den Ordner `backups` (`denis-before-<version>-<time>.db`, nur für den Eigentümer; die neuesten fünf je Ordner bleiben; Mandanten in `backups/tenants/<id>/`). Das deckt jeden Weg der Aktualisierung ab (diesen Knopf, ein Paket, ein Container-Image, eine Person, die das Programm ersetzt), und zwischen Kopie und Upgrade kann nichts geschrieben werden. Das Installationsprogramm prüft vorher nur, ob die Kopien hineinpassen, und beginnt die Aktualisierung sonst nicht: das Doppelte der Größe jeder Datenbank (mit ihrem Write-Ahead-Log), die das neue Programm aktualisiert, addiert über alle Datenbanken, deren Kopien auf dieselbe Platte gehen; eine Datenbank, die das neue Programm nicht aktualisiert, braucht keinen Platz. Das neue Programm prüft vor jeder Kopie erneut: das Doppelte der Datenbankgröße oder das Einfache, wenn eine von 4.5.x installierte Aktualisierung bereits eine Kopie dieser Datenbank besitzt (siehe [Freier Speicherplatz für eine Aktualisierung](#freier-speicherplatz-für-eine-aktualisierung)). Lässt sich die Kopie beim Start nicht erstellen, wird die Datenbank **nicht** aktualisiert, und der Start scheitert (das vorherige Programm öffnet die unberührte Datei weiterhin); `DENIS_MIGRATE_WITHOUT_COPY=1` aktualisiert ohne die Kopie, auf eigenes Risiko (die Zustandsseite sagt es). Auf PostgreSQL macht das Installationsprogramm weiterhin vor dem Wechsel einen `pg_dump` (Mandanten: je ein Archiv daneben; schlägt eines davon fehl, beginnt die Aktualisierung nicht); eine außerhalb des eingebauten Updaters durchgeführte Aktualisierung macht dort keinen, machen Sie also selbst einen. Von 4.5.x installierte Aktualisierungen machten die Kopie wie bisher im alten Programm. |
 | Wechseln | Das alte Programm wird als `denis.previous` behalten, das neue nimmt seinen Platz ein, und DENIS startet **an Ort und Stelle** neu (derselbe Prozess, dieselben Argumente). |
 | Bestätigen | Die Aktualisierung gilt als erledigt, wenn die neue Version mindestens eine Minute gelaufen ist **und** ihre Pflichtbestandteile funktionieren (siehe [Wie eine Aktualisierung bestätigt wird](#wie-eine-aktualisierung-bestätigt-wird)); Zeit allein bestätigt sie nicht. Bis dahin (höchstens etwa elf Minuten, nachdem die neue Version fertig gestartet ist) startet DENIS von selbst keine automatische Reaktion; siehe [Nie mitten in einer Durchsetzungsaktion](#nie-mitten-in-einer-durchsetzungsaktion). Scheitert der Start der neuen Version zweimal, kommt **automatisch die vorherige Version zurück**. Ab 4.6.0 wird die Datenbank nur dann aus ihrer Kopie zurückgespielt, wenn die vorherige Version die aktualisierte nicht verwenden kann ([Zurückgehen ohne Wiederherstellung](#zurückgehen-ohne-wiederherstellung-ab-460)); die Konsole sagt Ihnen, was passiert ist. |
+
+### Die zwei Release-Schlüssel
+
+Seit 4.10.1 akzeptiert ein DENIS eine Signatur von jedem der beiden darin eingebauten Schlüssel. Der
+**Hauptschlüssel** signiert jedes Release. Der **Reserveschlüssel** signiert nichts, solange der Hauptschlüssel sicher
+ist; seine private Hälfte wird offline verwahrt. Geht der Hauptschlüssel je verloren oder wird er bekannt, wird das
+nächste Release mit dem Reserveschlüssel signiert und installiert sich wie jedes andere, und es akzeptiert den alten
+Hauptschlüssel nicht mehr. Was diese Dokumentation über „den Release-Schlüssel“ sagt, gilt für beide: die
+Aktualisierungsschaltfläche, automatische Aktualisierungen, den Ausweich-Host, entfernte Agenten, die signierten
+Listen und das Installationsprogramm. Ein DENIS, das älter als 4.10.1 ist, kennt nur den Hauptschlüssel und müsste
+dann von Hand mit dem Installationsprogramm aktualisiert werden. Die Schlüssel, die Lizenzen signieren, sind andere.
 
 Ihre Daten werden durch die Aktualisierung nicht verändert: Die neue Version migriert die Datenbank vorwärts, genau wie bei jedem
 manuellen Upgrade, nachdem das Backup existiert. Angeboten werden nur neuere Versionen; ein Downgrade wird nie installiert.
@@ -45,8 +56,7 @@ Warnung im Protokoll sagt es, und `GET /api/health` zeigt das Format der Datenba
 Hat also eine Aktualisierung die Untergrenze nicht angehoben und die neue Version muss zurück, **wird nur das Programm getauscht: nichts wird
 wiederhergestellt, und nichts seit der Aktualisierung Aufgezeichnetes geht verloren** (Warnungen, Einstellungen, die Aufzeichnung noch auf Geräten liegender Sperren). Hat
 sie die Untergrenze angehoben, wird die vor dem Upgrade gemachte Kopie wie bisher zurückgespielt; alles nach dieser Kopie Aufgezeichnete ist
-nicht in der wiederhergestellten Datenbank. Die Entscheidung fällt je Datenbank (die Hauptdatenbank und die jedes Mandanten), und die Rücknahme-
-notiz sagt für jede, ob sie behalten oder wiederhergestellt wurde. Solange eine Aktualisierung nicht bestätigt ist, sagt der Aktualisierungsstatus der API,
+nicht in der wiederhergestellten Datenbank. Die Entscheidung fällt je Datenbank (die Hauptdatenbank und die jedes Mandanten), und die Rücknahmenotiz sagt für jede, ob sie behalten oder wiederhergestellt wurde. Solange eine Aktualisierung nicht bestätigt ist, sagt der Aktualisierungsstatus der API,
 was es wäre (`rollback_kind`: `swap`, `restore` mit `copy_at`, dem Zeitpunkt der Kopie, oder `manual`; das
 Aktualisierungsfeld der Konsole zeigt es in 4.6.0 noch nicht).
 
@@ -68,11 +78,14 @@ Grenzen, klar benannt:
 * **PostgreSQL:** in 4.6.0 unverändert. Die Untergrenze wird festgehalten, und ein Programm darunter wird mit einer Meldung abgelehnt, die
   die nötige Version nennt, aber ein älteres Programm lehnt eine neuere Schemanummer weiterhin ab, und es gibt **keine automatische Rückkehr nach
   einer Schemaänderung** (siehe den ersten Punkt unten).
-* Dass ein älteres DENIS auf einer neueren, nur erweiterten Datenbank arbeitet, ist **mit automatisierten Tests getestet** (die gesamte Vertrags-
-  liste des Speichers läuft gegen eine solche Datenbank), noch nicht auf einer echten Installation: Der erste echte Fall ist 4.6.0 und die Version
+* Dass ein älteres DENIS auf einer neueren, nur erweiterten Datenbank arbeitet, ist **mit automatisierten Tests getestet** (die gesamte Vertragsliste des Speichers läuft gegen eine solche Datenbank), noch nicht auf einer echten Installation: Der erste echte Fall ist 4.6.0 und die Version
   danach.
 
 ### Wenn es nicht von selbst zurückgehen kann
+
+Die Starts werden gezählt, sobald das neue Programm seine Optionen gelesen, seine Sperre genommen und seine Daten
+gefunden hat. Eine Version, die davor scheitert (sie lehnt zum Beispiel eine Option ab, die Sie verwenden), wird nicht
+gezählt: Setzen Sie das alte Programm von Hand zurück.
 
 Nach einem Wechsel muss das neue Programm mindestens eine Minute laufen und zeigen, dass es funktioniert (siehe unten). Scheitert der Start zweimal, setzt der dritte Start das vorherige
 Programm zurück (und auf SQLite die Datenbank von vor der Aktualisierung, wenn sich ihr Format geändert hatte). Ab 4.6.1 zählt ein Start nur innerhalb von 24 Stunden
@@ -81,19 +94,27 @@ master*): Neustarts nach einem Stromausfall oder Reboot während eines langen Au
 beurteilte Version (siehe [Wie eine Aktualisierung bestätigt wird](#wie-eine-aktualisierung-bestätigt-wird)) geht beim nächsten Start dennoch zurück. Seit 4.5.0 werden zwei Fälle (und seit 4.5.2 ein dritter, zuletzt in dieser Liste)
 abgelehnt, statt halb ausgeführt zu werden, und das neue Programm startet weiter:
 
-* **PostgreSQL, das Schema wurde migriert.** Das alte Programm lehnt ein Schema ab, das neuer ist als es selbst (auch in 4.6.0, egal was
-  die Kompatibilitätsuntergrenze sagt: PostgreSQL verwendet die Untergrenze noch nicht), sodass das Zurücksetzen
-  beide Knoten startunfähig ließe. DENIS hält die Schemaversion vor der Aktualisierung und die fest, die das neue Programm
-  nach dem Öffnen der Datenbank vorfand; weichen sie ab, setzt es das alte Programm nicht zurück. Die Notiz (im
-  Aktualisierungsfeld der Konsole und bei jedem Start im Protokoll) nennt beide Versionen und den Dump von vor der Aktualisierung. Zum manuellen Zurückgehen: DENIS
-  auf beiden Knoten anhalten, diesen Dump mit `pg_restore --clean` wiederherstellen und dann die vorherige Version starten. Ab 4.5 enthält der Dump das
-  Hauptschema, das Control-Schema und jedes Mandantenschema, sodass eine Wiederherstellung alle zurückholt. Eine neue Version, die scheitert,
-  bevor sie die Datenbank öffnet, wird wie bisher zurückgenommen.
+* **PostgreSQL, das Schema wurde migriert.** Das alte Programm lehnt ein Schema ab, das neuer ist als es selbst (auch
+  in 4.6.0, egal was die Kompatibilitätsuntergrenze sagt: PostgreSQL verwendet die Untergrenze noch nicht), sodass das
+  Zurücksetzen beide Knoten startunfähig ließe. DENIS hält die Schemaversion vor der Aktualisierung und die fest, die
+  das neue Programm nach dem Öffnen der Datenbank vorfand; weichen sie ab, setzt es das alte Programm nicht zurück.
+  Die Notiz (im Aktualisierungsfeld der Konsole und bei jedem Start im Protokoll) nennt beide Versionen und den Dump
+  von vor der Aktualisierung. Zum manuellen Zurückgehen: DENIS auf beiden Knoten anhalten, diesen Dump mit `pg_restore
+  --clean` wiederherstellen und dann die vorherige Version starten. Der Dump enthält das Hauptschema und das
+  Control-Schema. Seit 4.10.1 hat jedes Mandantenschema ein eigenes Archiv daneben, im Ordner
+  `denis-before-<version>-<time>.db.tenants` (von 4.5 bis 4.10.0 waren sie im Dump selbst). Stellen Sie mit Mandanten
+  in eine neue, leere Datenbank wieder her: zuerst den Dump als der Benutzer, mit dem DENIS sich verbindet, dann jedes
+  `t_<id>.dump` als Datenbankadministrator mit `pg_restore --dbname=<new database>`: Seine Tabellen gehören der Rolle
+  des Mandanten, die existieren muss (auf demselben Server tut sie das). Eine neue Version, die scheitert, bevor sie
+  die Datenbank öffnet, wird wie bisher zurückgenommen.
 * **`denis.previous` fehlt.** Nichts wird geändert (auch die Datenbank nicht), und die Notiz sagt das.
-* **Eine Wiederherstellungskopie lässt sich nicht erstellen oder besteht die Prüfung nicht** (kein Platz, ein beschädigtes Backup, ein fehlendes Backup einer
-  Datenbank, deren Format sich geändert hat). Seit 4.5.2 wird die Wiederherstellungskopie jeder Datenbank (der Standarddatenbank und jedes Mandanten)
-  neben die Datenbank geschrieben, synchronisiert und mit der Integritätsprüfung von SQLite geprüft, *bevor* etwas geändert wird; scheitert
-  eine davon, wird nichts geändert, das Programm nicht zurückgesetzt, und die Notiz nennt die Datenbank.
+* **Eine Wiederherstellungskopie lässt sich nicht erstellen oder besteht die Prüfung nicht** (kein Platz, ein
+  beschädigtes Backup, ein fehlendes Backup einer Datenbank, deren Format sich geändert hat). Seit 4.5.2 wird die
+  Wiederherstellungskopie jeder Datenbank (der Standarddatenbank und jedes Mandanten) neben die Datenbank geschrieben,
+  synchronisiert und mit der Integritätsprüfung von SQLite geprüft, *bevor* etwas geändert wird; scheitert eine davon,
+  wird nichts geändert, das Programm nicht zurückgesetzt, und die Notiz nennt die Datenbank. Seit 4.10.1 ist ein
+  Grund, der vorübergehen kann (kein Platz, eine Datenbank, in die ein anderes Programm schreibt), nicht endgültig:
+  Die nächsten Starts versuchen es erneut, insgesamt fünfmal.
 
 Sind die Kopien bereit, wird die Marke als „restoring“ neu geschrieben und das Programm zurückgesetzt; jede Datenbank wird dann
 mit einem einzigen Umbenennen umgeschaltet (die ersetzte bleibt mit ihrem Write-Ahead-Log als `...failed-<time>` daneben; die
@@ -160,7 +181,7 @@ laufende Version gezeigt hat, dass ihre Pflichtbestandteile funktionieren:
 
 | Modus | Bestätigt, wenn |
 |---|---|
-| Kollektor (Konsole) | die Konsole auf ihrer eigenen Adresse antwortet, die Datenbank ein Schreiben annimmt und der Mitschnitt nicht auf jeder Schnittstelle ausgefallen ist. Ein ruhiges Netzwerk ist gesund: Kein Verkehrszähler wird betrachtet. |
+| Kollektor (Konsole) | die Konsole auf ihrer eigenen Adresse eine Anfrage beantwortet (seit 4.10.1; bis dahin genügte ein offener Port), die Datenbank ein Schreiben annimmt und der Mitschnitt nicht auf jeder Schnittstelle ausgefallen ist. Ein ruhiges Netzwerk ist gesund: Kein Verkehrszähler wird betrachtet. |
 | Bereitschaftsknoten eines Paares | der Zustands-Antwortdienst antwortet. |
 | Agent | der erste Bericht dem Master zugestellt wurde. |
 
@@ -171,7 +192,7 @@ laufende Version gezeigt hat, dass ihre Pflichtbestandteile funktionieren:
   Reboot) auch nicht als gescheiterter Start. (Vermutung: DENIS kann vom Agenten aus nicht erkennen, ob der Master
   aus einem eigenen Grund ausgefallen ist; es behandelt jeden Transportfehler gleich.) Ein Master, der geantwortet und den Bericht abgelehnt hat
   (ein abgelehntes Paket, HTTP 500, ein abgelehntes Token), ist ein gescheitertes Senden: eingeschränkt.
-* **Eingeschränkt** ist ein Pflichtbestandteil, der nach der ersten Minute ausfiel, oder einer, der nach zehn Minuten noch nicht bereit ist.
+* **Beeinträchtigt** ist ein Pflichtbestandteil, der nach der ersten Minute ausfiel, oder einer, der nach zehn Minuten noch nicht bereit ist.
   Die Notiz in der Konsole, das Protokoll und das Zustandsfeld `update: degraded` sagen, welcher. Ist die automatische Rückkehr **an** (Standard),
   wird die Aktualisierung dann wie ein gescheiterter Start behandelt: DENIS startet einmal neu, und der Start-Wächter setzt die vorherige Version zurück.
   Mit `--auto-rollback off` wird nichts neu gestartet oder wiederhergestellt; entscheiden Sie von Hand, ob Sie zurückgehen (die Notiz nennt die Schritte).
@@ -227,16 +248,13 @@ Sicherheitsaktualisierungen sind immer kostenlos.
 4.2.3 und so weiter; bei 4.1.6 das 4.1.7. Das sind die Releases, die Korrekturen für die Linie enthalten, Sicherheitskorrekturen eingeschlossen.
 **Nie von selbst:** eine neue Neben- oder Hauptversion (4.3.0 oder eine neue Hauptversion), eine Vorabversion (auch bei eingeschalteten Vorabversionen;
 ein Release zählt als solche, wenn sein Tag ein `-` enthält oder GitHub es als Vorabversion markiert), eine übersprungene Version oder eine
-Version, die nach der Installation zurückgenommen werden musste (automatisch oder von Hand). Diese werden wie bisher in der Aktualisierungs-
-leiste angeboten und warten auf Sie.
+Version, die nach der Installation zurückgenommen werden musste (automatisch oder von Hand). Diese werden wie bisher in der Aktualisierungsleiste angeboten und warten auf Sie.
 
 **Genau die gewählte Version.** Die automatische Installation setzt das gewählte Release ein und nichts anderes. Kann
 GitHub die Dateien dieses Releases nicht liefern, wird usedenis.com nur verwendet, wenn es genau diese Version anbietet; sonst
-scheitert der Versuch ohne Änderung und wird später wiederholt. Es nimmt nie stattdessen eine andere Version vom Ersatz-
-host.
+scheitert der Versuch ohne Änderung und wird später wiederholt. Es nimmt nie stattdessen eine andere Version vom Ersatzhost.
 
-**Einen Patch überspringen.** *Diese Version überspringen* im Aktualisierungsfenster gilt für das dort angebotene Release. Bietet die Aktualisierungs-
-leiste eine neuere Linie an (4.3.0) und ist ein Patch der laufenden Linie (4.2.4) derjenige, der von selbst installiert würde, kann dieser
+**Einen Patch überspringen.** *Diese Version überspringen* im Aktualisierungsfenster gilt für das dort angebotene Release. Bietet die Aktualisierungsleiste eine neuere Linie an (4.3.0) und ist ein Patch der laufenden Linie (4.2.4) derjenige, der von selbst installiert würde, kann dieser
 Patch nicht für sich übersprungen werden: Schalten Sie die automatischen Sicherheitsaktualisierungen aus oder wählen Sie ein tägliches Fenster, um ihn zurückzuhalten.
 
 **Wie.** Genau die Schritte einer manuellen Installation, nichts ausgelassen oder abgeschwächt: Die Signatur von `SHA256SUMS` muss
@@ -268,7 +286,7 @@ Eine Aktualisierung hält die Durchsetzung auf zwei Arten an, getrennt benannt (
 | Wie lange | Sekunden: von kurz bevor das Programm ersetzt wird, bis das neue läuft | Minuten: von dem Moment, in dem das Installationsprogramm den Platz prüft, bis zum Wechsel, und in der neuen Version von ihrem Start bis zur Bestätigung der Aktualisierung, **höchstens etwa elf Minuten nach Abschluss des Starts** (30 Minuten nach dem Start, falls der Start nie abschließt) |
 | Was wartet | jedes Schreiben auf ein Gerät: eine Sperre, eine Quarantäne, eine Portänderung, ihre Entfernung, ein Ablauf, eine Verlängerung, *Port aktivieren*, der Switch-Schreibtest | was DENIS selbst startet und kein Rückgängigmachen ist: eine automatische Sperre durch eine Regel oder den Autopilot, eine automatische Verlängerung einer Sperre, die erneute Registrierung bei Palo Alto. Ab 4.6.1 auch eine **neue** Sperre, Quarantäne oder ein abgeschalteter Port durch eine Person, aber nur, solange das Zurückgehen von der Aktualisierung die Datenbank aus ihrer Kopie zurückspielen würde (der Aktualisierungsstatus sagt `rollback_kind: restore`) |
 | Was immer läuft | Lesungen | **eine Aufhebung, ein Ablauf, *Port aktivieren*, eine Verlängerung, eine Prüfung eines Geräts** und eine neue Änderung einer Person, solange das Zurückgehen nur das Programm tauschen würde |
-| Laufende Aktionen | wird gewartet, bis zu eine Minute; sonst hält die Aktualisierung an, ohne etwas zu ändern, und wird kurz danach erneut versucht | wird nicht gewartet: Er stoppt nur neue |
+| Laufende Aktionen | wird gewartet, bis zu eine Minute (eine neue Sperre, eine Quarantäne oder ein von Hand abgeschalteter Port wartet so lange, eine Aufhebung nicht, 4.10.1); sonst hält die Aktualisierung an, ohne etwas zu ändern. Eine automatische Aktualisierung versucht es nach 15 Minuten erneut, eine geplante 10 Minuten später (insgesamt drei Versuche); eine von Hand gestartete wird von Hand erneut gestartet | wird nicht gewartet: Er stoppt nur neue |
 | Was Sie sehen | „DENIS installiert eine Aktualisierung und startet gleich neu“ (Code `updating`) | bei einer automatischen Reaktion: „DENIS wurde vor wenigen Minuten aktualisiert und hat die neue Version noch nicht bestätigt. Es startet bis dahin keine Reaktionen von selbst. Eine Person kann dies weiterhin von Hand anwenden, sofern das Zurückgehen von der Aktualisierung die Datenbank nicht aus ihrer Kopie zurückspielen würde.“ (Code `update_unconfirmed`); bei einer neuen Änderung einer Person, während das Zurückgehen die Kopie wiederherstellen würde: „... Wird die Aktualisierung jetzt zurückgenommen, spielt DENIS seine Datenbank aus der vor der Aktualisierung gemachten Kopie zurück und würde diese Änderung vergessen, während das Gerät sie behält, deshalb warten neue Sperren, Quarantänen und abgeschaltete Ports, bis die Aktualisierung bestätigt ist (höchstens etwa elf Minuten). Aufhebungen und Abläufe laufen weiterhin. Nichts wurde geändert; versuchen Sie es nach der Bestätigung erneut.“ (Code `update_unconfirmed_restore`) |
 
 Haltepunkt (a) ist der Haltepunkt früherer Versionen; eine in diesen Sekunden abgelehnte Aufhebung läuft beim nächsten Durchgang des
@@ -303,12 +321,11 @@ automatisch, das Anwenden oder Genehmigen durch eine Person nicht; durch Lesen d
 |---|---|
 | Installiert | *Update X wurde installiert* (info), mit der Version davor und „automatisch installiert“ |
 | Vor jedem Ersetzen gescheitert (Download, Signatur, Test des neuen Programms) | *Automatische Aktualisierung auf X gescheitert* (hoch), mit dem Grund. Nichts geändert; nach einem Tag erneut versucht |
-| Die neue Version startete nicht, und die vorherige kam zurück | *Update X startete nicht und wurde zurückgenommen* (hoch). Diese Version wird nicht erneut automatisch versucht; installieren Sie sie von Hand, sobald die Ursache bekannt ist |
+| Die neue Version startete nicht, und die vorherige kam zurück | *Update X startete nicht und wurde zurückgenommen* (hoch); seit 4.10.1 *Update X hat nicht funktioniert und wurde zurückgenommen*, wenn sie startete und als [beeinträchtigt](#wie-eine-aktualisierung-bestätigt-wird) beurteilt wurde, mit dem Grund. Diese Version wird nicht erneut automatisch versucht; installieren Sie sie von Hand, sobald die Ursache bekannt ist |
 | Die neue Version startete nicht, und die vorherige konnte nicht zurückkehren | Das Aktualisierungsfeld der Konsole und das Protokoll sagen warum (siehe [Wenn eine automatische Rücknahme nicht möglich ist](#wenn-eine-automatische-rücknahme-nicht-möglich-ist)); die neue Version läuft weiter |
 | Ein als Sicherheitskorrektur markiertes Release, das nicht von selbst installiert wird (automatische Aktualisierungen aus, oder es beginnt eine neue Linie) | *Sicherheitsupdate X ist verfügbar* (hoch). Auch für ein Sicherheitsrelease der laufenden Linie, während die Aktualisierungsleiste eine neuere Linie anbietet |
 
-**Eine neue und eine bestehende Installation.** Eine von DENIS 4.2 oder neuer angelegte Datenbank beginnt mit **eingeschalteten** automatischen Sicherheits-
-aktualisierungen. Eine vorher bestehende Installation behält ihr Verhalten: Sie bleiben **aus**, bis ein Administrator
+**Eine neue und eine bestehende Installation.** Eine von DENIS 4.2 oder neuer angelegte Datenbank beginnt mit **eingeschalteten** automatischen Sicherheitsaktualisierungen. Eine vorher bestehende Installation behält ihr Verhalten: Sie bleiben **aus**, bis ein Administrator
 wählt, und DENIS fragt einmal (ein Hinweis in der Glocke, ein Banner und die Frage mit *Einschalten* und *Ausgeschaltet lassen* unter
 *Einstellungen → System → Aktualisierungen*). Nichts wird ohne diese Wahl eingeschaltet. Der Standard wird beim ersten Start
 entschieden, der nach Aktualisierungen sucht: Ein mit `--no-update-check` gestartetes Programm entscheidet und speichert nichts (sofern nicht
@@ -339,12 +356,14 @@ nicht gefragt, und ein späterer Start mit dem anderen Wert ändert sie. **Sobal
 Konsole speichert, hat die gespeicherte Wahl Vorrang**, wie bei den anderen in der Datenbank gehaltenen Einstellungen (`--update-channel` funktioniert
 genauso). Ohne den Schalter beginnt eine neue Installation mit eingeschalteten, und eine bestehende wird gefragt.
 
-**Ein Knotenpaar (PostgreSQL).** Der Leader installiert. Der Bereitschaftsknoten installiert eine Version erst, nachdem der Leader
-sie sechs Stunden betrieben hat (der gemeinsame Vermerk sagt, dass der Leader sie installiert hat und damit gestartet ist), oder wenn er selbst
-Leader wird; bis dahin läuft er mit der alten Version weiter. Auf dem Paar beginnt höchstens eine automatische Installation innerhalb von sechs Stunden,
-unabhängig von der Version, und der Beginn wird mit Compare-and-Set in der gemeinsamen Datenbank festgehalten, sodass die beiden Knoten
-nie beide eine beginnen können. Hat der Leader eine Version von Hand installiert, wird der Bereitschaftsknoten nicht automatisch aktualisiert: Aktualisieren Sie
-auch ihn von Hand. Diese Reihenfolge ist durch Tests abgedeckt; an einem echten Paar wurde sie nicht erprobt.
+**Ein Knotenpaar (PostgreSQL).** Nur der Leader installiert von selbst. Ein Bereitschaftsknoten führt den Updater
+nicht aus, solange er wartet: Er behält die alte Version, bis Sie ihn von Hand aktualisieren (`denis update` auf
+diesem Computer) oder bis er Leader wird; dann folgt er einer Version, die der andere Knoten sechs Stunden betrieben
+hat. Aktualisieren Sie den Bereitschaftsknoten bald nach dem Leader: Eine Version, die die Datenbank geändert hat,
+kann einen älteren Bereitschaftsknoten am Übernehmen hindern. Auf dem Paar beginnt höchstens eine automatische
+Installation innerhalb von sechs Stunden, unabhängig von der Version, und der Beginn wird mit Compare-and-Set in der
+gemeinsamen Datenbank festgehalten, sodass die beiden Knoten nie beide eine beginnen können. Diese Reihenfolge ist
+durch Tests abgedeckt; an einem echten Paar wurde sie nicht erprobt.
 
 **Kunden eines MSP.** Die Einstellung gehört zur Installation, wie die anderen Aktualisierungseinstellungen (die Konsole eines Kunden
 kann sie nicht ändern). Die Agenten eines Kunden folgen ihr genauso wie die eigenen Agenten der Installation, bis der
@@ -368,8 +387,9 @@ bevor Sie eine Produktivinstallation aktualisieren:
   Neues alarmiert, bis Sie es einschalten ([Erkennungsregeln](detection-rules.md)). Zählungen und Abfolgen in eigenen Regeln sind Experimentell und standardmäßig aus.
 * **Die Lizenzierung zählt die in den letzten 30 Tagen gesehenen Geräte**, in den Stufen DENIS 500, DENIS 5000 und DENIS 20000
   ([Lizenzierung](licensing.md)).
-* **Die MSP-Verwaltung ist nicht mehr als Experimentell markiert.** Regeln, die ein MSP Ihnen schickt, sind *nicht erlaubt*, bis Sie die
-  Einstellung ändern (die anderen Möglichkeiten sind *frag mich* und *in eine Erprobung*) ([MSP-Verwaltung](msp-management.md)).
+* **Die MSP-Verwaltung ist nicht mehr als Experimentell markiert.** Regeln, die ein MSP Ihnen schickt, sind *nicht
+  erlaubt*, bis Sie die Einstellung ändern (die anderen Möglichkeiten sind *frag mich* und *neue Regeln sofort
+  übernehmen*; sie kommen ausgeschaltet an) ([MSP-Verwaltung](msp-management.md)).
 * **Mitgelieferte Listen können sich selbst aktualisieren; standardmäßig aus.** Die abuse.ch-Listen verwenden die aktuellen ThreatFox- und
   URLhaus-Schnittstellen mit Ihrem Auth-Key.
 * **Warnungen und Hinweise gehen durch eine dauerhafte Warteschlange.** Ein ausgefallener Empfänger, ein Neustart oder ein Failover verliert keine
@@ -485,8 +505,7 @@ stabile Releases an**, und nichts Folgendes ändert das.
 Tester können sich anmelden: **Einstellungen → System → Aktualisierungen → Vorabversionen einbeziehen (Beta/Release-Kandidaten)**
 (nur Administratoren, standardmäßig aus, eine Einstellung für die gesamte Installation; die Konsole hält im Audit-Protokoll fest, wer sie wann geändert hat,
 als `update.channel`). Sie gilt bei der nächsten Prüfung (oder drücken Sie **Jetzt nach Aktualisierungen suchen**).
-Solange sie an ist oder eine Vorabversion installiert ist, zeigt das Feld **Beta-Kanal**, und eine Vorabversion im Aktualisierungs-
-fenster ist neben ihrer Version als **Vorabversion** markiert, mit ihren Versionshinweisen von GitHub und einer Warnung.
+Solange sie an ist oder eine Vorabversion installiert ist, zeigt das Feld **Beta-Kanal**, und eine Vorabversion im Aktualisierungsfenster ist neben ihrer Version als **Vorabversion** markiert, mit ihren Versionshinweisen von GitHub und einer Warnung.
 
 **Wer sie einschalten sollte:** Leute, die DENIS testen und bereit sind, zu berichten, was sie finden (siehe den
 [Leitfaden für Community-Tests](community-testing.md)); kein Produktivnetz, in dem Sie sich kein Problem leisten können.
@@ -500,9 +519,12 @@ fenster ist neben ihrer Version als **Vorabversion** markiert, mit ihren Version
 * das automatische Backup, das DENIS vor jeder Aktualisierung macht, ist der Rückweg (unten);
 * bitte melden Sie Probleme auf GitHub.
 
-**Alles Übrige ist wie bei einer stabilen Aktualisierung:** Derselbe Release-Schlüssel signiert sie, dieselben Prüfungen laufen (Signatur,
-Prüfsumme, das neue Programm wird nach seiner Version gefragt, ein geprüftes Datenbank-Backup, automatische Rücknahme, wenn es nicht
-startet), und Verschieben, Überspringen und Planen gelten je Version.
+**Alles Übrige ist wie bei einer stabilen Aktualisierung:** Derselbe Release-Schlüssel signiert sie, dieselben
+Prüfungen laufen (Signatur, Prüfsumme, das neue Programm wird nach seiner Version gefragt, ein geprüftes
+Datenbank-Backup, automatische Rücknahme, wenn es nicht startet), und Verschieben, Überspringen und Planen gelten je
+Version. Erscheint vor der geplanten Zeit eine neuere Version, wird der Plan aufgehoben, und ein Hinweis sagt das; ein
+Versuch, der fehlschlug, weil eine Netzwerkaktion lief oder der Download nicht antwortete, wird zehn Minuten später
+wiederholt, insgesamt drei Versuche (4.10.1).
 
 **Wie die neueste Version gewählt wird.** Bei ausgeschalteter Einstellung fragt DENIS GitHub nach dem *latest*-Release, genau wie
 bisher, und eine Vorabversion wird nie angeboten. Bei eingeschalteter liest DENIS die Liste der Releases, ignoriert Entwürfe und bietet
@@ -575,15 +597,17 @@ nutzt, zur Master-Adresse, mit der er gestartet wurde, mit der CA und dem Token,
 | **Automatisch** | Der Master gibt jedem Agenten, der älter als der Master ist, ohne Klick denselben Befehl. Zurück auf *Von Hand*, um es zu stoppen. Ein gescheiterter Versuch wird einen Tag in Ruhe gelassen, bevor er wiederholt wird. |
 | **Nur Sicherheitsupdates** (4.2) | Derselbe Befehl, aber nur an einen Agenten in der eigenen Versionslinie des Masters (ein Agent auf 4.2.1, wenn der Master 4.2.3 ausführt; nicht einer auf 4.1.x), und nur, solange der Master ein stabiles Release ausführt. Ein gescheiterter Versuch wartet wie oben einen Tag. |
 
-**Bis Sie einen Modus speichern,** folgen die eigenen Agenten der Installation den [automatischen Sicherheits-
-aktualisierungen](#automatische-sicherheitsaktualisierungen) des Masters: *Nur Sicherheitsupdates*, solange diese an sind, *Von Hand*, solange sie aus sind (sodass eine
+**Bis Sie einen Modus speichern,** folgen die eigenen Agenten der Installation den [automatischen Sicherheitsaktualisierungen](#automatische-sicherheitsaktualisierungen) des Masters: *Nur Sicherheitsupdates*, solange diese an sind, *Von Hand*, solange sie aus sind (sodass eine
 Installation, die vor 4.2 bestand und sie nicht eingeschaltet hat, sich genau wie zuvor verhält). Sobald Sie einen Modus speichern, bleibt er
 wie gespeichert, und die Konsole sagt, welcher Modus geerbt wird, solange keiner gespeichert ist. Das gilt auch für die Konsole eines Kunden
 bei einer MSP-Installation: Seine Agenten folgen der Wahl der Installation, bis der Administrator des Kunden einen
 eigenen Modus speichert, der immer Vorrang hat. Der Befehl,
 den ein Agent erhält, ist in jedem Modus derselbe, sodass Agenten von 4.1 ihn verstehen.
 
-Agenten werden immer auf **die Version des Masters** gebracht, nie darüber hinaus: Aktualisieren Sie zuerst den Master, dann seine Agenten.
+Agenten werden immer auf **die Version des Masters** gebracht, nie darüber hinaus: Aktualisieren Sie zuerst den
+Master, dann seine Agenten. Seit 4.10.1 gilt das auch, wenn GitHub nicht erreichbar ist und der Agent usedenis.com
+verwendet: Bietet dieser Host nicht genau die Version an, wird nichts installiert und der Versuch als fehlgeschlagen
+angezeigt. Eine geplante Installation wird ebenso an ihre Version gebunden.
 
 **Woher der Agent die neue Version bekommt** (dieselbe Seite):
 
@@ -647,4 +671,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 
 * Agenten in anderen Netzwerken sind eigene Programme. Bis Sie hier einen Modus wählen, folgen sie den automatischen Sicherheitsaktualisierungen dieses Masters: an, ein Agent in der Versionslinie dieses Masters wird auf dessen Version gebracht; aus, mit ihnen geschieht nichts, bis Sie unter Standorte bei einem Agenten auf Aktualisierung drücken. Ein Agent wird immer auf die Version dieses Masters gebracht, nie darüber hinaus, und prüft die Signatur jedes Releases selbst, bevor er etwas installiert.
 
-<!-- source-sha256: b4bb8be8b13cd990a344a310ed7884273f1ccf3007e8480d02bb0d828d305be9 -->
+<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->

@@ -89,7 +89,7 @@ llamadas se pueden repetir con seguridad). Una liberación, una comprobación y 
 **Reinicios.** Las etiquetas registradas mediante la API User-ID son datos de ejecución, no configuración. En un PA-220 con PAN-OS
 10.1.14-h9 una etiqueta registrada seguía ahí tras un commit y tras un reinicio completo; no se han probado otros modelos y versiones, una conmutación
 por error de HA ni un reinicio del plano de datos. Por eso DENIS comprueba el cortafuegos con regularidad y tras cada reinicio que
-ve. Si falta la etiqueta de un bloqueo, DENIS muestra la acción como sin confirmar y vuelve a registrar la etiqueta cuando sus ajustes
+ve. Si falta la etiqueta de un bloqueo, DENIS muestra la acción como sin confirmar y, tras un reinicio, vuelve a registrar la etiqueta cuando sus ajustes
 lo permiten.
 
 **Límites.** Las direcciones registradas de un cortafuegos las comparten todos los orígenes (vigilancia de VM, Panorama, otras
@@ -121,7 +121,7 @@ método con el que se hizo la acción.
 minuto, y enseguida cuando el tiempo en marcha del cortafuegos muestra un reinicio, DENIS lee las direcciones registradas del cortafuegos en busca de sus
 etiquetas y vuelve a comprobar la configuración del grupo. Todo presente: la acción muestra cuándo se verificó por última vez. Falta una etiqueta, o cambió el
 grupo o su regla de denegación: la acción se muestra enseguida como *sin confirmar*, se escribe en el registro de auditoría y se notifica. Con
-*Volver a registrar una etiqueta que el firewall perdió* (activado de forma predeterminada), DENIS vuelve entonces a registrar una etiqueta que falte, como máximo tres
+*Volver a registrar una etiqueta que el firewall perdió* (activado de forma predeterminada), DENIS vuelve entonces a registrar una etiqueta perdida con un reinicio del cortafuegos, como máximo tres
 veces por acción y por hora, solo mientras todas las comprobaciones de seguridad de un bloqueo nuevo sigan permitiendo el dispositivo (interruptor de emergencia, interruptores
 de laboratorio, direcciones protegidas, «No tocar»), y solo una relectura que muestre la etiqueta vuelve a dar la acción por aplicada. No
 cuenta para el límite horario (es la misma acción). Desde la 4.6.0 además espera mientras DENIS instala una actualización
@@ -135,6 +135,11 @@ muestra que DENIS no pudo verificar, con la hora de su última prueba. Justo ant
 acción: una que entretanto se liberó, caducó o cambió no se vuelve a registrar. Un resultado sin cambios se escribe en la acción como
 máximo cada diez minutos, y un nuevo registro omitido se escribe en el registro de auditoría cuando su motivo es nuevo, y como máximo cada hora
 en caso contrario.
+
+**Para terminar un bloqueo, libérelo en DENIS.** DENIS vuelve a registrar una etiqueta que falta solo cuando el cortafuegos se reinició después de que
+DENIS la viera allí por última vez. Sin un reinicio, o cuando DENIS no puede leer cuánto tiempo lleva en marcha el cortafuegos, alguien puede
+haber dado de baja la etiqueta a propósito: DENIS la deja así, muestra la acción como *sin confirmar* con ese motivo y le avisa (4.10.1; antes
+volvía a registrarla en ambos casos). Libere la acción o planifique de nuevo el bloqueo.
 
 **El tiempo de expiración propio del cortafuegos (4.3, activación expresa, Experimental).** Una etiqueta registrada sin tiempo de expiración se queda hasta que
 se retira («never expire» en `show object registered-ip`): si DENIS no está en marcha cuando termina un bloqueo, el bloqueo se queda hasta que
@@ -208,23 +213,26 @@ normal publica los cambios pendientes de *todo el mundo*, así que DENIS hace co
    Line* None; *REST API* todo desactivado. *Device → Administrators → Add* `denis-api`: *Role Based*, perfil `denis-api-role`, una contraseña
    larga y aleatoria. En *Device → Setup → Interfaces → Management* (o la interfaz que use) añada el servidor de DENIS a
    *Permitted IP Addresses*; la lista se aplica a todos los administradores, así que mantenga en ella sus propias direcciones. Commit.
-3. **La clave de API.** Créela con un POST, para que la contraseña no quede en una URL ni en el historial de su shell:
+3. **La clave de API.** Créela con un POST que lee la contraseña de la entrada estándar, para que no quede en una URL, ni en el historial de su shell,
+   ni en la lista de procesos en marcha. `fw.pem` es el certificado de la interfaz de gestión del cortafuegos, o de la CA que lo firmó
+   (expórtelo en *Device → Certificate Management → Certificates*):
    ```
    read -rs PW
-   curl -sk -X POST 'https://<firewall address>/api/?type=keygen' \
-        --data-urlencode 'user=denis-api' --data-urlencode "password=$PW"
+   printf '%s' "$PW" | curl -s --cacert fw.pem -X POST 'https://<firewall address>/api/?type=keygen' \
+        --data-urlencode 'user=denis-api' --data-urlencode 'password@-'
    unset PW
    ```
    La respuesta lleva `<key>...</key>`. Péguela directamente en DENIS (paso 4); no la guarde en ningún otro sitio. DENIS la envía en
-   la cabecera `X-PAN-KEY` y usa solo la XML API. (`-k` omite la comprobación del certificado en esta única llamada; use el
-   certificado del cortafuegos si tiene uno.)
+   la cabecera `X-PAN-KEY` y usa solo la XML API. (No se salte la comprobación del certificado
+   con `-k`: la contraseña iría a quienquiera que responda.)
 4. **En DENIS:** *Red → Equipos → + Añadir un conector…* → *Palo Alto Networks PAN-OS*: **URL base**
-   `https://<firewall address>`, **vsys** (`vsys1` salvo que use otro), **Nombre del grupo de direcciones de bloqueo** `DENIS-BLOCK`, **Clave
-   de API**, **No bloquear nunca estas direcciones IP** (las direcciones propias del cortafuegos, la puerta de enlace y DENIS), **Limitar los commits solo a este
-   administrador (opcional)** `denis-api` (configúrelo siempre; un bloqueo de flujo se niega a ejecutarse sin él), **Nombre del grupo de direcciones
-   de cuarentena (opcional)** (vacío salvo que haya construido ese grupo) y **Verificar el certificado TLS** (haga el certificado
-   de confianza; desmárquelo solo en un laboratorio). Pulse **Probar conexión**: lee y no escribe nada, y *Commit → Preview Changes*
-   debe seguir vacío.
+   `https://<firewall address>`, **vsys** (`vsys1` salvo que use otro), **Nombre del grupo de direcciones de bloqueo**
+   `DENIS-BLOCK`, **Clave de API**, **No bloquear nunca estas direcciones IP** (las direcciones propias del
+   cortafuegos, la puerta de enlace y DENIS), **Limitar los commits solo a este administrador (opcional)** `denis-api`
+   (configúrelo siempre; un bloqueo de flujo se niega a ejecutarse sin él), **Nombre del grupo de direcciones de
+   cuarentena (opcional)** (vacío salvo que haya construido ese grupo) y **Verificar el certificado TLS** (haga el
+   certificado de confianza, o pegue uno autofirmado como PEM en **Certificado fijado**; desmárquelo solo en un
+   laboratorio). Pulse **Probar conexión**: lee y no escribe nada, y *Commit → Preview Changes* debe seguir vacío.
 5. **Ajustes → Política de respuesta:** marque *Permitir que los administradores bloqueen dispositivos desde DENIS*. El bloqueo por el grupo
    estático de direcciones (la primera prueba de este paso) necesita además *Permitir conectores experimentales (uso de laboratorio)*;
    la cuarentena por el grupo estático necesita además *Permitir acciones experimentales (uso de laboratorio)*. El bloqueo de flujo, la finalización
@@ -240,7 +248,7 @@ normal publica los cambios pendientes de *todo el mundo*, así que DENIS hace co
 grupo, cada uno con un commit; la acción cuenta como aplicada solo cuando DENIS ha releído la configuración **en ejecución** y ha encontrado
 el cambio. *Bloquear flujo* escribe una regla de seguridad de denegación arriba de la base de reglas (y sus objetos de dirección y servicio) con
 un commit parcial de `denis-api`. *Finalizar sesiones* ejecuta `clear session` para la dirección y no cambia ninguna configuración. **Ampliar**
-fija el nuevo final a partir de ahora, no añadido al final antiguo, y necesita su contraseña. Un commit que sigue en marcha cuando DENIS deja
+añade tiempo a lo que queda o fija un nuevo final a partir de ahora ([cómo](../enforcement.md#respuestas-activas)), y necesita su contraseña. Un commit que sigue en marcha cuando DENIS deja
 de esperar deja la acción *sin confirmar*; **Comprobar ahora** o una liberación la resuelve. Cuando el cortafuegos responde a un commit con
 «nothing to commit», DENIS vuelve a leer la configuración en ejecución antes de dar el cambio por publicado (4.6.1): si la configuración en
 ejecución no muestra el cambio de DENIS (por ejemplo un commit parcial para un administrador bajo el que no figura el
@@ -275,13 +283,13 @@ Cada objeto que DENIS crea lleva `DENIS managed; owner <tag>; action <id>; by <l
 
 ## Bloquear dominio (4.5, Experimental)
 
-Etiquetas de evidencia de esta sección: **documented** (en las páginas publicadas del fabricante), **best guess** (del producto o del código de otras personas, no comprobado en una página publicada), **verified** (probado en equipo real, con la fecha). **Nada de esta sección está verificado**; se construyó y probó solo contra el dispositivo simulado de DENIS, así que la acción es Experimental y necesita los dos interruptores de laboratorio.
+Etiquetas de evidencia de esta sección: **documentado** (en las páginas publicadas del fabricante), **mejor estimación** (del producto o del código de otras personas, no comprobado en una página publicada), **verificado** (probado en equipo real, con la fecha). **Nada de esta sección está verificado**; se construyó y probó solo contra el dispositivo simulado de DENIS, así que la acción es Experimental y necesita los dos interruptores de laboratorio.
 
-**Qué escribe DENIS** (método `url_category`): una **categoría de URL personalizada** `denis-<tag>-<id>` de tipo URL List con la entrada `name/` (y con *y lo de debajo* además `*.name/`), o, para una dirección de HTTP en claro con ruta, `name/path` y `name/path/*` (best guess, a partir de las reglas de patrones de categorías de URL de PAN-OS, no comprobado en un cortafuegos: una entrada sin la `/` final también coincide con nombres más largos como `name.au`, y `*.name` es como PAN-OS escribe los nombres de debajo; una dirección web con consulta, o con `*` o `^` en la ruta, se rechaza porque PAN-OS lee esos caracteres como patrones), con una descripción que lleva `DENIS managed; owner <tag>; ...`, y una **regla de seguridad de denegación** `denis-<tag>-<id>` (de zona any a zona any, cualquier origen y destino, esa categoría, acción deny, registrar al final de la sesión) movida **arriba del todo** de la base de reglas y comprobada allí, y después un commit. La liberación elimina la regla y la categoría y hace commit. Necesita *Permitir que DENIS cree reglas de denegación* y el **commit limitado a un administrador**, exactamente como el bloqueo de flujo, y sigue las mismas reglas de commit y de reversión (DENIS deshace sus propias ediciones candidatas cuando un paso falla).
+**Qué escribe DENIS** (método `url_category`): una **categoría de URL personalizada** `denis-<tag>-<id>` de tipo URL List con la entrada `name/` (y con *y lo de debajo* además `*.name/`), o, para una dirección de HTTP en claro con ruta, `name/path` y `name/path/*` (mejor estimación, a partir de las reglas de patrones de categorías de URL de PAN-OS, no comprobado en un cortafuegos: una entrada sin la `/` final también coincide con nombres más largos como `name.au`, y `*.name` es como PAN-OS escribe los nombres de debajo; una dirección web con consulta, o con `*` o `^` en la ruta, se rechaza porque PAN-OS lee esos caracteres como patrones), con una descripción que lleva `DENIS managed; owner <tag>; ...`, y una **regla de seguridad de denegación** `denis-<tag>-<id>` (de zona any a zona any, cualquier origen y destino, esa categoría, acción deny, registrar al final de la sesión) movida **arriba del todo** de la base de reglas y comprobada allí, y después un commit. La liberación elimina la regla y la categoría y hace commit. Necesita *Permitir que DENIS cree reglas de denegación* y el **commit limitado a un administrador**, exactamente como el bloqueo de flujo, y sigue las mismas reglas de commit y de reversión (DENIS deshace sus propias ediciones candidatas cuando un paso falla).
 
-**Qué hace:** todos los dispositivos detrás de este cortafuegos quedan impedidos de llegar al nombre. Una dirección de HTTP en claro con ruta (`http://example.com/a/b`) se convierte en las entradas `example.com/a/b` y `example.com/a/b/*` (best guess); una ruta HTTPS nunca se bloquea.
+**Qué hace:** todos los dispositivos detrás de este cortafuegos quedan impedidos de llegar al nombre. Una dirección de HTTP en claro con ruta (`http://example.com/a/b`) se convierte en las entradas `example.com/a/b` y `example.com/a/b/*` (mejor estimación); una ruta HTTPS nunca se bloquea.
 
-**Qué no hace:** PAN-OS ve el nombre en la cabecera HTTP Host o en el nombre de servidor de TLS; un nombre de servidor cifrado (ECH) o una conexión por dirección no coinciden. Las pre-rules de Panorama se evalúan antes. **Desconocido:** si una categoría de URL personalizada en una regla de seguridad necesita una licencia de URL Filtering en el cortafuegos (best guess: no, por confirmar en un dispositivo). Necesita un commit, así que minutos en un cortafuegos pequeño.
+**Qué no hace:** PAN-OS ve el nombre en la cabecera HTTP Host o en el nombre de servidor de TLS; un nombre de servidor cifrado (ECH) o una conexión por dirección no coinciden. Las pre-rules de Panorama se evalúan antes. **Desconocido:** si una categoría de URL personalizada en una regla de seguridad necesita una licencia de URL Filtering en el cortafuegos (mejor estimación: no, por confirmar en un dispositivo). Necesita un commit, así que minutos en un cortafuegos pequeño.
 
 **Qué probamos:** el cortafuegos simulado de las pruebas de DENIS (crear, releer de la configuración en ejecución, liberar, retirada de huérfanos, una categoría o regla ajena con el nombre rechazada). Nada en un PAN-OS real.
 
@@ -290,7 +298,7 @@ Etiquetas de evidencia de esta sección: **documented** (en las páginas publica
 Un cambio hecho mediante la XML API cae en la configuración *candidata* y no hace nada hasta que un commit lo publica. Un commit normal publica **todo lo que está pendiente, incluidas las ediciones sin terminar de otros administradores.** Por eso DENIS trata el commit como la parte más importante de cada acción:
 
 * **Limite el ámbito del commit.** En *Limitar los commits solo a este administrador* escriba la cuenta de PAN-OS a la que pertenece la clave de API de DENIS. Todo commit que hace DENIS es entonces un commit parcial de los cambios propios de esa cuenta. Un bloqueo de flujo (escribe una regla) **se niega a ejecutarse sin ello**.
-* **Sin el ámbito**, el bloqueo de dispositivo y la cuarentena siguen funcionando, el plan dice que un commit completo publica todo lo pendiente, y DENIS **rechaza** cuando puede ver que otro administrador tiene cambios esperando (`show config list changes`, **[verify]**). Sus propias ediciones anteriores de DENIS sin terminar aparecerían igual.
+* **Sin el ámbito**, el bloqueo de dispositivo y la cuarentena siguen funcionando, el plan dice que un commit completo publica todo lo pendiente, y DENIS **rechaza** cuando puede ver que otro administrador tiene cambios esperando (`show config list changes`, **[verify]**). Las ediciones de la cuenta propia de DENIS que un commit anterior no publicó aparecen igual y retienen los bloqueos nuevos. No retienen la liberación de la acción que las dejó (4.10.1): DENIS registra la cuenta con la que figuraban sus ediciones y sigue adelante cuando solo figura esa cuenta y los cambios listados se refieren a los objetos de esa acción (en la medida en que el cortafuegos los nombra; mejor estimación, no comprobado en un cortafuegos). Cuando el cortafuegos no los nombra, la liberación continúa solo después de un commit cuya respuesta se perdió. Indicar la cuenta en los ajustes evita la duda.
 * **DENIS espera el trabajo de commit** (hasta tres minutos, consultando cada dos segundos, y nunca más allá de diez minutos desde el inicio de la ejecución de la acción, sean cuales sean los tiempos de respuesta del cortafuegos) y registra en los pasos de la acción cuánto tardó. Un commit tarda de unos segundos a varios minutos en un cortafuegos real.
 * **Nunca se da por hecho un commit.** La acción está *aplicada* solo cuando DENIS ha releído la configuración **en ejecución** y ha encontrado el cambio en ella. Un commit que sigue en marcha cuando termina la espera, o cuya respuesta se perdió, deja la acción *sin confirmar* (la fila sigue activa, y una comprobación o liberación posterior la resuelve).
 * **Un commit que el cortafuegos rechaza, o cuyo trabajo termina con cualquier cosa que no sea OK, no publica nada.** DENIS retira entonces sus propios objetos candidatos, de modo que no queda nada suyo que publique el commit de otra persona. La acción termina *fallida*; si incluso la retirada se rechaza, termina *parcial* y se puede liberar.
@@ -305,7 +313,7 @@ Un cambio hecho mediante la XML API cae en la configuración *candidata* y no ha
 3. **Cuenta de API.** Cree un administrador para DENIS (un rol de administrador basado en roles o personalizado) y genere su **clave de API**. El rol necesita la XML API para *Configuration* (leer y escribir los objetos y, para los bloqueos de flujo, la base de reglas de seguridad), *Commit* (y *Commit for other admins* **no** hace falta) y *Operational Requests* (estado de trabajos, borrar sesiones, `show config list changes`). Restrinja el acceso de gestión de la cuenta a la máquina de DENIS.
 4. **vsys.** Nombre el vsys que contiene los grupos (PAN-OS siempre tiene al menos `vsys1`).
 5. *Red → Equipos* → **Palo Alto Networks PAN-OS** → **Añadir…**: URL base, vsys, nombre del grupo de bloqueo, clave de API, *No bloquear nunca estas direcciones IP* (el propio DENIS, la puerta de enlace, el cortafuegos), *Limitar los commits solo a este administrador* (la cuenta de la clave de API) y, opcionalmente, el grupo de cuarentena.
-6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas de seguridad en este cortafuegos. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna regla mientras esté desactivado. Activarlo necesita de nuevo su contraseña y queda escrito en el registro de auditoría. Una regla de denegación equivocada puede cortar tráfico.
+6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas de seguridad en este cortafuegos. Está desactivado de forma predeterminada, y DENIS no creará ninguna regla mientras esté desactivado; una regla creada antes se retira igualmente al liberar su acción. Activarlo necesita de nuevo su contraseña y queda escrito en el registro de auditoría. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Qué forma tiene un bloqueo de flujo
 
@@ -347,7 +355,7 @@ Comportamientos que son datos del fabricante no demostrados (marcados como **[ve
 * Se acepta una regla de seguridad con `any` como zona de origen y de destino y coincide con el flujo sean cuales sean las zonas de los dos hosts.
 * `get` y `show` sobre un objeto que no existe responden con éxito y un resultado vacío, o con un error que dice que el objeto no existe. DENIS lee ambos como «no está» y cualquier otro error como «no determinable» (nunca como «ausente»).
 * Un grupo estático de direcciones necesita al menos un miembro, y `set` en el nodo `static` del grupo fusiona un miembro sin sustituir los demás. DENIS no retira su propia entrada si es el único miembro y le dice que añada un relleno.
-* `show config list changes` enumera los cambios pendientes con el administrador que hizo cada uno. Si no se puede leer su respuesta, DENIS solo mantiene la nota sobre el commit completo.
+* `show config list changes` enumera los cambios pendientes con el administrador que hizo cada uno. Si no se puede leer su respuesta, DENIS no puede determinar de quién son los cambios que publicaría un commit: rechaza la acción antes de escribir nada.
 * Un trabajo de commit termina con el resultado `OK`; cualquier otro resultado significa que no se publicó nada.
 * Un commit parcial de un administrador publica solo los cambios de ese administrador, incluso cuando son objetos a los que la regla hace referencia.
 * `clear session all filter source <ip>` y `... filter destination <ip>` terminan las sesiones de esa dirección. PAN-OS puede responder con un error cuando no coincide ninguna sesión. DENIS informa entonces la acción como fallida (no cambió nada) en lugar de completada.
@@ -396,7 +404,7 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 - **Nombre del grupo de direcciones de bloqueo (estático, con commit)**: opcional cuando está configurado el grupo dinámico. El grupo estático de direcciones al que DENIS añade un dispositivo, seguido de un commit, que puede tardar minutos. Es la alternativa que usted elige expresamente.
 - **Nombre del grupo de direcciones dinámico de cuarentena (opcional, sin commit)**: el grupo dinámico de direcciones que usted creó para la cuarentena, con exactamente una coincidencia: la etiqueta de cuarentena de DENIS de abajo. DENIS registra la etiqueta para un dispositivo en cuarentena y la retira cuando la acción termina, sin commit. Lo que puede alcanzar el grupo lo deciden sus propias reglas de seguridad. DENIS nunca crea una regla de permiso. Déjelo vacío para desactivarlo.
 - **Etiqueta de cuarentena (propia de DENIS)**: déjela vacía: DENIS rellena denis-quarantine- y la etiqueta de seis caracteres de esta instalación al guardar. Escriba el nombre guardado, entre comillas simples, como la coincidencia del grupo dinámico de cuarentena en PAN-OS.
-- **Volver a registrar una etiqueta que el firewall perdió**: activado de forma predeterminada. DENIS lee las direcciones registradas del cortafuegos cada minuto y justo después de ver un reinicio. Cuando falta la etiqueta de un bloqueo o cuarentena activos, la acción se muestra enseguida como sin confirmar, y con esto activado DENIS vuelve a registrar la etiqueta, como máximo tres veces por acción y por hora, solo mientras todas las comprobaciones de seguridad sigan permitiendo el dispositivo, y lo escribe en el registro de auditoría. Desactivado: DENIS solo muestra la acción como sin confirmar y le notifica.
+- **Volver a registrar una etiqueta que el firewall perdió**: activado de forma predeterminada. DENIS lee las direcciones registradas del cortafuegos cada minuto y justo después de ver un reinicio. Cuando falta la etiqueta de un bloqueo o cuarentena activos, la acción se muestra enseguida como sin confirmar, y con esto activado DENIS vuelve a registrar la etiqueta tras un reinicio del cortafuegos, como máximo tres veces por acción y por hora, solo mientras todas las comprobaciones de seguridad sigan permitiendo el dispositivo, y lo escribe en el registro de auditoría. Desactivado: DENIS solo muestra la acción como sin confirmar y le notifica, como siempre que la etiqueta desaparece sin un reinicio.
 - **Como máximo este número de direcciones registradas**: DENIS rechaza un nuevo bloqueo o cuarentena por un grupo dinámico cuando ya tiene este número de direcciones registradas en este cortafuegos (200 de forma predeterminada, de 1 a 1000). El límite propio del cortafuegos se comparte con todos los demás orígenes (un PA-220 admite 1000); DENIS también rechaza cuando el cortafuegos está al 95 por ciento de él.
 - **Dejar que el cortafuegos quite por sí mismo una etiqueta con límite de tiempo (experimental)** (4.3): desactivado de forma predeterminada. Cuando está activado, un bloqueo o cuarentena por un grupo dinámico que tenga un final registra la etiqueta de DENIS con el tiempo de expiración propio del cortafuegos, el final más 15 minutos, de modo que el cortafuegos retira la etiqueta por sí mismo si DENIS no está en marcha al final. DENIS sigue liberando la acción a su final. Ampliar renueva primero el tiempo y se rechaza (el final no cambia) cuando no puede. Una acción permanente, o de más de 30 días, no recibe tiempo de expiración. Experimental: se vio funcionar el propio tiempo de expiración en un PA-220 con PAN-OS 10.1.14-h9, el uso que DENIS hace de él todavía no se ha ejecutado en un cortafuegos (vea «El tiempo de expiración propio del cortafuegos»).
 
@@ -404,8 +412,14 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 
 ## 4.5.0: comprobaciones, el grupo dinámico y los commits
 
-* **El vsys se registra** en todos los métodos (antes: solo en los grupos dinámicos); las liberaciones y relecturas van al
-  vsys en el que se hizo la acción. Una acción hecha antes de la 4.5.0 usa el ajuste actual.
+* **El vsys se registra** en todos los métodos (antes: solo en los grupos dinámicos); las liberaciones y relecturas
+  van al vsys en el que se hizo la acción. Una acción hecha antes de la 4.5.0 usa el ajuste actual. Desde la 4.10.1, la búsqueda de
+  objetos sobrantes de acciones terminadas mira en el vsys y los grupos de los ajustes actuales y en los que nombran los
+  registros de DENIS para este conector (probado contra un cortafuegos simulado); en un vsys que ningún registro nombra,
+  busque usted mismo los objetos llamados `denis-...`.
+* **Varios vsys: no comprobado en equipos.** La orden que termina las sesiones abiertas de una dirección bloqueada no nombra ningún vsys. En
+  un cortafuegos con varios vsys que usan las mismas direcciones privadas puede terminar también sesiones de esa dirección en otro vsys
+  (mejor suposición: no probado en un cortafuegos así). Allí se pueden abrir de nuevo; el bloqueo en sí permanece en su propio vsys.
 * **Una etiqueta que vuelve.** Cuando el trabajo de conciliación vuelve a encontrar la etiqueta de DENIS justo antes de registrarla
   (un reinicio que rellena la tabla, un par HA que sincroniza), se toma como el registro del propio DENIS: no se registra dos veces,
   la confirma la siguiente pasada y la retira la liberación. Se marca como de otra persona (`lost_to_other`) solo cuando
@@ -422,4 +436,14 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
   en lugar de cerrarse como «nothing was changed» (mejor estimación sobre el momento; la comprobación lee la configuración en ejecución).
 * Cuando no se puede llegar al cortafuegos para preguntar quién tiene cambios pendientes, el rechazo nombra ahora el error de transporte.
 
-<!-- source-sha256: 026d67f6920770d502c50cb1e3a9050ec81082908675c94659faa0d5788f1cad -->
+## 4.10.1: qué cuenta como desaparecido
+
+* **Grupo de direcciones (estático):** el objeto de DENIS en el grupo en ejecución con otra dirección es una
+  desviación; uno que está solo en la configuración candidata está «aún sin commit»; solo cierra la acción un objeto
+  que no está en ninguna de las dos.
+* **Grupo dinámico:** una etiqueta que sigue registrada mientras el grupo no enumera la dirección, o mientras la regla
+  de denegación ya no bloquea, es una desviación. Solo cuenta como perdida una etiqueta que ya no está registrada.
+* **Bloqueos de flujo y de dirección web:** que falte una de varias reglas en la configuración en ejecución es una
+  desviación.
+
+<!-- source-sha256: 61b442ccaed91b0028c0663e7567300c594b2c842a12f7c7dd736adb2adb638f -->

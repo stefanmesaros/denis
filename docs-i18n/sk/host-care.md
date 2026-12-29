@@ -77,7 +77,7 @@ sa zmení sám.
 | `installed_off` | unit súbor je; socket chýba alebo na ňom nič nepočúva | `sudo systemctl enable --now denis-host-helper.socket` (takto začína každá inštalácia, nie je to chyba) |
 | `not_answering` (dôvod `no_answer` alebo `bad_answer`) | socket prijme, ale do 5 sekúnd nepríde platná odpoveď na `hello`, skúšané 3-krát | `systemctl status denis-host-helper.socket denis-host-helper.service` |
 | `not_answering` (dôvod `not_allowed` alebo `refused`) | socket nevpustí servisného používateľa DENIS alebo pomocník hostiteľa neprijme volajúceho | `id denis; ls -l /run/denis-host-helper/helper.sock`; opätovné spustenie inštalátora zapíše unit nanovo |
-| `running` | `hello` odpovedalo verziou protokolu, ktorou hovorí DENIS | žiadny; starší pomocník hostiteľa sa ukáže s tým, čo mu chýba, a inštalátor ho aktualizuje |
+| `running` | `hello` odpovedalo verziou protokolu, ktorou hovorí DENIS | žiadny; starší pomocník hostiteľa sa ukáže s tým, čo mu chýba, a inštalátor ho aktualizuje. Od 4.10.1 sa pomocník hostiteľa starší ako tento DENIS označí za starší aj vtedy, keď ponúka všetko: aktualizácia DENIS ho nevymení, takže čo sa v ňom odvtedy opravilo, chýba, kým root nespustí inštalátor znova |
 | `cannot_tell` | zlyhala samotná kontrola (priečinok unit sa nedá čítať, neočakávaná chyba) | príkaz na zistenie stavu; nič sa nepredpokladá a od pomocníka hostiteľa, o ktorom DENIS nevie povedať, sa nič nežiada |
 
 Príkaz sa ukazuje iba miestnemu správcovi celej inštalácie; operátorovi MSP sa povie, že to musí urobiť niekto s
@@ -110,16 +110,21 @@ proti jednej pevnej tabuľke povolených zmien, zapísanej v tej istej transakci
 
 **Nedá sa určiť.** Keď DENIS poslal požiadavku a odpoveď stratil (stratené spojenie, reštart samotného DENIS), úloha
 je `unknown`: nie je hotová a nezlyhala. Pri spustení DENIS a každú minútu, kým je úloha otvorená, sa DENIS opýta
-záznamu pomocníka hostiteľa podľa id požiadavky a posunie riadok podľa toho, čo nájde. Stratenú požiadavku nikdy
-sám neposiela znova, takže požiadavka, ktorej kontroly zastarali, nemôže bežať neskôr. Úloha, ktorú pomocník
-hostiteľa preukázateľne nikdy nedostal (nie je v jeho zázname a bola by tam, keby vznikla), skončí ako `refused` s
-dôvodom `helper_never_received`; úloha, o ktorej DENIS nevie povedať, ostane `unknown`. Jediné opakovanie
-požiadavky je v rámci samotnej požiadavky, hneď po stratenej odpovedi, s rovnakým id požiadavky a iba, kým by
-pomocník hostiteľa to id ešte rozpoznal (odvtedy menej ako 200 úloh).
+záznamu pomocníka hostiteľa podľa id požiadavky a posunie riadok podľa toho, čo nájde. Stratenú požiadavku nikdy sám
+neposiela znova, takže požiadavka, ktorej kontroly zastarali, nemôže bežať neskôr. Úloha, ktorú pomocník hostiteľa
+preukázateľne nikdy nedostal (nie je v jeho zázname a bola by tam, keby vznikla), skončí ako `refused` s dôvodom
+`helper_never_received`; úloha, o ktorej DENIS nevie povedať, ostane `unknown` s dôvodom: pomocník hostiteľa
+neodpovedá, alebo odpovedá a o úlohe nemá záznam (`helper_record_lost`). Po 30 dňoch sa DENIS na takú úlohu prestane
+pýtať. Zmena adresy správy, ktorá čaká na potvrdenie, sa zmení na `unknown` aj vtedy, keď o nej pomocník hostiteľa
+nemá záznam 15 minút po čase na potvrdenie; od tej chvíle už nebráni tomu, aby sa požiadalo o inú zmenu. Keď počítač
+dostal iné meno hostiteľa, jeho naplánované úlohy so starým menom sa odmietnu a odoslané sa zmenia na `unknown`
+(`computer_renamed`); robí sa to pri štarte DENIS, a nie v dvojici dvoch počítačov, kde druhé meno patrí druhému
+počítaču. Jediné opakovanie požiadavky je v rámci samotnej požiadavky, hneď po stratenej odpovedi, s rovnakým id
+požiadavky a iba, kým by pomocník hostiteľa to id ešte rozpoznal (odvtedy menej ako 200 úloh).
 
 Naplánovanú úlohu možno zrušiť, kým sa neodošle (`POST /api/host/jobs/{job_uid}/cancel`); nepotrebuje to heslo ani
-prepínač, pretože zrušenie je cesta späť z plánu. DENIS uchováva 1 000 najnovších riadkov; starší skončený riadok
-sa odstráni, keď sa zapisuje nový.
+prepínač, pretože zrušenie je cesta späť z plánu. DENIS uchováva 1 000 najnovších riadkov; starší riadok, ktorý sa
+skončil alebo na ktorý sa DENIS už nepýta, sa odstráni, keď sa zapisuje nový.
 
 ## V konzole: Nastavenia, Tento počítač
 
@@ -160,11 +165,12 @@ takže miestny správca smie a operátor MSP iba, keď ho zákazník uviedol pre
 aktualizácie, reštarty, CPU, ktoré DENIS smie používať, adresu správy a vypnutie sú pod kartou.
 
 **Znova heslo.** Každý dialóg, ktorý mení počítač, sa znova pýta na heslo, okrem osoby, ktorá žiadne nemá: správca,
-ktorý sa prihlasuje jednotným prihlásením alebo ktorého politika passkey obmedzuje na passkey, sa preukáže
-prihlásením z posledných 10 minút (dialóg to povie a nemá pole na heslo; pri staršom prihlásení server odpovie
-`reauth_sso` a dialóg povie, aby sa prihlásil znova). Druhý faktor operátora MSP z posledných 10 minút sa počíta.
-`GET /api/host/environment` hovorí konzole, ktorá z troch možností platí (`reauth`: `password`, `fresh_sign_in`,
-`second_factor`); server rozhodne rovnako, keď požiadavka príde.
+ktorý sa prihlasuje jednotným prihlásením alebo ktorého politika passkey obmedzuje na passkey, sa preukáže prihlásením
+z posledných 10 minút (od 4.10.1 jednotné prihlásenie vyžaduje [nové prihlásenie u poskytovateľa
+identity](security.md#potvrdenie-jednotným-prihlásením-4101)) (dialóg to povie a nemá pole na heslo; pri staršom
+prihlásení server odpovie `reauth_sso` a dialóg povie, aby sa prihlásil znova). Druhý faktor operátora MSP z
+posledných 10 minút sa počíta. `GET /api/host/environment` hovorí konzole, ktorá z troch možností platí (`reauth`:
+`password`, `fresh_sign_in`, `second_factor`); server rozhodne rovnako, keď požiadavka príde.
 
 Strážený automatický reštart (nižšie) posudzuje „zachytávanie zaseklo“ rovnakým pravidlom ako problém Stavu
 `host_capture_not_reading` (pozri [prevádzku](operations.md#problémy-počítača-v-stave-480)): 3 minúty po sebe je
@@ -175,19 +181,19 @@ nečíta a nečaká na plnej fronte. Je to jedna funkcia v DENIS, takže stráž
 
 Zobrazujú sa v Nastavenia, Tento počítač, kým pomocník hostiteľa odpovedá.
 
-* **Pozrieť znova** prečíta, čo počítač už vie: pomocník hostiteľa spustí `apt-get --simulate upgrade` (simulácia:
-  nič sa neinštaluje, nič sa nezamyká, sieť sa nepoužíva) a DENIS zobrazí každú aktualizáciu s nainštalovanou
-  verziou, novou verziou a zdrojom. Bezpečnostná aktualizácia je taká, ktorej zdroje zahŕňajú bezpečnostný archív
-  Ubuntu alebo Debian (`…-security`, zo zdroja, ktorý sa sám nazýva `Ubuntu`, `Debian` alebo `Debian-Security`;
-  repozitár tretej strany, ktorého suite iba končí na `-security`, ňou nie je). Meno je to, čo hovorí vlastný
-  release súbor repozitára, takže repozitár tretej strany, ktorý sa nazve Ubuntu, by sa stále počítal (best guess z
-  výstupu simulácie apt; treba overiť na testovacom stroji): pridávajte iba zdroje balíkov, ktorým dôverujete
-  rovnako ako distribúcii. Aktualizácie z Ubuntu Pro (ESM) sa počítajú ako „ostatné“ (ich zdroje sa nazývajú inak,
-  best guess: `UbuntuESM`, `UbuntuESMApps`), takže sú vypísané bez zaškrtávacieho políčka a operátor MSP ich nemôže
-  nainštalovať; nainštalujte ich na samotnom počítači. Pozretie nepotrebuje prepínač ani heslo a v DENIS nevytvorí
-  úlohu na hostiteľovi. Zoznam sa drží v pamäti, kým sa DENIS nereštartuje alebo sa počítač nepožiada o zmenu.
-  Aktualizácie, ktoré počítač sám pozdržiava (kept back, held alebo fázované Ubuntu), sa počítajú a nikdy
-  neponúkajú.
+* **Pozrieť znova** prečíta, čo počítač už vie: pomocník hostiteľa spustí `apt-get --simulate upgrade` (simulácia: nič
+  sa neinštaluje, nič sa nezamyká, sieť sa nepoužíva) a DENIS zobrazí každú aktualizáciu s nainštalovanou verziou,
+  novou verziou a zdrojom. Bezpečnostná aktualizácia je taká, ktorej zdroje zahŕňajú bezpečnostný archív Ubuntu alebo
+  Debian (`…-security`, zo zdroja, ktorý sa sám nazýva `Ubuntu`, `Debian` alebo `Debian-Security`; repozitár tretej
+  strany, ktorého suite iba končí na `-security`, ňou nie je). Meno je to, čo hovorí vlastný release súbor repozitára,
+  takže repozitár tretej strany, ktorý sa nazve Ubuntu, by sa stále počítal (najlepší odhad z výstupu simulácie apt; treba
+  overiť na testovacom stroji): pridávajte iba zdroje balíkov, ktorým dôverujete rovnako ako distribúcii. Aktualizácie
+  z Ubuntu Pro (ESM) sa počítajú ako „ostatné“ (ich zdroje sa nazývajú inak, najlepší odhad: `UbuntuESM`,
+  `UbuntuESMApps`), takže sú vypísané bez zaškrtávacieho políčka a operátor MSP ich nemôže nainštalovať; nainštalujte
+  ich na samotnom počítači. Pozretie nepotrebuje prepínač ani heslo a v DENIS nevytvorí úlohu na hostiteľovi; zoznam,
+  na ktorý sa pozeralo pred menej než 30 sekundami, sa namiesto toho ukáže znova (4.10.1). Zoznam sa drží v pamäti,
+  kým sa DENIS nereštartuje alebo sa počítač nepožiada o zmenu. Aktualizácie, ktoré počítač sám pozdržiava (kept back,
+  held alebo fázované Ubuntu), sa počítajú a nikdy neponúkajú.
 * **Obnoviť zoznam balíkov…** spustí na počítači `apt-get update`. Používa sieť počítača (jeho zdroje balíkov alebo
   proxy) a nič neinštaluje. Zapnutý prepínač, heslo znova.
 * **Nainštalovať zaškrtnuté bezpečnostné aktualizácie…** Políčko majú iba bezpečnostné riadky. DENIS posiela presný
@@ -198,13 +204,13 @@ Zobrazujú sa v Nastavenia, Tento počítač, kým pomocník hostiteľa odpoved�
   keď by nainštalovala či povýšila balík, ktorý nebol zaškrtnutý (`would_install_other`). Znova skontroluje, či sa
   medzitým nespustil iný správca balíkov (`package_manager_busy`), a až potom spustí
   `apt-get install --only-upgrade -y --no-remove`, pričom dpkg ponecháva súbory nastavení zmenené na počítači: ak by
-  sa zoznamy balíkov od simulácie zmenili, apt sa zastaví namiesto odstránenia balíka (documented v apt-get(8)).
+  sa zoznamy balíkov od simulácie zmenili, apt sa zastaví namiesto odstránenia balíka (zdokumentované v apt-get(8)).
   Nikdy `dist-upgrade`, nikdy `full-upgrade`, nikdy odstránenie. Inštalácia beží vo vlastnej krátkodobej službe
   `denis-host-helper-apt-<job>.service` (spustenej cez `systemd-run`), nie vo vlastnej službe pomocníka hostiteľa:
   dpkg a vlastné skripty balíkov potom bežia bez spevnenia pomocníka hostiteľa (aktualizácia initramfs alebo
   zavádzača potrebuje moduly jadra a disky) a mimo jeho limitu pamäte a reštart pomocníka hostiteľa dpkg
   nezastaví v polovici. Prostredie je pevné prostredie pomocníka hostiteľa s `NEEDRESTART_SUSPEND=1`, takže
-  needrestart počas inštalácie nereštartuje žiadnu službu (documented v README needrestart): služba, ktorá ešte
+  needrestart počas inštalácie nereštartuje žiadnu službu (zdokumentované v README needrestart): služba, ktorá ešte
   používa starú knižnicu, beží ďalej, kým sa ona alebo počítač nereštartuje. Inštalácia, ktorá prekročí svojich 30
   minút, sa zastaví (jej služba sa zabije so všetkými programami, ktoré spustila) a skončí ako *Zlyhalo*; jej výstup
   potom hovorí, aby ste pred ďalšou inštaláciou na počítači spustili `sudo dpkg --configure -a`. Nainštalovanú
@@ -214,25 +220,31 @@ Zobrazujú sa v Nastavenia, Tento počítač, kým pomocník hostiteľa odpoved�
   zobrazujú ako fakty, nikdy ako chyby. DENIS nikdy nepresunie počítač na nové vydanie.
 
 **Kontroly vopred** (DENIS; vypísané na stránke úlohy, všetky naraz): neprebieha aktualizácia DENIS a neplatí
-pozdržanie aktualizáciou (`update_running`), nezapisuje sa záloha (`backup_running`), žiadna akcia v sieti
-nekončí do 20 minút a žiadna sa teraz neuvoľňuje (`action_expiring`); akcia, ktorej uvoľnenie zlyhalo, sa zobrazí
-ako varovanie a neodmietne. Zlyhaná kontrola úlohu odmietne so všetkými dôvodmi (`host_precheck_failed`) a od
-počítača sa nič nežiada. Pomocník hostiteľa pridá vlastné: jedna úloha naraz (`helper_busy`) a nepracuje iný
-správca balíkov (`package_manager_busy`: držaný zámok dpkg alebo apt, dpkg či unattended-upgrades bežiace ako
-root; proces iného používateľa s takým menom sa nepočíta).
+pozdržanie aktualizáciou (`update_running`), nezapisuje sa záloha (`backup_running`), žiadna akcia v sieti nekončí do
+20 minút a žiadna sa teraz nenastavuje ani neuvoľňuje (`action_expiring`); akcia, ktorej uvoľnenie zlyhalo, sa zobrazí
+ako varovanie a neodmietne. Na inštalácii s viacerými tenantmi sa počítajú akcie všetkých, lebo reštart zastaví
+všetkých; tenant, ktorého akcie sa nedajú prečítať, je varovanie (`tenant_actions_unknown`). Zlyhaná kontrola úlohu
+odmietne so všetkými dôvodmi (`host_precheck_failed`) a od počítača sa nič nežiada. Pomocník hostiteľa pridá vlastné:
+jedna úloha naraz (`helper_busy`) a nepracuje iný správca balíkov (`package_manager_busy`: držaný zámok dpkg alebo
+apt, dpkg či unattended-upgrades bežiace ako root; proces iného používateľa s takým menom sa nepočíta).
 
-**Kedy**: teraz alebo v čase, ktorý zvolíte (do 30 dní). Naplánovaná úloha spustí kontroly znova, keď príde jej čas,
-a ak niektorá zlyhá, odmietne sa; možno ju zrušiť, kým sa nezačne. Vypnutie „Starostlivosti o počítač“ zruší každú
-naplánovanú úlohu.
+**Kedy**: teraz alebo v čase, ktorý zvolíte (do 30 dní). Naplánovaná úloha spustí kontroly znova, keď príde jej čas, a
+ak niektorá zlyhá, odmietne sa; možno ju zrušiť, kým sa nezačne. Od 4.10.1 počká, kým je pomocník hostiteľa
+zaneprázdnený inou úlohou, nespustí sa viac než hodinu po svojom čase (`host_plan_missed`: DENIS alebo počítač bol
+vypnutý) a tu naplánovaná úloha sa odmietne, keď účet, ktorý ju naplánoval, už neexistuje, je vypnutý alebo už nie je
+správcom celej inštalácie (`host_asker_not_authorised`). Vypnutie „Starostlivosti o počítač“ zruší každú naplánovanú
+úlohu.
 
-**Potom: dva samostatné výsledky** na stránke úlohy, zapísané raz, približne do 20 minút od konca:
-„1. Beží počítač?“ (pomocník hostiteľa odpovedá; `not_back` po 15 minútach bez odpovede) a „2. Prijíma senzor
-rámce?“ po jednotlivých zachytávacích rozhraniach: `receiving` (DENIS po úlohe prečítal rámec), `quiet_line`
-(žiadny rámec a ani karta žiadny nepočíta: na tichej linke normálne, nikdy chyba), `stuck` (karta počíta rámce,
-DENIS 3 minúty žiadny neprečítal), `link_down` alebo `cannot_tell`.
+**Potom: dva samostatné výsledky** na stránke úlohy, zapísané raz, približne do 20 minút od konca: „1. Beží počítač?“
+(pomocník hostiteľa odpovedá; `not_back` po 15 minútach bez odpovede) a „2. Prijíma senzor rámce?“ po jednotlivých
+zachytávacích rozhraniach: `receiving` (DENIS po úlohe prečítal rámec), `quiet_line` (žiadny rámec a ani karta žiadny
+nepočíta: na tichej linke normálne, nikdy chyba), `stuck` (karta počíta rámce, DENIS 3 minúty žiadny neprečítal),
+`link_down` alebo `cannot_tell`. Hneď po štarte DENIS ešte nie je žiadne čítanie rozhraní a rozhranie môže v jednom
+čítaní chýbať: odpoveď vtedy počká a je `cannot_tell` až na konci 20 minút.
 
-**Výstup**: s úlohou sa uchováva posledných 16 KiB toho, čo povedal apt; heslo v adrese proxy sa nahradí `***`.
-Nie je v ňom nič, čo DENIS poslal (žiadne heslo).
+**Výstup**: s úlohou sa uchováva posledných 16 KiB toho, čo povedal apt; v každej webovej adrese sa meno používateľa,
+heslo a od 4.10.1 aj cesta nahradia `***` (súkromný zdroj balíkov tam často má svoj token); ponechajú sa iba cesty
+archívov Ubuntu a Debian. Nie je v ňom nič, čo DENIS poslal (žiadne heslo).
 
 **Idempotentné**: každá požiadavka nesie id požiadavky. Druhé kliknutie s rovnakým id odpovie tou istou úlohou na
 hostiteľovi; stratená odpoveď sa vyhľadá podľa id u pomocníka hostiteľa a nikdy neurobí druhú inštaláciu. Úloha,
@@ -297,15 +309,15 @@ veta povie prečo namiesto tlačidla.
 
 **Kontroly vopred** pred reštartom (DENIS; všetky vypísané, ADR 0019 časť 5): neprebieha aktualizácia DENIS
 (`update_running`), nezapisuje sa záloha (`backup_running`), žiadna akcia v sieti nekončí do 20 minút a žiadna sa
-teraz neuvoľňuje (`action_expiring`; akcia, ktorej uvoľnenie zlyhalo, je varovanie, pretože reštart môže byť
-liekom), a na vedúcom uzle dvojice PostgreSQL zaškrtnutie **„druhý uzol prevezme prácu“** (`ha_leader`). Toto
+teraz nenastavuje ani neuvoľňuje (`action_expiring`; akcia, ktorej uvoľnenie zlyhalo, je varovanie, pretože reštart
+môže byť liekom), a na vedúcom uzle dvojice PostgreSQL zaškrtnutie **„druhý uzol prevezme prácu“** (`ha_leader`). Toto
 zaškrtnutie sa ponúka iba, keď bol záložný uzol videný v posledných 3 minútach; inak sa reštart odmietne
 (`ha_no_standby`), pretože by nemal kto prevziať. Záložný uzol, ktorý môže prevziať, raz za minútu o tom zanechá
-poznámku. Reštart počítača uvádza aj 24-hodinový limit (`computer_restart_limit`). Pomocník hostiteľa pridá
-vlastné: jedna úloha naraz (`helper_busy`), nepracuje správca balíkov (`package_manager_busy`), znova 24-hodinový
-limit a naplánovaný reštart, ktorý príde priskoro (`too_early`). Záznam o reštartoch, ktorý pomocník hostiteľa
-nevie prečítať, odmietne každý reštart počítača (`restart_record_unreadable`), kým sa naň nepozrie niekto s
-rootom: limit zlyhá zatvorene.
+poznámku. Reštart počítača uvádza aj 24-hodinový limit (`computer_restart_limit`). Pomocník hostiteľa pridá vlastné:
+jedna úloha naraz (`helper_busy`), nepracuje správca balíkov (`package_manager_busy`), znova 24-hodinový limit a
+naplánovaný reštart, ktorý príde priskoro (`too_early`). Záznam o reštartoch, ktorý pomocník hostiteľa nevie prečítať,
+odmietne každý reštart počítača (`restart_record_unreadable`), kým sa naň nepozrie niekto s rootom: limit zlyhá
+zatvorene.
 
 **Potom: dva samostatné výsledky** na stránke úlohy. „1. Beží počítač?“: pri službe *DENIS opäť beží* s časom,
 koľko to trvalo (zmenilo sa vlastné číslo spustenia DENIS), alebo *DENIS beží; nebol reštartovaný*; pri počítači
@@ -335,22 +347,29 @@ minút alebo sa vracia); pomocník hostiteľa sám prečíta kartu a opýta sa s
   rozhraní, ktoré ste zaškrtli, 3 minúty po sebe.
 * **DENIS neodpovedá** iba, keď služba beží (`active`), 5 minút neprišla žiadna správa a vlastný port DENIS na tomto
   počítači 3-krát, s odstupom minúty, neodpovedal. Služba, ktorú niekto zastavil, sa nikdy nereštartuje, tichá linka
-  sa nikdy nepočíta a samotné ticho nikdy nie je dôvod. Keď DENIS počúva iba na inej adrese ako loopback alebo
-  „všetky adresy“, taká kontrola nie je (a žiadny reštart pre „neodpovedá“).
+  sa nikdy nepočíta a samotné ticho nikdy nie je dôvod. Keď DENIS počúva iba na inej adrese ako loopback alebo „všetky
+  adresy“, taká kontrola nie je (a žiadny reštart pre „neodpovedá“). Štart sa nikdy neposudzuje, nech presun dát alebo
+  konverzia databázy trvá akokoľvek dlho: DENIS povie, že štartuje, skôr než s nimi začne (4.10.1). Stráž preto
+  nevylieči štart, ktorý zamrzol. Samotného pomocníka hostiteľa spúšťa prvé volanie DENIS, aj po reštarte počítača:
+  kým DENIS nepošle prvú správu, stráž nebeží a nevidí DENIS, ktorý zamrzol ešte predtým.
 * **Kroky**: reštartuje službu DENIS; počká 10 minút; keď sa chyba vráti do 30 minút od toho reštartu, reštartuje
-  počítač. Reštart počítača potrebuje správu od DENIS mladšiu ako 10 minút; DENIS, ktorý neodpovedá, žiadnu
-  neposiela, takže pri „DENIS neodpovedá“ stráž v praxi iba reštartuje službu a potom sa zdrží (`held_cannot_tell`)
-  namiesto reštartu počítača. K reštartu počítača môže viesť iba zaseknuté zachytávanie s DENIS, ktorý stále hlási.
-  Najviac 3 reštarty služby za 24 hodín a najviac 1 reštart počítača za 24 hodín (rovnaký limit ako pri reštarte,
-  o ktorý požiada človek). Po reštarte počítača, ktorý chybu nevyliečil, sa zastaví, kým ho človek znova nezapne.
+  počítač. Reštart počítača potrebuje správu od DENIS mladšiu ako 10 minút; DENIS, ktorý neodpovedá, žiadnu neposiela,
+  takže pri „DENIS neodpovedá“ stráž v praxi iba reštartuje službu a potom sa zdrží (`held_cannot_tell`) namiesto
+  reštartu počítača. K reštartu počítača môže viesť iba zaseknuté zachytávanie s DENIS, ktorý stále hlási. Najviac 3
+  reštarty služby za 24 hodín a najviac 1 reštart počítača za 24 hodín (rovnaký limit ako pri reštarte, o ktorý
+  požiada človek). Po reštarte počítača, ktorý chybu nevyliečil, sa zastaví, kým ho človek znova nezapne. Reštart
+  služby, ktorý sa nepodarilo vykonať, sa nepočíta ako „chyba je späť“, takže nikdy nevedie k reštartu počítača; o
+  reštart počítača, ktorý sa nepodarilo vykonať, sa v priebehu 24 hodín znova nežiada (`computer_restart_failed`).
 * **Zdrží sa**, keď je posledná správa DENIS staršia ako 10 minút (`held_cannot_tell`), keď tá správa hovorí, že sa
   zapisuje záloha, beží aktualizácia alebo čoskoro vyprší akcia (`held_flags`), keď je dosiahnutý limit
   (`held_limit`), a keď vlastná kontrola reštartu povie nie (správca balíkov je zaneprázdnený, beží iná úloha).
+  Od 4.10.1 sa reštart DENIS, ktorý neodpovedá, odložený iba preto, žiada znova až do hodiny od poslednej správy DENIS.
 
 Každý reštart je úloha pomocníka hostiteľa a záznam v jeho zázname a DENIS ho uvádza aj medzi svojimi úlohami na
-hostiteľovi (požiadal „samotný pomocník hostiteľa“, s dvoma výsledkami potom: beží počítač, prijíma senzor rámce).
-Keď DENIS opäť odpovedá, zapíše každý reštart, zdržanie a zastavenie do auditného záznamu
-(`host.auto_restart.fired`, `host-helper`) a ku každému vydá jedno oznámenie. Zapnutie alebo vypnutie sa audituje
+hostiteľovi (požiadal „samotný pomocník hostiteľa“, s dvoma výsledkami potom: beží počítač, prijíma senzor rámce). Keď
+DENIS opäť odpovedá, zapíše každý reštart, zdržanie a zastavenie do auditného záznamu (`host.auto_restart.fired`,
+`host-helper`) a ku každému vydá jedno oznámenie. Zapnutie alebo vypnutie sa audituje `host.auto_restart.asked`, skôr
+než sa pomocník požiada (a znova s `result: unknown`, keď sa jeho odpoveď stratila, od 4.10.1), a
 `host.auto_restart.set` s hodnotou pred a po. Operátor MSP vidí riadok a nikdy tlačidlo.
 
 `GET /api/host/auto-restart` odpovie `{on, interfaces, stopped, last_fired, limits, entries, capture_interfaces, may}`;
@@ -367,24 +386,24 @@ zapnutý.
 ethernetové rozhranie podľa mena, s pevnou IPv4 adresou alebo DHCP, predvolenou trasou a mennými servermi. Druhý
 súbor, súbory v `/run/netplan` alebo `/lib/netplan`, bond, bridge, VLAN, druhé rozhranie, IPv6 adresu, nastavenie,
 ktoré DENIS nepozná, alebo súbor, ktorý zapísal cloud-init, kým cloud-init ešte spravuje sieť (môže ho pri ďalšom
-štarte zapísať znova; vypnite to cez `network: {config: disabled}` v `/etc/cloud/cloud.cfg.d/`, documented v
+štarte zapísať znova; vypnite to cez `network: {config: disabled}` v `/etc/cloud/cloud.cfg.d/`, zdokumentované v
 cloud-init), DENIS nemení; karta povie prečo a adresa sa mení na samotnom počítači.
 
 **Vlastné kontroly dialógu**, každá so svojím dôvodom pri zlyhaní: rozhranie nie je zachytávacie
-(`host_capture_interface`); sieťové nastavenia sú jednoduchý prípad vyššie (`host_netplan_unknown`); konzola počúva
-na každej adrese počítača (`DENIS_LISTEN` je `0.0.0.0` alebo `::`), takže odpovie aj na novej
-(`host_ip_would_cut_console`: počúvanie iba na starej adrese by odrezalo jedinú cestu ku konzole a počúvanie na
-loopbacku za reverzným proxy alebo na inej adrese znamená, že potvrdenie sa na novú adresu nikdy nedostane); dajú sa
-nastaviť všetky tri cesty späť (`host_ways_back_not_ready`: spustite inštalátor znova); nečaká iná zmena
-(`host_address_pending`). Vlastné kontroly DENIS, ako pred reštartom: neprebieha aktualizácia DENIS
-(`update_running`), nezapisuje sa záloha (`backup_running`) a žiadna akcia v sieti nekončí do 20 minút ani sa teraz
-neuvoľňuje (`action_expiring`). Zariadenia často vpúšťajú iba adresu správy, ktorú poznajú; uvoľnenie, ktoré ich
-musí dosiahnuť, kým zmena čaká, by mohlo zlyhať, preto zmena počká, kým tie akcie skončia (`host_precheck_failed` s
-dôvodmi). Tieto kontroly sa robia pri začatí zmeny; počas čakania zmeny nič nezdrží novú časovanú akciu ani
-uvoľnenie, preto nespúšťajte ani neuvoľňujte akcie, kým zmenu neponecháte alebo sa nevrátite (dialóg to hovorí).
-Potom formulár (pevná alebo DHCP, adresa, dĺžka prefixu 8 až 30, brána v tej istej sieti, najviac tri menné
-servery, 2, 5 alebo 10 minút na potvrdenie), zaškrtnutie „Konzolu na novej adrese viem otvoriť z miesta, kde
-sedím“ a heslo.
+(`host_capture_interface`; v prvých sekundách po štarte to DENIS ešte nevie určiť, `host_capture_unknown`); sieťové
+nastavenia sú jednoduchý prípad vyššie (`host_netplan_unknown`); konzola počúva na každej adrese počítača
+(`DENIS_LISTEN` je `0.0.0.0` alebo `::`), takže odpovie aj na novej (`host_ip_would_cut_console`: počúvanie iba na
+starej adrese by odrezalo jedinú cestu ku konzole a počúvanie na loopbacku za reverzným proxy alebo na inej adrese
+znamená, že potvrdenie sa na novú adresu nikdy nedostane); dajú sa nastaviť všetky tri cesty späť
+(`host_ways_back_not_ready`: spustite inštalátor znova); nečaká iná zmena (`host_address_pending`). Vlastné kontroly
+DENIS, ako pred reštartom: neprebieha aktualizácia DENIS (`update_running`), nezapisuje sa záloha (`backup_running`) a
+žiadna akcia v sieti nekončí do 20 minút ani sa teraz nenastavuje či neuvoľňuje (`action_expiring`). Zariadenia často
+vpúšťajú iba adresu správy, ktorú poznajú; uvoľnenie, ktoré ich musí dosiahnuť, kým zmena čaká, by mohlo zlyhať, preto
+zmena počká, kým tie akcie skončia (`host_precheck_failed` s dôvodmi). Tieto kontroly sa robia pri začatí zmeny; počas
+čakania zmeny nič nezdrží novú časovanú akciu ani uvoľnenie, preto nespúšťajte ani neuvoľňujte akcie, kým zmenu
+neponecháte alebo sa nevrátite (dialóg to hovorí). Potom formulár (pevná alebo DHCP, adresa, dĺžka prefixu 8 až 30,
+brána v tej istej sieti, najviac tri menné servery, 2, 5 alebo 10 minút na potvrdenie), zaškrtnutie „Konzolu na novej
+adrese viem otvoriť z miesta, kde sedím“ a heslo.
 
 **Čo sa stane.** Certifikát konzoly sa pre pevnú novú adresu vytvorí znova od autority, ktorá tam je, skôr než sa
 čokoľvek zmení. Nová autorita sa tu nikdy nevytvára (agenti a prehliadače dôverujú tej, ktorá tam je): keď tá
@@ -404,27 +423,40 @@ hostiteľa si potom ponechá kópiu súboru netplan, **nabije tri cesty späť**
 Prvá z nich, ktorá sa spustí, alebo odpoveď človeka, rozhodne; každá neskoršia nenájde čo robiť. Nové nastavenia,
 ktoré sa nedajú použiť, sa hneď vrátia (úloha skončí ako *Vrátené späť*, `apply_failed`).
 
-**Ponechanie.** Konzola na starej adrese prestane odpovedať. Otvorte konzolu na novej adrese, prihláste sa a
-stlačte **Ponechať**: počíta sa iba to, pretože to dokazuje, že na novú adresu sa dá dostať. Dokazuje to presne
-toto a nič viac: prehliadač tam, kde sedíte, sa dostal na túto konzolu na novej adrese. Nedokazuje, že zariadenia,
-na ktoré DENIS siaha (switche, firewally a kontroléry, ktorých prístupové zoznamy vpúšťajú iba starú adresu), mu
-ešte odpovedajú, že sa agenti alebo prepojenie MSP dostanú k DENIS, ani že počítač dosiahnete z každej siete, na
-ktorej záleží (best guess: Linux odpovedá na ktorejkoľvek svojej adrese z ktorejkoľvek siete, v ktorej je, takže
-dosiahnutie novej adresy zo starého segmentu hovorí o iných segmentoch málo). Dialóg Ponechať to hovorí. DENIS
-porovná miestnu adresu spojenia, po ktorom požiadavka prišla, s novou adresou (pri DHCP: adresa, ktorú rozhranie má
-teraz a nie je žiadnou zo starých); Ponechať, ktoré prišlo inam, sa odmietne (`host_keep_wrong_address`) a stránka
-na starej adrese ukazuje namiesto Ponechať odkaz na novú. Kým zmena čaká, na každej stránke konzoly je banner so
-zostávajúcim časom. Zostávajúci čas sa počíta od vlastného času pomocníka hostiteľa (`confirm_until`), nie od
-otvorenia stránky. **Vrátiť sa teraz na starú adresu** sa dá z ktorejkoľvek adresy, kým čaká, a nepotrebuje heslo
-ani prepínač (cesta späť musí byť vždy možná). Po Ponechať už automatická cesta späť nie je; agenti, prepojenie MSP
-a záložky, ktoré používajú starú adresu, sa menia ručne.
+**Ponechanie.** Konzola na starej adrese prestane odpovedať. Otvorte konzolu na novej adrese, prihláste sa a stlačte
+**Ponechať**: počíta sa iba to, pretože to dokazuje, že na novú adresu sa dá dostať. Dokazuje to presne toto a nič
+viac: prehliadač tam, kde sedíte, sa dostal na túto konzolu na novej adrese. Nedokazuje, že zariadenia, na ktoré DENIS
+siaha (switche, firewally a kontroléry, ktorých prístupové zoznamy vpúšťajú iba starú adresu), mu ešte odpovedajú, že
+sa agenti alebo prepojenie MSP dostanú k DENIS, ani že počítač dosiahnete z každej siete, na ktorej záleží (najlepší odhad: Linux odpovedá na ktorejkoľvek svojej adrese z ktorejkoľvek siete, v ktorej je, takže dosiahnutie novej adresy
+zo starého segmentu hovorí o iných segmentoch málo). Dialóg Ponechať to hovorí. DENIS porovná miestnu adresu spojenia,
+po ktorom požiadavka prišla, s novou adresou (pri DHCP: adresa, ktorú rozhranie má teraz a nie je žiadnou zo starých:
+keď server DHCP dá počítaču adresu, ktorú mal, zmena sa nedá ponechať a staré nastavenia sa vrátia, preto mu tam dajte
+inú adresu alebo nastavenia nechajte tak; dialóg to hovorí); Ponechať, ktoré prišlo inam, sa odmietne
+(`host_keep_wrong_address`) a stránka na starej adrese ukazuje namiesto Ponechať odkaz na novú. Kým zmena čaká, na
+každej stránke konzoly je banner so zostávajúcim časom. Zostávajúci čas sa počíta od vlastného času pomocníka
+hostiteľa (`confirm_until`), nie od otvorenia stránky. **Vrátiť sa teraz na starú adresu** sa dá z ktorejkoľvek
+adresy, kým čaká, a nepotrebuje heslo ani prepínač (cesta späť musí byť vždy možná). Po Ponechať už automatická cesta
+späť nie je; agenti, prepojenie MSP a záložky, ktoré používajú starú adresu, sa menia ručne.
 
 Keď ju nikto neponechá, stará adresa sa sama vráti: úloha skončí ako *Vrátené späť* so spôsobom, ktorý ju vrátil
 (`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted` alebo `person_chose`; `way_back_command`, keď
-root ručne spustil `denis-host-helper host-helper revert-network` alebo ho spustil `install.sh --uninstall`). Keď
-zlyhá aj vrátenie starých nastavení, úloha skončí ako *Zlyhalo* (`revert_failed`) a ostatné cesty späť ostávajú
-nabité. Audit: `host.address.applied`, `host.address.confirmed`, `host.address.reverted`, popri riadkoch
-`host.job.*`.
+root ručne spustil `denis-host-helper host-helper revert-network` alebo ho spustil `install.sh --uninstall`). *Vrátené
+späť* sa povie, iba keď má rozhranie znova svoju starú adresu (pri DHCP: nejakú adresu); má na to 20 sekúnd. Súbor
+nastavení, ktorý niekto ručne zmenil, kým zmena čakala, cestu späť nezdrží: uchová sa ako
+`/var/lib/denis-host-helper/address/changed-by-hand.yaml` a výstup úlohy to povie. Keď zlyhá aj vrátenie starých
+nastavení (`revert_failed`) alebo sa stará adresa nevráti (`revert_unverified`), úloha skončí ako *Zlyhalo* a ostatné
+cesty späť ostávajú nabité. Karta to potom povie a znova ponúkne **Vrátiť sa teraz na starú adresu**, toľkokrát, koľko
+treba; zmena sa už nedá ponechať a nová zmena sa odmietne, kým nie sú staré nastavenia späť. Úloha si ponechá svoj
+koniec *Zlyhalo*; karta povie, kedy sa staré nastavenia vrátili a ktorou cestou. Keď je konzola nedosiahnuteľná alebo
+je pomocník hostiteľa starší než 4.10.1 (karta vtedy namiesto tlačidla ukáže príkaz), root použije tú istú cestu späť
+na počítači:
+
+```
+sudo /usr/local/libexec/denis/denis-host-helper host-helper revert-network
+```
+
+Audit: `host.address.applied`, `host.address.confirmed`, `host.address.reverted`, `host.address.revert_asked`
+(požiadané znova a staré nastavenia ešte neboli späť, keď pomocník hostiteľa odpovedal), popri riadkoch `host.job.*`.
 
 ## Vypnutie počítača
 
@@ -474,24 +506,24 @@ roota `/etc/denis-host-helper/allow-shutdown`.
 Programové časti (formát požiadavky, kontrola volajúceho, súbory úloh, klient DENIS a jeho prísne čítanie
 odpovedí, stavy, záznam úloh na hostiteľovi a pozretie do záznamu pomocníka hostiteľa) sú otestované proti
 vlastnému serveru pomocníka hostiteľa na testovacom sockete. Operácie aktualizácie sú otestované proti falošnému
-spúšťaču programov a textom napísaným vo formáte, ktorý apt vypisuje (best guess: zatiaľ nie sú zachytené z
+spúšťaču programov a textom napísaným vo formáte, ktorý apt vypisuje (najlepší odhad: zatiaľ nie sú zachytené z
 bežiaceho počítača s Ubuntu alebo Debian a výstup simulácie apt je text určený pre ľudí; riadok, ktorý pomocník
 hostiteľa nevie prečítať, odmietne celú operáciu). Na skutočnom počítači sa zatiaľ nenainštalovala žiadna
 aktualizácia: inštalácia aktualizácií cez pomocníka hostiteľa nebola vyskúšaná. To, že vlastná služba inštalácie
 (`systemd-run --wait --pipe`) vráti výstup a návratový kód apt, spustí skripty balíkov (initramfs, zavádzač) bez
 spevnenia pomocníka hostiteľa, prežije reštart pomocníka hostiteľa a že `NEEDRESTART_SUSPEND=1` zabráni needrestart
-reštartovať služby, sú documented alebo best guess, kým sa nevyskúšajú na testovacom stroji. Reštarty a množina
+reštartovať služby, sú zdokumentované alebo najlepší odhad, kým sa nevyskúšajú na testovacom stroji. Reštarty a množina
 CPU sú otestované rovnako, proti falošnému spúšťaču programov a priečinkom, ktoré zastupujú počítač: žiadny test
 nespustil `systemctl`, nič nereštartoval ani nezmenil množinu CPU. Že `systemctl reboot` nechá súbor úlohy
 dostať sa na disk do 5 sekúnd, že `CPUAffinity=` v drop-in sa uplatní pri ďalšom reštarte a poznámka záložného
-uzla na skutočnej dvojici PostgreSQL sú best guess, kým sa nevyskúšajú na testovacom stroji. Zmena adresy správy
+uzla na skutočnej dvojici PostgreSQL sú najlepší odhad, kým sa nevyskúšajú na testovacom stroji. Zmena adresy správy
 je otestovaná na súboroch netplan napísaných pre testy (súbor inštalátora Ubuntu, DHCP, cloud-init, dve
 rozhrania, bond) s falošným spúšťačom programov: žiadny test nespustil netplan ani systemctl a nezmenil adresu. Že
 `netplan generate` pred štartom siete pre boot unit stačí, že dočasný časovač prežije pád pomocníka hostiteľa a
-spevnenie, ktoré unit pomocníka hostiteľa dovoľuje pre `netplan apply`, sú best guess, kým sa každá cesta späť
+spevnenie, ktoré unit pomocníka hostiteľa dovoľuje pre `netplan apply`, sú najlepší odhad, kým sa každá cesta späť
 nevyskúša na testovacom stroji. Vypnutie je otestované rovnako; Wake-on-LAN a ostatné spôsoby zapnutia počítača
 DENIS nikdy neskúša. Časti systemd (aktivácia socketom, režimy priečinkov, ktoré systemd vytvorí, spojenie zo
-služby DENIS pod jej sandboxom) sú best guess, kým sa nevyskúšajú na testovacom stroji; táto stránka to povie, keď
+služby DENIS pod jej sandboxom) sú najlepší odhad, kým sa nevyskúšajú na testovacom stroji; táto stránka to povie, keď
 sa tak stane.
 
-<!-- source-sha256: 7124c904c0ffc71a7f4fff3277150565423e689e352f912c1770a5da95b612af -->
+<!-- source-sha256: 52efa252db19ccb8cbb37194ec921f215089c88a580bc70236c8674ab6fae3e7 -->

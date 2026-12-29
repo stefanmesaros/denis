@@ -12,8 +12,10 @@ services:
     build: .
     image: denis:local
     command: ["demo"]
+    # this computer only: the demo speaks plain HTTP. "8080:8080" would open it to the whole network
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - denis-demo-data:/data
     # The Dockerfile's own HEALTHCHECK (scheme-aware via DENIS_NO_TLS) applies here unchanged --
@@ -47,6 +49,9 @@ services:
     cap_add:
       - NET_RAW
       - NET_ADMIN
+    # Back after a crash and after a restart of the host; `docker compose stop denis` keeps it stopped.
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     # With host networking the container sees the host's real interfaces and routing table, so
     # auto-detection (the interface holding the default route) works the same way it does on a
     # bare-metal install -- no --iface needed by default. To monitor a specific interface (or add
@@ -79,6 +84,7 @@ services:
       - NET_RAW
       - NET_ADMIN
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     # The image's HEALTHCHECK probes the console port; an agent serves none, so it would show as unhealthy.
     healthcheck:
       disable: true

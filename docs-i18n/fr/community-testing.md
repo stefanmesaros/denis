@@ -8,7 +8,7 @@ Merci de tester DENIS. Cette page explique comment l’installer, quoi essayer d
 
 **Ce à quoi vous vous engagez.** DENIS Community est gratuit pour les réseaux personnels de 100 appareils au plus. Il est auto-hébergé : il tourne sur votre machine et votre trafic réseau reste sur votre réseau. Il n’a aucune télémétrie. Outre la vérification des mises à jour (`api.github.com` toutes les 6 heures, et `usedenis.com` seulement si GitHub est inaccessible ; `--no-update-check` la désactive), il récupère quelques listes de données et recherche les noms d’adresses extérieures ; aucune de ces requêtes ne dit comment vous utilisez DENIS. Voir [Sécurité](security.md#modèle-de-menace).
 
-**L’état réel, en toute franchise.** Le [tableau d’état des intégrations du README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validated-and-what-is-not) dit ce qui est validé et ce qui ne l’est pas. Les intégrations avec les pare-feu, les commutateurs, le cloud et les services d’annuaire ont été construites d’après la documentation des fournisseurs et des jeux d’essai. Aucune d’elles n’a encore été validée de manière indépendante contre un appareil ou un service réel. Si vous en avez un, c’est exactement ce dont nous voulons entendre parler, et un rapport « ça n’a pas marché » est aussi utile qu’un « ça a marché ».
+**L’état réel, en toute franchise.** Le [tableau d’état des intégrations du README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validé-and-what-is-not) dit ce qui est validé et ce qui ne l’est pas. Les intégrations avec les pare-feu, les commutateurs, le cloud et les services d’annuaire ont été construites d’après la documentation des fournisseurs et des jeux d’essai. Certaines actions ont ensuite été vérifiées par le mainteneur sur du matériel réel ([Validation](nac/validation.md) nomme chacune) ; personne d’indépendant n’en a encore validé. Si vous avez un appareil, c’est exactement ce dont nous voulons entendre parler, et un rapport « ça n’a pas marché » est aussi utile qu’un « ça a marché ».
 
 ## 1. Installer
 
@@ -18,9 +18,7 @@ Pris en charge : Linux (x86-64 et ARM64, y compris Raspberry Pi OS) et macOS (In
 * **Service Linux permanent :** le programme d’installation signé, voir [Déploiement](deployment.md) :
 
   ```bash
-  curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-  less install.sh        # read it first if you like
-  sudo bash install.sh
+  sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
   ```
 
 * **Docker :** `docker compose up demo` pour la démo ; la capture réelle nécessite le réseau de l’hôte, voir [Docker](docker.md).
@@ -105,4 +103,4 @@ Astuce : remplacez les valeurs par `<redacted>` plutôt que de supprimer la lign
 * Dites-nous ce qui vous a dérouté. La friction à la première installation est un bug valable.
 * Rejoignez la [communauté Discord](https://discord.gg/QznSz2tCn) et dites aux autres testeurs ce qui a fonctionné sur votre matériel.
 
-<!-- source-sha256: 949e176be39f4c743cf27394c41259e35fcf27b68dca3661a1012a614c069752 -->
+<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->

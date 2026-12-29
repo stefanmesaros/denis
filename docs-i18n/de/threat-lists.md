@@ -3,12 +3,12 @@
 *Hinweis: Dies ist eine maschinelle Übersetzung, die nicht von einem Muttersprachler geprüft wurde. Maßgeblich ist die [englische Seite](../../docs/threat-lists.md).*
 
 Bedrohungslisten sind Listen von Adressen, Netzen, Domainnamen und Webadressen, die Sie selbst hinzufügen, neben den Quellen
-unter *Einstellungen → Softwaredaten → Quellen für Bedrohungslisten*, gelesen aus einer Datei, die Sie einfügen oder
+unter *Einstellungen → Daten → Quellen für Bedrohungslisten*, gelesen aus einer Datei, die Sie einfügen oder
 hochladen, von einer Webadresse, von einem TAXII-2.1-Server oder aus einem MISP-Feed. DENIS liefert keine Liste mit und ruft
 nichts von einer Liste ab, die Sie nicht angelegt haben. Für die Listen, die Sie hinzufügen, sind Sie verantwortlich. Diese
 Seite beschreibt, was in dieser Version existiert: die Listen, ihre Grenzen und ihre Einstellungs-API, die Oberfläche, auf der
-Sie sie verwalten, die Formate und die Abrufregeln, die Erkennungsregeln, die sie verwenden, und was das kostet. Das Sperren
-aus einer Liste kommt in einem späteren Schritt; die Oberfläche speichert die Wahl der Aktion bereits.
+Sie sie verwalten, die Formate und die Abrufregeln, die Erkennungsregeln, die sie verwenden, das Sperren aus einer Liste
+und was das kostet.
 
 ## Listen, Grenzen und die Einstellungs-API
 
@@ -80,7 +80,7 @@ ausgeschaltet, gelöscht, auf eine andere Aktion gesetzt oder in eine neue Probe
   bei einem, den sie vor der Aktualisierung gesehen hat. Die Konsole sagt „Blockiert selbst, wie schon vor DENIS 4.7.0.“ Eine
   nach der Aktualisierung auf `auto_block` gesetzte Liste oder eine Änderung dessen, was eine solche Liste sperrt, beginnt eine
   Probezeit wie oben.
-* **Das Freigeben** einer von einer Liste gesetzten Sperre ist immer möglich, was auch immer aus ihrem Probezeit-Zustand wird.
+* **Das Aufheben** einer von einer Liste gesetzten Sperre ist immer möglich, was auch immer aus ihrem Probezeit-Zustand wird.
 
 In der Konsole zeigt die Liste ihren Probezeit-Zustand neben der Aktion; **Probezeit** öffnet die Einträge, wo jeder beurteilt
 wird (Richtig, Hätte nicht handeln sollen, Falsches Gerät) und, sobald die Probezeit bestanden ist, das Formular, um sie scharf zu
@@ -94,15 +94,7 @@ Die Aktion wird gespeichert und angezeigt. Die Erkennungsregeln erzeugen die War
 der Liste zeigt, wann sie zuletzt abgerufen wurde, den letzten Fehler, wie viele Einträge jeder Art sie enthält und wie viel
 Speicher der kompilierte Index belegt.
 
-Die API gibt jeder Liste einen `state` mit `reason` und `next_actions` (4.5): `all_off` (der globale Schalter ist aus; nächste
-Aktion `enable_lists`), `off` (`enable`), `fetching`, `problem` (`refresh` oder `send_entries`, und `edit`),
-`waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `stale` und `working`. `rule_off` steht anstelle von
-`working`, wenn keine Erkennungsregel läuft, die die Eintragstypen der Liste verwendet: Grund `rule_not_switched_on` für eine in
-dieser Version neue Regel, die noch niemand eingeschaltet hat (bei einer Aktualisierung kommen die drei Listenregeln
-ausgeschaltet an), `rule_switched_off` für eine ausgeschaltete; nächste Aktion `open_rules`. Eine laufende Regel genügt (eine Liste
-von Namen und Adressen mit eingeschalteter Adressregel ist nicht `rule_off`). `stale` steht anstelle von `working` bei einer
-abgerufenen Liste, deren letzter erfolgreicher Abruf älter als drei Intervalle und eine Stunde ist (Grund `no_recent_success`,
-nächste Aktion `refresh`); eine eingefügte oder hochgeladene Liste ist nie veraltet.
+Die API gibt jeder Liste einen `state` mit `reason` und `next_actions` (4.5): `all_off` (der globale Schalter ist aus; nächste Aktion `enable_lists`), `off` (`enable`), `fetching`, `problem` (`refresh` oder `send_entries`, und `edit`), `waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `rule_unknown` (seit 4.10.1), `stale` und `working`. `rule_off` steht anstelle von `working`, wenn keine Erkennungsregel läuft, die die Eintragstypen der Liste verwendet: Grund `rule_not_switched_on` für eine in dieser Version neue Regel, die noch niemand eingeschaltet hat (bei einer Aktualisierung kommen die drei Listenregeln ausgeschaltet an), `rule_switched_off` für eine ausgeschaltete; nächste Aktion `open_rules`. Eine laufende Regel genügt (eine Liste von Namen und Adressen mit eingeschalteter Adressregel ist nicht `rule_off`). `rule_unknown` (Grund `rules_unreadable`) steht dort, wenn die Regeleinstellungen nicht gelesen werden konnten, DENIS also nicht sagen kann, ob eine Regel die Liste verwendet. `stale` steht anstelle von `working` bei einer abgerufenen Liste, deren letzter erfolgreicher Abruf älter als drei Intervalle und eine Stunde ist (Grund `no_recent_success`, nächste Aktion `refresh`); eine eingefügte oder hochgeladene Liste ist nie veraltet.
 
 **Grenzen** (Sie können die Gesamtzahl senken, keine erhöhen): 100 Listen; 500.000 Einträge in einer Liste; 2.000.000 Einträge
 über alle Listen; 64 MiB Eintragstext in einer Liste; ein Abruf lädt höchstens 32 MiB herunter. Ein Schreiben, das eine Grenze
@@ -192,7 +184,7 @@ Text muss UTF-8 sein; eine Zeile, die es nicht ist, wird übersprungen. Ein Byte
 ### Klartext
 
 Ein Eintrag je Zeile. Akzeptiert: eine IPv4- oder IPv6-Adresse, ein Netz in CIDR-Schreibweise (`203.0.113.0/24`), ein
-DNS-Name, eine URL mit Schema (`http`, `https`, `ftp`) oder ohne (`bad.example/path`), `address:port` und `name:port` (der Port
+DNS-Name, eine URL mit Schema (`http`, `https`) oder ohne (`bad.example/path`, gelesen als `http`), `address:port` und `name:port` (der Port
 entfällt), `*.example.com` und `.example.com` (der Name und alles darunter) und Zeilen einer Hosts-Datei
 (`0.0.0.0 bad.example`, jeder Name nach der Adresse wird genommen; `localhost` und dergleichen werden übersprungen). Entschärfte
 Formen werden wie das Echte gelesen: `hxxp://`, `hxxps://`, `evil[.]example`, `evil(.)example`, `evil[dot]example`, `[:]`,
@@ -200,7 +192,7 @@ Formen werden wie das Echte gelesen: `hxxp://`, `hxxps://`, `evil[.]example`, `e
 
 Kommentarzeilen beginnen mit `#`, `;` oder `//`; ` # note` oder ` ; note` nach einem Eintrag wird abgeschnitten. Nur das erste
 Token einer gewöhnlichen Zeile wird verwendet. Übersprungen und gezählt: zu lange oder nicht UTF-8 kodierte Zeilen, Namen aus
-einem Wort (`localhost`, Hashes), ungültige Adressen (`999.1.1.1`), andere URL-Schemas (`javascript:`, `file:`).
+einem Wort (`localhost`, Hashes), ungültige Adressen (`999.1.1.1`), andere URL-Schemas (`ftp:`, `javascript:`, `file:`).
 
 ### CSV und anderer getrennter Text
 
@@ -296,7 +288,7 @@ als eigene Liste hinzu, mit den je Liste einmal versiegelten Zugangsdaten.
 
 ## Die Oberfläche verwenden
 
-*Einstellungen → Softwaredaten → Quellen für Bedrohungslisten*, unter den eingebauten Quellen (abuse.ch, Spamhaus, Tor), die
+*Einstellungen → Daten → Quellen für Bedrohungslisten*, unter den eingebauten Quellen (abuse.ch, Spamhaus, Tor), die
 Gruppe **Ihre eigenen Listen**. Nur für Administratoren; ein Bearbeiter oder Betrachter sieht stattdessen einen kurzen Hinweis.
 
 **Oben.** *Meine eigenen Listen verwenden* ist der Schalter für alle Ihre Listen (aus: nichts wird abgeglichen oder abgerufen, die
@@ -355,9 +347,10 @@ Liste tut“.
 
 ## Was eine Sperre aus einer Liste tut (4.5, experimentell)
 
-Eine Liste mit der Aktion *Alarmieren und eine Sperre vorbereiten* macht aus jedem getroffenen Eintrag **eine vorbereitete
-Sperre** unter *Wartet auf Ihre Freigabe* (Reagieren; höchstens 50 wartende; nach den üblichen Tagen ohne Freigabe geschlossen).
-Sie führt sich nie selbst aus: Sie öffnen sie, lesen den Plan und geben Ihr Passwort an.
+Eine Liste mit der Aktion *Alarmieren und eine Sperre vorbereiten* macht aus jedem getroffenen Eintrag **eine
+vorbereitete Sperre** unter *Wartet auf Ihre Freigabe* (Reagieren; höchstens 50 wartende, und seit 4.10.1 höchstens 10
+für ein Gerät; nach den üblichen Tagen ohne Freigabe geschlossen). Sie führt sich nie selbst aus: Sie öffnen sie,
+lesen den Plan und geben Ihr Passwort an.
 
 * Ein gelisteter **Name**: *Domain sperren* auf der Firewall oder dem Router, der nach Namen sperren kann (FortiGate, Palo Alto,
   MikroTik; UniFi und Omada können es nicht, siehe [Durchsetzung](enforcement.md)). Es ist eine **netzwerkweite** Sperre: alle
@@ -372,11 +365,14 @@ Sie führt sich nie selbst aus: Sie öffnen sie, lesen den Plan und geben Ihr Pa
 * DENIS bereitet nie eine Sperre eines Namens vor, den es schützt (seine eigenen Endpunkte, öffentliche Resolver, den Namen des
   Connectors selbst, Ihre geschützten Namen).
 
-Eine Liste auf *Automatisch sperren* wendet eine **Namens**sperre selbst an, **experimentell und standardmäßig aus**: nur solange
-die automatische Durchsetzung mit beiden Laborschaltern an ist, auf Geräten, die die Namenssperre anbieten, für begrenzte Zeit,
-innerhalb der stündlichen Grenze automatischer Aktionen, höchstens einmal je Name und Tag und nie, wenn der Plan eine Warnung oder
-Ablehnung hat (also nie den Adress-Rückfall). Jede wird protokolliert (`nac.automation.lists.run`) und mit einem Rückgängig-Link
-angekündigt.
+Eine Liste auf *Automatisch sperren* wendet eine **Namens**sperre selbst an, **experimentell und standardmäßig aus**:
+nur solange die automatische Durchsetzung mit beiden Laborschaltern an ist, auf Geräten, die die Namenssperre
+anbieten, für begrenzte Zeit, innerhalb der stündlichen Grenze automatischer Aktionen, höchstens einmal je Name und
+Tag und nie, wenn der Plan eine Warnung oder Ablehnung hat (also nie den Adress-Rückfall). Jede wird protokolliert
+(`nac.automation.lists.run`) und mit einem Rückgängig-Link angekündigt. Ein Grund, der vorübergehen kann (die Firewall
+antwortet nicht, die Stundengrenze ist verbraucht), wird bis zu fünfmal erneut versucht, jedes Mal nach längerem
+Warten (4.10.1). Gibt DENIS auf, schreibt es `nac.automation.lists.skipped` ins Audit-Protokoll und sendet eine
+Nachricht, und die vorbereitete Sperre bleibt für eine Person.
 
 ## Sicher abrufen
 
@@ -431,12 +427,16 @@ weiter verwendet, und die Liste hält einen kurzen Fehler fest, zum Beispiel `fe
 Die Liste zeigt, wann sie zuletzt funktioniert hat (`last_ok_at`), den letzten Fehler und wann sie als Nächstes fällig ist
 (`next_fetch_at`).
 
-**Unveränderte Quellen.** Der nächste Abruf einer einzelnen Datei fragt „hat sie sich seit diesem `ETag` / `Last-Modified`
-geändert?“. Bei „nein“ bleiben die Einträge, und weil sie noch aufgeführt sind, zählen sie als erneut gesehen, sodass ein
-unveränderter Feed nie ausaltert. Eine TAXII-Liste fragt nur nach dem, was nach dem Cursor ihres letzten vollständigen Abrufs
-hinzugefügt wurde; ein MISP-Feed liest nur seit seinem letzten vollständigen Abruf geänderte Ereignisse. Diese inkrementellen
-Abrufe **ergänzen**: Ein Eintrag, den die Quelle seither entfernt hat, verlässt die Liste durch die Altersgrenze, nicht sofort.
-(Setzen Sie bei solchen Listen eine Altersgrenze.)
+**Unveränderte Quellen.** Der nächste Abruf einer einzelnen Datei fragt „hat sie sich seit diesem `ETag` /
+`Last-Modified` geändert?“. Bei „nein“ bleiben die Einträge, und weil sie noch aufgeführt sind, zählen sie als erneut
+gesehen, sodass ein unveränderter Feed nie ausaltert. Eine TAXII-Liste fragt nur nach dem, was nach dem Cursor ihres
+letzten vollständigen Abrufs hinzugefügt wurde; ein MISP-Feed liest nur seit seinem letzten vollständigen Abruf
+geänderte Ereignisse. Diese inkrementellen Abrufe **ergänzen**: Ein Eintrag, den die Quelle als zurückgezogen
+kennzeichnet (STIX `revoked`, MISP `deleted`), verlässt die Liste mit dem nächsten Abruf (seit 4.10.1); einer, den die
+Quelle wortlos entfernt hat, geht durch sein eigenes `valid_until` oder, wenn er keines hat, durch die Altersgrenze.
+(Setzen Sie bei solchen Listen eine Altersgrenze.) Seit 4.10.1 liest DENIS eine solche Quelle innerhalb der
+Altersgrenze dreimal von vorn, sodass ein Eintrag, den die Quelle noch führt, nicht altert; bei einem MISP-Feed sind
+das die 1.000 neuesten Ereignisse.
 
 **Der Punkt zum Fortsetzen.** Der Cursor, den eine Quelle sendet (das TAXII-Datum `X-TAXII-Date-Added-Last`, die Zeit des
 neuesten MISP-Ereignisses), wird vor dem Behalten geprüft: Er muss eine gültige Zeit sein (für TAXII
@@ -506,10 +506,8 @@ in den [Erkennungsregeln](detection-rules.md).
   und die vorbereiteten Sperren eines Durchlaufs, der die stündliche Grenze erreicht hat, verbrauchen diese Versuche nicht.
 * **Je Kunde.** Die Regeln lesen die Listen ihrer eigenen Installation (auf einem Server mit Mandanten die ihres eigenen
   Mandanten) und keine anderen.
-* **Für die Erfassung von Servernamen und unverschlüsselten HTTP-Anfragen** (ein späterer Schritt) hat der Abgleicher seinen
-  Einstiegspunkt schon, `Detector::list_names`, der einen Stapel von `Sighting`-Werten (`threat_lists::sighting`) nimmt: den
-  Namen, wie er gesehen wurde (`lookup`, `tls_name`, `http`), den Client, die Serveradresse und, bei HTTP, das Anfrageziel. Die
-  Erfassungsseite baut sie und ruft ihn auf; keine Regel ändert sich.
+* **Servernamen und unverschlüsselte HTTP-Anfragen** werden ebenfalls bewertet, wo ihre Erfassung eingeschaltet ist: siehe
+  [Servernamen und Webadressen lesen](#servernamen-und-webadressen-lesen-opt-in).
 
 ### Eine Liste in eigenen Regeln verwenden
 
@@ -536,9 +534,8 @@ Installation), sie aktualisieren und löschen, aber ihre Quelle nicht ändern. D
 ### Der Hinweis von Fluss zu Name
 
 Ein Fluss trägt nur Adressen, sodass ein Fluss nie einen Namen treffen kann. Um beim Lesen einer Warnung zu helfen, hält DENIS im
-Speicher je Gerät zehn Minuten lang die Adressen, mit denen ihm per DNS geantwortet wurde, und für welche Namen (die eigene
-Time-to-live der Antwort wird von passivem DNS nicht aufgezeichnet, daher werden fünf Minuten plus fünf Minuten Karenz
-angenommen). Er ist begrenzt: höchstens 128 Adressen je Gerät und 50.000 insgesamt (eine volle Tabelle lehnt neue Einträge ab und
+Speicher je Gerät zehn Minuten lang die Adressen, mit denen ihm per DNS geantwortet wurde, und für welche Namen (fünf Minuten plus fünf Minuten Karenz; die eigene Time-to-live der
+Antwort wird hier nicht verwendet). Er ist begrenzt: höchstens 128 Adressen je Gerät und 50.000 insgesamt (eine volle Tabelle lehnt neue Einträge ab und
 zählt sie), nichts wird in die Datenbank geschrieben, und ein Neustart leert sie.
 
 * Er **ergänzt nur Wörter in einer Warnung**, die ein Namenstreffer oder eine gelistete Adresse ausgelöst hat, und sagt, dass es
@@ -626,7 +623,8 @@ eine alte Warnung sich später gleich liest:
   empfangene Bytes in diesem 10-Sekunden-Fenster (wie das Gerät sie sieht), die Paketsumme (beide Richtungen zusammen), das
   Fenster und der Agent (oder der eigene Mitschnitt dieses Servers), der es gesehen hat. In dieser Version nicht aufgezeichnet,
   und so gesagt: der Quellport, Pakete je Richtung, erstes und letztes Paket innerhalb des Fensters, ob ein TCP-Handshake
-  abgeschlossen wurde, die Mitschnittschnittstelle, die DNS-TTL und die CNAME-Kette.
+  abgeschlossen wurde, und die Mitschnittschnittstelle. (Die DNS-Time-to-live und die CNAME-Kette werden seit 4.10.0 beim Namen selbst
+  aufgezeichnet, siehe [Passives DNS](passive-dns.md#time-to-live-und-cname-kette).)
 * **Domain oder Dienst**: jeder Name mit seiner Quelle. *Beobachtete TLS-SNI* und *Beobachteter HTTP-Host* sind Namen, die die
   Namenserfassung in einer Verbindung von diesem Gerät zu dieser Adresse gelesen hat. *Über DNS zugeordnet (abgeleitet)* ist ein
   Name, für den diesem Gerät die Adresse durch passives DNS gegeben wurde: ein Schluss, nie „das Gerät hat diese Website
@@ -739,4 +737,4 @@ Fenstern:
   Vierfache seines Budgets überschreitet, meldet der Zustand wie bei jeder Regel. Das Kontingent der Hinweistabelle wird zur
   Obergrenze für den Zustand der neuen Regeln addiert (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: 253d5eb1a72bccda953f65fc7f33df48cdf0a598d7b773e515591df0b18ab9d7 -->
+<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->

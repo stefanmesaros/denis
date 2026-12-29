@@ -5,26 +5,26 @@
 DENIS nachádza zariadenia počúvaním a, ak mu to nezakážete, aj pýtaním sa. Pýtanie vyzerá pre systém detekcie alebo
 prevencie prienikov (IDS/IPS), produkt na ochranu koncových bodov (EDR/antivírus so sieťovým modulom) alebo firewall
 s prevenciou hrozieb ako prvý krok útoku: jeden stroj kontaktuje veľa adries a veľa portov. Ak taký nástroj beží na
-serveri DENIS alebo stojí medzi ním a zariadeniami, môže o DENIS vyvolať upozornenie „sken portov“ alebo „ARP“. Táto
-stránka hovorí presne, čo DENIS posiela, aby ste upozornenie rozpoznali, zámerne ho povolili alebo ho obmedzili.
+serveri DENIS alebo stojí medzi ním a zariadeniami, môže o DENIS vyvolať upozornenie „sken portov“ alebo „ARP“. Táto stránka hovorí, čo zisťovanie posiela zariadeniam vo vašej sieti, a menuje, čo ešte DENIS posiela, aby ste upozornenie rozpoznali, zámerne ho povolili alebo ho obmedzili.
 
 ## Čo DENIS posiela
 
-Všetko nižšie sa posiela iba zo servera DENIS. Prechody idú na hostiteľov vo **vlastnej podsieti hlavného
+Všetko v tabuľke sa posiela iba zo servera DENIS. Prechody idú na hostiteľov vo **vlastnej podsieti hlavného
 rozhrania** (zariadenia videné na zrkadlovom porte alebo v inej sledovanej sieti sa nikdy neprechádzajú). Jedinou
 výnimkou je jedno známe zariadenie, ktoré sa na požiadanie skenuje znova (**Skenovať znova**, potvrdenie opravy,
 opätovná kontrola rizika, overenie úlohy): skenujú sa jeho porty a keď neodpovie, pingne sa, nech je kdekoľvek, ako
-to dovolia prepínače skenu portov a pingu jeho siete, a nikdy, keď je priemyselné. S `--passive-only` sa neposiela
-nič a v profile OT sa neposiela nič, ak nie je zadané `--active`.
+to dovolia prepínače skenu portov a pingu jeho siete, a nikdy, keď je priemyselné. Nič z toho sa neposiela s `--passive-only` ani v profile OT, ak nie je zadané `--active`.
 
 | Čo | Kedy | Podrobnosti |
 |---|---|---|
-| ARP sweep | každých 300 s (`--sweep-interval`, najmenej 30 s) | ARP „who-has“ na každú adresu podsiete (najviac /24), dva prechody, s odstupom 2 ms (50 ms v profile OT) |
+| ARP sweep | každých 300 s (`--sweep-interval`, najmenej 30 s) | ARP „who-has“ na každú adresu podsiete (do 1 022 hostiteľov, /22; z väčšej siete len vlastná /24, v ktorej je DENIS), dva prechody, s odstupom 2 ms (50 ms v profile OT) |
 | Ping (ICMP echo) | pri každom prechode, ak ping nie je vypnutý | jedna echo požiadavka na každého hostiteľa, ktorý odpovedal na ARP sweep, časový limit 800 ms |
 | Sken TCP portov | na hostiteľa najviac raz za 1 800 s (`--rescan-interval`) a na každého hostiteľa, keď niekto stlačí **Skenovať teraz** (`POST /api/scan`); nikdy, kým je sken portov vypnutý | obyčajné TCP spojenie (celý handshake, žiadny polootvorený SYN sken) na každý z 81 bežných portov (zoznam v `SCAN_PORTS`, `src/fingerprint.rs`), najviac 64 spojení naraz, časový limit 800 ms na každé |
 | Čítanie bannerov | po skene portov, na portoch zistených ako otvorené (teda nikdy, kým je sken portov vypnutý) | jedno spojenie na každý z portov 21, 22, 25, 80, 8000, 8080 a 8888, ktoré sú otvorené (prečíta sa uvítanie alebo hlavička HTTP); aj porty 23, 445, 1433 a 3306 (Telnet, SMB, MSSQL, MySQL/MariaDB), ak nie je `--no-extended-banners`. SMB a MSSQL posielajú krátke pevné vyjednávanie (nič sa neoveruje) |
-| Sonda certifikátu a webovej stránky | **predvolene vypnutá**; po zapnutí každých 24 h alebo 7 dní | TLS handshaky (plus dve krátke kontroly, či server stále prijíma staré verzie TLS alebo slabé šifry) a jedno `GET /` na portoch, ktoré sken portov už zistil ako otvorené; najviac 8 zariadení naraz |
+| Sonda certifikátu a webovej stránky | **predvolene vypnutá**; po zapnutí každých 24 h alebo 7 dní | TLS handshaky (plus dve krátke kontroly, či server stále prijíma staré verzie TLS alebo slabé šifry, a jedna navyše, keď sa neprečítal žiadny certifikát) a jedno `GET /` na portoch, ktoré sken portov už zistil ako otvorené; najviac 8 zariadení naraz |
 | IPv6 discovery | iba s `--ipv6` | jedna all-nodes echo požiadavka a najviac 1 024 odstupovaných Neighbor Solicitations na prechod, iba link-local |
+
+**Viac posiela len to, čo nastavíte vy**, aj s `--passive-only`: čítanie switchov, ktoré ste pridali (SNMP, UDP 161), [kontroly služieb](service-checks.md) a test stability spojenia a požiadavky na firewally, kontroléry a cloudové služby, ktoré ste pripojili. Každá ide len na adresu, ktorú ste zadali.
 
 Nie je tu žiadne zneužitie, hádanie hesiel ani sondovanie zraniteľností. „Zraniteľnosti“ v DENIS vznikajú
 porovnaním bannerov a portov, ktoré už prečítal, s jeho vlastnými údajmi, alebo importom výsledkov skenera; ani
@@ -177,4 +177,4 @@ prístupovému bodu, napríklad na jeho štítku alebo stránke správy.
 [Rýchly štart](quickstart.md) · [Nasadenie](deployment.md) · [Sprievodca OT](ot-guide.md) · [Koncepty](concepts.md) ·
 [Riešenie problémov](troubleshooting.md)
 
-<!-- source-sha256: 54106d39980fad2338567c1a681b453b451ea04772c82889552f416a9ee9a27f -->
+<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->

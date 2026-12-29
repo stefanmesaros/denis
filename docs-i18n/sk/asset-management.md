@@ -72,7 +72,7 @@ zatvoria.
 **Sieti** *Komunikuje v tejto sieti s* pomenúvajú protokol každého spojenia na jednej z troch úrovní, ktoré sa nikdy nemiešajú:
 **potvrdené obsahom** (DENIS ho rozpoznal v prvých paketoch, na akomkoľvek porte), **odhad podľa portu** (číslo portu zvyčajne
 patrí nejakému protokolu; je to náznak, nikdy nie protokol) a **nerozhodnuté**. Upozornenia, ktoré menujú protokol známy len z portu,
-nesú značku *(odhad podľa portu)*. Úrovne, dôvody a obmedzenia sú v [Čím spojenie bolo](connection-protocols.md).
+nesú značku *(odhad z portu)*. Úrovne, dôvody a obmedzenia sú v [Čím spojenie bolo](connection-protocols.md).
 
 ## Úprava zariadenia
 
@@ -120,13 +120,14 @@ zariadenie, o ktorom viete, že príde. MAC adresa je voliteľná:
 * Bez nej mu DENIS dá súkromnú zástupnú adresu (`02:54:42:…`); neskôr môžete vytvoriť nový záznam so skutočnou
   MAC.
 
-Ručne vytvorené zariadenia sú označené **ručne**; *správca* ich môže vymazať. Od 4.5 môže *správca* vymazať aj
-objavené zariadenie, na ktoré nič neodkazuje (žiadne pravidlo, výnimka ani sledovanie ho nemenuje, nie je v zozname Nezasahovať ani
-súčasťou zariadenia s viacerými rozhraniami a žiadna akcia vynucovania, upozornenie ani udalosť sa ho netýka); ak bude znova videné, vráti
-sa ako nové zariadenie. Objavené zariadenie, na ktoré niečo odkazuje, sa odmietne (`409`, odpoveď povie čo): nastavte mu namiesto toho stav
+Ručne vytvorené zariadenia sú označené **ručne**. *Správca* môže vymazať zariadenie, vytvorené ručne alebo objavené,
+na ktoré nič neodkazuje (žiadne pravidlo, výnimka, sledovanie, zóna ani politika segmentácie ho nemenuje, nie je
+potvrdené ako brána, nie je v zozname Nezasahovať ani súčasťou zariadenia s viacerými rozhraniami a žiadna akcia
+vynucovania, upozornenie ani udalosť sa ho netýka); objavené zariadenie sa pri ďalšom videní vráti ako nové
+zariadenie. Zariadenie, na ktoré niečo odkazuje, sa odmietne (`409`, odpoveď povie čo): nastavte mu namiesto toho stav
 `retired`. Okno zariadenia ponúka správcovi **Odstrániť** (pod **Viac**) pre každé zariadenie okrem samotného DENIS a
-pri odmietnutí vymazania ukáže tento dôvod v dialógu. Vymazanie odstráni zariadenie aj z pamäte bežiaceho objavovania, takže jeho ďalšie uloženie
-nezakopne o chýbajúci riadok.
+pri odmietnutí vymazania ukáže tento dôvod v dialógu. Vymazanie odstráni zariadenie aj z pamäte bežiaceho objavovania,
+takže jeho ďalšie uloženie nezakopne o chýbajúci riadok.
 
 ## Plánované zariadenia
 
@@ -165,7 +166,7 @@ odznak tam nie je, lebo návrh nie je upozornenie.
 * **Záznam** sa otvorí v dialógu: plán, odkiaľ pochádza (napísaný, importovaný, vytvorený cez API) a pri prepojenom zázname
   zariadenie, s ktorým je prepojený, s tabuľkou toho, čo hovorí plán, čo ukazuje zariadenie (*rovnaké* alebo *iné*, slovami) a
   odkiaľ pochádza hodnota zariadenia; čo prepojenie do zariadenia zapísalo; a rozdiely, ktoré teraz existujú (zobrazujú sa, nikdy sa neriešia).
-  **Zrušiť** (záznam, ktorý je plánovaný alebo čaká) sa najprv spýta a dá sa vrátiť cez **Obnoviť**; **Odstrániť** (správca, pre
+  **Stiahnuť** (záznam, ktorý je plánovaný alebo čaká) sa najprv spýta a dá sa vrátiť cez **Obnoviť**; **Odstrániť** (správca, pre
   plánovaný alebo stiahnutý záznam) hovorí, že sa to nedá vrátiť a že celý záznam zostáva v auditnom zázname. Na prepojenom zázname
   sa obe zobrazujú, ale sú vypnuté, s dôvodom „Najprv zrušte prepojenie.“. Okno prepojeného zariadenia ukazuje „Plánované ako: {name}“ a
   tlačidlo na plán.
@@ -184,7 +185,7 @@ odznak tam nie je, lebo návrh nie je upozornenie.
   adresu, a karta dovtedy hovorí „Waiting for DENIS to see {address} on the network...“. Neexistuje tlačidlo, ktoré by zariadenie označilo
   ako doručené: plán nikdy nie je dôkaz. Záznam s kandidátom ukazuje **Skontrolovať a potvrdiť** (správca) alebo hovorí,
   že potvrdzuje správca. **Nepríde: stiahnuť** je cesta pre záznam, ktorý nepríde.
-* **CSV.** **Šablóna CSV** a **Exportovať CSV** stiahnu súbory; **Import CSV...** (editori) otvorí dialóg v troch krokoch: vyberte
+* **CSV.** **Šablóna CSV** a **Exportovať CSV** stiahnu súbory; **Importovať CSV...** (editori) otvorí dialóg v troch krokoch: vyberte
   súbor (nad 5 MB sa odmietne skôr, než sa čokoľvek pošle), *Náhľad* (počty, potom riadky, ktoré najprv potrebujú pozornosť: čo by sa
   vytvorilo, zmenilo alebo ponechalo, so starou a novou hodnotou každej zmeny, nič sa ešte nezapisuje), *Použiť*. Riadok bez kľúča
   sa vynechá, pokiaľ pre neho (alebo pre všetky takéto riadky) nezvolíte **Napriek tomu vytvoriť**; každá voľba vytvorí nový náhľad, lebo
@@ -194,7 +195,7 @@ odznak tam nie je, lebo návrh nie je upozornenie.
 Čo smie každá osoba: čitatelia vidia všetko a sťahujú šablónu a export; editori pridávajú, upravujú, sťahujú, obnovujú a
 importujú; správcovia lokality a správcovia navyše potvrdzujú alebo odmietajú návrh, prepájajú ručne, rušia prepojenie a mažú. Ovládací prvok,
 ktorý rola nikdy nemôže použiť, sa nekreslí; ten, ktorý zakazuje stav, sa kreslí vypnutý s dôvodom; pri lokalite, ktorú smiete čítať, ale nie meniť,
-sa na mieste zobrazí odpoveď servera („You may read this site but not change it.“). API token nikdy neprepája, neruší prepojenie, nerozhoduje ani
+sa na mieste zobrazí odpoveď servera („Túto lokalitu môžete čítať, ale nie meniť.“). API token nikdy neprepája, neruší prepojenie, nerozhoduje ani
 nemaže.
 
 **Čo záznam obsahuje.** Názov, typ, vlastníka, oddelenie, umiestnenie, model, sériové číslo, inventárne číslo,
@@ -215,12 +216,13 @@ zariadeniami tej istej lokality, nikdy naprieč lokalitami:
   hardvérovú adresu, presne jedno zariadenie lokality ju má, toto zariadenie nie je prepojené s iným záznamom, dvojica nebola nikdy
   odmietnutá a zariadenie neukazuje inú hodnotu tam, kde ju plán má (IP adresa, názov hostiteľa, sériové číslo,
   inventárne číslo).
-* Všetko ostatné je **návrh**, ktorý správca prijme alebo odmietne: rovnaká hardvérová adresa s inou
-  hodnotou (`mac_conflict`), očakávaná IP adresa, ktorú teraz drží presne jedno zariadenie (`ip`), očakávaný názov hostiteľa (úplný názov,
-  inak prvý štítok, keď je jedinečný na oboch stranách, `hostname`), sériové číslo, ktoré nie je zástupné a rovná sa
-  sériovému číslu zariadenia (`serial`), inventárne číslo rovné číslu zariadenia (`asset_tag`). Návrh uchováva hodnotu plánu, hodnotu
-  zariadenia, odkiaľ hodnota zariadenia pochádza (zaznamenaná, ohlásená zariadením alebo napísaná) a kedy. Záznam má najviac 10
-  otvorených návrhov.
+* Všetko ostatné je **návrh**, ktorý správca prijme alebo odmietne: rovnaká hardvérová adresa s inou hodnotou
+  (`mac_conflict`), očakávaná IP adresa, ktorú teraz drží presne jedno zariadenie (`ip`), očakávaný názov hostiteľa
+  (úplný názov, inak prvý štítok, keď je jedinečný na oboch stranách, `hostname`), sériové číslo, ktoré nie je
+  zástupné a rovná sa sériovému číslu zariadenia (`serial`), inventárne číslo rovné číslu zariadenia (`asset_tag`).
+  Návrh uchováva hodnotu plánu, hodnotu zariadenia, odkiaľ hodnota zariadenia pochádza (zaznamenaná, ohlásená
+  zariadením alebo napísaná), kedy, a každú hodnotu plánu, ktorej zariadenie odporuje (4.10.1, pri každom z týchto
+  dôvodov). Záznam má najviac 10 otvorených návrhov.
 * Hardvérová adresa spravovaná lokálne (vrátane zástupnej `02:54:42:...` zariadenia pridaného bez
   adresy) alebo taká, ktorú správca označil ako používanú viacerými zariadeniami, nikdy nie je dôkazom. Zástupné sériové číslo
   (`N/A`, `0000`, ...) tiež nikdy.
@@ -259,18 +261,24 @@ expected_hostname, expected_date, notice, notes`, oddelené čiarkami, UTF-8); v
 od náhľadu zmenili, odpovie `planned_import_preview_stale` a nezapíše nič a urobíte náhľad znova. Riadky, ktoré
 potrebujú rozhodnutie alebo majú chybu, sa vynechajú; zvyšok sa použije.
 
-*Opätovný import nič nezmení dvakrát.* Riadok pomenúva svoj záznam cez `uid`, inak cez vašu referenciu (`external_ref`), inak cez
-sériové číslo (zástupné ako `N/A` sa nepočíta), inak cez inventárne číslo, vždy v rámci lokality riadka. Takže ten istý
-súbor importovaný dvakrát nevytvorí duplikáty a zmenená bunka aktualizuje len dané pole. Prázdna bunka nikdy nevymaže pole (vymažte
-ho na samotnom zázname) a stĺpec, ktorý súbor nemá, nič nemení. Všetky kľúče na riadku sa musia zhodovať: nová referencia so sériovým alebo inventárnym číslom, ktoré už patrí záznamu, potrebuje rozhodnutie (bol by to druhý záznam toho istého zariadenia). Riadok bez týchto kľúčov by sa
-pri každom importe pridal znova: potrebuje rozhodnutie a môžete zvoliť „create anyway“ pre všetky takéto riadky alebo pre vymenované. Dva
-riadky pre jeden záznam alebo sériové číslo či štítok spoločný dvom záznamom lokality tiež potrebujú rozhodnutie (uveďte `uid`).
-`uid`, ktorý DENIS nepozná alebo ktorý patrí lokalite, ktorú nesmiete meniť, je chyba s rovnakou odpoveďou v oboch prípadoch.
-Stĺpec site prijíma `local`, názov lokality alebo ID lokality; prázdna bunka lokality znamená miestnu lokalitu (riadok s `uid` si ponecháva lokalitu záznamu), takže ten, kto miestnu lokalitu čítať nesmie, ju musí vyplniť. Importujete len do lokalít, ktoré smiete meniť; riadok, ktorý nič nemení v lokalite, ktorú smiete len čítať, je jednoducho *bez zmeny*. Najviac 5 000 riadkov (a 64 buniek na riadok, 5 MiB) na
-súbor a 25 000 plánovaných zariadení na tenanta; číslo riadka je riadok súboru s hlavičkou ako riadkom 1, prázdne riadky sa nepočítajú, takže pri prázdnych riadkoch sa môže líšiť od čísla v tabuľkovom programe. Bunky, ktoré by tabuľkový program spustil ako vzorec (začínajúce na `=`, `+`, `-` alebo
-`@`), sa exportujú s úvodným apostrofom, ktorý import opäť odstráni. Import sa audituje ako jeden riadok `planned.import`
-s počtami a odtlačkami, nikdy s obsahom, a zobudí párovanie. Takto vytvorené záznamy majú pôvod `csv`. Existujúci
-**Importovať CSV** pre zariadenia (potrebuje stĺpec `mac`) sa nemení.
+*Opätovný import nič nezmení dvakrát.* Riadok pomenúva svoj záznam cez `uid`, inak cez vašu referenciu
+(`external_ref`), inak cez sériové číslo (zástupné ako `N/A` sa nepočíta), inak cez inventárne číslo, vždy v rámci
+lokality riadka. Takže ten istý súbor importovaný dvakrát nevytvorí duplikáty a zmenená bunka aktualizuje len dané
+pole. Prázdna bunka nikdy nevymaže pole (vymažte ho na samotnom zázname) a stĺpec, ktorý súbor nemá, nič nemení.
+Všetky kľúče na riadku sa musia zhodovať: nová referencia so sériovým alebo inventárnym číslom, ktoré už patrí
+záznamu, potrebuje rozhodnutie (bol by to druhý záznam toho istého zariadenia). Riadok bez týchto kľúčov by sa pri
+každom importe pridal znova: potrebuje rozhodnutie a môžete zvoliť „create anyway“ pre všetky takéto riadky alebo pre
+vymenované. Dva riadky pre jeden záznam alebo sériové číslo či štítok spoločný dvom záznamom lokality tiež potrebujú
+rozhodnutie (uveďte `uid`). `uid`, ktorý DENIS nepozná alebo ktorý patrí lokalite, ktorú nesmiete meniť, je chyba s
+rovnakou odpoveďou v oboch prípadoch. Stĺpec site prijíma `local`, názov lokality alebo ID lokality; prázdna bunka
+lokality znamená miestnu lokalitu (riadok s `uid` si ponecháva lokalitu záznamu), takže ten, kto miestnu lokalitu
+čítať nesmie, ju musí vyplniť. Importujete len do lokalít, ktoré smiete meniť; riadok, ktorý nič nemení v lokalite,
+ktorú smiete len čítať, je jednoducho *bez zmeny*. Najviac 5 000 riadkov (a 64 buniek na riadok, 5 MiB) na súbor a 25
+000 plánovaných zariadení na tenanta; číslo riadka je riadok, ktorý ukazuje tabuľkový program (prázdne riadky sa
+počítajú). Bunky, ktoré by tabuľkový program spustil ako vzorec (začínajúce na `=`, `+`, `-` alebo `@`), sa exportujú
+s úvodným apostrofom, ktorý import opäť odstráni. Import sa audituje ako jeden riadok `planned.import` s počtami a
+odtlačkami, nikdy s obsahom, a zobudí párovanie. Takto vytvorené záznamy majú pôvod `csv`. Existujúci **Importovať
+CSV** pre zariadenia (potrebuje stĺpec `mac`) sa nemení.
 
 ## Adresy vašich sietí
 
@@ -413,9 +421,9 @@ neukladá.
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „Viac v dokumentácii“ v ňom vedie sem.
 
 * Kto od začiatku svojej základnej línie prevádzky odoslal a prijal najviac: živý rebríček, nie graf v čase. Brána a tento monitorovací hostiteľ sa vynechávajú automaticky; kliknutím na × pri zariadení ho skryjete aj z týchto troch zoznamov.
 * Krížovo porovnáva vlastné objavovanie DENIS s inventárom stiahnutým z týchto zdrojov: páruje podľa názvu hostiteľa, zobrazuje ako doplnkový kontext, nikdy nezapisuje späť a nikdy sa nepoužije na prepísanie vlastnej identity zariadenia podľa odtlačku.
 
-<!-- source-sha256: 5679af2d4e77afd45b3fc25d60b2e6b6d42dfc635f261aefb53e2e86587a1d8b -->
+<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->

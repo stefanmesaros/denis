@@ -60,7 +60,7 @@ silenciosa y también una sesión de espejo que no envía nada.
 
 ## Paquetes descartados
 
-* **Descartados por el equipo** (descartes del núcleo): DENIS no leyó los paquetes lo bastante rápido. Replique menos
+* **Descartados por el ordenador** (descartes del núcleo): DENIS no leyó los paquetes lo bastante rápido. Replique menos
   tráfico, por ejemplo menos puertos o un solo sentido, o use un equipo más rápido.
 * **Descartados por la tarjeta de red**: el anillo de recepción de la tarjeta estaba lleno. Mire el tamaño del anillo
   con `ethtool -g <interface>` y auméntelo con `ethtool -G <interface> rx <size>`.

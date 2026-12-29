@@ -15,7 +15,7 @@ un documento que el lector puede abrir y comprobar.
 * **Producto.** DENIS (Device Enumeration & Network Inventory Security) es software de detección y respuesta en la red
   con una función opcional de control de acceso a la red (aplicación): descubre dispositivos de forma pasiva y activa,
   genera alertas y, cuando un administrador lo permite, bloquea o pone en cuarentena dispositivos a través de
-  cortafuegos, conmutadores y controladores. Es un producto con elementos digitales en el sentido del CRA: software con
+  cortafuegos, switches y controladores. Es un producto con elementos digitales en el sentido del CRA: software con
   conexión de datos que se ejecuta en el propio hardware del cliente o en un contenedor. Un agente remoto es el mismo
   programa ejecutado en otro modo.
 * **Desarrollado en la Unión Europea (Eslovaquia).**
@@ -49,7 +49,7 @@ El CRA reparte los productos en una clase por defecto, la **Clase I** y la **Cla
 anexo III incluye los cortafuegos y los sistemas de detección y prevención de intrusiones en la Clase II, y los sistemas
 de gestión de redes y los sistemas de gestión de información y eventos de seguridad (SIEM) en la Clase I.
 
-DENIS hace detección y respuesta en la red, y su función de aplicación actúa sobre cortafuegos, conmutadores y
+DENIS hace detección y respuesta en la red, y su función de aplicación actúa sobre cortafuegos, switches y
 controladores. Por eso **se supone, de forma prudente, que entra en la Clase II**, que requiere una **evaluación de
 conformidad por un tercero** (un organismo notificado) en lugar de la propia evaluación del fabricante.
 
@@ -66,10 +66,10 @@ puede comprobar. «Estado» es la lectura honrada del mantenedor; «parcial» si
 
 | Requisito (tema) | Mecanismo de DENIS | Pruebas | Estado |
 |---|---|---|---|
-| Seguro desde el diseño, basado en el riesgo | Modelo de amenazas con una tabla de controles activo por activo; revisiones de diseño y de código antes de las versiones; el modelo de seguridad de la aplicación está por escrito | [docs/security.md](../security.md) (Modelo de amenazas), [NAC.md](../../../NAC.md), registros de revisión en el repositorio de código (`archive/CODE_REVIEW_*.md`, no en el repositorio público) | parcial: todavía sin evaluación independiente |
+| Seguro desde el diseño, basado en el riesgo | Modelo de amenazas con una tabla de controles activo por activo; revisiones de diseño y de código antes de las versiones; el modelo de seguridad de la aplicación está por escrito | [docs/security.md](../security.md) (Modelo de amenazas), [NAC.md](../../../NAC.md), registros de revisión, que guarda el responsable del proyecto y se entregan a los auditores a petición | parcial: todavía sin evaluación independiente |
 | Seguro por defecto | La consola escucha en loopback de forma predeterminada; HTTPS activado por defecto con un certificado generado; sin credenciales predeterminadas: la primera contraseña de administrador es aleatoria, se escribe una vez en un archivo que solo puede leer la cuenta del servicio (nunca en el registro) y hay que cambiarla; la aplicación está desactivada hasta que un administrador la activa; los conectores y las acciones experimentales están tras interruptores de laboratorio desactivados en una instalación nueva y que una actualización nunca activa; Autopilot y las acciones de reglas desactivados de forma predeterminada | [docs/security.md](../security.md), [docs/deployment.md](../deployment.md), [docs/enforcement.md](../enforcement.md), `src/nac_lab.rs` | hecho para los puntos enumerados |
-| Sin vulnerabilidades explotables conocidas al comercializarse | `cargo audit` y `cargo deny` diarios contra la base de datos RustSec; tarea de auditoría en CI; un aviso aceptado necesita una justificación escrita (ninguno desde la 4.9.0) | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml`, `deny.toml` | parcial: los flujos de trabajo son nuevos y todavía no se han ejecutado en GitHub; desde la 4.9.0 no se acepta ningún aviso (RUSTSEC-2023-0071 salió del árbol con las bibliotecas de inicio de sesión único) |
-| Control de acceso y autenticación | Roles (visor, editor, administrador), permisos por sede, hashes de contraseña Argon2id, bloqueo y límites de frecuencia, claves de acceso, códigos de aplicación de autenticación, inicio de sesión único opcional (OpenID Connect), tokens de sesión almacenados solo como SHA-256, tokens de API ligados a la cuenta que los crea y revocables; las acciones de aplicación necesitan un permiso aparte y la contraseña de la persona | [docs/security.md](../security.md) (Límites de inicio de sesión, Claves de acceso, TOTP), `src/auth.rs`, `src/access.rs`, `src/nac_perm.rs` | hecho; el inicio de sesión único no se ha probado contra un proveedor de identidad real (lo dice docs/security.md) |
+| Sin vulnerabilidades explotables conocidas al comercializarse | `cargo audit` y `cargo deny` diarios contra la base de datos RustSec; tarea de auditoría en CI; un aviso aceptado necesita una justificación escrita (ninguno desde la 4.9.0) | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml`, `deny.toml` | hecho: ambos se ejecutan en GitHub, la auditoría cada día; desde la 4.9.0 no se acepta ningún aviso (RUSTSEC-2023-0071 salió del árbol con las bibliotecas de inicio de sesión único) |
+| Control de acceso y autenticación | Roles (lector, editor, administrador), permisos por sitio, hashes de contraseña Argon2id, bloqueo y límites de frecuencia, claves de acceso, códigos de aplicación de autenticación, inicio de sesión único opcional (OpenID Connect), tokens de sesión almacenados solo como SHA-256, tokens de API ligados a la cuenta que los crea y revocables; las acciones de aplicación necesitan un permiso aparte y la contraseña de la persona | [docs/security.md](../security.md) (Límites de inicio de sesión, Claves de acceso, TOTP), `src/auth.rs`, `src/access.rs`, `src/nac_perm.rs` | hecho; el inicio de sesión único no se ha probado contra un proveedor de identidad real (lo dice docs/security.md) |
 | Confidencialidad de los datos | HTTPS para la consola y el canal de agentes (TLS 1.2/1.3; los agentes fijan la CA del maestro, sin opción de saltarse la comprobación); las credenciales de integración y los secretos de las aplicaciones de autenticación se almacenan cifrados con AES-256-GCM bajo una clave fuera de la base de datos; los secretos no van en las copias de seguridad de forma predeterminada | [docs/security.md](../security.md), `src/secrets.rs` | parcial: **sin cifrado en reposo** para la base de datos del inventario (use cifrado de disco); el archivo de la base de datos se protege con permisos solo para el propietario (modo 0600) |
 | Integridad de los datos y los programas | Las versiones se comprueban con una firma Ed25519 sobre `SHA256SUMS` (clave incorporada en el programa); el instalador verifica la firma antes de instalar; el mecanismo de actualización la verifica antes de sustituir el programa; los planes de aplicación almacenados se gastan una sola vez; cada acción de aplicación se anota en un libro antes de tocar el dispositivo | [docs/updates.md](../updates.md), [RELEASING.md](../../../RELEASING.md), `packaging/install.sh`, `src/update.rs`, `src/nac_plan.rs` | hecho |
 | Minimización de datos | Observación pasiva; sin telemetría; las peticiones salientes que hace por sí sola una instalación predeterminada están enumeradas y cada una se puede desactivar | [docs/security.md](../security.md) (Conexiones salientes) | hecho |
@@ -86,7 +86,7 @@ puede comprobar. «Estado» es la lectura honrada del mantenedor; «parcial» si
 |---|---|---|---|
 | Identificar y documentar componentes (SBOM) | Listas de materiales CycloneDX y SPDX a partir de `Cargo.lock` más libpcap y musl estáticas, adjuntas a cada versión | [SBOM.md](SBOM.md), `tools/sbom.sh`, `tools/sbom-extra.json` | hecho: la tarea de publicación las adjunta (verificado en las versiones publicadas desde la 4.2.0) |
 | Corregir sin demora; actualizaciones de seguridad | Las correcciones se publican como versiones de parche de la línea menor afectada a través de la vía de actualización firmada, y se instalan automáticamente donde están activadas las actualizaciones de seguridad automáticas; una versión que corrige un problema de seguridad se marca (`SECURITY-RELEASE`, listada en su lista firmada de sumas de comprobación; en usedenis.com en el manifiesto firmado; una etiqueta solo para la consola, [RELEASING.md](../../../RELEASING.md)) y se anuncia con un aviso de prioridad alta donde no se instala sola | `CHANGELOG.md`, [docs/updates.md](../updates.md#actualizaciones-de-seguridad-automáticas), [RELEASING.md](../../../RELEASING.md) | hecho; no hay un canal de versiones separado solo de seguridad |
-| Pruebas y revisiones periódicas | Alrededor de 9400 pruebas automáticas, objetivos de fuzzing para los analizadores de entrada no fiable, clippy con las advertencias como errores, un script previo a la publicación que se detiene al primer fallo, revisiones de código antes de las versiones | `tools/pre-release.sh`, `.github/workflows/ci.yml`, `fuzz/`, [RELEASING.md](../../../RELEASING.md) | parcial: **todavía sin prueba de penetración independiente** |
+| Pruebas y revisiones periódicas | Alrededor de 10 000 pruebas automáticas, objetivos de fuzzing para los analizadores de entrada no fiable, clippy con las advertencias como errores, un script previo a la publicación que se detiene al primer fallo, revisiones de código antes de las versiones | `tools/pre-release.sh`, `.github/workflows/ci.yml`, `fuzz/`, [RELEASING.md](../../../RELEASING.md) | parcial: **todavía sin prueba de penetración independiente** |
 | Divulgar públicamente las vulnerabilidades corregidas | Avisos de seguridad de GitHub para problemas confirmados; se reconoce a quienes informan salvo que prefieran que no | [SECURITY.md](../../../SECURITY.md) | el proceso existe; todavía no se ha publicado ningún aviso con este proceso |
 | Política de divulgación coordinada de vulnerabilidades | Notificación privada a través de GitHub; acuse de recibo en 3 días laborables; evaluación y un plan de corrección o mitigación en 30 días para los problemas graves; hasta 90 días antes de la publicación | [SECURITY.md](../../../SECURITY.md) | hecho |
 | Dirección de contacto para informes | Notificación privada de vulnerabilidades de GitHub en la pestaña Security del repositorio, o mail@usedenis.com | [SECURITY.md](../../../SECURITY.md) | hecho: notificación privada de vulnerabilidades de GitHub, o correo a mail@usedenis.com para quienes no tengan cuenta de GitHub |
@@ -150,7 +150,7 @@ la página de descarga y en la consola, y decidir qué abarca «con soporte» ad
    no se ha contactado con ninguno. Todavía no hay normas armonizadas para el CRA, así que la evaluación se hará
    directamente contra los requisitos esenciales (o contra una especificación común, si se publica).
 2. **Prueba de penetración independiente.** Prevista, por personas independientes, una vez congelado el conjunto de funciones; todavía no hecha. Después se publicará un resumen sin detalles técnicos ([SECURITY.md](../../../SECURITY.md), [docs/security.md](../security.md)).
-3. **Validación de la aplicación en hardware.** De los 22 tipos de conector, 25 capacidades (en conmutadores SNMP, Omada,
+3. **Validación de la aplicación en hardware.** De los 22 tipos de conector, 25 capacidades (en switches SNMP, Omada,
    MikroTik, UniFi, FortiGate, Palo Alto, AWS y Cisco FTD) se han validado en equipos reales, en el sandbox del
    fabricante o en una cuenta de laboratorio, cada una con el nivel que se indica en
    [validación](../nac/validation.md); todo lo demás está probado contra simulaciones de la interfaz
@@ -197,15 +197,13 @@ la página de descarga y en la consola, y decidir qué abarca «con soporte» ad
 | Historial de cambios | `CHANGELOG.md` |
 | Trabajo pendiente | [ROADMAP.md](../../../ROADMAP.md) |
 
-Las revisiones de código internas no se publican. Los archivos que solo están en el repositorio de código (revisiones y
-diseños internos en `archive/`) se entregan a los auditores a petición, bajo un acuerdo de confidencialidad. En la
+Las revisiones de código internas no se publican. Los registros de revisión y los archivos que solo están en el repositorio de código (diseños antiguos en `archive/`) se entregan a los auditores a petición, bajo un acuerdo de confidencialidad. En la
 sección siguiente hay un resumen público de la práctica de revisión.
 
 ## Práctica de revisión
 
-* **Pruebas automáticas:** alrededor de 9100 funciones de prueba en el árbol de código fuente (pruebas unitarias en
-  `src/`, pruebas de integración en `tests/`, contadas el 2026-12-01), unos 60 scripts de prueba de la consola y 35
-  objetivos de fuzzing para los analizadores de entrada no fiable. Clippy se ejecuta con las advertencias como errores y
+* **Pruebas automáticas:** alrededor de 10 000 funciones de prueba en el árbol de código fuente (pruebas unitarias en
+  `src/`, pruebas de integración en `tests/`, contadas el 2026-12-28), unos 60 scripts de prueba de la consola y 42 objetivos de fuzzing para los analizadores de entrada no fiable. Clippy se ejecuta con las advertencias como errores y
   `tools/pre-release.sh` se detiene al primer fallo.
 * **Revisiones de código antes de las versiones.** La versión 4.2 tuvo una revisión de máximo esfuerzo de los cambios de
   la 4.2 por varios revisores independientes, y las de la 4.6.0 a la 4.6.2 tuvieron cada una una revisión de todo el
@@ -228,4 +226,4 @@ las instalaciones nuevas y se pueden desactivar (la sección del mecanismo de ac
 Todavía pendiente: suplente para las notificaciones, registro ante el CSIRT, entidad jurídica y dirección postal,
 clasificación definitiva y organismo notificado.
 
-<!-- source-sha256: cb7ac338093b3053e07bbdf8a10a5e6ae6505a10ff5aaa0c6095d0c4666026d8 -->
+<!-- source-sha256: cf27c1b9e9da75e1ade015ab37269cf3dbcd3f97c4566b089c6aa16c60fd294e -->

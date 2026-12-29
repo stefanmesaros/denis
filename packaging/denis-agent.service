@@ -44,6 +44,17 @@ PrivateTmp=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_PACKET AF_UNIX AF_NETLINK
+# what a program that only watches the network never needs
+LimitCORE=0
+LockPersonality=true
+# no ProtectClock: it also blocks reading the clock's state (adjtimex), which Health shows; without CAP_SYS_TIME
+# in the bounding set the clock cannot be set anyway
+ProtectKernelLogs=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

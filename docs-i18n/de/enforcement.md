@@ -31,7 +31,7 @@ was heute verfügbar ist. Die Einrichtung jedes Gerätetyps steht auf einer eige
   gibt es als **experimentell**: standardmäßig ausgeschaltet, sie brauchen zuerst einen Schreibtest und wurden nur gegen simulierte Switches getestet
   ([Einzelheiten](switches.md#jeder-verwaltete-switch-mit-standard-snmp-experimentell-43)).
 * **Blockieren, Quarantäne und Beenden von Sitzungen über die Konnektoren** (Firewalls, UniFi, Meraki, AWS, Azure, NSX-T,
-  Hyper-V, Proxmox, RADIUS Disconnect), jeweils mit der eigenen Schaltfläche **Blockieren** des Konnektors unter *Einstellungen → Reaktionsrichtlinie*.
+  Hyper-V, Proxmox, RADIUS Disconnect), über den allgemeinen Weg unten.
   Einige Aktionen von UniFi, FortiGate, Palo Alto und MikroTik sind auf echten Geräten validiert (die Tabelle unten sagt welche);
   die anderen Konnektoren sind experimentell.
 * **Der allgemeine Weg** mit Plänen, Laufzeiten, Ablauf, Berechtigungen je Aktion, einem Journal und einer API
@@ -48,21 +48,22 @@ was heute verfügbar ist. Die Einrichtung jedes Gerätetyps steht auf einer eige
 | Cisco Catalyst 2960-X (WS-C2960X-48TS-L, IOS 15.2(7)E4), SNMPv2c und SNMPv3 | Lesen, Port deaktivieren, Quarantäne-VLAN, Aufheben, Verlängern, Ablehnung von Uplinks (seit 4.2 eine von Hand abzuhakende Warnung, noch nicht auf dem Switch ausprobiert), LLDP-Zuordnung | **Validiert** ([Einrichtung](nac/snmp.md#schnelleinrichtung-cisco-catalyst-2960-x)) |
 | D-Link DGS-1100-08V2 (Firmware 1.00.015), SNMPv2c | Lesen, Port aus und ein; keine Weiterleitungstabelle, kein LLDP, kein VLAN über SNMP (eine Grenze des Modells, Geräte werden von Hand zugeordnet) | **Teilweise getestet**: Port aus und ein funktioniert; die Zuordnung von Hand ist experimentell ([Einrichtung](nac/snmp.md#schnelleinrichtung-d-link-dgs-1100)) |
 | Fortinet FortiGate 40F (FortiOS 7.2.3) | Gerät blockieren (Adressgruppe, in 3 s von Hand aufgehoben), Datenflusssperre (Wirkung und Aufhebung sofort), Ablauf, Verlängern, Sitzungen beenden (eine offene SSH-Sitzung in 1-2 s getrennt), Quarantäne über die Adressgruppe (sofort drin, Webzugriff blockiert, nach 5 Minuten aufgehoben, Datenverkehr innerhalb 1 s zurück), Aufräumen | **Validiert** für diese Aktionen; nicht getestet: IPv6, HA, VDOM-Modus ([Einrichtung](nac/fortigate.md#schnelleinrichtung-etwa-10-minuten)) |
-| MikroTik E50UG (RouterOS 7.21.4) | Datenfluss sperren, Quarantäne nach Adresse, Aufheben, Ablauf, Verlängern; Gerät blockieren (durchgesetzt, aber DENIS meldete vor 4.2 das Zurücklesen als fehlgeschlagen) | **Validiert** für Datenfluss sperren und Quarantäne nach Adresse; nicht getestet: Gerät blockieren (die Korrektur des Zurücklesens in 4.2), Port deaktivieren, Verbindungen entfernen ([Einrichtung](nac/mikrotik.md#schnelleinrichtung-etwa-10-minuten)) |
+| MikroTik E50UG (RouterOS 7.21.4) | Gerät blockieren, Datenfluss sperren, Quarantäne nach Adresse, Verbindungen entfernen (mit den Voraussetzungen), Aufheben, Ablauf, Verlängern; mit einem hAP ax lite dahinter: Sperren und Trennen eines WLAN-Clients über CAPsMAN | **Validiert** für diese Aktionen; nicht getestet: Port deaktivieren, IPv6 ([Einrichtung](nac/mikrotik.md#schnelleinrichtung-etwa-10-minuten)) |
 | Palo Alto PA-220 (PAN-OS 10.1.14-h9) | Verbindung testen, Gerät über die dynamische Adressgruppe blockieren (kein Commit, innerhalb 10 s wirksam, in 8 s aufgehoben), Datenfluss mit der statischen Sperrregel und einem Commit sperren (vorzeitige Aufhebung etwa 2,5 Minuten), automatischer Ablauf, Verlängern, Sitzungen beenden (eine offene SSH-Sitzung getrennt, Fertig in 3 s), Quarantäne über die dynamische Gruppe (rein und raus in etwa 10 s), der Tag übersteht einen Neustart der Firewall bei aktiver Sperre | **Validiert** für diese Aktionen; nicht getestet: Sperre über die statische Adressgruppe, Quarantäne über die statische Gruppe, erneutes Registrieren eines verlorenen Tags, HA, IPv6 ([Einrichtung](nac/paloalto.md)) |
 | Ubiquiti UniFi Cloud Gateway Ultra (UniFi OS 5.1.33, Network 10.6.106), API-Schlüssel | Gerät blockieren (Firewall-Richtlinie), Datenfluss sperren, Aufheben von Hand, vorzeitig und beim Ablauf; mit einem nanoHD-Access-Point im Labor des Inhabers am 29. Oktober 2026, **nur für drahtlose Clients**: Sperre nach Client-MAC (das Telefon konnte sich nicht neu verbinden; von Hand aufgehoben; automatischer Ablauf nach 5 Minuten) und Trennen des drahtlosen Clients | **Validiert** für diese Aktionen; nicht validiert: die Sperre nach MAC eines kabelgebundenen Clients, Port-Aktionen ([Einrichtung](nac/unifi.md)) |
 | Cisco Catalyst C9300-24UX (IOS XE 17.15.1, SNMPv2c) und C9200CX-12P-2X2G (IOS XE 26.02.1, SNMPv3), Cisco-DevNet-Sandbox, 29. Oktober 2026 | Lesen, Schreibtest, Port deaktivieren und Aufheben, Quarantäne-VLAN und Aufheben, jeweils durch Zurücklesen des Switches bestätigt; an den Testport war kein Client angeschlossen | **In der Sandbox verifiziert** (dieselben Methoden sind auf dem 2960-X validiert); nicht getestet: Client-Datenverkehr, Stacks, Ablehnungen für LAG und Trunk, LLDP |
 | Cisco FTD 7.0.1-84 über FDM, Cisco-DevNet-Sandbox, 29. Oktober 2026 (virtuell) | Verbindung testen, Gerät über die Netzwerkgruppe mit ihrem Deployment blockieren, Aufheben, Aufräumen | **In der Sandbox verifiziert**, virtuelles Gerät, keine echte Hardware; jede andere FDM-Aktion ist experimentell ([Einrichtung](nac/ftd_fdm.md)) |
 | Cisco Secure Firewall Management Center 7.7.12 über FMC, Cisco-DevNet-Sandbox, 29. Oktober 2026 (virtuell) | Anmeldung, Listen, dynamische Objekte, Gerät über das dynamische Objekt blockieren und Aufheben (siehe die Konnektorseite) | **In der Sandbox verifiziert**, virtuelles Gerät, keine echte Hardware; jede andere FMC-Aktion ist experimentell ([Einrichtung](nac/ftd_fmc.md)) |
+| Amazon Web Services, Laborkonto (eu-central-1), 3. November 2026 | einen Server über die Isolationsgruppe blockieren, Quarantäne durch Tausch seiner Sicherheitsgruppen, Aufheben beim Ablauf, Ablehnung einer Adresse ohne Server sowie geschützter Server und Netze | **Validiert** für diese Aktionen, in einem Cloud-Labor ([Einrichtung](nac/aws.md)) |
+| TP-Link Omada Controller 5.15.24.19 mit einem ER605 und einem EAP110 | Lesen und die eigene Client-Sperre des Controllers; **das Sperren und Aufheben über DENIS wurde noch nicht ausprobiert** | Die Client-Sperre braucht keine Laboreinstellung; was ausprobiert wurde, steht auf [ihrer Seite](nac/omada.md) |
 
-Jeder andere Konnektor in der Matrix unten ist experimentell.
+Die Matrix unten sagt je Aktion, was *Gebaut* und was *Experimentell* ist.
 
 **Validiert wird je Aktion** (4.2). Eine auf echten Geräten validierte Aktion zeigt keine Markierung *Experimentell* und braucht weder
 *Experimentelle Konnektoren erlauben (Laborbetrieb)* noch *Experimentelle Aktionen erlauben (Laborbetrieb)*, nach
-Entscheidung des Inhabers. Die anderen Aktionen desselben Konnektors behalten die Markierung und die Labor-Einstellungen: bei UniFi die Client-Sperre
-nach MAC, das Trennen des WLAN und die Port-Aktionen; bei FortiGate ist keine übrig; bei Palo Alto die
-Sperre über die statische Adressgruppe und die statische Quarantänegruppe; bei MikroTik das Gerät blockieren, das Deaktivieren eines
-Ports und das Entfernen von Verbindungen. Die Markierung *Experimentell* erscheint im Dialog Reagieren als Kennzeichen im Titel, im Wert *Über* und an der Methode, die in
+Entscheidung des Inhabers. Die anderen Aktionen desselben Konnektors behalten die Markierung und die Labor-Einstellungen: bei UniFi die Sperre nach MAC eines Clients, der kein WLAN-Client ist, und die Port-Aktionen; bei FortiGate ist keine übrig; bei Palo Alto die
+Sperre über die statische Adressgruppe, die statische Quarantänegruppe und die Domainsperre; bei MikroTik das Deaktivieren eines
+Ports und die Domainsperre. Die Markierung *Experimentell* erscheint im Dialog Reagieren als Kennzeichen im Titel, im Wert *Über* und an der Methode, die in
 der Liste *Über* experimentell ist, und nur dort, wo sie zutrifft.
 
 ## Fähigkeitsmatrix
@@ -76,9 +77,8 @@ der Liste *Über* experimentell ist, und nur dort, wo sie zutrifft.
   nicht verfügbar angezeigt und nie vorgetäuscht.
 
 Jede Zelle nennt auch die Methode, den DENIS-Namen dafür, wie die Aktion ausgeführt wird. Wo ein Konnektor zwei Methoden für eine Aktion hat
-(zum Beispiel Quarantäne bei MikroTik, Meraki und Palo Alto), sind beide mit eigenem Zustand aufgeführt. „Gebaut“ und „Experimentell“ bedeuten, dass der Code existiert. Ein
-Konnektor, der auf den Weg aus Plan und Anwenden umgestellt wurde (siehe *Was heute verfügbar ist*), bietet seine experimentellen Aktionen
-über diesen Weg an; bei den anderen erreichen Sie eine vorhandene Aktion des Herstellers über die eigene Schaltfläche Blockieren des Konnektors.
+(zum Beispiel Quarantäne bei MikroTik, Meraki und Palo Alto), sind beide mit eigenem Zustand aufgeführt. „Gebaut“ und „Experimentell“ bedeuten, dass der Code existiert; jeder
+Konnektor bietet seine Aktionen über den Weg aus Plan und Anwenden an (siehe *Was heute verfügbar ist*).
 
 <!-- matrix:begin -->
 
@@ -169,27 +169,20 @@ in Kraft, bis eine Person sie aufhebt (die Meldung sagt das), wer auch immer sie
 von sich aus auf; ein Aufheben von Hand ist immer möglich, und eine befristete Sperre endet weiterhin, wenn ihre Zeit um ist.
 
 Was eine Namenssperre **nicht** tut: Sie wirkt auf den Namen, den das Gerät anfragt. Ein Gerät, das Namen anderswo auflöst (DoH, DoT), eine
-zwischengespeicherte Antwort nutzt, per Adresse verbindet oder den Servernamen verbirgt (ECH), kann trotzdem durchkommen. Sie sperrt die **Website, nie einen Pfad**: Eine Web-
-Adresse mit Pfad über **HTTPS** kann nicht gesperrt werden (DENIS und die Firewall sehen nur den Namen), daher wird sie mit diesem Satz abgelehnt; eine
+zwischengespeicherte Antwort nutzt, per Adresse verbindet oder den Servernamen verbirgt (ECH), kann trotzdem durchkommen. Sie sperrt die **Website, nie einen Pfad**: Eine Web-Adresse mit Pfad über **HTTPS** kann nicht gesperrt werden (DENIS und die Firewall sehen nur den Namen), daher wird sie mit diesem Satz abgelehnt; eine
 Webadresse mit Pfad über einfaches **HTTP** kann nur auf einem Konnektor mit URL-Objekt zur Sperre werden (PAN-OS oben).
 
-**Namen, die DENIS nie sperrt** (jede Ablehnung sagt, welche): die eigenen Update-, Lizenz- und KI-Endpunkte von DENIS, die Namen bekannter öffentlicher DNS-
-Resolver, der Verwaltungsname des Konnektors selbst, lokale Namensgebung (`localhost`, `home.arpa` ...) und Ihre **geschützten Namen**
+**Namen, die DENIS nie sperrt** (jede Ablehnung sagt, welche): die eigenen Update-, Lizenz- und KI-Endpunkte von DENIS, die Namen bekannter öffentlicher DNS-Resolver, der Verwaltungsname des Konnektors selbst, lokale Namensgebung (`localhost`, `home.arpa` ...) und Ihre **geschützten Namen**
 (`protected_names` in `GET /api/nac` und `PUT /api/nac/settings`). Eine Sperre von „example.com und darunter“ wird auch abgelehnt, wenn sie einen geschützten Namen erfassen würde. Ein öffentliches
 Suffix (`com`, `co.uk`) oder ein einzelnes Label wird abgelehnt.
 
 **Der Rückfallweg, den es immer gibt: die Adressen sperren.** DENIS löst den Namen jetzt auf und bietet die vorhandene Sperre auf Adressebene für
-die erhaltenen Adressen an. Sie ist mit **nur Adressen, kann sich ändern** beschriftet und gibt an, wie viele andere Namen das passive DNS auf denselben
+die erhaltenen Adressen an. Sie ist mit **nur Adressen, können sich ändern** beschriftet und gibt an, wie viele andere Namen das passive DNS auf denselben
 Adressen gesehen hat (ein Content-Netzwerk teilt eine Adresse auf viele Websites). Der Plan trägt zwei Warnungen, die Sie abhaken: dass sich die Adressen
 ändern können und (falls es andere Namen gibt) dass auch diese Websites gesperrt sein können. Aus einer Liste heraus ist, wenn kein Konnektor den Namen sperren kann, die
 vorbereitete Sperre eine Verbindungssperre vom anfragenden Gerät zur ersten aufgelösten Adresse.
 
-**Aus einer Liste.** Eine Liste, die auf *Alarmieren und eine Sperre vorbereiten* steht, legt je (Liste, Eintrag) eine vorbereitete Sperre in *Wartet auf Ihre Freigabe* an,
-höchstens 50 auf einmal (eine vergiftete Liste kann die Warteschlange nicht überfluten). Sie führt nie etwas aus: Sie öffnen sie im Dialog Reagieren, lesen den Plan und geben Ihr
-Passwort ein. Eine Liste, die auf *Automatisch sperren* steht (**experimentell, standardmäßig aus**), wendet eine Namenssperre nur dann selbst an, wenn die *automatische
-Durchsetzung* mit beiden Laborschaltern eingeschaltet ist, nur auf einem Konnektor, der die Namenssperre anbietet, höchstens für die automatische Laufzeit, innerhalb
-des Stundenlimits automatischer Aktionen, einmal je Name und Tag, und nie, wenn der Plan eine Warnung oder Ablehnung hat (also nie der Rückfallweg
-über Adressen). Jede automatische Sperre wird protokolliert (`nac.automation.lists.run`) und mit einem Rückgängig-Link gemeldet.
+**Aus einer Liste.** Eine Liste, die auf *Alarmieren und eine Sperre vorbereiten* steht, legt je (Liste, Eintrag) eine vorbereitete Sperre in *Wartet auf Ihre Freigabe* an, höchstens 50 auf einmal (eine vergiftete Liste kann die Warteschlange nicht überfluten). Sie führt nie etwas aus: Sie öffnen sie im Dialog Reagieren, lesen den Plan und geben Ihr Passwort ein. Eine Liste, die auf *Automatisch sperren* steht (**experimentell, standardmäßig aus**), wendet eine Namenssperre nur dann selbst an, wenn die *automatische Durchsetzung* mit beiden Laborschaltern eingeschaltet ist, nur auf einem Konnektor, der die Namenssperre anbietet, höchstens für die automatische Laufzeit, innerhalb des Stundenlimits automatischer Aktionen, einmal je Name und Tag, und nie, wenn der Plan eine Warnung oder Ablehnung hat (also nie der Rückfallweg über Adressen). Seit 4.10.1 warnt ein Plan, wenn **5 oder mehr Geräte den Namen in den letzten 7 Tagen verwendet haben**, sodass die Automatisierung einen solchen Namen einem Menschen überlässt: Es kann einer sein, mit dem Ihr Netzwerk arbeitet, oder die Liste kann manipuliert worden sein. DENIS zählt die Geräte aus [passivem DNS](passive-dns.md); solange das ausgeschaltet ist oder noch nichts gesammelt hat, kann DENIS es nicht sagen, und die Automatisierung überlässt jeden Namen einem Menschen (ein Mensch liest es als Hinweis im Plan). Jede automatische Sperre wird protokolliert (`nac.automation.lists.run`) und mit einem Rückgängig-Link gemeldet.
 
 ## Einstellungen für Datenflusssperren auf einem Konnektor
 
@@ -210,6 +203,8 @@ Die häufigen:
 
 | Code | Was er bedeutet und was zu tun ist |
 |---|---|
+| `enforcement_unreadable` | DENIS konnte nicht lesen, ob die Durchsetzung eingeschaltet ist, und sperrt deshalb nichts. Versuchen Sie es erneut; wiederholt es sich, prüfen Sie die Datenbank. |
+| `connectors_unreadable` | DENIS konnte seine Konnektoreinstellungen nicht lesen und hat deshalb nichts geändert. Versuchen Sie es erneut; wiederholt es sich, prüfen Sie die Datenbank. |
 | `enforcement_off` | Der Notschalter ist aus. Ein Administrator schaltet ihn unter *Einstellungen → Reaktionsrichtlinie* ein. |
 | `needs_lab` | Ein Laborschalter fehlt. Der Text nennt welcher. |
 | `needs_config` | Der Konnektor braucht zuerst eine Einstellung, zum Beispiel die Quarantänegruppe oder das VLAN. Setzen Sie sie in den Einstellungen des Konnektors. |
@@ -222,7 +217,9 @@ Die häufigen:
 | `reason`, `duration` | Die Begründung muss 3 bis 200 Zeichen lang sein. Die Laufzeit muss 5 Minuten bis 365 Tage betragen, in ganzen Minuten, oder dauerhaft sein. |
 | `target_kind`, `target` | Die Aktion passt nicht zum Ziel (ein Gerät, ein Datenfluss oder ein Port), oder die Anfrage nennt keine brauchbare Adresse. |
 | `target_pair` | Adresse und Hardwareadresse des Ziels gehören nicht zusammen. Seit 4.2.1 sagt der Text, welcher Fall vorliegt: Die Adresse ist keine, die das Gerät jetzt hat (der Text nennt seine aktuelle Adresse; wählen Sie das Gerät aus dem Inventar), mit der Adresse wurde nach dieser eine andere Hardwareadresse gesehen (der Text nennt sie), das gewählte Gerät hat diese Hardwareadresse nicht mehr, oder DENIS konnte das Inventar nicht lesen. Eine alte Zeile eines anderen Geräts oder eine Adresse, die das Gerät hatte, bevor es umzog, führt nicht mehr zur Ablehnung. |
-| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | Das Ziel ist Ihre eigene Adresse (bei einem Switch-Port: das Gerät, das Sie benutzen, hängt dahinter), oder DENIS selbst, das Gateway (auch eines, das eine Person bestätigt hat) oder ein DNS- oder Verzeichnisserver. Das ändert sich nie. |
+| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | Das Ziel ist Ihre eigene Adresse (bei einem Switch-Port: das Gerät, das Sie benutzen, hängt dahinter), oder DENIS selbst, das Gateway (auch eines, das eine Person bestätigt hat) oder ein DNS- oder Verzeichnisserver: ein Gerät, dessen Typ eine Person so gesetzt hat. Das ändert sich nie. Bei AWS und Azure lehnt `protected_infra` auch einen Server ab, der nur so aussieht (siehe `protected_infra_unconfirmed`), weil diese Aktionen keine solche Frage stellen. |
+| `protected_infra_unconfirmed` (eine anzukreuzende Warnung) | Das Gerät sieht nur wegen eines offenen Ports (53, 88 mit 389, 636, 3268, 3269) oder wegen des von DENIS geratenen Typs wie ein DNS- oder Verzeichnisserver aus (4.10.1; vorher wurde es abgelehnt). Jedes Gerät kann einen solchen Port öffnen, daher kann ein Administrator fortfahren, nachdem er geprüft hat, dass das Netzwerk nicht davon abhängt: Das Sperren eines echten legt die Namensauflösung oder die Anmeldung lahm. Die Automatisierung handelt dabei nie. Setzen Sie bei Ihren echten Servern den Typ *DNS server* oder *Domain controller*, und DENIS lehnt sie immer ab. |
+| `server_behind_port` (eine anzukreuzende Warnung) | Hinter dem Switch-Port, den Sie mit SNMP abschalten oder verschieben wollen, ist ein DNS- oder Verzeichnisserver: einer, dessen Typ eine Person gesetzt hat, oder einer, der wegen eines offenen Ports oder eines geratenen Typs so aussieht (4.10.1; vorher erwähnte der Plan das nicht). Jeder Datensatz des Geräts zählt. Die Automatisierung handelt dabei nie. Wurde der Server erst nach dem Plan bekannt, wird das Anwenden abgelehnt, und ein neuer Plan zeigt die Warnung. Die Port-Aktionen eines Controllers behalten ihre eigene Antwort für einen Server, dessen Typ eine Person gesetzt hat: Sie lehnen ihn ab (`protected_infra`). |
 | `protected_net` | Die Adresse liegt in einem Netzwerk, das dieser Konnektor nie sperren soll (seine Einstellung *geschützte Netzwerke*). Sie können diese Einstellung ändern. Wird das Gerät über seine Hardwareadresse benannt (eine Quarantäne von der Seite des Geräts), nennt der Text die passende Adresse und wann sie zuletzt gesehen wurde: seine neueste Adresse oder eine, die innerhalb eines Tages vor der neuesten Sichtung gesehen wurde (sieben Tage bei IPv6). |
 | `protected_net_earlier` (eine abzuhakende Warnung) | Das über seine Hardwareadresse benannte Gerät war früher in einem geschützten Netzwerk und wurde seither, heute, mit einer anderen Adresse in einem Netzwerk gesehen, das der Konnektor routet (wenn seine *gerouteten Netze* gesetzt sind). Die Warnung nennt beide Adressen und ihre Zeiten; haken Sie sie nur ab, wenn das Gerät die alte nicht mehr verwendet. Ohne diese frische Sichtung wird die Aktion stattdessen abgelehnt. |
 | `protected_earlier` (eine abzuhakende Warnung) | DENIS selbst, ein Gateway oder ein DNS- oder Verzeichnisserver wurde mit der Adresse nur mehr als einen Tag vor der eigenen neuesten Sichtung gesehen, und seither wurde ein anderes Gerät desselben Standorts mit ihr gesehen (4.2.1). Haken Sie sie ab, nachdem Sie geprüft haben, dass das geschützte Gerät die Adresse nicht mehr verwendet. Die Automatisierung handelt darauf nie. |
@@ -239,8 +236,13 @@ Die häufigen:
 | `conflict` | Auf diesem Ziel ist bereits eine andere DENIS-Aktion aktiv. Heben Sie sie auf oder verlängern Sie sie. Seit 4.5 ist ein über seine Hardwareadresse benannter Switch ein einziges Ziel, egal wie die Adresse geschrieben ist, und ein über seine Hardwareadresse blockierter Client (UniFi, Meraki, Omada, MikroTik WLAN) ist ein einziges Ziel, egal ob die Aktion von seiner Adresse oder seiner Hardwareadresse aus geplant wurde. |
 | `max_rules` | Der Konnektor hält bereits die höchstens erlaubte Zahl an DENIS-Regeln (standardmäßig 50). |
 | `cap_reached` | Das Stundenlimit ist aufgebraucht. Warten Sie, oder erhöhen Sie es unter *Einstellungen → Reaktionsrichtlinie*. |
-| `same_subnet`, `no_endpoint_here` | Ablehnungen für Datenflüsse, erklärt unter *Eine Verbindung sperren*. |
+| `same_subnet`, `no_endpoint_here` | Ablehnungen für Datenflüsse, erklärt unter *Verbindung sperren*. |
 | `no_effect`, `effect`, `observe` | Der Konnektor konnte nicht sagen, was er ändern oder womit er es rückgängig machen würde, deshalb handelt DENIS nicht. |
+
+Jede Stelle, die fragt „ist das ein geschütztes Gerät“, fragt das für das ganze Gerät (4.10.1): für alle Zeilen, die
+DENIS zu seiner Hardwareadresse hat, an jedem Standort, und für die anderen damit verknüpften Schnittstellen. Eine
+Zeile, die Gateway, DENIS selbst, Hands off oder industriell sagt, schützt sie alle, für ein Gerät, für den Port, an
+dem es hängt, und für jeden Konnektor.
 
 Weitere Situationen:
 
@@ -266,11 +268,15 @@ Weitere Situationen:
   Aufhebung nicht entfernt; diese sagt das und bleibt offen: Prüfen Sie es am Router. Auf dem Juniper SRX nimmt die Aufhebung ein Objekt,
   dessen Beschreibung bearbeitet wurde, aus dem Adress-Set und lässt das Objekt stehen (als zurückgelassen aufgeführt); vor 4.6.2 wurde diese Aufhebung
   dauerhaft abgelehnt.
+* **Eine verengte Regel ist eine Abweichung (4.10.1).** Eine Regel von DENIS, die jemand umgedreht, mit einem Zeitplan
+  versehen oder auf Benutzer, Dienste oder Orte beschränkt hat, sperrt nicht mehr, was die Aktion sagt, und wird
+  deshalb als Abweichung gezeigt (OPNsense, FortiGate, Palo Alto, Check Point, FDM; FMC, UniFi und WatchGuard taten
+  das schon vorher). Nicht verglichen: der Inhalt der Adressobjekte in einer Gruppe von Ihnen. Gegen simulierte
+  Antworten getestet, nicht auf den Geräten.
 * **Die Controller und Clouds lesen auf dieselbe Weise (4.6.2).** Eine Aufhebung, die nicht findet, was sie rückgängig machen soll, ist auch bei diesen Arten „nicht
   feststellbar“: ein TP-Link-Omada-Controller oder das Meraki Dashboard, die den Client nicht mehr kennen (Meraki wird auch in dem
   Netzwerk gefragt, in dem die Sperre gemacht wurde, nicht in der heutigen Einstellung), eine AWS-Antwort, die eine festgehaltene Schnittstelle nicht aufführt (nur
-  das eigene „not found“ von EC2 beweist, dass sie weg ist), eine Azure-Schnittstelle oder NSG, die nicht gefunden wird, während der Konnektor nun eine andere Resource-
-  Manager-Adresse oder ein anderes Verzeichnis nutzt als bei der Aktion, und ein Proxmox-Quarantäne-IP-Set, das unter seinem
+  das eigene „not found“ von EC2 beweist, dass sie weg ist), eine Azure-Schnittstelle oder NSG, die nicht gefunden wird, während der Konnektor nun eine andere Resource-Manager-Adresse oder ein anderes Verzeichnis nutzt als bei der Aktion, und ein Proxmox-Quarantäne-IP-Set, das unter seinem
   Namen nicht aufgeführt ist. Die Aktion bleibt offen; prüfen Sie das Gerät und markieren Sie sie als von Hand gelöst. Eine Antwort, die DENIS nicht lesen kann, ist nie eine leere
   Liste: die Hyper-V-Port-ACL-Liste (mit ihren zwei Feldern als Text gelesen), die Proxmox-IP-Sets, die Listen des Cisco-9800-Controllers
   und die Link-Aggregationen von Meraki (der Port wird dann abgelehnt). Eine Meraki-Sperre eines Clients, dessen Richtlinie DENIS nicht so
@@ -285,6 +291,11 @@ Weitere Situationen:
   Deployment bestätigt, das nach der eigenen Zeit der WatchGuard Cloud ihrer Antwort auf die Entfernung begann, sofern sie eine angab, und sagt, ab
   wann ein Deployment zählt. Siehe [WatchGuard Firebox](nac/watchguard.md). Aus dem Code und der Herstellerdokumentation
   dokumentiert; nicht gegen ein echtes Konto ausgeführt.
+* **Nur eine Änderung, die wirklich weg ist, schließt eine Aktion (4.10.1).** Jede Fähigkeit sagt genau, was auf dem
+  Gerät ist: in Kraft, dort geändert, eingerichtet, aber nicht deployt, oder verschwunden. Eine Antwort, die nur
+  „nicht so, wie DENIS es gesetzt hat“ sagt, ist „nicht feststellbar“ und hält die Aktion offen. „Nicht da“ allein
+  bedeutet „verschwunden“ nur dort, wo die Änderung ein einziger Wert auf dem Gerät ist (ein Client ist gesperrt oder
+  nicht, ein Port ist an oder aus).
 * **Eine halbe Sperre ist eine Abweichung (4.6.2).** Eine Sperre aus mehreren Teilen, von denen einige noch da sind, ist eine Abweichung,
   nie „verschwunden“: eine Azure-Datenflusssperre mit einer fehlenden, bearbeiteten oder von einer Erlaubnisregel überholten Regel, die Hälfte einer Hyper-V-Isolierung
   oder -Datenflusssperre, eine Proxmox-Datenflusssperre mit einer fehlenden oder nach unten geschobenen Regel und eine Proxmox-Isolierung, bei der noch eine DROP-Richtlinie übrig ist,
@@ -312,15 +323,23 @@ Weitere Situationen:
   (`still_present`); an, wird der Datensatz als geprüft geschlossen; kann DENIS ihn nicht lesen, schließt nur Ihr Häkchen ihn, „auf Ihr Wort“. Es
   schreibt nichts auf den Switch. Das Zustandsprotokoll gibt als Grund `resolved_by_hand` an; eine Aufhebung durch DENIS selbst ist
   `legacy_port_release` (vor 4.7.0 stand dort ebenfalls `resolved_by_hand`).
-* **`rollback_failed`.** DENIS konnte es nicht rückgängig machen, und es ist noch in Kraft. DENIS versucht es selbst erneut; Sie können jetzt erneut versuchen oder,
-  falls Sie es selbst am Gerät entfernt haben, es als von Hand gelöst markieren (das Passwort ist nötig). Sehen Sie sich vorher das Gerät und die
-  Schritte der Aktion an. *Von Hand gelöst* liest zuerst das Gerät und wird abgelehnt (`still_present`), solange
-  noch etwas von der Änderung von DENIS da ist: in Kraft, von jemandem geändert (eine Abweichung), eingerichtet und noch nicht deployt, oder ein
-  PAN-OS-Tag noch registriert, während die Gruppe die Adresse nicht aufführt (4.7.0; vorher wurde eine geänderte oder nicht deployte Änderung als
-  *nicht feststellbar* beantwortet, und das Häkchen schloss den Datensatz). Heben Sie sie stattdessen auf: Die Aufhebung entfernt sie und liest sie zurück. Eine Entfernung, die wartet, weil jemand anderes ausstehende Änderungen auf dem Gerät hat (PAN-OS
-  ohne Commits mit Geltungsbereich, Check Point, FDM, FMC-Netzwerkgruppen, Juniper, SonicWall: Der Commit oder das Deployment, das DENIS braucht,
-  würde deren Arbeit veröffentlichen), sagt das (*The removal waits: …*, Code `held_by_pending` in der Verifikation der Zeile) und wird alle 5 Minuten
-  erneut versucht statt mit wachsendem Abstand; der Plan einer solchen Aktion sagt das im Voraus.
+* **`rollback_failed`.** DENIS konnte es nicht rückgängig machen, und es ist noch in Kraft. DENIS versucht es selbst
+  erneut; Sie können jetzt erneut versuchen oder, falls Sie es selbst am Gerät entfernt haben, es als von Hand gelöst
+  markieren (das Passwort ist nötig). Sehen Sie sich vorher das Gerät und die Schritte der Aktion an. *Von Hand
+  gelöst* liest zuerst das Gerät und wird abgelehnt (`still_present`), solange noch etwas von der Änderung von DENIS
+  da ist: in Kraft, von jemandem geändert (eine Abweichung), eingerichtet und noch nicht deployt, oder ein PAN-OS-Tag
+  noch registriert, während die Gruppe die Adresse nicht aufführt (4.7.0; vorher wurde eine geänderte oder nicht
+  deployte Änderung als *nicht feststellbar* beantwortet, und das Häkchen schloss den Datensatz). Heben Sie sie
+  stattdessen auf: Die Aufhebung entfernt sie und liest sie zurück. Seit 4.10.1 hat ein Fall einen Ausweg: Hat jemand
+  bearbeitet, was DENIS gemacht hat, und lässt die Aufhebung es deshalb stehen (eine Check-Point-Regel, einige der
+  Firewall-Optionen eines Proxmox-Gastes), antwortet die Anfrage `edited_on_device`, und Sie können bestätigen, dass
+  Sie es übernehmen. Der Datensatz schließt dann als *Außerhalb von DENIS geändert* (Grund im Statusprotokoll
+  `taken_over`, ein eigener Audit-Eintrag); an das Gerät wird nichts gesendet, und DENIS überwacht und beendet nicht
+  mehr, was dort übrig ist. Eine Entfernung, die wartet, weil jemand anderes ausstehende Änderungen auf dem Gerät hat
+  (PAN-OS ohne Commits mit Geltungsbereich, Check Point, FDM, FMC-Netzwerkgruppen, Juniper, SonicWall: Der Commit oder
+  das Deployment, das DENIS braucht, würde deren Arbeit veröffentlichen), sagt das (*The removal waits: …*, Code
+  `held_by_pending` in der Verifikation der Zeile) und wird alle 5 Minuten erneut versucht statt mit wachsendem
+  Abstand; der Plan einer solchen Aktion sagt das im Voraus.
 * **`restored_elsewhere` nach einem Neustart.** Ein Switch, der seit der Aktion neu gestartet ist, hat die Änderung von DENIS verloren (sie steht nur in der
   laufenden Konfiguration). Ist die Laufzeit des Switches kleiner als beim Anwenden, sagt die Zeile das, und das Zustandsprotokoll
   trägt den Grund `device_restarted` statt `drift`.
@@ -332,24 +351,14 @@ Weitere Situationen:
   eine Minute später, meist der nächste stündliche Durchlauf) schließt sie nur, wenn die Änderung immer noch nicht da ist. Ein Lesen dazwischen, das die
   Änderung zeigt, fängt von vorn an. Die Aufhebung bleibt die ganze Zeit möglich.
 * **Eine wiederholte Anfrage.** Eine zweimal gesendete Anfrage gibt die erste Antwort mit `"replayed": true` zurück und berührt das Gerät nicht
-  ein zweites Mal. Ein Anwenden, das abgelehnt wurde, bevor etwas geschrieben wurde (ein fehlendes Häkchen, eine zu kurze Begründung, das Stunden-
-  limit), verbraucht seinen Plan nicht: Erneutes Senden antwortet mit derselben Ablehnung oder geht durch, sobald die Ursache weg ist (4.5).
-* **DENIS wurde mittendrin angehalten (ein Update, ein Neustart, eine verlorene HA-Lease)** (4.5). Eine Aktion behält das vorgesehene Ende
-  vom Moment ihres Schreibens an, sodass eine abgebrochene trotzdem rechtzeitig endet (schlimmstenfalls spät, und dies wird gesagt). Eine
-  Aktion *Startet* oder *Wird entfernt*, die sich zwei Minuten nicht bewegt, sagt, dass sie länger dauert als üblich und wann
-  DENIS sie wieder ansieht (`stalled_until` in der API): zehn Minuten nach dem Stillstand, wenn ein anderer DENIS-Start sie zurückgelassen hat, 45
-  Minuten, wenn dieser vielleicht noch daran arbeitet (ein Firewall-Commit oder ein Deploy kann so lange dauern). Ein abgebrochenes Anwenden, das
-  einige seiner Schritte ausgeführt hatte, wird *Teilweise erledigt*, wird an seinem Ende aufgehoben und kann jetzt aufgehoben werden; eines, das nichts getan hat, wird
-  *Fehlgeschlagen*. *Von Hand gelöst* wird bei einer *Teilweise erledigt*-Aktion nur auf Ihr Wort (das Häkchen) akzeptiert, weil das Lesen des Geräts
-  den ausgeführten Teil nicht zeigen kann. Ein abgebrochenes oder nicht bestätigtes *Sitzungen beenden* verlässt die aktive Liste von
-  selbst (es hat nichts rückgängig zu machen).
+  ein zweites Mal. Ein Anwenden, das abgelehnt wurde, bevor etwas geschrieben wurde (ein fehlendes Häkchen, eine zu kurze Begründung, das Stundenlimit), verbraucht seinen Plan nicht: Erneutes Senden antwortet mit derselben Ablehnung oder geht durch, sobald die Ursache weg ist (4.5).
+* **DENIS wurde mittendrin angehalten (ein Update, ein Neustart, eine verlorene HA-Lease)** (4.5). Eine Aktion behält das vorgesehene Ende vom Moment ihres Schreibens an, sodass eine abgebrochene trotzdem rechtzeitig endet (schlimmstenfalls spät, und dies wird gesagt). Eine Aktion *Startet* oder *Wird entfernt*, die sich zwei Minuten nicht bewegt, sagt, dass sie länger dauert als üblich und wann DENIS sie wieder ansieht (`stalled_until` in der API): zehn Minuten nach dem Stillstand, wenn ein anderer DENIS-Start sie zurückgelassen hat, 45 Minuten, wenn dieser vielleicht noch daran arbeitet (ein Firewall-Commit oder ein Deploy kann so lange dauern). Liegt die auf der Aktion vermerkte Zeit in der Zukunft (eine Uhr, die vorging), zählen die zehn Minuten ab dem Moment, in dem dieser DENIS eine solche Aktion erstmals angesehen hat, und bei einem HA-Paar nicht vor dem Zeitpunkt, an dem dieser Knoten zum Leader wurde (seit 4.10.1). Ein abgebrochenes Anwenden, das einige seiner Schritte ausgeführt hatte, wird *Teilweise erledigt*, wird an seinem Ende aufgehoben und kann jetzt aufgehoben werden; eines ohne festgehaltenen Schritt wird *Nicht bestätigt*, behält sein Ende und wird erst dann *Fehlgeschlagen*, wenn auch ein zweites Lesen bei einer späteren Prüfung die Änderung nicht findet (4.10.1: Ein langsames Gerät kann sie noch gemacht haben; ein Palo-Alto-Tag wird schon beim ersten geschlossen). *Von Hand gelöst* wird bei einer *Teilweise erledigt*-Aktion nur auf Ihr Wort (das Häkchen) akzeptiert, weil das Lesen des Geräts den ausgeführten Teil nicht zeigen kann. Ein abgebrochenes oder nicht bestätigtes *Sitzungen beenden* verlässt die aktive Liste von selbst (es hat nichts rückgängig zu machen).
 * **Während eines Updates** (4.6.0). Jede Änderung, die DENIS an einem Gerät vornimmt, läuft durch ein Tor. Während DENIS sein
   Programm ersetzt (Sekunden), wird jedes Anwenden, Aufheben, Verlängern, Entfernen eines übriggebliebenen Objekts, jeder Schreibtest und jedes Wiedereinschalten eines Ports
   mit `updating` abgelehnt, und nichts wird gesendet: Versuchen Sie es eine Minute später erneut; der Ablaufjob und die stündlichen Prüfungen versuchen es von
   selbst wieder. Solange eine frisch installierte Version noch nicht bestätigt ist (einige Minuten), wartet nur, was DENIS selbst
   beginnen würde: Eine automatische Sperre durch eine Regel, eine Liste oder Autopilot wird nicht ausgeführt (`update_unconfirmed`, der Vorschlag bleibt
-  für eine Person, nichts wird in die Warteschlange gestellt), und die erneute Registrierung eines verlorenen Palo-Alto-Tags und die Reparatur einer MikroTik-Namens-
-  kette warten auf die nächste Prüfung nach der Bestätigung. Aufhebungen, Abläufe und das, was eine Person verlangt, laufen, mit einer
+  für eine Person, nichts wird in die Warteschlange gestellt), und die erneute Registrierung eines verlorenen Palo-Alto-Tags und die Reparatur einer MikroTik-Namenskette warten auf die nächste Prüfung nach der Bestätigung. Aufhebungen, Abläufe und das, was eine Person verlangt, laufen, mit einer
   Ausnahme seit 4.6.1: Solange ein Zurückgehen von diesem Update die Datenbank aus ihrer Kopie zurücksetzen würde, wird auch die neue
   Sperre, Quarantäne oder Portabschaltung einer Person abgelehnt (`update_unconfirmed_restore`, nichts wird gesendet oder festgehalten; die
   wiederhergestellte Kopie würde sie nicht kennen, während das Gerät sie behält; siehe [Updates](updates.md)). Ein Schreibtest
@@ -369,8 +378,7 @@ Weitere Situationen:
   oder `"acknowledged": ["live_actions_elsewhere"]` in der Aktualisierung. Eine über einen Konnektor gemachte Aktion, der nun auf ein anderes
   Gerät zeigt, wird dort nie aufgehoben, zurückgelesen oder verlängert: Ihre Aufhebung endet mit *Entfernen fehlgeschlagen* und dem Grund, und Sie entfernen die
   Änderung am alten Gerät und markieren sie als von Hand gelöst. Der Ort, an dem ein Konnektor handelt, zählt ebenso wie seine Adresse: Ein Wechsel
-  von Mandant, Abonnement oder Ressourcengruppe (Azure) ist auch „ein anderes Gerät“, ebenso ein Wechsel des Standorts eines UniFi-
-  Controllers (4.9.0; eine vorher festgehaltene Aktion wird nach dem Standort beurteilt, den ihr Datensatz nennt; Omada hält den Standort der
+  von Mandant, Abonnement oder Ressourcengruppe (Azure) ist auch „ein anderes Gerät“, ebenso ein Wechsel des Standorts eines UniFi-Controllers (4.9.0; eine vorher festgehaltene Aktion wird nach dem Standort beurteilt, den ihr Datensatz nennt; Omada hält den Standort der
   Sperre fest und hebt dort auf). Ein Konnektor, der seinen eigenen Ort mit
   der Aktion festhält (eine AWS-Region, ein FortiGate-VDOM, ein virtuelles PAN-OS-System), hebt dort auf, auch wenn sich die Einstellung geändert hat. Eine
   Aktion, die festgehalten wurde, bevor diese gespeichert wurden, wird allein nach der Adresse beurteilt.
@@ -382,8 +390,16 @@ Weitere Situationen:
   die Änderung von DENIS auf dem Gerät konfiguriert, aber noch nicht in Kraft ist, oder noch da, aber abgeschwächt (nicht mehr an erster Stelle, deaktiviert,
   geändert). Die Aktion bleibt dann aktiv (*Nicht bestätigt* oder in Kraft mit genanntem Unterschied) und wird nie als
   *Außerhalb von DENIS geändert* geschlossen.
-* **Die letzte Person, die aufheben darf.** Das Deaktivieren, Herabstufen oder Löschen des letzten Administrators, der Aktionen eines noch
-  aktiven Typs aufheben darf, wird abgelehnt, wie das Entziehen der Berechtigung (`nac_last_holder`, `409`) (4.5).
+* **Ein Weg in ein Konto, das mehr darf** (4.10.1). Niemand vergibt Berechtigungen, die er nicht hat, und niemand
+  übernimmt ein Konto, das sie hat: Es wieder zu einem aktivierten Administrator zu machen, sein Passwort
+  zurückzusetzen oder eine Single-Sign-on-Identität damit zu verknüpfen braucht einen Aufrufer, der jede dafür
+  gespeicherte Berechtigung hat (`nac_holder_protected`, `403`). Entziehen Sie sonst zuerst die Berechtigungen (wird
+  auditiert), oder verwenden Sie `denis user reset` und `denis user enable` auf dem Server.
+* **Die letzte Person, die aufheben darf.** Das Deaktivieren, Herabstufen oder Löschen des letzten Administrators, der
+  Aktionen eines noch aktiven Typs aufheben darf, wird abgelehnt, wie das Entziehen der Berechtigung
+  (`nac_last_holder`, `409`) (4.5). Ein auf einige Standorte beschränkter Administrator zählt nur für die Aktionen,
+  die er aufheben darf (Geräte, die an einen Standort gebunden sind, den er ändern darf), und das Beschränken eines
+  Kontos auf einige Standorte wird ebenso abgelehnt (4.10.1). Eine solche Beschränkung aufzuheben ist immer möglich.
 
 Allgemeinere Hilfe steht auf der Seite [Fehlerbehebung](troubleshooting.md).
 
@@ -458,6 +474,17 @@ Weg an, mit der Regel als Akteur:
   Firewalls, Access Points, Server). Die Schutzregeln, die für alle gelten, gelten auch hier: Verwaltungsports, der Port, hinter dem DENIS oder
   das Gateway liegt, und die Adressen auf Ihren „nie sperren“-Listen. Ein Uplink, ein Trunk oder ein anderer Port, der kein
   einfacher Access-Port ist, trägt immer eine Warnung, deshalb handelt die Automatisierung nie an ihm (eine Person kann es, von Hand).
+* **Nicht an einem Gerät, das jemand anderes gerade unter die Regel verschoben hat** (4.10.1). Tags, Typ, Zone,
+  Purdue-Ebene und Ruheprofil eines Geräts entscheiden, welche Regeln dafür gelten, und ein Editor oder ein
+  API-Token darf sie ändern. DENIS hält fest, wer eines dieser Felder zuletzt geändert hat. War es jemand anderes als
+  ein voller Administrator (ein Editor, ein auf einige Standorte beschränkter Administrator, ein API-Token, ein Link
+  für ein geplantes Gerät, eine Freigabe per Telefon, ein weitergeleiteter Kunde), überlässt die Automatisierung das
+  Gerät 24 Stunden lang und bis die Regel nach der Änderung erneut markiert wird einer Person (Code
+  `placement_changed`, an denselben Stellen wie die Codes oben). Um eine Regel erneut zu markieren, öffnen Sie sie,
+  geben Sie unter *Automatisch reagieren* Ihr Passwort ein und speichern Sie ohne Änderung: Probezeit und scharfer
+  Zustand bleiben. Für das Sperren durch Autopilot schalten Sie es aus und wieder ein. Das Markieren bestätigt jedes
+  bis dahin geänderte Gerät, sehen Sie sich diese also zuerst an (der Verlauf eines Geräts sagt, wer was geändert
+  hat). Die eigene Aktion einer Person wird nicht aufgehalten, und ein zuletzt vor 4.10.1 geändertes Gerät auch nicht.
 * **Jedes Mal erneut geprüft.** Der Administrator, der die Automatisierung eingeschaltet hat, muss noch existieren, noch ein aktiver
   Administrator ohne Standortbegrenzung sein und die Berechtigung noch haben. Andernfalls stoppt sich die Automatisierung selbst, sagt das auf jedem
   Benachrichtigungskanal und schreibt `nac.automation.suspended` ins Audit-Protokoll. Ein während dieser
@@ -500,17 +527,18 @@ Ein- und Ausschalten, jede Limitänderung, jeder übersprungene Vorschlag und je
 
 Jede Änderung der Sicherheitsoptionen eines Konnektors steht ebenfalls im Audit-Protokoll als `nac.connector.safety_options`, mit der Person,
 die sie vorgenommen hat, und für jede Option dem alten und neuen Wert: *DENIS erlauben, Sperrregeln zu erstellen*, die geschützten Adressen und
-Netzwerke, die gerouteten Netze, die höchstmögliche Regelzahl von DENIS, die Listen, Gruppen und VLANs, in denen es arbeitet, die TLS- und Host-Key-
-Prüfung, ein fest verankertes Zertifikat (mit kurzem Fingerabdruck benannt) und ob der Konnektor in Benutzung ist. Passwörter und
+Netzwerke, die gerouteten Netze, die höchstmögliche Regelzahl von DENIS, die Listen, Gruppen und VLANs, in denen es arbeitet, die TLS- und Host-Key-Prüfung, ein fest verankertes Zertifikat (mit kurzem Fingerabdruck benannt) und ob der Konnektor in Benutzung ist. Passwörter und
 Tokens werden dort nie geschrieben. Der Notschalter und das Stundenlimit (`nac.settings`) und die Laborschalter (`nac.lab`)
 werden ebenfalls mit ihrem vorherigen Wert festgehalten. Mit ausgeschalteter Sperrregel-Option, oder wenn sie als etwas anderes als ein echtes
 „an“ gespeichert ist, lehnt DENIS eine Datenflusssperre beim Plan und erneut beim Anwenden ab.
 
 ## Hands-off-Geräte
 
-An einigen Geräten handelt DENIS nie, was auch immer Sie verlangen: seine eigene Adresse, das Gateway, ein DNS- oder Verzeichnisserver und die Switches, die es liest. Jeder Konnektor hat außerdem eigene Nie-sperren-Listen (Adressen, Netzwerke, Hardwareadressen, VM-Namen). Diese bleiben genau wie sie sind.
+An einigen Geräten handelt DENIS nie, was auch immer Sie verlangen: seine eigene Adresse, das Gateway, ein DNS- oder Verzeichnisserver (nach dem Typ, den Sie ihm gegeben haben) und die Switches, die es liest. Jeder Konnektor hat außerdem eigene Nie-sperren-Listen (Adressen, Netzwerke, Hardwareadressen, VM-Namen). Diese bleiben genau wie sie sind.
 
 Darüber hinaus gibt es eine Liste für die ganze Installation, die **Hands-off-Liste**, im Abschnitt *Hands-off-Geräte* von **Netzwerk → Bereitschaft**: Geräte, an denen DENIS nie handelt. Ein Gerät darauf wird von jedem Konnektor und von jeder Switch-Port-Aktion abgelehnt („rühre nie meine Sicherheits-SPS an“, einmal gesagt). Ein Eintrag ist ein Gerät des Registers, eine IP-Adresse, eine MAC-Adresse oder ein Netzwerk. Derselbe Bildschirm zeigt auch, nur lesend, die eingebauten Regeln von DENIS und die Listen der Konnektoren, sodass die Antwort auf „Ist dieses Gerät geschützt, und warum?“ an einer Stelle steht.
+
+Eine Aktion an einem Switch-Port fragt auch nach den Geräten **hinter dem Port**. Wo die Ausrüstung sie nennt (Ports von UniFi, Meraki und MikroTik, der Netzwerkadapter eines Proxmox-Gastes oder einer Hyper-V-Maschine), lehnt DENIS den Port ab, wenn eines davon auf der Hands-off-Liste steht, DENIS, das Gateway oder Infrastruktur ist, auf der eigenen Nie-sperren-Liste des Konnektors steht oder das Gerät ist, von dem aus Sie angemeldet sind. Der Plan nennt die Geräte, die abgeschnitten werden. Sie werden unmittelbar vor dem Schreiben erneut gelesen, sodass auch ein Gerät gesehen wird, das nach dem Plan auf die Liste gesetzt oder eingesteckt wurde; eine nicht lesbare Liste lehnt den Port ab. Nennt die Ausrüstung kein Gerät oder mehr als 100, hat der Plan eine Warnung, die Sie ankreuzen, und die Automatisierung überlässt den Port einer Person. Eine Aufhebung wird dadurch nie aufgehalten.
 
 Ein Geräte-Eintrag folgt dem Gerät: Werden zwei Kopien eines Geräts zusammengeführt (die Kopie eines angeschlossenen Standorts in die lokale) oder eine gespaltene Hardwareadresse zurückgefaltet, nennt der Eintrag dann das verbleibende Gerät, wie es die Regelausnahmen und Überwachungen tun. Seit 4.6.2 gilt dasselbe für ein Zonenmitglied und für die Subjekte, ausgenommenen Subjekte und Gegenstellen einer Positivliste, die das Gerät auswählen (jede Änderung mit eigener Verlaufszeile), sowie für die Probeaufzeichnungen einer Regel und einen vorbereiteten Plan. Das geschieht anhand des Zusammenführungsdatensatzes, also auch nach einem dazwischenliegenden Neustart.
 
@@ -558,7 +586,7 @@ Warnung.
 des Dialogs bleibt an seinem Platz. Die Kopfzeile der Liste ist kurz (*Pfeile bewegen, Enter wählt*), damit die Schaltfläche zum Schließen auf ihrer Zeile bleibt.
 
 * *Was DENIS tut*: die Reaktionen, die der Server für dieses Ziel anbietet (Gerät sperren, seinen Port ausschalten, seine
-  Sitzungen beenden, das Gerät in Quarantäne setzen, **Eine Verbindung sperren …**), jeweils mit dem Netzwerkgerät, über das sie läuft, und der Markierung *Empfohlen*,
+  Sitzungen beenden, das Gerät in Quarantäne setzen, **Eine Verbindung blockieren…**), jeweils mit dem Netzwerkgerät, über das sie läuft, und der Markierung *Empfohlen*,
   wo sie zutrifft.
 * *Über*: ein Eintrag je Netzwerkgerät. Ein Gerät mit einer Methode ist eine Auswahl mit der Methode unter seinem Namen;
   ein Gerät mit zwei oder mehr Methoden ist eine Überschrift mit einer Auswahl je Methode, sodass die Wahl einer Methode das Gerät
@@ -594,38 +622,20 @@ Was nicht verfügbar ist, ist unter **Hier nicht verfügbar (n)** eingeklappt, m
 | Sicherheit | DENIS lehnt absichtlich ab, zum Beispiel weil das Gerät hands-off ist. |
 | Daten | DENIS fehlen Informationen, zum Beispiel hat es das Gerät an keinem Switch-Port gesehen. |
 
-**Die Adressen, die ein Gerät jetzt hat (4.2.1).** Überall, wo DENIS fragt, wo ein Gerät jetzt ist, gilt eine Regel: welche
-Firewall in seinem Weg liegt, an welcher Adresse der Dialog Reagieren und die Automatisierung handeln und die Prüfung, dass Adresse und
-Hardwareadresse eines Ziels zusammengehören. Die neueste Sichtung entscheidet. Die aktuelle IPv4-Adresse eines Geräts ist seine
-neueste; eine andere IPv4-Adresse gilt nur dann als aktuell, wenn sie innerhalb von zwei Minuten davon gesehen wurde (eine Schnittstelle, die
-wirklich zwei Adressen hat, wird die ganze Zeit mit beiden gesehen). Jede ältere Adresse ist Geschichte: Ein Laptop, der von Port zu
-Port oder von Netzwerk zu Netzwerk umzieht, wird danach beurteilt, wo er jetzt ist. Bei IPv6 zählt seine neueste Adresse, wenn sie
-innerhalb eines Tages vor der neuesten Sichtung des Geräts gesehen wurde, und jede andere, die innerhalb von 15 Minuten vor der neuesten Sichtung gesehen wurde.
-Netzwerkgeräte (Gateway, Router, Firewall, Switch, Access Point oder Controller) behalten jede Adresse des letzten
-Tages, weil ihre Schnittstellenadressen selten und zu unterschiedlichen Zeiten gesehen werden. Kennt DENIS das Gerät über
-mehrere Sensoren eines Standorts, zählen alle ihre Sichtungen als ein Gerät; ein Sensor eines anderen Standorts fügt nie eine Adresse hinzu
-(zwei Standorte können dieselben privaten Adressen verwenden). Eine mit zwei Hardwareadressen gesehene Adresse gehört der, die zuletzt mit ihr gesehen wurde;
-zwei Geräte, die gleichzeitig mit ihr gesehen wurden, sind ein Widerspruch, und der Plan lehnt ab. Der Schutz gegen Adresskonflikte
-(4.7.0: zwei Geräte, die jetzt laut Inventar allein die Zieladresse haben) nutzt dieselbe Regel: Eine Zeile, die mit
-der Adresse gesehen wurde, bevor ein anderes Gerät sie übernahm, ist Geschichte und nie ein zweiter Inhaber; zwei Geräte sind jetzt nur dann Inhaber,
-wenn beide bei IPv4 innerhalb von zwei Minuten voneinander, bei IPv6 innerhalb von fünfzehn Minuten mit der Adresse gesehen wurden. Ein Gerät mit
-kabelgebundener und WLAN-Schnittstelle hat zwei Hardwareadressen, also zwei aktuelle Adressen: Der Plan führt die andere Schnittstelle
-unter dem auf, was die Aktion nicht abdeckt. Wenn Sie auf ein Gerät reagieren, nimmt die Aktion seine neueste aktuelle
-Adresse in einem Netzwerk, das die Firewall routet, sonst seine neueste aktuelle IPv4-Adresse; der Plan zeigt die Adresse, an der er
-handelt. Der Plan beurteilt den Weg anhand jeder aktuellen Adresse des Geräts, nicht nur dieser: Eine Firewall, die nur
-eine ältere routet, liegt nicht im Weg, und der Plan verlangt, ihre Warnung abzuhaken. Kann die Geräteliste nicht gelesen werden, fällt DENIS
-nicht auf eine Zeile zurück: Der Weg ist nicht bekannt.
+**Die Adressen, die ein Gerät jetzt hat (4.2.1).** Überall, wo DENIS fragt, wo ein Gerät jetzt ist, gilt eine Regel: welche Firewall in seinem Weg liegt, an welcher Adresse der Dialog Reagieren und die Automatisierung handeln und die Prüfung, dass Adresse und Hardwareadresse eines Ziels zusammengehören. Die neueste Sichtung entscheidet. Die aktuelle IPv4-Adresse eines Geräts ist seine neueste; eine andere IPv4-Adresse gilt nur dann als aktuell, wenn sie innerhalb von zwei Minuten davon gesehen wurde (eine Schnittstelle, die wirklich zwei Adressen hat, wird die ganze Zeit mit beiden gesehen). Jede ältere Adresse ist Geschichte: Ein Laptop, der von Port zu Port oder von Netzwerk zu Netzwerk umzieht, wird danach beurteilt, wo er jetzt ist. Bei IPv6 zählt seine neueste Adresse, wenn sie innerhalb eines Tages vor der neuesten Sichtung des Geräts gesehen wurde, und jede andere, die innerhalb von 15 Minuten vor der neuesten Sichtung gesehen wurde. Netzwerkgeräte (Gateway, Router, Firewall, Switch, Access Point oder Controller) behalten jede Adresse des letzten Tages, weil ihre Schnittstellenadressen selten und zu unterschiedlichen Zeiten gesehen werden. Kennt DENIS das Gerät über mehrere Sensoren eines Standorts, zählen alle ihre Sichtungen als ein Gerät; ein Sensor eines anderen Standorts fügt nie eine Adresse hinzu (zwei Standorte können dieselben privaten Adressen verwenden). Eine mit zwei Hardwareadressen gesehene Adresse gehört der, die zuletzt mit ihr gesehen wurde; zwei Geräte, die gleichzeitig mit ihr gesehen wurden, sind ein Widerspruch, und der Plan lehnt ab. Der Schutz gegen Adresskonflikte (4.7.0: zwei Geräte, die jetzt laut Inventar allein die Zieladresse haben) nutzt dieselbe Regel: Eine Zeile, die mit der Adresse gesehen wurde, bevor ein anderes Gerät sie übernahm, ist Geschichte und nie ein zweiter Inhaber; zwei Geräte sind jetzt nur dann Inhaber, wenn beide bei IPv4 innerhalb von zwei Minuten voneinander, bei IPv6 innerhalb von fünfzehn Minuten mit der Adresse gesehen wurden. Ein Gerät mit kabelgebundener und WLAN-Schnittstelle hat zwei Hardwareadressen, also zwei aktuelle Adressen: Der Plan führt die andere Schnittstelle unter dem auf, was die Aktion nicht abdeckt. Wenn Sie auf ein Gerät reagieren, nimmt die Aktion seine neueste aktuelle Adresse in einem Netzwerk, das die Firewall routet, sonst seine neueste aktuelle IPv4-Adresse; der Plan zeigt die Adresse, an der er handelt. Der Plan beurteilt den Weg anhand jeder aktuellen Adresse des Geräts, nicht nur dieser: Eine Firewall, die nur eine ältere routet, liegt nicht im Weg, und der Plan verlangt, ihre Warnung abzuhaken. Verwendet ein Gerät zwei IPv4-Adressen gleichzeitig (innerhalb von zwei Minuten voneinander gesehen), trägt jede Firewall, die nur eine davon routet, diese Warnung, egal welche Adresse zuletzt gesehen wurde (seit 4.10.1), sodass die Automatisierung dann nicht handelt. Kann die Geräteliste nicht gelesen werden, fällt DENIS nicht auf eine Zeile zurück: Der Weg ist nicht bekannt.
 
-Die Ablehnungen für DENIS selbst, das Gateway und DNS- oder Verzeichnisserver betrachten weiterhin jede Adresse, die ein solches Gerät
-je hatte. Eine Adresse, mit der es nur mehr als einen Tag vor seiner eigenen neuesten Sichtung gesehen wurde und mit der seither ein anderes Gerät
-desselben Standorts gesehen wurde, führt nicht mehr zur Ablehnung: Stattdessen trägt der Plan die Warnung `protected_earlier`,
-die eine Person abhakt, nachdem sie geprüft hat, dass das geschützte Gerät sie nicht mehr verwendet; die Automatisierung handelt darauf nie. Eine
-link-lokale IPv6-Adresse (`fe80::`) verliert ihren Schutz nie auf diese Weise. Eine Gateway-Adresse, die DENIS gefunden hat (manuell,
-zuversichtlich oder wahrscheinlich), lehnt immer ab, wer auch immer zuletzt mit ihr gesehen wurde, wenn etwas anderes als DHCP-Antworten sie zeigt (eine
-Person hat sie bestätigt, der erfassende Host routet darüber, sie trägt Internetverkehr, oder ein abgefragter Switch routet
-dorthin). Eine Adresse, die nur DHCP-Antworten als Router nennen (in den letzten zwei Wochen), trägt stattdessen die Warnung
-`protected_dhcp_router`: Eine Person hakt sie ab, nachdem sie geprüft hat, dass es nicht das Gateway ist; die Automatisierung handelt nie
-darauf. Können die Gateway-Daten nicht gelesen werden, wird die Aktion abgelehnt (4.2.2).
+Die Ablehnungen für DENIS selbst, das Gateway und DNS- oder Verzeichnisserver (seit 4.10.1 eine Warnung, wenn nur ein
+offener Port oder ein geratener Typ das sagt) betrachten weiterhin jede Adresse, die ein solches Gerät je hatte. Eine
+Adresse, mit der es nur mehr als einen Tag vor seiner eigenen neuesten Sichtung gesehen wurde und mit der seither ein
+anderes Gerät desselben Standorts gesehen wurde, führt nicht mehr zur Ablehnung: Stattdessen trägt der Plan die
+Warnung `protected_earlier`, die eine Person abhakt, nachdem sie geprüft hat, dass das geschützte Gerät sie nicht mehr
+verwendet; die Automatisierung handelt darauf nie. Eine link-lokale IPv6-Adresse (`fe80::`) verliert ihren Schutz nie
+auf diese Weise. Eine Gateway-Adresse, die DENIS gefunden hat (manuell, zuversichtlich oder wahrscheinlich), lehnt
+immer ab, wer auch immer zuletzt mit ihr gesehen wurde, wenn etwas anderes als DHCP-Antworten sie zeigt (eine Person
+hat sie bestätigt, der erfassende Host routet darüber, sie trägt Internetverkehr, oder ein abgefragter Switch routet
+dorthin). Eine Adresse, die nur DHCP-Antworten als Router nennen (in den letzten zwei Wochen), trägt stattdessen die
+Warnung `protected_dhcp_router`: Eine Person hakt sie ab, nachdem sie geprüft hat, dass es nicht das Gateway ist; die
+Automatisierung handelt nie darauf. Können die Gateway-Daten nicht gelesen werden, wird die Aktion abgelehnt (4.2.2).
 
 **Das eigene Gerät des Konnektors (4.2.1).** Ein Konnektor handelt nie an dem Gerät, das er verwaltet: an der Adresse, die er zum
 Erreichen eingerichtet hat, an jeder Adresse, die sein Gerät selbst über eine authentifizierte Verbindung auflistet, an jeder Hardwareadresse des Geräts
@@ -658,7 +668,7 @@ unter *Weitere Geräte*. **Port ausschalten** und **Port in das Quarantäne-VLAN
 über den Switch, an dem das Gerät laut DENIS angeschlossen ist: Die eigene Port-Aktion eines Routers, Controllers oder Hypervisors
 handelt nie an einem Switch eines anderen Herstellers, und die Fähigkeitenliste markiert sie als *not the switch of this device*.
 
-**Ort.** Der Dialog sagt, wo das Gerät angeschlossen ist (in der Zeile unter dem Titel und in der Liste der Netzwerkgeräte), woher DENIS es weiß (*vom Gerät angekündigt*
+**Ort.** Der Dialog sagt, wo das Gerät angeschlossen ist (in der Zeile unter dem Titel und in der Liste der Netzwerkgeräte), woher DENIS es weiß (*vom Gerät selbst gemeldet*
 über LLDP oder *aus der Weiterleitungstabelle des Switches gelernt*) und wie alt die Lesung ist („switch read 3 minutes ago“). Eine
 LLDP-Ankündigung an einem Port, an dem die Weiterleitungstabelle desselben Switches das Gerät nicht mehr lernt, während sie es an einem
 anderen Port lernt, ist, wo das Gerät war, nicht wo es ist: Die Weiterleitungstabelle gewinnt. Eine Zuordnung an einen anderen Port in den
@@ -673,7 +683,7 @@ kürzlich hinzugefügten Switch oder einem erstmals gelesenen Port ist der Portv
 es wird keine Port-Aktion vorgeschlagen, bis er es nicht mehr ist. Kann der Verlauf nicht gelesen werden, wird ebenfalls keine Port-Aktion vorgeschlagen.
 Gegen die Ersatz-Switch-Daten der Tests getestet; nicht auf echten Geräten geprüft.
 
-**Langsame Methoden.** Eine Methode, die einen Commit auf der Firewall braucht (PAN-OS: die Sperrregel von *Eine Verbindung sperren*, die statischen Sperr-
+**Langsame Methoden.** Eine Methode, die einen Commit auf der Firewall braucht (PAN-OS: die Sperrregel von *Verbindung sperren*, die statischen Sperr-
 und Quarantänegruppen), sagt das in ihrer Zeile und im Plandialog: Der Commit dauert auf einem PA-220 Minuten. Für schnelle
 Eindämmung nutzen Sie *Gerät blockieren* mit der dynamischen Adressgruppe, die keinen Commit braucht und in Sekunden wirkt.
 
@@ -689,7 +699,7 @@ Jede Aktion beginnt als Plan. Der Dialog zeigt in drei Zeilen, was DENIS tun wü
 Laufzeit wählen, führt auf, was er abschneiden würde, zeigt jede Ablehnung und Warnung und fragt nach Ihrer Begründung und Ihrem Passwort.
 Auf einem Gerät ändert sich nichts, bis Sie auf Anwenden drücken.
 
-**Was das abdeckt.** Der Plan sagt genau, was die Aktion erreicht. Eine Aktion an einer Adresse (ein Gerät auf einer
+**Was das umfasst.** Der Plan sagt genau, was die Aktion erreicht. Eine Aktion an einer Adresse (ein Gerät auf einer
 Firewall blockieren, eine Quarantäne-Adressliste, Sitzungen nach Adresse beenden) deckt **diese eine Adresse** ab, IPv4 oder IPv6 wie genannt:
 Die anderen Adressen des Geräts (eine zweite Schnittstelle, seine IPv6-Adresse neben der IPv4-Adresse, eine Adresse in einem anderen
 Netzwerk) werden nicht abgedeckt, und der Plan führt die von DENIS in den letzten sieben Tagen gesehenen mit ihrem Alter auf, damit Sie
@@ -724,6 +734,10 @@ ein eigener Schritt der stündlichen Prüfung, mit der Aktion festgehalten und p
 ein Update bestätigt ist. Er ist ein neues Schreiben der Aktion und folgt daher auch dem, was eine neue Sperre befolgt (4.6.2): Solange der
 Konnektor pausiert ist oder die von der Aktion benötigten Laborschalter aus sind, wird nichts zurückgesetzt; die Aktion hält fest, warum
 (`repair_held` in ihrer Verifikation), und die Drift-Meldung sagt, dass DENIS es nicht geändert hat. Eine Aufhebung funktioniert weiterhin.
+
+**Verlängern fragt die Schutzprüfungen erneut (4.10.1).** Ein Verlängern wird abgelehnt (`409 not_extendable`),
+solange der Konnektor pausiert ist, und wenn das Gerät inzwischen eines geworden ist, das DENIS nie sperrt (Hands off,
+das Gateway, DENIS selbst). Eine Aufhebung funktioniert weiterhin.
 
 **Verlängern liest zuerst das Gerät.** Bevor das Ende verschoben wird, liest DENIS die Sperre vom Gerät zurück (außer wo der
 Konnektor das Ende auf dem Gerät selbst erneuert, wie Palo Alto bei einem befristeten Tag). In Kraft oder geändert, aber noch da: Die
@@ -829,6 +843,16 @@ Minute, fünf Minuten, eine Viertelstunde, dann stündlich); eine Aktion, die ei
 wird 10 Sekunden später erneut angeboten. Der erste Durchlauf nach einem Start wartet wie zuvor 20 Sekunden. Dokumentiert und durch
 Tests mit Testuhr geprüft (`nac_jobs_tests`); nicht auf echten Geräten gemessen.
 
+**Ein langsames Gerät hält die anderen nicht auf (4.10.1).** Der Ablauf-Job hebt auf bis zu vier Geräten gleichzeitig
+auf; die Aufhebungen auf einem Gerät folgen weiterhin aufeinander. Während er auf ein langsames Gerät wartet (ein
+Deployment auf einer Cisco-Firewall dauert Minuten), liest er das Journal alle 10 Sekunden erneut und hebt auf, was
+auf den anderen Geräten fällig geworden ist. Die stündliche Prüfung lässt ein Gerät, das eine Minute lang nichts
+gesagt hat, bis zu ihrem nächsten Durchgang liegen und macht mit den anderen weiter. Nach dem Neustart einer
+Palo-Alto-Firewall, die ihre Tags verloren hat, markiert DENIS zuerst jede betroffene Sperre als nicht bestätigt und
+registriert dann die Tags erneut, höchstens zwei Minuten je Durchgang; der nächste Durchgang macht weiter. Grenzen:
+Mehr als vier Geräte, die gleichzeitig nicht antworten, lassen die anderen weiterhin warten, und mehrere Aufhebungen
+auf einer Cisco FTD werden nacheinander deployt.
+
 **Die Jobs laufen die ganze Menge über mehrere Takte ab (4.5.3, vierte Durchsicht).** Ein Durchlauf des Ablaufjobs liest höchstens 40 Seiten zu 50 Zeilen. Ein dort
 endender Durchlauf merkt sich seine Stelle (`nac.expiry_cursor`, eine Speichereinstellung, die Neustart und Failover übersteht); der nächste Durchlauf macht dahinter weiter, und wenn er
 das Ende der Menge erreicht, läuft er vom Anfang bis zu der Stelle, an der er begann, und löscht die Stelle. Zeilen, die nach ihrem Versuch fällig bleiben (eine offene
@@ -914,8 +938,7 @@ derselben ID ersetzt, sehen Sie sich Switch und Port des Datensatzes an, bevor S
 
 **Über die alte Block-Anfrage gemachte Sperren.** Bis 4.6 konnte eine Sperre auch über die eigene Anfrage *Blockieren…* des
 Konnektors gemacht werden (in 4.7.0 ausgemustert). Die Liste markiert jede davon als „Alte Block-Anfrage“ (`legacy: true` in
-`GET /api/nac/connectors/blocked` und in `GET /api/nac/actions`). Seit 4.9.0 hebt DENIS sie nicht auf (UniFi-Client-
-Sperren ausgenommen, die die Startprüfung in gewöhnliche Aktionen umwandelt): *Aufheben* an einem solchen Datensatz antwortet `409` mit
+`GET /api/nac/connectors/blocked` und in `GET /api/nac/actions`). Seit 4.9.0 hebt DENIS sie nicht auf (UniFi-Client-Sperren ausgenommen, die die Startprüfung in gewöhnliche Aktionen umwandelt): *Aufheben* an einem solchen Datensatz antwortet `409` mit
 `code: legacy_row` und dem Satz, dass der Datensatz eine manuelle Aufhebung braucht, und an kein Gerät wird etwas gesendet.
 `POST /api/nac/connectors/{id}/plan` und `/apply` mit `action: unblock` antworten `410` mit `code: retired`, wie eine Sperre seit
 4.7.0. Heben Sie die Sperre selbst am Gerät auf und schließen Sie den Datensatz dann mit *Von Hand gelöst …*: eine Begründung, Ihr Passwort und
@@ -940,9 +963,9 @@ Zustandsgeschichte der Aktion (`unlisted_move`, Grund `unlisted`) und im Log mar
 | `pending` | Startet | ja | warn | `pending` | nichts | `disabled`, `unconfirmed`, `partial`, `failed`, `completed` |
 | `disabled` | In Kraft | ja | neutral | `enforced` | `check`, `release`, `extend`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `unconfirmed` | Nicht bestätigt | ja | warn | `unconfirmed` | `check`, `release`, `extend`, `resolve_by_hand` | `disabled`, `partial`, `rolling_back`, `restored`, `restored_elsewhere`, `failed`, `completed` |
-| `partial` | Teilweise erledigt | ja | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored` |
+| `partial` | Teilweise erledigt | ja | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `rolling_back` | Wird entfernt | ja | warn | `rolling_back` | nichts | `disabled`, `unconfirmed`, `partial`, `rolling_back`, `rollback_failed`, `restored`, `completed` |
-| `rollback_failed` | Entfernen fehlgeschlagen | ja | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored` |
+| `rollback_failed` | Entfernen fehlgeschlagen | ja | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored`, `restored_elsewhere` |
 | `restored` | Aufgehoben | nein (Verlauf) | ok | `restored` | nichts | nichts |
 | `restored_elsewhere` | Außerhalb von DENIS geändert | nein (Verlauf) | neutral | `restored` | nichts | nichts |
 | `failed` | Fehlgeschlagen | nein (Verlauf) | bad | `failed` | nichts | `unconfirmed` |
@@ -957,8 +980,7 @@ nicht als Ablehnung.
 
 Auf SQLite wird jedes Schreiben des Aktionsdatensatzes (die vor dem Ändern des Geräts geschriebene Absicht, jeder Schritt, jeder
 Zustandswechsel, ein genommener Plan) auf die Festplatte synchronisiert, bevor DENIS antwortet oder weitermacht (4.6.0): Ein Stromausfall nimmt keine Aktion zurück,
-auf die DENIS bereits gehandelt hat. Der Rest der Datenbank (Geräte, Datenverkehr, Metriken) wird wie zuvor seltener synchronisiert, sodass ein Strom-
-ausfall ihre letzten Momente verlieren kann. PostgreSQL synchronisiert jeden Commit nach seinen eigenen Einstellungen.
+auf die DENIS bereits gehandelt hat. Der Rest der Datenbank (Geräte, Datenverkehr, Metriken) wird wie zuvor seltener synchronisiert, sodass ein Stromausfall ihre letzten Momente verlieren kann. PostgreSQL synchronisiert jeden Commit nach seinen eigenen Einstellungen.
 
 ## Regelaktionen
 
@@ -1016,7 +1038,7 @@ Reaktion, wie lange (1 Stunde, sofern die Regel nichts anderes sagt) und über w
    innerhalb von drei Leseintervallen gesehen wurde. Ein nicht an einen Standort gebundener Konnektor zählt nur, wenn die Hardwareadresse zu Geräten
    eines Standorts gehört: Ein an zwei Standorten bekanntes Gerät wird nur von einem an den richtigen Standort gebundenen Konnektor aufgelistet. Die Karte sagt, wie der Controller es sieht (im WLAN an einem Access Point oder kabelgebunden hinter einem Switch). Das ist ein Beleg, kein Beweis, dass der Datenverkehr stoppt: Das Ergebnis der Aktion ist das eigene Zurücklesen des Controllers. Ein Konnektor, der das
    Gerät nicht auflistet, wird nie für Sie gewählt; Sie können ihn dennoch wählen, wenn Sie die Reaktion prüfen, mit seiner Warnung;
-3. eine Firewall, die *zum Routen dieses Netzwerks eingerichtet ist (nicht geprüft)*;
+3. eine Firewall, die *für das Routing dieses Netzes eingerichtet (nicht geprüft)* ist;
 4. bei einer Quarantäne *der Switch-Port, an dem das Gerät hängt*, nur wenn DENIS diesen Port sicher kennt und nichts anderes
    dahinter ist.
 
@@ -1032,7 +1054,7 @@ verwendet, wenn er handeln kann, und die Zeile sagt es, wenn er nicht kann.
   bis sich die Regel ändert; das zweite bietet an, eine Ausnahme hinzuzufügen.
 
 Ein Gerät und eine Regel haben höchstens eine wartende Reaktion. Eine Regel hat höchstens 20 wartende gleichzeitig und 10 neue pro Stunde;
-darüber sagt die Liste, dass die Regel zu breit sein kann, und bietet **Die Regel auf nur benachrichtigen umstellen** an. Keine Reaktion wird
+darüber sagt die Liste, dass die Regel zu breit sein kann, und bietet **Regel auf „nur benachrichtigen“ stellen** an. Keine Reaktion wird
 für ein Gerät auf der Hands-off-Liste vorbereitet, für das Gerät eines Konnektors oder Switches oder solange DENIS eine Aktion am
 Gerät hat und eine Stunde nach ihrem Ende. DENIS prüft eine wartende Reaktion alle 5 Minuten erneut: Sie wird geschlossen, wenn die
 Regel ausgeschaltet, gelöscht oder auf nur benachrichtigen gesetzt wird, wenn das Gerät hands-off wird oder wenn das Gerät bereits
@@ -1061,6 +1083,14 @@ Regel erlaubt es.
   90 Tage zum Vergleich lesbar.
 * **Zwei Treffer.** Eine IT-Regel handelt erst nach 2 Treffern im Abstand von mindestens 10 Minuten selbst. Eine Verbindungssperre braucht
   außerdem, dass der Administrator, der die Automatisierung eingeschaltet hat, die Berechtigung zum Sperren von Verbindungen hat.
+* **Nur, was das Gerät selbst geöffnet hat.** Eine Verbindung mit einer Adresse außerhalb wird beim lokalen Gerät
+  festgehalten, egal, wer sie geöffnet hat. Eine Zonenrichtlinie, eine IT-Regel und Autopilot bei einem Sperrvorschlag
+  handeln deshalb nur dann selbst, wenn DENIS die TCP-Handshakes gesehen hat und das Gerät genug der Verbindungen
+  hinter der Reaktion geöffnet hat: so viele, wie einen Sperrvorschlag ergeben (standardmäßig 3), bei einer
+  Zonenrichtlinie, 2 Treffer im Abstand von mindestens 10 Minuten bei einer IT-Regel. Hat die andere Seite sie
+  geöffnet, hat DENIS den Anfang nicht gesehen (eine schon lange offene Verbindung, ein älterer Agent), oder bei UDP
+  und anderen Protokollen ohne Handshake bleibt die Reaktion vorbereitet und wartet auf Sie (Code
+  `opener_not_confirmed`).
 * **Verbindungen einer IT-Regel.** Die Datenflussdatensätze von DENIS halten keine Richtung fest (der Port ist der kleinere der beiden), deshalb sagt eine
   von einer IT-Regel vorbereitete Verbindungssperre, dass die Richtung eine Vermutung von DENIS ist. Der Plan warnt davor, sodass eine solche Sperre
   immer auf Sie wartet; sperren Sie stattdessen das Gerät, wenn es von selbst geschehen soll. Eine Verbindung zu einer IPv6-Adresse wird
@@ -1075,8 +1105,7 @@ Regel erlaubt es.
   (dieselbe Reaktion), ohne Passwort.
 * **Die Automatisierung auszuschalten** pausiert jede automatische Regel: Sie bereiten stattdessen Reaktionen zur Freigabe vor.
 * **Von einer MSP-Konsole** ist „vorbereiten“ eine Änderung der Art Konfigurieren; „automatisch“ und das wirkliche Einschalten sind
-  Änderungen der Art Durchsetzen. Eine automatische Reaktion, die ein Techniker gewählt oder wirklich eingeschaltet hat, geht auf „vorbereiten“ zurück, wenn die MSP-
-  Verbindung endet.
+  Änderungen der Art Durchsetzen. Eine automatische Reaktion, die ein Techniker gewählt oder wirklich eingeschaltet hat, geht auf „vorbereiten“ zurück, wenn die MSP-Verbindung endet.
 
 Jede Änderung der Einstellung steht im Audit-Protokoll mit altem und neuem Wert (`policies.response`, durch `denis` bei
 den automatischen Änderungen), ebenso `policies.response.live`, `nac.prompt.dismissed`, `nac.prompt.reviewed`,
@@ -1143,7 +1172,7 @@ Alte Adressen funktionieren weiter: `#topology` öffnet *Netzwerk → Karte*, `#
 Felder, die jeder Firewall-Konnektor teilt. Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dem (i) eine kurze Notiz; die vollständige Erklärung steht hier. Die Felder, die zu einem Konnektor gehören, sind auf der Seite dieses Konnektors erklärt.
 
 - **Höchstens so viele Sperrregeln von DENIS**: DENIS lehnt eine neue Datenflusssperre ab, wenn es auf diesem Konnektor bereits so viele Sperrregeln verwaltet (Standard 50, von 1 bis 1000). Das Aufheben einer Sperre gibt einen Platz frei.
-- **Netzwerke, zwischen denen diese Firewall routet (CIDR, z. B. 10.0.0.0/24)**: Optional. Wenn gesetzt, warnt DENIS vor dem Sperren eines Datenflusses, bei dem ein Gerät in keinem dieser Netzwerke ist, weil der Datenverkehr diese Firewall vielleicht nie passiert. Lassen Sie es leer, wenn Sie nicht sicher sind: DENIS sagt dann nichts über den Weg.
+- **Netzwerke, zwischen denen diese Firewall routet (CIDR, z. B. 10.0.0.0/24)**: Optional. Wenn gesetzt, warnt DENIS vor dem Sperren eines Datenflusses, bei dem ein Gerät in keinem dieser Netzwerke ist, weil der Datenverkehr diese Firewall vielleicht nie passiert. Leer heißt: DENIS kann nicht sagen, ob die Firewall auf dem Weg liegt. Ihre Aktionen stehen dann unter *Weitere Geräte*, werden nie empfohlen und nie von der Automatik verwendet.
 
 ## Die Konnektorseiten
 
@@ -1156,4 +1185,4 @@ Felder, die jeder Firewall-Konnektor teilt. Die Konsole zeigt unter jedem Feld e
 des Inhabers, steht in [Validierung der Durchsetzung](nac/validation.md). Die Übersicht der Konnektoren steht unter
 [Zonen und Richtlinien](segmentation.md#durchsetzungs-konnektoren); die Aktions-API unter [API](api.md).
 
-<!-- source-sha256: dcb3345e79031de80c21bc15da9dc8e3121963851a5a9bfd839ebb0505be9e37 -->
+<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->

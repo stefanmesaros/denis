@@ -24,7 +24,7 @@ Jede Regel, die DENIS anlegt, hat die ID und den Anzeigenamen `denis-<tag>-<id>`
 
 ## Einrichtung
 
-1. **Block-Gruppe.** Legen Sie im NSX Manager eine **Gruppe** (*Inventory, Groups*) an, die DENIS gewidmet ist, mit einem statischen IP-Adress-Ausdruck (er darf leer beginnen), und eine **Sperrregel** der verteilten Firewall, die die Gruppe verwendet, nahe dem Anfang einer Sicherheitsrichtlinie. **DENIS besitzt den gesamten `IPAddressExpression` dieser Gruppe.** Fügen Sie ihr keine weiteren IP-Adressen von Hand hinzu: Das nächste Lesen-Ändern-Schreiben von DENIS ersetzt die Liste, die es gelesen hat. Ein Ausdruck anderer Art (eine Tag- oder Namensbedingung) in derselben Gruppe wird unverändert zurückgeschrieben.
+1. **Block-Gruppe.** Legen Sie im NSX Manager eine **Gruppe** (*Inventory, Groups*) an, die DENIS gewidmet ist, mit einem statischen IP-Adress-Ausdruck (er darf leer beginnen; nimmt DENIS die letzte Adresse heraus, entfernt es den ganzen Ausdruck, weil NSX mindestens eine Adresse darin verlangt: beste Vermutung, nicht auf einem Manager geprüft), und eine **Sperrregel** der verteilten Firewall, die die Gruppe verwendet, nahe dem Anfang einer Sicherheitsrichtlinie. Halten Sie die Gruppe für DENIS frei. Eine Adresse, die Sie von Hand hinzufügen, bleibt darin: DENIS fügt nur seine eigene Adresse hinzu und entfernt nur diese und schreibt alles andere in der Gruppe so zurück, wie es gelesen wurde. Eine Gruppe, deren Adressliste mit **AND** an eine andere Bedingung geknüpft ist, wird für eine Sperre abgelehnt, weil eine Adresse darin nicht für sich allein gesperrt wäre.
 2. **Quarantänegruppe (optional).** Legen Sie eine zweite Gruppe derselben Art und Ihre eigenen Regeln dafür an (DHCP, DNS, NTP und den Remediation-Server erlauben, den Rest sperren). Geben Sie DENIS ihre ID. Lassen Sie die Einstellung leer, um die Quarantäne auszuschalten.
 3. **Sicherheitsrichtlinie für Sperrregeln (nur für Datenflusssperren).** Legen Sie eine Sicherheitsrichtlinie (*Security, Distributed Firewall*) an, die für die Regeln von DENIS gedacht ist, in derselben Domäne, und geben Sie DENIS ihre ID:
    * ihr **applied to** muss die ganze verteilte Firewall (`DFW`) sein. DENIS lehnt eine Richtlinie mit eingeschränktem Geltungsbereich ab, weil eine Regel darin nicht jeden Workload abdecken würde;
@@ -34,14 +34,15 @@ Jede Regel, die DENIS anlegt, hat die ID und den Anzeigenamen `denis-<tag>-<id>`
 5. **Domänen-ID.** Der Standard für einen einzelnen Standort in NSX-T ist `default`. Jede Aktion hält die Domäne fest, in der sie gemacht wurde, und ihr Aufheben
    und Zurücklesen gehen dorthin. Solange der Konnektor aktive Aktionen hat, braucht eine Änderung der Domänen-ID dieselbe Bestätigung
    wie eine Änderung der Gruppen oder der Richtlinie.
-6. Füllen Sie den Konnektor aus: *Basis-URL*, *Benutzername*, *Passwort* (Geheimnis), *Domänen-ID*, *ID der Block-Gruppe*, optional *Id der Quarantänegruppe* und *Sicherheitsrichtlinie für DENIS-Sperrregeln* sowie die IP-Adressen, die nie gesperrt werden sollen.
-7. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln auf diesem NSX Manager schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Es braucht die ID der Sicherheitsrichtlinie oben. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+6. Füllen Sie den Konnektor aus: *Basis-URL*, *Benutzername*, *Passwort* (Geheimnis), *Domänen-ID*, *ID der Block-Gruppe*, optional *Id der Quarantänegruppe* und *Sicherheitsrichtlinie für DENIS-Sperrregeln* sowie die IP-Adressen, die nie gesperrt werden sollen. Hat der NSX Manager ein selbstsigniertes Zertifikat, lassen Sie *TLS-Zertifikat prüfen* angekreuzt und fügen Sie es als PEM in *Fest hinterlegtes Zertifikat* ein.
+7. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln auf diesem NSX Manager schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Es braucht die ID der Sicherheitsrichtlinie oben. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Realisierung und was „fertig“ bedeutet
 
 NSX speichert, was DENIS schreibt, als *Intent* und realisiert es dann auf den Hosts, einen Augenblick später. DENIS hält deshalb nach jedem Schreiben **auf die Realisierung warten** als eigenen Schritt fest und fragt den realisierten Zustand der Gruppe oder Richtlinie ab, im Abstand von einer Sekunde, höchstens 30 Mal:
 
-* `success` oder `partial_success` ist fertig;
+* `success` ist fertig;
+* `partial_success` lässt die Aktion *nicht bestätigt*: NSX meldet einige Hosts ohne die Änderung;
 * `failed` ist eine abgelehnte Aktion: Die von DENIS gespeicherte Änderung wird zurückgenommen, die Aktion endet als *fehlgeschlagen*, und lässt sich auch dieses Aufräumen nicht realisieren, ist die Aktion *teilweise angewendet* und bleibt aktiv, bis sie aufgehoben wird;
 * eine Abfrage, die ohne Antwort ausläuft, lässt die Aktion *nicht bestätigt*: Die Änderung ist in NSX gespeichert und kann durchaus in Kraft sein, aber DENIS sagt es nicht. Sie kann noch aufgehoben werden, und der Abgleich-Job schaut erneut.
 
@@ -49,7 +50,7 @@ Das Zurücklesen nach einem Schreiben liest die Gruppe oder die Regelliste erneu
 
 ## Gleichzeitige Bearbeitungen und Ratenbegrenzungen
 
-* **Ein Schreibvorgang auf eine Gruppe trägt die gelesene `_revision`.** Hat jemand anderes die Gruppe dazwischen geändert, lehnt NSX den Schreibvorgang ab (`409` oder `412`), und DENIS liest die Gruppe erneut und wiederholt die Änderung, höchstens dreimal, statt die andere Bearbeitung zu überschreiben. Nach dem dritten Versuch lehnt es ab und sagt das; die Gruppe ist unverändert. Die alten Wege (unten) behalten ihr früheres Verhalten und senden keine Revision.
+* **Ein Schreibvorgang auf eine Gruppe trägt die gelesene `_revision`.** Hat jemand anderes die Gruppe dazwischen geändert, lehnt NSX den Schreibvorgang ab (`409` oder `412`), und DENIS liest die Gruppe erneut und wiederholt die Änderung, höchstens dreimal, statt die andere Bearbeitung zu überschreiben. Nach dem dritten Versuch lehnt es ab und sagt das; die Gruppe ist unverändert.
 * **Ratenbegrenzungen.** Der NSX Manager antwortet mit `429` und einem `Retry-After`, wenn ein Client zu schnell fragt. DENIS wartet (jedes Mal höchstens 10 Sekunden) und wiederholt die Anfrage höchstens dreimal. Ein `429`, das nicht weggeht, ist eine Ablehnung, die nichts geändert hat.
 
 ## Minimale Berechtigungen
@@ -96,9 +97,9 @@ Instanzen aus früheren Versionen funktionieren weiter, und für sie ändert sic
 
 Ist **Virtuelle Maschinen dieses Hosts lesen (nur lesend)** angekreuzt (bei einem neuen Konnektor angekreuzt; ein vor 4.4 angelegter Konnektor bleibt aus, bis Sie es ankreuzen), liest DENIS die virtuellen Maschinen, ihre virtuellen Schnittstellen, die logischen Ports und die Segmente vom NSX Manager und zeichnet jede virtuelle Maschine unter den Host (Transportknoten), auf dem sie läuft, mit ihrem Segment als Port. Es werden nur `GET`-Anfragen gesendet, mit derselben Adresse, demselben Benutzer, Passwort und derselben Zertifikatseinstellung wie im Rest dieses Konnektors. Ein Nur-Lese-Konto (Auditor) genügt. Belegkennzeichnungen:
 
-* `documented` (geprüft am 2026-11-02, NSX-API-Leitfaden von Broadcom): Eine Listenantwort wird in Seiten geliefert, mit einem `cursor`, der für die nächste Seite zurückgegeben wird, und `result_count`. HTTP Basic verwendet dieser Konnektor bereits.
-* `best guess` (die Endpunktpfade werden von Werkzeugen Dritter genannt, zum Beispiel der NSX-T-Matrix von IP Fabric; die Feldlisten konnten nicht abgerufen werden, sie stehen in der OpenAPI-Datei eines laufenden Managers unter `/api/v1/spec/openapi/nsx_api.json`): `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` mit `ip_address` und `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`) und die Verknüpfungen zwischen ihnen (VM `external_id` = Schnittstelle `owner_vm_id`; Schnittstelle `lport_attachment_id` = Port `attachment.id`; Port `logical_switch_id` = Segment `unique_id`).
-* `verified`: noch nichts. Kein NSX Manager hat diese Aufrufe für DENIS beantwortet.
+* **dokumentiert** (geprüft am 2026-11-02, NSX-API-Leitfaden von Broadcom): Eine Listenantwort wird in Seiten geliefert, mit einem `cursor`, der für die nächste Seite zurückgegeben wird, und `result_count`. HTTP Basic verwendet dieser Konnektor bereits.
+* **beste Vermutung** (die Endpunktpfade werden von Werkzeugen Dritter genannt, zum Beispiel der NSX-T-Matrix von IP Fabric; die Feldlisten konnten nicht abgerufen werden, sie stehen in der OpenAPI-Datei eines laufenden Managers unter `/api/v1/spec/openapi/nsx_api.json`): `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` mit `ip_address` und `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`) und die Verknüpfungen zwischen ihnen (VM `external_id` = Schnittstelle `owner_vm_id`; Schnittstelle `lport_attachment_id` = Port `attachment.id`; Port `logical_switch_id` = Segment `unique_id`).
+* **verifiziert**: noch nichts. Kein NSX Manager hat diese Aufrufe für DENIS beantwortet.
 
 Grenzen und was ausgelassen wird:
 
@@ -111,7 +112,7 @@ Grenzen und was ausgelassen wird:
 
 Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine kurze Notiz. Die vollständige Erklärung jedes Feldes steht hier.
 
-- **Id der Quarantänegruppe (optional)**: Die Gruppe, die Sie für die Quarantäne angelegt haben. DENIS verschiebt eine Adresse hinein und wieder heraus, und sonst nichts (es besitzt die gesamte Adressliste der Gruppe): Was die Gruppe erreichen darf, entscheiden Ihre eigenen Regeln der verteilten Firewall. DENIS legt nie eine Erlaubnisregel an. Lassen Sie das Feld leer, um die Quarantäne auszuschalten.
+- **Id der Quarantänegruppe (optional)**: Die Gruppe, die Sie für die Quarantäne angelegt haben. DENIS verschiebt eine Adresse hinein und wieder heraus, und sonst nichts (eine von Hand hinzugefügte Adresse bleibt): Was die Gruppe erreichen darf, entscheiden Ihre eigenen Regeln der verteilten Firewall. DENIS legt nie eine Erlaubnisregel an. Lassen Sie das Feld leer, um die Quarantäne auszuschalten.
 - **Sicherheitsrichtlinie für DENIS-Sperrregeln (optional)**: Die Sicherheitsrichtlinie, die Sie für die Sperrregeln von DENIS angelegt haben, in derselben Domäne, auf die ganze verteilte Firewall angewendet und die erste in ihrer Kategorie. DENIS fügt nur seine eigenen Regeln darin hinzu und löscht nur diese und ändert die Richtlinie nie. Nur nötig für „DENIS erlauben, Sperrregeln zu erstellen“.
 - **DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen**: Standardmäßig aus. Ist es an, kann DENIS je Datenflusssperre eine Drop-Regel in der oben genannten Sicherheitsrichtlinie anlegen, mit den niedrigsten Sequenznummern dieser Richtlinie, mit dem Namen denis-... und dem Tag denis-owner, und sie wieder löschen, wenn die Aktion endet. Es legt nie eine Erlaubnisregel an. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
@@ -128,4 +129,15 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 * **`partial_success` ist nicht „realisiert“.** Der NSX Manager meldet einige Hosts ohne die Änderung; der Schritt ist *unbekannt* mit
   „realized on some hosts only“, und die Aktion bleibt *nicht bestätigt*, bis NSX vollen Erfolg meldet.
 
-<!-- source-sha256: a011977c2e53bf4485aaaacea030b38e563293b0d8ccb094b909f0177301d96c -->
+### 4.10.1
+
+* **Eine Datenflusssperre, deren Regeln im NSX Manager verschoben, deaktiviert oder bearbeitet wurden oder die eine
+  ihrer beiden Regeln verloren hat, ist eine Abweichung:** Die Aktion bleibt mit einer Meldung offen. Nur wenn keine
+  der Regeln mehr in der Richtlinie steht oder die Richtlinie selbst aus der Domäne der Aktion verschwunden ist, wird
+  sie als verschwunden geschlossen.
+* **Die Richtlinie für die Regeln von DENIS braucht eine niedrigere Sequenznummer als jede andere Richtlinie ihrer
+  Kategorie.** Auch eine gleiche Nummer wird abgelehnt, weil NSX nicht sagt, welche der beiden es zuerst anwendet
+  (beste Vermutung, nicht auf einem echten NSX Manager verifiziert). Wird später eine andere Richtlinie davor gesetzt,
+  zeigt die regelmäßige Prüfung eine Abweichung.
+
+<!-- source-sha256: b7c91cb46a3d0f49167861f875e08f1768cc703b4dbab90125a707828b6d363d -->

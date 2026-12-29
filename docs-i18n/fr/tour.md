@@ -55,8 +55,8 @@ données réelles propres à DENIS ou de la documentation réelle, jamais à par
   semaine »* : un équivalent en langage courant des filtres propres à la page Alertes.
 * **Rechercher une destination dans l’historique de tous les appareils.** *« Quelque chose a-t-il déjà parlé à 203.0.113.9 ? »*, *« quels
   appareils ont contacté 10.0.5.0/24 ? »* : cherche dans la référence apprise propre à chaque appareil et dans ses
-  [relations](concepts.md#relations-et-la-section-investiguer) enregistrées, pas seulement dans les alertes récentes. Uniquement une adresse IP
-  exacte ou une plage CIDR : DENIS ne garde pas quels noms de domaine un appareil a recherchés.
+  [relations](concepts.md#relations-et-la-section-investiguer) enregistrées, pas seulement dans les alertes récentes. Une adresse IP,
+  une plage CIDR ou, là où le DNS passif est activé, un nom de domaine ([la chasse aux domaines](passive-dns.md#la-chasse-aux-domaines)).
 * **Naviguer.** *« Emmène-moi à la carte du réseau »*, *« ouvre les paramètres SSO »*, *« montre-moi les appareils OT »* : saute directement
   là, comme en saisissant l’adresse, sans rien à lire ensuite.
 * **Répondre aux questions de procédure et de configuration** à partir de cette documentation même. *« Comment ajouter un commutateur ? »*, *« comment
@@ -224,14 +224,17 @@ La ligne de l’icône montre l’icône actuelle avec **Modifier…** juste à 
 
 ![La page Alertes sur les données de démonstration : sa propre page dans l’entrée de menu Alertes, avec les alertes ouvertes, leur score, leur type, l’appareil et ce qui s’est passé, et un lien vers l’incident auquel appartient une alerte](../../docs/img/alerts.png)
 
-**Alertes** est la liste de chaque signal ; le nombre à côté dans le menu est celui des alertes ouvertes (non acquittées, non
-discrètes), en couleur neutre, car une alerte seule n’appelle pas une personne. L’en-tête de la page dit combien
-sont ouvertes et combien d’entre elles appartiennent à un incident, avec un lien vers [Incidents](#incidents). Chaque alerte est **une ligne sur deux lignes de texte** (54 px) : gravité et score,
-la phrase unique (avec la pastille *Incident n°N*), puis l’appareil, le type et l’heure, et **Acquitter** ; les raisons du score sont dans la boîte de
-dialogue de l’alerte, pas dans la ligne. *Lignes compactes* (un commutateur de la rangée de contrôles, choix gardé par personne) en fait une seule ligne de 36 px. Le tri est un menu de la rangée de contrôles
-(ordre de priorité, plus récente, score le plus élevé, type, appareil, ce qui s’est passé). Une ligne qui appartient à un
-incident porte une pastille *Incident n°N* qui l’ouvre ; **Uniquement les alertes hors incident** masque ces lignes. Les réponses
-en attente et les questions d’Autopilot apparaissent dans des cartes en haut de cette page.
+**Alertes** est la liste de chaque signal ; le nombre à côté dans le menu est celui des alertes ouvertes (non
+acquittées, non discrètes ; les anciennes aussi, jusqu’à 1 000, puis la page dit qu’il y en a davantage), en couleur
+neutre, car une alerte seule n’appelle pas une personne. L’en-tête de la page dit combien sont ouvertes et combien
+d’entre elles appartiennent à un incident, avec un lien vers [Incidents](#incidents). Chaque alerte est **une ligne
+sur deux lignes de texte** (54 px) : gravité et score, la phrase unique (avec la pastille *Incident n°N*), puis
+l’appareil, le type et l’heure, et **Acquitter** ; les raisons du score sont dans la boîte de dialogue de l’alerte,
+pas dans la ligne. *Lignes compactes* (un commutateur de la rangée de contrôles, choix gardé par personne) en fait une
+seule ligne de 36 px. Le tri est un menu de la rangée de contrôles (ordre de priorité, plus récente, score le plus
+élevé, type, appareil, ce qui s’est passé). Une ligne qui appartient à un incident porte une pastille *Incident n°N*
+qui l’ouvre ; **Uniquement les alertes hors incident** masque ces lignes. Les réponses en attente et les questions
+d’Autopilot apparaissent dans des cartes en haut de cette page.
 
 Des choses qui ont changé, notées de 0 à 100 (élevé ≥ 70, moyen ≥ 50, faible ≥ 30 ; sous le score minimum, un événement est seulement
 journalisé). Cliquez sur une alerte pour toute l’histoire :
@@ -242,7 +245,7 @@ le nom de la règle comme titre, la phrase unique, les faits (appareil, cible, c
 de conseils (*Si c'est réel*, *Normal si*, *Étape suivante*), et des sections fermées pour *Investiguer*, *Score et détails de la règle*
 et *Notifications* ([la mise en page](alerting.md#la-boîte-de-dialogue-dalerte)). **Acquitter** une alerte quand elle est traitée,
 avec un motif facultatif (résolu / faux positif / comportement attendu) ; les alertes acquittées ne comptent plus
-dans le score de risque d’un appareil. Cochez plusieurs lignes pour les acquitter ensemble, ou **Tout confirmer**. Le même
+dans le score de risque d’un appareil. Cochez plusieurs lignes pour les acquitter ensemble, ou **Tout acquitter**. Le même
 type d’alerte répété pour le même appareil est replié en une ligne (« ×12, récurrent depuis… ») qui se déploie au clic.
 **Plus → Rendre cette règle muette pour cet appareil…** (administrateurs ; *Ne plus jamais alerter pour ceci* avant la 4.6.0) arrête cette règle
 pour cet appareil sans passer par la page Règles ; les alertes ultérieures ne sont pas enregistrées, pendant la durée que vous choisissez.
@@ -271,11 +274,13 @@ la page Alertes réduite aux alertes levées pendant ce temps, les acquittées a
 (**×** l’efface) ; l’adresse est `#alerts/time/<since>-<until>` (secondes Unix, la fin non incluse), et une heure
 plus ancienne que les alertes détenues par la console est lue sur le serveur.
 
-La boîte de dialogue d’une alerte appartenant à un incident commence par **Fait partie de l'incident n°N : titre (état).** et un lien
-**Ouvrir l'incident**. **Afficher ces N alertes dans la liste des alertes** dans un incident (adresse `#alerts/incident/<id>`)
-réduit la liste aux alertes de cet incident, les acquittées affichées aussi, avec une pastille **Incident n°N** (**×** l’efface).
-Les adresses `#alerts/<id>` et `#incidents/<id>` sont des formes courtes de `#alert/<id>` et `#incident/<id>` ; toute adresse
-qui fonctionnait auparavant fonctionne toujours.
+La boîte de dialogue d’une alerte appartenant à un incident commence par **Fait partie de l'incident n°N : titre
+(état).** et un lien **Ouvrir l'incident**. **Afficher ces N alertes dans la liste des alertes** dans un incident
+(adresse `#alerts/incident/<id>`) réduit la liste aux alertes de cet incident, les acquittées affichées aussi, avec
+une pastille **Incident n°N** (**×** l’efface). Les adresses `#alerts/<id>` et `#incidents/<id>` sont des formes
+courtes de `#alert/<id>` et `#incident/<id>` ; toute adresse qui fonctionnait auparavant fonctionne toujours. Une
+alerte qui n’est pas dans la liste chargée est cherchée parmi les 10 000 plus récentes ; quand elle n’y est pas
+trouvée, un message le dit (4.10.1).
 
 **Investiguer**, une section repliable de la même boîte de dialogue, montre l’alerte dans son contexte : les autres événements de l’appareil une
 heure de part et d’autre, ce que DENIS a enregistré entre l’appareil et l’autre partie de l’alerte, quels autres appareils ont contacté
@@ -399,8 +404,9 @@ Internet en haut, et les appareils sous chaque port de commutateur ou point d’
 Déplacez et zoomez avec la souris, un pincement sur le pavé tactile ou les boutons +/- ; **Ajuster** montre tout ; faites glisser une boîte pour la placer ; **Masquer de la carte**
 retire le bruit (rien n’est supprimé) ; la recherche, les filtres et une mini-carte gardent un grand site utilisable ; **Plein écran** donne à la carte toute la
 fenêtre. Cliquez sur une boîte pour ses détails, ses ports et les actions que vous pouvez effectuer dessus. Chaque câble dit comment DENIS le connaît : confirmé (l’équipement
-l’annonce par LLDP ou CDP), une meilleure supposition d’après les tables d’acheminement, ou défini à la main ([détails](switches.md)).
+l’annonce par LLDP ou CDP), une meilleure estimation d’après les tables d’acheminement, ou défini à la main ([détails](switches.md)).
 Les administrateurs enregistrent la disposition pour tout le monde (elle s’enregistre toute seule) ; tous les autres peuvent réorganiser la carte pour leur propre vue.
+Une recherche montre un appareil d’un groupe fermé ou d’une boîte masquée seulement pour l’instant : la disposition enregistrée ne change pas.
 L’image montre un réseau d’exemple généré avec ses groupes : la boîte *18 clients Wi-Fi* est sélectionnée, sous le point
 d’accès sur lequel ils sont, et le panneau latéral les liste.
 
@@ -487,9 +493,9 @@ appareils de mon réseau utilisent-ils, et qu’ai-je décidé pour chacun ?* Ce
 DNS passif, et elle ne porte pas de marque *Expérimental*.
 
 * **Une ligne par service d’IA** utilisé pendant la période choisie (7 ou 30 jours) : le service avec son fournisseur et son genre et
-  si la ligne de la liste est *documentée* ou une *meilleure supposition*, **Votre décision**, le nombre d’appareils, d’utilisateurs, de sites, les première
+  si la ligne de la liste est *documentée* ou une *meilleure estimation*, **Votre décision**, le nombre d’appareils, d’utilisateurs, de sites, les première
   et dernière observations, les jours d’utilisation (une bande de jours avec sa phrase) et les octets envoyés et reçus. Les octets sont marqués
-  d’un **≈** : ils sont comptés d’après l’adresse qu’un appareil a recherchée ; c’est donc une meilleure supposition, et la page dit *non compté*
+  d’un **≈** : ils sont comptés d’après l’adresse qu’un appareil a recherchée ; c’est donc une meilleure estimation, et la page dit *non compté*
   tant que le suivi des connexions est désactivé. Cliquez sur le nom d’un service pour déplier les appareils qui l’ont utilisé, avec leur site, service,
   type, jours, octets et la façon dont DENIS les a vus (réponse DNS ou nom de serveur TLS), et un lien qui ouvre la fenêtre de l’appareil.
 * **Votre décision** est *Autorisé*, *Non autorisé* ou *Non examiné*, chacune avec une marque, le mot et une forme de bordure, jamais la couleur
@@ -509,7 +515,7 @@ DNS passif, et elle ne porte pas de marque *Expérimental*.
 Dans la **fenêtre de l’appareil**, tant que l’aperçu est activé, Vue d'ensemble porte la ligne **Services d'IA** (jusqu’à trois, par exemple « ChatGPT
 (quotidien), API Anthropic (3 jours) », chacun un lien vers sa ligne ici, puis « et 2 de plus ») et Trafic porte la carte **Services d'IA** : par
 service, votre décision, les jours, les heures de la journée en mots (avec une bande à côté, jamais la couleur seule), les octets avec **≈**
-(une meilleure supposition), comment DENIS l’a vu et un lien vers l’alerte ouverte quand 20 Mo ou plus ont été envoyés en un jour. Quand il est désactivé, Vue d'ensemble dit
+(une meilleure estimation), comment DENIS l’a vu et un lien vers l’alerte ouverte quand 20 Mo ou plus ont été envoyés en un jour. Quand il est désactivé, Vue d'ensemble dit
 « non enregistré (l’aperçu de l’usage de l’IA est désactivé) » avec un lien vers *Réglages → Données*, et Trafic ne montre rien. Un appareil qui a répondu comme un
 serveur d’IA (Ollama, par exemple) a aussi la carte **Serveur d'IA sur cet appareil** dans Vue d'ensemble : le service, **✓ confirmé par sa
 réponse** ou **≈ (supposition d’après le port)** et, quand Internet l’a atteint, le constat issu de l’alerte ouverte avec un lien vers l’alerte (DENIS
@@ -604,7 +610,7 @@ Les comptes et les rôles (un *lecteur* lit, un *éditeur* modifie aussi les app
 les utilisateurs, les réglages et les règles) et les **jetons d’API** pour les scripts et Grafana.
 
 Les **jetons d’API (4.3)** n’atteignent que les domaines que vous cochez (appareils, alertes, réseau, rapports, métriques, etc.), chacun en *Lecture* ou
-*Lecture et modification*, et n’administrent jamais rien. Un jeton expire (90 jours par défaut ; *N'expire jamais* est permis, avec un
+*Lire et modifier*, et n’administrent jamais rien. Un jeton expire (90 jours par défaut ; *N'expire jamais* est permis, avec un
 avertissement), peut être **restreint** plus tard mais jamais élargi, **renouvelé** (l’ancienne valeur continue de fonctionner pendant un délai de grâce que vous choisissez)
 et **révoqué**. *Agit en tant que* permet à un jeton de fonctionner comme un compte de service (un compte lecteur ou éditeur que vous avez créé pour lui), avec l’accès aux sites de ce
 compte, de sorte qu’un jeton peut être limité à certains sites. Le jeton lui-même n’est affiché qu’une fois, à sa création ([API](api.md#jetons-dapi-pour-les-scripts-et-les-intégrations)).
@@ -643,7 +649,7 @@ retirées, et le journal d’audit le montre. Vérifiez la page Utilisateurs apr
 
 Tout ce qui concerne l’installation et pas les personnes, en douze catégories affichées en sous-menu sous
 *Réglages* : Système, Cet ordinateur, Notifications, Connexion et sécurité, Capture, Politique de réponse, Données, Intégrations, Fonctions d'IA, Autopilot,
-MSP et Personnalisation. (Avant la 4.9.0, *Cet ordinateur* faisait partie de *Système*, et *MSP* et *Personnalisation* étaient trois catégories nommées *Gestion MSP*, *Clients MSP* et *Image de marque et MSP* ; chaque ancienne adresse ouvre toujours le bon endroit.) Sous *MSP*, *Techniciens* (4.10.0) liste les techniciens du MSP : ajoutez-en un
+MSP et Personnalisation. (Avant la 4.9.0, *Cet ordinateur* faisait partie de *Système*, et *MSP* et *Personnalisation* étaient trois catégories nommées *Gestion par un MSP*, *Clients du MSP* et *Image de marque et MSP* ; chaque ancienne adresse ouvre toujours le bon endroit.) Sous *MSP*, *Techniciens* (4.10.0) liste les techniciens du MSP : ajoutez-en un
 (son mot de passe n’est affiché qu’une fois), choisissez les clients qu’il peut ouvrir, désactivez-le, donnez-lui un nouveau mot de passe ou retirez ses deuxièmes
 étapes ; les modifications qui donnent un accès demandent *Confirmez que c'est bien vous* (votre mot de passe et un code de votre application d’authentification). Au-dessus, *Configurer
 ce DENIS comme MSP* (4.10.0, tranche 2) liste ce dont un MSP a besoin, chaque ligne terminée, à faire, demandant votre attention ou ce que DENIS
@@ -658,7 +664,7 @@ essayés, *Appairé*), donnez l’accès aux techniciens, suspendez, retirez, d�
   les mises à jour du système d’exploitation, les redémarrages, les processeurs que DENIS peut utiliser et les tâches de l’hôte ; Expérimental, désactivé par défaut,
   [détails](host-care.md)) et le **paquet de diagnostic** (un fichier créé sur cet ordinateur, après que vous avez vu exactement ce qu’il contient, les adresses étant omises sauf si vous les cochez).
 * **Notifications** : les canaux où sont envoyées les alertes ([Alertes sortantes](alerting.md)).
-* **Connexion et sécurité** : qui doit utiliser une deuxième étape, la connexion par passkey uniquement, l’authentification unique (OIDC), le certificat
+* **Connexion et sécurité** : qui doit utiliser une deuxième étape, la connexion par clé d’accès uniquement, l’authentification unique (OIDC), le certificat
   HTTPS (téléchargez l’autorité de certification locale, ou utilisez le vôtre).
 * **Capture** : ce que DENIS voit : les interfaces de découverte et de miroir et l’écouteur des agents (sous *Avancé* : trafic est-ouest,
   DNS passif et Sampled Values IEC 61850, chacun désactivé par défaut), les paquets en double (comptés par défaut), les **Réseaux séparés**
@@ -764,22 +770,24 @@ Sous *Réglages* → **Capture** → **Intelligence réseau** :
 
 ## Utilisateurs : deuxième étape et Connexion et sécurité
 
-La page *Utilisateurs* montre comment chaque personne se connecte (application d’authentification, passkeys), et **Réinitialiser** retire
+La page *Utilisateurs* montre comment chaque personne se connecte (application d’authentification, clés d’accès), et **Réinitialiser** retire
 l’application d’authentification de quelqu’un après la perte d’un téléphone. Sous *Réglages* → **Connexion et sécurité**, un administrateur peut exiger une deuxième
-étape pour les administrateurs ou pour tout le monde et, séparément, exiger une **passkey uniquement** (une fois qu’une personne concernée en a
+étape pour les administrateurs ou pour tout le monde et, séparément, exiger une **clé d’accès uniquement** (une fois qu’une personne concernée en a
 ajouté une, son mot de passe n’ouvre plus de session).
 
 ## Journal d’audit (administrateurs)
 
 ![Journal d’audit](../../docs/img/audit.png)
 
-Chaque connexion, modification, changement d’utilisateur, de jeton, de canal et de règle, avec qui l’a fait, filtrable, les 100 à 1000 dernières entrées.
+Chaque connexion, modification, changement d’utilisateur, de jeton, de canal et de règle, avec qui l’a fait, filtrable
+par texte et par période. Les 2 000 entrées les plus récentes de la période sont lues d’un coup ; **Charger les
+entrées plus anciennes** sous le tableau lit les 2 000 suivantes (4.10.1).
 
 ## Mon compte
 
 ![Mon compte](../../docs/img/account.png)
 
-Cliquez sur votre nom dans l’en-tête. Chaque cadre de la page est une carte. Ici vous changez votre **mot de passe** et gérez vos **passkeys** : connectez-vous avec une
+Cliquez sur votre nom dans l’en-tête. Chaque cadre de la page est une carte. Ici vous changez votre **mot de passe** et gérez vos **clés d’accès** : connectez-vous avec une
 empreinte digitale, un visage, le code PIN de l’appareil ou une clé de sécurité au lieu d’un mot de passe, une par appareil ([détails](security.md#clés-daccès)),
 et une **application d’authentification** comme deuxième étape après le mot de passe, avec des codes de récupération ([détails](security.md#application-dauthentification-totp)).
 
@@ -787,13 +795,14 @@ et une **application d’authentification** comme deuxième étape après le mot
 
 ![Rapports](../../docs/img/reports.png)
 
-La page **Rapports** (Analyse) conserve des instantanés de votre réseau sur le serveur DENIS. Un rapport est une page
+La page **Rapports** (*Gouvernance*) conserve des instantanés de votre réseau sur le serveur DENIS. Un rapport est une page
 autonome : résumé, vue d’ensemble de la conformité, constats, risques acceptés, tendances, appareils par risque, alertes et cycle de vie. Il
 porte votre image de marque. **Ouvrir**-le, **Télécharger**-le en un seul fichier HTML, ou imprimez-le (ou enregistrez-le en PDF) pour le remettre à un
 client ou à un auditeur.
 
-* **Créer un rapport maintenant** (éditeurs et administrateurs) pour les 7 derniers jours jusqu’à un an. Le rapport est conservé ; celui
-  du mois dernier est donc toujours là le mois prochain, exactement tel qu’il était.
+* **Créer un rapport maintenant** (éditeurs et administrateurs) pour les 7 derniers jours jusqu’à un an. Le rapport
+  est conservé ; celui du mois dernier est donc toujours là le mois prochain, exactement tel qu’il était. Quand il est
+  prêt, la page le dit avec un bouton **Ouvrir** ; aucune fenêtre ne s’ouvre d’elle-même.
 * **Planifier** (administrateurs) : chaque semaine ou chaque mois, couvrant une période que vous choisissez, avec en option l’envoi par e-mail d’un
   lien quand il est prêt. La liste dit sous chaque rapport planifié s’il a été envoyé par e-mail (« Envoyé par e-mail à 3 ») ou pourquoi non
   (pas d’URL publique, pas de canal e-mail, ou l’erreur du serveur de messagerie) ; une tentative est faite par rapport. DENIS garde les N rapports planifiés les plus récents et supprime les plus anciens ; des rapports que vous avez faits à la
@@ -809,4 +818,4 @@ client ou à un auditeur.
 
 `/report?days=7` donne toujours un rapport en direct qui n’est pas enregistré (voir l’[API](api.md)).
 
-<!-- source-sha256: de7e503c6d69a0600ce67f58b8cb93b7aa6b44b630c757f46caa5086da6638c8 -->
+<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->

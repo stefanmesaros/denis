@@ -78,7 +78,7 @@
         "readOnlyHint": true,
         "title": "Health notes"
       },
-      "description": "The Health notes of this DENIS console (level and sentence), each background job's state and failure counts, and the packet capture's state and drops per interface. It never contains file paths, file sizes or error texts.",
+      "description": "The Health notes of this DENIS console (level and sentence), each background job's state and failure counts, and the packet capture's state and drops per interface. Of the values of a sentence only counts, ages and the names of switches are given; every other place stays empty. It never contains file paths, file sizes or error texts.",
       "fields": [
         {
           "as": "version",
@@ -100,8 +100,80 @@
             },
             {
               "as": "values",
+              "fields": [
+                {
+                  "as": "n",
+                  "from": "n",
+                  "kind": "figure"
+                },
+                {
+                  "as": "count",
+                  "from": "count",
+                  "kind": "figure"
+                },
+                {
+                  "as": "total",
+                  "from": "total",
+                  "kind": "figure"
+                },
+                {
+                  "as": "percent",
+                  "from": "percent",
+                  "kind": "figure"
+                },
+                {
+                  "as": "cap",
+                  "from": "cap",
+                  "kind": "figure"
+                },
+                {
+                  "as": "max",
+                  "from": "max",
+                  "kind": "figure"
+                },
+                {
+                  "as": "age",
+                  "from": "age",
+                  "kind": "figure"
+                },
+                {
+                  "as": "last",
+                  "from": "last",
+                  "kind": "figure"
+                },
+                {
+                  "as": "every",
+                  "from": "every",
+                  "kind": "figure"
+                },
+                {
+                  "as": "minutes",
+                  "from": "minutes",
+                  "kind": "figure"
+                },
+                {
+                  "as": "hours",
+                  "from": "hours",
+                  "kind": "figure"
+                },
+                {
+                  "as": "dropped",
+                  "from": "dropped",
+                  "kind": "figure"
+                },
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "switches",
+                  "from": "switches",
+                  "kind": "observed_text"
+                }
+              ],
               "from": "vars",
-              "kind": "observed_text"
+              "kind": "named"
             }
           ],
           "from": "warnings",
@@ -1185,7 +1257,7 @@
             },
             {
               "places": [],
-              "sentence": "This device has more connections or edits than the timeline reads at once, so some older ones may not be listed."
+              "sentence": "This device has more connections, alerts or edits than the timeline reads at once, so some older ones may not be listed."
             },
             {
               "places": [],

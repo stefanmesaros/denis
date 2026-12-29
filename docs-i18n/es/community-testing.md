@@ -13,9 +13,8 @@ telemetría. Además de la comprobación de actualizaciones (`api.github.com` ca
 puede llegar a GitHub; `--no-update-check` la desactiva), descarga algunas listas de datos y consulta nombres de
 direcciones externas; nada de ello informa de cómo usa usted DENIS. Vea [Seguridad](security.md#modelo-de-amenazas).
 
-**Estado, con franqueza.** La [tabla del estado de las integraciones del README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validated-and-what-is-not) dice qué está validado y qué no. Las integraciones con cortafuegos, conmutadores, servicios en la nube y de directorio se
-construyeron a partir de la documentación de los fabricantes y de datos de prueba. Ninguna de ellas se ha validado
-todavía de forma independiente con un dispositivo o servicio real. Si tiene uno, eso es exactamente lo que queremos
+**Estado, con franqueza.** La [tabla del estado de las integraciones del README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validado-and-what-is-not) dice qué está validado y qué no. Las integraciones con cortafuegos, switches, servicios en la nube y de directorio se
+construyeron a partir de la documentación de los fabricantes y de datos de prueba. Algunas acciones las ha comprobado después el responsable del proyecto en equipo real ([Validación](nac/validation.md) nombra cada una); nadie independiente ha validado ninguna todavía. Si tiene un dispositivo, eso es exactamente lo que queremos
 saber, y un informe de «no funcionó» es tan útil como uno de «funcionó».
 
 ## 1. Instalación
@@ -28,9 +27,7 @@ También hay una [imagen de Docker](docker.md). Todavía no existe un recolector
 * **Servicio permanente en Linux:** el instalador firmado, vea [Instalación y despliegue](deployment.md):
 
   ```bash
-  curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-  less install.sh        # read it first if you like
-  sudo bash install.sh
+  sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
   ```
 
 * **Docker:** `docker compose up demo` para la demo; la captura real necesita la red del host, vea
@@ -63,7 +60,7 @@ forma de que DENIS vea el tráfico entre *otros* dispositivos. **No es obligator
 dispositivos mediante el tráfico de difusión y multidifusión que llega a su propia tarjeta de red (ARP, DHCP, mDNS,
 SSDP, LLDP) más un barrido activo, lo que basta para descubrir dispositivos. Con un puerto espejo obtiene además las
 líneas base de tráfico por dispositivo, quién habla con quién y las conversaciones industriales (OT). Para usarlo,
-configure el espejo en su conmutador, elija la interfaz en *Ajustes → Interfaces de captura* y arranque con `--flows`
+configure el espejo en su switch, elija la interfaz en *Ajustes → Interfaces de captura* y arranque con `--flows`
 (o `--profile ot` en una red industrial). Detalles:
 [Conceptos › Visibilidad](concepts.md#visibilidad-qué-se-puede-ver-desde-dónde).
 
@@ -102,7 +99,7 @@ plantilla que corresponda:
 |---|---|
 | Un fallo, un error o algo que no funciona como está documentado | **Bug report** |
 | Un dispositivo con el tipo, fabricante, sistema operativo o nombre equivocado | **Incorrect device fingerprint** |
-| Una integración de cortafuegos, conmutador, nube, directorio u otra, funcione o no | **Integration testing feedback** |
+| Una integración de cortafuegos, switch, nube, directorio u otra, funcione o no | **Integration testing feedback** |
 | Algo que DENIS debería hacer y no hace | **Feature request** |
 | Una vulnerabilidad de seguridad | **No abra una incidencia.** Vea [SECURITY.md](https://github.com/stefanmesaros/denis/blob/main/SECURITY.md) |
 
@@ -150,4 +147,4 @@ Consejo: sustituya los valores por `<redacted>` en lugar de borrar la línea, pa
 * Únase a la [comunidad de Discord](https://discord.gg/QznSz2tCn) y cuente a otros probadores qué ha funcionado en su
   hardware.
 
-<!-- source-sha256: 949e176be39f4c743cf27394c41259e35fcf27b68dca3661a1012a614c069752 -->
+<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->

@@ -4,7 +4,7 @@
 
 Stav: **Experimentálny.** Všetko nižšie bolo postavené podľa zverejnenej referencie Management API spoločnosti Check Point a skontrolované proti simulovanému Management Serveru vo vlastných testoch DENIS. Nikdy to nebežalo proti skutočnému Security Management Serveru. Správanie výrobcu, ktoré je stále neoverené, je uvedené nižšie v časti *Overené a neoverené*.
 
-Laboratórne použitie: staré blokovanie (*Zablokovať zariadenie*, skupina adries) je povolené len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Karanténa a blokovanie tokov sú nové vo verzii 4.1 a potrebujú tento prepínač a tiež *Povoliť experimentálne vynucovacie akcie*. Blokovanie toku potrebuje aj zaškrtnuté *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* na tomto konektore. Testovanie, čítanie a uvoľnenie fungujú vždy.
+Laboratórne použitie: staré blokovanie (*Zablokovať zariadenie*, skupina adries) je povolené len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Karanténa a blokovanie tokov sú nové vo verzii 4.1 a potrebujú tento prepínač a tiež *Povoliť experimentálne akcie (laboratórne použitie)*. Blokovanie toku potrebuje aj zaškrtnuté *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* na tomto konektore. Testovanie, čítanie a uvoľnenie fungujú vždy.
 
 Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre lokálnu slučku, nešpecifikovanú, všesmerovú alebo multicastovú adresu, pre samotný DENIS a pre bránu, pre DNS a adresárové servery, pre všetko v *Tieto IP adresy nikdy neblokovať* a pre adresu, cez ktorú sa dostávate ku konzole. Uvoľnenie sa z týchto dôvodov nikdy neodmietne.
 
@@ -38,7 +38,7 @@ Každý objekt, ktorý DENIS vytvorí, nesie vo svojom komentári značku (`DENI
 * **Inštalácia posunie na brány všetko, čo je v balíku už publikované**, vrátane publikovaných zmien iných administrátorov, ktoré ešte neboli nainštalované. DENIS to ukazuje v každom pláne (a existujúce upozornenie, že inštalácia zverejní aj akúkoľvek inú čakajúcu zmenu politiky v balíku, zostáva).
 * Publish aj inštalácia môžu trvať minúty. Časový limit akcie sa začína, keď sa inštalácia skončila.
 
-Uvoľnenie odstráni člena (a objekt hostiteľa), publikuje a nainštaluje. Uvoľnenie, ktorého skorší pokus publikoval, ale nenainštaloval, už len inštaluje. Ak Check Point odmietne alebo prekážajú nepublikované zmeny iného administrátora, akcia zostáva aktívna a DENIS to skúša znova s rastúcimi prestávkami a povie vám to.
+Uvoľnenie odstráni člena (a objekt hostiteľa), publikuje a nainštaluje. Uvoľnenie, ktorého skorší pokus publikoval, ale nenainštaloval, už len inštaluje. DENIS inštaluje iba na brány, ktoré menujú nastavenia konektora; keď bolo blokovanie nainštalované aj na bráne, ktorá už menovaná nie je, akcia zostane otvorená a túto bránu pomenuje, kým sa na ňu nenainštaluje politika bez blokovania (4.10.1). Ak Check Point odmietne alebo prekážajú nepublikované zmeny iného administrátora, akcia zostáva aktívna a DENIS to skúša znova s rastúcimi prestávkami a povie vám to.
 
 ## Nastavenie na Check Point
 
@@ -49,7 +49,7 @@ Skôr než sa na to spoľahnete, overte si toto v dokumentácii Check Point pre 
 3. **Blokovanie tokov (voliteľné).** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS tu zapisuje prístupové pravidlá. Predvolene je vypnuté; jeho zapnutie vyžaduje znova vaše heslo, ako zapnutie vynucovania. Uveďte **prístupovú vrstvu** (predvolene `Network`), do ktorej DENIS dáva svoje pravidlá navrch. Pravidlo vo vyššej vrstve alebo zdedené pravidlo z vyššej politiky môže prevádzku stále prepustiť skôr, než sa na pravidlo DENIS pozrie, a DENIS to nevidí.
 4. **Administrátor pre DENIS** (alebo **API kľúč**, R81.20 a novší) s profilom oprávnení, ktorý smie čítať a upravovať objekty a prístupovú vrstvu, publikovať, inštalovať politiku na brány a **čítať relácie iných administrátorov** (kvôli kontrole vyššie; či profil smie čítať relácie, je **[verify]**). Použite samostatný účet a zapnite Management API (*Manage & Settings → Blades → Management API*).
 5. **Balík politík a brány.** Uveďte balík politík a objekty brán alebo klastrov, na ktoré inštalácia mieri (aspoň jeden).
-6. **V DENIS** (*Sieť → Zariadenia → Pridať konektor → Check Point*): **základná URL**, **režim overovania**, **používateľské meno** (režim s heslom), **tajomstvo** (ukladá sa zapečatené ako `nac.checkpoint.password` alebo `nac.checkpoint.api_key`), **doména** (len Multi-Domain), **balík politík**, **brány**, **blokovacia skupina**, voliteľná **karanténna skupina** a **prístupová vrstva** a adresy, ktoré sa nikdy neblokujú. Kým má konektor aktívne akcie, zmena domény je odmietnutá ako zmena základnej URL: ich uvoľnenie by sa pozeralo do druhej domény.
+6. **V DENIS** (*Sieť → Sieťové prvky → Pridať konektor → Check Point*): **základná URL**, **režim overovania**, **používateľské meno** (režim s heslom), **tajomstvo** (ukladá sa zapečatené ako `nac.checkpoint.password` alebo `nac.checkpoint.api_key`), **doména** (len Multi-Domain), **balík politík**, **brány**, **blokovacia skupina**, voliteľná **karanténna skupina** a **prístupová vrstva** a adresy, ktoré sa nikdy neblokujú. Kým má konektor aktívne akcie, zmena domény je odmietnutá ako zmena základnej URL: ich uvoľnenie by sa pozeralo do druhej domény.
 
 ## Čo DENIS zaznamenáva
 
@@ -70,7 +70,7 @@ V SmartConsole najprv odstráňte člena zo svojej skupiny, zmažte objekty host
 * **Overené (proti lokálnemu simulovanému Management Serveru cez TLS, v sade testov):** poradie požiadaviek a to, že je rovnaké pri starých cestách, odmietnutie, kým má iný administrátor nepublikované zmeny (aj keď sa relácie nedajú prečítať a keď je kontrola vypnutá), zahodenie po každom odmietnutí pred publishom, žiadne zahodenie po stratenej odpovedi na publish, to, že sa pravidlo kontroluje navrchu vnútri relácie a pravidlo, ktoré tam nepristálo, sa zahodí a nikdy nepublikuje, že sa vytvárajú len pravidlá Drop, že karanténa posiela len volania na členstvo, inštalácia, ktorá sa nikdy neskončí (nepotvrdené, potom vyriešené opätovným opýtaním na jej úlohu), neúspešná inštalácia, uvoľnenie, ktoré len inštaluje, uvádzanie a odstraňovanie osirelých objektov len podľa značky, cudzí objekt pod menom DENIS ponechaný na pokoji a že odmietnutia neposielajú nič.
 * **Neoverené: všetko na skutočnom Security Management Serveri.** Konkrétne správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[verify]**):
   * `login` odpovie `sid` a `uid` relácie; `X-chkp-sid` sa prijíma pri každom ďalšom volaní; prihlásenie API kľúčom funguje na R81.20 a novších.
-  * **`show-sessions` (s `view-published-sessions` false) vypíše otvorené relácie s `user-name`, `uid` a počtom `changes`** a relácia iného administrátora so zmenami je nepublikovaná práca. Ak vaša verzia odpovedá inak, DENIS odmieta, kým nezaškrtnete voľbu vyššie.
+  * **`show-sessions` (s `view-published-sessions` false) vypíše otvorené relácie s `user-name`, `uid` a počtom `changes`** a relácia iného administrátora so zmenami je nepublikovaná práca. Zdokumentované: referencia API Check Point (2.0) uvádza pri relácii `changes` („Number of pending changes“). Najlepší odhad: že ho server posiela vždy; DENIS si pýta úplné podrobnosti, aby ho určite dostal tam, kde existuje, a relácia bez neho sa počíta ako „nedá sa prečítať“. Ak vaša verzia odpovedá inak, DENIS odmieta, kým nezaškrtnete voľbu vyššie.
   * `add-host`, `add-service-tcp` a `add-service-udp` prijímajú text `comments` a `set-group` prijíma `members.add` a `members.remove`; `delete-host` je odmietnuté, kým na objekt ešte odkazuje skupina; **prázdna skupina sa prijme** (DENIS ju nikdy nevytvorí: odmietne pridávať do prázdnej skupiny).
   * `add-access-rule` s `position` `top` a `action` `Drop` dá pravidlo na prvé miesto vo vrstve; **`show-access-rulebase` ukazuje vlastné nepublikované úpravy relácie** a vnára pravidlá do záznamov `access-section` (DENIS nimi prechádza). DENIS kontroluje polohu vlastným čítaním bázy pravidiel, takže verzia, ktorá pravidlo umiestni inde, spôsobí zlyhanie akcie namiesto jej publikovania.
   * `publish` a `install-policy` odpovedia `task-id` a `show-task` hlási `succeeded`, `failed`, `partially succeeded` alebo `in progress`. API Check Point nemá volanie, ktoré by čítalo, čo brána práve vynucuje, takže *v platnosti* znamená, že inštalačná úloha uspela a databáza ukazuje zmenu, nie že DENIS videl bránu zahadzovať prevádzku.
@@ -121,4 +121,31 @@ Skupina, na ktorú sa odpovie bez zoznamu členov, je odpoveď, ktorú DENIS ned
 cesty: jeho uvoľnenie potom nič neodstráni a nie je „uvoľnené“). Pravidlo Drop blokovania toku premenované v SmartConsole (stále nesie komentár DENIS a pomenúva
 vlastných hostiteľov akcie) je odchýlka, nikdy „preč“; uvoľnenie ho odstráni.
 
-<!-- source-sha256: 2765b4605a3eff947fa59d087d32815748f61bbbd9925df59ced21bb697bdfcf -->
+## 4.10.1: upravené pravidlo a odstránenie, ktoré nie je nainštalované
+
+Zdokumentované podľa kódu; neskúšané na skutočnom Management Serveri.
+
+* **Pravidlo, ktoré vytvoril DENIS a upravil človek, sa nezmaže.** Keď sa v SmartConsole zmenil komentár, akcia,
+  adresy alebo služba pravidla DENIS, uvoľnenie sa odmietne, povie, ktoré pravidlo to je, a akcia zostane otvorená ako
+  odchýlka. Skontrolujte pravidlo, zmažte ho v SmartConsole, ak ho netreba, publikujte a akciu uvoľnite znova.
+  Pravidlo, ktoré sa iba presunulo, vyplo alebo premenovalo, uvoľnenie stále odstráni. To isté platí pre upravené
+  pravidlo, ktoré bolo aj premenované: DENIS ho nájde podľa vlastných objektov hostiteľov.
+* **Prevzatie upraveného pravidla.** Keď si chcete pravidlo ponechať, po odmietnutom uvoľnení zvoľte *Vyriešené
+  ručne…* a potvrďte, že ho preberáte. Vyžaduje dôvod a vaše heslo a zapíše sa do auditného záznamu. Záznam sa zavrie
+  ako *Zmenené mimo DENIS*; pravidlo a objekty DENIS, ktoré používa, zostanú a DENIS ich už nesleduje ani neukončí.
+  Pravidlo, ktoré je stále také, ako ho DENIS nastavil, sa odmietne: namiesto toho ho uvoľnite.
+* **Odstránenie, ktoré nie je nainštalované, nie je „preč“.** Keď DENIS publikoval odstránenie blokovania a inštalácia
+  zlyhala, brány blokovanie stále vynucujú: pravidelná kontrola odpovedá „nevie určiť“, kým tam nie je politika brány
+  novšia než posledné publikovanie. Uvoľnite akciu znova.
+* **Ani odstránenie, ktoré publikoval niekto iný a nenainštaloval, nie je „preč“.** DENIS porovnáva čas posledného
+  publikovania (`show-last-published-session`) s dátumom inštalácie politiky každej brány v nastaveniach
+  (`show-gateways-and-servers`). Kým nie sú všetky novšie, akcia je *nepotvrdená*; dátumy, ktoré sa nedajú prečítať,
+  znamenajú „nevie určiť“. Nainštalujte politiku v SmartConsole alebo akciu uvoľnite: DENIS ju potom nainštaluje.
+  Počíta sa aj každé neskoršie publikovanie, takže na serveri s mnohými publikovaniami môže akcia zostať otvorená až
+  do ďalšej inštalácie. Publikovanie urobené počas inštalácie môže vyzerať ako nainštalované (najlepší odhad: Check
+  Point datuje inštaláciu, nie revíziu, ktorá sa skompilovala).
+* **Brána, ktorá mala blokovanie a Management Server ju neuvádza** (premenovaná, skrytá pred účtom DENIS alebo vyradená
+  z prevádzky), znamená „nevie určiť“: DENIS nevie, či ešte blokuje. Akcia zostáva otvorená a uvádza názov brány.
+  Skontrolujte ju; ak neblokuje, označte akciu ako *Vyriešené ručne*.
+
+<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->

@@ -121,6 +121,28 @@ vinculadas a ninguno y siguen funcionando exactamente como antes.
 La caducidad se juzga con un reloj de licencias que nunca va hacia atrás: atrasar el reloj del sistema no alarga una
 licencia. Las pequeñas correcciones (NTP y similares, de hasta 10 minutos) se toleran.
 
+**Cuando el reloj del servidor salta hacia delante** más de 31 días (4.10.1), la fecha puede estar simplemente mal,
+por ejemplo tras agotarse la pila del reloj. DENIS no adopta entonces la nueva hora por sí mismo: la licencia se sigue
+juzgando con el tiempo que DENIS ha contado, así que un arranque en el año 2030 no hace caducar una licencia válida.
+La nueva hora se adopta cuando la confirma uno de estos:
+
+* **Un servidor de hora** que da la misma hora que el servidor (con 10 minutos de diferencia como máximo). Se le
+  pregunta por NTP (puerto UDP 123) y solo mientras la hora está en duda, como máximo una vez por hora;
+  `time.cloudflare.com`, salvo que escriba otro en el campo, por ejemplo el suyo. Un campo vacío no pregunta a
+  ninguno. Nunca se le pregunta con `--passive-only` (tampoco con `--no-capture`, ni en el perfil OT sin `--active`),
+  y solo donde lo permite la política de salida. Las respuestas NTP no están firmadas; la respuesta se usa solo para
+  la licencia y no cambia el reloj del servidor.
+* **Un administrador.** Ajustes, Sistema, Licencia muestra las dos horas y pregunta si la hora del servidor es
+  correcta. La respuesta necesita la contraseña del administrador y se escribe en el registro de auditoría.
+
+Si en cambio se corrige el reloj, no queda nada del salto.
+
+Una hora confirmada queda registrada, y el tiempo de la licencia nunca vuelve antes de ella. Si se confirmó una hora
+equivocada, hace falta una licencia nueva: sus días cuentan desde que se instala. Una instalación cuyo tiempo de
+licencia ya había adelantado una fecha errónea antes de la 4.10.1 se corrige una vez cuando un servidor de hora
+confirma la hora actual; sin servidor de hora necesita una licencia nueva. También se pregunta por un servidor que
+estuvo realmente apagado más de 31 días; hasta que alguien responde, esos días no cuentan contra la licencia.
+
 **Los dispositivos se cuentan en toda la instalación**: todo lo que alberga esta consola (sus propios dispositivos, los
 de cada agente y los sitios que le retransmite otro DENIS con `denis run --report-to`) y cada inquilino dentro de la
 instalación (más abajo).
@@ -138,6 +160,15 @@ propia** mientras la licencia del MSP sea válida. Aparece como **Con licencia a
   cliente: si el enlace está caído, la consola sigue cubierta durante dos semanas y muestra un aviso tras un día de
   silencio. La cobertura sigue funcionando cuando el cliente pulsa Desconectar (eso corta la gestión, no la licencia).
   Nada requiere una conexión de red con el proveedor, así que las instalaciones aisladas de la red funcionan.
+* **El fabricante confirma al MSP (4.10.1).** La firma del propio MSP solo dice que el MSP cubre al cliente. Un
+  cliente **instalado con la 4.10.1 o posterior** necesita además un certificado que el fabricante firmó para la clave
+  de vínculo del MSP, con la misma clave con la que se firma cada licencia. Llega con la respuesta del MSP, así que
+  aquí tampoco se conecta nada a Internet. Sin él (o pasada su fecha) el cliente tiene la prueba de 30 días de más
+  abajo, y Ajustes, Licencia dice que se pregunte al MSP. Una instalación anterior a la 4.10.1 conserva su cobertura
+  sin el certificado y solo muestra que el MSP no está confirmado. **El MSP** ejecuta `denis msp coverage` en su
+  maestro, envía al fabricante la clave de vínculo que muestra y guarda el archivo que recibe con `denis msp coverage
+  --set <file>`. Después de `denis msp key rotate`, los clientes ya confirmados siguen confirmados; los emparejados a
+  partir de entonces necesitan un certificado para la clave nueva. Renuévelo con la licencia.
 * **Qué cuenta el MSP.** El maestro del MSP suma sus propios dispositivos activos, los dispositivos activos notificados
   por sus clientes cubiertos y los de sus inquilinos, frente a su límite. Un cliente que tiene una **licencia propia
   válida** la usa y no se cuenta en el pool. Si el cliente además replica sus dispositivos con `--report-to`, se usa el
@@ -186,4 +217,4 @@ acercando, cuántos días quedan:
 * **Cuando también pasa el periodo de gracia**, la instalación vuelve a la edición Community (el límite de 100
   dispositivos y todo lo descrito arriba) hasta que se instale de nuevo una licencia válida.
 
-<!-- source-sha256: 99038cc7431097dce61de78715be144cb72c16d75d221edc927c1d5e75eb63e2 -->
+<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->

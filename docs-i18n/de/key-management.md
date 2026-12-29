@@ -95,9 +95,11 @@ selbst werden nicht angefasst), dazu die wenigen Werte, die der Hauptschlüssel 
    Rotation gemachte Backups lassen sich nur mit ihm öffnen. Der Prüfwert des Paares in der gemeinsamen Datenbank wird
    aktualisiert.
 
-Schlägt etwas fehl, ist `secrets.key` weiterhin der alte Schlüssel, und die Datenbanken sind entweder noch auf ihm oder
-teilweise auf dem neuen; **führen Sie den Befehl erneut aus** (löschen Sie weder `secrets.key.new` noch das Journal).
-`denis secrets status` sagt, wann eine Rotation unvollendet ist.
+Schlägt etwas fehl, ist `secrets.key` weiterhin der alte Schlüssel, und die Datenbanken sind entweder noch auf ihm
+oder teilweise auf dem neuen; **führen Sie den Befehl erneut aus** (löschen Sie weder `secrets.key.new` noch das
+Journal). Bis dahin wird ein Mandant, dessen Datenschlüssel schon unter dem neuen Hauptschlüssel liegt, nicht mit dem
+alten geöffnet, und in seiner Datenbank wird nichts geändert. `denis secrets status` sagt, wann eine Rotation
+unvollendet ist.
 
 Wenn Sie keine Backups von vor der Rotation mehr brauchen und ein Start gezeigt hat, dass alles funktioniert:
 
@@ -106,6 +108,15 @@ denis secrets retire-old-key --confirm
 ```
 
 Er prüft, dass nichts in der Installation den alten Schlüssel noch braucht, überschreibt die Datei und löscht sie.
+
+**Ein Mandant ohne seine Datenbank** (4.10.1). Fehlt die Datenbank eines registrierten Mandanten (eine nicht
+eingehängte Platte, eine beiseitegelegte Datei), nennen `rotate-master` und `retire-old-key` ihn und halten an: Seine
+Geheimnisse blieben unter dem alten Schlüssel und gingen mit ihm verloren. Legen Sie die Datenbank zurück, oder fügen
+Sie `--without-missing` hinzu, wenn dieser Mandant keine hat. Ein Mandant, dessen Datenschlüssel sich mit der
+aktuellen `secrets.key` nicht öffnen lässt, wird nicht geöffnet, und in seiner Datenbank wird nichts geändert.
+
+Bei SQLite werden `rotate-master`, `migrate` und `downgrade-envelope` abgelehnt, solange DENIS auf der Datenbank
+läuft, und DENIS startet nicht, bis sie fertig sind (4.10.1).
 
 **Auf einem PostgreSQL-Paar** (das Paar ist experimentell, wie in [Hochverfügbarkeit](high-availability.md)):
 
@@ -191,4 +202,4 @@ Fehler mitten darin ändert nichts, die Rotation des Hauptschlüssels kann unter
 Zustände werden abgelehnt, bevor etwas geschrieben wird. Nicht getestet: eine Rotation einer sehr großen Installation
 (beste Vermutung: Sekunden), der Ablauf für das Paar auf zwei echten Knoten.
 
-<!-- source-sha256: e4ef9773df1a98401fa01f6aedfe3037e169cc78c3320475f648da30090d195b -->
+<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->

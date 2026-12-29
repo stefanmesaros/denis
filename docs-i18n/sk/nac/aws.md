@@ -10,7 +10,7 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 
 ## Čo staré „blokovanie“ naozaj je
 
-Pred 4.1 blokovanie tohto konektora presunulo každé sieťové rozhranie jednej inštancie EC2 do jednej bezpečnostnej skupiny, ktorú ste vytvorili na karanténu. To bola vždy **karanténa inštancie**, nie blokovanie jednej adresy, a DENIS to teraz tak aj nazýva (*Karanténa*, metóda `security_group_swap`). Staré tlačidlá *Blokovať…* a *Odblokovať* stále robia presne toto, podľa id inštancie, a staré záznamy fungujú ďalej. Od 4.5.0 staré cesty odmietajú id inštancie, ktoré zoznam zariadení DENIS nepozná (import cloudu AWS ho neuviedol): bez neho DENIS nemôže overiť, že inštancia nie je sám DENIS, brána alebo chránené zariadenie. Najprv spustite import cloudu pre účet.
+Pred 4.1 blokovanie tohto konektora presunulo každé sieťové rozhranie jednej inštancie EC2 do jednej bezpečnostnej skupiny, ktorú ste vytvorili na karanténu. To bola vždy **karanténa inštancie**, nie blokovanie jednej adresy, a DENIS to teraz tak aj nazýva (*Karanténa*, metóda `security_group_swap`). Staré cesty už neexistujú (*Blokovať…* od 4.7.0, *Odblokovať…* od 4.9.0). Akcia odmietne id inštancie, ktoré zoznam zariadení DENIS nepozná (import cloudu AWS ho neuviedol): bez neho DENIS nemôže overiť, že inštancia nie je sám DENIS, brána alebo chránené zariadenie. Najprv spustite import cloudu pre účet.
 
 ## Čo DENIS dokáže v AWS
 
@@ -26,7 +26,7 @@ Pred 4.1 blokovanie tohto konektora presunulo každé sieťové rozhranie jednej
 
 1. **IAM používateľ alebo rola.** Vytvorte pre DENIS vyhradeného IAM používateľa s prístupovým kľúčom a minimálnou politikou nižšie.
 2. **Karanténna bezpečnostná skupina** a, ak chcete blokovanie hostiteľa, **izolačná bezpečnostná skupina**: vytvorte ich vo VPC inštancií a dajte DENIS ich id. Pri izolačnej skupine **odstráňte aj predvolené odchádzajúce pravidlo povoľujúce všetko**, inak inštancia stále môže otvárať spojenia. DENIS nikdy nevytvára ani neupravuje ich pravidlá.
-3. Vyplňte konektor: *IAM access key id*, *secret access key* (tajomstvo), *region*, *quarantine security group id*, voliteľne *isolation security group id* a id inštancií, ktoré sa nikdy neblokujú.
+3. Vyplňte konektor: *ID prístupového kľúča IAM*, *secret access key* (tajomstvo), *region*, *quarantine security group id*, voliteľne *isolation security group id* a id inštancií, ktoré sa nikdy neblokujú.
 
 ## Minimálne oprávnenia IAM
 
@@ -64,7 +64,7 @@ Staré cesty berú id inštancie. Nové akcie berú **súkromnú IP adresu** in�
 
 ## Značky na sieťových rozhraniach
 
-Každé rozhranie, ktoré DENIS zmení cez nové akcie, dostane štyri tagy: `denis-owner` (tag vlastníka tejto inštalácie), `denis-action` (id akcie), `denis-prior-groups` (skupiny, ktoré malo, oddelené čiarkou, alebo `unknown`, keď sa nezmestia do 256 znakov, ktoré hodnota tagu môže mať) a `denis-sg` (skupina, ktorú tam DENIS dal). Vaše vlastné tagy zostanú. DENIS svoje odstráni po skončení akcie. Tagy robia výmenu viditeľnou v konzole a umožňujú DENIS nájsť výmenu, ktorej záznam sa stratil (osirelú, uvedenú v *Stav* a odstránenú tam): osirelá sa vráti na svoje predchádzajúce skupiny len vtedy, keď ešte nesie iba skupinu, ktorú tam vymenil DENIS, a nikdy sa neháda, keď sú predchádzajúce skupiny `unknown`: potom jej tagy zostanú na prečítanie človekom a skupiny sa opravia ručne.
+Každé rozhranie, ktoré DENIS zmení cez nové akcie, dostane štyri tagy: `denis-owner` (tag vlastníka tejto inštalácie), `denis-action` (id akcie), `denis-prior-groups` (skupiny, ktoré malo, oddelené čiarkou, alebo `unknown`, keď sa nezmestia do 256 znakov, ktoré hodnota tagu môže mať) a `denis-sg` (skupina, ktorú tam DENIS dal). Vaše vlastné tagy zostanú. DENIS svoje odstráni po skončení akcie. Tagy robia výmenu viditeľnou v konzole a umožňujú DENIS nájsť výmenu, ktorej akcia sa skončila alebo ktorej záznam sa stratil (osirelú, uvedenú v *Stav*). Osirelú DENIS vráti iba podľa vlastného záznamu akcie a len vtedy, keď ešte nesie skupinu, ktorú tam vymenil DENIS. Ak sa záznam stratil, DENIS odmietne a ukáže, čo hovorí tag `denis-prior-groups`: skontrolujte to a vráťte skupiny sami, lebo tag môže zmeniť každý, kto smie zapisovať tagy.
 
 **Obnovenie nikdy neprepíše zmenu niekoho iného.** Keď akcia skončí, DENIS vráti rozhranie len vtedy, keď ešte nesie iba skupinu, ktorú tam vymenil DENIS. Ak mu administrátor medzitým dal iné skupiny, DENIS ho nechá na pokoji, odstráni len svoje tagy a povie to vo výsledku uvoľnenia: ktoré rozhranie, ktoré skupiny niesolo namiesto skupiny, ktorú nastavil DENIS (tag `denis-sg`), a že ich DENIS nezmenil späť. Takéto uvoľnenie sa nikdy nehlási ako obyčajné „odstránené“: človeku sa povie, aby sa na to rozhranie pozrel v AWS.
 
@@ -145,4 +145,13 @@ tvar), znamená „nevie určiť“; že je preč, dokazuje len `InvalidNetworkI
 Odpoveď bez množiny rozhraní je chyba, nikdy prázdny zoznam. Akcia zaznamenáva aj koncový bod, cez ktorý vznikla;
 keď konektor používa iný, „not found“ tiež znamená „nevie určiť“.
 
-<!-- source-sha256: 690da2d47d53278878d59ea8b75f2a0603352a3535a1b8113645778a6a3ca912 -->
+## 4.10.1: chyby brány a uvoľnenia
+
+Zdokumentované podľa kódu.
+
+* Chyba bez chybového kódu EC2 (`502` alebo `504` od brány) necháva výsledok zmeny otvorený: akcia nie je potvrdená a
+  dá sa uvoľniť. Predtým sa zaznamenala ako odmietnutá.
+* Uvoľnenie skúsi každé rozhranie inštancie. Rozhranie, ktoré sa nedá vrátiť (jeho skoršia bezpečnostná skupina bola
+  zmazaná, kľúč nesmie odstraňovať tagy), nechá akciu otvorenú a pomenuje sa; ostatné sa vrátia.
+
+<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->

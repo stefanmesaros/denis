@@ -55,8 +55,8 @@ echten Daten oder der echten Dokumentation von DENIS beantwortet — nie aus dem
   diese Woche“* — ein Ersatz in Klartext für die eigenen Filter der Seite Warnungen.
 * **Ein Ziel im Verlauf jedes Geräts suchen.** *„Hat je etwas mit 203.0.113.9 gesprochen?“*, *„welche
   Geräte haben 10.0.5.0/24 kontaktiert?“* — durchsucht die gelernte Baseline jedes Geräts und seine erfassten
-  [Beziehungen](concepts.md#beziehungen-und-der-abschnitt-untersuchen), nicht nur aktuelle Warnungen. Nur eine exakte IP-Adresse
-  oder ein CIDR-Bereich: DENIS behält nicht, welche Domainnamen ein Gerät nachgeschlagen hat.
+  [Beziehungen](concepts.md#beziehungen-und-der-abschnitt-untersuchen), nicht nur aktuelle Warnungen. Eine IP-Adresse,
+  ein CIDR-Bereich oder, wo passives DNS eingeschaltet ist, ein Domainname ([die Domainsuche](passive-dns.md#die-domainsuche)).
 * **Navigieren.** *„Bring mich zur Netzwerkkarte“*, *„öffne die SSO-Einstellungen“*, *„zeig mir die OT-Geräte“* — springt direkt
   dorthin, wie das Eintippen der Adresse, ohne danach etwas zu lesen.
 * **Fragen zu Anleitungen und Konfiguration beantworten**, aus genau dieser Dokumentation. *„Wie füge ich einen Switch hinzu?“*, *„wie
@@ -107,7 +107,7 @@ Bildschirm unter 1.000 px Höhe eingeklappt (ein Klick auf *Trends* öffnet sie;
   Zeile über DENIS selbst („DENIS itself: 1 problem. Open Health“) steht rechts neben der Überschrift.
 * **Zusammenfassung**: gestern in einem Satz und die Fakten, die keine Zahlen sind (was heute noch zu prüfen ist, die
   nicht erreichten Ziele der Sicherheitslage, die meldenden Standorte, die OT-Geräte). Ist ein KI-Anbieter konfiguriert und **Einstellungen → KI-Funktionen →
-  KI-Dashboard-Zusammenfassung** an, sitzt rechts ein Schalter **KI | Fakten** mit vorausgewählter KI; Ihre Wahl wird in
+  KI-Zusammenfassung auf der Übersicht** an, sitzt rechts ein Schalter **KI | Fakten** mit vorausgewählter KI; Ihre Wahl wird in
   diesem Browser gemerkt. Der KI-Text wird nur geschrieben, wenn sich die Warnungen ändern, nie beim Laden einer Seite, und steuert nie die Alarmierung.
   Ist KI aus, gibt es keinen Schalter, und nichts erwähnt KI.
 * **Ein Panel mit drei Listen**: **Größte Gefährdungen heute** (die Geräte mit einer ernsten stehenden Tatsache, jedes mit seinem
@@ -117,8 +117,8 @@ Bildschirm unter 1.000 px Höhe eingeklappt (ein Klick auf *Trends* öffnet sie;
 * **Trends** (unter 1.000 px Bildschirmhöhe eingeklappt; die Überschrift öffnet sie), mit dem Zeitraum rechts in der ersten Zeile darin (standardmäßig die letzten 24 Stunden, 7 Tage, 30 Tage): **Geräte
   online** (mit den Geräten im Register als gestrichelte Linie; der Raum dazwischen ist offline), **Neue Geräte**,
   **Geräte nach Typ** (ein Streifen; ein Teil oder seine Legende öffnet Geräte mit diesem Typ, und **OT-Geräte** öffnet die Seite
-  OT), **Datenverkehr** (außerhalb des Netzwerks empfangen und gesendet; benötigt `--flows`) und **Ausgelöste Warnungen**, dann **Meistgenutzte
-  Geräte** und **Sicherheitslage**. Meistgenutzte Geräte sind Summen seit der eigenen Verkehrs-Baseline jedes Geräts, kein Zeitraum (mit der Maus über
+  OT), **Datenverkehr** (außerhalb des Netzwerks empfangen und gesendet; benötigt `--flows`) und **Ausgelöste Warnungen**, dann **Geräte mit dem meisten
+Datenverkehr** und **Sicherheitslage**. Meistgenutzte Geräte sind Summen seit der eigenen Verkehrs-Baseline jedes Geräts, kein Zeitraum (mit der Maus über
   einem Balken sehen Sie den eigenen Beginn dieses Geräts); das Gateway und dieser Überwachungsrechner werden automatisch ausgelassen, und **×** blendet
   ein Gerät für alle aus. Die Sicherheitslage ist immer 30 Tage.
 
@@ -225,13 +225,15 @@ Die Symbolzeile zeigt das aktuelle Symbol mit **Ändern …** direkt daneben; da
 ![Die Seite Warnungen mit Demodaten: ihre eigene Seite im Menüpunkt Warnungen, mit den offenen Warnungen, ihrer Bewertung, Art, dem Gerät und was geschah, und einem Link zum Vorfall, zu dem eine Warnung gehört](../../docs/img/alerts.png)
 
 **Warnungen** ist die Liste jedes Signals; die Zahl daneben im Menü sind die offenen Warnungen (nicht bestätigt, nicht
-leise), in schlichter Farbe, weil eine Warnung allein kein Ruf nach einem Menschen ist. Der Kopf der Seite sagt, wie viele
-offen sind und wie viele davon zu einem Vorfall gehören, mit einem Link zu [Vorfälle](#vorfälle). Jede Warnung ist **eine Zeile aus zwei Zeilen** (54 px): Schweregrad und Bewertung,
-der eine Satz (mit dem Chip *Vorfall #N*), dann Gerät, Art und Zeit und **Bestätigen**; die Gründe hinter der Bewertung stehen im
-Warnungsdialog, nicht in der Zeile. *Kompakte Zeilen* (ein Schalter in der Bedienzeile, je Person gespeichert) macht daraus eine Zeile von 36 px. Die Sortierung ist ein Menü in der Bedienzeile
-(Prioritätsreihenfolge, neueste, höchste Bewertung, Art, Gerät, was geschah). Eine Zeile, die zu einem
-Vorfall gehört, trägt einen Chip *Vorfall #N*, der ihn öffnet; **Nur Warnungen außerhalb von Vorfällen** blendet diese Zeilen aus. Wartende
-Reaktionen und die Fragen von Autopilot erscheinen in Karten oben auf dieser Seite.
+leise; auch alte, bis zu 1.000, danach sagt die Seite, dass es mehr gibt), in schlichter Farbe, weil eine Warnung
+allein kein Ruf nach einem Menschen ist. Der Kopf der Seite sagt, wie viele offen sind und wie viele davon zu einem
+Vorfall gehören, mit einem Link zu [Vorfälle](#vorfälle). Jede Warnung ist **eine Zeile aus zwei Zeilen** (54 px):
+Schweregrad und Bewertung, der eine Satz (mit dem Chip *Vorfall #N*), dann Gerät, Art und Zeit und **Bestätigen**; die
+Gründe hinter der Bewertung stehen im Warnungsdialog, nicht in der Zeile. *Kompakte Zeilen* (ein Schalter in der
+Bedienzeile, je Person gespeichert) macht daraus eine Zeile von 36 px. Die Sortierung ist ein Menü in der Bedienzeile
+(Prioritätsreihenfolge, neueste, höchste Bewertung, Art, Gerät, was geschah). Eine Zeile, die zu einem Vorfall gehört,
+trägt einen Chip *Vorfall #N*, der ihn öffnet; **Nur Warnungen außerhalb von Vorfällen** blendet diese Zeilen aus.
+Wartende Reaktionen und die Fragen von Autopilot erscheinen in Karten oben auf dieser Seite.
 
 Dinge, die sich geändert haben, bewertet von 0 bis 100 (hoch ≥ 70, mittel ≥ 50, niedrig ≥ 30; unter der Mindestbewertung wird ein Ereignis nur
 protokolliert). Klicken Sie auf eine Warnung für die ganze Geschichte:
@@ -265,18 +267,20 @@ Editors können unter dieser Antwort weiter über die Warnung sprechen (*Eine Fr
 Frage oder tippen Sie eine und fügen Sie **Was ich weiß** hinzu — eine Tatsache, die nur Sie haben, etwa „das Telefon hat sich direkt danach
 ausgeschaltet“ —, die mit der Frage als unbestätigte Behauptung gesendet wird und nie die eigene Schwere oder Bewertung von DENIS ändert.
 **Was an … gesendet wird** (mit dem Namen des Anbieters) zeigt den exakten Text, bevor er geht. Das Gespräch wird beim Schließen der Warnung nicht gespeichert;
-haken Sie *Zusätzlich als Notiz am Alarm speichern* an (oder verwenden Sie *Nur Notiz speichern*), um Ihre Notiz unter *Verlauf* abzulegen, wo
+haken Sie *Zusätzlich als Notiz an der Warnung speichern* an (oder verwenden Sie *Nur Notiz speichern*), um Ihre Notiz unter *Verlauf* abzulegen, wo
 jeder sie liest, der die Warnung sehen darf. **In „DENIS fragen“ fortfahren** nimmt die Warnung in das Panel DENIS fragen mit.
 **Warnungen-CSV** (ein Knopf neben *Bestätigte anzeigen*) exportiert die Liste. Ein Balken von **Ausgelöste Warnungen** in der Übersicht öffnet
 die Seite Warnungen, beschränkt auf die in dieser Zeit ausgelösten Warnungen, bestätigte ebenfalls angezeigt, mit einem Chip **Ausgelöst {from} – {to}**
 (**×** löscht ihn); die Adresse ist `#alerts/time/<since>-<until>` (Unix-Sekunden, das Ende nicht eingeschlossen), und eine Zeit,
 die älter ist als die Warnungen, die die Konsole hält, wird vom Server gelesen.
 
-Ein Warnungsdialog für eine Warnung, die zu einem Vorfall gehört, beginnt mit **Teil von Vorfall #N: Titel (Status).** und einem Link
-**Vorfall öffnen**. **Diese N Warnungen in der Liste Warnungen anzeigen** in einem Vorfall (Adresse `#alerts/incident/<id>`)
-beschränkt die Liste auf die Warnungen dieses Vorfalls, bestätigte ebenfalls angezeigt, mit einem Chip **Vorfall #N** (**×** löscht ihn).
-Die Adressen `#alerts/<id>` und `#incidents/<id>` sind Kurzformen von `#alert/<id>` und `#incident/<id>`; jede früher
-funktionierende Adresse funktioniert noch.
+Ein Warnungsdialog für eine Warnung, die zu einem Vorfall gehört, beginnt mit **Teil von Vorfall #N: Titel (Status).**
+und einem Link **Vorfall öffnen**. **Diese N Warnungen in der Liste Warnungen anzeigen** in einem Vorfall (Adresse
+`#alerts/incident/<id>`) beschränkt die Liste auf die Warnungen dieses Vorfalls, bestätigte ebenfalls angezeigt, mit
+einem Chip **Vorfall #N** (**×** löscht ihn). Die Adressen `#alerts/<id>` und `#incidents/<id>` sind Kurzformen von
+`#alert/<id>` und `#incident/<id>`; jede früher funktionierende Adresse funktioniert noch. Eine Warnung, die nicht in
+der geladenen Liste ist, wird unter den neuesten 10.000 gesucht; wird sie dort nicht gefunden, sagt eine Meldung das
+(4.10.1).
 
 **Untersuchen**, ein einklappbarer Abschnitt im selben Dialog, zeigt die Warnung im Zusammenhang: die anderen Ereignisse des Geräts eine
 Stunde davor und danach, was DENIS zwischen dem Gerät und der Gegenstelle der Warnung aufgezeichnet hat, welche anderen Geräte dieselbe
@@ -293,8 +297,7 @@ erwartet markieren; das Quellnetz wird durch **Diesen Anbieter für dieses Gerä
 [Erkennungsregeln](detection-rules.md#inbound_from_public-eine-öffentliche-adresse-hat-sich-nach-innen-verbunden-braucht---flows).
 
 Jede in der Warnung erwähnte öffentliche IP-Adresse bekommt ihren eigenen Abschnitt **Netzwerkkontext**: die Adresse, ihr Land/ASN/ISP
-(oder „private“/„loopback“ usw. für eine nicht öffentliche), Reverse-DNS-Hostname und — per Klick — ein volles Detail-
-Panel mit Koordinaten, Verbindungstyp und welche GeoIP-Datenbank geantwortet hat. Siehe
+(oder „private“/„loopback“ usw. für eine nicht öffentliche), Reverse-DNS-Hostname und — per Klick — ein volles Detail-Panel mit Koordinaten, Verbindungstyp und welche GeoIP-Datenbank geantwortet hat. Siehe
 unten [IP-Anreicherung](#ip-anreicherung), woher diese Daten kommen und wie man sie konfiguriert. Derselbe Abschnitt
 erscheint auf der Seite Ereignisse (identischer Dialog) und, für den Verlauf einer Adresse, im eigenen Panel eines Geräts.
 
@@ -355,8 +358,7 @@ Menü **+ Neue Regel**; der Schalter einer Regel speichert sofort, Leiser / Norm
 nach dem Speichern ([Details](detection-rules.md#ihre-eigenen-regeln-it-regeln-und-ot-regeln)). Jeder darf die Seite lesen;
 Administratoren ändern sie. Änderungen gelten
 innerhalb von Sekunden, überstehen Neustarts und werden ins Audit-Protokoll geschrieben ([Details](detection-rules.md)). Administratoren
-finden hier außerdem **Lernmodus fortsetzen** und **Alle gelernten Baseline-Daten vergessen** und können die Regel-
-Einstellungen als Datei exportieren und anderswo importieren.
+finden hier außerdem **Lernmodus fortsetzen** und **Alle gelernten Baseline-Daten vergessen** und können die Regel-Einstellungen als Datei exportieren und anderswo importieren.
 
 Zwei weitere Abschnitte sitzen über der Liste. **Unterdrückt durch „Das ist normal“** listet, was der Knopf oben ruhig gehalten hat, mit der Möglichkeit,
 jede Ausnahme zurückzunehmen. **Wie nützlich ist jede Regel** zählt je Regel, wie viele Warnungen sie ausgelöst hat und was aus ihnen wurde
@@ -378,17 +380,15 @@ einer durchsuchbaren Liste. Etwas hier zu entfernen wirkt genau wie das Entferne
 ![Compliance](../../docs/img/compliance.png)
 
 Wie vollständig Ihr Register ist (geprüft, typisiert, zugeordnet, eingestuft, Purdue-Ebenen) und wie die Fähigkeiten von DENIS zu den
-Kontrollen von **CIS Controls v8**, **NIST CSF 2.0**, **IEC 62443-3-3**, **NIST SP 800-82** (über seine NIST-
-SP-800-53-Kontrollen), **ISO/IEC 27001:2022 Annex A**, **NIS2 Article 21**, **DORA**, **PCI DSS v4.0**, der
+Kontrollen von **CIS Controls v8**, **NIST CSF 2.0**, **IEC 62443-3-3**, **NIST SP 800-82** (über seine NIST-SP-800-53-Kontrollen), **ISO/IEC 27001:2022 Annex A**, **NIS2 Article 21**, **DORA**, **PCI DSS v4.0**, der
 **HIPAA Security Rule**, **SOC 2** (Trust Services Criteria) und **CMMC 2.0** (über NIST SP 800-171) passen: was
 vorhanden, teilweise oder noch nicht ist, und warum. Es ist ein Nachweis für Ihre eigene Bewertung, keine Zertifizierung. Drucken Sie die Seite,
 um sie aufzubewahren. Seit 4.5 zählen die Überwachungskontrollen nur dann als vorhanden, während der Detektor tatsächlich läuft (wenn er
 seine reguläre Prüfung zuletzt nicht durchgeführt hat, sagen sie *teilweise*, mit dem Grund). Eine Kontrolle ohne Beleg zur Beurteilung
-sagt **nicht bewertet** mit dem Grund, nie *vorhanden*: auf einer Konsole, die noch kein Gerät gesehen hat (keine laufende Erfassung
+sagt **nicht bewertet** mit dem Grund, nie *umgesetzt*: auf einer Konsole, die noch kein Gerät gesehen hat (keine laufende Erfassung
 und kein Standort, der Daten geliefert hat), jede Kontrolle, die darauf beruht, was gesehen wird, und die Segmentierung, wenn es kein industrielles
-Gerät und keine Zone oder Richtlinie zu beurteilen gibt (vor 4.5 sagte sie *vorhanden*). Die Kontrollen, die auf Einstellungen beruhen (das Audit-
-Protokoll, der zweite Anmeldeschritt, die Warnungszustellung), behalten ihren Status. Eine Kennzahl ohne etwas zu zählen zeigt *n/a* statt
-100 %. Die Gruppenüberschriften zählen *vorhanden* unter den bewerteten Kontrollen und nennen die nicht bewerteten gesondert. Derselbe
+Gerät und keine Zone oder Richtlinie zu beurteilen gibt (vor 4.5 sagte sie *umgesetzt*). Die Kontrollen, die auf Einstellungen beruhen (das Audit-Protokoll, der zweite Anmeldeschritt, die Warnungszustellung), behalten ihren Status. Eine Kennzahl ohne etwas zu zählen zeigt *n/a* statt
+100 %. Die Gruppenüberschriften zählen *umgesetzt* unter den bewerteten Kontrollen und nennen die nicht bewerteten gesondert. Derselbe
 Status steht in der API (`not_applicable` und `not_applicable: true` bei einer Kennzahl) und in gespeicherten Berichten.
 
 ## Netzwerk
@@ -402,6 +402,7 @@ entfernt Störendes (nichts wird gelöscht); Suche, Filter und eine Minikarte ha
 Fenster. Klicken Sie auf einen Kasten für seine Details, Ports und die Aktionen, die Sie daran ausführen dürfen. Jedes Kabel sagt, woher DENIS es kennt: bestätigt (die
 Ausstattung kündigt es über LLDP oder CDP an), eine beste Vermutung aus den Weiterleitungstabellen oder von Hand gesetzt ([Details](switches.md)).
 Administratoren speichern das Layout für alle (es speichert sich von selbst); alle anderen können die Karte für die eigene Ansicht umordnen.
+Eine Suche zeigt ein Gerät aus einer geschlossenen Gruppe oder an einem ausgeblendeten Kasten nur vorübergehend: Das gespeicherte Layout bleibt gleich.
 Das Bild zeigt ein erzeugtes Beispielnetz mit seinen Gruppen: Der Kasten *18 Wi-Fi clients* ist ausgewählt, unter dem Access
 Point, an dem sie sind, und das Seitenpanel listet sie auf.
 
@@ -425,24 +426,21 @@ viele ohne Eintrag sind und wo DENIS es nicht sagen kann; *Adressen anzeigen* ö
 **+ Gerät hinzufügen…** beginnt mit dem Produkt: DENIS fragt dann nur nach dem, was dieses Produkt braucht, testet die Verbindung und sagt,
 was es damit tun kann (die Kabel lesen, Geräte Ports zuordnen, blockieren, unter Quarantäne stellen, Sitzungen beenden). Tippen Sie einen Hersteller oder ein Produkt in
 das Suchfeld oder wählen Sie eine Karte; ein Gateway, das DENIS schon gesehen hat, wird oben vorgeschlagen. *Any switch with SNMP* liest jeden verwalteten
-Switch mit den Standardtabellen; seine Port-Aktionen sind Experimentell. *Ich weiß es nicht* fragt eine Adresse, was sie ist (SNMP, ihre Web-
-Seite, LLDP); auf einer nur passiv gestarteten Konsole sagt sie vorher, dass die Abfrage diese Adresse trotzdem kontaktiert (eine ausdrückliche,
+Switch mit den Standardtabellen; seine Port-Aktionen sind Experimentell. *Ich weiß es nicht* fragt eine Adresse, was sie ist (SNMP, ihre Web-Seite, LLDP); auf einer nur passiv gestarteten Konsole sagt sie vorher, dass die Abfrage diese Adresse trotzdem kontaktiert (eine ausdrückliche,
 im Audit erfasste Aktion, nicht abgelehnt).
 
 ![Ausstattung hinzufügen: das Produkt wählen](../../docs/img/network-add-equipment.png)
 
 **Netzwerkeinrichtung** ist die geführte Einrichtung in sieben Schritten: *Entdecken* (was DENIS schon passiv gefunden hat), *Gateway bestätigen*, *Ausstattung hinzufügen*,
 *Dasselbe Gerät?* (Schnittstellen einer Maschine), *Kabel, bei denen DENIS unsicher ist*, *Schreib-Zugangsdaten* und *Probelauf*. Jeder Schritt kann
-später erneut betreten werden. Ein Connector, dessen Test ihn nicht wirklich ausprobieren konnte (*Vor einer echten Aktion nicht testbar*), lässt *Schreib-
-Zugangsdaten* auf Sie warten: DENIS kann noch nicht darüber handeln. Nichts wird in die Ausstattung geschrieben, bevor Sie einen eigenen Knopf drücken, und der Probelauf fragt nur, was möglich ist.
+später erneut betreten werden. Ein Connector, dessen Test ihn nicht wirklich ausprobieren konnte (*Vor einer echten Aktion nicht testbar*), lässt *Schreib-Zugangsdaten* auf Sie warten: DENIS kann noch nicht darüber handeln. Nichts wird in die Ausstattung geschrieben, bevor Sie einen eigenen Knopf drücken, und der Probelauf fragt nur, was möglich ist.
 
 ![Einrichtung in sieben Schritten](../../docs/img/network-setup.png)
 
 
 **Reaktion** beginnt mit einer Leiste: ob die Durchsetzung an ist, das stündliche Limit, was Ihr Konto darf und ob experimentelle Aktionen
 erlaubt sind. Darunter stehen jede geltende Reaktion (*Derzeit von DENIS blockiert*, mit **Aufheben …**, **Verlängern** und **Details**), die
-auf Ihre Freigabe wartenden Reaktionen und die Nicht-anfassen-Geräte ([Durchsetzung](enforcement.md)). Das Bild verwendet Ersatz-
-daten, weil eine Demonstrationskonsole die Durchsetzung nie einschaltet.
+auf Ihre Freigabe wartenden Reaktionen und die Nicht-anfassen-Geräte ([Durchsetzung](enforcement.md)). Das Bild verwendet Ersatzdaten, weil eine Demonstrationskonsole die Durchsetzung nie einschaltet.
 
 ![Netzwerk → Reaktion: die Leiste, die geltenden Reaktionen und die Nicht-anfassen-Geräte](../../docs/img/network-response.png)
 
@@ -605,7 +603,7 @@ Konten und Rollen (*viewer* liest, *editor* bearbeitet außerdem Geräte und bes
 Benutzer, Einstellungen und Regeln) und **API-Token** für Skripte und Grafana.
 
 **API-Token (4.3)** erreichen nur die Bereiche, die Sie ankreuzen (Geräte, Warnungen, Netzwerk, Berichte, Metriken und so weiter), jeweils auf *Read* oder
-*Read and change*, und verwalten nie etwas. Ein Token läuft ab (standardmäßig 90 Tage; *Läuft nie ab* ist erlaubt, mit
+*Lesen und ändern*, und verwalten nie etwas. Ein Token läuft ab (standardmäßig 90 Tage; *Läuft nie ab* ist erlaubt, mit
 Warnung), kann später **eingeengt**, aber nie erweitert, **rotiert** (der alte Wert funktioniert für eine von Ihnen gewählte Kulanzzeit weiter)
 und **widerrufen** werden. *Handelt als* lässt ein Token als Dienstkonto arbeiten (ein dafür angelegtes viewer- oder editor-Konto), mit dessen
 Standortzugriff, sodass ein Token auf bestimmte Standorte begrenzt werden kann. Das Token selbst wird einmal beim Erstellen angezeigt ([API](api.md#api-token-für-skripte-und-integrationen)).
@@ -623,8 +621,7 @@ ganz aus dem Blick eines viewers zu halten.
 **Standortadministratoren (4.3).** Ein Administrator mit *Nur lesen* oder *Kein Zugriff* auf irgendeinem Standort ist nur für
 seine anderen Standorte Administrator, in der Liste mit *nur eigene Standorte* markiert. Er sieht und ändert nur die Standorte, die er ändern darf, handelt
 (planen, anwenden, rückgängig machen, verlängern) nur über an diese Standorte gebundene Switches und Connectoren und nur an einem Gerät, das DENIS
-dort kennt, kann die Durchsetzung aus-, aber nicht einschalten und bestätigt Identitätsfragen (Verknüpfungen, Vorschläge, eine gemeinsame Hardware-
-adresse) für seine eigenen Zeilen. Benutzer, Audit, Einstellungen der gesamten Installation, Regeln, Autopilot, Zusammenschlüsse sowie das Hinzufügen oder
+dort kennt, kann die Durchsetzung aus-, aber nicht einschalten und bestätigt Identitätsfragen (Verknüpfungen, Vorschläge, eine gemeinsame Hardwareadresse) für seine eigenen Zeilen. Benutzer, Audit, Einstellungen der gesamten Installation, Regeln, Autopilot, Zusammenschlüsse sowie das Hinzufügen oder
 Binden von Ausstattung bleiben den Administratoren der gesamten Installation; der Server lehnt sie ab (`403`), die Konsole
 blendet Benutzer und Audit aus. Ein Standort ohne Eintrag für das Konto zählt als voller Zugriff, auch ein später hinzugefügter Standort (ein
 neuer Agent): Geben Sie einem Standortadministrator *Kein Zugriff* auf jeden Standort, den er nicht verwalten soll, und prüfen Sie seine Einträge, wann immer
@@ -644,7 +641,7 @@ entfernt, und das Audit-Protokoll zeigt es. Prüfen Sie nach der Aktualisierung 
 
 Alles über die Installation, was nicht Personen betrifft, in zwölf Kategorien, als Untermenü unter
 *Einstellungen* angezeigt: System, Dieser Computer, Benachrichtigungen, Anmeldung & Sicherheit, Erfassung, Reaktionsrichtlinie, Daten, Integrationen, KI-Funktionen, Autopilot,
-MSP und Branding. (Vor 4.9.0 war *Dieser Computer* Teil von *System*, und *MSP* und *Branding* waren drei Kategorien namens *MSP-Verwaltung*, *MSP-Kunden* und *Branding & MSP*; jede alte Adresse öffnet weiterhin die richtige Stelle.) Unter *MSP* listet *Techniker* (4.10.0) die Techniker des MSP: einen hinzufügen
+MSP und Branding. (Vor 4.9.0 war *Dieser Computer* Teil von *System*, und *MSP* und *Erscheinungsbild* waren drei Kategorien namens *MSP-Verwaltung*, *MSP-Kunden* und *Branding & MSP*; jede alte Adresse öffnet weiterhin die richtige Stelle.) Unter *MSP* listet *Techniker* (4.10.0) die Techniker des MSP: einen hinzufügen
 (sein Passwort wird einmal angezeigt), die Kunden wählen, die er öffnen darf, ihn deaktivieren, ihm ein neues Passwort geben oder seine zweiten
 Schritte entfernen; Änderungen, die Zugriff geben, fragen *Bestätigen Sie, dass Sie es sind* (Ihr Passwort und ein Code Ihrer Authenticator-App). Darüber listet *Diesen
 DENIS als MSP einrichten* (4.10.0, Teil 2), was ein MSP braucht, jede Zeile erledigt, offen, braucht Aufmerksamkeit oder DENIS
@@ -659,8 +656,7 @@ Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-
   die Aktualisierungen des Betriebssystems, Neustarts, die CPUs, die DENIS verwenden darf, und die Host-Aufträge; Experimentell, standardmäßig aus,
   [Details](host-care.md)) und das **Diagnosepaket** (eine auf diesem Computer erzeugte Datei, nachdem Sie genau gesehen haben, was sie enthält, mit ausgelassenen Adressen, sofern Sie sie nicht ankreuzen).
 * **Benachrichtigungen** — die Kanäle, an die Warnungen gesendet werden ([Alarmierung](alerting.md)).
-* **Anmeldung & Sicherheit** — wer einen zweiten Schritt verwenden muss, reine Passkey-Anmeldung, Single Sign-on (OIDC), das HTTPS-
-  Zertifikat (die lokale CA herunterladen oder ein eigenes verwenden).
+* **Anmeldung & Sicherheit** — wer einen zweiten Schritt verwenden muss, reine Passkey-Anmeldung, Single Sign-on (OIDC), das HTTPS-Zertifikat (die lokale CA herunterladen oder ein eigenes verwenden).
 * **Erfassung** — was DENIS sieht: die Erkennungs- und Mirror-Schnittstellen und der Agenten-Listener (unter *Erweitert*: Ost-West-Verkehr,
   Passive DNS und IEC-61850-Sampled-Values, jeweils standardmäßig aus), doppelte Pakete (standardmäßig gezählt), **Getrennte Netze**
   (unten), beobachtete VLANs, überwachte Netze und aktives Abfragen, Zertifikate und Webseiten, der Test der Verbindungsstabilität und
@@ -669,8 +665,7 @@ Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-
   die Lab-Einstellungen für experimentelle Aktionen und die Automatisierung. Was in Kraft ist, steht unter *Netzwerk → Reaktion*
   ([Details](enforcement.md)).
 * **Daten** — Datenaufbewahrung, der **Platz für Verbindungsdatensätze** und die Karte **Verbindungszeilen** (der Schalter *Jede Verbindung aufzeichnen*, die
-  Grenze neuer Datensätze pro Sekunde, was aufgezeichnet wird und was verloren geht, *Alle Verbindungszeilen löschen*; [Details](operations.md#verbindungszeilen)), die **KI-Nutzungsübersicht** (4.8.0: der Schalter, standardmäßig aus, mit seinem Dialog über Mitarbeiter-
-  überwachung, die Aufbewahrungszeit der Zeilen und *Alle KI-Nutzungsdaten löschen*; die Seite ist *KI-Dienste*), die Softwareversionsdaten (Aktualisierungen zu Support-Ende und bekanntermaßen Ausgenutztem, eigene
+  Grenze neuer Datensätze pro Sekunde, was aufgezeichnet wird und was verloren geht, *Alle Verbindungszeilen löschen*; [Details](operations.md#verbindungszeilen)), die **KI-Nutzungsübersicht** (4.8.0: der Schalter, standardmäßig aus, mit seinem Dialog über Mitarbeiterüberwachung, die Aufbewahrungszeit der Zeilen und *Alle KI-Nutzungsdaten löschen*; die Seite ist *KI-Dienste*), die Softwareversionsdaten (Aktualisierungen zu Support-Ende und bekanntermaßen Ausgenutztem, eigene
   CVEs), Quellen der Bedrohungslisten (die automatisch abgerufenen Sperrlisten von abuse.ch, Spamhaus und Tor-Exits, jede unabhängig planbar, und
   der kostenlose **abuse.ch Auth-Key**, den ThreatFox braucht) und Demodaten: ein fiktives Unternehmen zum Erkunden laden, es entfernen oder **Alle Daten löschen**, wenn Sie bereit
   für das echte Netzwerk sind ([Details](operations.md#demodaten-und-ein-sauberer-neustart-alle-daten-löschen)).
@@ -688,7 +683,7 @@ Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-
   tun darf, Antworten vom Telefon und das optionale KI-Modell ([Autopilot](autopilot.md)).
 * **MSP** — das Koppeln dieser Installation mit einem MSP über einen Verknüpfungscode, die Stufe, die der MSP
   bekommt, Mitfreigabe, *Was der MSP getan hat*, *Trennen* und *Verknüpfung aufheben* ([MSP-Verwaltung](msp-management.md)); auf der eigenen Konsole eines MSP auch seine Kunden und wie sie eingerichtet sind.
-* **Branding** — Name, Logo, Farbe, Standardthema und Sprache; die MSP-Ansicht.
+* **Erscheinungsbild** — Name, Logo, Farbe, Standardthema und Sprache; die MSP-Ansicht.
 
 Direktlinks wie `#settings/tls` öffnen weiterhin die richtige Kategorie.
 
@@ -705,8 +700,7 @@ etwa 70 Zeichen und eine Karte bei 880 Pixeln, sodass sich eine lange Seite wie 
   Auf Autopilot, das Reiter hat, wird sie nicht angezeigt.
 
 **Autopilot hat vier Reiter**: *Modus* (der Modus, was auf Sie wartet, die Aktionsklassen und Grenzen, die Schutz-Checkliste und die geführte Einrichtung),
-*Schattenbericht* (der Bericht und das Entscheidungsprotokoll), *Freigabe per Telefon* (Kanäle, Telefon, Ruhezeiten und das tägliche Briefing) und *Modell* (das optionale KI-
-Modell und was diese Maschine verlassen darf). Die Statuszeile, der Hinweis Experimentell, die Pause und der Knopf **Autopilot ausschalten** bleiben über den Reitern,
+*Schattenbericht* (der Bericht und das Entscheidungsprotokoll), *Freigabe per Telefon* (Kanäle, Telefon, Ruhezeiten und das tägliche Briefing) und *Modell* (das optionale KI-Modell und was diese Maschine verlassen darf). Die Statuszeile, der Hinweis Experimentell, die Pause und der Knopf **Autopilot ausschalten** bleiben über den Reitern,
 welcher Reiter auch offen ist. Die Adressen sind `#settings/autopilot` (Modus), `#settings/autopilot/report`, `#settings/autopilot/phone` und
 `#settings/autopilot/model`; die alte Adresse `#settings/autopilot` öffnet weiterhin Autopilot.
 
@@ -718,13 +712,13 @@ zu lassen bedeutet *dasselbe Netz wie die anderen Schnittstellen des Standorts*;
 ![Einstellungen → Erfassung → Getrennte Netze](../../docs/img/settings-capture-networks.png)
 
 **Der abuse.ch-Schlüssel.** Die ThreatFox-Liste (Adressen von Malware-Servern und seit 4.3 Domainnamen) und seit 4.4 die URLhaus-Liste brauchen einen kostenlosen Auth-Key aus Ihrem
-abuse.ch-Konto (ein Schlüssel für beide). Fügen Sie ihn unter *Einstellungen → Daten → Quellen der Bedrohungslisten* ein: Er wird verschlüsselt gespeichert, nur an threatfox-api.abuse.ch und urlhaus-api.abuse.ch gesendet
+abuse.ch-Konto (ein Schlüssel für beide). Fügen Sie ihn unter *Einstellungen → Daten → Quellen für Bedrohungslisten* ein: Er wird verschlüsselt gespeichert, nur an threatfox-api.abuse.ch und urlhaus-api.abuse.ch gesendet
 und nie wieder angezeigt (der Kasten zeigt nur, ob einer gespeichert ist). Ohne Schlüssel wird keine abgerufen, und der Kasten sagt das.
 Das Bild zeigt den Kasten ohne Schlüssel.
 
 ![Einstellungen → Daten → Quellen der Bedrohungslisten: der Kasten für den abuse.ch-Schlüssel ohne Schlüssel](../../docs/img/settings-abusech.png)
 
-**Ihre eigenen Listen.** Unter den eingebauten Quellen fügt ein Administrator unter *Einstellungen → Daten → Quellen der Bedrohungslisten → Ihre eigenen Listen*
+**Ihre eigenen Listen.** Unter den eingebauten Quellen fügt ein Administrator unter *Einstellungen → Daten → Quellen für Bedrohungslisten → Ihre eigenen Listen*
 eigene Listen von Adressen, Netzen, Domainnamen und Webadressen hinzu: eine Datei auf einem Webserver, einen TAXII-2.1-Server (jede angekreuzte
 Sammlung wird zu einer Liste), einen MISP-Feed, eingefügten Text oder eine hochgeladene Datei, so viele Sie möchten. Jede Liste zeigt Zustand, letzten Abruf,
 Einträge nach Art, Aktion, nächsten Abruf und Speicher und hat **Test** (ändert nichts), **Jetzt aktualisieren**, **Bearbeiten…** und **Löschen**;
@@ -774,7 +768,9 @@ hinzugefügt hat, öffnet ihr Passwort keine Sitzung mehr).
 
 ![Audit-Protokoll](../../docs/img/audit.png)
 
-Jede Anmeldung, Änderung, jeder Benutzer-, Token-, Kanal- und Regeleintrag mit wer es getan hat, filterbar, die letzten 100 bis 1000 Einträge.
+Jede Anmeldung, Änderung, jeder Benutzer-, Token-, Kanal- und Regeleintrag mit wer es getan hat, filterbar nach Text
+und nach Zeitraum. Die neuesten 2.000 Einträge des Zeitraums werden auf einmal gelesen; **Ältere Einträge laden**
+unter der Tabelle liest die nächsten 2.000 (4.10.1).
 
 ## Mein Konto
 
@@ -788,26 +784,25 @@ und eine **Authenticator-App** als zweiter Schritt nach dem Passwort, mit Wieder
 
 ![Berichte](../../docs/img/reports.png)
 
-Die Seite **Berichte** (Analyze) bewahrt Momentaufnahmen Ihres Netzwerks auf dem DENIS-Server auf. Ein Bericht ist eine eigenständige
+Die Seite **Berichte** (*Governance*) bewahrt Momentaufnahmen Ihres Netzwerks auf dem DENIS-Server auf. Ein Bericht ist eine eigenständige
 Seite: Zusammenfassung, Compliance-Überblick, Befunde, akzeptierte Risiken, Trends, Geräte nach Risiko, Warnungen und Lebenszyklus. Er
 trägt Ihr Branding. **Öffnen** Sie ihn, **Herunterladen** Sie ihn als eine HTML-Datei oder drucken Sie ihn (oder speichern als PDF), um ihn einem
 Kunden oder Auditor zu geben.
 
-* **Jetzt einen Bericht erstellen** (editors und Administratoren) für die letzten 7 Tage bis zu einem Jahr. Der Bericht wird gespeichert, sodass der
-  des letzten Monats nächsten Monat noch da ist, genau wie er war.
+* **Jetzt einen Bericht erstellen** (editors und Administratoren) für die letzten 7 Tage bis zu einem Jahr. Der
+  Bericht wird gespeichert, sodass der des letzten Monats nächsten Monat noch da ist, genau wie er war. Ist er fertig,
+  sagt die Seite das mit einer Schaltfläche **Öffnen**; kein Fenster öffnet sich von selbst.
 * **Planen** (Administratoren): jede Woche oder jeden Monat, über einen von Ihnen gewählten Zeitraum, optional als
   Link per E-Mail, wenn er fertig ist. Die Liste sagt unter jedem geplanten Bericht, ob er per E-Mail gesendet wurde („E-mailed to 3“) oder warum nicht
   (keine öffentliche URL, kein E-Mail-Kanal oder der Fehler des Mailservers); je Bericht wird ein Versuch gemacht. DENIS behält die neuesten N geplanten Berichte und entfernt ältere; von den von
   Hand erstellten behält es die neuesten 500 (*Die neuesten von Hand erstellten Berichte behalten*, 1 bis 1.000; 50 vor 4.7.0), jede Art für sich. Die ältesten jenseits dieser Zahlen werden entfernt, wenn ein neuer Bericht gespeichert wird (auch beim ersten Mal nach einer Aktualisierung, wenn mehr als 500 von Hand erstellte Berichte gespeichert sind), und jede solche Entfernung ist ein Eintrag im Audit-Protokoll (`report.prune`: wie viele und die Grenze). Das Löschen eines Berichts ist eine Aktion eines Administrators und geht ins Audit-Protokoll.
 * **Teilen …** (Administratoren) schaltet einen Link ein, der den Bericht **ohne Anmeldung** öffnet — der Dialog sagt das
   offen; **Freigabe beenden** macht ihn sofort ungültig.
-* Ist *Einstellungen → KI-Funktionen → Sicherheitsberichte* an, trägt ein gespeicherter Bericht auch eine kurze von KI geschriebene Zusammenfassung; der Live-
-  Bericht `/report` nie.
+* Ist *Einstellungen → KI-Funktionen → Sicherheitsberichte* an, trägt ein gespeicherter Bericht auch eine kurze von KI geschriebene Zusammenfassung; der Live-Bericht `/report` nie.
 * Ein gespeicherter Bericht trägt außerdem den Abschnitt **AI use** (4.8.0; nach Alerts): die genutzten KI-Dienste, Ihre Entscheidung zu jedem, so wie
-  sie an jenem Tag stand, die Uploads über dem Schwellenwert und die gefundenen KI-Server. Er ist eingefroren wie der Rest, enthält keinen Benutzer-
-  namen und wird ausgelassen, wenn es nichts zu sagen gibt ([KI-Sichtbarkeit](ai-visibility.md#in-einem-gespeicherten-bericht)).
+  sie an jenem Tag stand, die Uploads über dem Schwellenwert und die gefundenen KI-Server. Er ist eingefroren wie der Rest, enthält keinen Benutzernamen und wird ausgelassen, wenn es nichts zu sagen gibt ([KI-Sichtbarkeit](ai-visibility.md#in-einem-gespeicherten-bericht)).
 * Berichte werden in der Datenbank von DENIS gehalten, sind also in Sicherungen enthalten, und **Alle Daten löschen** entfernt auch sie.
 
 `/report?days=7` liefert weiterhin einen Live-Bericht, der nicht gespeichert wird (siehe die [API](api.md)).
 
-<!-- source-sha256: de7e503c6d69a0600ce67f58b8cb93b7aa6b44b630c757f46caa5086da6638c8 -->
+<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->

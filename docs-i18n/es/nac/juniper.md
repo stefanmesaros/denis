@@ -8,13 +8,13 @@ Uso de laboratorio: el bloqueo de un host (address set) solo se permite mientras
 
 Además de los rechazos propios del conector, toda acción a través de él se rechaza para una dirección de bucle local, sin especificar, de difusión o multicast, para el propio DENIS y para la puerta de enlace, para las direcciones de la lista protegida de este conector, para una dirección en una alerta `arp_conflict` abierta (salvo que el administrador marque una casilla para aceptarlo) y para cualquier dirección que pertenezca al propio SRX, antes de que se envíe nada. Liberar nunca se rechaza por estos motivos.
 
-DENIS habla con el SRX por **NETCONF sobre SSH**, con el programa `ssh` propio del host (y `sshpass` para una contraseña o una clave protegida): no implementa SSH por sí mismo. No hay ninguna API REST en Junos que sea tan universal.
+DENIS habla con el SRX por **NETCONF sobre SSH**, con el programa `ssh` propio del host (y `sshpass` para una contraseña o una clave protegida): no implementa SSH por sí mismo. Ambos programas deben estar en una carpeta del sistema, y ellos y su carpeta deben pertenecer a root sin permiso de escritura para nadie más (4.10.1); por eso se rechaza `sshpass` de Homebrew en macOS. Desde la 4.10.1 solo cuentan los ajustes del conector: DENIS no lee los archivos de configuración de `ssh` del host ni del usuario del servicio, y no ofrece ninguna clave de un agente SSH. No hay ninguna API REST en Junos que sea tan universal.
 
 ## Qué puede hacer DENIS en un SRX
 
 | Acción | Qué escribe DENIS | Qué no hace |
 |---|---|---|
-| **Bloquear dispositivo** (address set) | Un objeto de dirección `denis-<tag>-<id>` (la dirección del dispositivo, `/32`) en el libro de direcciones global, añadido al address-set que usted creó para los bloqueos. Después termina las sesiones abiertas del dispositivo (según se pueda). | Nunca crea ni edita la política que usa el conjunto. Se rechaza una dirección que ya está en el conjunto con otro nombre: DENIS nunca se apropia de una entrada que no creó. |
+| **Bloquear dispositivo** (address set) | Un objeto de dirección `denis-<tag>-<id>` (la dirección del dispositivo, `/32`) en el libro de direcciones global, añadido al address-set que usted creó para los bloqueos. Después termina las sesiones abiertas del dispositivo, sean cuantas sean. Cuando el SRX lo rechaza o no se puede llegar a él para eso, el bloqueo sigue en vigor y se puede liberar, pero está «Sin confirmar» y dice por qué. | Nunca crea ni edita la política que usa el conjunto. Se rechaza una dirección que ya está en el conjunto con otro nombre: DENIS nunca se apropia de una entrada que no creó. |
 | **Cuarentena** (address set de cuarentena) | Lo mismo, en un segundo address-set que usted creó para la cuarentena. | Nunca crea una política de permiso ni edita sus políticas. Lo que puede alcanzar un dispositivo en cuarentena lo deciden sus propias políticas para ese conjunto (DHCP, DNS, NTP, un servidor de remediación). DENIS no las comprueba. |
 | **Bloquear flujo** (regla de denegación) | Una política de seguridad `denis-<tag>-<id>` (`then deny`, con registro) para exactamente un origen, destino, protocolo y puerto, **la primera en la lista de políticas del par de zonas** por el que se llega a las dos direcciones, más dos objetos de dirección de un solo host y, con un puerto, una aplicación personalizada, todos nombrados a partir de ella. Un flujo en ambos sentidos son dos políticas, en los dos pares de zonas. | Solo con el interruptor por instancia *Permitir que DENIS cree reglas de denegación en este cortafuegos*. Solo denegación: ningún camino del código construye una política permit ni reject. Nunca `any` como dirección. Nunca una política global (vea más abajo). Las sesiones que ya están abiertas continúan hasta que terminan o se borran: la política detiene las nuevas. |
 | **Finalizar sesiones** (borrado de sesiones) | `clear security flow session source-prefix <ip>/32` y `destination-prefix <ip>/32`, después de contar las sesiones de la dirección (como máximo 2000). | No se puede deshacer. El dispositivo puede abrir sesiones nuevas enseguida. Si no se puede leer el recuento, o está por encima de 2000, DENIS no termina ninguna. |
@@ -48,7 +48,7 @@ Una política de seguridad pertenece a un par de zonas. DENIS nunca escribe una 
 3. **Cuenta.** Cree un usuario para DENIS con una clase de inicio de sesión que pueda usar NETCONF sobre SSH (`set system services netconf ssh`; DENIS usa el subsistema NETCONF en el puerto 830, o en el puerto SSH si NETCONF se sirve ahí). Dele solo lo que necesita: acceso de configuración a `security address-book`, `security policies` y `applications` (bloqueos de flujo), el permiso `commit`, `view` para interfaces, zonas y rutas, y las órdenes operativas `show security flow session` y `clear security flow session`. Una clave o una contraseña (*Contraseña SSH*; para una clave protegida, la frase de paso). El host donde se ejecuta DENIS necesita `ssh` y, para una contraseña o una clave protegida, `sshpass`.
 4. **Clave de host.** Ponga la clave de host del SRX en un archivo `known_hosts` que el proceso de DENIS pueda leer e indique su ruta. DENIS nunca confía en una clave desconocida en el primer uso. Desactive la verificación solo para un dispositivo de laboratorio.
 5. *Red → Equipos* → **Juniper SRX** → **Añadir…**: dirección, puerto, usuario, autenticación, secretos, nombre del address-set de bloqueo, *No bloquear nunca estas direcciones IPv4* (el propio DENIS, la puerta de enlace, el SRX) y, opcionalmente, el conjunto de cuarentena.
-6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba políticas en este SRX. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna política mientras esté desactivado. Cambiarlo necesita su contraseña. Una política de denegación equivocada puede cortar tráfico; la confirmación del commit la revierte si DENIS no puede confirmarla.
+6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba políticas en este SRX. Está desactivado de forma predeterminada, y DENIS no creará ninguna política mientras esté desactivado; una política que creó antes se sigue quitando cuando se libera su acción. Cambiarlo necesita su contraseña. Una política de denegación equivocada puede cortar tráfico; la confirmación del commit la revierte si DENIS no puede confirmarla.
 
 ## Qué está verificado
 
@@ -89,7 +89,7 @@ Las instancias de versiones anteriores siguen funcionando y nada cambia para ell
 
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
-- **Nombre del address-set de cuarentena (opcional)**: el address-set que usted creó para la cuarentena, en el libro de direcciones global. DENIS mete una dirección en él y la vuelve a sacar, y nada más: lo que puede alcanzar el conjunto lo deciden sus propias políticas de seguridad en el SRX. DENIS nunca crea una política de permiso. Déjelo vacío para desactivar la cuarentena.
+- **Nombre del conjunto de direcciones de cuarentena (opcional)**: el address-set que usted creó para la cuarentena, en el libro de direcciones global. DENIS mete una dirección en él y la vuelve a sacar, y nada más: lo que puede alcanzar el conjunto lo deciden sus propias políticas de seguridad en el SRX. DENIS nunca crea una política de permiso. Déjelo vacío para desactivar la cuarentena.
 - **Permitir que DENIS cree reglas de denegación en este cortafuegos**: desactivado de forma predeterminada. Cuando está activado, DENIS puede crear una política de seguridad de denegación por cada bloqueo de flujo en este SRX, la primera en la lista de políticas del par de zonas, llamada denis-... y etiquetada DENIS managed, confirmarla con una reversión automática que cancela una vez que la configuración en ejecución muestra la política, y eliminarla de nuevo cuando la acción termina. Nunca crea una política de permiso. Una política de denegación equivocada puede cortar tráfico.
 
 ## 4.5.0: la candidata y el orden de las políticas
@@ -109,7 +109,8 @@ Documentado a partir del código; no probado en un SRX.
 * La comprobación periódica distingue ahora un miembro cambiado de uno retirado: el nombre de DENIS en el conjunto con otra dirección o una
   descripción editada es una desviación, y solo se da por desaparecido cuando el nombre no está en el conjunto.
 * Una liberación ya no se rechaza para siempre cuando se editó la descripción del objeto de dirección de DENIS: se saca el nombre del
-  conjunto (el bloqueo), el objeto se deja en su sitio y se enumera como dejado atrás.
+  conjunto (el bloqueo), el objeto se deja en su sitio y se enumera como dejado atrás. Lo mismo desde la 4.10.1 cuando otro conjunto de direcciones o
+  una política suya usa ese objeto: Junos se negaría a eliminarlo, y con él toda la liberación.
 * Lo mismo para un bloqueo de flujo: una política de denegación con el nombre de la acción cuya descripción se editó sigue siendo de DENIS cuando está
   hecha solo de los objetos de dirección propios de la acción, y la liberación la retira; una dirección o aplicación cuya descripción
   se editó se deja en su sitio y se enumera como dejada atrás, y ya no frena la relectura. Una política con ese nombre hecha
@@ -121,4 +122,19 @@ Documentado a partir del código; no probado en un SRX.
 * La liberación de una fila de la vía antigua (hecha antes de la vía de acciones) se confirma solo a partir de una respuesta que contenga el libro
   de direcciones, y un conjunto que no se encuentra mientras su objeto de dirección `denis-block-...` sigue ahí es «no determinable», nunca liberado.
 
-<!-- source-sha256: e8181e48bb814518843d07c0323b9e1991de5f6b21512a26c95d9fdcb1c67391 -->
+## 4.10.1: una política de flujo cambiada
+
+* **Una política de flujo movida por debajo de otra, desactivada o editada, o con uno de los dos sentidos borrado, es
+  una desviación:** la acción sigue abierta con un aviso. Solo se cierra como desaparecida cuando ninguna de las dos
+  políticas está ya en la configuración en ejecución. Una respuesta sin la parte security es «no determinable».
+* **Una parte desactivada de la configuración no está en vigor.** Cuando la política, la dirección o el address-set de
+  DENIS se desactivó en el SRX, la comprobación periódica muestra una desviación, y un bloqueo nuevo en un conjunto
+  desactivado se rechaza. La liberación sigue quitando lo que haya. Que Junos marque una parte así en su respuesta
+  está documentado, no verificado en un SRX real.
+* **Un objeto renombrado se encuentra por la marca de DENIS.** Cuando la dirección o la política que creó DENIS se
+  renombró, la comprobación muestra una desviación y la liberación la quita con el nombre que tiene ahora.
+* **Una comprobación durante el tiempo de confirmación no confirma nada.** Cuando DENIS no sabe si llegó su commit de
+  confirmación, el SRX todavía puede revertir el cambio; hasta que pase ese tiempo, la comprobación responde «no
+  determinable».
+
+<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->

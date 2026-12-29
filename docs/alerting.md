@@ -105,6 +105,10 @@ the database and sent from there, so you can see where it stands.
   channel gives its recent given-up messages another try. Telegram's answers are read the same way (4.5): a blocked
   bot, a revoked token, a chat that does not exist and a channel that is not paired yet are refusals, Telegram's own
   *retry after N* is obeyed.
+* **Editing an e-mail channel:** an empty password field keeps the saved password (4.10.1; earlier the console sent an
+  empty one, which removed it: if mail stopped after you edited the channel, enter the password again).
+* **Telegram** (*Settings → Notifications*, 4.10.1): paste the token of a bot made with @BotFather. The channel sends
+  nothing until its chat is paired under *Autopilot → Phone approval*.
 * **Summaries to PagerDuty:** every summary (an alert storm, a backlog) is its own PagerDuty incident, and a backlog
   summary carries the severity and score of the most serious alert in it, not of the first one (4.5).
 * **Test** of a PagerDuty channel resolves the test incident right after it opened it; a test to the generic webhook
@@ -130,6 +134,12 @@ Each channel has a **Which alerts** setting:
   device had never used. Routine events are never sent: they are in the console and in the daily digest.
 * **Every alert at or above the minimum score** is what a channel always did. A channel that existed before this
   setting keeps it; upgrading changes nothing a pager receives, until you change it on the channel.
+
+A channel that takes only the daily summary, or whose policy is *Autopilot*, gets no messages about incidents
+(4.10.1): the summary and Autopilot's own messages carry them. A channel that takes only important alerts and is set to
+incidents gets an incident only when at least one of its alerts is important or its priority is *act now* (4.10.1;
+before, every incident from the channel's minimum score on). An incident that becomes *act now* later is sent then, and
+an important alert that joins an incident the channel did not get is sent on its own.
 
 ## Autopilot and your channels
 
@@ -183,7 +193,9 @@ to a channel.
   page (administrators) and the rule alerts again; when it expires it does the same. It never covers the kinds above
   that are never kept quiet, address-claim and new-device alerts, an alert with a risky port, a threat-list address or
   a large transfer, your own rules (they have their own exceptions) or an industrial alert of high severity; the
-  whole-device choice also never covers any industrial or high-severity alert.
+  whole-device choice also never covers any industrial or high-severity alert. For an alert it can never cover, the dialog
+  says so and why as soon as it opens, without a form (4.10.1); an administrator gets the way to *Mute this rule for this
+  device…* there instead, whose alerts are then not stored at all.
 * **How often each rule was acted on**: DENIS keeps, per rule and day, how many alerts were raised, kept quiet,
   acknowledged as resolved, false or expected, closed automatically or put in an incident, and how many nobody
   reviewed after a week. These are counts only (no addresses), kept 400 days whatever the event retention is.
@@ -200,7 +212,7 @@ to a channel.
 * The Alerts list is ordered by **priority** by default: alerts in an incident first, then the kinds that are never
   kept quiet, then the highest score, then the newest.
 * `GET /api/quiet/counters`, `GET /api/digest` and `GET/PUT /api/noise` read and change all of this
-  (see the API reference); `/metrics` has `denis_alerts_quieted_total{kind,reason}` and `denis_digest_devices`.
+  (see the API reference); `/metrics` has `denis_alerts_quieted_total{kind,reason}` and `denis_digest_devices` (the newest digest of each site, added up).
 
 Offline, the project's own noise-replay tool replays this policy layer over an alert CSV export, and a second tool
 makes an export safe to share. Neither is part of the release package.
@@ -209,8 +221,8 @@ makes an export safe to share. Neither is part of the release package.
 
 When DENIS blocks, quarantines, releases or extends something, or a block ends on schedule, every enabled channel
 gets a message, whatever its minimum score and even in maintenance mode. The title says what happened
-(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Check: …` when the
-change could not be confirmed). The lines name:
+(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Block ended later
+than planned: …`, `Check: …` when the change could not be confirmed). The lines name:
 
 * the device: its name, the host name DENIS learned on your network, its IP address and MAC address;
 * for a flow or an address outside your network: the address, its reverse DNS name, its country (a flag and the
@@ -370,8 +382,8 @@ receivers live there. A refused test answers with the code `outbound_local_refus
   above are more capable and can be edited without a restart). Since 4.4 it is kept in the database like every
   channel: alerts survive a restart and an outage of up to 24 hours, and each request carries an `Idempotency-Key` and
   an `X-Denis-Event-Id` header (the body is unchanged). Like the channels, it is silent during maintenance mode and
-  for a muted device. `--webhook-volatile` (or `DENIS_WEBHOOK_VOLATILE=1`) brings back the old in-memory behaviour for
-  one more release.
+  for a muted device. The option `--webhook-volatile` (the in-memory
+  queue of 4.3) does nothing since 4.10.1 and is removed in the next release.
 * [SIEM export (CEF/LEEF/JSON) and OpenObserve](export.md) for SIEMs and log platforms — it has its own, separate
   **Incidents** stream, alongside the per-channel grouping above.
 * [Incidents](incidents.md): how related alerts get grouped in the first place, and what the priority on a grouped

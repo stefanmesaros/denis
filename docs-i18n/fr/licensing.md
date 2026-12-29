@@ -115,6 +115,29 @@ avant l’existence des identifiants d’installation ne sont liées à aucun et
 L’expiration est jugée d’après une horloge de licence qui ne recule jamais : reculer l’horloge du système
 ne prolonge pas une licence. Les petites corrections (NTP et similaires, jusqu’à 10 minutes) sont tolérées.
 
+**Quand l’horloge du serveur saute en avant** de plus de 31 jours (4.10.1), la date peut simplement être fausse, par
+exemple après une pile d’horloge vide. DENIS ne reprend alors pas la nouvelle heure de lui-même : la licence continue
+d’être jugée d’après le temps que DENIS a compté, un démarrage en 2030 ne fait donc pas expirer une licence valable.
+La nouvelle heure est reprise quand l’un des suivants la confirme :
+
+* **Un serveur de temps** qui donne la même heure que le serveur (au plus 10 minutes d’écart). Il est interrogé par
+  NTP (port UDP 123) et seulement tant que l’heure est douteuse, au plus une fois par heure ; `time.cloudflare.com`,
+  sauf si vous en saisissez un autre dans le champ, par exemple le vôtre. Un champ vide n’en interroge aucun. Il n’est
+  jamais interrogé avec `--passive-only` (ni avec `--no-capture`, ni dans le profil OT sans `--active`), et seulement
+  là où la politique sortante le permet. Les réponses NTP ne sont pas signées ; la réponse ne sert qu’à la licence et
+  ne change pas l’horloge du serveur.
+* **Un administrateur.** Réglages, Système, Licence montre les deux heures et demande si l’heure du serveur est juste.
+  La réponse demande le mot de passe de l’administrateur et est inscrite au journal d’audit.
+
+Si l’on corrige plutôt l’horloge, il ne reste rien du saut.
+
+Une heure confirmée est enregistrée, et le temps de la licence ne revient jamais avant elle. Si une heure fausse a été
+confirmée, il faut une nouvelle licence : ses jours comptent à partir de son installation. Une installation dont une
+date fausse avait déjà avancé le temps de licence avant la 4.10.1 est rectifiée une fois quand un serveur de temps
+confirme l’heure actuelle ; sans serveur de temps, il lui faut une nouvelle licence. La question est aussi posée pour
+un serveur réellement éteint plus de 31 jours ; tant que personne ne répond, ces jours ne sont pas décomptés de la
+licence.
+
 **Les appareils sont comptés sur toute l’installation** : tout ce que détient cette console (ses propres appareils, ceux de
 chaque agent, et les sites qui lui sont relayés depuis un autre DENIS avec `denis run --report-to`) et chaque locataire de
 l’installation (ci-dessous).
@@ -131,6 +154,15 @@ propre** tant que la licence du MSP est valide. Il est affiché comme **Sous lic
   échange réussi, mesurés sur l’horloge de licence du client : si la liaison est coupée, la console reste couverte pendant
   deux semaines et affiche une bannière après un jour de silence. La couverture continue de fonctionner quand le client appuie sur Déconnecter
   (cela coupe la gestion, pas la licence). Rien n’exige une connexion réseau vers l’éditeur ; les installations isolées fonctionnent donc.
+* **L’éditeur confirme le MSP (4.10.1).** La signature du MSP lui-même dit seulement que le MSP couvre le client. Un
+  client **installé avec la 4.10.1 ou plus récente** a aussi besoin d’un certificat que l’éditeur a signé pour la clé
+  de liaison du MSP, avec la même clé qui signe chaque licence. Il arrive avec la réponse du MSP, rien ne va donc en
+  ligne ici non plus. Sans lui (ou après sa date), le client a l’essai de 30 jours ci-dessous, et Réglages, Licence
+  dit de s’adresser au MSP. Une installation antérieure à la 4.10.1 garde sa couverture sans le certificat et montre
+  seulement que le MSP n’est pas confirmé. **Le MSP** exécute `denis msp coverage` sur son maître, envoie à l’éditeur
+  la clé de liaison affichée, et enregistre le fichier reçu en retour avec `denis msp coverage --set <file>`. Après
+  `denis msp key rotate`, les clients déjà confirmés le restent ; les clients appairés ensuite ont besoin d’un
+  certificat pour la nouvelle clé. Renouvelez-le avec la licence.
 * **Ce que compte le MSP.** Le maître du MSP additionne ses propres appareils actifs, les appareils actifs rapportés par ses clients
   couverts et ceux de ses locataires, en regard de son plafond. Un client qui détient une **licence valide propre** l’utilise et
   n’est pas compté dans le total commun. Si le client met aussi en miroir ses appareils avec `--report-to`, on retient le plus grand entre le nombre
@@ -174,4 +206,4 @@ Rien ne change soudainement. Réglages → Système → Licence indique toujours
 * **Une fois le délai de grâce passé lui aussi**, l’installation retombe à l’édition Community (le plafond
   de 100 appareils et tout ce qui est décrit ci-dessus) jusqu’à ce qu’une licence valide soit de nouveau installée.
 
-<!-- source-sha256: 99038cc7431097dce61de78715be144cb72c16d75d221edc927c1d5e75eb63e2 -->
+<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->

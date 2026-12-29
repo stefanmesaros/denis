@@ -24,25 +24,29 @@ Tres cosas distintas pueden iniciar uno, y DENIS le dice cuál por lo que contie
 
 * **Un patrón reconocido de varias fases.** Ciertas secuencias de alertas, del mismo dispositivo (o del mismo sitio, en
   problemas de toda la red) dentro de una ventana de tiempo coincidente, son lo bastante específicas para tener nombre:
-  * *Alguien intenta convertirse en la pasarela o el servidor DNS de la red*: actividad de DHCP/RA no autorizada que
+  * *Alguien está intentando convertirse en la puerta de enlace o el servidor DNS de la red*: actividad de DHCP/RA no autorizada que
     escala, ahora acompañada también de dispositivos que realmente cambian a un nuevo servidor DNS
     (`dns_resolver_changed`, vea [DNS pasivo](passive-dns.md)), que es lo que convierte un anuncio no autorizado en una
     redirección real.
-  * *Una estación no autorizada habla con un controlador industrial y después lo modifica.*
-  * *Un dispositivo está cartografiando la red y lanzando hacia fuera un puerto con firma de gusano.*
-  * *Un dispositivo barrió la red y después usó algo nuevo por primera vez.*
-  * *Un dispositivo barrió la red y después cruzó a una zona en la que no tiene permiso para entrar*
+  * *Una estación no autorizada se comunica con un controlador industrial y luego lo modifica.*
+  * *Un dispositivo está mapeando la red y propagando un puerto característico de gusano hacia afuera.*
+  * *Un dispositivo escaneó la red y luego usó algo nuevo por primera vez.*
+  * *Un dispositivo escaneó la red y luego cruzó a una zona que no le está permitida*
     (`lateral_movement`: un escaneo o un barrido ARP seguido de una `segmentation_violation` en el mismo dispositivo, vea
     [Zonas y políticas](segmentation.md)).
-  * *Un dispositivo contactó con infraestructura conocida como maliciosa y muestra otros signos de compromiso.*
-  * *Un dispositivo recién incorporado sondeó o suplantó la red de inmediato.*
-  * *Varios dispositivos que suelen estar en línea de forma fiable se quedaron en silencio a la vez.*
+  * *Un dispositivo contactó infraestructura conocida como maliciosa y muestra otros signos de compromiso.*
+  * *Un dispositivo recién conectado sondeó o suplantó la red de inmediato.*
+  * *Varios dispositivos habitualmente conectados dejaron de responder al mismo tiempo.*
+
+  Una alerta puede ser un paso de varios de ellos (un escaneo pertenece a cuatro): desde la 4.10.1 cada patrón se
+  juzga por separado, con su propio límite de tiempo, y una alerta cuenta solo como un paso.
 
   Cada uno lleva su propia lógica de prioridad (abajo); el título en la página Incidentes es exactamente la descripción
   en lenguaje llano de arriba: no hay nada que descifrar.
 * **Una sola alerta de gravedad alta**, para un tipo de alerta lo bastante grave para no necesitar nunca una segunda
   alerta que justifique su propio incidente (contacto con una dirección conocida como maliciosa, un servidor DHCP no
-  autorizado, un conflicto ARP en la pasarela…).
+  autorizado, un conflicto ARP en la pasarela…). También lo hace cuando el mismo dispositivo ya tenía una señal
+  anterior, sin relación, que aún esperaba una segunda (4.10.1): el incidente contiene entonces las dos.
 * **Varios tipos de alerta no relacionados sobre el mismo dispositivo, muy próximos en el tiempo**: aunque ninguno de
   ellos coincida por sí solo con un patrón con nombre de los de arriba, dos o más tipos de alerta realmente distintos
   sobre un mismo dispositivo en una ventana corta ya merecen una mirada, así que DENIS abre para ellos un incidente
@@ -61,7 +65,7 @@ cada paso y cuándo:
 | Estado | Significado | Cómo se llega |
 |---|---|---|
 | **Abierto** | nadie se ha hecho cargo | DENIS lo abrió, o se le incorporó una alerta nueva, o una persona lo reabrió |
-| **Reconocido** | alguien se ocupa de él | **Confirmar incidente** (no hace falta motivo) |
+| **Confirmado** | alguien se ocupa de él | **Confirmar incidente** (no hace falta motivo) |
 | **Resuelto** | se tomó una decisión | **Resolver…**: usted elige *Resuelto*, *Falso positivo* o *Comportamiento esperado* (obligatorio) y puede añadir una nota |
 
 Los botones dicen exactamente lo que harán, porque la misma frase es la que registra el historial: *Resolver…* se abre
@@ -85,7 +89,7 @@ con «12 open alerts will be closed with this decision; 3 already closed keep th
   acción: confirmar, resolver y reabrir responden que el estado es desconocido y que DENIS debe actualizarse a la versión
   que lo escribió, y una alerta nueva que se le incorpore no lo reabre.
 
-La lista de incidentes filtra por *Abierto*, *Reconocido*, *Resuelto* o *Todos*; la insignia de la barra lateral cuenta
+La lista de incidentes filtra por *Abierto*, *Confirmado*, *Resuelto* o *Todos*; la insignia de la barra lateral cuenta
 solo los incidentes abiertos en *Actuar ahora* o *Investigar hoy*. Confirmar o resolver un incidente no quita sus alertas
 del historial de la página Alertas: simplemente quedan confirmadas, con el incidente indicado.
 
@@ -126,6 +130,10 @@ de poca importancia). La combinación se asigna así:
 | 🟠 | **Investigar hoy** | todavía merece atención en el día, pero no es una emergencia |
 | 🟡 | **Revisar** | merece una mirada cuando llegue a él |
 | ⚪ | **Puede esperar** | poca confianza y poco en juego: probablemente ruido, pero registrado por si no lo es |
+
+Desde la 4.10.1 el impacto es el más alto entre el del dispositivo que lo hizo **y el del dispositivo al que se lo
+hizo**: un portátil que escribe en un controlador del nivel Purdue 1 es *Actuar ahora*, aunque el portátil en sí
+importe poco. Un incidente anterior a la 4.10.1 se vuelve a valorar cuando se le une la siguiente alerta.
 
 La lista de incidentes se ordena primero por prioridad, así que *Actuar ahora* e *Investigar hoy* quedan siempre arriba,
 lleguen cuando lleguen; la insignia de la barra lateral en **Incidentes** solo cuenta esos dos. Haga clic en un incidente
@@ -176,14 +184,15 @@ cómo terminó), junto con el flujo de alertas individuales o en su lugar; consu
 
 ## API
 
-`GET /api/incidents` los enumera (filtrados por sitio como todo lo demás); `GET /api/incidents/{id}` devuelve uno con su
-cronología completa y sus hallazgos relacionados; `POST /api/incidents/{id}/ack`, `/resolve` (con un `reason`
-obligatorio) y `/reopen` toman las decisiones anteriores; `GET /api/incidents/{id}/log` y `GET /api/events/{id}/log` leen
-el historial. El historial tiene su propia retención (predeterminada de 3 años; los administradores pueden cambiarla o
-conservarlo para siempre en *Ajustes → Datos → Retención de datos*) y sobrevive a las alertas e incidentes: cada fila de
-alerta registra el tipo, la gravedad, la puntuación, el dispositivo y el sitio de la alerta, de modo que «quién cerró la
-alerta 123, cuándo y por qué» se puede seguir respondiendo después de que haya caducado. `PUT /api/incidents/settings`
-cambia el interruptor de agrupación anterior. Consulte la [referencia de la API](api.md).
+`GET /api/incidents` los enumera (filtrados por sitio como todo lo demás; por páginas con `?limit=`); `GET
+/api/incidents/{id}` devuelve uno con su cronología completa y sus hallazgos relacionados; `POST
+/api/incidents/{id}/ack`, `/resolve` (con un `reason` obligatorio) y `/reopen` toman las decisiones anteriores; `GET
+/api/incidents/{id}/log` y `GET /api/events/{id}/log` leen el historial. El historial tiene su propia retención
+(predeterminada de 3 años; los administradores pueden cambiarla o conservarlo para siempre en *Ajustes → Datos →
+Retención de datos*) y sobrevive a las alertas e incidentes: cada fila de alerta registra el tipo, la gravedad, la
+puntuación, el dispositivo y el sitio de la alerta, de modo que «quién cerró la alerta 123, cuándo y por qué» se puede
+seguir respondiendo después de que haya caducado. `PUT /api/incidents/settings` cambia el interruptor de agrupación
+anterior. Consulte la [referencia de la API](api.md).
 
 ## Detalles de la consola
 
@@ -191,4 +200,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 
 * DENIS correlaciona en segundo plano las alertas relacionadas en incidentes de patrones con nombre (la página Incidentes). Desactivarlo detiene la correlación de inmediato; las alertas y su propia entrega no se ven afectadas en ningún caso.
 
-<!-- source-sha256: ed6660f4b0e8b023bea9fae2bd77ebacd3fb67bb162ba8ee1d5903417eb4c5e7 -->
+<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->

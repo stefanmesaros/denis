@@ -80,7 +80,7 @@ ejecutar la orden: el estado cambia solo.
 | `installed_off` | hay un archivo de unidad; el socket no existe o nada escucha en él | `sudo systemctl enable --now denis-host-helper.socket` (así empieza toda instalación, no es un fallo) |
 | `not_answering` (motivo `no_answer` o `bad_answer`) | el socket acepta, pero no hay respuesta válida a `hello` en 5 segundos, con 3 intentos | `systemctl status denis-host-helper.socket denis-host-helper.service` |
 | `not_answering` (motivo `not_allowed` o `refused`) | el socket no deja entrar al usuario del servicio DENIS, o el asistente del host no acepta a quien llama | `id denis; ls -l /run/denis-host-helper/helper.sock`; volver a ejecutar el instalador reescribe las unidades |
-| `running` | `hello` respondió con la versión del protocolo que habla DENIS | ninguno; un asistente del host más antiguo se muestra con lo que le falta, y el instalador lo actualiza |
+| `running` | `hello` respondió con la versión del protocolo que habla DENIS | ninguno; un asistente del host más antiguo se muestra con lo que le falta, y el instalador lo actualiza. Desde la 4.10.1, un asistente del host anterior a este DENIS se señala como más antiguo también cuando lo ofrece todo: una actualización de DENIS no lo sustituye, así que lo que se corrigió en él desde entonces falta hasta que root ejecute de nuevo el instalador |
 | `cannot_tell` | la propia comprobación falló (una carpeta de unidades que no se puede leer, un error inesperado) | la orden de estado; no se supone nada, y no se pide nada a un asistente del host del que DENIS no puede determinar el estado |
 
 La orden solo se muestra a un administrador local de toda la instalación; a un operador de un MSP se le dice que tiene
@@ -113,19 +113,27 @@ cualquier conexión perdida o reinicio. DENIS escribe primero su fila y después
 contra una tabla fija de cambios permitidos, escrito en la misma transacción que su entrada de auditoría
 (`host.job.requested`, `host.job.refused`, `host.job.started`, `host.job.ended`).
 
-**No se puede determinar.** Cuando DENIS envió una petición y perdió la respuesta (una conexión perdida, el propio DENIS
-reiniciado), el trabajo es `unknown`: ni está hecho ni ha fallado. Al arrancar DENIS y cada minuto mientras haya un
-trabajo abierto, DENIS consulta el registro del asistente del host por el identificador de la petición y mueve la fila
-según lo que encuentre. Nunca vuelve a enviar por sí solo una petición perdida, así que una petición cuyas comprobaciones
-hayan caducado no puede ejecutarse más tarde. Un trabajo que el asistente del host demostrablemente nunca recibió (no
-está en su registro, y seguiría ahí si se hubiera creado) termina `refused` con el motivo `helper_never_received`; un
-trabajo del que DENIS no puede determinar nada sigue `unknown`. La única repetición de una petición es dentro de la
-propia petición, justo después de una respuesta perdida, con el mismo identificador de petición, y solo mientras el
-asistente del host todavía reconozca ese identificador (menos de 200 trabajos desde entonces).
+**No se puede determinar.** Cuando DENIS envió una petición y perdió la respuesta (una conexión perdida, el propio
+DENIS reiniciado), el trabajo es `unknown`: ni está hecho ni ha fallado. Al arrancar DENIS y cada minuto mientras haya
+un trabajo abierto, DENIS consulta el registro del asistente del host por el identificador de la petición y mueve la
+fila según lo que encuentre. Nunca vuelve a enviar por sí solo una petición perdida, así que una petición cuyas
+comprobaciones hayan caducado no puede ejecutarse más tarde. Un trabajo que el asistente del host demostrablemente
+nunca recibió (no está en su registro, y seguiría ahí si se hubiera creado) termina `refused` con el motivo
+`helper_never_received`; un trabajo del que DENIS no puede determinar nada sigue `unknown`, con el motivo: el
+asistente del equipo no responde, o responde y no tiene registro del trabajo (`helper_record_lost`). Pasados 30 días,
+DENIS deja de preguntar por un trabajo así. Un cambio de la dirección de gestión que espera una confirmación también
+pasa a `unknown` cuando el asistente del equipo no tiene registro de él 15 minutos después de su plazo para confirmar;
+desde entonces ya no impide pedir otro cambio. Cuando el equipo recibió otro nombre de host, sus trabajos planificados
+con el nombre antiguo se rechazan y los que se enviaron pasan a `unknown` (`computer_renamed`); esto se hace al
+arrancar DENIS, y no en un par de dos equipos, donde el otro nombre es el otro equipo. La única repetición de una
+petición es dentro de la propia petición, justo después de una respuesta perdida, con el mismo identificador de
+petición, y solo mientras el asistente del host todavía reconozca ese identificador (menos de 200 trabajos desde
+entonces).
 
 Un trabajo planificado se puede cancelar hasta que se envía (`POST /api/host/jobs/{job_uid}/cancel`); esto no necesita
-contraseña ni interruptor, porque cancelar es la vía de vuelta de un plan. DENIS conserva las 1000 filas más recientes;
-una fila más antigua que ya ha terminado se elimina cuando se escribe una nueva.
+contraseña ni interruptor, porque cancelar es la vía de vuelta de un plan. DENIS conserva las 1000 filas más
+recientes; una fila más antigua que ya ha terminado, o por la que DENIS ya no pregunta, se elimina cuando se escribe
+una nueva.
 
 ## En la consola: Ajustes, Este equipo
 
@@ -169,13 +177,15 @@ cancelación, así que un administrador local puede, y un operador de un MSP sol
 para el vínculo actual). Las tarjetas de las actualizaciones, los reinicios, las CPU que DENIS puede usar, la dirección de
 gestión y el apagado están debajo de la tarjeta.
 
-**La contraseña otra vez.** Todo cuadro de diálogo que cambia el equipo vuelve a pedir la contraseña, salvo a una persona
-que no tenga ninguna que dar: un administrador que inicia sesión con inicio de sesión único, o a quien la política de
-claves de acceso limita a una clave de acceso, se acredita en su lugar con un inicio de sesión de los últimos 10 minutos
-(el cuadro lo dice y no tiene campo de contraseña; con un inicio de sesión más antiguo el servidor responde `reauth_sso` y
-el cuadro dice que vuelva a iniciar sesión). El segundo factor de un operador de un MSP de los últimos 10 minutos cuenta.
-`GET /api/host/environment` le dice a la consola cuál de los tres se aplica (`reauth`: `password`, `fresh_sign_in`,
-`second_factor`); el servidor lo decide de la misma forma cuando llega la petición.
+**La contraseña otra vez.** Todo cuadro de diálogo que cambia el equipo vuelve a pedir la contraseña, salvo a una
+persona que no tenga ninguna que dar: un administrador que inicia sesión con inicio de sesión único, o a quien la
+política de claves de acceso limita a una clave de acceso, se acredita en su lugar con un inicio de sesión de los
+últimos 10 minutos (desde la 4.10.1 el inicio de sesión único necesita un [nuevo inicio de sesión en el proveedor de
+identidad](security.md#confirmar-con-inicio-de-sesión-único-4101)) (el cuadro lo dice y no tiene campo de contraseña; con un
+inicio de sesión más antiguo el servidor responde `reauth_sso` y el cuadro dice que vuelva a iniciar sesión). El
+segundo factor de un operador de un MSP de los últimos 10 minutos cuenta. `GET /api/host/environment` le dice a la
+consola cuál de los tres se aplica (`reauth`: `password`, `fresh_sign_in`, `second_factor`); el servidor lo decide de
+la misma forma cuando llega la petición.
 
 El reinicio automático con salvaguardas (abajo) juzga «la captura está atascada» con la misma regla que el problema
 `host_capture_not_reading` de Estado (vea [operación](operations.md#problemas-del-equipo-en-estado-480)): durante 3
@@ -188,18 +198,19 @@ salvaguarda y Estado nunca discrepan.
 Se muestran en Ajustes, Este equipo, mientras el asistente del host responde.
 
 * **Mirar de nuevo** lee lo que el equipo ya sabe: el asistente del host ejecuta `apt-get --simulate upgrade` (una
-  simulación: no se instala nada, no se bloquea nada, no se usa la red) y DENIS muestra cada actualización con la versión
-  instalada, la versión nueva y su origen. Una actualización de seguridad es aquella cuyos orígenes incluyen el archivo de
-  seguridad de Ubuntu o Debian (`…-security`, de un origen que se llama a sí mismo `Ubuntu`, `Debian` o
-  `Debian-Security`; un repositorio de terceros cuya suite simplemente termina en `-security` no lo es). El nombre es el
-  que dice el archivo de publicación del propio repositorio, así que un repositorio de terceros que se llame a sí mismo
-  Ubuntu seguiría contando (mejor estimación a partir de la salida de la simulación de apt; por comprobar en una máquina
-  de prueba): añada solo orígenes de paquetes en los que confíe tanto como en la distribución. Las actualizaciones de
-  Ubuntu Pro (ESM) cuentan como «otras» (sus orígenes se llaman de otra manera, mejor estimación: `UbuntuESM`,
-  `UbuntuESMApps`), así que se listan sin casilla y un operador de un MSP no puede instalarlas; instálelas en el propio
-  equipo. Mirar no necesita ni el interruptor ni contraseña, y no crea ningún trabajo del equipo en DENIS. La lista se
-  mantiene en memoria hasta que DENIS se reinicia o se pide al equipo que la cambie. Las actualizaciones que el propio
-  equipo retiene (retenidas, en hold o escalonadas por Ubuntu) se cuentan y nunca se ofrecen.
+  simulación: no se instala nada, no se bloquea nada, no se usa la red) y DENIS muestra cada actualización con la
+  versión instalada, la versión nueva y su origen. Una actualización de seguridad es aquella cuyos orígenes incluyen
+  el archivo de seguridad de Ubuntu o Debian (`…-security`, de un origen que se llama a sí mismo `Ubuntu`, `Debian` o
+  `Debian-Security`; un repositorio de terceros cuya suite simplemente termina en `-security` no lo es). El nombre es
+  el que dice el archivo de publicación del propio repositorio, así que un repositorio de terceros que se llame a sí
+  mismo Ubuntu seguiría contando (mejor estimación a partir de la salida de la simulación de apt; por comprobar en una
+  máquina de prueba): añada solo orígenes de paquetes en los que confíe tanto como en la distribución. Las
+  actualizaciones de Ubuntu Pro (ESM) cuentan como «otras» (sus orígenes se llaman de otra manera, mejor estimación:
+  `UbuntuESM`, `UbuntuESMApps`), así que se listan sin casilla y un operador de un MSP no puede instalarlas;
+  instálelas en el propio equipo. Mirar no necesita ni el interruptor ni contraseña, y no crea ningún trabajo del
+  equipo en DENIS; en su lugar, una lista que se miró hace menos de 30 segundos se muestra otra vez (4.10.1). La lista
+  se mantiene en memoria hasta que DENIS se reinicia o se pide al equipo que la cambie. Las actualizaciones que el
+  propio equipo retiene (retenidas, en hold o escalonadas por Ubuntu) se cuentan y nunca se ofrecen.
 * **Actualizar la lista de paquetes…** ejecuta `apt-get update` en el equipo. Usa la red del equipo (sus orígenes de
   paquetes o su proxy) y no instala nada. Interruptor activado y contraseña de nuevo.
 * **Instalar las actualizaciones de seguridad marcadas…** Solo las filas de seguridad tienen casilla. DENIS envía la lista
@@ -225,26 +236,35 @@ Se muestran en Ajustes, Este equipo, mientras el asistente del host responde.
 * Un reinicio que el equipo quiere después (`/run/reboot-required`) y una nueva versión del sistema operativo en oferta se
   muestran como hechos, nunca como fallos. DENIS nunca pasa el equipo a una versión nueva.
 
-**Comprobaciones previas** (de DENIS; se listan en la página del trabajo, todas a la vez): ninguna actualización de DENIS
-en curso ni retención de actualizaciones en vigor (`update_running`), ninguna copia de seguridad escribiéndose
-(`backup_running`), ninguna acción en la red que termine en 20 minutos ni ninguna liberándose ahora (`action_expiring`);
-una acción cuya liberación falló se muestra como aviso y no rechaza. Una comprobación fallida rechaza el trabajo con todos
-los motivos (`host_precheck_failed`) y no se pide nada al equipo. El asistente del host añade las suyas: un trabajo cada
+**Comprobaciones previas** (de DENIS; se listan en la página del trabajo, todas a la vez): ninguna actualización de
+DENIS en curso ni retención de actualizaciones en vigor (`update_running`), ninguna copia de seguridad escribiéndose
+(`backup_running`), ninguna acción en la red que termine en 20 minutos ni ninguna aplicándose o liberándose ahora
+(`action_expiring`); una acción cuya liberación falló se muestra como aviso y no rechaza. En una instalación con
+varios inquilinos cuentan las acciones de todos, porque un reinicio los detiene a todos; un inquilino cuyas acciones
+no se pueden leer es un aviso (`tenant_actions_unknown`). Una comprobación fallida rechaza el trabajo con todos los
+motivos (`host_precheck_failed`) y no se pide nada al equipo. El asistente del host añade las suyas: un trabajo cada
 vez (`helper_busy`) y ningún otro gestor de paquetes trabajando (`package_manager_busy`: un bloqueo de dpkg tomado, o
 apt, dpkg o unattended-upgrades ejecutándose como root; un proceso de otro usuario con ese nombre no cuenta).
 
-**Cuándo**: ahora, o a una hora que elija (dentro de 30 días). Un trabajo planificado vuelve a pasar sus comprobaciones
-cuando llega su hora y se rechaza si alguna falla; se puede cancelar hasta que empieza. Desactivar «Cuidar del equipo»
-cancela todos los trabajos planificados.
+**Cuándo**: ahora, o a una hora que elija (dentro de 30 días). Un trabajo planificado vuelve a pasar sus
+comprobaciones cuando llega su hora y se rechaza si alguna falla; se puede cancelar hasta que empieza. Desde la 4.10.1
+espera mientras el asistente del equipo está ocupado con otro trabajo, no se inicia más de una hora después de su hora
+(`host_plan_missed`: DENIS o el equipo estaba apagado), y un trabajo planificado aquí se rechaza cuando la cuenta que
+lo planificó ya no existe, está deshabilitada o ya no es administradora de toda la instalación
+(`host_asker_not_authorised`). Desactivar «Cuidar del equipo» cancela todos los trabajos planificados.
 
 **Después: dos resultados separados** en la página del trabajo, escritos una vez, en unos 20 minutos desde el final:
-«1. ¿Está el equipo en marcha?» (el asistente del host responde; `not_back` tras 15 minutos sin respuesta) y
-«2. ¿Recibe tramas el sensor?» por interfaz de captura: `receiving` (DENIS leyó una trama después del trabajo),
-`quiet_line` (ninguna trama, y la tarjeta tampoco cuenta ninguna: normal en una línea tranquila, nunca un fallo), `stuck`
-(la tarjeta cuenta tramas y DENIS no leyó ninguna en 3 minutos), `link_down` o `cannot_tell`.
+«1. ¿Está el equipo en marcha?» (el asistente del host responde; `not_back` tras 15 minutos sin respuesta) y «2.
+¿Recibe tramas el sensor?» por interfaz de captura: `receiving` (DENIS leyó una trama después del trabajo),
+`quiet_line` (ninguna trama, y la tarjeta tampoco cuenta ninguna: normal en una línea tranquila, nunca un fallo),
+`stuck` (la tarjeta cuenta tramas y DENIS no leyó ninguna en 3 minutos), `link_down` o `cannot_tell`. Justo después de
+arrancar DENIS aún no hay lectura de las interfaces, y una interfaz puede faltar en una lectura: la respuesta espera
+entonces y solo es `cannot_tell` al final de los 20 minutos.
 
-**Salida**: con el trabajo se conservan los últimos 16 KiB de lo que dijo apt; una contraseña en una dirección de proxy se
-sustituye por `***`. No contiene nada que enviara DENIS (ninguna contraseña).
+**Salida**: con el trabajo se conservan los últimos 16 KiB de lo que dijo apt; en cada dirección web, el nombre de
+usuario, la contraseña y, desde la 4.10.1, la ruta se sustituyen por `***` (una fuente de paquetes privada suele tener
+ahí su token); solo se conservan las rutas de los archivos de Ubuntu y Debian. No contiene nada que enviara DENIS
+(ninguna contraseña).
 
 **Idempotente**: cada petición lleva un identificador de petición. Un segundo clic con el mismo identificador responde con
 el mismo trabajo del equipo; una respuesta perdida se busca por el identificador en el asistente del host y nunca produce
@@ -308,17 +328,18 @@ frase dice por qué en lugar de un botón.
   puede usar o `--capture-cpus` ([Núcleos de procesador para la captura](deployment.md#núcleos-de-procesador-para-la-captura));
   DENIS toma los núcleos que están en ambos y lo dice.
 
-**Comprobaciones previas** a un reinicio (de DENIS; se listan todas, ADR 0019 sección 5): ninguna actualización de DENIS
-en curso (`update_running`), ninguna copia de seguridad escribiéndose (`backup_running`), ninguna acción en la red que
-termine en 20 minutos ni ninguna liberándose ahora (`action_expiring`; una acción cuya liberación falló es un aviso,
-porque un reinicio puede ser el remedio) y, en el líder de un par PostgreSQL, la casilla **«que el otro nodo toma el
-relevo»** (`ha_leader`). Esa casilla solo se ofrece cuando se ha visto el nodo en espera en los últimos 3 minutos; si no,
-el reinicio se rechaza (`ha_no_standby`), porque nada tomaría el relevo. Un nodo en espera que podría tomar el relevo deja
-una nota que lo dice una vez por minuto. Un reinicio del equipo lista además el límite de 24 horas
-(`computer_restart_limit`). El asistente del host añade las suyas: un trabajo cada vez (`helper_busy`), ningún gestor de
-paquetes trabajando (`package_manager_busy`), otra vez el límite de 24 horas y un reinicio planificado que llega antes de
-tiempo (`too_early`). Un registro de reinicios que el asistente del host no puede leer rechaza todo reinicio del equipo
-(`restart_record_unreadable`) hasta que alguien con root lo mire: el límite falla cerrando.
+**Comprobaciones previas** a un reinicio (de DENIS; se listan todas, ADR 0019 sección 5): ninguna actualización de
+DENIS en curso (`update_running`), ninguna copia de seguridad escribiéndose (`backup_running`), ninguna acción en la
+red que termine en 20 minutos ni ninguna aplicándose o liberándose ahora (`action_expiring`; una acción cuya
+liberación falló es un aviso, porque un reinicio puede ser el remedio) y, en el líder de un par PostgreSQL, la casilla
+**«que el otro nodo toma el relevo»** (`ha_leader`). Esa casilla solo se ofrece cuando se ha visto el nodo en espera
+en los últimos 3 minutos; si no, el reinicio se rechaza (`ha_no_standby`), porque nada tomaría el relevo. Un nodo en
+espera que podría tomar el relevo deja una nota que lo dice una vez por minuto. Un reinicio del equipo lista además el
+límite de 24 horas (`computer_restart_limit`). El asistente del host añade las suyas: un trabajo cada vez
+(`helper_busy`), ningún gestor de paquetes trabajando (`package_manager_busy`), otra vez el límite de 24 horas y un
+reinicio planificado que llega antes de tiempo (`too_early`). Un registro de reinicios que el asistente del host no
+puede leer rechaza todo reinicio del equipo (`restart_record_unreadable`) hasta que alguien con root lo mire: el
+límite falla cerrando.
 
 **Después: dos resultados separados** en la página del trabajo. «1. ¿Está el equipo en marcha?»: para el servicio, *DENIS
 funciona de nuevo* con el tiempo que tardó (el número de arranque propio de DENIS cambió), o *DENIS funciona; no se
@@ -350,29 +371,38 @@ pregunta a systemd si el servicio DENIS está en marcha.
 
 * **La captura está atascada** solo según la regla anterior (`host_capture_not_reading` de Estado, la misma función), en
   una interfaz que usted haya marcado, durante 3 minutos seguidos.
-* **DENIS no responde** solo cuando el servicio está en marcha (`active`), no ha llegado ningún informe en 5 minutos y el
-  puerto propio de DENIS en este equipo no respondió 3 veces, con un minuto de separación. Un servicio que alguien detuvo
-  nunca se reinicia, una línea tranquila nunca cuenta, y el silencio por sí solo nunca es un motivo. Cuando DENIS escucha
-  solo en una dirección distinta de loopback o de «todas las direcciones», no existe esa comprobación (ni reinicio por «no
-  responde»).
+* **DENIS no responde** solo cuando el servicio está en marcha (`active`), no ha llegado ningún informe en 5 minutos y
+  el puerto propio de DENIS en este equipo no respondió 3 veces, con un minuto de separación. Un servicio que alguien
+  detuvo nunca se reinicia, una línea tranquila nunca cuenta, y el silencio por sí solo nunca es un motivo. Cuando
+  DENIS escucha solo en una dirección distinta de loopback o de «todas las direcciones», no existe esa comprobación
+  (ni reinicio por «no responde»). Un arranque nunca se juzga, por mucho que tarde el traslado de los datos o la
+  conversión de la base de datos: DENIS dice que está arrancando antes de empezarlos (4.10.1). Por eso la guardia no
+  cura un arranque que se queda colgado. Al propio asistente del equipo lo inicia la primera llamada de DENIS, también
+  tras un reinicio del equipo: hasta que DENIS ha enviado su primer informe la guardia no funciona, y no puede ver un
+  DENIS que se cuelga antes de eso.
 * **Pasos**: reinicia el servicio DENIS; espera 10 minutos; cuando el fallo vuelve dentro de los 30 minutos de ese
-  reinicio, reinicia el equipo. Un reinicio del equipo necesita un informe de DENIS de menos de 10 minutos; un DENIS que
-  no responde no envía ninguno, así que para «DENIS no responde» la salvaguarda en la práctica solo reinicia el servicio y
-  después se contiene (`held_cannot_tell`) en lugar de reiniciar el equipo. Solo una captura atascada, con DENIS todavía
-  informando, puede llevar a un reinicio del equipo. Como máximo 3 reinicios del servicio en 24 horas, y como máximo 1
-  reinicio del equipo en 24 horas (el mismo límite que un reinicio que pide una persona). Tras un reinicio del equipo que
-  no curó el fallo, se detiene hasta que una persona lo vuelva a activar.
+  reinicio, reinicia el equipo. Un reinicio del equipo necesita un informe de DENIS de menos de 10 minutos; un DENIS
+  que no responde no envía ninguno, así que para «DENIS no responde» la salvaguarda en la práctica solo reinicia el
+  servicio y después se contiene (`held_cannot_tell`) en lugar de reiniciar el equipo. Solo una captura atascada, con
+  DENIS todavía informando, puede llevar a un reinicio del equipo. Como máximo 3 reinicios del servicio en 24 horas, y
+  como máximo 1 reinicio del equipo en 24 horas (el mismo límite que un reinicio que pide una persona). Tras un
+  reinicio del equipo que no curó el fallo, se detiene hasta que una persona lo vuelva a activar. Un reinicio del
+  servicio que no llegó a ejecutarse no cuenta como «el fallo ha vuelto», así que nunca lleva a un reinicio del
+  equipo; un reinicio del equipo que no llegó a ejecutarse no se vuelve a pedir en 24 horas
+  (`computer_restart_failed`).
 * **Se contiene** cuando el último informe de DENIS tiene más de 10 minutos (`held_cannot_tell`), cuando ese informe dice
   que se escribe una copia de seguridad, se ejecuta una actualización o una acción vence pronto (`held_flags`), cuando se
   alcanza un límite (`held_limit`) y cuando la comprobación propia del reinicio dice que no (el gestor de paquetes está
-  ocupado, otro trabajo está en marcha).
+  ocupado, otro trabajo está en marcha). Desde la 4.10.1, el reinicio de un DENIS que no responde, aplazado solo por eso, se
+  vuelve a pedir hasta una hora después del último informe de DENIS.
 
 Cada reinicio es un trabajo del asistente del host y una entrada de su registro, y DENIS lo lista también entre sus
-trabajos del equipo (pedido por «el propio asistente del host», con los dos resultados posteriores: si el equipo está en
-marcha y si el sensor recibe tramas). Cuando DENIS vuelve a responder, escribe cada reinicio, contención y detención en
-su registro de auditoría (`host.auto_restart.fired`, por `host-helper`) y genera un aviso por cada uno. Activarlo o
-desactivarlo se audita como `host.auto_restart.set` con el valor de antes y de después. Un operador de un MSP ve la fila y
-nunca un botón.
+trabajos del equipo (pedido por «el propio asistente del host», con los dos resultados posteriores: si el equipo está
+en marcha y si el sensor recibe tramas). Cuando DENIS vuelve a responder, escribe cada reinicio, contención y
+detención en su registro de auditoría (`host.auto_restart.fired`, por `host-helper`) y genera un aviso por cada uno.
+Activarlo o desactivarlo se audita como `host.auto_restart.asked` antes de preguntar al asistente (y otra vez con
+`result: unknown` cuando su respuesta se perdió, desde la 4.10.1) y como `host.auto_restart.set` con el valor de antes
+y de después. Un operador de un MSP ve la fila y nunca un botón.
 
 `GET /api/host/auto-restart` responde `{on, interfaces, stopped, last_fired, limits, entries, capture_interfaces, may}`;
 `PUT /api/host/auto-restart` recibe `{on, interfaces, password}` (vea la [API](api.md)).
@@ -392,24 +422,25 @@ IPv6, un ajuste que DENIS no conoce o un archivo que escribió cloud-init mientr
 `/etc/cloud/cloud.cfg.d/`, documentado por cloud-init) no se cambian desde DENIS; la tarjeta dice por qué y la dirección
 se cambia en el propio equipo.
 
-**Las comprobaciones propias del cuadro de diálogo**, cada una con su motivo cuando falla: la interfaz no es una interfaz
-de captura (`host_capture_interface`); los ajustes de red son el caso sencillo anterior (`host_netplan_unknown`); la
-consola escucha en todas las direcciones del equipo (`DENIS_LISTEN` es `0.0.0.0` o `::`), así que responderá en la nueva
-(`host_ip_would_cut_console`: escuchar solo en la dirección antigua cortaría la única vía hacia la consola, y escuchar en
-loopback detrás de un proxy inverso o en otra dirección significa que una confirmación nunca podrá llegar a la nueva
-dirección); se pueden preparar las tres vías de vuelta (`host_ways_back_not_ready`: ejecute otra vez el instalador); no
-espera ningún otro cambio (`host_address_pending`). Las comprobaciones propias de DENIS, como antes de un reinicio:
-ninguna actualización de DENIS en curso (`update_running`), ninguna copia de seguridad escribiéndose (`backup_running`) y
-ninguna acción en la red que termine en 20 minutos o se esté liberando ahora (`action_expiring`). Los equipos a menudo
-solo admiten la dirección de gestión que conocen; una liberación que tenga que llegar a ellos mientras espera el cambio
-podría fallar, así que el cambio espera a que esas acciones terminen (`host_precheck_failed` con los motivos). Estas
-comprobaciones se hacen cuando empieza el cambio; nada retiene una nueva acción con plazo ni una liberación mientras el
-cambio espera, así que no inicie ni libere acciones hasta que mantenga el cambio o vuelva atrás (el cuadro lo dice). Luego
-el formulario (fija o DHCP, dirección, longitud de prefijo de 8 a 30, puerta de enlace en la misma red, hasta tres
-servidores de nombres, 2, 5 o 10 minutos para confirmar), la casilla «Puedo abrir la consola en la nueva dirección desde
-donde estoy.» y la contraseña.
+**Las comprobaciones propias del cuadro de diálogo**, cada una con su motivo cuando falla: la interfaz no es una
+interfaz de captura (`host_capture_interface`; en los primeros segundos tras un arranque DENIS aún no puede
+determinarlo, `host_capture_unknown`); los ajustes de red son el caso sencillo anterior (`host_netplan_unknown`); la
+consola escucha en todas las direcciones del equipo (`DENIS_LISTEN` es `0.0.0.0` o `::`), así que responderá en la
+nueva (`host_ip_would_cut_console`: escuchar solo en la dirección antigua cortaría la única vía hacia la consola, y
+escuchar en loopback detrás de un proxy inverso o en otra dirección significa que una confirmación nunca podrá llegar
+a la nueva dirección); se pueden preparar las tres vías de vuelta (`host_ways_back_not_ready`: ejecute otra vez el
+instalador); no espera ningún otro cambio (`host_address_pending`). Las comprobaciones propias de DENIS, como antes de
+un reinicio: ninguna actualización de DENIS en curso (`update_running`), ninguna copia de seguridad escribiéndose
+(`backup_running`) y ninguna acción en la red que termine en 20 minutos o se esté aplicando o liberando ahora
+(`action_expiring`). Los equipos a menudo solo admiten la dirección de gestión que conocen; una liberación que tenga
+que llegar a ellos mientras espera el cambio podría fallar, así que el cambio espera a que esas acciones terminen
+(`host_precheck_failed` con los motivos). Estas comprobaciones se hacen cuando empieza el cambio; nada retiene una
+nueva acción con plazo ni una liberación mientras el cambio espera, así que no inicie ni libere acciones hasta que
+mantenga el cambio o vuelva atrás (el cuadro lo dice). Luego el formulario (fija o DHCP, dirección, longitud de
+prefijo de 8 a 30, puerta de enlace en la misma red, hasta tres servidores de nombres, 2, 5 o 10 minutos para
+confirmar), la casilla «Puedo abrir la consola en la nueva dirección desde donde estoy.» y la contraseña.
 
-**Qué pasa.** El certificado de la consola se rehace para una nueva dirección fija, por la autoridad que ya existe, antes
+**Qué ocurre.** El certificado de la consola se rehace para una nueva dirección fija, por la autoridad que ya existe, antes
 de que cambie nada. Aquí nunca se crea una autoridad nueva (los agentes y los navegadores confían en la existente): cuando
 esa autoridad no puede firmar para la dirección o falta su clave (`certificate: authority_cannot_sign`), o vence en menos
 de un año (`authority_expiring`; DENIS crea una nueva en su siguiente arranque, y es entonces cuando los agentes confían
@@ -429,27 +460,45 @@ La primera de estas que se ejecute, o la respuesta de una persona, decide; todas
 hacer. Los ajustes nuevos que no se aplican se retiran de inmediato (el trabajo termina como *Se deshizo*,
 `apply_failed`).
 
-**Mantenerlo.** La consola en la dirección antigua deja de responder. Abra la consola en la nueva dirección, inicie sesión
-y pulse **Mantener**: solo eso cuenta, porque demuestra que se puede llegar a la nueva dirección. Demuestra exactamente
-esto y nada más: un navegador donde usted está llegó a esta consola en la nueva dirección. No demuestra que los equipos a
-los que llega DENIS (switches, cortafuegos y controladores cuyas listas de acceso solo admiten la dirección antigua) sigan
-respondiendo a DENIS, ni que los agentes o el vínculo del MSP lleguen a DENIS, ni que el equipo sea accesible desde todas
-las redes que importan (mejor estimación: Linux responde en cualquiera de sus direcciones desde cualquier red en la que
-esté, así que llegar a la nueva dirección desde el segmento antiguo dice poco sobre los demás segmentos). El cuadro de
-Mantener lo dice. DENIS compara la dirección local de la conexión por la que llegó la petición con la nueva dirección (con
-DHCP: una dirección que la interfaz tiene ahora y que no es ninguna de las antiguas); un Mantener que llegó a otro sitio
-se rechaza (`host_keep_wrong_address`), y la página en la dirección antigua muestra el enlace a la nueva en lugar de
-Mantener. Mientras espera el cambio, hay en todas las páginas de la consola un rótulo con el tiempo que queda. El tiempo
-restante se cuenta desde la hora propia del asistente del host (`confirm_until`), no desde que se abrió la página. **Volver
-ahora a la dirección antigua** es posible desde cualquiera de las dos direcciones mientras espera, y no necesita contraseña
-ni interruptor (una vía de vuelta siempre debe ser posible). Después de Mantener no hay vuelta automática; los agentes, el
-vínculo de un MSP y los marcadores que usen la dirección antigua se cambian a mano.
+**Mantenerlo.** La consola en la dirección antigua deja de responder. Abra la consola en la nueva dirección, inicie
+sesión y pulse **Conservar**: solo eso cuenta, porque demuestra que se puede llegar a la nueva dirección. Demuestra
+exactamente esto y nada más: un navegador donde usted está llegó a esta consola en la nueva dirección. No demuestra
+que los equipos a los que llega DENIS (switches, cortafuegos y controladores cuyas listas de acceso solo admiten la
+dirección antigua) sigan respondiendo a DENIS, ni que los agentes o el vínculo del MSP lleguen a DENIS, ni que el
+equipo sea accesible desde todas las redes que importan (mejor estimación: Linux responde en cualquiera de sus
+direcciones desde cualquier red en la que esté, así que llegar a la nueva dirección desde el segmento antiguo dice
+poco sobre los demás segmentos). El cuadro de Mantener lo dice. DENIS compara la dirección local de la conexión por la
+que llegó la petición con la nueva dirección (con DHCP: una dirección que la interfaz tiene ahora y que no es ninguna
+de las antiguas: cuando el servidor DHCP da al equipo la dirección que tenía, el cambio no se puede mantener y vuelven
+los ajustes antiguos, así que dele allí otra dirección o deje los ajustes como están; el cuadro lo dice); un Mantener
+que llegó a otro sitio se rechaza (`host_keep_wrong_address`), y la página en la dirección antigua muestra el enlace a
+la nueva en lugar de Mantener. Mientras espera el cambio, hay en todas las páginas de la consola un rótulo con el
+tiempo que queda. El tiempo restante se cuenta desde la hora propia del asistente del host (`confirm_until`), no desde
+que se abrió la página. **Volver ahora a la dirección antigua** es posible desde cualquiera de las dos direcciones
+mientras espera, y no necesita contraseña ni interruptor (una vía de vuelta siempre debe ser posible). Después de
+Mantener no hay vuelta automática; los agentes, el vínculo de un MSP y los marcadores que usen la dirección antigua se
+cambian a mano.
 
-Cuando nadie lo mantiene, la dirección antigua vuelve sola: el trabajo termina como *Se deshizo* con la vía que lo hizo
-(`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted` o `person_chose`; `way_back_command` cuando root
-ejecutó `denis-host-helper host-helper revert-network` a mano, o lo ejecutó `install.sh --uninstall`). Cuando ni siquiera
-restaurar los ajustes antiguos funciona, el trabajo termina como *Fallida* (`revert_failed`) y las otras vías de vuelta
-siguen armadas. Auditoría: `host.address.applied`, `host.address.confirmed`, `host.address.reverted`, además de las filas
+Cuando nadie lo mantiene, la dirección antigua vuelve sola: el trabajo termina como *Se deshizo* con la vía que lo
+hizo (`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted` o `person_chose`; `way_back_command`
+cuando root ejecutó `denis-host-helper host-helper revert-network` a mano, o lo ejecutó `install.sh --uninstall`). *Se
+deshizo* se dice solo cuando la interfaz vuelve a tener su dirección antigua (con DHCP: una dirección); tiene 20
+segundos para ello. Un archivo de ajustes que alguien cambió a mano mientras el cambio esperaba no frena la vía de
+vuelta: se guarda como `/var/lib/denis-host-helper/address/changed-by-hand.yaml` y la salida del trabajo lo dice.
+Cuando ni siquiera restaurar los ajustes antiguos funciona (`revert_failed`), o la dirección antigua no vuelve
+(`revert_unverified`), el trabajo termina como *Fallida* y las otras vías de vuelta siguen armadas. La tarjeta lo dice
+entonces y ofrece otra vez **Volver ahora a la dirección antigua**, tantas veces como haga falta; el cambio ya no se
+puede mantener, y un cambio nuevo se rechaza hasta que vuelvan los ajustes antiguos. El trabajo conserva su final
+*Fallida*; la tarjeta dice cuándo volvieron los ajustes antiguos y por qué vía. Cuando no se puede llegar a la
+consola, o el asistente del equipo es anterior a la 4.10.1 (la tarjeta muestra entonces la orden en lugar del botón),
+root toma la misma vía de vuelta en el equipo:
+
+```
+sudo /usr/local/libexec/denis/denis-host-helper host-helper revert-network
+```
+
+Auditoría: `host.address.applied`, `host.address.confirmed`, `host.address.reverted`, `host.address.revert_asked` (se
+pidió otra vez y los ajustes antiguos no habían vuelto cuando respondió el asistente del equipo), además de las filas
 `host.job.*`.
 
 ## Apagar el equipo
@@ -522,4 +571,4 @@ misma forma; DENIS nunca prueba Wake-on-LAN ni las demás formas de encender un 
 por socket, los modos de carpeta que crea systemd, una conexión desde el servicio DENIS bajo su sandbox) son mejores
 estimaciones hasta que se prueben en una máquina de prueba; esta página lo dirá cuando lo estén.
 
-<!-- source-sha256: 7124c904c0ffc71a7f4fff3277150565423e689e352f912c1770a5da95b612af -->
+<!-- source-sha256: 52efa252db19ccb8cbb37194ec921f215089c88a580bc70236c8674ab6fae3e7 -->

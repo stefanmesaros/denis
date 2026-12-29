@@ -10,7 +10,7 @@ En plus des refus propres au connecteur, toute action passant par lui est refus�
 
 ## Ce qu’est vraiment l’ancien « blocage »
 
-Avant la 4.1, le blocage de ce connecteur déplaçait chaque interface réseau d’une instance EC2 dans un seul groupe de sécurité que vous aviez créé pour la quarantaine. C’était toujours une **quarantaine de l’instance**, et non le blocage d’une adresse, et DENIS l’appelle désormais ainsi (*Quarantaine*, méthode `security_group_swap`). Les anciens boutons *Bloquer…* et *Débloquer* font toujours exactement cela, par identifiant d’instance, et les anciens enregistrements continuent de fonctionner. Depuis la 4.5.0, les anciennes routes refusent un identifiant d’instance que la liste des appareils de DENIS ne connaît pas (l’importation cloud AWS ne l’a pas listé) : sans elle, DENIS ne peut pas vérifier que l’instance n’est pas DENIS lui-même, la passerelle ou un appareil protégé. Lancez d’abord l’importation cloud du compte.
+Avant la 4.1, le blocage de ce connecteur déplaçait chaque interface réseau d’une instance EC2 dans un seul groupe de sécurité que vous aviez créé pour la quarantaine. C’était toujours une **quarantaine de l’instance**, et non le blocage d’une adresse, et DENIS l’appelle désormais ainsi (*Quarantaine*, méthode `security_group_swap`). Les anciennes routes ont disparu (*Bloquer…* depuis la 4.7.0, *Débloquer…* depuis la 4.9.0). Une action refuse un identifiant d’instance que la liste des appareils de DENIS ne connaît pas (l’importation cloud AWS ne l’a pas listé) : sans elle, DENIS ne peut pas vérifier que l’instance n’est pas DENIS lui-même, la passerelle ou un appareil protégé. Lancez d’abord l’importation cloud du compte.
 
 ## Ce que DENIS peut faire sur AWS
 
@@ -64,7 +64,7 @@ Les anciennes routes prennent un identifiant d’instance. Les nouvelles actions
 
 ## Les marques sur les interfaces réseau
 
-Chaque interface que DENIS modifie par les nouvelles actions reçoit quatre étiquettes : `denis-owner` (l’étiquette de propriétaire de cette installation), `denis-action` (l’identifiant d’action), `denis-prior-groups` (les groupes qu’elle avait, séparés par des virgules, ou `unknown` quand ils ne tiennent pas dans les 256 caractères qu’une valeur d’étiquette peut avoir) et `denis-sg` (le groupe que DENIS y a mis). Vos propres étiquettes sont conservées. DENIS retire les siennes quand l’action se termine. Les étiquettes rendent un échange visible dans la console et permettent à DENIS de trouver un échange dont l’enregistrement a été perdu (un orphelin, listé sous *Santé* et retiré à cet endroit) : un orphelin n’est remis dans ses groupes précédents que tant qu’il porte encore uniquement le groupe que DENIS y avait mis, et rien n’est deviné quand les groupes précédents sont `unknown` : ses étiquettes restent alors pour qu’une personne les lise, et les groupes sont corrigés à la main.
+Chaque interface que DENIS modifie par les nouvelles actions reçoit quatre étiquettes : `denis-owner` (l’étiquette de propriétaire de cette installation), `denis-action` (l’identifiant d’action), `denis-prior-groups` (les groupes qu’elle avait, séparés par des virgules, ou `unknown` quand ils ne tiennent pas dans les 256 caractères qu’une valeur d’étiquette peut avoir) et `denis-sg` (le groupe que DENIS y a mis). Vos propres étiquettes sont conservées. DENIS retire les siennes quand l’action se termine. Les étiquettes rendent un échange visible dans la console et permettent à DENIS de trouver un échange dont l’action est terminée ou dont l’enregistrement a été perdu (un orphelin, listé sous *Santé*). DENIS ne remet un orphelin qu’à partir de son propre enregistrement de l’action, et seulement tant qu’il porte encore le groupe que DENIS y avait mis. Si l’enregistrement est perdu, DENIS refuse et montre ce que dit l’étiquette `denis-prior-groups` : vérifiez-la et remettez les groupes vous-même, car quiconque peut écrire des étiquettes peut la modifier.
 
 **Une restauration n’écrase jamais la modification de quelqu’un d’autre.** Quand une action se termine, DENIS ne remet une interface que tant qu’elle porte encore uniquement le groupe que DENIS y avait mis. Si un administrateur lui a donné d’autres groupes entre-temps, DENIS la laisse telle quelle, retire seulement ses propres étiquettes, et le dit dans le résultat de la levée : quelle interface, quels groupes elle portait à la place du groupe que DENIS avait défini (l’étiquette `denis-sg`), et que DENIS ne les a pas remis. Une telle levée n’est jamais signalée comme un simple « retiré » : la personne est invitée à regarder cette interface dans AWS.
 
@@ -140,9 +140,19 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : seul le « not found » d’EC2 prouve qu’une interface a disparu
 
-Documented à partir du code. Une réponse réussie qui ne liste pas une interface enregistrée (une réponse vide ou tronquée, une autre
+Documenté à partir du code. Une réponse réussie qui ne liste pas une interface enregistrée (une réponse vide ou tronquée, une autre
 forme) est « impossible à dire » ; seul `InvalidNetworkInterfaceID.NotFound` d’EC2, demandé là où l’action a été faite, prouve qu’elle a disparu. Une
 réponse sans l’ensemble d’interfaces est une erreur, jamais une liste vide. L’action enregistre aussi le point de terminaison par lequel elle a été faite ;
 quand le connecteur en utilise un autre, « not found » est aussi « impossible à dire ».
 
-<!-- source-sha256: 690da2d47d53278878d59ea8b75f2a0603352a3535a1b8113645778a6a3ca912 -->
+## 4.10.1 : erreurs de passerelle et levées
+
+Documenté d’après le code.
+
+* Une erreur sans code d’erreur EC2 (un `502` ou `504` d’une passerelle) laisse ouverte l’issue d’une modification :
+  l’action n’est pas confirmée et peut être levée. Avant, elle était enregistrée comme refusée.
+* Une levée essaie chaque interface de l’instance. Une interface qui ne peut pas être remise (son groupe de sécurité
+  antérieur a été supprimé, la clé ne peut pas retirer d’étiquettes) garde l’action ouverte et est nommée ; les autres
+  sont remises.
+
+<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->

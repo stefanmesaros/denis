@@ -10,7 +10,7 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 
 ## Čo staré „blokovanie“ naozaj je
 
-Pred 4.1 blokovanie tohto konektora presunulo každé sieťové rozhranie jedného VM do jednej skupiny zabezpečenia siete (NSG), ktorú ste vytvorili na karanténu. To bola vždy **karanténa stroja**, nie blokovanie jednej adresy, a DENIS to teraz tak aj nazýva (*Karanténa*, metóda `nsg_swap`). Staré tlačidlá *Blokovať…* a *Odblokovať* stále robia presne toto, podľa mena VM, a staré záznamy fungujú ďalej. Od 4.5.0 staré cesty odmietajú meno VM, ktoré zoznam zariadení DENIS nepozná (z importu cloudu Azure alebo mena hostiteľa): bez neho DENIS nemôže overiť, že VM nie je sám DENIS, brána alebo chránené zariadenie. Najprv spustite import cloudu pre predplatné.
+Pred 4.1 blokovanie tohto konektora presunulo každé sieťové rozhranie jedného VM do jednej skupiny zabezpečenia siete (NSG), ktorú ste vytvorili na karanténu. To bola vždy **karanténa stroja**, nie blokovanie jednej adresy, a DENIS to teraz tak aj nazýva (*Karanténa*, metóda `nsg_swap`). Staré cesty už neexistujú (*Blokovať…* od 4.7.0, *Odblokovať…* od 4.9.0). Akcia odmietne meno VM, ktoré zoznam zariadení DENIS nepozná (z importu cloudu Azure alebo mena hostiteľa): bez neho DENIS nemôže overiť, že VM nie je sám DENIS, brána alebo chránené zariadenie. Najprv spustite import cloudu pre predplatné.
 
 ## Čo DENIS dokáže v Azure
 
@@ -31,7 +31,7 @@ Prečo prichádzajúce aj odchádzajúce pravidlo: DENIS nemôže vedieť, či j
 3. **Karanténna NSG** a, ak chcete blokovanie hostiteľa, **izolačná NSG**: vytvorte ich a dajte DENIS ich úplné id prostriedkov. DENIS nikdy nevytvára ani neupravuje ich pravidlá.
 4. **NSG pre zakazujúce pravidlá DENIS (len pre blokovanie tokov).** Vytvorte NSG určenú pre pravidlá DENIS, **pripojte ju** na sieťové rozhrania alebo podsiete strojov, ktoré má chrániť, a dajte DENIS jej úplné id prostriedku. DENIS v nej používa pásmo 100 čísel priority (predvolene od 100, nastaviteľné od 100 do 3997 ako *First priority number for DENIS rules* v nastaveniach konektora): najnižšie voľné čísla pásma. **DENIS odmietne, keď vaše pravidlo, ktoré prevádzku povoľuje, má nižšie číslo** než číslo, ktoré by použil, lebo to pravidlo by prevádzku stále mohlo prepustiť. Vlastné povoľujúce pravidlá dávajte na vyššie čísla (predvolených 300 a vyššie je v poriadku).
 5. Vyplňte konektor: *tenant id*, *client id*, *client secret* (tajomstvo), *subscription id*, *resource group*, *quarantine NSG*, voliteľne *isolation NSG* a *NSG for DENIS deny rules* a mená VM, ktoré sa nikdy neblokujú.
-6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS v tej NSG zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Potrebuje id NSG vyššie. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS v tej NSG zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Potrebuje id NSG vyššie. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Minimálne oprávnenia
 
@@ -49,7 +49,7 @@ Staré cesty berú meno VM. Nové akcie berú **súkromnú IP adresu** stroja: D
 
 ## Značky na sieťových rozhraniach
 
-Každé rozhranie, ktoré DENIS zmení cez nové akcie, dostane štyri tagy: `denis-owner` (tag vlastníka tejto inštalácie), `denis-action` (id akcie), `denis-prior-nsg` (NSG, ktorú malo, alebo `none`) a `denis-nsg` (NSG, ktorú tam DENIS dal). Vaše vlastné tagy zostanú. Po skončení akcie sa samy odstránia. Tagy robia výmenu viditeľnou v portáli a umožňujú DENIS nájsť výmenu, ktorej záznam sa stratil (osirelú, uvedenú v *Stav* a odstránenú tam): osirelá sa vráti na svoju predchádzajúcu skupinu len vtedy, keď ešte nesie skupinu, ktorú tam vymenil DENIS. Pravidlá NSG tagy niesť nemôžu, takže pravidlo nesie `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` vo svojom popise (najviac 140 znakov) a meno `denis-<tag>-<id>`. Text, ktorý ste napísali ako dôvod, sa do Azure nikdy neposiela. DENIS maže len pravidlá, ktoré nesú jeho vlastnú značku vlastníka. Pravidla s menom v štýle DENIS, ktoré ju nenesie, sa nikdy nedotkne a akcia je odmietnutá.
+Každé rozhranie, ktoré DENIS zmení cez nové akcie, dostane štyri tagy: `denis-owner` (tag vlastníka tejto inštalácie), `denis-action` (id akcie), `denis-prior-nsg` (NSG, ktorú malo, alebo `none`) a `denis-nsg` (NSG, ktorú tam DENIS dal). Vaše vlastné tagy zostanú. Po skončení akcie sa samy odstránia. Tagy robia výmenu viditeľnou v portáli a umožňujú DENIS nájsť výmenu, ktorej akcia sa skončila alebo ktorej záznam sa stratil (osirelú, uvedenú v *Stav*). Osirelú DENIS vráti iba podľa vlastného záznamu akcie a len vtedy, keď ešte nesie skupinu, ktorú tam vymenil DENIS. Ak sa záznam stratil, DENIS odmietne a ukáže, čo hovorí tag `denis-prior-nsg`: skontrolujte to a vráťte skupinu sami, lebo tag môže zmeniť každý, kto smie zapisovať tagy. Pravidlá NSG tagy niesť nemôžu, takže pravidlo nesie `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` vo svojom popise (najviac 140 znakov) a meno `denis-<tag>-<id>`. Text, ktorý ste napísali ako dôvod, sa do Azure nikdy neposiela. DENIS maže len pravidlá, ktoré nesú jeho vlastnú značku vlastníka. Pravidla s menom v štýle DENIS, ktoré ju nenesie, sa nikdy nedotkne a akcia je odmietnutá.
 
 **Obnovenie nikdy neprepíše zmenu niekoho iného.** Keď akcia skončí, DENIS vráti rozhranie len vtedy, keď ešte nesie NSG, ktorú tam vymenil DENIS. Ak ho administrátor medzitým nasmeroval inam, DENIS ho nechá na pokoji, odstráni len svoje tagy a zaznamená to v krokoch akcie.
 
@@ -113,7 +113,7 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 * **Pred výmenou sa DENIS pýta Azure**, či service principal smie pripojiť každú NSG, ktorú odoberá (a tú, ktorú
   dáva): `Microsoft.Network/networkSecurityGroups/join/action`, čítané z
   `{nsg}/providers/Microsoft.Authorization/permissions`. Keď Azure povie nie, plán je odmietnutý a nič sa nezmení
-  („DENIS could isolate this VM but not put it back“); zoznam oprávnení, ktorý DENIS nedokáže prečítať, nič nemení (best guess:
+  („DENIS could isolate this VM but not put it back“); zoznam oprávnení, ktorý DENIS nedokáže prečítať, nič nemení (najlepší odhad:
   tvar tej odpovede je zdokumentovaný, na skutočnom tenante nevyskúšaný).
 * **„V platnosti“ sa týka NSG.** Sieťové rozhranie, ktoré nesie NSG od DENIS, ale je v Azure `Failed` alebo stále `Updating`,
   necháva akciu aktívnu s oznámením, ktoré uvádza jeho stav; už sa nezaznamenáva ako odstránené. Keď niektoré
@@ -137,4 +137,21 @@ Zdokumentované z kódu; v Azure nevyskúšané.
   neznámy.
 * Staré cesty zapisujú rozhranie s jeho `etag`, takže zmena urobená od čítania DENIS sa odmietne, neprepíše.
 
-<!-- source-sha256: fd0f69f229cc847e48a38115089ef1272565ea8fcb67dad4d86df0d3554b5c46 -->
+## 4.10.1: prijaté zápisy a uvoľnenia
+
+Zdokumentované podľa kódu; neskúšané na Azure.
+
+* Zápis, ktorý Azure prijal (`202`) a ktorý sa skončí *Zlyhalo* alebo *Canceled*, alebo na stav ktorého sa nedá opýtať,
+  je „neznámy“, nikdy nie „odmietnutý, nič sa nezmenilo“: Azure môže rozhranie nechať na novej NSG. Akcia zostáva
+  otvorená a dá sa uvoľniť.
+* Uvoľnenie skúsi každé rozhranie počítača. Rozhranie, ktoré sa nedá vrátiť, nechá akciu otvorenú a pomenuje sa;
+  ostatné sa vrátia.
+* Keď bola NSG, ktorú malo rozhranie pred karanténou, medzitým zmazaná, uvoľnenie to povie a na tom rozhraní nič
+  nezmení: nastavte na ňom v Azure inú NSG a potom uvoľnite znova.
+* **Uvoľnenie bez NSG.** Po takom odmietnutí akcia ponúkne *Uvoľniť bez NSG…*. Potrebuje zaškrtnutie a vaše heslo,
+  zapíše sa do auditného záznamu a sníme z toho rozhrania skupinu DENIS bez toho, aby naň dalo inú. Počítač potom
+  filtruje iba NSG podsiete, ak nejaká je, a môže byť otvorený do internetu. DENIS to robí iba pri rozhraní, o ktorého
+  skoršej NSG Azure hovorí, že je zmazaná, iba pri tom jednom uvoľnení, o ktoré človek požiadal, a nikdy po vypršaní
+  času, pri *Skúsiť znova teraz* ani v automatizácii.
+
+<!-- source-sha256: 966d560176861ea3785605992c49bbfa66818fe33e376f239b8c22844ee0f305 -->

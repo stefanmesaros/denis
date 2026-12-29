@@ -27,8 +27,7 @@ abgeschnitten: Der Dialog listet auf, was DENIS darüber weiß, bevor Sie bestä
 
 ## Schnelleinrichtung: Cisco Catalyst 2960-X
 
-**Verifiziert mit:** Cisco Catalyst 2960-X, IOS 15.2, SNMPv3 `authPriv` (SHA-1, AES-128) und SNMPv2c mit einer Schreib-
-Community; das Ausschalten eines Ports und das Verschieben in das Quarantäne-VLAN wurden im Labor des Eigentümers verifiziert.
+**Verifiziert mit:** Cisco Catalyst 2960-X, IOS 15.2, SNMPv3 `authPriv` (SHA-1, AES-128) und SNMPv2c mit einer Schreib-Community; das Ausschalten eines Ports und das Verschieben in das Quarantäne-VLAN wurden im Labor des Eigentümers verifiziert.
 
 Getestet auf einem Catalyst WS-C2960X-48TS-L mit IOS 15.2(7)E4, SNMPv2c und SNMPv3 (SHA-1, AES-128, `authPriv`). Andere
 Catalyst-Modelle und IOS-15.x-Versionen verwenden dieselben MIBs und sollten funktionieren; sie wurden nicht ausprobiert.
@@ -67,10 +66,8 @@ DENIS erreicht die Verwaltungsadresse des Switches über UDP 161 vom DENIS-Serve
    snmp-server community <long random read community> RO DENIS-SNMP
    snmp-server community <long random write community> view DENIS-WRITE RW DENIS-SNMP
    ```
-   Was diese bewirken: Der Lesebenutzer oder die Lese-Community liest alles, was DENIS abfragt (Ports, MAC-Tabelle je VLAN, LLDP, CDP, Trunk-
-   Modus, VLAN-Liste); der Schreibbenutzer oder die Schreib-Community darf **nur** `ifAdminStatus` (einen Port ausschalten) und `vmVlan`
-   (`1.3.6.1.4.1.9.9.68.1.2.2.1.2`, einen Access-Port in ein anderes VLAN verschieben) schreiben. **Die `vmVlan`-Zeile ist für das Quarantäne-
-   VLAN nötig**: Ohne sie wird das Verschieben abgelehnt. Beide sind durch die Zugriffsliste auf die Adresse des DENIS-Servers beschränkt. Lassen Sie
+   Was diese bewirken: Der Lesebenutzer oder die Lese-Community liest alles, was DENIS abfragt (Ports, MAC-Tabelle je VLAN, LLDP, CDP, Trunk-Modus, VLAN-Liste); der Schreibbenutzer oder die Schreib-Community darf **nur** `ifAdminStatus` (einen Port ausschalten) und `vmVlan`
+   (`1.3.6.1.4.1.9.9.68.1.2.2.1.2`, einen Access-Port in ein anderes VLAN verschieben) schreiben. **Die `vmVlan`-Zeile ist für das Quarantäne-VLAN nötig**: Ohne sie wird das Verschieben abgelehnt. Beide sind durch die Zugriffsliste auf die Adresse des DENIS-Servers beschränkt. Lassen Sie
    die `vmVlan`-Zeile weg, wenn Sie das Quarantäne-VLAN nie verwenden werden. `lldp run` lässt DENIS ein Gerät, das sich
    über LLDP ankündigt (ein Telefon, ein Access Point, ein Laptop mit LLDP), namentlich zuordnen; lassen Sie CDP an (der Standard), weil DENIS es nur verwendet, um
    einen Port abzulehnen, hinter dem Netzwerktechnik liegt. `snmp-server ifindex persist` hält die Portnummern über einen
@@ -106,7 +103,7 @@ DENIS erreicht die Verwaltungsadresse des Switches über UDP 161 vom DENIS-Serve
    den Namen des Ports ein (zum Beispiel `Gi1/0/5`), Ihre Begründung und Ihr Passwort. Erwartet: Der Client verliert seinen Link;
    `show interfaces Gi1/0/5 status` sagt *disabled*; `show running-config interface Gi1/0/5` zeigt `shutdown`. Nach den fünf
    Minuten (plus etwa 30 Sekunden) kommt der Port von selbst zurück. Probieren Sie dann **Aufheben** vor dem Ende und **Verlängern …** (die
-   neue Dauer zählt **ab jetzt**). Für die Quarantäne: *Reagieren …* → den Port in das Quarantäne-VLAN verschieben;
+   Restzeit verlängern oder ein neues Ende ab jetzt setzen). Für die Quarantäne: *Reagieren …* → den Port in das Quarantäne-VLAN verschieben;
    `show vlan id 99` listet den Port auf; das Aufheben setzt ihn exakt in sein VLAN zurück.
 
 **Wenn etwas fehlschlägt**
@@ -136,7 +133,7 @@ DENIS erreicht die Verwaltungsadresse des Switches über UDP 161 vom DENIS-Serve
   den Port in seinen gespeicherten Zustand zurück. DENIS hält beim Anwenden die Laufzeit des Switches (`sysUpTime`) fest; wenn das Zurücklesen die
   Änderung verschwunden und die Laufzeit kleiner findet, wird die Aktion als entfernt geschlossen, mit dem Grund *the device restarted* (das Zustandsprotokoll
   sagt `device_restarted`).
-* *„Confirm the new engine ID“ in der Zeile des Switches:* Die SNMP-Engine-ID des Switches hat sich geändert (ersetzt, zurückgesetzt, oder jemand
+* *„Neue Engine-ID bestätigen“ in der Zeile des Switches:* Die SNMP-Engine-ID des Switches hat sich geändert (ersetzt, zurückgesetzt, oder jemand
   antwortet an seiner Stelle). Prüfen Sie und bestätigen Sie sie dann unter *Netzwerk → Ausstattung*.
 
 ## Schnelleinrichtung: D-Link DGS-1100
@@ -150,7 +147,7 @@ wurden aber nicht ausprobiert. Diese Serie hat kein SNMPv3.
   **aus- und einschalten**. Dies wurde mit der Schreib-Community ausprobiert: Das SET wurde angenommen und zurückgelesen, und der Port kam mit
   einem SET zurück auf ein. Ein SET mit der **Lese**-Community bekommt gar keine Antwort (Stille, kein Fehler) und ändert nichts.
 * Er liefert **keine Weiterleitungstabelle, kein LLDP und keine VLAN-Objekte**, daher **kann DENIS nicht sehen, welches Gerät an welchem Port ist**. Ein
-  Plan aus dem Fenster eines Geräts wird mit „no forwarding table“ abgelehnt, bis Sie das Gerät von Hand einem Port zuordnen
+  Plan aus dem Fenster eines Geräts wird mit „keine Weiterleitungstabelle“ abgelehnt, bis Sie das Gerät von Hand einem Port zuordnen
   (unten). Auf diesem Switch gibt es **kein Quarantäne-VLAN**.
 
 **Was im Pfad sein muss.** Das Gerät muss an diesem Switch stecken, und DENIS muss die Adresse des Switches über
@@ -175,7 +172,7 @@ UDP 161 erreichen.
    werden muss („DENIS cannot verify what is on this port“); geben Sie den Namen des Ports (`port3`), Ihre Begründung und Ihr Passwort ein. Der
    Client verliert seinen Link und bekommt ihn am Ende oder bei **Aufheben** zurück.
 
-**Wenn etwas fehlschlägt:** „no forwarding table“ bedeutet, dass das Gerät nicht zugeordnet ist; „learned on more than one port“ und Ähnliches
+**Wenn etwas fehlschlägt:** „keine Weiterleitungstabelle“ bedeutet, dass das Gerät nicht zugeordnet ist; „learned on more than one port“ und Ähnliches
 gelten hier nicht. Eine Zuordnung wird abgelehnt, wenn der Port keinen Link hat, wenn er ein Uplink ist oder einen Nachbarn hat oder wenn
 ein anderer Switch, den DENIS liest, sagt, dass das Gerät anderswo ist. Antwortet ein Switch auf eine größere Anfrage mit `tooBig`, fragt DENIS
 weniger Zeilen ab (dieser Switch tut das).
@@ -191,7 +188,7 @@ weniger Zeilen ab (dieser Switch tut das).
 * **Eine Dauer** (Minuten, Stunden, Tage oder dauerhaft; der Standard ist eine Stunde). Eine dauerhafte Aktion braucht einen Haken. Ist
   die Zeit abgelaufen, setzt DENIS den Port zurück, auch wenn die Port-Steuerung ausgeschaltet ist; der Ablaufjob wartet 30 Sekunden länger
   als die eingestellte Zeit und läuft nur auf dem aktiven HA-Knoten.
-* **Verlängern** setzt das neue Ende **ab jetzt** (nicht zum alten Ende addiert) und braucht Ihr Passwort. **Aufheben** braucht kein Passwort.
+* **Verlängern** verlängert die Restzeit oder setzt ein neues Ende ab jetzt ([wie](../enforcement.md#aktive-reaktionen)) und braucht Ihr Passwort. **Aufheben** braucht kein Passwort.
 * **Drift:** Ein Port, den jemand inzwischen geändert hat (`no shutdown`, ein anderes VLAN), wird als *anderswo entfernt* festgehalten und
   von DENIS nie zurückgeändert. Eine nicht eingetroffene Antwort lässt die Aktion *nicht bestätigt*: Verwenden Sie **Jetzt prüfen**.
 * **Persistenz:** Die Änderung steht nur in der laufenden Konfiguration; DENIS speichert sie nie. Ein Neustart des Switches bringt den Port
@@ -228,8 +225,7 @@ Ablehnung, und nichts wurde geändert; kommt keine Antwort zurück, ist das Erge
 
 ### SNMPv3 auf einem anderen Switch
 
-Legen Sie einen zweiten SNMPv3-Benutzer mit `authPriv` an (SHA-256 oder SHA-512 und AES-128, wo angeboten), setzen Sie ihn in eine Gruppe, deren Schreib-
-View nur `ifAdminStatus` (`1.3.6.1.2.1.2.2.1.7`) und für den Wechsel in das Quarantäne-VLAN auf einem Cisco-Switch `vmVlan` (`1.3.6.1.4.1.9.9.68.1.2.2.1.2`) enthält, erlauben Sie nur der Adresse des DENIS-Servers, ihn zu verwenden, und geben Sie
+Legen Sie einen zweiten SNMPv3-Benutzer mit `authPriv` an (SHA-256 oder SHA-512 und AES-128, wo angeboten), setzen Sie ihn in eine Gruppe, deren Schreib-View nur `ifAdminStatus` (`1.3.6.1.2.1.2.2.1.7`) und für den Wechsel in das Quarantäne-VLAN auf einem Cisco-Switch `vmVlan` (`1.3.6.1.4.1.9.9.68.1.2.2.1.2`) enthält, erlauben Sie nur der Adresse des DENIS-Servers, ihn zu verwenden, und geben Sie
 ihn im Switch-Formular ein. DES und MD5 werden nicht unterstützt.
 
 ## Cisco IOS (Catalyst 2960-X und Familie)
@@ -273,10 +269,11 @@ regelmäßig gelesen werden.
 
 ### Port deaktivieren (`if_admin_status`)
 
-Dieselben Ablehnungen, dasselbe erneute Lesen der Weiterleitungstabelle und dieselben anzukreuzenden Warnungen (mehrere Geräte, ein Nachbar,
-der kein Switch ist, nichts gesehen) wie bei der alten Schaltfläche. Auf dem Catalyst 2960-X validiert und früher
-für das SET und das Zurücklesen auf dem D-Link-Switch validiert (2026-10-01). Undo-Daten: Der Port war **ein** (DENIS deaktiviert nie einen
-Port, der bereits aus ist).
+Dieselben Ablehnungen, dasselbe erneute Lesen der Weiterleitungstabelle und dieselben anzukreuzenden Warnungen
+(mehrere Geräte, ein Nachbar, der kein Switch ist, nichts gesehen) wie bei der alten Schaltfläche, und seit 4.10.1
+eine für einen DNS- oder Verzeichnisserver hinter dem Port. Auf dem Catalyst 2960-X validiert und früher für das SET
+und das Zurücklesen auf dem D-Link-Switch validiert (2026-10-01). Undo-Daten: Der Port war **ein** (DENIS deaktiviert
+nie einen Port, der bereits aus ist).
 
 ### Quarantäne per VLAN (`access_vlan`)
 
@@ -318,7 +315,9 @@ mit eigener Zustimmung, Schreibtest, Nachweisen und Zurücklesen der VLAN-Portli
 * ein Port, der **bereits im Quarantäne-VLAN** ist;
 * kein Quarantäne-VLAN für den Switch gesetzt, oder der Haken *getestet* fehlt.
 
-Eine Warnung, die Sie ankreuzen müssen: ein **OT**-Gerät hinter dem Port (Rauschprofil OT) und die oben als Warnungen markierten Fälle.
+Eine Warnung, die Sie ankreuzen müssen: ein **OT**-Gerät hinter dem Port (Ruheprofil OT) und die oben als Warnungen
+markierten Fälle. Auch ein **DNS- oder Verzeichnisserver** hinter dem Port ist eine solche Warnung, bei der Quarantäne
+und bei *Port deaktivieren* (4.10.1, Code `server_behind_port`): Er geht mit dem Port vom Netz.
 
 **Bounce** (standardmäßig aus). Der Dialog kann den Port nach dem Wechsel einmal aus- und einschalten (`ifAdminStatus` down, dann up),
 damit das Gerät erneut eine Adresse anfragt, und tut nach dem Zurückverschieben dasselbe. Lassen Sie ihn bei einem Gerät mit
@@ -349,8 +348,7 @@ echten Switch.
   den Lese-Zugangsdaten. Zeigt er den Wert, den DENIS verlangt hat, zählt die Änderung als gemacht (Schrittnotiz „the switch answered with
   an error but shows the change“). Zeigt er den Wert von vorher, ist es die Ablehnung, die der Switch gesagt hat. `undoFailed` oder
   nichts Lesbares ist „nicht bestätigt“, nie „nichts wurde geändert“.
-* **Ein umnummerierter Port wird nach seinem Namen gefunden.** Trägt der Index der Aktion nicht mehr den Namen des Ports (keine ifIndex-
-  Persistenz, ein Stack-Mitglied umnummeriert oder ersetzt), suchen das Aufheben und das Zurücklesen den einen Port mit diesem Namen
+* **Ein umnummerierter Port wird nach seinem Namen gefunden.** Trägt der Index der Aktion nicht mehr den Namen des Ports (keine ifIndex-Persistenz, ein Stack-Mitglied umnummeriert oder ersetzt), suchen das Aufheben und das Zurücklesen den einen Port mit diesem Namen
   und wirken dort (Schritt „port ... moved from index A to index B“). Kein Port oder mehr als einer mit diesem Namen: DENIS ändert
   nichts und sagt, den Port zu prüfen und *Von Hand gelöst* zu verwenden. Für einen Port, den die erste Port-Steuerung ausgeschaltet hat (vor 4.2), ist dasselbe *Von Hand gelöst* (4.7.0) der Weg, einen Datensatz zu schließen, den DENIS nicht mehr aufheben kann: Es liest zuerst den Port und schreibt nie an den Switch. Eine neue Aktion auf demselben Port an seinem neuen Index wird abgelehnt.
 * **Der Bridge-Port muss derselbe sein** (Switches, die nicht Cisco sind). Bildet der Switch den Port auf einen anderen Bridge-Port ab
@@ -361,7 +359,7 @@ echten Switch.
   `eth0`, `oobm` und `mgmt-intf` der Verwaltungsport des Switches und werden abgelehnt. Ebenso der Port mit der Adresse, unter der DENIS
   den Switch erreicht (`ipAdEntIfIndex`, nur IPv4), ein gerouteter Port.
 * **Eine Schreibfolge je Switch zur Zeit.** Eine Sperre, ein Aufheben und der Standard-Schreibtest eines Switches warten aufeinander
-  (eine Sperre oder ein Aufheben wartet bis zu 30 Sekunden und fährt dann fort). Der Schreibtest wählt nie einen Port, um den es in einer aktiven Aktion von
+  (eine Sperre oder ein Aufheben wartet bis zu 30 Sekunden und wird dann abgelehnt, bevor etwas gesendet wird; vor 4.6.1 fuhr es fort). Der Schreibtest wählt nie einen Port, um den es in einer aktiven Aktion von
   DENIS geht.
 * **Eine zweite Aktion auf einem Port** wird mit dem abgelehnt, was DENIS dort tut: deaktiviert, in das Quarantäne-VLAN verschoben oder ein laufender
   Schreibtest.
@@ -369,8 +367,7 @@ echten Switch.
   auch das Authentifizierungsprotokoll, das Datenschutzprotokoll und das Datenschutzpasswort ab. Führen Sie nach der Aktualisierung auf 4.5 den
   generischen Schreibtest auf einem SNMPv3-Switch, der die generische Steuerung verwendet, erneut aus.
 
-Nicht geändert: DENIS bemerkt weiterhin keinen Neustart eines Switches als solchen (das nächste Zurücklesen meldet die Änderung als anderswo
-gemacht) und prüft nicht, ob jemand die laufende Konfiguration gespeichert hat.
+DENIS bemerkt einen Neustart eines Switches beim nächsten Zurücklesen (siehe oben, *Ein Port ist nach einem Neustart des Switches wieder an*); es prüft nicht, ob jemand die laufende Konfiguration gespeichert hat.
 
 ### Was verifiziert ist und was nicht
 
@@ -413,8 +410,8 @@ All dies, geprüft beim Erstellen des Plans und erneut direkt vor dem Schreiben:
    `nac.generic.control`.
 2. **Der generische Schreibtest wurde bestanden** auf diesem Switch, wie er jetzt ist (unten). Eine neue Adresse, neue Schreib-Zugangsdaten oder ein
    anderes Fabrikat oder Modell in den Antworten des Switches machen den Test veraltet, und DENIS lehnt ab, bis er wieder bestanden ist.
-3. **Experimentelle Aktionen sind erlaubt** (*Einstellungen → Durchsetzung*, *Experimentelle Aktionen erlauben (Laborbetrieb)*), sofern das
-   Modell nicht in der Tabelle der validierten ist (heute leer).
+3. **Experimentelle Aktionen sind erlaubt** (*Einstellungen → Reaktionsrichtlinie*, *Experimentelle Aktionen erlauben
+   (Laborbetrieb)*), sofern das Modell nicht in der Tabelle der validierten ist (heute leer).
 4. **Eine Person verlangt es.** Eine Regel oder der Autopilot verwendet die generische Steuerung nie.
 5. **DENIS kann nachweisen, dass der Port ein Access-Port ist**, aus dem, was der Switch selbst antwortet (siehe
    [switches.md](../switches.md#jeder-verwaltete-switch-mit-standard-snmp-experimentell-43)):
@@ -427,7 +424,7 @@ All dies, geprüft beim Erstellen des Plans und erneut direkt vor dem Schreiben:
    * nichts kennzeichnet ihn als etwas anderes als einen einfachen Access-Port: kein Uplink, Trunk, keine Aggregation, kein Nachbar (LLDP oder CDP) oder
      andere Ausstattung dahinter.
 6. Alles, was die [Quarantäne per VLAN](#quarantäne-per-vlan-access_vlan) schon ablehnt, lehnt weiterhin ab (DENIS selbst, das
-   Gateway, der Weg zum Switch, der Verwaltungs- oder Mirror-Port, die Liste „Hände weg“, mehr als ein Gerät, ein unbekanntes oder
+   Gateway, der Weg zum Switch, der Verwaltungs- oder Mirror-Port, die Hands-off-Liste, mehr als ein Gerät, ein unbekanntes oder
    fehlendes Quarantäne-VLAN), und der Notschalter, die Stundenbegrenzung und eine Aktion je Port gelten wie bei jeder Aktion.
 
 Alles, was sich nicht zeigen lässt, ist eine Ablehnung mit ihrem Grund im Plan; nichts wird geraten.
@@ -502,4 +499,23 @@ Switch das SET ohne Fehler beantwortet hat; keine Antwort oder eine Antwort, die
 eigenen Satz des SET (aus dem Code dokumentiert; dass eine falsche Community mit Stille beantwortet wird, ist dokumentiertes SNMP-Verhalten, für einen
 bestimmten Switch beste Vermutung).
 
-<!-- source-sha256: 5525405a9f5316981ef0b52799fe65fa476f065fc802b0f8227a5b51d238fdef -->
+## 4.10.1: ein Aus- und Einschalten des Ports, das nicht fertig wurde
+
+Aus dem Code dokumentiert; nicht durch Anhalten von DENIS an einem echten Switch ausprobiert.
+
+Eine Quarantäne oder ihr Aufheben kann den Port aus- und wieder einschalten. Hält DENIS zwischen den beiden Hälften an
+oder verliert es seine Lease, bleibt der Port wegen DENIS aus. Das wird jetzt beim Aufheben ebenso erkannt wie bei der
+Quarantäne: Die Aktion ist nicht „aufgehoben“, solange der Port aus ist, die regelmäßige Prüfung zeigt es als
+Abweichung, und das nächste Aufheben schaltet den Port ein. Ein Port, den eine Person nach einem abgeschlossenen Aus-
+und Einschalten abgeschaltet hat, bleibt wie zuvor aus. Sagt der Switch nicht, ob der Port an ist, sagt ein Schritt
+das; es wird nicht als „aus“ festgehalten.
+
+## 4.10.1: ein DNS- oder Verzeichnisserver hinter dem Port
+
+Das Abschalten eines Ports und sein Verschieben ins Quarantäne-VLAN warnen, wenn ein DNS- oder Verzeichnisserver
+(Active Directory) hinter dem Port ist: einer, dessen Typ eine Person gesetzt hat, oder einer, der nur wegen eines
+offenen Ports oder eines geratenen Typs so aussieht. Um weiterzumachen, haken Sie die Warnung an; die Automatisierung
+tut das nie. Können die Angaben eines Geräts hinter dem Port nicht gelesen werden, lehnt der Plan ab. Ein Server, der
+zwischen Plan und Anwenden bekannt wurde, hält das Anwenden an, und an den Switch wird nichts gesendet.
+
+<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->

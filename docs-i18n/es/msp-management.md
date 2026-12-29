@@ -26,24 +26,26 @@ tal como las ve el cliente, en la versión propia del cliente.
 
 ### Emparejamiento
 
-**Con una invitación (4.4).** Su MSP le envía un **enlace** (o un código que empieza por `dml3.` o `dml2.`, o un código QR
-del enlace) y le lee **cuatro palabras** por teléfono. Abra el enlace en su consola de DENIS (inicie sesión antes si se le
-pide: el código se conserva para esta pestaña del navegador): llega a *Ajustes, MSP* con el código ya puesto y muestra la
-página de consentimiento. **Escriba las cuatro palabras** que le leyó el MSP (la consola no muestra ninguna), compruebe qué
-podrán hacer (la sugerencia del MSP viene rellenada, decide usted), escriba su contraseña y pulse *Permitir «<nombre del
-MSP>»*. *Ahora no* olvida el código y no guarda nada. Las palabras son un secreto aleatorio que el MSP creó para esta única
-invitación; no están en ningún código, enlace ni registro. El código solo lleva un compromiso de ellas, así que su consola
-puede comprobar contra el código lo que usted escribió: un código modificado por el camino (otra clave de MSP, otro enlace,
-otro compromiso) no puede coincidir con las palabras que leyó el MSP auténtico, y un código filtrado no puede reclamarlo
-nadie que no las oyera (el MSP permite cinco intentos erróneos y después revoca la invitación). El enlace funciona **una
-vez**, durante **24 horas**. Sin enlace: *Inicio, tengo un código de mi MSP*, o pegue el código en *Ajustes, MSP*. El
-código está en el fragmento del enlace (`#join=`), que ningún servidor, registro de proxy ni Referer ve nunca; la consola
-lo saca de la barra de direcciones de inmediato. La invitación solo contiene un token de un solo uso: el token de
-retransmisión de su propia consola se entrega cuando se usa la invitación, no antes, y una invitación usada, revocada o
-caducada no vale nada. Una frase que no coincide (palabras erróneas, invitación caducada o usada) se detiene antes de que
-se guarde nada. Desde una terminal:
-`DENIS_LINK_CODE=<code> denis msp-link connect --phrase "<the four words, typed>"` (sin `--phrase` solo muestra de quién es
-el código y no guarda nada; para una invitación la huella sola no basta).
+**Con una invitación (4.4).** Su MSP le envía un **enlace** (o un código que empieza por `dml3.` o `dml2.`, o un
+código QR del enlace) y le lee **cuatro palabras** por teléfono. Abra el enlace en su consola de DENIS (inicie sesión
+antes si se le pide: el código se conserva para esta pestaña del navegador): llega a *Ajustes, MSP* con el código ya
+puesto y muestra la página de consentimiento. **Escriba las cuatro palabras** que le leyó el MSP (la consola no
+muestra ninguna), compruebe qué podrán hacer (la sugerencia del MSP viene rellenada, decide usted), escriba su
+contraseña y pulse *Permitir «<nombre del MSP>»*. *Ahora no* olvida el código y no guarda nada. Las palabras son un
+secreto aleatorio que el MSP creó para esta única invitación; no están en ningún código, enlace ni registro. El código
+solo lleva un compromiso de ellas, así que su consola puede comprobar contra el código lo que usted escribió: un
+código modificado por el camino (otra clave de MSP, otro enlace, otro compromiso) no puede coincidir con las palabras
+que leyó el MSP auténtico, y un código filtrado no puede reclamarlo nadie que no las oyera (el MSP permite cinco
+intentos erróneos y después revoca la invitación). El enlace funciona **una vez**, durante **24 horas**. Sin enlace:
+*Inicio, tengo un código de mi MSP*, o pegue el código en *Ajustes, MSP*. El código está en el fragmento del enlace
+(`#join=`), que ningún servidor, registro de proxy ni Referer ve nunca; la consola lo saca de la barra de direcciones
+de inmediato. La invitación solo contiene un token de un solo uso: el token de retransmisión de su propia consola se
+entrega cuando se usa la invitación, no antes, y una invitación usada, revocada o caducada no vale nada. Una frase que
+no coincide (palabras erróneas, invitación caducada o usada) se detiene antes de que se guarde nada. Desde una
+terminal: `DENIS_LINK_CODE=<code> denis msp-link connect --phrase "<the four words, typed>"` (sin `--phrase` solo
+muestra de quién es el código y no guarda nada; para una invitación la huella sola no basta). Si la conexión se corta
+justo en el momento en que la consola del MSP acepta la invitación, la invitación queda usada allí y su consola no ha
+guardado nada: pida una nueva a su MSP.
 
 **La página de consentimiento (4.10.0).** Una página, una confirmación, en este orden:
 
@@ -51,9 +53,9 @@ el código y no guarda nada; para una invitación la huella sola no basta).
   código que usted puede reconocer por sí mismo: el propio dominio de su MSP. **El nombre** que el remitente se ha puesto
   se muestra en pequeño y entre comillas: un código puede llevar cualquier nombre, así que el nombre no prueba nada.
 * **Las cuatro palabras** que le dijo su MSP.
-* **Qué pueden hacer**: *Solo lectura*, *Lectura y escritura* o *Acceso completo*, con su sugerencia marcada, debajo la
+* **Lo que pueden hacer**: *Solo lectura*, *Lectura y escritura* o *Acceso completo*, con su sugerencia marcada, debajo la
   frase del nivel elegido y *Qué significa cada nivel* para los tres.
-* La casilla del **espejo**, marcada (más abajo).
+* La casilla del **espejo**, sin marcar (más abajo).
 * *Más*: qué puede hacer el MSP con las reglas que envía, la huella larga, la versión del código y la caducidad.
 * *Usted sigue al mando* (su registro de auditoría, Desconectar es un clic), su contraseña, *Permitir «<name>»* y
   *Ahora no*.
@@ -73,16 +75,17 @@ así que un MSP con CA privada no se podía emparejar con una invitación. Cuand
 nombra los motivos probables: el nombre no se resuelve desde su red, un cortafuegos o un certificado en el que este DENIS no
 confía (entonces su MSP define su CA en *Direcciones para las invitaciones* y crea una invitación nueva).
 
-**El espejo se activa con el emparejamiento (4.10.0).** La página de emparejamiento tiene la casilla *Guardar una copia de
-la lista de dispositivos y de las alertas en el MSP (el espejo)*, marcada. Con ella marcada, su maestro envía sus
-dispositivos y alertas al MSP con el que se emparejó, por la misma dirección y con el mismo token que guardó el
-emparejamiento: sin segundo token, sin archivo de entorno, sin opción de arranque y sin reinicio. La primera copia (toda la
-lista de dispositivos tal como está y las alertas generadas **desde el momento en que se emparejó**; las anteriores no se
-envían, su MSP las ve en su consola a través del enlace) sale en menos de un minuto. El bloque de estado en *Ajustes, MSP*
-dice entonces *Espejo: enviando* con la hora de la última copia, o por qué no envía (consulte
-[El estado del espejo](#el-estado-del-espejo)). Desde una terminal, el emparejamiento admite `--mirror on|off` (activado de
-forma predeterminada, y la salida dice cuál). La copia permanece en el MSP cuando este DENIS está sin conexión, y también
-tras un Desconectar: ese es el sentido del espejo y la razón de que sea un consentimiento propio.
+**El espejo se activa con el emparejamiento (4.10.0).** La página de emparejamiento tiene la casilla *Guardar una
+copia de la lista de dispositivos y de las alertas en el MSP (el espejo)*, sin marcar desde la 4.10.1. Si la marca, su
+maestro envía sus dispositivos y alertas al MSP con el que se emparejó, por la misma dirección y con el mismo token
+que guardó el emparejamiento: sin segundo token, sin archivo de entorno, sin opción de arranque y sin reinicio. La
+primera copia (toda la lista de dispositivos tal como está y las alertas generadas **desde el momento en que se
+emparejó**; las anteriores no se envían, su MSP las ve en su consola a través del enlace) sale en menos de un minuto.
+El bloque de estado en *Ajustes, MSP* dice entonces *Espejo: enviando* con la hora de la última copia, o por qué no
+envía (consulte [El estado del espejo](#el-estado-del-espejo)). Desde una terminal, el emparejamiento admite `--mirror
+on|off` (la salida dice cuál; desde la 4.10.1 está desactivado de forma predeterminada, y una llamada a la API sin ese
+campo también lo deja desactivado). La copia permanece en el MSP cuando este DENIS está sin conexión, y también tras
+un Desconectar: ese es el sentido del espejo y la razón de que sea un consentimiento propio.
 
 **Qué cubren las cuatro palabras (4.6.2).** Un código de invitación viene en dos versiones, y la consola muestra cuál en
 *Código* antes de emparejar, y en *Emparejado con* después:
@@ -96,16 +99,18 @@ tras un Desconectar: ese es el sentido del espejo y la razón de que sea un cons
   palabras cubren la clave del MSP y el enlace, no la dirección. La consola le pide que compare la dirección con la que le
   lea su MSP.
 
-El DENIS de su MSP crea un código `dml3.` salvo que su maestro comunicara un DENIS anterior a la 4.6.2 o que su MSP pidiera
-`dml2.` (4.10.0; antes, un cliente cuya versión no se conocía recibía `dml2.`). Una vez que este maestro se ha emparejado
-con un MSP mediante un código `dml3.`, un código más antiguo (`dml2.`, o un código de enlace `dml1.`) del mismo MSP o para
-el mismo enlace se rechaza aquí (`code_downgrade`), también tras un Desconectar y tras emparejarse con otro MSP (este
-maestro recuerda sus últimos 32 emparejamientos de este tipo), y la consola del MSP no le crea uno. Un DENIS anterior a la
-4.6.2 no puede comprobar un código `dml3.`: su consola dice que el código no es válido (o, abierto como enlace, no lo
-recoge). Desde la 4.6.2, a un código de una versión más nueva de la que conoce este DENIS se le responde con *Actualice
-DENIS para emparejar con este código* (`newer_code`).
+El DENIS de su MSP crea un código `dml3.` salvo que su maestro comunicara un DENIS anterior a la 4.6.2 o que su MSP
+pidiera `dml2.` (4.10.0; antes, un cliente cuya versión no se conocía recibía `dml2.`). Una vez que este maestro se ha
+emparejado con un MSP mediante un código `dml3.`, un código más antiguo (`dml2.`, o un código de enlace `dml1.`) del
+mismo MSP o para el mismo enlace se rechaza aquí (`code_downgrade`), también tras un Desconectar y tras emparejarse
+con otro MSP (este maestro recuerda sus últimos 32 emparejamientos de este tipo), y la consola del MSP no le crea uno.
+**Un DENIS instalado con la 4.10.1 o posterior solo se empareja con un código `dml3.`**: un código más antiguo se
+rechaza con `code_too_old`, en la consola y desde la terminal; una instalación que ya existía sigue aceptando los
+códigos antiguos. Un DENIS anterior a la 4.6.2 no puede comprobar un código `dml3.`: su consola dice que el código no
+es válido (o, abierto como enlace, no lo recoge). Desde la 4.6.2, a un código de una versión más nueva de la que
+conoce este DENIS se le responde con *Actualice DENIS para emparejar con este código* (`newer_code`).
 
-**Con un código de enlace (`dml1.`, como antes).**
+**Con un código de enlace (`dml1.`; solo en una instalación anterior a la 4.10.1).**
 
 1. Su MSP le da un **código de enlace** (empieza por `dml1.`) y le dice su **huella de clave** por teléfono o en persona.
 2. En su consola abra **Ajustes, MSP**, pegue el código y pulse *Comprobar el código*. La página muestra el nombre del MSP,
@@ -134,15 +139,17 @@ Usted elige qué puede hacer el MSP. El rol que el MSP da a un técnico en su la
 | Nivel | Qué puede hacer el MSP |
 | --- | --- |
 | Desactivado | Nada. El espejo de dispositivos y alertas (impulsado por el enlace, 4.10.0, o iniciado con `--report-to`) también se detiene mientras el nivel está Desactivado (4.6.2), y lo que ocurre mientras está Desactivado no se envía nunca después. |
-| Solo lectura | Ver todo lo que muestra la consola. Opcionalmente, solo algunos de sus sitios remotos. |
-| Lectura y escritura (`configure`) | Además, cambiar reglas, políticas, zonas, integraciones, alertas, incidentes, informes, retención, canales de notificación, los ajustes de sus sitios y el modo de actualización de sus agentes. Los secretos pueden escribirse pero nunca leerse. |
+| Solo lectura | Ver todo lo que muestra la consola, salvo las cuentas, los tokens de API y de agente y la política de inicio de sesión (4.10.1). Opcionalmente, solo algunos de sus sitios remotos. |
+| Lectura y escritura (`configure`) | Además, ver las cuentas y los tokens (nunca un secreto) y cambiar reglas, políticas, zonas, integraciones, alertas, incidentes, informes, retención, canales de notificación, los ajustes de sus sitios y el modo de actualización de sus agentes. Los secretos pueden escribirse pero nunca leerse. |
 | Acceso completo | Además, gestionar usuarios que no son administradores, **crear administradores**, emitir tokens de agente, **reiniciar y actualizar este maestro** y, solo para las acciones que usted marque, la aplicación. Cada una de ellas necesita una prueba de segundo factor en el MSP de los últimos 10 minutos. |
 
 Las **casillas de aplicación** (bloquear dispositivo, bloquear flujo, cuarentena, apagar puerto de switch, terminar
-sesiones) existen solo en Acceso completo y están desactivadas hasta que las marque. Un MSP con una casilla marcada puede
-cortar dispositivos y tráfico de su red. Cada acción necesita además un conector configurado en Ajustes, Política de
-respuesta. **Límite por sitios** (solo en Solo lectura): marque los sitios que el MSP puede ver; el propio sitio del maestro
-queda oculto mientras haya un límite.
+sesiones) existen solo en Acceso completo y están desactivadas hasta que las marque. Un MSP con una casilla marcada
+puede cortar dispositivos y tráfico de su red. Cada acción necesita además un conector configurado en Ajustes,
+Política de respuesta. Solo puede marcar las acciones que su propia cuenta puede ejecutar (4.10.1,
+`enforce_right_required`); una casilla ya marcada puede quedarse, y desmarcar no necesita nada. **Límite por sitios**
+(solo en Solo lectura): marque los sitios que el MSP puede ver; el propio sitio del maestro queda oculto mientras haya
+un límite.
 
 Bajar el nivel, no marcar nada, añadir un límite por sitios o bloquear a un técnico tiene efecto inmediato y no necesita
 contraseña. **Todo lo que dé más al MSP pide la contraseña de su administrador en la misma petición.**
@@ -157,19 +164,23 @@ De forma remota, en cualquier nivel (la petición se rechaza antes de ejecutarse
 3. Cambiar, desactivar o eliminar a sus propios administradores, o restablecer sus contraseñas, segundos factores, claves de
    acceso o sesiones. (Crear un administrador nuevo está permitido en Acceso completo, se anuncia claramente y puede esperar
    su aprobación.)
-4. Iniciar sesión como uno de sus usuarios, quitar o configurar la aplicación de autenticación o las claves de acceso de
-   nadie, o crear tokens de API. Una cuenta que el MSP crea en Acceso completo, o cuya contraseña temporal restableció,
-   pertenece al MSP solo mientras el MSP esté conectado con Acceso completo: se **desactiva** (no se elimina) y sus sesiones
-   terminan en el momento en que usted pulsa Desconectar, desvincula el MSP o baja el nivel, y aparece en Ajustes, MSP con
-   «Volver a activar» (pide su contraseña). Hay un caso en el que sigue activa: cuando es el último administrador activo de
-   la instalación, porque DENIS nunca le deja fuera de su propia consola. Desconectar, el cambio de nivel y
-   `denis msp-link off` lo dicen entonces (`code` `msp_made_not_all_off`, un aviso alto «Las cuentas creadas por el MSP
-   siguen activas»); cree un administrador propio y DENIS desactiva la cuenta en cinco minutos. Una cuenta que usted ya
-   había desactivado cuando terminó el enlace se deja como está, y volver a activarla en la página Usuarios es decisión
-   suya. Desde la 4.6.2 una cuenta que el MSP vuelve a activar o a la que da un rol superior figura en la lista de la misma
-   forma (*activada*, *rol ampliado*), un nuevo restablecimiento o activación por el MSP hace que una cuenta de la lista
-   vuelva a ser del MSP, y cuando uno de sus administradores activa una cuenta de la lista en la página Usuarios, es suya y
-   sale de la lista.
+4. Iniciar sesión como uno de sus usuarios, quitar o configurar la aplicación de autenticación o las claves de acceso
+   de nadie, o crear tokens de API. Una cuenta que el MSP crea en Acceso completo, o cuya contraseña temporal
+   restableció, pertenece al MSP solo mientras el MSP esté conectado con Acceso completo: se **desactiva** (no se
+   elimina) y sus sesiones terminan en el momento en que usted pulsa Desconectar, desvincula el MSP o baja el nivel, y
+   aparece en Ajustes, MSP con «Volver a activar» (pide su contraseña). Hay un caso en el que sigue activa: cuando es
+   el último administrador activo de la instalación, porque DENIS nunca le deja fuera de su propia consola.
+   Desconectar, el cambio de nivel y `denis msp-link off` lo dicen entonces (`code` `msp_made_not_all_off`, un aviso
+   alto «Las cuentas creadas por el MSP siguen activas»); cree un administrador propio y DENIS desactiva la cuenta en
+   cinco minutos. Una cuenta que usted ya había desactivado cuando terminó el enlace se deja como está, y volver a
+   activarla en la página Usuarios es decisión suya. Desde la 4.6.2 una cuenta que el MSP vuelve a activar o a la que
+   da un rol superior figura en la lista de la misma forma (*activada*, *rol elevado*), un nuevo restablecimiento o
+   activación por el MSP hace que una cuenta de la lista vuelva a ser del MSP, y cuando uno de sus administradores
+   activa una cuenta de la lista en la página Usuarios, es suya y sale de la lista. Desde la 4.10.1 una cuenta así no
+   puede ampliar lo que puede hacer el MSP (el nivel, las casillas, el emparejamiento), aprobar las peticiones del MSP
+   ni dar a otros cuentas, contraseñas o inicio de sesión único, tampoco cuando alguien inicia sesión con ella aquí
+   (`403`, `code` `msp_made_account`). Si es el único administrador que tiene, asúmala en el servidor: `denis user
+   enable NAME`. Recomendamos la [coaprobación](#coaprobación-cuatro-ojos) para cada cliente con Acceso completo.
 5. Cambiar el inicio de sesión único o cualquier regla de inicio de sesión.
 6. Cambiar el certificado TLS, las direcciones de escucha, los hosts permitidos, la dirección pública o las interfaces de
    captura.
@@ -186,7 +197,10 @@ De forma remota, en cualquier nivel (la petición se rechaza antes de ejecutarse
 9. Leer secretos almacenados, o mover un secreto entre instalaciones. Eso incluye apuntar una integración a otra dirección
    conservando su clave guardada: la dirección local del proveedor de IA y la dirección de un conector deben enviarse de
    nuevo con todas las credenciales, o lo hace un administrador de aquí.
-10. Cambiar adónde envía sus datos este maestro (`--report-to`, `--backup-upstream`).
+10. Cambiar adónde envía este maestro sus datos (`--report-to`, `--backup-upstream`) o, desde la 4.10.1, a quién se
+    envían por correo los informes programados (`403`, `code` `msp_report_recipients`). Los informes programados
+    tampoco se envían por un canal de correo que el MSP haya añadido o redirigido. Mire una vez los destinatarios que
+    tiene ahora (*Informes*): la lista puede ser anterior a esta regla.
 11. Cualquier cosa que se sirva a alguien sin sesión (enlaces de informes compartidos, enlaces de aprobación por teléfono) y
     las páginas de operador.
 12. Cualquier cosa que a su vez se reenviaría por otro canal de gestión (un solo salto).
@@ -195,9 +209,8 @@ De forma remota, en cualquier nivel (la petición se rechaza antes de ejecutarse
     nunca de forma remota y nunca con un token de API.
 
 14. Retirar las reglas que envió. (Su elección sobre qué reglas puede enviar es suya, pero un técnico con rol de
-    administrador, a través de un enlace en *Lectura y escritura* o superior, puede responder a una oferta y cambiar esa
-    elección para un cliente que no tiene administrador propio, con un segundo factor reciente para una más permisiva, y
-    queda en su registro de auditoría; mantenga el enlace en *Solo lectura* para que todas las decisiones sigan en manos de
+    administrador, a través de un enlace en *Lectura y escritura* o superior, puede rechazar una oferta y cambiar esa elección, con un segundo factor reciente para una más permisiva, y
+    queda en su registro de auditoría; desde la 4.10.1 solo puede cambiarla mientras usted no tenga una cuenta de administrador propia activa; mantenga el enlace en *Solo lectura* para que todas las decisiones sigan en manos de
     su propia gente. Consulte [Enviar reglas a los clientes](#enviar-reglas-a-los-clientes).)
 
 15. Cambiar su ventana de servicio o su lista de técnicos que pueden pedir tareas del equipo, activar «Cuidar del equipo» o
@@ -244,7 +257,7 @@ cliente, o un técnico del MSP (consulte más abajo):
 
 | Elección | Qué ocurre |
 | --- | --- |
-| *No permitido* (predeterminado) | Se rechaza el envío, incluso como comprobación. No se guarda nada. |
+| *No permitido* | Se rechaza el envío, incluso como comprobación. No se guarda nada. |
 | *Preguntarme* | El envío espera como una **oferta**. Un administrador la abre en la página Reglas, ve el plan de la importación (nuevas, ya presentes, distintas, en conflicto, rechazadas, cada una con su motivo), elige regla por regla y acepta, o rechaza. Toda regla aceptada llega desactivada. |
 | *Aceptar las reglas nuevas enseguida; llegan desactivadas* | Las reglas nuevas se aceptan de inmediato y **llegan desactivadas**: el cliente activa cada una cuando esté listo. Una regla que **sustituiría** a otra, o está en conflicto, sigue esperando como oferta: nada se sustituye en silencio. |
 
@@ -260,6 +273,8 @@ cliente, o un técnico del MSP (consulte más abajo):
   **Retirar una entrega** sigue siendo cosa de los propios administradores del cliente. Para que todas las decisiones sigan en
   manos de su propia gente, mantenga el enlace en *Solo lectura*: en *Lectura y escritura* un técnico administrador puede
   permitir que el MSP envíe reglas a un cliente.
+  Desde la 4.10.1 solo puede hacerlo con un cliente sin cuenta de administrador propia activa: si la tiene, todo cambio de la
+  elección por el enlace se rechaza (`403 customer_has_admin`), también uno más prudente.
 * **Ampliar la elección pide la contraseña.** En la consola del cliente, cambiar *Reglas de su MSP* a una opción más
   permisiva (de *No permitido* a *Preguntarme* o a *Aceptar las reglas nuevas enseguida*, o de *Preguntarme* a *Aceptar las
   reglas nuevas enseguida*) pide la contraseña del administrador, como al subir el nivel de acceso; bajarla no pide nada.
@@ -267,11 +282,12 @@ cliente, o un técnico del MSP (consulte más abajo):
   cuando un envío se **entrega**, se **ofrece** o se **rechaza**, y otro cuando el cliente **acepta**, **rechaza** o **retira**
   reglas: recuentos y nombres, nunca una regla. Las respuestas del cliente viajan con el siguiente sondeo del canal de gestión
   (segundos). Los administradores del cliente reciben un aviso (`msp_rules_offer`) cuando llega una oferta.
-* **Su propio grupo.** Las reglas entregadas se muestran en un grupo **«Enviadas por <MSP>»** dentro de la tarjeta *Sus
-  reglas* de la página Reglas, aparte de las del cliente, cada una marcada con quién la envió (el nombre del MSP del enlace
-  fijado, nunca de una petición). El cliente puede activarlas y desactivarlas, verlas y eliminarlas, pero no editarlas en el
-  sitio. **Retirar todas** elimina todo lo de una entrega; se conserva el historial de revisiones de cada regla. Una regla
-  entregada se ejecuta como cualquier regla.
+* **Su propio grupo.** Las reglas entregadas se muestran en un grupo **«Enviadas por <MSP>»** dentro de la tarjeta
+  *Sus reglas* de la página Reglas, aparte de las del cliente, cada una marcada con quién la envió (el nombre del MSP
+  del enlace fijado, nunca de una petición). El cliente puede activarlas y desactivarlas, verlas y eliminarlas, pero
+  no editarlas en el sitio. **Retirar todas** retira una entrega: una regla que añadió se elimina, y una regla que solo actualizó recupera su versión
+  anterior y queda activada o desactivada como está ahora (4.10.1; antes, una regla así también se eliminaba); se conserva el historial de revisiones
+  de cada regla. Una regla entregada se ejecuta como cualquier regla.
 * **Despliegue por fases.** Una regla entregada llega **desactivada** y nunca se activa sola.
 * **Sin aplicación.** Una regla entregada nunca lleva una respuesta ni una acción de aplicación: un archivo que la tenga se
   rechaza.
@@ -302,10 +318,9 @@ TAXII o un feed MISP), cómo se lee, qué hace una coincidencia, con qué frecue
 **lista gestionada** en el cliente: el cliente la ve, marcada como *Enviada por <MSP>*, y no puede cambiar su origen. Vale la
 misma regla que para las reglas: el MSP solo envía; **toda decisión es del cliente.**
 
-* **El consentimiento es el de las reglas** (*Reglas de su MSP*: *No permitido* de forma predeterminada, *Preguntarme*,
+* **El consentimiento es el de las reglas** (*Reglas de su MSP*: *No permitido*, *Preguntarme*,
   *Aceptar las nuevas enseguida*). *No permitido* rechaza un envío, incluso como comprobación. *Preguntarme* lo guarda como
-  **oferta** en Ajustes, Listas de amenazas, que un administrador acepta o rechaza (un técnico con rol de administrador puede
-  hacerlo para un cliente que no tiene administrador propio, exactamente como con las reglas, y queda en el registro de
+  **oferta** en Ajustes, Listas de amenazas, que un administrador del cliente acepta o rechaza (un técnico con rol de administrador solo puede rechazarla, exactamente como con las reglas, y queda en el registro de
   auditoría). Mientras el consentimiento sea *No permitido*, una oferta que todavía espera no se responde a través del enlace;
   un administrador del cliente sí puede. *Aceptar las nuevas enseguida* acepta de inmediato las listas **nuevas**
   (desactivadas); un cambio de una lista que el cliente ha **activado** espera también como oferta, igual que la sustitución
@@ -355,14 +370,15 @@ describa la lista, elija los clientes, **Comprobar**, **Enviar**, **Retirar** o 
 
 ### Notificaciones
 
-Los actos del MSP se anuncian de inmediato en todos los canales de notificación activos (el filtro por puntuación de un canal
-no los oculta) y se escriben en el registro de auditoría como `msp.notified`: una cuenta creada, o una contraseña
-restablecida, por el MSP; el nivel, las casillas o el límite por sitios cambiados (por cualquiera de las partes); una petición
-que espera su aprobación; una petición de aplicación que se ha ejecutado. Todos están en la campana y en el registro de
-auditoría. El envío a los canales se limita a cinco por tipo cada diez minutos: los que superan el límite van solo a la
-campana, agrupados en una fila cada diez minutos («repetido n veces»), y se cuentan en el siguiente mensaje que se envíe. Una
-cuenta de administrador creada por el MSP siempre se envía. Si el enlace se corta mientras el MSP está creando una cuenta, la
-cuenta se desactiva en cuanto queda registrada.
+Los actos del MSP se anuncian de inmediato en todos los canales de notificación activos (el filtro por puntuación de
+un canal no los oculta) y se escriben en el registro de auditoría como `msp.notified`: una cuenta creada, o una
+contraseña restablecida, por el MSP; el nivel, las casillas o el límite por sitios cambiados (por cualquiera de las
+partes); una petición que espera su aprobación; una petición de aplicación que se ha ejecutado. Todos están en la
+campana y en el registro de auditoría. El envío a los canales se limita a cinco por tipo cada diez minutos: los que
+superan el límite van solo a la campana, agrupados en una fila cada diez minutos («repetido n veces»), y se cuentan en
+el siguiente mensaje que se envíe. Una cuenta de administrador creada por el MSP siempre se envía. Desde la 4.10.1,
+una cuenta que el MSP ascendió, activó o vinculó al inicio de sesión único se anuncia del mismo modo. Si el enlace se
+corta mientras el MSP está creando una cuenta, la cuenta se desactiva en cuanto queda registrada.
 
 La aplicación automática que un técnico activó para una política también termina con el enlace: se elimina cuando el MSP se
 desconecta, se desvincula o se baja por debajo de Acceso completo, así que tiene que volver a activarla usted mismo.
@@ -401,11 +417,13 @@ después. Esto está documentado y cubierto por pruebas; no se comprobó con una
 
 ### Coaprobación («cuatro ojos»)
 
-En *Aprobación por un administrador aquí* puede hacer que las **peticiones de aplicación y las peticiones para crear un
-administrador** del MSP esperen hasta que uno de sus administradores las apruebe con su contraseña. A la petición del MSP se
-le responde `202 awaiting approval`; la cola muestra quién pidió qué y hasta cuándo (10 minutos). Aprobar ejecuta de nuevo la
-petición guardada a través de su consola, como el técnico del MSP, repitiendo cada comprobación contra el nivel tal como está
-*ahora*. Denegar la descarta. Está desactivada de forma predeterminada; desactivarla pide su contraseña.
+En *Aprobación por un administrador aquí* puede hacer que las **peticiones de aplicación y las peticiones para crear
+un administrador** del MSP esperen hasta que uno de sus administradores las apruebe con su contraseña. A la petición
+del MSP se le responde `202 awaiting approval`; la cola muestra quién pidió qué y hasta cuándo (10 minutos). Aprobar
+ejecuta de nuevo la petición guardada a través de su consola, como el técnico del MSP, repitiendo cada comprobación
+contra el nivel tal como está *ahora*. Denegar la descarta. Está desactivada de forma predeterminada; desactivarla
+pide su contraseña. Una petición demasiado grande para guardarla hasta su aprobación se rechaza (`msp_hold_too_big`,
+4.10.1), nunca se ejecuta sin ella.
 
 ### El estado del espejo
 
@@ -421,13 +439,14 @@ El espejo es la copia de su lista de dispositivos y alertas que se guarda en el 
    la CA que guardó el emparejamiento.
 3. **Si no**, nada, y la página dice por qué.
 
-*Ajustes, MSP* muestra una línea *Espejo* con *Activar el espejo* (su contraseña: da más al MSP) o *Desactivar el espejo*
-(cualquier administrador, sin contraseña, el siguiente envío se detiene). Desde una terminal: `denis msp-link mirror on|off`, y
-`denis msp-link status` imprime una línea del espejo (hasta donde una terminal puede saberlo: no conoce las opciones de
-arranque del servicio ni su última copia). `GET /api/msp-link` tiene el objeto `mirror` con `wanted`, `source`
-(`start_option` o `link`), `state`, `reason`, `address` (solo esquema, host y puerto), `last_ok_at`, `last_try_at`,
-`last_devices`, `last_alerts`, `error` y `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` admite
-`{on, password}`.
+*Ajustes, MSP* muestra una línea *Espejo* con *Activar el espejo* (su contraseña: da más al MSP) o *Desactivar el
+espejo* (cualquier administrador, sin contraseña, el siguiente envío se detiene). Desde una terminal: `denis msp-link
+mirror on|off`, y `denis msp-link status` imprime una línea del espejo (hasta donde una terminal puede saberlo: no
+conoce las opciones de arranque del servicio ni su última copia). `GET /api/msp-link` tiene el objeto `mirror` con
+`wanted`, `source` (`start_option` o `link`), `state`, `reason`, `address` (solo esquema, host y puerto),
+`last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`, `alerts_refused` (desde la 4.10.1: alertas que el MSP
+respondió que no aceptó, normalmente porque no tiene el dispositivo), `error` y `choice` (`on`, `off`, `absent`); `PUT
+/api/msp-link/mirror` admite `{on, password}`.
 
 | `state` / `reason` | Qué significa |
 | --- | --- |
@@ -505,7 +524,7 @@ antiguo (`denis agent-token revoke`) y su sitio.
   envió y que nadie respondió. Emparejarse con otro enlace hace lo mismo con las ofertas del enlace antiguo: una oferta solo se
   muestra y se acepta bajo el enlace que la envió.
 * `denis run --no-msp-management` (o `DENIS_NO_MSP_MANAGEMENT=1`) desactiva toda la función para el proceso diga lo que diga
-  la consola: este maestro nunca se conecta hacia fuera para ello, y una consola que sea de un MSP nunca sirve a clientes.
+  la consola: este maestro nunca se conecta hacia fuera para ello (también se rechaza la vinculación), y una consola que sea de un MSP nunca sirve a clientes.
 * **Estado** avisa cuando hay un enlace activo pero este nodo no es el nodo activo de su par, o cuando este maestro no ha
   llegado al MSP desde hace 10 minutos.
 
@@ -598,6 +617,10 @@ inquilino). Lo que necesita un cambio:
   falta) y su contraseña en la misma petición. Una cuenta que inicia sesión con inicio de sesión único o solo con clave de
   acceso da un inicio de sesión de los últimos 10 minutos en lugar de la contraseña. Las claves de acceso todavía no pueden
   usarse para esta prueba: configure una aplicación de autenticación.
+* Desde la 4.10.1 la aplicación de autenticación debe tener al menos un día para un cambio que da algo
+  (`msp_admin_factor_too_new`): quien se ha apoderado de una sesión o de una contraseña no puede configurar una
+  aplicación y usarla enseguida. El primer día, use `denis operator` en el host. Los cambios que quitan, borrar un
+  técnico y quitar un cliente no esperan.
 * Los cambios que **quitan** (desactivar, un cliente retirado o un rol reducido) no necesitan nada de eso: quitar nunca es más
   difícil que dar.
 * La contraseña de un técnico se muestra solo por HTTPS o en el ordenador en el que se ejecuta DENIS, en una sola respuesta que
@@ -618,21 +641,24 @@ inquilino). Lo que necesita un cambio:
   `DENIS_NO_MSP_CONSOLE_ADMIN=1`): entonces se rechaza todo cambio en esta tarjeta (`msp_console_admin_off`), la lista todavía
   puede leerse, y Estado lo dice (como información, no como aviso: es elección del equipo). No se puede volver a activar desde
   la web. También rechaza los cambios de consola de los clientes (más abajo); la página de operador no se ve afectada.
-* Lo que esto no puede garantizar: un administrador que todavía no tiene una aplicación de autenticación puede configurarla solo
-  con la contraseña y luego crear técnicos. DENIS no lo impide, pero anuncia en todos los canales de notificación la
-  configuración o la desactivación de una aplicación de autenticación de cada administrador, así que la configuración por un
-  extraño se ve enseguida. Configure su propia aplicación de autenticación justo después de instalar, y exija un segundo paso
-  para los administradores en *Ajustes, Seguridad del inicio de sesión*. Desactivar su propia aplicación de autenticación
-  necesita un código suyo o un código de recuperación (o una prueba de ella en esta sesión), nunca solo la contraseña, también
-  en la página *Usuarios*; sin ninguno de los dos, la quita otro administrador, o la terminal (`denis user reset-mfa`). Una
-  aplicación que este servidor ya no puede abrir (se perdió su clave) se desactiva con un código de recuperación, por otro
-  administrador o desde la terminal. Quitar la aplicación de un administrador en la página *Usuarios*, y convertir en
-  administrador a un usuario que tiene una aplicación, también se anuncian en todos los canales.
-* Un técnico creado o al que se le da aquí una contraseña nueva debe elegir una contraseña propia en el primer inicio de sesión
-  en la página de operador (4.10.0): hasta entonces, toda ruta de operador salvo iniciar sesión, cerrar sesión y cambiar la
-  contraseña responde `operator_password_change_required`, y no se puede abrir nada (ningún cliente, ningún inquilino). A un
-  técnico creado con `denis operator add` no se le pide (como en la 4.9.0). La lista *Técnicos* muestra quién todavía no lo ha
-  hecho.
+* Lo que esto no puede garantizar: un administrador que todavía no tiene una aplicación de autenticación puede
+  configurarla solo con la contraseña y crear técnicos un día después. Estado nombra a esos administradores mientras
+  la instalación tenga técnicos (4.10.1), y DENIS anuncia en todos los canales de notificación la configuración o la
+  desactivación de una aplicación de autenticación de cada administrador, así que la configuración por un extraño se
+  ve enseguida. Configure su propia aplicación de autenticación justo después de instalar, y exija un segundo paso
+  para los administradores en *Ajustes, Seguridad del inicio de sesión*. Desactivar su propia aplicación de
+  autenticación necesita un código suyo o un código de recuperación (o una prueba de ella en esta sesión), nunca solo
+  la contraseña, también en la página *Usuarios*; sin ninguno de los dos, la quita otro administrador, o la terminal
+  (`denis user reset-mfa`). Una aplicación que este servidor ya no puede abrir (se perdió su clave) se desactiva con
+  un código de recuperación, por otro administrador o desde la terminal. Quitar la aplicación de un administrador en
+  la página *Usuarios*, y convertir en administrador a un usuario que tiene una aplicación, también se anuncian en
+  todos los canales.
+* Un técnico creado o al que se le da aquí una contraseña nueva debe elegir una contraseña propia en el primer inicio
+  de sesión en la página de operador (4.10.0): hasta entonces, toda ruta de operador salvo iniciar sesión, cerrar
+  sesión y cambiar la contraseña responde `operator_password_change_required`, y no se puede abrir nada (ningún
+  cliente, ningún inquilino). Lo mismo vale desde la 4.10.1 para una contraseña de `denis operator add` y `denis
+  operator reset-password`; a las cuentas creadas antes no se les pide. La lista *Técnicos* muestra quién todavía no
+  lo ha hecho.
 
 Un cambio hecho con `denis operator ...` mientras DENIS está en marcha se ve en la siguiente petición, sin reiniciar (4.9.0: el
 almacén de control `control.db` se crea en el primer arranque).
@@ -743,6 +769,7 @@ lleva como `state`:
 | `older_customer` | Emparejado y conectado. Sin dispositivos ni alertas: el cliente ejecuta un DENIS anterior a la 4.10.0, donde el espejo se configura a mano en su equipo (`--report-to`). |
 | `receiving` | Emparejado. Llegan dispositivos y alertas: última copia 14:27. |
 | `stale` | Conectado, pero los últimos dispositivos y alertas tienen más de 15 minutos. |
+| `waiting_first_data`, `no_data`, `older_customer`, `receiving` o `stale`, sin conexión durante 10 minutos | Emparejado, pero sin conexión desde 14:27. Compruebe que el DENIS del cliente funciona y llega hasta usted. (4.10.1, en la consola; `state` conserva su valor, lo dicen `online` y `last_poll_at`) |
 | `invitation_wrong_words`, `invitation_expired`, `invitation_revoked` | La invitación terminó (cinco palabras erróneas, caducó, revocada). |
 | `suspended`, `not_paired` | Suspendido por usted; nunca invitado ni conectado. |
 
@@ -779,6 +806,12 @@ denis msp customer status acme
 `denis msp defaults set` (4.10.0) guarda las mismas tres *Direcciones para las invitaciones* que la consola, con las mismas
 reglas (solo https, una CA privada necesita la dirección que la publica); `--url` y `--ca-sha256` de `customer add` y
 `customer invite` todavía las sustituyen para una invitación.
+
+**Nombres de portal (4.10.1).** Un nombre de portal que un cliente tuvo mientras estaba conectado nunca se da a otro
+cliente, a un inquilino ni a su propia consola, tampoco después de quitar el cliente (`portal_name_used`): sus páginas
+funcionaron con ese nombre en los navegadores de sus técnicos. El mismo cliente puede recuperar su propio nombre; un
+cliente que se quita y se vuelve a añadir es uno nuevo y necesita un nombre nuevo. El nombre de un cliente que nunca
+se conectó vuelve a estar libre.
 
 Ambas imprimen las cuatro palabras, la huella larga, el código (y un enlace cuando se indica `--address`).
 
@@ -833,10 +866,14 @@ consola del cliente. La franja nombra al técnico y al MSP.
 Si el maestro del cliente no está conectado, el técnico ve una página que dice cuándo se conectó por última vez, con un enlace
 a los dispositivos y alertas reflejados (solo lectura). No se pone nada en cola.
 
-**Dos pestañas.** Una pestaña de la consola trabaja en el cliente para el que se abrió. Si el técnico elige otro cliente en otra
-pestaña, la siguiente petición de la primera pestaña (también una lectura) se rechaza con `409 tenant_switched`: sus diálogos se
-cierran, su actualización se detiene y una franja ofrece recargarla en el cliente ahora elegido. Nada de lo que aún tenía en
-pantalla llega al otro cliente. (Un cliente que no envía el cliente de la pestaña, como un script, funciona como antes.)
+**Dos pestañas.** Una pestaña de la consola trabaja en el cliente para el que se abrió. Si el técnico elige otro
+cliente en otra pestaña, la siguiente petición de la primera pestaña (también una lectura) se rechaza con `409
+tenant_switched`: sus diálogos se cierran, su actualización se detiene y una franja ofrece recargarla en el cliente
+ahora elegido. Nada de lo que aún tenía en pantalla llega al otro cliente. Cuando el técnico ya no trabaja en ningún
+cliente (cerró sesión o volvió a la lista de clientes en otra pestaña, la sesión caducó, se le quitó el acceso), la
+pestaña se rechaza con `409 tenant_not_open` y nunca se responde con los datos propios del MSP; una pestaña de la
+consola propia del MSP se rechaza del mismo modo (`409 tenant_switched`) en cuanto se elige un cliente en otra
+pestaña. (Un cliente que no envía el cliente de la pestaña, como un script, funciona como antes.)
 
 ### Verificación adicional
 
@@ -861,26 +898,33 @@ vive en memoria: un reinicio pide al técnico que vuelva a demostrarlo.
 
 ### Qué envía el MSP y qué vuelve
 
-El método, la ruta y la consulta, cuatro cabeceras (`content-type`, `accept`, `accept-language`, `if-none-match`) y el cuerpo,
-firmados con la clave de enlace del MSP junto con la identidad y el rol del técnico y la hora de su última prueba de segundo
-factor. Las cookies del navegador y las cabeceras `Authorization` nunca cruzan. Lo que vuelve: el estado, el cuerpo y como
-máximo seis cabeceras (`content-type`, `content-disposition`, `etag`, `cache-control`, `content-language` y, desde la 4.7.0,
-`x-denis-next`, que nombra la siguiente página de una lista paginada como los hallazgos del escáner). Se descartan `Set-Cookie`,
-las redirecciones y las cabeceras de seguridad propias del cliente; el MSP añade las suyas (una política de contenido que
-permite a la página hablar solo con su propia dirección de portal, sin marcos, sin referrer, `nosniff`, aislamiento del mismo
-origen).
+El método, la ruta y la consulta, cuatro cabeceras (`content-type`, `accept`, `accept-language`, `if-none-match`) y el
+cuerpo, firmados con la clave de enlace del MSP junto con la identidad y el rol del técnico y la hora de su última
+prueba de segundo factor. Las cookies del navegador y las cabeceras `Authorization` nunca cruzan. Lo que vuelve: el
+estado, el cuerpo y como máximo seis cabeceras (`content-type`, `content-disposition`, `etag`, `cache-control`,
+`content-language` y, desde la 4.7.0, `x-denis-next`, que nombra la siguiente página de una lista paginada como los
+hallazgos del escáner). Se descartan `Set-Cookie`, las redirecciones y las cabeceras de seguridad propias del cliente;
+el MSP añade las suyas (una política de contenido que permite a la página hablar solo con su propia dirección de
+portal, sin marcos, sin referrer, `nosniff`, aislamiento del mismo origen; solo la página propia del portal que
+pregunta antes de abrir un cliente da su dirección, al propio portal).
 
 A un cambio que no obtiene respuesta del cliente en 30 segundos se le responde `504 customer_timeout` con
-`may_have_committed: true` y «El cambio puede haberse ejecutado: compruébelo antes de volver a intentarlo»: puede haberse
-ejecutado, y un reintento es una petición nueva que lo ejecuta de nuevo. A una petición cuyo manejador falla en el cliente se le
-responde `500 customer_error`; el canal del cliente continúa. Lo mismo vale para un envío de reglas o listas que no obtiene
-respuesta a tiempo.
+`may_have_committed: true` y «El cambio puede haberse ejecutado: compruébelo antes de volver a intentarlo»: puede
+haberse ejecutado, y un reintento es una petición nueva que lo ejecuta de nuevo. A una petición cuyo manejador falla
+en el cliente se le responde `500 customer_error`; el canal del cliente continúa. Cuando el cliente aceptó un cambio y
+su respuesta nunca volvió (se cortó la conexión, o tardó más de lo que espera el MSP), la consola del MSP responde lo
+mismo: el código del error, `may_have_committed: true` y `rid`, el id de petición que tienen los dos registros de
+auditoría (4.10.1). Lo mismo vale para un envío de reglas o listas que no obtiene respuesta a tiempo.
 
-Límites: 2 MiB de cuerpo de petición, 16 MiB de respuesta, 40 segundos por petición, 32 peticiones a la vez por cliente. Por
-técnico y cliente: 20 peticiones por segundo sostenidas, 2 escrituras por segundo y una pausa de cinco minutos tras 30 rechazos
-del cliente. En el cliente: 60 escrituras y 20 peticiones Admin o Enforce por minuto. Todo cambio (`POST`, `PUT`, `PATCH`,
-`DELETE`) y toda petición rechazada se escriben en el registro de auditoría del MSP con técnico, cliente, id de petición y
-estado, nunca cuerpos ni cadenas de consulta; las lecturas se cuentan y se resumen cada cinco minutos.
+Límites: 2 MiB de cuerpo de petición, 16 MiB de respuesta, 40 segundos por petición, 32 peticiones a la vez por
+cliente. Por técnico y cliente: 20 peticiones por segundo sostenidas, 2 escrituras por segundo y una pausa de cinco
+minutos tras 30 rechazos del cliente. En el cliente: 60 escrituras y 20 peticiones Admin o Enforce por minuto. Todo
+cambio (`POST`, `PUT`, `PATCH`, `DELETE`) se escribe en el registro de auditoría del MSP con técnico, cliente, id de
+petición y estado, nunca cuerpos ni cadenas de consulta. Una petición rechazada de un técnico con sesión iniciada se
+escribe con su motivo, como máximo una vez por minuto por motivo y cliente (sin acceso, cliente suspendido, falta el
+segundo paso, demasiadas peticiones, demasiado grande, un enlace de apertura usado o ajeno); una petición sin sesión
+no nombra a nadie y no se escribe. Las lecturas se cuentan y se resumen cinco minutos después de la primera, y cuando
+el técnico se va; un reinicio del DENIS del MSP pierde como máximo la cuenta de esos cinco minutos.
 
 ## Cómo se juzga una petición
 
@@ -916,6 +960,13 @@ esta y la anterior). Un cliente anterior a la 4.1 no tiene gestión y sigue retr
 
 ## Notas de seguridad
 
+* **Nombres de portal** (4.10.1). Una consola servida en una dirección de portal no puede instalar un service worker,
+  y al navegador se le dice que olvide lo que guardó la página cuando el técnico se va o termina la sesión. Dé a cada
+  cliente un nombre de portal propio y no use el nombre de un cliente quitado para otro. La contraseña del MSP nunca
+  se escribe en una dirección de portal.
+* Desde la 4.10.1, la marca y el logotipo de un cliente, su licencia, los ajustes del sondeo de servicios y las
+  actualizaciones de agentes son de la clase Admin: el enlace necesita el nivel Acceso completo para ellos.
+* El número de peticiones que un enlace de gestión puede traer por minuto está limitado, desde la 4.10.1 también el de las de lectura (`429`, `code` `msp_rate_limited`).
 * El canal lo inicia el cliente, lo firma el MSP (Ed25519) con una ventana de repetición de dos minutos, un conjunto de nonces,
   un hash del cuerpo y un id de enlace que debe coincidir. Una trama que falle en cualquiera de estos nunca se ejecuta. Una
   petición de cambio necesita además su recibo en la base de datos del cliente (se conserva una hora), así que se acepta una
@@ -940,10 +991,12 @@ Consulte también [Seguridad](security.md#gestión-por-un-msp) e
 | --- | --- | --- |
 | `denis msp customer add\|list\|remove\|set-hosts\|suspend\|resume\|grant\|revoke` | MSP | Los clientes, sus direcciones y quién puede abrirlos |
 | `denis msp key rotate [--revoke-old]` · `denis msp key show` | MSP | La clave de firma y la huella que comparan los clientes |
+| `denis msp coverage [--set FILE \| --clear]` | MSP | El certificado del fabricante de que su licencia cubre a sus clientes ([Licencias](licensing.md#clientes-de-un-msp-cubiertos-por-la-licencia-del-msp), 4.10.1) |
 | `denis msp portal [--domain D \| --clear] [--allow-same-domain \| --no-same-domain]` | MSP | Dónde se sirven las consolas de los clientes |
 | `denis operator reset-factors <name>` | MSP | Quitar los segundos factores de un operador |
-| `denis msp-link connect\|off\|status` | cliente | Emparejar desde una terminal (`--mirror on\|off`, activado de forma predeterminada), el interruptor de emergencia, el estado |
+| `denis operator require-factor [on\|off]` | MSP | Pedir un segundo factor a cada operador, también en los inquilinos de esta instalación (4.10.1) |
+| `denis msp-link connect\|off\|status` | cliente | Emparejar desde una terminal (`--mirror on\|off`, desactivado de forma predeterminada desde la 4.10.1), el interruptor de emergencia, el estado |
 | `denis msp-link mirror on\|off` | cliente | El espejo de dispositivos y alertas en el MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | cualquiera | Desactivar la función para el proceso |
 
-<!-- source-sha256: b6c4f3fd63695e81c29ffd1d88d5bf4387e02fbb37ba8bc7da439c398d54fdda -->
+<!-- source-sha256: 5902d3415c3ebc6197140e3f4b7395a1933e90ce3230dc6c31505e5af896d244 -->

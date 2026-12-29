@@ -91,6 +91,7 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]
 * `GET /networks/{id}` liefert `productTypes`; `GET /networks/{id}/groupPolicies` listet `groupPolicyId` und `name` auf (dass `organizationId` geliefert wird und dass die Liste lesbar ist, ist oben verifiziert).
 * `GET /devices/{serial}` liefert `networkId` und `model` (`MS...` für einen Switch).
 * `GET` und `PUT /devices/{serial}/switch/ports/{portId}` lesen und ändern `enabled` und `type` (`access` oder `trunk`), und ein `PUT` liefert den Port, wie er jetzt ist. DENIS behandelt ein `PUT`, das ohne den Port antwortet, als unbekannt, nicht als erledigt.
+* `GET /devices/{serial}/clients?timespan=86400` listet die Clients auf, die ein Switch am letzten Tag gesehen hat, jeden mit seiner `mac` und seinem `switchport`. DENIS liest das vor einer Port-Aktion, um zu wissen, welche Geräte hinter dem Port sind ([„Hands off“-Geräte](../enforcement.md#hands-off-geräte)). Hat das Dashboard keine solche Liste für den Switch oder nennt es keinen Client am Port, hat der Plan eine anzukreuzende Warnung.
 * `GET /devices/{serial}/switch/ports/statuses` meldet `isUplink`, `lldp` und `cdp` je Port. Ein Port ohne `isUplink` ist unbekannt und wird abgelehnt.
 * `GET /networks/{id}/switch/linkAggregations` listet für jede Aggregation `serial` und `portId` der Mitglieder auf.
 * Ob eine Client-Richtlinie `Blocked` eine bereits offene Verbindung beendet, hängt von der Produktlinie ab: Ein Access Point entfernt einen gesperrten Client aus der SSID, ein Switch oder eine Appliance wendet eine Datenverkehrsrichtlinie an, die neuen Datenverkehr stoppt, von der aber nicht dokumentiert ist, dass sie eine offene Sitzung abbaut.
@@ -115,8 +116,7 @@ und seinem VLAN, einen kabelgebundenen Client an seinem MS-Switch und Port, wenn
 *N Clients gesehen · Experimentell* in der Zeile der Ausstattung. **Es schreibt nie**: Jede Anfrage ist ein `GET`, nichts wird im Dashboard gesperrt
 oder geändert, und nichts, was es liest, entscheidet über eine Reaktion oder lockert sie.
 
-* **Was gelesen wird**, alle 5 Minuten (das Dashboard aktualisiert seine Client-Liste höchstens alle fünf Minuten), nur vom Leader-
-  Knoten: `GET /api/v1/organizations/{organizationId}/devices?networkIds[]={networkId}` (Namen und Produkttypen der
+* **Was gelesen wird**, alle 5 Minuten (das Dashboard aktualisiert seine Client-Liste höchstens alle fünf Minuten), nur vom Leader-Knoten: `GET /api/v1/organizations/{organizationId}/devices?networkIds[]={networkId}` (Namen und Produkttypen der
   Access Points, Switches und Appliances) und `GET /api/v1/networks/{networkId}/clients?perPage=1000&timespan=86400`
   (MAC, IP, Beschreibung, erstmals und zuletzt gesehen, VLAN, SSID, Switch-Port, das Gerät, an dem er gesehen wurde, kabelgebunden oder drahtlos,
   online oder offline). Beide Listen werden über den Header `Link` (`rel=next`) geblättert; einem Link zu einem anderen Host wird nie gefolgt.
@@ -163,5 +163,8 @@ Aus dem Code dokumentiert; nicht auf einem Dashboard ausprobiert.
   Clients ab, der in einer Gruppenrichtlinie ist.
 * Eine Sperre eines Clients, dessen Richtlinie DENIS nicht so zurückschreiben kann, wie sie ist (alles außer Normal, Whitelisted oder einer Gruppenrichtlinie, etwa
   eine Richtlinie je SSID), wird beim Plan abgelehnt, sodass ein Aufheben nie dauerhaft fehlschlägt.
+* Ein Port, den DENIS abgeschaltet hat, wird über die Seriennummer des Switches gefunden (4.10.1), sodass sein
+  Aufheben auch funktioniert, nachdem der Konnektor auf ein anderes Netzwerk gerichtet oder der Switch in eines
+  verschoben wurde. Eine neue Aktion verlangt weiterhin, dass der Switch im Netzwerk des Konnektors ist.
 
-<!-- source-sha256: 38d75c8dd3df01cb23ecd9d47d7aed709cc5d5b44343fc79371077cff8644aee -->
+<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->

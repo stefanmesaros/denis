@@ -2,11 +2,11 @@
 
 *Toto je strojový preklad, ktorý neskontroloval rodený hovoriaci slovenčiny. Záväzná je [anglická stránka](../../../docs/nac/ciscowlc.md).*
 
-Číta klientov a prístupové body bezdrôtového kontroléra Cisco Catalyst 9800 (IOS XE) pre mapu a vie ukončiť reláciu jedného bezdrôtového klienta. Klienta **neblokuje** natrvalo: na to použite [konektor RADIUS CoA](radius_coa.md) alebo firewall.
+Číta klientov a prístupové body bezdrôtového kontroléra Cisco Catalyst 9800 (IOS XE) pre mapu a vie ukončiť reláciu jedného bezdrôtového klienta. Klienta **neblokuje** natrvalo: na to klienta odmietnite v politike servera, ktorý ho prihlasuje (RADIUS), alebo ho zablokujte na firewalle. [Konektor RADIUS CoA](radius_coa.md) tiež ukončí reláciu; klienta vonku neudrží.
 
 Stav: **Experimentálny.** Nič z toho nie je uvedené ako validované na hardvéri (pozri [Validácia vynucovania](validation.md)).
 
-Laboratórne použitie: ukončenie relácie je povolené len vtedy, keď administrátor zapol *Povoliť konektory, ktoré nie sú validované na skutočnom zariadení (laboratórne použitie)* aj *Povoliť experimentálne vynucovacie akcie* v *Nastavenia → Politika reakcie*. Tento konektor je nový vo verzii 4.4 a nemá staršie tlačidlo blokovania. Všetko prechádza dialógom Reagovať: plán, ktorý si prečítate, potvrdenie a záznam v účtovnej knihe. Po ukončení relácie nie je čo vracať, takže jej uvoľnenie nič nezapíše.
+Laboratórne použitie: ukončenie relácie je povolené len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* aj *Povoliť experimentálne akcie (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Tento konektor je nový vo verzii 4.4 a nemá staršie tlačidlo blokovania. Všetko prechádza dialógom Reagovať: plán, ktorý si prečítate, potvrdenie a záznam v účtovnej knihe. Po ukončení relácie nie je čo vracať, takže jej uvoľnenie nič nezapíše.
 
 Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre lokálnu slučku, nešpecifikovanú, všesmerovú alebo multicastovú adresu, pre samotný DENIS a pre bránu, pre všetko na zozname Nezasahovať a v *Nikdy nezasahovať na tieto MAC adresy* a pre adresu v otvorenom upozornení `arp_conflict` (ak administrátor nezaškrtne políčko, že to prijíma), a to skôr, než sa čokoľvek odošle. Konektor k tomu pridáva: prístupový bod kontroléra je odmietnutý, rovnako klient, ktorý sa neukazuje ako bezdrôtový (drôtoví klienti a klienti hosťovskej LAN), klient, ktorého kontrolér neuvádza, a klient, ktorý má vlastnú adresu kontroléra alebo niektorú z vlastných adries DENIS.
 
@@ -14,15 +14,15 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 
 Každé tvrdenie o rozhraní alebo zariadení Cisco na tejto stránke nesie jedno z troch označení:
 
-* **documented** (zdokumentované): skontrolované na stránke alebo v súbore, ktorý Cisco zverejňuje (prečítané 2. novembra 2026): verejné súbory YANG `vendor/cisco/xe/17151` z repozitára YangModels a kapitola o RESTCONF z príručky *Programmability Configuration Guide, Cisco IOS XE 17.18.x*.
-* **best guess** (najlepší odhad): z pamäti, z hlásení z praxe alebo z kódu iných ľudí; neoverené v ničom, čo Cisco zverejňuje.
-* **verified** (overené): skontrolované na skutočnom zariadení, s dátumom. **Na tomto konektore ešte nič nie je overené.**
+* **zdokumentované** (zdokumentované): skontrolované na stránke alebo v súbore, ktorý Cisco zverejňuje (prečítané 2. novembra 2026): verejné súbory YANG `vendor/cisco/xe/17151` z repozitára YangModels a kapitola o RESTCONF z príručky *Programmability Configuration Guide, Cisco IOS XE 17.18.x*.
+* **najlepší odhad** (najlepší odhad): z pamäti, z hlásení z praxe alebo z kódu iných ľudí; neoverené v ničom, čo Cisco zverejňuje.
+* **overené**: skontrolované na skutočnom zariadení, s dátumom. **Na tomto konektore ešte nič nie je overené.**
 
 ## Čo DENIS dokáže na Catalyst 9800
 
 | Akcia | Čo DENIS zapíše | Čo nerobí |
 |---|---|---|
-| **Ukončiť relácie** (`client_delete`) | Jedno volanie RESTCONF, `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` s MAC adresou klienta (volanie je documented, tvar jeho URL a telo sú best guess). Potom sa raz pozrie do tabuľky klientov. | Nie je to blokovanie. Klient sa môže hneď znova pripojiť a mnohí to robia. Konfigurácie kontroléra sa nedotýka. |
+| **Ukončiť relácie** (`client_delete`) | Jedno volanie RESTCONF, `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` s MAC adresou klienta (volanie je zdokumentované, tvar jeho URL a telo sú najlepší odhad). Potom sa raz pozrie do tabuľky klientov. | Nie je to blokovanie. Klient sa môže hneď znova pripojiť a mnohí to robia. Konfigurácie kontroléra sa nedotýka. |
 | Zablokovať zariadenie, zablokovať tok, karanténa, vypnúť port | **Neponúka sa.** | Pozri *Čo sa neponúka a prečo*. |
 
 DENIS pomenúva klienta jeho **MAC adresou**; IP adresa je odmietnutá. Text, ktorý ste napísali (dôvod), sa kontroléru nikdy neposiela.
@@ -31,8 +31,8 @@ Po volaní DENIS raz (asi po 3 sekundách) prečíta záznam klienta v tabuľke 
 
 ## Čo sa neponúka a prečo
 
-* **Trvalé blokovanie.** Na Catalyst 9800 je trvalé blokovanie podľa MAC zmenou konfigurácie kontroléra (záznam o vylúčení alebo zakázaní uložený s bežiacou konfiguráciou); jediné volanie pre jedného klienta, ktoré Cisco zverejňuje v modeloch, ktoré DENIS skontroloval, je zmazanie vyššie. DENIS do konfigurácie kontroléra nezapisuje. **Na to, aby klient ostal vonku, použite [konektor RADIUS CoA](radius_coa.md)** (9800 prijíma Disconnect a CoA podľa RFC 5176 od nakonfigurovaného klienta dynamického autora: best guess) spolu s politikou RADIUS, ktorá klienta odmietne, alebo ho zablokujte na firewalle.
-* **CLI.** `clear wireless client mac-address <mac>` ako príkaz existuje, ale DENIS nikdy nezostavuje príkazový riadok ani neposiela text do shellu: bez volania v modeloch sa funkcia nestavia. Na IOS XE starších než 17.14 toto RPC vo verejných modeloch nie je (documented: revízia modulu 2024-03-01, verzia 1.3.0, „Added RPC for client deauthentication“, sa prvýkrát objavuje v súboroch 17.14.1), takže tieto kontroléry sa čítajú, ale klienti sa z nich neodpájajú, a *Testovať pripojenie* to povie.
+* **Trvalé blokovanie.** Na Catalyst 9800 je trvalé blokovanie podľa MAC zmenou konfigurácie kontroléra (záznam o vylúčení alebo zakázaní uložený s bežiacou konfiguráciou); jediné volanie pre jedného klienta, ktoré Cisco zverejňuje v modeloch, ktoré DENIS skontroloval, je zmazanie vyššie. DENIS do konfigurácie kontroléra nezapisuje. **Na to, aby klient ostal vonku, nastavte na serveri RADIUS politiku, ktorá ho odmietne, alebo ho zablokujte na firewalle.** [Konektor RADIUS CoA](radius_coa.md) iba ukončí bežiacu reláciu (9800 prijíma Disconnect podľa RFC 5176 od nakonfigurovaného klienta dynamického autora: najlepší odhad); bez takej politiky sa klient môže hneď znova prihlásiť.
+* **CLI.** `clear wireless client mac-address <mac>` ako príkaz existuje, ale DENIS nikdy nezostavuje príkazový riadok ani neposiela text do shellu: bez volania v modeloch sa funkcia nestavia. Na IOS XE starších než 17.14 toto RPC vo verejných modeloch nie je (zdokumentované: revízia modulu 2024-03-01, verzia 1.3.0, „Added RPC for client deauthentication“, sa prvýkrát objavuje v súboroch 17.14.1), takže tieto kontroléry sa čítajú, ale klienti sa z nich neodpájajú, a *Testovať pripojenie* to povie.
 * **Karanténa, toky, porty.** DENIS na kontroléri nemení VLAN ani politiku klienta, nezapisuje na ňom pravidlá a bezdrôtový kontrolér nemá port switcha, ktorý by sa cez neho dal vypnúť.
 
 ## Nastavenie na kontroléri
@@ -49,12 +49,12 @@ ip http secure-server
 ip http authentication local
 ```
 
-* `restconf` a `ip http secure-server` sú **documented**. AAA je **documented** ako požiadavka pre RESTCONF (príručka ukazuje `aaa new-model`, `aaa authentication login default ... local` a `aaa authorization exec default ... local`). `ip http authentication local` je **best guess** (vyskytuje sa v konfiguráciách z praxe, nie na stránke príručky).
-* **Úroveň oprávnení.** Príručka spomína používateľov „defined with privilege level 15 access“ (documented) a neukazuje spôsob, ako čítať bezdrôtové údaje s menšími právami. Či môže **používateľ len na čítanie** (napríklad `privilege 1`, alebo privilege 15 obmedzený autorizáciou príkazov alebo rolou) čítať prevádzkové údaje bezdrôtovej časti cez RESTCONF, je **best guess**: skúste najprv `privilege 1`, a ak *Testovať pripojenie* odpovie HTTP 401 alebo 403, používateľ potrebuje viac. Samotný DENIS len číta (`GET`) a posiela jeden `POST` opísaný vyššie, ale účet, ktorý vytvoríte, môže robiť všetko, čo mu oprávnenia dovolia, preto mu dajte dlhé heslo, nepoužívajte ho na nič iné a obmedzte, kto sa dostane k serveru HTTPS, napríklad zoznamom prístupu na serveri HTTP (`ip http access-class`, presná syntax pre vaše vydanie je best guess).
-* Adresa je `https://<controller>` (port 443). RESTCONF sa poskytuje na `/restconf` (documented).
+* `restconf` a `ip http secure-server` sú **zdokumentované**. AAA je **zdokumentované** ako požiadavka pre RESTCONF (príručka ukazuje `aaa new-model`, `aaa authentication login default ... local` a `aaa authorization exec default ... local`). `ip http authentication local` je **najlepší odhad** (vyskytuje sa v konfiguráciách z praxe, nie na stránke príručky).
+* **Úroveň oprávnení.** Príručka spomína používateľov „defined with privilege level 15 access“ (zdokumentované) a neukazuje spôsob, ako čítať bezdrôtové údaje s menšími právami. Či môže **používateľ len na čítanie** (napríklad `privilege 1`, alebo privilege 15 obmedzený autorizáciou príkazov alebo rolou) čítať prevádzkové údaje bezdrôtovej časti cez RESTCONF, je **najlepší odhad**: skúste najprv `privilege 1`, a ak *Testovať pripojenie* odpovie HTTP 401 alebo 403, používateľ potrebuje viac. Samotný DENIS len číta (`GET`) a posiela jeden `POST` opísaný vyššie, ale účet, ktorý vytvoríte, môže robiť všetko, čo mu oprávnenia dovolia, preto mu dajte dlhé heslo, nepoužívajte ho na nič iné a obmedzte, kto sa dostane k serveru HTTPS, napríklad zoznamom prístupu na serveri HTTP (`ip http access-class`, presná syntax pre vaše vydanie je najlepší odhad).
+* Adresa je `https://<controller>` (port 443). RESTCONF sa poskytuje na `/restconf` (zdokumentované).
 * Nový konektor klientov predvolene číta; pozri nižšie *Čítanie klientov*.
 
-V DENIS (*Sieť → Zariadenia → Pridať konektor → Bezdrôtový kontrolér Cisco Catalyst 9800 (WLC)*): **Adresa kontroléra**, **Používateľské meno**, **Heslo** (ukladá sa zapečatené ako `nac.cisco_wlc.password`), MAC adresy, ktorých sa nikdy netreba dotknúť, a nastavenia TLS nižšie.
+V DENIS (*Sieť → Sieťové prvky → Pridať konektor → Bezdrôtový kontrolér Cisco Catalyst 9800 (WLC)*): **Adresa kontroléra**, **Používateľské meno**, **Heslo** (ukladá sa zapečatené ako `nac.cisco_wlc.password`), MAC adresy, ktorých sa nikdy netreba dotknúť, a nastavenia TLS nižšie.
 
 ## TLS
 
@@ -65,21 +65,21 @@ Presmerovania sa nikdy nesledujú: heslo ide len na adresu v nastaveniach. Zmena
 
 ## Ako sa DENIS prihlasuje
 
-HTTP Basic pri každej požiadavke (`Authorization: Basic base64(user:password)`), medzi volaniami sa nič neuchováva, JSON v oboch smeroch (`Accept` a `Content-Type: application/yang-data+json`, documented). Heslo sa nikdy nezapisuje do úložiska, účtovnej knihy ani auditu.
+HTTP Basic pri každej požiadavke (`Authorization: Basic base64(user:password)`), medzi volaniami sa nič neuchováva, JSON v oboch smeroch (`Accept` a `Content-Type: application/yang-data+json`, zdokumentované). Heslo sa nikdy nezapisuje do úložiska, účtovnej knihy ani auditu.
 
 ## Na čo sa DENIS kontroléra pýta
 
-Všetky čítania sú `GET /restconf/data/<module>:<container>/<list>` (koreň a typ média documented). Mená modulov a listov sú **documented** (verejné súbory YANG); to, že ich kontrolér poskytne nakonfigurovanému používateľovi v obvyklom tvare JSON RESTCONF, je **best guess**.
+Všetky čítania sú `GET /restconf/data/<module>:<container>/<list>` (koreň a typ média zdokumentované). Mená modulov a listov sú **zdokumentované** (verejné súbory YANG); to, že ich kontrolér poskytne nakonfigurovanému používateľovi v obvyklom tvare JSON RESTCONF, je **najlepší odhad**.
 
 | Údaje | Na čo | Označenie |
 |---|---|---|
-| `Cisco-IOS-XE-wireless-access-point-oper`: `ap-name-mac-map` (`wtp-name`, `wtp-mac`, `eth-mac`) | Prístupové body, ich rádiové a ethernetové MAC adresy; DENIS na žiadnom nikdy nekoná. | documented |
-| ten istý modul: `capwap-data` (`wtp-mac`, `name`, `wtp-ip`, `ap-state`, `device-detail/static-info/ap-models/model`) | Meno, adresa, model každého prístupového bodu. | documented |
-| ten istý modul: `lldp-neigh` (`wtp-mac`, `neigh-mac`, `port-id`) | Switch a port, na ktorom prístupový bod visí. | documented (význam `neigh-mac`: best guess) |
-| `Cisco-IOS-XE-wireless-client-oper`: `common-oper-data` (`client-mac`, `ap-name`, `client-type`, `co-state`, `username`) | Klienti, ich prístupový bod a stav. | documented |
-| ten istý modul: `dot11-oper-data` (`vap-ssid`, `ap-mac-address`), `traffic-stats` (`most-recent-rssi`), `policy-data` (`res-vlan-id`), `sisf-db-mac` (`ipv4-binding/ip-key/ip-addr`) | SSID, signál, VLAN a adresa klienta. | documented |
-| `Cisco-IOS-XE-native:native/version`, `/hostname` | Vydanie a meno hostiteľa pre *Testovať pripojenie* a zobrazenú verziu. Voliteľné: používateľ, ktorý ich nesmie čítať, stále funguje. | best guess |
-| `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` | Jediná zmena (pozri vyššie). | RPC a vstupy documented, tvar URL a odpoveď 204 best guess |
+| `Cisco-IOS-XE-wireless-access-point-oper`: `ap-name-mac-map` (`wtp-name`, `wtp-mac`, `eth-mac`) | Prístupové body, ich rádiové a ethernetové MAC adresy; DENIS na žiadnom nikdy nekoná. | zdokumentované |
+| ten istý modul: `capwap-data` (`wtp-mac`, `name`, `wtp-ip`, `ap-state`, `device-detail/static-info/ap-models/model`) | Meno, adresa, model každého prístupového bodu. | zdokumentované |
+| ten istý modul: `lldp-neigh` (`wtp-mac`, `neigh-mac`, `port-id`) | Switch a port, na ktorom prístupový bod visí. | zdokumentované (význam `neigh-mac`: najlepší odhad) |
+| `Cisco-IOS-XE-wireless-client-oper`: `common-oper-data` (`client-mac`, `ap-name`, `client-type`, `co-state`, `username`) | Klienti, ich prístupový bod a stav. | zdokumentované |
+| ten istý modul: `dot11-oper-data` (`vap-ssid`, `ap-mac-address`), `traffic-stats` (`most-recent-rssi`), `policy-data` (`res-vlan-id`), `sisf-db-mac` (`ipv4-binding/ip-key/ip-addr`) | SSID, signál, VLAN a adresa klienta. | zdokumentované |
+| `Cisco-IOS-XE-native:native/version`, `/hostname` | Vydanie a meno hostiteľa pre *Testovať pripojenie* a zobrazenú verziu. Voliteľné: používateľ, ktorý ich nesmie čítať, stále funguje. | najlepší odhad |
+| `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` | Jediná zmena (pozri vyššie). | RPC a vstupy zdokumentované, tvar URL a odpoveď 204 najlepší odhad |
 
 Zoznam sa číta so zdokumentovaným výberom `fields` tam, kde by bola odpoveď veľká; kontroléra, ktorý odpovie HTTP 400, sa pýta znova bez neho. Parametre dotazu `offset` a `limit` **nie sú zdokumentované** pre IOS XE a nepoužívajú sa: zoznam sa číta jednou požiadavkou, obmedzenou na 16 MB a 6000 riadkov, a zoznam orezaný limitom je čiastočné čítanie, nikdy odhad.
 
@@ -91,7 +91,7 @@ Zoznam sa číta so zdokumentovaným výberom `fields` tam, kde by bola odpoveď
 
 Keď je zaškrtnuté *Čítať klientov a zariadenia, ktoré tento kontrolér vidí (iba na čítanie, experimentálne)*, DENIS uvádza klientov kontroléra (MAC, adresa, Wi-Fi alebo kábel, SSID, signál, VLAN, prístupový bod) a prístupové body (meno, model, adresa) na mape a na stránkach zariadení, každé dve minúty, po zlyhaní s rastúcimi prestávkami. Na kontroléri nikdy nič nemení. Zoznamy sú ohraničené (5000 klientov, 1000 prístupových bodov) a zoznam orezaný hranicou alebo odmietnutý je označený ako čiastočný. Zoznam podrobností, ktorý používateľ nesmie čítať (signál, VLAN, adresa), túto podrobnosť vynechá.
 
-* **Uplink prístupového bodu.** DENIS kreslí prístupový bod pod switch len vtedy, keď ho prístupový bod hlási vo svojej tabuľke susedov **LLDP** (`lldp-neigh`): MAC suseda a jeho port. Tabuľka CDP (`cdp-cache-data`) pomenúva suseda podľa id zariadenia a adresy, nie podľa MAC, preto sa nepoužíva. Prístupový bod potrebuje zapnuté LLDP (best guess: vo svojom profile pripojenia AP) a switch, ktorý ho posiela. Prístupový bod, ktorý nehlási žiadneho suseda, nemá uplink; DENIS ho neháda. Rodičom každého prístupového bodu je samotný kontrolér.
+* **Uplink prístupového bodu.** DENIS kreslí prístupový bod pod switch len vtedy, keď ho prístupový bod hlási vo svojej tabuľke susedov **LLDP** (`lldp-neigh`): MAC suseda a jeho port. Tabuľka CDP (`cdp-cache-data`) pomenúva suseda podľa id zariadenia a adresy, nie podľa MAC, preto sa nepoužíva. Prístupový bod potrebuje zapnuté LLDP (najlepší odhad: vo svojom profile pripojenia AP) a switch, ktorý ho posiela. Prístupový bod, ktorý nehlási žiadneho suseda, nemá uplink; DENIS ho neháda. Rodičom každého prístupového bodu je samotný kontrolér.
 * MAC adresa prístupového bodu je jeho **ethernetová** MAC z `ap-name-mac-map`, ak ju kontrolér poskytne (adresa, ktorú prístupový bod ukazuje na drôte), inak jeho rádiová MAC.
 
 ## Čo DENIS zaznamenáva
@@ -104,9 +104,9 @@ DENIS na kontroléri nič nevytvára. Odstráňte používateľa, ktorého ste v
 
 ## Overené a neoverené
 
-* **documented**: koreň RESTCONF a typ média JSON; `restconf` a `ip http secure-server`; AAA ako požiadavka; parametre `fields` a `depth`; modely, zoznamy a listy v tabuľke vyššie; RPC `apf-ms-delete-all` so svojimi vstupmi (`mac-addr`, `ip-addr` alebo `user-name`, a `zone-id`) a to, že je v modeloch od súborov 17.14.1.
-* **best guess**: `ip http authentication local`; že používateľ s privilege 1 (len na čítanie) smie čítať bezdrôtové údaje; presná URL, telo a odpoveď volania RPC; že `native/version` a `native/hostname` sa dajú čítať; že sa výber `fields` s týmito cestami rešpektuje; význam `neigh-mac`; že susedia CDP a LLDP sú prítomní, keď ich majú prístupové body zapnuté; správanie `ip http access-class`.
-* **verified**: nič. Žiadny skutočný Catalyst 9800 nebol použitý.
+* **zdokumentované**: koreň RESTCONF a typ média JSON; `restconf` a `ip http secure-server`; AAA ako požiadavka; parametre `fields` a `depth`; modely, zoznamy a listy v tabuľke vyššie; RPC `apf-ms-delete-all` so svojimi vstupmi (`mac-addr`, `ip-addr` alebo `user-name`, a `zone-id`) a to, že je v modeloch od súborov 17.14.1.
+* **najlepší odhad**: `ip http authentication local`; že používateľ s privilege 1 (len na čítanie) smie čítať bezdrôtové údaje; presná URL, telo a odpoveď volania RPC; že `native/version` a `native/hostname` sa dajú čítať; že sa výber `fields` s týmito cestami rešpektuje; význam `neigh-mac`; že susedia CDP a LLDP sú prítomní, keď ich majú prístupové body zapnuté; správanie `ip http access-class`.
+* **overené**: nič. Žiadny skutočný Catalyst 9800 nebol použitý.
 * **Skontrolované proti lokálnemu simulovanému kontroléru cez TLS, v sade testov**: prihlásenie Basic pri každej požiadavke, nesprávne heslo, presmerovanie, ktoré sa nesleduje, odmietnutý výber `fields`, chýbajúci, prázdny, zakázaný, nepriateľský alebo príliš dlhý zoznam, čítanie klientov, prístupových bodov a uplinku LLDP, odmietnutia, ktoré nesmú nič odoslať (prístupový bod, drôtový klient, neznámy klient, vlastná adresa kontroléra, chránená MAC, IP adresa), odpojenie s poznámkou o tabuľke klientov, kontrolér bez volania, kontrolér, ktorý povie nie, stratená odpoveď a to, že heslo nie je v žiadnej ceste, riadku ani kroku.
 
 ## Aký hardvér by to overil
@@ -135,4 +135,4 @@ Zdokumentované z kódu; na kontroléri nevyskúšané. Odpoveď 200, ktorá nie
 je chyba: kontrola prístupového bodu odmietne namiesto toho, aby prečítala „žiadne prístupové body“, a pohľad po odpojení povie,
 že tabuľku sa nepodarilo prečítať, namiesto „klient je preč“.
 
-<!-- source-sha256: 89c87535faf70b1b0dae9b2e267853242c71d1f235fcaa29f09eec1748896153 -->
+<!-- source-sha256: fb2e15e25a387dbe11448c6e3165c76ffa2ee9df2a7f55d7f99c5254f6210895 -->

@@ -76,13 +76,16 @@ Bei einer neuen Installation beginnt er mit fünf Etappen: *Installation*, *Kons
 
 ![Die erste Frage des Einrichtungsassistenten: woher DENIS Ihr Netzwerk bekommt, mit Controller, eigenem Netzwerk, Mirror-Port und Beispieldaten zum Ankreuzen](../../docs/img/start-question.png)
 
-1. **Woher bekomme ich mein Netzwerk?** (nur bei neuen Installationen; bei einer aktualisierten steht es hinter *Ändern, wie DENIS
-   Ihr Netzwerk bekommt*.) Kreuzen Sie alles an, was Sie haben: einen **Controller oder eine Firewall**, die DENIS lesen kann (UniFi, Meraki,
-   Omada, FortiGate, MikroTik, Proxmox, Hyper-V, ein Cisco-9800-Wireless-Controller), das **eigene Netzwerk der Maschine** (immer an),
-   einen **Mirror-(SPAN-)Port** oder **Beispieldaten** (ein erfundenes Unternehmen, deutlich gekennzeichnet). Beantworten Sie dann, ob DENIS die
-   Geräte in diesem Netzwerk fragen darf, wer sie sind (ARP und Ping alle fünf Minuten; Industriegeräte werden nie angepingt). Ihre
-   Antworten bleiben erhalten, wenn Sie die Seite schließen.
-2. **Lesen Sie Ihren Controller** (falls Sie ihn angekreuzt haben). Wählen Sie das Produkt, legen Sie wie auf der Seite beschrieben einen
+1. **Woher bekomme ich mein Netzwerk?** (nur bei neuen Installationen; bei einer aktualisierten steht es hinter
+   *Ändern, wie DENIS Ihr Netzwerk bekommt*.) Kreuzen Sie alles an, was Sie haben: einen **Controller oder eine
+   Firewall**, die DENIS lesen kann (UniFi, Meraki, Omada, FortiGate, MikroTik, Proxmox, Hyper-V, ein
+   Cisco-9800-Wireless-Controller), das **eigene Netzwerk der Maschine** (immer an), einen **Mirror-(SPAN-)Port** oder
+   **Beispieldaten** (ein erfundenes Unternehmen, deutlich gekennzeichnet). Beantworten Sie dann, ob DENIS die Geräte
+   in diesem Netzwerk fragen darf, wer sie sind (ARP und Ping alle fünf Minuten; Industriegeräte werden nie
+   angepingt). Ihre Antworten bleiben erhalten, wenn Sie die Seite schließen. Ändern Sie sie später, geht die Seite
+   von dem aus, was DENIS jetzt tut (auch wenn das in den Einstellungen geändert wurde), und das aktive Abfragen
+   ändert sich nur, wenn Sie die Antwort dazu ändern (4.10.1).
+2. **Controller auslesen** (falls Sie ihn angekreuzt haben). Wählen Sie das Produkt, legen Sie wie auf der Seite beschrieben einen
    Schlüssel oder ein Konto nur mit Leserechten an, drücken Sie *Verbindung testen* und dann *Speichern und lesen*. DENIS liest nur die Liste der
    Clients und Geräte; es ändert nichts am Controller, und von hier aus kann nichts etwas blockieren. Produkte, deren Auslesen nicht auf
    echter Hardware geprüft wurde, sind mit *Experimentell* markiert. Das erste Lesen dauert ein bis zwei Minuten; die Seite zeigt dann, was gelesen wurde.
@@ -95,7 +98,7 @@ Bei einer neuen Installation beginnt er mit fünf Etappen: *Installation*, *Kons
    * *Beispieldaten entfernen* (nur solange sie geladen sind).
    * *DENIS beobachtet Ihr Netzwerk*: eine Erfassungsschnittstelle läuft (nicht angezeigt auf einer Konsole, die nur eine Kopie ansieht).
    * *Ihre Geräteliste*: DENIS hat mindestens ein echtes Gerät gesehen (Beispielgeräte zählen nie).
-   * *Über Alarme informiert werden*: ein aktivierter Benachrichtigungskanal (ein Syslog- oder SIEM-Export allein sagt niemandem etwas).
+   * *Über Warnungen informiert werden*: ein aktivierter Benachrichtigungskanal (ein Syslog- oder SIEM-Export allein sagt niemandem etwas).
    * *Einen Switch lesen (nur lesend)*, optional: ein Switch, hinzugefügt und einmal gelesen, mit einer SNMP-Community oder einem SNMPv3-Benutzer
      nur mit Leserechten. Der Schritt bietet die **Verkehrs- und Fehlerzähler** an (*Experimentell*, wie in *Netzwerk → Ausstattung*): Sie werden
      von diesem DENIS-Server über die Verwaltungsadresse des Switches gelesen, nie geschrieben; ein Switch an einem entfernten Standort braucht also
@@ -107,9 +110,10 @@ Bei einer neuen Installation beginnt er mit fünf Etappen: *Installation*, *Kons
    Unter **Wenn Sie Zeit haben** (geschlossen, bis die ersten Schritte erledigt oder übersprungen sind): was von nichts verwaltet wird, Anmeldesicherheit,
    Ihre Kolleginnen und Kollegen, Sicherungen und Berichte, das Benennen Ihrer drei wichtigsten Geräte, das Lesen eines Controllers und eines
    Mirror-Ports (beides optional) und Ihr Branding (optional).
-5. **Ihr Netzwerk auf den ersten Blick.** Drei Zahlen (Geräte, unbekannte Geräte, Geräte, die kein Verwaltungswerkzeug kennt), was DENIS
-   **nicht** sieht (zum Beispiel: ohne Mirror-Port sieht es, welche Geräte existieren, nicht mit wem sie sprechen), und was an
-   und aus ist (Blockieren ist aus, nichts wird an uns gesendet).
+5. **Ihr Netzwerk auf den ersten Blick.** Drei Zahlen (Geräte, unbekannte Geräte, Geräte, die kein Verwaltungswerkzeug
+   kennt), was DENIS **nicht** sieht (zum Beispiel: ohne Mirror-Port sieht es, welche Geräte existieren, nicht mit wem
+   sie sprechen), und was an und aus ist (ob DENIS selbst blockiert, so wie es eingestellt ist; es ist aus, sofern
+   kein Administrator es eingeschaltet hat; nichts wird an uns gesendet).
 
 ![Der erste Blick des Einrichtungsassistenten: die fünf Etappen, die Checkliste, drei Zahlen, was DENIS nicht sieht und was an und aus ist](../../docs/img/start-first-look.png)
 
@@ -132,10 +136,12 @@ sagt sie, was überwacht wird und was nicht (gelesene Switches, wie viele mit Ve
 *Überwachung ausgefallen*: Der Zustand des Switches selbst ist dann nicht bekannt. Switch-Zeilen stammen aus dem
 [Port-Zustand](switches.md#portzustand-datenverkehr-fehler-und-neustarts-experimentell-460) (Experimentell).
 
-**Die Wochenübersicht.** Wenn Sie sie einschalten (auf der Seite Start oder unter *Alarmierung*), sendet DENIS einmal pro Woche eine E-Mail mit Zahlen: neue
-und unbekannte Geräte, Warnungen nach Schweregrad, was es nicht sehen konnte, und das Nächste, was zu tun ist. Sie enthält keine Geräteadressen.
-Der Link darin öffnet Ihre Konsole und erfordert eine Anmeldung. Die Zusammenfassung ist **nur auf Englisch**; die Konsole selbst ist
-übersetzt. *Jetzt eine senden* sendet sie sofort; Tag und Uhrzeit legen Sie selbst fest. Die Routen dahinter sind in der [API](api.md#alle-routen) aufgeführt.
+**Die Wochenübersicht.** Wenn Sie sie einschalten (auf der Seite Start oder unter *Alarmierung*), sendet DENIS einmal
+pro Woche eine E-Mail mit Zahlen: neue und unbekannte Geräte, Warnungen nach Schweregrad, die offenen Vorfälle (wie
+auf der Seite Vorfälle), was es nicht sehen konnte, und das Nächste, was zu tun ist. Sie enthält keine Geräteadressen.
+Der Link darin öffnet Ihre Konsole und erfordert eine Anmeldung. Die Zusammenfassung ist **nur auf Englisch**; die
+Konsole selbst ist übersetzt. *Jetzt eine senden* sendet sie sofort; Tag und Uhrzeit legen Sie selbst fest. Die Routen
+dahinter sind in der [API](api.md#alle-routen) aufgeführt.
 
 ## 3. Mit Demodaten erkunden (optional)
 
@@ -189,7 +195,7 @@ denis run --db /var/lib/denis/denis.db
 denis run --public-url https://denis.example.com   # the address people type; enables passkeys over HTTPS
 denis run --threat-list bad-ips.txt --flows        # alert on contact with known-bad addresses
 denis serve --db copy.db            # look at a database (a backup, a copy) without capturing anything
-denis backup /safe/place/denis-backup.db           # verified copy of the database, while running
+sudo -u denis denis backup /safe/place/denis-backup.db --db /var/lib/denis/denis.db   # verified copy, while running (installed server)
 denis --help                        # everything
 ```
 
@@ -214,4 +220,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 
 * Eine Checkliste dessen, was eine neue Installation normalerweise braucht: Ihr Netzwerk, Anmeldesicherheit, Benachrichtigungen, Kolleginnen und Kollegen, Sicherungen und Ihr Branding. Jeder Punkt wird grün, wenn er wirklich erledigt ist.
 
-<!-- source-sha256: 0cf4bc198d0954fb12333b80b725c4737693b4a1c0d6ee25f01ca9c6da4918b9 -->
+<!-- source-sha256: cdb8a7b1779fa81b8b542a3de04debc7ad1ffe12227c4417825f598af2af84a5 -->

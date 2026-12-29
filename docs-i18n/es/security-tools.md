@@ -6,27 +6,28 @@ DENIS encuentra los dispositivos escuchando y, salvo que le diga que no lo haga,
 detección o prevención de intrusiones (IDS/IPS), un producto de protección de endpoints (EDR/antivirus con módulo de
 red) o un cortafuegos con prevención de amenazas, el preguntar se parece al primer paso de un ataque: un equipo que
 contacta con muchas direcciones y muchos puertos. Si una herramienta así se ejecuta en el servidor de DENIS, o está
-entre él y los dispositivos, puede generar una alerta de «escaneo de puertos» o de «ARP» sobre DENIS. Esta página dice
-exactamente qué envía DENIS, para que pueda reconocer la alerta, permitirlo a propósito o reducirlo.
+entre él y los dispositivos, puede generar una alerta de «escaneo de puertos» o de «ARP» sobre DENIS. Esta página dice qué envía el descubrimiento a los dispositivos de su red, y nombra lo demás que envía DENIS, para que pueda reconocer la alerta, permitirlo a propósito o reducirlo.
 
 ## Qué envía DENIS
 
-Todo lo siguiente se envía solo desde el servidor de DENIS. Los barridos van a hosts de la **propia subred de la
+Todo lo de la tabla se envía solo desde el servidor de DENIS. Los barridos van a hosts de la **propia subred de la
 interfaz principal** (los dispositivos vistos en un puerto espejo o en otra red supervisada nunca se barren). La única
 excepción es un dispositivo concreto y conocido que se vuelve a escanear a petición (**Escanear de nuevo**, una
 confirmación de corrección, una nueva comprobación de riesgo, la verificación de una tarea): se le escanean los puertos
 y, si no responde, se le hace ping, esté donde esté, según lo permitan los interruptores de escaneo de puertos y ping
-de su red, y nunca si es industrial. Con `--passive-only` no se envía nada, y en el perfil OT no se envía nada salvo
+de su red, y nunca si es industrial. Nada de esto se envía con `--passive-only`, ni en el perfil OT salvo
 que se indique `--active`.
 
 | Qué | Cuándo | Detalle |
 |---|---|---|
-| Barrido ARP | cada 300 s (`--sweep-interval`, al menos 30 s) | una petición ARP «who-has» para cada dirección de la subred (como máximo un /24), dos pasadas, separadas 2 ms (50 ms en el perfil OT) |
+| Barrido ARP | cada 300 s (`--sweep-interval`, al menos 30 s) | una petición ARP «who-has» para cada dirección de la subred (hasta 1022 hosts, un /22; de una red mayor, solo el /24 propio de DENIS), dos pasadas, separadas 2 ms (50 ms en el perfil OT) |
 | Ping (eco ICMP) | en cada barrido, salvo que el ping esté desactivado | una petición de eco a cada host que respondió al barrido ARP, tiempo de espera de 800 ms |
 | Escaneo de puertos TCP | por host, como máximo una vez cada 1800 s (`--rescan-interval`), y para todos los hosts cuando alguien pulsa **Escanear ahora** (`POST /api/scan`); nunca mientras el escaneo de puertos esté desactivado | una conexión TCP normal (establecimiento completo, sin escaneo SYN semiabierto) a cada uno de 81 puertos habituales (la lista de `SCAN_PORTS`, `src/fingerprint.rs`), hasta 64 conexiones a la vez, 800 ms de espera cada una |
 | Lectura de banners | tras el escaneo de puertos, en los puertos hallados abiertos (así que nunca si el escaneo de puertos está desactivado) | una conexión a cada uno de los puertos 21, 22, 25, 80, 8000, 8080 y 8888 que se encuentren abiertos (lee el saludo o la cabecera HTTP); también los puertos 23, 445, 1433 y 3306 (Telnet, SMB, MSSQL, MySQL/MariaDB), salvo con `--no-extended-banners`. SMB y MSSQL envían una breve negociación fija (no se autentica nada) |
-| Sondeo de certificado y página web | **desactivado de forma predeterminada**; si se activa, cada 24 h o 7 días | negociaciones TLS (más dos comprobaciones cortas de si el servidor todavía acepta versiones antiguas de TLS o cifrados débiles) y un `GET /` en puertos que el escaneo ya encontró abiertos; como máximo 8 dispositivos a la vez |
+| Sondeo de certificado y página web | **desactivado de forma predeterminada**; si se activa, cada 24 h o 7 días | negociaciones TLS (más dos comprobaciones cortas de si el servidor todavía acepta versiones antiguas de TLS o cifrados débiles, y una más cuando no se leyó ningún certificado) y un `GET /` en puertos que el escaneo ya encontró abiertos; como máximo 8 dispositivos a la vez |
 | Descubrimiento IPv6 | solo con `--ipv6` | una petición de eco a todos los nodos y como máximo 1024 solicitudes de vecino (Neighbor Solicitation) espaciadas por barrido, solo de enlace local |
+
+**Solo lo que usted configura envía más**, también con `--passive-only`: la lectura de los switches que usted añadió (SNMP, UDP 161), las [comprobaciones de servicios](service-checks.md) y la prueba de estabilidad de la conexión, y las peticiones a los cortafuegos, controladores y servicios en la nube que usted conectó. Cada una va solo a la dirección que usted escribió.
 
 No hay ningún exploit, ni adivinación de contraseñas, ni sondeo de vulnerabilidades. Las «vulnerabilidades» en DENIS
 proceden de comparar los banners y puertos que ya ha leído con sus propios datos, o de importar los resultados de un
@@ -148,7 +149,7 @@ El **sondeo de certificados y páginas web** (con su propio interruptor de activ
 y páginas web) obedece al interruptor de escaneo de puertos: no conecta a un host de una red cuyo escaneo de puertos
 está desactivado. La **prueba de estabilidad de la conexión** no envía pings cuando el ping está desactivado para la
 red de su destino (la puerta de enlace o el resolutor público), con `--passive-only` o en una consola que no captura
-ella misma (un visor, o la consola de un inquilino alimentada por agentes); la prueba informa entonces de un tramo WAN
+ella misma (un lector, o la consola de un inquilino alimentada por agentes); la prueba informa entonces de un tramo WAN
 vacío y valora solo el tramo del navegador.
 
 ### Qué no cubren los interruptores
@@ -171,7 +172,7 @@ vacío y valora solo el tramo del navegador.
 ## Dispositivos con varias direcciones MAC
 
 Un segundo tipo de alerta no tiene nada que ver con el tráfico propio de DENIS. Un punto de acceso, un nodo de red en
-malla, un router o un conmutador suele tener varias direcciones de hardware: una para el puerto cableado y una por cada
+malla, un router o un switch suele tener varias direcciones de hardware: una para el puerto cableado y una por cada
 radio, que difieren en el último dígito o en los dos últimos. Cuando el dispositivo responde por la misma dirección IP
 desde una de ellas y luego desde otra, una herramienta que vigila ARP ve que una dirección IP cambia de dueño, que es
 también lo que parece un envenenamiento de la caché ARP o una suplantación de MAC. Una alerta así sobre un punto de
@@ -190,4 +191,4 @@ etiqueta o en su página de administración.
 [Inicio rápido](quickstart.md) · [Instalación y despliegue](deployment.md) · [Guía de OT](ot-guide.md) · [Conceptos](concepts.md) ·
 [Solución de problemas](troubleshooting.md)
 
-<!-- source-sha256: 54106d39980fad2338567c1a681b453b451ea04772c82889552f416a9ee9a27f -->
+<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->

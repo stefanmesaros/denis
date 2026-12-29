@@ -42,19 +42,22 @@ Una comprobación está siempre en uno de los cuatro estados descritos en
 | El servicio respondió como se esperaba | En buen estado | |
 | Respondió, pero más despacio que «lento por encima de», con un estado que no esperaba, sin el texto que pidió, con un certificado caducado, a punto de caducar o no fiable, o con una respuesta DNS sin el valor que esperaba | Degradado | respondió a este servidor y algo en la respuesta está mal |
 | No respondió nada: ninguna respuesta de eco, la conexión agotó el tiempo o fue rechazada, ninguna línea de estado HTTP, ninguna respuesta DNS, o el nombre no existe | No accesible desde este servidor | salió una pregunta de este servidor y no volvió nada. Nunca dice «caído» ni «desconectado» |
-| Este servidor no pudo preguntar: sin permiso para enviar un ping, falló su propio resolutor, la interfaz de red principal está en estado de fallo, la pila de red local se negó a enviar, o la dirección de destino no está permitida | No se sabe | no salió ninguna pregunta, o DENIS sabe que el fallo está de su lado, así que no dice nada sobre el servicio |
+| Este servidor no pudo preguntar: sin permiso para enviar un ping, falló su propio resolutor, la interfaz de red principal no tiene enlace o falta, la pila de red local se negó a enviar, o la dirección de destino no está permitida | No se sabe | no salió ninguna pregunta, o DENIS sabe que el fallo está de su lado, así que no dice nada sobre el servicio |
 
 **«No accesible desde este servidor» y «Este servidor no puede comprobar en este momento» son dos cosas distintas**
 (verificado). La primera significa que se envió una pregunta y no volvió nada. La segunda significa que no se envió
 ninguna pregunta, o que este servidor sabe que el fallo está de su lado; el estado es entonces *No se sabe* y DENIS
 genera **un** aviso, «Este servidor no puede ejecutar sus comprobaciones en este momento», en lugar de uno por
-comprobación. DENIS decide esto solo a partir de pruebas positivas de un fallo local (un error de la pila de red de este
-servidor, el estado de su interfaz principal, su propio resolutor). No supone que «ha fallado todo a la vez, así que debe
-de ser este servidor»: eso es exactamente lo que parece una caída real de la red de destino. Solo un fallo de este
-servidor en su conjunto (su interfaz principal en estado de fallo, o el fallo de su propio resolutor) genera ese único
-aviso. Un fallo del camino hacia un solo destino (no hay ruta a esa dirección, por ejemplo un destino IPv6 en un servidor
-sin IPv6, o un envío que la pila de red rechazó) hace que solo esa comprobación sea *No se sabe*, con su motivo, para que
-una sola comprobación así no abra y cierre el aviso por todas las demás.
+comprobación. DENIS decide esto solo a partir de pruebas positivas de un fallo local (un error de la pila de red de
+este servidor, el estado de su interfaz principal, su propio resolutor). No supone que «ha fallado todo a la vez, así
+que debe de ser este servidor»: eso es exactamente lo que parece una caída real de la red de destino. Solo un fallo de
+este servidor en su conjunto (su interfaz principal sin enlace o ausente, o el fallo de su propio resolutor) genera
+ese único aviso. El resolutor cuenta como en fallo cuando falló con dos nombres distintos sin respuesta para ningún
+nombre entre medias; con un solo nombre pueden ser los servidores propios de ese dominio, y solo su comprobación pasa
+a *No se sabe* (4.10.1). Una captura que falla es asunto de Estado, no de las comprobaciones: estas siguen
+preguntando. Un fallo del camino hacia un solo destino (no hay ruta a esa dirección, por ejemplo un destino IPv6 en un
+servidor sin IPv6, o un envío que la pila de red rechazó) hace que solo esa comprobación sea *No se sabe*, con su
+motivo, para que una sola comprobación así no abra y cierre el aviso por todas las demás.
 
 Una comprobación que está deshabilitada, o que todavía no se ha ejecutado, es *No se sabe*, se muestra en gris como «No
 supervisado» o «No se sabe», nunca como un fallo y nunca como desconectada (verificado). Una comprobación cuyo último
@@ -165,6 +168,12 @@ dependientes).
 
 * Un dependiente que falla **mientras su padre está fallando** no genera un aviso propio. Sigue pasando por sus propios
   estados, así que su historial es verdadero, y la consola muestra «Afectado por *padre*» a su lado.
+* Una comprobación superior que **respondió**, solo que despacio o con un certificado que caduca, caducó o no es de
+  confianza, no es una causa: las que dependen de ella generan sus propios avisos (4.10.1). Una comprobación superior
+  con un estado HTTP o un texto incorrecto, una respuesta DNS incorrecta o un protocolo de enlace TLS fallido puede
+  ser la causa, y retiene a las que dependen de ella como una que no responde.
+* Una dependiente que falla mientras su superior **no** falla espera la siguiente respuesta de la superior. DENIS
+  ejecuta para ello la comprobación superior enseguida, sea cual sea su intervalo (4.10.1).
 * El aviso del padre y su elemento en la consola dicen cuántas comprobaciones están afectadas.
 * Un dependiente que sigue fallando **después** de que su padre se haya recuperado genera entonces su propio aviso.
 * DENIS nunca descubre dependencias: solo se usa lo que usted declaró. Dos comprobaciones que fallan por una causa común
@@ -197,6 +206,9 @@ el formulario con ese tipo. El formulario rechaza los valores fuera de los lími
 * **Un gráfico de historial** por comprobación: 24 horas, 7, 30 y 90 días, y un año, con 300 intervalos como máximo. El
   color y la palabra indican el estado. Los periodos cortos se dibujan a partir de las ejecuciones en bruto y los más
   largos a partir de cifras horarias; la respuesta dice cuáles (`source`) y desde cuándo hay datos (`kept_from`).
+* **Un servicio que estaba lento y luego deja de responder** (4.10.1): cuando ya se ha anunciado una condición más
+  leve (*Degradado*, un certificado) y dos ejecuciones seguidas no obtienen respuesta, se genera `check_not_reachable`
+  y el aviso más leve se cierra. Detrás de una superior que también falla espera como cualquier otra dependiente.
 * **Avisos** (categoría *Servicios*): `check_not_reachable` (alta), `check_degraded` (advertencia),
   `check_cert_expiring` (advertencia, para editores y administradores), `check_recovered` (informativo, a los mismos
   lectores que el aviso que cierra; ninguno cuando no había un aviso abierto), `checks_vantage_cannot_check` y
@@ -253,4 +265,4 @@ límite inferior de 30 segundos un servidor pequeño (mejor estimación, no medi
 sistema de prevención de intrusiones al ping, a la conexión TCP y a la petición `DENIS-check` (vea
 [Herramientas de seguridad que pueden marcar a DENIS](security-tools.md)).
 
-<!-- source-sha256: 5417830f2a3b927b96c5051b6399ee8b30d3ca9afd30be9aa25148829b4f5d3d -->
+<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->

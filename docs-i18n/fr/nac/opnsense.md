@@ -36,8 +36,8 @@ OPNsense applique **toutes** les modifications enregistrées de ses règles à l
 1. **Alias de blocage.** Dans OPNsense, créez un alias de pare-feu de type *Host(s)* (*Firewall → Aliases*) dédié aux blocages de DENIS, et une **règle de blocage** qui l’utilise (comme source ou destination, selon vos besoins), placée haut dans les règles. DENIS ne crée ni ne modifie jamais cette règle. L’alias peut être vide ; il doit exister.
 2. **Alias de quarantaine (facultatif).** Créez un second alias de type *Host(s)* et **vos propres règles** pour lui : autorisez ce dont un appareil en quarantaine a besoin (DHCP, DNS, NTP, le serveur de remédiation) et refusez le reste. DENIS ne les crée jamais. Saisissez le nom de l’alias dans *Nom de l’alias de quarantaine*. Laissez vide pour désactiver la quarantaine.
 3. **Utilisateur d’API.** Créez un utilisateur pour DENIS (*System → Access → Users*), ne lui donnez que les privilèges nécessaires, puis créez sa clé et son secret d’API. Lecture et écriture : *Firewall: Alias: Edit* (entrées d’alias) et, pour les blocages de flux, *Firewall: Rules: Edit* et *Firewall: Automation: Filter*. Lecture : *Diagnostics: Interfaces* (pour lire les adresses propres du pare-feu) et *Diagnostics: Firewall* (états). Appliquer le filtre demande le privilège *Firewall: Rules*. N’autorisez l’utilisateur d’API que depuis l’adresse de DENIS si votre OPNsense peut le restreindre.
-4. *Réseau → Équipements* → **OPNsense** → **Ajouter** : URL de base, Clé d’API, secret d’API, Nom de l’alias de blocage, *Ne jamais bloquer ces adresses IP* (DENIS lui-même, la passerelle, l’OPNsense) et, en option, l’alias de quarantaine.
-5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles sur cet OPNsense. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
+4. *Réseau → Équipements* → **OPNsense** → **Ajouter** : URL de base, Clé d’API, secret d’API, Nom de l’alias de blocage, *Ne jamais bloquer ces adresses IP* (DENIS lui-même, la passerelle, l’OPNsense) et, en option, l’alias de quarantaine. OPNsense a en général un certificat auto-signé : laissez *Vérifier le certificat TLS* coché et collez-le en PEM dans *Certificat épinglé*.
+5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles sur cet OPNsense. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
 
 ## Comment un blocage de flux est placé
 
@@ -92,4 +92,18 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 * Chaque chemin d’écriture prend la prise de l’appareil (une modification à la fois par OPNsense), comme sur FortiGate et PAN-OS. L’alias
   de blocage est à DENIS seul : une adresse que quelqu’un d’autre y a ajoutée est retirée par la levée par DENIS de la même adresse.
 
-<!-- source-sha256: f9275e6996a3e65f4666f0d27e837d354b5f31a6f1483ab7fb541432c6163541 -->
+## 4.10.1 : une règle dont la description a été modifiée
+
+Documenté d’après le code ; pas essayé sur un vrai OPNsense.
+
+* La règle de refus de DENIS renommée sur le pare-feu, avec le texte *DENIS managed* toujours dans sa description, est
+  un écart ; la levée la retire.
+* Quand ce texte a disparu aussi, la règle garde l’action ouverte : DENIS la connaît par l’identifiant qu’OPNsense lui
+  a donné, mais sans le texte il ne la supprime pas. Une règle de blocage que vous avez ajoutée vous-même pour le même
+  trafic a un autre identifiant et ne retient pas la levée. Ce n’est que si DENIS n’a jamais appris l’identifiant (la
+  réponse s’est perdue) que toute règle de blocage pour le même trafic absente au moment du plan garde l’action
+  ouverte. Supprimez-la dans OPNsense, appliquez, et levez de nouveau l’action ; pour garder la règle, fermez l’action
+  avec *Résolu à la main*. Les actions faites avant la 4.10.1 n’ont pas de liste des règles d’alors et sont jugées
+  comme avant.
+
+<!-- source-sha256: 8af6f5722b58249ff70ab77c7756d855dd913b335760fc4e81ec80f824467ee5 -->

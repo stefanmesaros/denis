@@ -47,7 +47,10 @@ A network switch sends each machine only the traffic addressed to it, plus broad
   whether the client was seen opening the TCP connection (`initiator: syn`) or only guessed from the
   port numbers (`ports`). Bounded at every step (20,000 device pairs per 10-second capture window,
   256 edges per device for device peers and 256 for outside addresses, the general retention
-  period); what each limit cut is on the Health page. Nothing alerts on east-west traffic yet. With it
+  period); what each limit cut is on the Health page. Past the limit of a window every other device still has a
+  little room (about 60 pairs), so one device that fills it does not hide the others (4.10.1; the same for
+  connections to the internet, name lookups and connections from the internet). Rules that use it: `lan_scan`, `admin_into_critical`
+  and `segmentation_violation` ([Detection rules](detection-rules.md)). With it
   off, nothing between two of your own devices is recorded beyond the industrial conversations DENIS
   already decodes; see [Relationships](#relationships-and-the-investigate-section) below.
 * **Passive DNS** (also opt-in, off by default) reads the DNS answers that cross the same interface and
@@ -145,7 +148,10 @@ separate rows.
 Each device also has a **risk score** (0–100) built from what it exposes and what it has done: open Telnet/RDP/
 FTP…, an unidentified type, "unpatched-by-nature" categories (IoT, cameras), and its *unacknowledged* alerts
 (recent and severe ones count more). The factors are listed on the device page. **Acknowledging** an alert
-removes its contribution: the workflow is *investigate → acknowledge → risk drops*.
+removes its contribution: the workflow is *investigate → acknowledge → risk drops*. Since 4.10.1 every rule says how
+much its alerts weigh: signs of an attack (a scan, a changed default gateway, mining, a rogue DHCP server) and things out of
+the ordinary for a well-run network can make a device high risk; new destinations, plain-text protocols and similar
+everyday things, and what a syslog sender only reports, add at most 30 points together.
 Criticality (Edit asset) makes alerts on an important device weigh more. It does not read that device's own
 [Findings](detection-rules.md#findings-standing-problems-with-a-fix) or scanner results — a
 known-exploited-vulnerability or end-of-life match does not raise this score on its own. Those standing facts are
@@ -316,7 +322,7 @@ has not changed in 4.1, and nothing about a VLAN is part of it:
   is its own row with its own addresses, names, services, open ports, fingerprint and layer-2 evidence. *Undo the split* (or *Merge this device back* on
   an extra row) folds the extra rows into the original one: history, names, addresses and alerts of the extra row
   are kept on it; the entry goes, the mark stays. An undo that stops part way says how many rows are still apart, opens
-the original device and keeps the form open to undo again. A remote site's collector receives the split with the answer to its
+  the original device and keeps the form open to undo again. A remote site's collector receives the split with the answer to its
   next report; a joined collector's extra rows move into the local site with the device and bring the split and the
   mark with them. At most 200 split addresses per site and 8 extra networks per address; every change is audited
   (`identity.mac_split`, `identity.mac_unsplit`).

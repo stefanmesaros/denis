@@ -55,18 +55,18 @@ Zmeny dynamických objektov nič z toho nepotrebujú a čakajúce zmeny iných �
 
 1. **Vyhradený účet FMC** pre DENIS s prístupom k REST API. Jeho rola musí čítať a zapisovať objekty (sieťové objekty, sieťové skupiny a pri dynamických objektoch dynamické objekty), čítať a zapisovať prístupovú politiku (len pre blokovanie tokov), čítať zariadenia a nasadzovať konfiguráciu (len pre sieťové skupiny a blokovanie tokov). Vlastná rola s presne týmito právami je lepšia než Administrator (**[verify]** presné názvy oprávnení vašej verzie FMC). Prihlásenie účtu obmedzte na stroj DENIS, ak to váš FMC dovoľuje. Použite iný účet než tie, ktoré ľudia používajú vo webovom rozhraní: čakajúce zmeny sa rozlišujú podľa názvu účtu a tie vlastné DENIS mu nevadia. Nové prihlásenie tým istým účtom môže tiež ukončiť token skoršej relácie (videné na FMC 7.7.12: „Access token invalid“, kým bola osoba prihlásená účtom DENIS).
 2. **Blokovací objekt (režim dynamického objektu).** V FMC vytvorte dynamický objekt typu IP (*Objects → Object Management → Dynamic Objects*) a **vlastné prístupové pravidlo**, ktoré blokuje prevádzku z neho alebo doň, vysoko v politike. Jeho meno zadajte do *Názov dynamického objektu blokovania*.
-3. **Blokovacia skupina (režim sieťovej skupiny, voliteľný).** Vytvorte sieťovú skupinu **aspoň s jedným členom** (zástupný hostiteľ ako 192.0.2.255, dokumentačná adresa, ktorá sa nikdy nesmeruje) a vlastné pravidlo, ktoré ju blokuje. FMC neudrží prázdnu skupinu a DENIS odmietne použiť prázdnu. Jej meno zadajte do *Názov sieťovej skupiny blokovania*.
+3. **Blokovacia skupina (režim sieťovej skupiny, voliteľný).** Vytvorte sieťovú skupinu **aspoň s jedným členom** (zástupný hostiteľ ako 192.0.2.255, dokumentačná adresa, ktorá sa nikdy nesmeruje) a vlastné pravidlo, ktoré ju blokuje. FMC neudrží prázdnu skupinu a DENIS odmietne použiť prázdnu. Jej meno zadajte do *Názov sieťovej skupiny pre blokovanie*.
 4. **Karanténny objekt alebo skupina (voliteľné).** To isté pre karanténu a **vaše vlastné prístupové pravidlá**, ktoré povoľujú, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok blokujú. Ak necháte prázdne, karanténa je vypnutá.
 5. **Zariadenia na nasadenie** (režimy sieťovej skupiny a toku): zariadenia FTD podľa názvu alebo ID, ako ich ukazuje FMC.
 6. **Prístupová politika** (len pre blokovanie tokov): meno prístupovej politiky, do ktorej DENIS zapisuje svoje zakazujúce pravidlá.
-7. *Sieť → Zariadenia* → **Cisco Secure Firewall Management Center (FMC)** → **Pridať…**: základná URL, meno používateľa, heslo, voliteľne doména, objekty a skupiny vyššie, zariadenia, politika, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, FMC, adresy na správu FTD). Pri samopodpísanom certifikáte FMC vložte certifikát do *Pripnutý certifikát FMC* namiesto vypnutia overovania.
-8. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto firewalle zapisuje prístupové pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Jeho zapnutie vyžaduje znova vaše heslo a zapisuje sa do auditného záznamu. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+7. *Sieť → Sieťové prvky* → **Cisco Secure Firewall Management Center (FMC)** → **Pridať…**: základná URL, meno používateľa, heslo, voliteľne doména, objekty a skupiny vyššie, zariadenia, politika, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, FMC, adresy na správu FTD). Pri samopodpísanom certifikáte FMC vložte certifikát do *Pripnutý certifikát FMC* namiesto vypnutia overovania.
+8. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto firewalle zapisuje prístupové pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Jeho zapnutie vyžaduje znova vaše heslo a zapisuje sa do auditného záznamu. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Ako vyzerá blokovanie toku
 
 Pravidlo je `denis-<tag>-<id>`, akcia **BLOCK** (nie block-with-reset), zdroj jeden objekt hostiteľa `denis-<tag>-<id>-src`, cieľ `denis-<tag>-<id>-dst` a pri protokole literál cieľového portu (TCP je protokol 6, UDP 17, jeden port alebo rozsah, alebo celý protokol, keď port nie je zadaný), zaznamenávané na začiatku spojenia. Vytvára sa v povinnej sekcii s *insert before rule 1*, takže stojí prvé. DENIS potom prečíta pravidlá späť: pred ním smú stáť len vlastné pravidlá DENIS (ten istý tag vlastníka). Ak nepristálo navrchu, DENIS ho odstráni a akcia skončí ako *zlyhalo*. Po nasadení skontroluje to isté znova. Prázdna politika nemá žiadnu polohu. Pravidelná kontrola aktívnych akcií číta pravidlá v prístupovej politike, do ktorej ich akcia zapísala (jej id je zaznamenané), nie v tej, ktorú uvádzajú nastavenia dnes; FMC, ktorý sa nedá dosiahnuť, odmietne prihlásenie alebo odpovie chybou, znamená *nedá sa určiť*, nikdy *odstránené* (4.6.1).
 
-Pravidlá, ktoré politika dedí z nadradenej prístupovej politiky, a prefilter pravidlá sa vyhodnocujú pred pravidlami tejto politiky a môžu tok stále povoliť. DENIS ich nevidí; plán to hovorí. Prístupové pravidlá FTD porovnávajú adresy pred prekladom, takže cieľ za cieľovým NAT sa porovnáva podľa svojej verejnej adresy. Už otvorené spojenia môžu pokračovať, kým ich zariadenie znova nevyhodnotí.
+Pravidlá, ktoré politika dedí z nadradenej prístupovej politiky, a prefilter pravidlá sa vyhodnocujú pred pravidlami tejto politiky a môžu tok stále povoliť. DENIS ich nevidí; plán to hovorí. Prístupové pravidlá FTD porovnávajú skutočné (nepreložené) adresy, takže cieľ za statickým NAT sa porovnáva podľa svojej skutočnej adresy, nie podľa verejnej: v blokovaní uveďte skutočnú adresu (Cisco to dokumentuje pre ASA a ukazuje vo svojich príkladoch pre FTD; na zariadení sme to neoverili). Už otvorené spojenia môžu pokračovať, kým ich zariadenie znova nevyhodnotí.
 
 ## Tokeny, domény a limity API
 
@@ -140,7 +140,7 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 * **Neúspešné nasadenie na viac zariadení** mohlo na niektorých z nich prejsť: akcia zostáva otvorená
   (nepotvrdená) a jej uvoľnenie nasadí odstránenie („The FMC reported that the deployment failed, on at least one
   of the devices ...“). Pri jednom zariadení je neúspešné nasadenie stále „nič nebolo nasadené“.
-* **Jeden token na FMC a používateľa.** Klienti DENIS zdieľajú v procese jeden token (best guess zo
+* **Jeden token na FMC a používateľa.** Klienti DENIS zdieľajú v procese jeden token (najlepší odhad zo
   zdokumentovaného správania, že nové prihlásenie toho istého používateľa môže ukončiť skorší token), takže spätné čítanie už neukončí
   token akcie, ktorá čaká na svoje nasadenie. Okno dodržiavania tempa je stále na klienta.
 
@@ -167,8 +167,7 @@ Zdokumentované z kódu; na FMC nevyskúšané.
   uvoľnenie zastaví skôr, než sa čokoľvek zmení, len keď zmena blokovania pozitívne nikde nečaká (prečítaný
   zoznam čakajúcich zmien každého zariadenia). Keď to DENIS nevie určiť (zoznam, ktorý nedokáže prečítať, zariadenie, ktoré o blokovaní nič neukazuje), aj tak vyberie
   vlastnú zmenu z čakajúcej konfigurácie, aby ďalšie nasadenie kohokoľvek neuviedlo blokovanie do
-  platnosti; jeho nasadenie potom čaká ako pri zmenách iných ľudí a uvoľnenie zostáva otvorené, kým sa nenasadí. Best
-  guess: čo FMC vypisuje ako čakajúce po pridaní a odstránení, ktoré nikdy neboli nasadené, sa neskúšalo.
+  platnosti; jeho nasadenie potom čaká ako pri zmenách iných ľudí a uvoľnenie zostáva otvorené, kým sa nenasadí. Najlepší odhad: čo FMC vypisuje ako čakajúce po pridaní a odstránení, ktoré nikdy neboli nasadené, sa neskúšalo.
 * Blokovanie toku, ktorého prístupová politika (zaznamenaná s akciou) bola na FMC zmazaná: jeho pravidlá zmizli s ňou.
   Kontrola číta blokovanie ako preč (zavreté po druhom čítaní, ako vždy) a uvoľnenie odstráni hostiteľov a je
   potvrdené. Akékoľvek iné zlyhanie čítania politiky zostáva „nevie určiť“ a odmietnutím. Od 4.6.2 akcia zaznamenáva aj
@@ -178,4 +177,29 @@ Zdokumentované z kódu; na FMC nevyskúšané.
   predvolenej domény účtu; v inej doméne je to „nevie určiť“ s vlastnou vetou (nič sa nemuselo zmeniť:
   DENIS nevie určiť, v ktorej doméne blokovanie vzniklo) a človek to skontroluje na FMC a akciu označí ako vyriešenú.
 
-<!-- source-sha256: 8e878b653f245981e085b4cbccafb668f312d64d55f5e3b56e950fa647951ada -->
+## 4.10.1: čo čaká na nasadenie, premenované zariadenia a politiky
+
+Zdokumentované podľa kódu; neskúšané na skutočnom FMC, pokiaľ sa vyššie neuvádza inak.
+
+* **Odstránenie, ktoré nie je nasadené, nie je uvoľnenie.** Keď sa DENIS zastavil počas nasadenia a nasadenie
+  odstránenia potom zlyhá alebo sa nedokončí, akcia zostáva otvorená, nech sa uvoľnenie skúša akokoľvek často. Kým
+  zmena skupiny alebo prístupovej politiky ešte čaká na nasadenie, pravidelná kontrola odpovedá „nevie určiť“, nikdy
+  „preč“.
+* **Hneď po zmene nie je čo nasadiť.** Keď FMC neuvádza žiadnu zmenu na nasadenie, hoci DENIS práve zmenil skupinu
+  alebo politiku, DENIS zoznam niekoľkokrát prečíta znova. Ak zostane prázdny, výsledok je otvorený (nepotvrdený), nie
+  hotový: buď zoznam mešká, alebo žiadne zo zariadení v nastaveniach tú skupinu či politiku nepoužíva.
+* **Zariadenia** sa pamätajú podľa id, takže zariadenie premenované na FMC uvoľnenie nezastaví. Keď FMC už neuvádza
+  niektoré zo zariadení akcie, uvoľnenie blokovanie odstráni a nasadí na ostatné, ale akcia zostane otvorená a
+  chýbajúce zariadenie pomenuje: DENIS nevie určiť, či to ešte blokuje. Skontrolujte ho, potom akciu zavrite cez
+  *Vyriešené ručne* a zaškrtnite, že ste ho odstránili; auditný záznam uvedie, že DENIS zariadenie nedokázal
+  skontrolovať. Akcie vytvorené pred 4.10.1 majú iba mená.
+* **Premenovaná skupina alebo prístupová politika** sa nájde podľa id a vlastná čakajúca zmena DENIS sa rozpozná pod
+  novým menom.
+* **Hostiteľ DENIS premenovaný na FMC** zostáva v skupine a stále blokuje. DENIS ho tam nájde podľa značky v jeho popise,
+  ukáže odchýlku, ktorá ho menuje, a uvoľnenie ho zo skupiny vyberie, zmaže a nasadí. Najlepší odhad (nevyskúšané na
+  FMC): skupina uvádza hostiteľa pod jeho novým menom.
+* **Osirelé objekty:** keď nasadenie odstráneného objektu zlyhá, objekt zostane v zozname ako „odstránenie nenasadené“
+  a jeho opätovné odstránenie nasadenie zopakuje. Bez zoznamu zariadení sa pravidlo ani hostiteľ, ktorý je v skupine,
+  neodstráni.
+
+<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->

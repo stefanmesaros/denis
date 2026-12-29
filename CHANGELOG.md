@@ -6,6 +6,33 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.10.1
+
+Before you upgrade (details in the changelog):
+
+- Single sign-on: your provider must send auth_time for sensitive changes. Check it and keep a local administrator with a password.
+- sudo denis runs as the DENIS service user: use folders that user can open.
+- MSP: enter the final address of your MSP (no redirects). MSP customers installed from now on need your certificate (run denis msp coverage). Backup copies to an MSP need https.
+- More incidents reach "act now"; Autopilot may act on them if allowed to block. Check its settings.
+- License: after a clock jump of over 31 days DENIS asks a time server (time.cloudflare.com, UDP 123) or asks you.
+- API tokens: a script that edits all devices must send the device ids.
+- Remove --webhook-volatile from your service: it does nothing and goes in the next release.
+- --insecure-no-auth does not start with --public-url, --allowed-host or --trusted-proxy.
+- A script that signs in with a password on every call gets locked out: use an API token.
+- ntfy phone approvals need a reply token.
+- ssh and sshpass must belong to root (not Homebrew sshpass on a Mac).
+- Hyper-V and Proxmox may show "Tested" until you test again.
+- Vulnerability scanner: its address must start with https://.
+
+Also new:
+
+- Many security and reliability fixes, especially in blocking and releasing on network equipment. Where DENIS cannot read the result back, it now says so.
+- A Check Point gateway missing from the management server, or a Proxmox firewall that is switched off, is reported instead of counted as done.
+- Clearer map, switch and device views, a faster incident list, and more in the demo data.
+- "This is normal" says why an alert cannot be marked as normal.
+- Older manufacturer advisories are kept when DENIS is updated.
+- A second, offline release key, so a lost signing key can be replaced by an ordinary update.
+
 ## 4.10.0
 
 - Sign in again after the upgrade: the session cookie has a new name behind HTTPS, for MSP technicians too.

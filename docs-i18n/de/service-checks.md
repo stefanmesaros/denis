@@ -16,8 +16,7 @@ Wie sicher jede Aussage auf dieser Seite ist:
 ## Was es tut und was es nicht tut
 
 * **Nur, was ein Administrator eintippt.** DENIS fragt den Host, Port oder DNS-Server, der in einer Prüfung steht, und nichts anderes.
-  Es durchsucht nie ein Netzwerk und nimmt nie ein Ziel aus dem Inventar, aus einer Webseite, aus einer Weiterleitung oder aus einer DNS-
-  Antwort außer der Auflösung des eingetippten Namens (verifiziert).
+  Es durchsucht nie ein Netzwerk und nimmt nie ein Ziel aus dem Inventar, aus einer Webseite, aus einer Weiterleitung oder aus einer DNS-Antwort außer der Auflösung des eingetippten Namens (verifiziert).
 * **Nur von diesem Server aus.** Jeder Zustand ist „vom DENIS-Server aus gesehen“. Eine Prüfung sagt nicht, was ein Benutzer an einem anderen
   Ort sieht (verifiziert). Eine Ablesung durch einen entfernten Agenten ist nicht Teil von 4.6.0.
 * **Schreibgeschützt, keine Zugangsdaten.** Eine Webprüfung sendet ein `GET`, keinen Body, keine zusätzlichen Header und keine Anmeldung; eine URL mit
@@ -38,18 +37,23 @@ Eine Prüfung befindet sich immer in einem der vier Zustände, die unter [Was di
 | Der Dienst antwortete wie erwartet | In Ordnung | |
 | Er antwortete, aber langsamer als „Langsam ab“, mit einem nicht erwarteten Status, ohne den verlangten Text, mit einem abgelaufenen, bald ablaufenden oder nicht vertrauenswürdigen Zertifikat oder mit einer DNS-Antwort, der der erwartete Wert fehlt | Beeinträchtigt | er hat diesem Server geantwortet, und etwas an der Antwort stimmt nicht |
 | Nichts antwortete: keine Echo-Antwort, die Verbindung lief ab oder wurde abgelehnt, keine HTTP-Statuszeile, keine DNS-Antwort, oder der Name existiert nicht | Von diesem Server aus nicht erreichbar | eine Frage hat diesen Server verlassen und nichts kam zurück. Es heißt nie „down“ oder „offline“ |
-| Dieser Server konnte nicht fragen: keine Berechtigung, einen Ping zu senden, sein eigener Resolver ausgefallen, die Hauptnetzwerkschnittstelle ist in einem Fehlerzustand, der lokale Netzwerkstapel weigerte sich zu senden, oder die Zieladresse ist nicht erlaubt | Nicht bekannt | keine Frage ging hinaus, oder DENIS weiß, dass die eigene Seite schuld ist, deshalb sagt es nichts über den Dienst |
+| Dieser Server konnte nicht fragen: keine Berechtigung, einen Ping zu senden, sein eigener Resolver ausgefallen, die Hauptnetzwerkschnittstelle hat keinen Link oder fehlt, der lokale Netzwerkstapel weigerte sich zu senden, oder die Zieladresse ist nicht erlaubt | Nicht bekannt | keine Frage ging hinaus, oder DENIS weiß, dass die eigene Seite schuld ist, deshalb sagt es nichts über den Dienst |
 
-**„Von diesem Server aus nicht erreichbar“ und „Dieser Server kann gerade nicht prüfen“ sind zwei verschiedene Dinge** (verifiziert).
-Das Erste bedeutet, dass eine Frage gesendet wurde und nichts zurückkam. Das Zweite bedeutet, dass keine Frage gesendet wurde oder dass dieser Server weiß,
-dass seine eigene Seite schuld ist; der Zustand ist dann *Nicht bekannt*, und DENIS löst **einen** Hinweis aus, „Dieser Server kann seine
-Prüfungen gerade nicht ausführen“, statt einen je Prüfung. DENIS entscheidet dies nur anhand eines positiven Belegs für einen lokalen Fehler (ein Fehler
-des Netzwerkstapels dieses Servers, der Zustand seiner Hauptschnittstelle, sein eigener Resolver). Es rät nicht „alles ist
-gleichzeitig fehlgeschlagen, also muss es dieser Server sein“: Genau so sieht ein echter Ausfall des Zielnetzes aus.
-Nur ein Fehler dieses Servers als Ganzes (seine Hauptschnittstelle in einem Fehlerzustand, sein eigener Resolver ausgefallen) löst diesen
-einen Hinweis aus. Ein Fehler des Wegs zu einem Ziel (keine Route zu dieser Adresse, zum Beispiel ein IPv6-Ziel auf einem Server ohne
-IPv6, oder ein vom Netzwerkstapel abgelehntes Senden) macht nur diese Prüfung *Nicht bekannt*, mit ihrem Grund, sodass eine solche Prüfung
-den Hinweis nicht für alle anderen öffnet und schließt.
+**„Von diesem Server aus nicht erreichbar“ und „Dieser Server kann gerade nicht prüfen“ sind zwei verschiedene Dinge**
+(verifiziert). Das Erste bedeutet, dass eine Frage gesendet wurde und nichts zurückkam. Das Zweite bedeutet, dass
+keine Frage gesendet wurde oder dass dieser Server weiß, dass seine eigene Seite schuld ist; der Zustand ist dann
+*Nicht bekannt*, und DENIS löst **einen** Hinweis aus, „Dieser Server kann seine Prüfungen gerade nicht ausführen“,
+statt einen je Prüfung. DENIS entscheidet dies nur anhand eines positiven Belegs für einen lokalen Fehler (ein Fehler
+des Netzwerkstapels dieses Servers, der Zustand seiner Hauptschnittstelle, sein eigener Resolver). Es rät nicht „alles
+ist gleichzeitig fehlgeschlagen, also muss es dieser Server sein“: Genau so sieht ein echter Ausfall des Zielnetzes
+aus. Nur ein Fehler dieses Servers als Ganzes (seine Hauptschnittstelle ohne Link oder fehlend, sein eigener Resolver
+ausgefallen) löst diesen einen Hinweis aus. Der Resolver gilt als ausgefallen, wenn er bei zwei verschiedenen Namen
+fehlschlug und dazwischen für keinen Namen eine Antwort kam; bei einem Namen allein können es die eigenen Server
+dieser Domain sein, und nur deren Prüfung wird *Nicht bekannt* (4.10.1). Ein ausgefallener Mitschnitt ist eine Sache
+für Zustand, nicht für die Prüfungen: Sie fragen weiterhin. Ein Fehler des Wegs zu einem Ziel (keine Route zu dieser
+Adresse, zum Beispiel ein IPv6-Ziel auf einem Server ohne IPv6, oder ein vom Netzwerkstapel abgelehntes Senden) macht
+nur diese Prüfung *Nicht bekannt*, mit ihrem Grund, sodass eine solche Prüfung den Hinweis nicht für alle anderen
+öffnet und schließt.
 
 Eine deaktivierte oder noch nicht ausgeführte Prüfung ist *Nicht bekannt*, angezeigt als „Nicht überwacht“ oder „Nicht bekannt“ in Grau, nie als
 Fehler und nie als offline (verifiziert). Eine Prüfung, deren letzte Beurteilung älter ist als drei Intervalle plus ihre Zeitüberschreitung,
@@ -150,6 +154,13 @@ die ihn brauchen. Eine Prüfung darf deshalb **ein** übergeordnetes Element nen
 
 * Eine abhängige Prüfung, die fehlschlägt, **während ihr übergeordnetes Element fehlschlägt**, löst keinen eigenen Hinweis aus. Sie durchläuft weiterhin ihre eigenen
   Zustände, sodass ihr Verlauf stimmt, und die Konsole zeigt daneben „Betroffen durch *übergeordnetes Element*“.
+* Eine übergeordnete Prüfung, die **geantwortet hat**, nur langsam oder mit einem Zertifikat, das abläuft, abgelaufen
+  oder nicht vertrauenswürdig ist, ist keine Ursache: Die davon abhängigen lösen ihre eigenen Hinweise aus (4.10.1).
+  Eine übergeordnete Prüfung mit falschem HTTP-Status oder Text, falscher DNS-Antwort oder fehlgeschlagenem
+  TLS-Handshake kann die Ursache sein und hält ihre abhängigen zurück wie eine, die nicht antwortet.
+* Eine abhängige Prüfung, die fehlschlägt, während ihre übergeordnete das **nicht** tut, wartet auf die nächste
+  Antwort der übergeordneten. DENIS führt dafür die übergeordnete Prüfung sofort aus, unabhängig von ihrem Intervall
+  (4.10.1).
 * Der Hinweis des übergeordneten Elements und sein Eintrag in der Konsole sagen, wie viele Prüfungen betroffen sind.
 * Eine abhängige Prüfung, die **nach** der Erholung ihres übergeordneten Elements weiter fehlschlägt, löst dann ihren eigenen Hinweis aus.
 * DENIS entdeckt nie Abhängigkeiten: Nur was Sie deklariert haben, wird verwendet. Zwei Prüfungen, die wegen einer gemeinsamen, von niemandem deklarierten
@@ -179,6 +190,10 @@ Formular mit dieser Art öffnet. Das Formular weist Werte außerhalb der Grenzen
 * **Ein Verlaufsdiagramm** je Prüfung: 24 Stunden, 7, 30 und 90 Tage und ein Jahr, höchstens 300 Abschnitte. Farbe und Wort
   tragen beide den Zustand. Kurze Zeiträume werden aus den Rohläufen gezeichnet, längere aus Stundenwerten; die Antwort sagt, woraus
   (`source`) und ab wann Daten vorhanden sind (`kept_from`).
+* **Ein Dienst, der langsam war und dann nicht mehr antwortet** (4.10.1): Ist schon ein milderer Zustand gemeldet
+  (*Beeinträchtigt*, ein Zertifikat) und bekommen zwei Läufe in Folge keine Antwort, wird `check_not_reachable`
+  ausgelöst, und der mildere Hinweis schließt. Hinter einer übergeordneten Prüfung, die auch fehlschlägt, wartet er
+  wie jede andere abhängige.
 * **Hinweise** (Kategorie *services*): `check_not_reachable` (high), `check_degraded` (warn), `check_cert_expiring` (warn,
   für Bearbeiter und Administratoren), `check_recovered` (info, an dieselben Leser wie der Hinweis, den er schließt; keiner, wenn kein
   Hinweis offen war), `checks_vantage_cannot_check` und `checks_vantage_can_check`.
@@ -233,4 +248,4 @@ Stelle; ein reines IPv6-Netzwerk; wie 100 Prüfungen an der 30-Sekunden-Untergre
 wie eine Firewall oder ein Intrusion-Prevention-System auf den Ping, die TCP-Verbindung und die Anfrage `DENIS-check` reagiert (siehe
 [Sicherheitswerkzeuge, die DENIS melden können](security-tools.md)).
 
-<!-- source-sha256: 5417830f2a3b927b96c5051b6399ee8b30d3ca9afd30be9aa25148829b4f5d3d -->
+<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->

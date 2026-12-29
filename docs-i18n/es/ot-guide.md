@@ -40,9 +40,7 @@ está desactivada, la página Estado lo dice en una nota (no un problema) con un
 `denis_industrial_decoding 0`.
 
 Cuando **durante 7 días de captura no se ha visto ningún protocolo industrial ni ningún dispositivo industrial** mientras la
-decodificación está activada, DENIS sugiere desactivarla, discretamente, en esa tarjeta y como una nota en Estado: «No
-industrial protocol seen for 7 days. Switch industrial decoding off? It saves processor time. You can switch it on again at
-any time.» con un solo botón. DENIS nunca la desactiva por sí mismo: solo lo hace el clic de un administrador. «Mantener
+decodificación está activada, DENIS sugiere desactivarla, discretamente, en esa tarjeta y como una nota en Estado: «No se ha visto ningún protocolo industrial en 7 días. ¿Desactivar la decodificación industrial? Ahorra tiempo de procesador. Puede volver a activarla en cualquier momento.» con un solo botón. DENIS nunca la desactiva por sí mismo: solo lo hace el clic de un administrador. «Mantener
 activada» (en la tarjeta, u *Ocultar durante 30 días* en Estado) se recuerda, y la sugerencia no vuelve en 30 días. Los 7
 días cuentan solo tiempo de captura: una máquina que estuvo apagada, o un reloj que salta, no hacen una semana tranquila, y
 la cuenta empieza desde cero cuando se ve una conversación industrial o un dispositivo industrial, o cuando se vuelve a
@@ -106,7 +104,7 @@ Decodificado de forma pasiva (nunca se envía nada):
 | PROFINET IO | UDP 34964 (gestión de conexiones), capa de enlace (DCP Set) | un controlador que se conecta a un dispositivo IO, lectura/escritura de registros, **DCP set de nombre de estación / dirección IP**, **restablecimiento de fábrica por DCP** | número de pedido, número de serie y firmware (datos I&M; comprobado solo con tramas construidas a mano: la captura pública muestra la lectura del registro, no su respuesta) |
 | CODESYS V2 / V3 | TCP 1200, 2455, 11740, UDP 1740–1743 | **solo identificado**: se reconoce el entorno de ejecución y se muestra la ruta, no se lee, escribe ni controla nada en el sentido de un comando | – |
 | IEC 60870-5-104 | 2404 | comandos (tipos 45–64), sincronización de reloj, reinicio | – |
-| Omron FINS | 9600 | lectura/escritura de áreas de memoria/parámetros/programa, **escritura/borrado del área de programa** (comando de control desde la 4.3), **run/stop** | – |
+| Omron FINS (solo UDP) | 9600 | lectura/escritura de áreas de memoria/parámetros/programa, **escritura/borrado del área de programa** (comando de control desde la 4.3), **activación/desactivación forzada (forced set/reset)** (desde la 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | solo protocolo y sesión (vea más abajo) | – |
 | MQTT | 1883 | PUBLISH (escritura), SUBSCRIBE (lectura) | – |
 | CoAP | 5683 | GET (lectura), POST/PUT/DELETE (escritura) | – |
@@ -209,14 +207,14 @@ el switch.
 | Regla | Cuándo | Puntuación |
 |---|---|---|
 | `ot_new_conversation` | aparece una ruta cliente/servidor/protocolo que no existía durante el periodo de aprendizaje | 50; +20 escrituras; +25 comandos de control; +10 el destino es un controlador; +10 el propio cliente es nuevo (<1 h); −15 solo establecimiento de sesión |
-| `ot_control_command` | DENIS **ve** un STOP/START, una descarga de programa, un reinicio o un comando operate (no todos los comandos se pueden ver: lea *Límites que conviene conocer*; la parada y la descarga de S7comm-plus nunca se notifican). Nunca la suprime el aprendizaje | 85 la primera vez que este origen lo hace a este destino; 45 si ya lo ha hecho antes; 60 durante el aprendizaje; +10 para destinos industriales. Las repeticiones se retienen 10 min |
+| `ot_control_command` | DENIS **ve** un STOP/START, una descarga de programa, un reinicio o un comando operate (no todos los comandos se pueden ver: lea *Límites que conviene conocer*; la parada y la descarga de S7comm-plus nunca se notifican). El establecimiento de una conexión CIP (Forward Open), que hace todo panel de operador, no es un comando (desde la 4.10.1; un agente antiguo lo sigue notificando como tal hasta que se actualiza). Nunca la suprime el aprendizaje | 85 la primera vez que este origen lo hace a este destino; 45 si ya lo ha hecho antes; 60 durante el aprendizaje; +10 para destinos industriales. Las repeticiones se retienen 10 min |
 | `ot_goose_conflict` | el mismo **bloque de control GOOSE** (`gocbRef`) se publica desde dos direcciones MAC de origen distintas: un publicador suplantado o duplicado. Las copias PRP (una sola dirección) no cuentan; los bloques que las dos direcciones publicaron durante el aprendizaje son la línea base | 60; +15 una dirección inventada (administrada localmente); +10 fabricantes distintos; +10 el publicador más reciente es nuevo (<1 h). Una vez cada 6 h por dispositivo, archivada bajo el publicador más reciente; confRev y el indicador de simulación son solo evidencia |
 | `ot_internet_exposure` | tráfico de protocolo industrial entre un dispositivo y una dirección **fuera de la red local** (desde la 4.3 también Unitronics PCOM 20256, Red Lion 789, Niagara Fox TLS 4911, MELSEC 5006 sobre TCP y E/S EtherNet/IP 2222 sobre UDP) | 90, sin periodo de aprendizaje; una vez cada 6 h por dispositivo |
 | `ot_new_function` | una ruta **aprendida** (cliente, controlador, protocolo) usa una **función que nunca usó**: una escritura Modbus de varios registros en una ruta que solo leía, un servicio CIP nuevo. Se juzga solo cuando el sitio y la ruta tienen cada uno al menos un periodo de aprendizaje; los comandos de control y las cargas tienen sus propias reglas | 30; +25 cuando la misma ventana llevaba escrituras o comandos de control. Una vez por ruta y hora |
 | `ot_program_upload` | un cliente **copia el programa fuera** de un controlador (carga de S7comm, carga de dominio MMS). Nunca silenciosa | 70 la primera vez que este cliente se lo hace a este controlador; 45 si ya lo ha hecho antes, o durante el aprendizaje. Una vez por pareja y hora |
 | `ot_concurrent_masters` | **dos clientes escriben en un mismo dispositivo industrial en 10 minutos**, uno de ellos sin ser un escritor establecido (una ruta que escribió antes y tiene al menos un periodo de aprendizaje). Nunca silenciosa | 65; +15 con comandos de control. Una pareja redundante de escritores establecidos nunca alerta. Una vez por dispositivo y pareja cada 6 h |
 | `ot_identity_changed` | la **propia respuesta de identificación** de un dispositivo (ListIdentity de EtherNet/IP, Identify de MMS, I&M0 de PROFINET, 43/14 de Modbus) da ahora otra **revisión de firmware**, otro **número de serie**, producto o fabricante. Nunca silenciosa | 65 una revisión nueva; 75 otro número de serie/producto/fabricante; +10 varios campos. Una vez por dispositivo y campo al día; no durante el aprendizaje |
-| `ot_recon` | un dispositivo **pregunta a dispositivos industriales quiénes son** (43/17 de Modbus, ListIdentity, Who-Is/Who-Has, Identify de MMS, descubrimiento de OPC UA, lectura SZL de S7): cinco o más en diez minutos, o por primera vez en absoluto. Los que descubren durante el periodo de aprendizaje se aprenden con su tamaño habitual de barrido | 65 un barrido; +10 empezado en la última hora; 45 una primera petición. Una vez por dispositivo y hora |
+| `ot_recon` | un dispositivo **pregunta a dispositivos industriales quiénes son** (43/17 de Modbus, ListIdentity, Who-Is/Who-Has, Identify de MMS, descubrimiento de OPC UA, lectura SZL de S7): cinco o más en diez minutos, o por primera vez en absoluto. Los que descubren durante el periodo de aprendizaje se aprenden con su tamaño habitual de barrido, hasta 256 dispositivos en diez minutos (4.10.1; antes 16): un dispositivo que suele preguntar a más no genera alerta de barrido | 65 un barrido; +10 empezado en la última hora; 45 una primera petición. Una vez por dispositivo y hora |
 | `ot_cross_cell` | una **escritura o un comando de control entre dos celdas** del registro («Zona / celda»), sin que ninguna política de zonas decida sobre la pareja. Una ruta que ha escrito durante un periodo de aprendizaje queda aprendida | 55; +15 control. Una vez por pareja cada 6 h |
 | `ot_new_protocol` | un dispositivo industrial **sirve o habla un protocolo que nunca usó**: un protocolo industrial nuevo, o un servicio de TI (SSH, Telnet, web, SMB, RDP, VNC, ...) visto en tráfico este-oeste. Se aprende por dispositivo durante un periodo de aprendizaje | 50; +15 si sirve un servicio de administración remota. Una vez por dispositivo y protocolo |
 | `ot_remote_access_path` | **RDP, VNC, TeamViewer, AnyDesk o RustDesk hacia una celda de control**: desde el nivel Purdue 4+ al nivel 2 o inferior (este-oeste), o desde internet al nivel 2 o inferior o a un dispositivo industrial sin nivel | 70; 80 desde internet. Una vez por destino, origen y puerto cada 6 h |
@@ -381,10 +379,13 @@ modo OT).
 
 ## Probarlo sin una planta
 
-* **`denis replay capture.pcap`** pasa cualquier captura de paquetes Ethernet por los mismos decodificadores, inventario y
-  reglas que usa el recolector en vivo e imprime los dispositivos, las conversaciones (con las funciones usadas) y las alertas.
-  No se guarda nada. `--subnet` acota qué cuenta como local; `--learning-secs` fija cuánto tiempo se aceptan en silencio las
-  rutas nuevas (0 de forma predeterminada, así que cada ruta nueva alerta).
+* **`denis replay capture.pcap`** pasa cualquier captura de paquetes Ethernet por los mismos decodificadores,
+  inventario y reglas para conversaciones industriales que usa el recolector en vivo e imprime los dispositivos, las
+  conversaciones (con las funciones usadas) y las alertas. Las reglas para el resto del tráfico (conexiones a
+  Internet, escaneos) no se ejecutan sobre un archivo, así que una lista de alertas vacía no dice nada de ese tráfico.
+  Un archivo cortado o dañado se lee hasta ese punto, y la salida lo dice. No se guarda nada. `--subnet` acota qué
+  cuenta como local; `--learning-secs` fija cuánto tiempo se aceptan en silencio las rutas nuevas (0 de forma
+  predeterminada, así que cada ruta nueva alerta).
 * **La comprobación de muestras** (un script del propio conjunto de pruebas del proyecto, que no forma parte del paquete de la
   versión) descarga capturas reales de las colecciones públicas [ICS-pcap](https://github.com/automayt/ICS-pcap) e ITI
   ICS-Security-Tools (Modbus, Siemens S7 y S7comm-plus, IEC 61850 MMS y GOOSE, PROFINET, IEC 104, BACnet, cambio de firmware por
@@ -401,13 +402,13 @@ modo OT).
 ## Límites que conviene conocer
 
 * La decodificación es **superficial a propósito**: lo suficiente para decir *qué protocolo, quién es el servidor, si es una
-  lectura, una escritura o un cambio de estado*. No decodifica variables ni registros individuales, así que no puede decir
-  *qué* valor se escribió.
+  lectura, una escritura o un cambio de estado*, y en Modbus a qué registros se dirige una escritura. No decodifica variables ni
+  valores, así que no puede decir *qué* se escribió.
 * **Que no haya una alerta no demuestra que no se enviara ningún comando.** DENIS decodifica **por segmento TCP**, con una
   ayuda pequeña y acotada para los mensajes que no caben en un segmento; **no** reensambla flujos TCP. Exactamente qué está
   cubierto:
   * **Varios mensajes en un segmento** (Modbus/TCP, S7comm y los demás protocolos ISO-on-TCP, EtherNet/IP, DNP3, IEC 104, OPC
-    UA, MQTT): se lee cada mensaje completo, hasta 16 por segmento, y el segmento se notifica como el mensaje más fuerte que
+    UA, MQTT): se lee cada mensaje completo, hasta 4096 por segmento, y el segmento se notifica como el mensaje más fuerte que
     contenga (control, después escritura, después lectura). Un mensaje inofensivo delante de un comando no lo oculta.
   * **Un mensaje dividido entre dos o más segmentos**: se retiene un mensaje incompleto por dirección de una conexión (como
     máximo 4 KB, durante como máximo 30 s, en como máximo 1024 conexiones, primero en salir el menos usado recientemente) y lo
@@ -429,32 +430,35 @@ modo OT).
     continuación»).
   * **Varias tramas DNP3 en un datagrama UDP** se leen todas (se notifica la más fuerte). Los demás protocolos UDP llevan
     exactamente un mensaje por datagrama, y solo se lee ese.
-  * **Un mensaje cortado por fragmentación IP** (desde la 4.1.2) se vuelve a ensamblar, igual en IPv4 e IPv6, en cualquier
-    orden de los fragmentos, cuando el datagrama va a un puerto industrial o viene de él (los puertos de la tabla anterior); el
-    resto del tráfico nunca se reensambla, y los paquetes sin fragmentar siguen el mismo camino que antes. Límites estrictos,
-    por hilo de captura: como máximo 64 datagramas componiéndose a la vez y 16 por dirección de origen (pasado eso, se descarta
-    el más antiguo), 1 MB de búferes en total y 256 KB por dirección IP de origen (desde la 4.1.3; un origen que supere su cuota
-    expulsa primero sus propios datagramas más antiguos), 64 fragmentos y 65 535 bytes por datagrama, y 5 segundos desde el
-    primer fragmento hasta el último. **Los fragmentos que sobrescriben bytes ya recibidos con otros bytes** (las evasiones por
-    solapamiento y teardrop), o dos finales distintos de un mismo datagrama, descartan el datagrama entero y sus fragmentos
-    restantes se ignoran: DENIS nunca adivina qué copia creerá el dispositivo. Una repetición exacta de un fragmento se acepta.
-    **Los fragmentos diminutos** se rechazan: un primer fragmento sin la cabecera TCP o UDP completa, o un fragmento que no sea
-    el último con menos de 48 bytes. Cuando se acaba el espacio, los datagramas cuyo primer fragmento no ha llegado se van antes
-    que uno industrial, y otro tráfico nunca expulsa uno. Desde la 4.1.3: un datagrama **UDP** reensamblado se lee solo hasta su
-    campo de longitud UDP, como lo lee el dispositivo receptor (los bytes posteriores se ignoran; una longitud UDP menor de 8 o
-    que sobrepase el datagrama lo descarta, `malformed`). La **suma de verificación** TCP o UDP de un datagrama reensamblado se
-    comprueba sobre la pseudocabecera IPv4 o IPv6; una incorrecta **no** detiene la decodificación (un dispositivo cuya pila no
-    verifique las sumas ejecuta ese comando), se cuenta (`denis_ot_checksum_mismatch_total{reassembled="true"}`) y se muestra en
-    el aviso de Estado. El **mismo datagrama visto dos veces** (mismas direcciones, protocolo, identificación IP y bytes en 5
-    segundos) con otra MAC de origen, como lo entrega un espejo que ve los dos lados de un router, se decodifica una vez
-    (`denis_ot_fragments_duplicate_total`); una repetición exacta con la misma MAC de origen se decodifica otra vez. Los
-    contadores están en `/metrics` (`denis_ot_fragments_reassembled_total`,
-    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed"}`) y cuentan solo los datagramas
-    cuyos puertos son industriales; Estado avisa en el primer datagrama solapado, diminuto, demasiado grande o expulsado, en el
-    primero con una suma incorrecta, o tras cien incompletos. Límites conocidos: la cuota de memoria es por dirección IP de
-    origen, así que un remitente que use muchas direcciones locales sigue obteniendo muchas cuotas, y pasado el límite de 1 MB
-    se expulsa el datagrama abierto más antiguo de cualquier origen (contado como `limit` y avisado); una copia de un datagrama
-    desde otra MAC no se distingue de la copia de un router (se cuenta como duplicado, no se decodifica).
+  * **Un mensaje cortado por fragmentación IP** (desde la 4.1.2) se vuelve a ensamblar, igual en IPv4 e IPv6, en
+    cualquier orden de los fragmentos, cuando el datagrama va a un puerto industrial o viene de él (los puertos de la
+    tabla anterior); el resto del tráfico nunca se reensambla, y los paquetes sin fragmentar siguen el mismo camino
+    que antes. Límites estrictos, por hilo de captura: como máximo 64 datagramas componiéndose a la vez y 16 por
+    dirección de origen (pasado eso, se descarta el más antiguo), 1 MB de búferes en total y 256 KB por dirección IP
+    de origen (desde la 4.1.3; un origen que supere su cuota expulsa primero sus propios datagramas más antiguos), 64
+    fragmentos y 65 535 bytes por datagrama, y 5 segundos desde el primer fragmento hasta el último. **Los fragmentos
+    que sobrescriben bytes ya recibidos con otros bytes** (las evasiones por solapamiento y teardrop), o dos finales
+    distintos de un mismo datagrama, descartan el datagrama entero y sus fragmentos restantes se ignoran: DENIS nunca
+    adivina qué copia creerá el dispositivo. Una repetición exacta de un fragmento se acepta. **Los fragmentos
+    diminutos** se rechazan: un primer fragmento sin la cabecera TCP o UDP completa, o un fragmento que no sea el
+    último con menos de 48 bytes. Cuando se acaba el espacio, los datagramas cuyo primer fragmento no ha llegado se
+    van antes que uno industrial, y otro tráfico nunca expulsa uno. Desde la 4.1.3: un datagrama **UDP** reensamblado
+    se lee solo hasta su campo de longitud UDP, como lo lee el dispositivo receptor (los bytes posteriores se ignoran;
+    una longitud UDP menor de 8 o que sobrepase el datagrama lo descarta, `malformed`). La **suma de verificación**
+    TCP o UDP de un datagrama reensamblado se comprueba sobre la pseudocabecera IPv4 o IPv6; una incorrecta **no**
+    detiene la decodificación (un dispositivo cuya pila no verifique las sumas ejecuta ese comando), se cuenta
+    (`denis_ot_checksum_mismatch_total{reassembled="true"}`) y se muestra en el aviso de Estado. El **mismo datagrama
+    visto dos veces** (mismas direcciones, protocolo, identificación IP y bytes en 5 segundos) con otra MAC de origen,
+    como lo entrega un espejo que ve los dos lados de un router, se decodifica una vez
+    (`denis_ot_fragments_duplicate_total`); una repetición exacta con la misma MAC de origen se decodifica otra vez.
+    Los contadores están en `/metrics` (`denis_ot_fragments_reassembled_total`,
+    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed|truncated"}`) y cuentan
+    solo los datagramas cuyos puertos son industriales; Estado avisa en el primer datagrama solapado, diminuto,
+    demasiado grande o expulsado, en el primero con una suma incorrecta, o tras cien incompletos. Límites conocidos:
+    la cuota de memoria es por dirección IP de origen, así que un remitente que use muchas direcciones locales sigue
+    obteniendo muchas cuotas, y pasado el límite de 1 MB se expulsa el datagrama abierto más antiguo de cualquier
+    origen (contado como `limit` y avisado); una copia de un datagrama desde otra MAC no se distingue de la copia de
+    un router (se cuenta como duplicado, no se decodifica).
   * **No cubierto**: la fragmentación interna de los protocolos por encima de estas capas (los mensajes de varios fragmentos de
     S7comm-plus y OPC UA se clasifican por su primer fragmento); HART-IP y CODESYS (solo se nombran); nada cifrado. Un
     dispositivo en la red de la celda puede usar cualquiera de estas cosas a propósito, y una tarjeta de captura con GRO/LRO
@@ -566,4 +570,4 @@ privada de un fabricante. Esas partes del archivo solo se comprueban en cuanto a
   distinta a como lo lee su herramienta. Las notas que DENIS imprime sobre un archivo (duplicados, una dirección que no es una
   dirección, una dirección para un bloque de control que el IED no tiene) se muestran bajo la importación.
 
-<!-- source-sha256: c3f67b9483fa8cca1ae4609b0691bead586b0db360795728d8a64b39e83aca38 -->
+<!-- source-sha256: d8848801b0cf6ab39da0ae822c451ae8761dd9abdeb31948c1213b396fdaf319 -->

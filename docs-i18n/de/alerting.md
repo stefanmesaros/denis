@@ -40,7 +40,7 @@ sodass sich dieser Kanal stillschweigend wie „einzeln“ verhält, bis Vorfäl
 ## Was gesendet wird und wann
 
 * Nur echte Warnungen (nicht die niederschwelligen `info`-Ereignisse) ab der **Mindestbewertung** des Kanals. Zwei Verwaltungsnachrichten
-  werden allein durch die Einstellung *Welche Alarme* des Kanals entschieden, unabhängig von seiner Mindestbewertung (4.5): die tägliche Zusammenfassung
+  werden allein durch die Einstellung *Welche Warnungen* des Kanals entschieden, unabhängig von seiner Mindestbewertung (4.5): die tägliche Zusammenfassung
   (nur auf einem Kanal „nur wichtige“, wenn sie einen neuen Anbieter eines Infrastruktur- oder Industriegeräts nennt) und
   die Lizenzwarnungen (*die Lizenz läuft bald ab*, *Kulanzzeit*). Ihre Bewertungen (10 bis 55) sagen nichts über Gefahr,
   und ein Standardkanal (Minimum 50, PagerDuty 70) würde sie sonst nie erhalten. Der Kommandozeilen-Webhook behält
@@ -92,7 +92,7 @@ der Datenbank geschrieben und von dort gesendet, sodass Sie sehen können, wo si
 * **Bei einer Warnung oder einem Vorfall** hat der Dialog einen Block **Benachrichtigungen**: eine Zeile je Kanal mit dem Zustand in Worten
   (*Zugestellt 12:03*, *Wartet, nächster Versuch in 4 Minuten*, *Nicht zugestellt: beim Senden schon zu alt*, *In einer
   Zusammenfassung von 7 Warnungen, zugestellt 12:05*), der Zahl der Versuche und dem Ticketschlüssel, wenn der Empfänger einen geliefert hat. Ein Kanal,
-  der nicht aufgeführt ist, hat die Warnung nicht angenommen: Seine Mindestbewertung, seine Einstellung *Welche Alarme*, der Wartungsmodus oder ein stummgeschaltetes
+  der nicht aufgeführt ist, hat die Warnung nicht angenommen: Seine Mindestbewertung, seine Einstellung *Welche Warnungen*, der Wartungsmodus oder ein stummgeschaltetes
   Gerät hielten sie fern. Jeder, der die Warnung lesen darf, sieht Kanal und Zustand; der Fehlertext des Empfängers ist
   für Administratoren.
 * **Einstellungen → Benachrichtigungen** zeigt je Kanal, wie viele Nachrichten warten und seit wann, wie viele in den letzten 24 Stunden
@@ -107,6 +107,10 @@ der Datenbank geschrieben und von dort gesendet, sodass Sie sehen können, wo si
   Kanals gibt seinen kürzlich aufgegebenen Nachrichten einen weiteren Versuch. Die Antworten von Telegram werden genauso gelesen (4.5): Ein blockierter
   Bot, ein widerrufenes Token, ein nicht existierender Chat und ein noch nicht gekoppelter Kanal sind Ablehnungen, Telegrams eigenes
   *retry after N* wird befolgt.
+* **Einen E-Mail-Kanal bearbeiten:** Ein leeres Passwortfeld behält das gespeicherte Passwort (seit 4.10.1; früher sendete die Konsole
+  ein leeres, was es entfernte: Ging nach dem Bearbeiten des Kanals keine E-Mail mehr hinaus, geben Sie das Passwort erneut ein).
+* **Telegram** (*Einstellungen → Benachrichtigungen*, 4.10.1): Fügen Sie das Token eines mit @BotFather erstellten Bots ein. Der Kanal sendet
+  nichts, bis sein Chat unter *Autopilot → Freigabe per Telefon* gekoppelt ist.
 * **Zusammenfassungen an PagerDuty:** Jede Zusammenfassung (ein Warnungssturm, ein Rückstau) ist ein eigener PagerDuty-Vorfall, und eine
   Rückstau-Zusammenfassung trägt Schweregrad und Bewertung der schwersten enthaltenen Warnung, nicht der ersten (4.5).
 * **Test** eines PagerDuty-Kanals löst den Testvorfall direkt nach dem Eröffnen auf; ein Test an den generischen Webhook
@@ -122,7 +126,7 @@ der Datenbank geschrieben und von dort gesendet, sodass Sie sehen können, wo si
 
 ## Welche Warnungen ein Kanal erhält: jede oder nur wichtige
 
-Jeder Kanal hat eine Einstellung **Welche Alarme**:
+Jeder Kanal hat eine Einstellung **Welche Warnungen**:
 
 * **nur wichtige** (Standard für einen neuen Kanal) sendet, was es wert ist, jemanden zu unterbrechen: eine Bewertung von 70 oder
   mehr, die Arten, die nie ruhig gehalten werden (Treffer in einer Bedrohungsliste, Rogue-DHCP oder -Router-Advertisement, Änderung einer DHCP-Option,
@@ -130,8 +134,14 @@ Jeder Kanal hat eine Einstellung **Welche Alarme**:
   dergleichen) ab mittel, ein Adresskonflikt, industrielle Steuer- und Schreibbefehle und ein neues unbekanntes Gerät
   ab einer Bewertung von 50. Die tägliche Zusammenfassung wird nur gesendet, wenn sie einen Anbieter nennt, den ein Infrastruktur- oder Industriegerät
   noch nie verwendet hatte. Routineereignisse werden nie gesendet: Sie stehen in der Konsole und in der täglichen Zusammenfassung.
-* **Jeder Alarm ab der Mindestpunktzahl** ist, was ein Kanal immer getan hat. Ein Kanal, der vor dieser
+* **Jede Warnung ab der Mindestpunktzahl** ist, was ein Kanal immer getan hat. Ein Kanal, der vor dieser
   Einstellung existierte, behält sie; ein Upgrade ändert nichts an dem, was ein Pager erhält, bis Sie es am Kanal ändern.
+
+Ein Kanal, der nur die tägliche Zusammenfassung nimmt oder dessen Richtlinie *Autopilot* ist, erhält keine Nachrichten über Vorfälle
+(seit 4.10.1): Die Zusammenfassung und die eigenen Nachrichten von Autopilot tragen sie. Ein Kanal, der nur wichtige Warnungen nimmt und auf
+Vorfälle eingestellt ist, erhält einen Vorfall nur, wenn mindestens eine seiner Warnungen wichtig ist oder seine Priorität *sofort handeln* ist (seit 4.10.1;
+vorher jeden Vorfall ab der Mindestpunktzahl des Kanals). Ein Vorfall, der später *sofort handeln* wird, wird dann gesendet, und
+eine wichtige Warnung, die zu einem Vorfall kommt, den der Kanal nicht erhalten hat, wird einzeln gesendet.
 
 ## Autopilot und Ihre Kanäle
 
@@ -150,7 +160,7 @@ listet jede solche Akzeptanz mit ihrem Ablauf und einem Knopf, sie zurückzunehm
 
 Ein Routineereignis (eine neue Adresse eines Anbieters, den ein Gerät schon nutzt, zufällige Peer-to-Peer-Ports, ein abwesendes Telefon,
 ein Volumen weit innerhalb dessen, was ein Gerät normalerweise sendet, und Ähnliches) wird nicht gelöscht und nicht versteckt: Es wird **ruhig gehalten**. Es wird als
-`info`-Ereignis mit einem Vermerk des Grundes gespeichert (`raw_details.quiet`: der Grundcode, das Rauschprofil des Geräts, ein einfacher Satz
+`info`-Ereignis mit einem Vermerk des Grundes gespeichert (`raw_details.quiet`: der Grundcode, das Ruheprofil des Geräts, ein einfacher Satz
 und was es gewesen wäre), gezählt und in der **täglichen Zusammenfassung** aufgeführt. Nichts Leises wird je
 an einen Kanal gedrängt.
 
@@ -168,24 +178,14 @@ an einen Kanal gedrängt.
   Änderung des Fingerabdrucks, ein Konflikt an der Adresse des Gateways und ein neues Gerät mit Hersteller-MAC immer ausgelöst. Ebenso
   jedes Ereignis mit einem riskanten Port, einer Adresse aus einer Bedrohungsliste, 10 MB oder mehr an einen neuen Anbieter oder 200 MB oder mehr in fünf Minuten
   von einem Gerät, das kein Server ist.
-* **Rauschprofile** (standard, IoT cloud, personal, infrastructure, industrial) entscheiden, welche Routineereignisse für ein Gerät ruhig
+* **Ruheprofile** (standard, IoT cloud, personal, infrastructure, industrial) entscheiden, welche Routineereignisse für ein Gerät ruhig
   gehalten werden. DENIS schlägt eines aus dem Gerätetyp vor; ändern Sie es im Gerätepanel. Die Seite Regeln
   listet jedes Profil, wie viele Geräte es haben und was es ändert.
 * **Diesen Anbieter für dieses Gerät erlauben** (im Dialog einer Warnung): hält einen Anbieter als einen fest, den dieses Gerät nutzt, sodass, was es als Nächstes tut,
   ruhig gehalten wird. Es fügt keine Ausnahme hinzu und steht im Audit-Protokoll. Ein Administrator kann ihn für jedes Gerät eines
   Profils erlauben. **Alle ähnlichen bestätigen** schließt jede offene Warnung derselben Art zum selben Anbieter aus den
   letzten 7 Tagen (nie für die oben genannten Arten).
-* **Das ist normal** (Dialog einer Warnung; editors und Administratoren): bestätigt die Warnung als erwartetes Verhalten und
-  speichert eine Ausnahme für 90 Tage (1 bis 365; ein Administrator der gesamten Installation kann auch *Kein Ablauf* wählen,
-  mit dem Hinweis, dass dies spätere Warnungen derselben Art dauerhaft verbirgt, bis sie entfernt wird, 4.6.2). *Diese Regel bei diesem
-  Gerät*, *diese Regel, dieses Gerät und dieses
-  Ziel* oder *alles Gewöhnliche auf diesem Gerät*. Eine spätere Warnung, die sie abdeckt, wird ruhig gehalten (Grund
-  `owner_exception`, mit dem Ersteller der Ausnahme), nie verworfen: **Ruhige anzeigen** listet sie, die tägliche Zusammenfassung und die
-  Zähler zählen sie, und `GET /api/rules/normal/suppressed` listet sie je Ausnahme. Entfernen Sie eine Ausnahme auf der Seite
-  Regeln (Administratoren), und die Regel warnt wieder; läuft sie ab, geschieht dasselbe. Sie deckt nie die oben genannten, nie ruhig
-  gehaltenen Arten ab, keine Warnungen zu Adressansprüchen und neuen Geräten, keine Warnung mit einem riskanten Port, einer Adresse aus einer Bedrohungsliste oder
-  einer großen Übertragung, keine Ihrer eigenen Regeln (sie haben ihre eigenen Ausnahmen) und keine industrielle Warnung hohen Schweregrads; auch die
-  Wahl für das ganze Gerät deckt nie eine industrielle oder schwere Warnung ab.
+* **Das ist normal** (Dialog einer Warnung; editors und Administratoren): bestätigt die Warnung als erwartetes Verhalten und speichert eine Ausnahme für 90 Tage (1 bis 365; ein Administrator der gesamten Installation kann auch *Kein Ablauf* wählen, mit dem Hinweis, dass dies spätere Warnungen derselben Art dauerhaft verbirgt, bis sie entfernt wird, 4.6.2). *Diese Regel bei diesem Gerät*, *diese Regel, dieses Gerät und dieses Ziel* oder *alles Gewöhnliche auf diesem Gerät*. Eine spätere Warnung, die sie abdeckt, wird ruhig gehalten (Grund `owner_exception`, mit dem Ersteller der Ausnahme), nie verworfen: **Ruhige anzeigen** listet sie, die tägliche Zusammenfassung und die Zähler zählen sie, und `GET /api/rules/normal/suppressed` listet sie je Ausnahme. Entfernen Sie eine Ausnahme auf der Seite Regeln (Administratoren), und die Regel warnt wieder; läuft sie ab, geschieht dasselbe. Sie deckt nie die oben genannten, nie ruhig gehaltenen Arten ab, keine Warnungen zu Adressansprüchen und neuen Geräten, keine Warnung mit einem riskanten Port, einer Adresse aus einer Bedrohungsliste oder einer großen Übertragung, keine Ihrer eigenen Regeln (sie haben ihre eigenen Ausnahmen) und keine industrielle Warnung hohen Schweregrads; auch die Wahl für das ganze Gerät deckt nie eine industrielle oder schwere Warnung ab. Bei einer Warnung, die sie nie abdecken kann, sagt der Dialog dies und warum, sobald er sich öffnet, ohne Formular (seit 4.10.1); ein Administrator bekommt dort stattdessen den Weg zu *Diese Regel für dieses Gerät stummschalten …*, dessen Warnungen dann gar nicht gespeichert werden.
 * **Wie oft auf jede Regel reagiert wurde**: DENIS hält je Regel und Tag fest, wie viele Warnungen ausgelöst, ruhig gehalten,
   als behoben, falsch oder erwartet bestätigt, automatisch geschlossen oder in einen Vorfall gelegt wurden und wie viele nach einer Woche niemand
   geprüft hatte. Es sind nur Zählungen (keine Adressen), 400 Tage aufbewahrt, unabhängig von der Aufbewahrung der Ereignisse.
@@ -193,7 +193,7 @@ an einen Kanal gedrängt.
 * **Ausgeschaltete Regeln** beurteilen nichts, lösen also nichts aus, und keiner Ihrer Kanäle hört davon: Eine in einer
   Version neue Regel kommt ausgeschaltet an (siehe [Neue Regeln in einer Version](detection-rules.md#neue-regeln-in-einer-version)). Die Probezeiten, die 4.4.0 hatte, wurden
   in 4.4.1 entfernt ([Trials (removed in 4.4.1)](detection-rules.md#probezeiten-in-441-entfernt)).
-* **Niedrige Warnungen automatisch schließen** (*Einstellungen → Benachrichtigungen → Routinealarme ruhig halten*, standardmäßig aus): Eine niedrige Warnung, die
+* **Niedrige Warnungen automatisch schließen** (*Einstellungen → Benachrichtigungen → Routinewarnungen ruhig halten*, standardmäßig aus): Eine niedrige Warnung, die
   3 bis 30 Tage lang (standardmäßig 7) nicht wieder aufgetreten ist (gleiches Gerät, gleiche Art und gleicher Anbieter), wird vom System bestätigt.
   Der Verlauf der Warnung sagt das, und es kann rückgängig gemacht werden. Mittlere und hohe Warnungen, die oben genannten Arten und Warnungen eines Vorfalls,
   den noch niemand behoben hat (offen oder bestätigt, egal wie lange er her ist), werden nie auf diese Weise geschlossen.
@@ -201,8 +201,7 @@ an einen Kanal gedrängt.
   Er wirkt innerhalb von Sekunden.
 * Die Warnungsliste ist standardmäßig nach **Priorität** geordnet: zuerst Warnungen in einem Vorfall, dann die Arten, die nie
   ruhig gehalten werden, dann die höchste Bewertung, dann die neueste.
-* `GET /api/quiet/counters`, `GET /api/digest` und `GET/PUT /api/noise` lesen und ändern all dies
-  (siehe die API-Referenz); `/metrics` hat `denis_alerts_quieted_total{kind,reason}` und `denis_digest_devices`.
+* `GET /api/quiet/counters`, `GET /api/digest` und `GET/PUT /api/noise` lesen und ändern all dies (siehe die API-Referenz); `/metrics` hat `denis_alerts_quieted_total{kind,reason}` und `denis_digest_devices` (die neueste Zusammenfassung jedes Standorts, zusammengezählt).
 
 Offline spielt das projekteigene Noise-Replay-Werkzeug diese Richtlinienschicht über einen CSV-Export der Warnungen nach, und ein zweites Werkzeug
 macht einen Export sicher zum Weitergeben. Keines ist Teil des Release-Pakets.
@@ -233,7 +232,7 @@ die Switch-Port-Nachrichten nennen die Person nur auf ihrer eigenen Zeile *By*.
 ## Das Benachrichtigungszentrum
 
 Die Glocke in der oberen Leiste, zwischen dem Hell/Dunkel-Schalter und Ihrem Konto, listet, was Sie wissen sollten: Aktionen, die DENIS
-ausgeführt hat oder nicht bestätigen konnte, freigegebene, verlängerte oder beendete Blockierungen, was Automatisierung oder Autopilot getan haben, das
+ausgeführt hat oder nicht bestätigen konnte, aufgehobene, verlängerte oder beendete Blockierungen, was Automatisierung oder Autopilot getan haben, das
 erreichte stündliche Aktionslimit, ein Connector, den DENIS nicht erreichen konnte, Änderungen am Notschalter, den Laborschaltern und
 der Nicht-anfassen-Liste, ein Standort, dessen Agent sich nicht mehr meldet, eine fehlgeschlagene Sicherung, eine verfügbare oder
 installierte Aktualisierung, die Lizenz und ein MSP, der eine Fernsitzung öffnet. Eine ausfallende und zurückkehrende Erfassungsschnittstelle wird
@@ -276,7 +275,7 @@ hier ebenfalls erscheinen.
 
 *Infrastruktur* ist eine Kategorie des Benachrichtigungszentrums (der Glocke und ihrer Filter), verwendet vom [Port-Zustand](switches.md#portzustand-datenverkehr-fehler-und-neustarts-experimentell-460)
 (Experimentell): eine überwachte Verbindung, die ausgefallen ist, ein Switch, der neu gestartet ist, ein Switch, der von diesem Server aus nicht gelesen werden kann, und
-die Markierungen *errors* und *busy* an einem Port. Dies sind **Hinweise, keine Warnungen**: Sie haben keine Bewertung, eröffnen nie einen Vorfall,
+die Markierungen *errors* und *stark ausgelastet* an einem Port. Dies sind **Hinweise, keine Warnungen**: Sie haben keine Bewertung, eröffnen nie einen Vorfall,
 starten nie eine Erkennungsregel, eine Reaktion, einen Blockiervorschlag oder einen Autopilot-Vorschlag und ändern nie etwas an einem
 Switch. Welcher Hinweis welche Person und welchen Kanal erreicht, steht in der Tabelle unter
 [what is announced](switches.md#portzustand-wie-ein-switch-gelesen-wird-und-was-gemeldet-wird-460). Wie jede Kategorie kann sie
@@ -367,12 +366,7 @@ Empfänger. Ein abgelehnter Test antwortet mit dem Code `outbound_local_refused`
 
 ## Außerdem verfügbar
 
-* `--webhook <url>` auf der Kommandozeile: ein einfacher Slack-/Discord-kompatibler Text-Webhook (älter; die Kanäle
-  oben sind leistungsfähiger und können ohne Neustart bearbeitet werden). Seit 4.4 wird er wie jeder Kanal in der Datenbank
-  gehalten: Warnungen überstehen einen Neustart und einen Ausfall von bis zu 24 Stunden, und jede Anfrage trägt einen `Idempotency-Key` und
-  einen Header `X-Denis-Event-Id` (der Rumpf ist unverändert). Wie die Kanäle ist er während des Wartungsmodus und
-  für ein stummgeschaltetes Gerät still. `--webhook-volatile` (oder `DENIS_WEBHOOK_VOLATILE=1`) bringt das alte Verhalten im Arbeitsspeicher für
-  eine weitere Version zurück.
+* `--webhook <url>` auf der Kommandozeile: ein einfacher Slack-/Discord-kompatibler Text-Webhook (älter; die Kanäle oben sind leistungsfähiger und können ohne Neustart bearbeitet werden). Seit 4.4 wird er wie jeder Kanal in der Datenbank gehalten: Warnungen überstehen einen Neustart und einen Ausfall von bis zu 24 Stunden, und jede Anfrage trägt einen `Idempotency-Key` und einen Header `X-Denis-Event-Id` (der Rumpf ist unverändert). Wie die Kanäle ist er während des Wartungsmodus und für ein stummgeschaltetes Gerät still. Die Option `--webhook-volatile` (die Warteschlange im Arbeitsspeicher von 4.3) bewirkt seit 4.10.1 nichts mehr und wird in der nächsten Version entfernt.
 * [SIEM-Export (CEF/LEEF/JSON) und OpenObserve](export.md) für SIEMs und Protokollplattformen — mit eigenem, getrenntem
   Strom **Vorfälle**, neben der Gruppierung je Kanal oben.
 * [Vorfälle](incidents.md): wie zusammengehörige Warnungen überhaupt gruppiert werden und was die Priorität einer gruppierten
@@ -389,12 +383,12 @@ Verbindungen zwischen dem Gerät und dieser Seite um die Zeit der Warnung. Die [
 und die nachgeschlagenen Namen, aus denen sie entsteht, werden früher gelöscht: nach der Aufbewahrungsfrist oder nach dem Platzlimit, sobald die Warnung
 bestätigt ist. Die Aufzeichnung lebt so lange wie die Warnung, bestätigt oder nicht, und steht in den Sicherungen.
 
-Der Warnungsdialog zeigt sie unter **Beweise** als **Verbindungen hinter diesem Alarm**; Skripte lesen sie mit
+Der Warnungsdialog zeigt sie unter **Beweise** als **Verbindungen hinter dieser Warnung**; Skripte lesen sie mit
 `GET /api/events/{id}/evidence` ([API](api.md)).
 
 * **Was Sie sehen:** eine Tabelle der Verbindungen (Zeit und wie jede endete, wer sie öffnete, Dienst und Ports, die Adresse der anderen
   Seite, Bytes und Pakete, Notizen), die nachgeschlagenen Namen mit ihrer jeweiligen Herkunft und in Worten, was nicht erfasst wurde oder
-  nicht festgestellt werden kann. Ein leeres Feld sagt „not recorded“. Solange die Aufzeichnung noch nicht geschrieben ist, sagt der Dialog, wann sie fällig ist; eine
+  nicht festgestellt werden kann. Ein leeres Feld sagt „nicht aufgezeichnet“. Solange die Aufzeichnung noch nicht geschrieben ist, sagt der Dialog, wann sie fällig ist; eine
   Warnung ohne eine sagt, warum. Eine nicht lesbare Aufzeichnung wird als solche angezeigt, mit **Erneut versuchen**, nie als leere Liste.
 * **Unter Datenverkehr öffnen** öffnet die Seite [Datenverkehr](traffic.md), gefiltert auf das Gerät der Warnung und die Adresse der anderen Seite,
   über alles, was noch gespeichert ist. Datenverkehr kann weniger enthalten als die Aufzeichnung (Zeilen werden früher gelöscht) oder mehr. Eine
@@ -445,7 +439,7 @@ Seit 4.6.0 öffnet sich eine Warnung in einem Layout, in dieser Reihenfolge (in 
 * **Der Kopf:** der Name der Regel als Titel, der Schweregrad in Worten, die Bewertung, die Zeit und der Zustand (*Offen*,
   *Bestätigt* oder *still gehalten*) und **×** zum Schließen. Ein Bildschirmleser kündigt den Dialog mit diesem Titel an.
 * **Der eine Satz** der Warnung und bei einem leisen Ereignis, warum es ruhig gehalten wurde.
-* **Fakten:** das **Gerät** (sein Name öffnet es, seine Hardwareadresse, sein Rauschprofil), das **Ziel** oder die **Gegenstelle**,
+* **Fakten:** das **Gerät** (sein Name öffnet es, seine Hardwareadresse, sein Ruheprofil), das **Ziel** oder die **Gegenstelle**,
   wenn die Warnung eine hat (bei einem Scan: eine private Adresse in Ihrem Netz oder in keinem Ihrer überwachten Netze), was
   **Gesehen** wurde (die Ports, die Adressen; bei einer Regel ohne eigene Fakten ihre bewerteten Gründe) und **Vorher**: wie viele Warnungen
   dieser Regel für dieses Gerät in der Liste sind, die die Konsole geladen hat (keine Zählung aller Zeiten).
@@ -453,7 +447,7 @@ Seit 4.6.0 öffnet sich eine Warnung in einem Layout, in dieser Reihenfolge (in 
   Adresse in keinem Ihrer überwachten Netze* (die eigene Formulierung einer Scan-Regel), *eine gemeinsam genutzte Adresse (Carrier-Grade-NAT oder ein VPN),
   keine öffentliche*, *eine öffentliche Adresse*. Die Klasse wird in der Konsole aus der Adresse selbst ermittelt (in
   `ui/alert-dialog.js` verifiziert); eine lange Liste bricht nach einigen Einträgen ab und sagt „and N more“.
-* **Orientierung**, höchstens drei Zeilen: **Wenn es echt ist**, **Normal, wenn** und **Nächster Schritt**, ein für die Regel geschriebener Satz.
+* **Hinweise**, höchstens drei Zeilen: **Wenn es echt ist**, **Normal, wenn** und **Nächster Schritt**, ein für die Regel geschriebener Satz.
   Die 15 Regeln, die am häufigsten auslösen, haben eine (eine beste Vermutung, welche Regeln das sind: Es werden keine Feldzahlen erhoben); bei
   den anderen ist die dritte Zeile ein Link, *Was zu tun ist*, zum vollständigen Rat der Regel, der unter *Untersuchen* für
   jede Regel erhalten bleibt und weiterhin unverändert an E-Mail und die anderen Kanäle geht.
@@ -465,7 +459,7 @@ Seit 4.6.0 öffnet sich eine Warnung in einem Layout, in dieser Reihenfolge (in 
   **Benachrichtigungen** (was aus jeder Nachricht wurde; er öffnet sich von selbst, wenn eine aufgegeben wurde). **Verlauf** listet, wer was wann entschieden
   hat, wenn jemand es getan hat.
   Ist [RADIUS-Accounting](radius-accounting.md) an (Experimentell) und deckt eine erfasste Netzwerkanmeldung des Geräts die
-  Zeit der Warnung ab, hat *Untersuchen* eine Zeile, *Angemeldet zur Zeit des Alarms: Benutzer, wie, an welchem Zugangsgerät und
+  Zeit der Warnung ab, hat *Untersuchen* eine Zeile, *Angemeldet zur Zeit der Warnung: Benutzer, wie, an welchem Zugangsgerät und
   Port*; wenn der Eintrag zum Gerät gehören kann, ohne sicher zu sein, sagt die Zeile das stattdessen. Sie öffnet den Block
   *Netzwerkanmeldungen* des Geräts. Ohne Accounting oder ohne Anmeldung zu dieser Zeit gibt es keine Zeile.
 * **Die Knöpfe**, die in Sicht bleiben: **Bestätigen** (ein Menü mit dem Grund: behoben, erwartet, Fehlalarm oder keiner;
@@ -481,7 +475,7 @@ Was verschoben wurde und wo die alten Wege jetzt sind:
   Ausnahme einer gewöhnlichen Regel nach 90 Tagen endete. Details unter [Ausnahmen](detection-rules.md#ausnahmen).
 * Das Bestätigen als *Erwartet* oder *Fehlalarm* öffnet das Ausnahmeformular nicht mehr von selbst (im Dialog und in der
   Liste); der Hinweis bietet *Solche Meldungen ruhig halten…* an, das *Das ist normal* öffnet.
-* *Warum diese Bewertung* und *Why you got this* sind ein Abschnitt, *Bewertung und Regeldetails*. Die Zeile „This alert scored N“ ist die
+* *Warum diese Bewertung* und *Warum Sie das erhalten haben* sind ein Abschnitt, *Bewertung und Regeldetails*. Die Zeile „This alert scored N“ ist die
   Bewertung im Kopf. Die eigene Zeile der Warnung wird nicht mehr in ihrem eigenen Zeitverlauf unter *Untersuchen* wiederholt.
 * Die Anbieteraktionen (*Diesen Anbieter für dieses Gerät erlauben*, *Für alle Geräte dieses Profils erlauben*, *Alle ähnlichen
   bestätigen*) sind Einträge von **Mehr**, mit ihrer Erklärung als zweite Zeile.
@@ -499,4 +493,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * An (empfohlen): Routinedinge wie eine neue Adresse eines Anbieters, den ein Gerät schon nutzt, werden als leise Ereignisse gespeichert, in der täglichen Zusammenfassung gezählt und nie gesendet, statt Warnungen zu werden. Nichts wird gelöscht, und riskante Ereignisse (Treffer in Bedrohungslisten, Rogue-DHCP, Portscans, industrielle Schreibbefehle und dergleichen) werden nie ruhig gehalten. Aus: Jedes Ereignis wird wie bisher als Warnung ausgelöst.
 * Standardmäßig aus. Wenn an, wird eine unbestätigte niedrige Warnung, die die gewählte Zahl von Tagen lang nicht wieder aufgetreten ist (gleiches Gerät, gleiche Art, gleicher Anbieter), vom System bestätigt, in ihrem Verlauf als automatisch geschlossen vermerkt und kann rückgängig gemacht werden. Mittlere und hohe Warnungen, riskante Arten und Warnungen in einem offenen Vorfall werden nie auf diese Weise geschlossen.
 
-<!-- source-sha256: 226330bc72a49cac8a11013ad8676f8224f0a2475c780e4fbf6b5d04092012cc -->
+<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->

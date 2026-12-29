@@ -22,23 +22,29 @@ Drei verschiedene Dinge können einen starten, und DENIS sagt Ihnen durch den In
 
 * **Ein erkanntes mehrstufiges Muster.** Bestimmte Folgen von Warnungen desselben Geräts (oder desselben Standorts bei
   netzweiten Problemen) innerhalb eines passenden Zeitfensters sind spezifisch genug, um sie zu benennen:
-  * *Jemand versucht, zum Gateway oder DNS-Server des Netzwerks zu werden* — eskalierende Rogue-DHCP-/RA-Aktivität,
+  * *Jemand versucht, das Gateway oder der DNS-Server des Netzwerks zu werden* — eskalierende Rogue-DHCP-/RA-Aktivität,
     jetzt auch ergänzt um Geräte, die tatsächlich zu einem neuen Resolver wechseln (`dns_resolver_changed` — siehe
     [Passive DNS](passive-dns.md)), was eine gefälschte Ankündigung zu einer echten Umleitung macht.
-  * *Eine nicht autorisierte Station spricht mit einer industriellen Steuerung und ändert sie dann.*
-  * *Ein Gerät kartiert das Netzwerk und sprüht einen Wurm-typischen Port nach außen.*
-  * *Ein Gerät hat das Netzwerk durchsucht und dann zum ersten Mal etwas Neues verwendet.*
-  * *Ein Gerät hat das Netzwerk durchsucht und dann eine Zone betreten, in die es nicht darf* (`lateral_movement`:
+  * *Eine nicht autorisierte Station kommuniziert mit einem Industriecontroller und verändert ihn dann.*
+  * *Ein Gerät kartiert das Netzwerk und verbreitet einen wurmtypischen Port nach außen.*
+  * *Ein Gerät hat das Netzwerk durchsucht und dann erstmals etwas Neues verwendet.*
+  * *Ein Gerät hat das Netzwerk durchsucht und ist dann in eine Zone gewechselt, die ihm nicht erlaubt ist* (`lateral_movement`:
     ein Scan oder ARP-Durchlauf, gefolgt von einer `segmentation_violation` desselben Geräts — siehe
     [Zonen und Richtlinien](segmentation.md)).
-  * *Ein Gerät hat bekanntermaßen bösartige Infrastruktur kontaktiert und zeigt weitere Anzeichen einer Kompromittierung.*
-  * *Ein gerade beigetretenes Gerät hat sofort das Netzwerk sondiert oder sich als etwas anderes ausgegeben.*
-  * *Mehrere zuverlässig erreichbare Geräte sind gemeinsam verstummt.*
+  * *Ein Gerät hat Kontakt zu bekannt bösartiger Infrastruktur aufgenommen und zeigt weitere Anzeichen einer Kompromittierung.*
+  * *Ein Gerät, das sich gerade erst verbunden hat, hat das Netzwerk sofort untersucht oder sich als Netzwerkgerät ausgegeben.*
+  * *Mehrere zuverlässig online befindliche Geräte sind gleichzeitig verstummt.*
+
+  Eine Warnung kann ein Schritt mehrerer davon sein (ein Scan gehört zu vieren): Seit 4.10.1 wird jedes Muster für
+  sich beurteilt, mit seiner eigenen Zeitgrenze, und eine Warnung zählt nur als ein Schritt.
 
   Jedes hat seine eigene Prioritätslogik (unten); der Titel auf der Seite Vorfälle ist genau die Beschreibung in Klartext
   oben — nichts zu entschlüsseln.
-* **Eine einzelne Warnung hohen Schweregrads**, bei einer Art von Warnung, die ernst genug ist, dass sie nie eine zweite Warnung braucht, um ihren
-  eigenen Vorfall zu rechtfertigen (Kontakt mit einer bekanntermaßen bösartigen Adresse, ein Rogue-DHCP-Server, ein ARP-Konflikt am Gateway …).
+* **Eine einzelne Warnung hohen Schweregrads**, bei einer Art von Warnung, die ernst genug ist, dass sie nie eine
+  zweite Warnung braucht, um ihren eigenen Vorfall zu rechtfertigen (Kontakt mit einer bekanntermaßen bösartigen
+  Adresse, ein Rogue-DHCP-Server, ein ARP-Konflikt am Gateway …). Das gilt auch, wenn dasselbe Gerät schon ein
+  früheres, nicht zusammenhängendes Anzeichen hatte, das noch auf ein zweites wartete (4.10.1): Der Vorfall enthält
+  dann beide.
 * **Mehrere nicht zusammenhängende Arten von Warnungen zum selben Gerät, kurz hintereinander** — auch wenn keine davon einzeln
   zu einem der obigen benannten Muster passt, sind zwei oder mehr wirklich verschiedene Arten von Warnungen zu einem Gerät in kurzer Zeit für sich
   einen Blick wert, daher eröffnet DENIS dafür einen schlichten Vorfall „zusammengehörige Warnungen“.
@@ -59,7 +65,7 @@ Ein Vorfall hat drei Zustände, oben auf seiner Detailseite als Leiste angezeigt
 | **Behoben** | eine Entscheidung wurde getroffen | **Abschließen…**: Sie wählen *Behoben*, *Fehlalarm* oder *Erwartetes Verhalten* (erforderlich) und können eine Notiz hinzufügen |
 
 Die Knöpfe sagen genau, was sie tun werden, denn derselbe Satz wird im Verlauf festgehalten: *Abschließen…* öffnet
-mit „12 offene Alarme werden mit dieser Entscheidung geschlossen; 3 bereits geschlossene behalten ihre eigene“. Die Regeln:
+mit „12 offene Warnungen werden mit dieser Entscheidung geschlossen; 3 bereits geschlossene behalten ihre eigene“. Die Regeln:
 
 * **Eine Entscheidung wirkt auf die Warnungen des Vorfalls und nirgendwo sonst.** Bestätigen schließt seine noch offenen Warnungen als
   gesehen (ohne Begründung); Abschließen gibt ihnen Ihre Einstufung, auch den, die dieser Vorfall beim bloßen
@@ -120,6 +126,10 @@ Gerät). Die Kombination ergibt:
 | 🟡 | **Prüfen** | einen Blick wert, wenn Sie dazu kommen |
 | ⚪ | **Kann warten** | geringe Zuversicht und geringe Folgen — wahrscheinlich Rauschen, aber festgehalten, falls doch nicht |
 
+Seit 4.10.1 ist die Auswirkung die höchste des Geräts, das es getan hat, **und des Geräts, dem es angetan wurde**: Ein
+Laptop, der auf eine Steuerung auf Purdue-Ebene 1 schreibt, ist *Jetzt handeln*, obwohl der Laptop selbst wenig zählt.
+Ein Vorfall von vor 4.10.1 wird neu eingestuft, wenn die nächste Warnung zu ihm kommt.
+
 Die Vorfallsliste sortiert zuerst nach Priorität, sodass *Jetzt handeln* und *Heute untersuchen* immer oben stehen, unabhängig davon,
 wann sie eingingen; die Zahl in der Seitenleiste bei **Vorfälle** zählt nur diese beiden. Klicken Sie auf einen Vorfall für das Gesamtbild: ein
 Zeitverlauf aller zugehörigen Warnungen in der Reihenfolge, welche Geräte beteiligt sind, und dieselben Faktoren für Bewertung, Zuversicht und Auswirkung
@@ -164,12 +174,15 @@ neben oder statt dem Strom einzelner Warnungen — siehe [Export](export.md).
 
 ## API
 
-`GET /api/incidents` listet sie (nach Standort gefiltert wie alles andere); `GET /api/incidents/{id}` liefert einen mit seinem
-vollständigen Zeitverlauf und seinen zugehörigen Befunden; `POST /api/incidents/{id}/ack`, `/resolve` (mit erforderlichem `reason`) und
-`/reopen` treffen die Entscheidungen oben; `GET /api/incidents/{id}/log` und `GET /api/events/{id}/log` lesen den Verlauf. Der Verlauf hat seine eigene Aufbewahrung (standardmäßig 3 Jahre, Administratoren können sie unter *Einstellungen → Daten → Datenaufbewahrung* ändern oder für immer behalten)
-und überlebt die Warnungen und Vorfälle: Jede Zeile einer Warnung hält Art, Schweregrad, Bewertung, Gerät und Standort der Warnung fest,
-sodass „wer hat Warnung 123 wann und warum geschlossen“ auch nach ihrem Auslaufen noch beantwortet werden kann.
-`PUT /api/incidents/settings` schaltet den obigen Gruppierungsschalter um. Siehe die [API-Referenz](api.md).
+`GET /api/incidents` listet sie (nach Standort gefiltert wie alles andere; seitenweise mit `?limit=`); `GET
+/api/incidents/{id}` liefert einen mit seinem vollständigen Zeitverlauf und seinen zugehörigen Befunden; `POST
+/api/incidents/{id}/ack`, `/resolve` (mit erforderlichem `reason`) und `/reopen` treffen die Entscheidungen oben; `GET
+/api/incidents/{id}/log` und `GET /api/events/{id}/log` lesen den Verlauf. Der Verlauf hat seine eigene Aufbewahrung
+(standardmäßig 3 Jahre, Administratoren können sie unter *Einstellungen → Daten → Datenaufbewahrung* ändern oder für
+immer behalten) und überlebt die Warnungen und Vorfälle: Jede Zeile einer Warnung hält Art, Schweregrad, Bewertung,
+Gerät und Standort der Warnung fest, sodass „wer hat Warnung 123 wann und warum geschlossen“ auch nach ihrem Auslaufen
+noch beantwortet werden kann. `PUT /api/incidents/settings` schaltet den obigen Gruppierungsschalter um. Siehe die
+[API-Referenz](api.md).
 
 ## Details aus der Konsole
 
@@ -177,4 +190,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 
 * DENIS korreliert zusammengehörige Warnungen im Hintergrund zu Vorfällen mit benannten Mustern (die Seite Vorfälle). Das Ausschalten beendet die Korrelation sofort; die Warnungen und ihre eigene Zustellung bleiben in beiden Fällen unberührt.
 
-<!-- source-sha256: ed6660f4b0e8b023bea9fae2bd77ebacd3fb67bb162ba8ee1d5903417eb4c5e7 -->
+<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->

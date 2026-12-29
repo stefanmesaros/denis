@@ -45,15 +45,18 @@ Un switch de red envía a cada máquina solo el tráfico dirigido a ella, ademá
   [Implementación](deployment.md#una-o-más-interfaces-de-puerto-espejo-para-ver-los-flujos-de-toda-la-red).
 * El **tráfico este-oeste** (tráfico entre dos de sus propios dispositivos: un portátil y el servidor de archivos, un
   HMI y un PLC) **no se registra de forma predeterminada**, ni siquiera con `--flows`: muestra un comportamiento
-  interno que DENIS de otro modo nunca ve. Actívelo por recolector en Ajustes → Captura → Interfaz de red
-  (surte efecto de inmediato), o con `--east-west` en un agente remoto. Se guarda entonces como
-  *aristas de relación*: quién habló con quién, por qué protocolo y puerto, cuándo se vio por primera y última vez, y
-  si se vio al cliente abrir la conexión TCP (`initiator: syn`) o solo se supuso a partir de los
-  números de puerto (`ports`). Tiene límites en cada paso (20.000 parejas de dispositivos por ventana de captura de
-  10 segundos, 256 aristas por dispositivo para los pares entre dispositivos y 256 para las direcciones externas, el
-  periodo de retención general); lo que recortó cada límite está en la página Estado. Nada genera todavía alertas
-  sobre el tráfico este-oeste. Con él desactivado, no se registra nada entre dos de sus propios dispositivos más allá
-  de las conversaciones industriales que DENIS ya decodifica; consulte [Relaciones](#relaciones-y-la-sección-investigar) más abajo.
+  interno que DENIS de otro modo nunca ve. Actívelo por recolector en Ajustes → Captura → Interfaz de red (surte
+  efecto de inmediato), o con `--east-west` en un agente remoto. Se guarda entonces como *aristas de relación*: quién
+  habló con quién, por qué protocolo y puerto, cuándo se vio por primera y última vez, y si se vio al cliente abrir la
+  conexión TCP (`initiator: syn`) o solo se supuso a partir de los números de puerto (`ports`). Tiene límites en cada
+  paso (20.000 parejas de dispositivos por ventana de captura de 10 segundos, 256 aristas por dispositivo para los
+  pares entre dispositivos y 256 para las direcciones externas, el periodo de retención general); lo que recortó cada
+  límite está en la página Estado. Pasado el límite de una ventana, cada uno de los demás dispositivos aún tiene algo
+  de sitio (unos 60 pares), así que un dispositivo que la llena no oculta a los demás (4.10.1; lo mismo para las
+  conexiones a Internet, las consultas de nombres y las conexiones desde Internet). Reglas que lo usan: `lan_scan`, `admin_into_critical` y
+  `segmentation_violation` ([Reglas de detección](detection-rules.md)). Con él desactivado, no se registra nada entre dos de sus propios dispositivos más allá de las
+  conversaciones industriales que DENIS ya decodifica; consulte [Relaciones](#relaciones-y-la-sección-investigar) más
+  abajo.
 * El **DNS pasivo** (también opcional, desactivado de forma predeterminada) lee las respuestas DNS que cruzan la misma
   interfaz y recuerda qué nombre consultó cada dispositivo, pero solo las consultas que realmente la cruzan: un espejo
   del lado LAN (o DENIS ejecutándose en el propio servidor DNS) ve las consultas de cada dispositivo, un espejo del
@@ -159,10 +162,15 @@ Cada dispositivo tiene además una **puntuación de riesgo** (0–100) construid
 hecho: Telnet/RDP/FTP… abiertos, un tipo sin identificar, categorías «sin parches por naturaleza» (IoT, cámaras) y sus
 alertas *sin confirmar* (las recientes y graves cuentan más). Los factores se enumeran en la página del dispositivo.
 **Confirmar** una alerta elimina su contribución: el flujo de trabajo es *investigar → confirmar → el riesgo baja*.
-La criticidad (Editar dispositivo) hace que las alertas sobre un dispositivo importante pesen más. No lee los
-[Hallazgos](detection-rules.md#hallazgos-problemas-permanentes-con-una-solución) propios del dispositivo ni los resultados del
-escáner: una coincidencia con una vulnerabilidad explotada conocida o con el fin de vida útil no eleva por sí sola
-esta puntuación. Esos hechos persistentes son lo que ordena [Principales exposiciones de hoy](#principales-exposiciones-de-hoy).
+Desde la 4.10.1 cada regla dice cuánto pesan sus alertas: las señales de un ataque (un escaneo, una puerta de enlace
+predeterminada cambiada, minería, un servidor DHCP no autorizado) y lo que se sale de lo normal en una red bien
+llevada pueden hacer que un dispositivo sea de alto riesgo; los destinos nuevos, los protocolos en texto claro y cosas
+cotidianas parecidas, y lo que un emisor de syslog solo comunica, suman juntos como máximo 30 puntos. La criticidad
+(Editar dispositivo) hace que las alertas sobre un dispositivo importante pesen más. No lee los
+[Hallazgos](detection-rules.md#hallazgos-problemas-permanentes-con-una-solución) propios del dispositivo ni los
+resultados del escáner: una coincidencia con una vulnerabilidad explotada conocida o con el fin de vida útil no eleva
+por sí sola esta puntuación. Esos hechos persistentes son lo que ordena [Principales exposiciones de
+hoy](#principales-exposiciones-de-hoy).
 
 ## Principales exposiciones de hoy
 
@@ -375,4 +383,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Hallazgos con los que alguien decidió convivir, y por qué. Vuelven a contar cuando vence el plazo o cuando un administrador retira la decisión.
 * DENIS sigue vigilándolos: avisa 14 días y 3 días antes de que venza una decisión, vuelve a escanear los de puertos abiertos una vez al día y anota en el registro de sucesos cuándo ha desaparecido un problema.
 
-<!-- source-sha256: 45ecae84ac6f61269aede6653a33ad94a631b9e0ea7a1180e2189f0e919de7d7 -->
+<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->

@@ -24,24 +24,25 @@ Chaque règle que DENIS crée a l’identifiant et le nom d’affichage `denis-<
 
 ## Configuration
 
-1. **Groupe de blocage.** Dans NSX Manager, créez un **groupe** (*Inventory, Groups*) dédié à DENIS, avec une expression d’adresses IP statique (il peut commencer vide), et une **règle de refus** de pare-feu distribué qui utilise le groupe, près du haut d’une politique de sécurité. **DENIS possède toute l’`IPAddressExpression` de ce groupe.** N’y ajoutez pas d’autres adresses IP à la main : la lecture-modification-écriture suivante de DENIS remplace la liste qu’il a lue. Une expression d’un autre genre (une condition sur une étiquette ou un nom) dans le même groupe est réécrite sans être touchée.
+1. **Groupe de blocage.** Dans NSX Manager, créez un **groupe** (*Inventory, Groups*) dédié à DENIS, avec une expression d’adresses IP statique (il peut commencer vide ; quand DENIS en sort la dernière adresse, il retire toute l’expression, car NSX y demande au moins une adresse : meilleure estimation, pas vérifiée sur un manager), et une **règle de refus** de pare-feu distribué qui utilise le groupe, près du haut d’une politique de sécurité. Réservez le groupe à DENIS. Une adresse que vous y ajoutez à la main y reste : DENIS n’ajoute et ne retire que sa propre adresse et réécrit tout le reste du groupe tel qu’il l’a lu. Un groupe dont la liste d’adresses est liée à une autre condition par **AND** est refusé pour un blocage, car une adresse n’y serait pas bloquée à elle seule.
 2. **Groupe de quarantaine (facultatif).** Créez un second groupe du même genre et vos propres règles pour lui (autorisez DHCP, DNS, NTP et le serveur de remédiation, refusez le reste). Donnez son identifiant à DENIS. Laissez le réglage vide pour désactiver la quarantaine.
 3. **Politique de sécurité pour les règles de refus (uniquement pour les blocages de flux).** Créez une politique de sécurité (*Security, Distributed Firewall*) destinée aux règles de DENIS, dans le même domaine, et donnez son identifiant à DENIS :
    * son **applied to** doit être tout le pare-feu distribué (`DFW`). DENIS refuse une politique à portée restreinte, parce qu’une règle qui s’y trouve ne couvrirait pas toutes les charges de travail ;
    * elle doit être la **première politique de sa catégorie**. DENIS refuse une politique qui a devant elle une autre politique de la même catégorie. La catégorie **Emergency** est évaluée avant toutes les autres et est le bon endroit. Une politique d’une catégorie antérieure (Ethernet, Emergency, Infrastructure, Environment viennent avant Application) est évaluée en premier et peut encore décider la première : DENIS ne peut qu’en avertir ;
    * DENIS met ses règles aux plus petits numéros de séquence libres sous chaque règle qui n’est pas de DENIS. Si vos propres règles de cette politique commencent au numéro 0, ou ne laissent aucun numéro libre devant elles, DENIS refuse. La politique la plus simple est celle qui ne contient que les règles de DENIS.
 4. **Compte NSX Manager.** Créez un compte pour DENIS et donnez-lui un rôle qui peut lire et écrire les groupes et les politiques de sécurité du domaine. **[verify]** Le rôle intégré *Security Engineer* le permet ; il est plus large que ce dont DENIS a besoin, et NSX-T n’a aucun moyen de construire à la main un rôle plus étroit. Pour un connecteur qui ne fait que bloquer et mettre en quarantaine par des groupes (sans règles), le même rôle est nécessaire pour l’écriture de groupe. La lecture, le test et la levée nécessitent le même compte.
-5. **Identifiant de domaine.** La valeur par défaut de NSX-T sur un seul site est `default`. Chaque action enregistre le domaine dans lequel elle a été faite, et sa levée
+5. **ID du domaine.** La valeur par défaut de NSX-T sur un seul site est `default`. Chaque action enregistre le domaine dans lequel elle a été faite, et sa levée
    et sa relecture y vont. Tant que le connecteur a des actions actives, un changement d’identifiant de domaine demande la même confirmation
    qu’un changement des groupes ou de la politique.
-6. Remplissez le connecteur : *URL de base*, *nom d’utilisateur*, *Mot de passe* (secret), *ID du domaine*, *ID du groupe de blocage*, éventuellement *Identifiant du groupe de quarantaine* et *Politique de sécurité pour les règles de refus de DENIS*, et les adresses IP à ne jamais bloquer.
-7. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles sur ce NSX Manager. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. Il faut l’identifiant de politique de sécurité ci-dessus. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
+6. Remplissez le connecteur : *URL de base*, *nom d’utilisateur*, *Mot de passe* (secret), *ID du domaine*, *ID du groupe de blocage*, éventuellement *Identifiant du groupe de quarantaine* et *Politique de sécurité pour les règles de refus de DENIS*, et les adresses IP à ne jamais bloquer. Si NSX Manager a un certificat auto-signé, laissez *Vérifier le certificat TLS* coché et collez-le en PEM dans *Certificat épinglé*.
+7. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles sur ce NSX Manager. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. Il faut l’identifiant de politique de sécurité ci-dessus. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
 
 ## La réalisation, et ce que « fait » veut dire
 
 NSX stocke ce que DENIS écrit comme une *intention*, puis le réalise sur les hôtes, un moment plus tard. DENIS enregistre donc **wait for realization** comme une étape à part après chaque écriture, demande l’état réalisé du groupe ou de la politique, à une seconde d’intervalle, au plus 30 fois :
 
-* `success` ou `partial_success` est terminé ;
+* `success` est terminé ;
+* `partial_success` laisse l’action *non confirmée* : NSX signale certains hôtes sans la modification ;
 * `failed` est une action refusée : la modification que DENIS avait enregistrée est reprise, l’action se termine en *échec*, et si ce nettoyage ne peut pas non plus être réalisé, l’action est *partiellement appliquée* et reste active jusqu’à sa levée ;
 * une interrogation qui s’épuise sans réponse laisse l’action *non confirmée* : la modification est enregistrée dans NSX et peut fort bien être en vigueur, mais DENIS ne le dit pas. Elle peut quand même être levée, et la tâche de réconciliation regarde de nouveau.
 
@@ -49,7 +50,7 @@ La relecture après une écriture lit de nouveau le groupe ou la liste de règle
 
 ## Modifications concurrentes et limites de débit
 
-* **Une écriture de groupe porte la `_revision` qui a été lue.** Si quelqu’un d’autre a modifié le groupe entre-temps, NSX refuse l’écriture (`409` ou `412`), et DENIS relit le groupe et répète la modification, au plus trois fois, au lieu d’écraser l’autre modification. Après la troisième tentative, il refuse et le dit ; le groupe est inchangé. Les anciennes routes (ci-dessous) gardent leur comportement antérieur et n’envoient pas de révision.
+* **Une écriture de groupe porte la `_revision` qui a été lue.** Si quelqu’un d’autre a modifié le groupe entre-temps, NSX refuse l’écriture (`409` ou `412`), et DENIS relit le groupe et répète la modification, au plus trois fois, au lieu d’écraser l’autre modification. Après la troisième tentative, il refuse et le dit ; le groupe est inchangé.
 * **Limites de débit.** NSX Manager répond `429` avec un `Retry-After` quand un client demande trop vite. DENIS attend (au plus 10 secondes à chaque fois) et répète la requête, au plus trois fois. Un `429` qui ne disparaît pas est un refus qui n’a rien changé.
 
 ## Autorisations minimales
@@ -96,9 +97,9 @@ Les instances des versions antérieures continuent de fonctionner et rien ne cha
 
 Avec **Lire les machines virtuelles de cet hôte (lecture seule)** coché (coché pour un nouveau connecteur ; un connecteur créé avant la 4.4 reste désactivé tant que vous ne le cochez pas), DENIS lit les machines virtuelles, leurs interfaces virtuelles, les ports logiques et les segments depuis NSX Manager et dessine chaque machine virtuelle sous l’hôte (nœud de transport) sur lequel elle s’exécute, avec son segment comme port. Seules des requêtes `GET` sont envoyées, avec les mêmes adresse, utilisateur, mot de passe et réglage de certificat que le reste de ce connecteur. Un compte en lecture seule (Auditor) suffit. Étiquettes de preuve :
 
-* `documented` (vérifié le 2026-11-02, guide de l’API NSX de Broadcom) : une réponse de liste est paginée avec un `cursor` qui est renvoyé pour la page suivante, avec `result_count`. HTTP Basic est ce que ce connecteur utilise déjà.
-* `best guess` (les chemins des points de terminaison sont nommés par des outils tiers, par exemple la matrice NSX-T d’IP Fabric ; les listes de champs n’ont pas pu être récupérées, elles se trouvent dans le fichier OpenAPI d’un gestionnaire en fonctionnement sous `/api/v1/spec/openapi/nsx_api.json`) : `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` avec `ip_address` et `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`), et les liens entre eux (`external_id` de la VM = `owner_vm_id` de l’interface ; `lport_attachment_id` de l’interface = `attachment.id` du port ; `logical_switch_id` du port = `unique_id` du segment).
-* `verified` : rien pour l’instant. Aucun NSX Manager n’a répondu à ces appels pour DENIS.
+* **documenté** (vérifié le 2026-11-02, guide de l’API NSX de Broadcom) : une réponse de liste est paginée avec un `cursor` qui est renvoyé pour la page suivante, avec `result_count`. HTTP Basic est ce que ce connecteur utilise déjà.
+* **meilleure estimation** (les chemins des points de terminaison sont nommés par des outils tiers, par exemple la matrice NSX-T d’IP Fabric ; les listes de champs n’ont pas pu être récupérées, elles se trouvent dans le fichier OpenAPI d’un gestionnaire en fonctionnement sous `/api/v1/spec/openapi/nsx_api.json`) : `GET /api/v1/fabric/virtual-machines` (`external_id`, `display_name`, `host_id`, `power_state` = `VM_RUNNING`), `GET /api/v1/fabric/vifs` (`owner_vm_id`, `mac_address`, `lport_attachment_id`), `GET /api/v1/logical-ports` (`attachment.id`, `logical_switch_id`, `address_bindings[]` avec `ip_address` et `vlan`), `GET /policy/api/v1/infra/segments` (`unique_id`, `display_name`, `vlan_ids`), et les liens entre eux (`external_id` de la VM = `owner_vm_id` de l’interface ; `lport_attachment_id` de l’interface = `attachment.id` du port ; `logical_switch_id` du port = `unique_id` du segment).
+* **vérifié** : rien pour l’instant. Aucun NSX Manager n’a répondu à ces appels pour DENIS.
 
 Limites et ce qui est laissé de côté :
 
@@ -111,7 +112,7 @@ Limites et ce qui est laissé de côté :
 
 La console affiche une courte ligne sous chaque champ et une courte note derrière son (i). L’explication complète de chaque champ est ici.
 
-- **Identifiant du groupe de quarantaine (facultatif)** : le groupe que vous avez créé pour la quarantaine. DENIS y déplace une adresse et l’en retire, et rien d’autre (il possède toute la liste d’adresses du groupe) : ce que le groupe peut atteindre est décidé par vos propres règles de pare-feu distribué. DENIS ne crée jamais de règle d’autorisation. Laissez vide pour désactiver la quarantaine.
+- **Identifiant du groupe de quarantaine (facultatif)** : le groupe que vous avez créé pour la quarantaine. DENIS y déplace une adresse et l’en retire, et rien d’autre (une adresse que vous avez ajoutée à la main reste) : ce que le groupe peut atteindre est décidé par vos propres règles de pare-feu distribué. DENIS ne crée jamais de règle d’autorisation. Laissez vide pour désactiver la quarantaine.
 - **Politique de sécurité pour les règles de refus de DENIS (facultatif)** : la politique de sécurité que vous avez créée pour les règles de refus de DENIS, dans le même domaine, appliquée à tout le pare-feu distribué et première de sa catégorie. DENIS n’y ajoute et n’y supprime que ses propres règles et ne modifie jamais la politique. Nécessaire uniquement pour « Autoriser DENIS à créer des règles de refus ».
 - **Autoriser DENIS à créer des règles de refus sur ce pare-feu** : désactivé par défaut. Une fois activé, DENIS peut créer une règle drop par blocage de flux dans la politique de sécurité nommée ci-dessus, avec les plus petits numéros de séquence de cette politique, nommée denis-... et étiquetée denis-owner, et la supprimer quand l’action se termine. Il ne crée jamais de règle d’autorisation. Une mauvaise règle de refus peut couper du trafic.
 
@@ -124,8 +125,19 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
   à la main.
 * **4.6.1 : une lecture de groupe que DENIS ne peut pas lire n’est jamais écrasée.** Une réponse qui n’est pas un groupe avec sa révision est une
   erreur, et non un groupe vide ; chaque modification de groupe porte la révision à partir de laquelle elle a été construite (NSX la refuse quand le groupe a changé
-  entre-temps : best guess d’après la documentation, non vérifié sur un vrai NSX Manager), et DENIS modifie un groupe une seule fois à la fois.
+  entre-temps : meilleure estimation d’après la documentation, non vérifié sur un vrai NSX Manager), et DENIS modifie un groupe une seule fois à la fois.
 * **`partial_success` n’est pas « réalisé ».** NSX Manager signale certains hôtes sans la modification ; l’étape est *Inconnu* avec
   « réalisé sur certains hôtes seulement », et l’action reste *non confirmée* jusqu’à ce que NSX signale une réussite complète.
 
-<!-- source-sha256: a011977c2e53bf4485aaaacea030b38e563293b0d8ccb094b909f0177301d96c -->
+### 4.10.1
+
+* **Un blocage de flux dont les règles ont été déplacées, désactivées ou modifiées dans NSX Manager, ou qui a perdu
+  une de ses deux règles, est un écart :** l’action reste ouverte avec un avis. Elle n’est fermée comme disparue que
+  lorsque aucune des deux règles n’est plus dans la politique, ou que la politique elle-même a disparu du domaine de
+  l’action.
+* **La politique pour les règles de DENIS a besoin d’un numéro de séquence inférieur à celui de toute autre politique
+  de sa catégorie.** Un numéro égal est refusé aussi, car NSX ne dit pas laquelle des deux il applique en premier
+  (meilleure estimation, pas vérifiée sur un vrai NSX Manager). Quand une autre politique est placée devant elle plus
+  tard, la vérification régulière montre un écart.
+
+<!-- source-sha256: b7c91cb46a3d0f49167861f875e08f1768cc703b4dbab90125a707828b6d363d -->

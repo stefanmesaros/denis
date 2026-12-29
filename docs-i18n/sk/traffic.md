@@ -2,7 +2,7 @@
 
 *Toto je strojový preklad, ktorý neskontroloval rodený hovoriaci slovenčiny. Záväzná je [anglická stránka](../../docs/traffic.md).*
 
-Stránka **Prevádzka** (skupina ponuky *Prevádzka*, pred *Udalosťami*; adresa `#traffic`) je jeden zoznam toho, s čím
+Stránka **Prevádzka** (skupina ponuky *Záznamy*; adresa `#traffic`) je jeden zoznam toho, s čím
 zariadenia vo vašej sieti komunikovali, od najnovšieho, za **všetky zariadenia**. Je to ten istý záznam, aký ukazuje
 vlastná karta *Prevádzka* každého zariadenia, s filtrami, takže sa môžete spýtať „ktoré zariadenia komunikovali s
 touto adresou“, „kto za poslednú hodinu použil port 3389“ alebo „na čo sa preložilo meno“ bez otvárania zariadení po
@@ -10,48 +10,52 @@ jednom.
 
 ![Stránka Prevádzka na demo údajoch: jeden riadok na zariadenie, vzdialenú adresu a službu, s protokolom, smerom, vzdialeným portom, vyhľadaným menom a poznámkami, napríklad port služby odhadnutý. Zariadenia a adresy sú vymyslené.](../../docs/img/traffic.png)
 
-**Kto ju smie otvoriť.** Každý prihlásený človek, nech má akúkoľvek rolu. Človek obmedzený na niektoré lokality vidí
+**Kto ho smie otvoriť.** Každý prihlásený človek, nech má akúkoľvek rolu. Človek obmedzený na niektoré lokality vidí
 iba zariadenia tých lokalít a žiadny riadok ani počet inej lokality. **API token ju čítať nemôže** (token je spôsob,
 akým záznamy odchádzajú vo veľkom): cesty odpovedajú `403 token_refused`. Technik poskytovateľa spravovaných služieb
 smie hľadať v jednom zákazníkovi naraz; vyhľadávanie naprieč zákazníkmi neexistuje a technik **nesmie exportovať**.
 
-**Nakoľko je to isté.** Všetko na tejto stránke je zdokumentované (documented) správanie kódu 4.9.0. Rýchlosť
-vyhľadávania vo veľkej databáze sa na skutočnej inštalácii zatiaľ nemerala: čísla rozpočtu nižšie sú best guess.
+**Ako isté.** Všetko na tejto stránke je zdokumentované (zdokumentované) správanie kódu 4.9.0. Rýchlosť
+vyhľadávania vo veľkej databáze sa na skutočnej inštalácii zatiaľ nemerala: čísla rozpočtu nižšie sú najlepší odhad.
 
 ## Čo riadok je a čo nie je
 
 Stránka zobrazuje tri druhy riadkov (vyberá ich ponuka **Záznam**: všetko, *Pripojenia*, *Vzťahy*,
 *Vyhľadávania mien*):
 
-* **Spojenie** (od 4.9.0, [čiara spojenia](operations.md#čiary-spojení)): jedno spojenie alebo jeden beh aktivity
-  zariadenia s jednou službou, umiestnený na svojom **začiatku**, s trvaním a tým, ako skončil. Kde sa čiary
-  nezapísali, stránka to povie ([Stratené záznamy](#stratené-záznamy)). Čiary spojení nie sú súčasťou záloh: po
+* **Spojenie** (od 4.9.0, [riadok spojenia](operations.md#riadky-spojení)): jedno spojenie alebo jeden beh aktivity
+  zariadenia s jednou službou, umiestnený na svojom **začiatku**, s trvaním a tým, ako skončil. Kde sa riadky
+  nezapísali, stránka to povie ([Stratené záznamy](#stratené-záznamy)). Riadky spojení nie sú súčasťou záloh: po
   obnovení začínajú prázdne.
 * **Vzťah**: zariadenie, druhá strana, transport a port služby s časom prvého a posledného videnia. Päťdesiat spojení
   na tú istú službu je jeden vzťah, ktorého čas sa posúva. Keď je miesto na záznamy plné, vzťahy sa uchovávajú dlhšie
-  ako čiary, takže „toto zariadenie komunikovalo s tou adresou“ sa dá zodpovedať ďalej.
+  ako riadky, takže „toto zariadenie komunikovalo s tou adresou“ sa dá zodpovedať ďalej.
 * **Vyhľadané meno**: na čo sa zariadenie spýtalo DNS, a adresa, ktorá odpovedala (iba, keď je zapnuté
   [pasívne DNS](passive-dns.md)).
 
-Čo je čiara spojenia vo 4.9.0 (documented): čiary sa robia z desaťsekundových okien tokov, jedna na beh aktivity
-(skončí po 60 sekundách ticha a po hodine sa rozdelí, ďalší riadok hovorí *pokračovanie*). **Zdrojový port** čiary je
-port klienta z jej prvého paketu (vlastný port zariadenia, keď spojenie otvorilo, a druhej strany, keď ho otvorila
+Čo je riadok spojenia vo 4.9.0 (zdokumentované): riadky sa robia z desaťsekundových okien tokov, jeden na beh aktivity
+(skončí po 60 sekundách ticha a po hodine sa rozdelí, ďalší riadok hovorí *pokračovanie*). **Zdrojový port** riadka je
+port klienta z jeho prvého paketu (vlastný port zariadenia, keď spojenie otvorilo, a druhej strany, keď ho otvorila
 ona), s poznámkou *možné ďalšie zdrojové porty*: beh aktivity môže obsahovať veľa spojení a zaznamená sa iba port
 prvého paketu. Zachytávanie číta prepínač raz za desaťsekundové okno, takže prvé okno po zapnutí zaznamenávania
-(alebo po spustení DENIS) zdrojové porty nenesie: čiara, ktorá sa v ňom otvorí, prevezme port svojho ďalšieho okna,
-ak príde skôr, než sa čiara zapíše (30 sekúnd po jej začiatku); čiara, ktorá skončí v tom prvom okne alebo sa zapíše
-skôr, ho nemá. Čiary zaznamenané skôr, než DENIS začal zdrojové porty zapisovať, čiary medzi dvoma zariadeniami a
-čiary od agentov ho nemajú. Jej smer je známy iba pre prevádzku medzi dvoma zariadeniami. Polia pre jedno spojenie
+(alebo po spustení DENIS) zdrojové porty nenesie: riadok, ktorý sa v ňom otvorí, prevezme port svojho ďalšieho okna,
+ak príde skôr, než sa riadok zapíše (30 sekúnd po jeho začiatku); riadok, ktorý skončí v tom prvom okne alebo sa zapíše
+skôr, ho nemá. Riadky zaznamenané skôr, než DENIS začal zdrojové porty zapisovať, riadky medzi dvoma zariadeniami a
+riadky od agentov ho nemajú. Jeho smer je známy iba pre prevádzku medzi dvoma zariadeniami. Polia pre jedno spojenie
 videné otvorené (kto ho zatvoril, reset, „otvorené zvonku“) sú v odpovedi aj na stránke a ostávajú prázdne, kým
 DENIS nezačne zaznamenávať jednotlivé spojenia zo zachytávania; stránka pri nich zatiaľ zobrazuje `–`.
 
+* **Bajty** počítajú každý paket jeho dĺžkou v sieti. Paket rozdelený na IP fragmenty sa počíta celý (od 4.10.1,
+  predtým iba jeho prvý fragment): ostatné fragmenty sa pripočítajú k spojeniu prvého. Keď DENIS prvý fragment nevidel
+  alebo ho videl ako posledný, sú bajty internetového spojenia vo vlastnom riadku s portom 0 a medzi dvoma vašimi
+  zariadeniami sa nepočítajú. Zrkadlo, ktoré doručí každý paket dvakrát, počíta fragmenty dvakrát (pozri
+  [duplikáty](deployment.md)).
 * **Naposledy videné** je pri vzťahu začiatok posledného desaťsekundového zachytávacieho okna, v ktorom bol videný,
-  nie čas každého spojenia; pri čiare spojenia je to **začiatok** čiary (čiara sa neposúva, keď pokračuje).
+  nie čas každého spojenia; pri riadku spojenia je to **začiatok** riadka (riadok sa neposúva, keď pokračuje).
 * **IP zariadenia** je adresa, ktorú zariadenie má *teraz*, nie adresa, ktorú malo v čase záznamu.
 * **Vzdialený port** je port *služby*. Vyhľadanie mena žiadny port zaznamenaný nemá. Stĺpec **Zdrojový port** (port na
-  strane, ktorá otvorila jedno spojenie; v ponuke Stĺpce, predvolene vypnutý) ukazuje port čiary spojenia, ktorá ho
-  má, s filtrom a *Iba toto* / *Nie toto*. Vzťah pokrýva veľa spojení, takže ho nemá: ukazuje `–` a povie to, keď naň
-  ukážete; čiara bez neho ukazuje `–` s *nezaznamenané* (staršia čiara, čiara medzi dvoma zariadeniami alebo od
+  strane, ktorá otvorila jedno spojenie; v ponuke Stĺpce, predvolene vypnutý) ukazuje port riadka spojenia, ktorý ho má, s filtrom a *Iba toto* / *Nie toto*. Vzťah pokrýva veľa spojení, takže ho nemá: ukazuje `–` a povie to, keď naň
+  ukážete; riadok bez neho ukazuje `–` s *nezaznamenané* (starší riadok, riadok medzi dvoma zariadeniami alebo od
   agenta, pozri vyššie).
 * **Smer.** Pri spojení vo vnútri siete DENIS často vie, kto ho otvoril: `→ odchádzajúce · potvrdené` (bol videný
   handshake) alebo `→ odchádzajúce · odhadnuté` (pravidlo portu). Pri prevádzke do internetu samotný vzťah nehovorí:
@@ -59,9 +63,9 @@ DENIS nezačne zaznamenávať jednotlivé spojenia zo zachytávania; stránka pr
   zariadenia obsahuje dokončený handshake, ktorý táto vonkajšia adresa otvorila na tento port (dôkaz za pravidlom
   [`inbound_from_public`](detection-rules.md#inbound_from_public-pripojila-sa-verejná-adresa-potrebuje---flows)).
   Je to odhad, nikdy „potvrdené“: handshake dokazuje jedno spojenie, riadok zastupuje mnohé. Na stranu sa čítajú
-  základné línie najviac 32 zariadení (best guess, treba odmerať); riadky ďalších zariadení ostávajú „nezistené“.
-  Filter Smer pracuje s tým, čo riadky ukladajú: jeho **prichádzajúce** nájde iba čiary spojení (čiara ukladá, kto ju
-  otvoril; `in` vzťahu je odhad vyššie, urobený po čítaní). Smer čiary je *potvrdené* pri spojení videnom otvorené
+  základné línie najviac 32 zariadení (najlepší odhad, treba odmerať); riadky ďalších zariadení ostávajú „nezistené“.
+  Filter Smer pracuje s tým, čo riadky ukladajú: jeho **prichádzajúce** nájde iba riadky spojení (riadok ukladá, kto ju
+  otvoril; `in` vzťahu je odhad vyššie, urobený po čítaní). Smer riadka je *potvrdené* pri spojení videnom otvorené
   alebo porte služby určenom handshakom, inak *odhadnuté*.
 * Uchováva sa **najviac 512 vzťahov na zariadenie** (256 s inými zariadeniami, 256 s vonkajšími adresami; nedávne a
   opakujúce sa) a **1 024 vyhľadaných mien na zariadenie**. Staršie ciele zariadenia ostávajú v jeho vlastnom okne.
@@ -103,7 +107,7 @@ fokus sa vráti na riadok. Dialóg je snímka riadka v okamihu, keď ste ho otvo
 
 ### Pakety v každom smere a TCP handshake
 
-Od 4.10.0 čiara spojenia zaznamenaná vlastným zachytávaním DENIS alebo agentom 4.10.0 či novším hovorí, koľko paketov
+Od 4.10.0 riadok spojenia zaznamenaná vlastným zachytávaním DENIS alebo agentom 4.10.0 či novším hovorí, koľko paketov
 zariadenie **odoslalo** a **prijalo**, a pri TCP, ako ďaleko sa spojenie dostalo:
 
 | Čo hovorí záznam | Čo DENIS videl |
@@ -117,8 +121,8 @@ zariadenie **odoslalo** a **prijalo**, a pri TCP, ako ďaleko sa spojenie dostal
 
 Pomenuje sa aj reset od jednej zo strán. Záznam je o **behu aktivity**, nie o jednom TCP spojení: pri niekoľkých
 spojeniach na tú istú službu naraz „odpovedané“ znamená, že aspoň jedno. „Bez odpovede“ znamená, že DENIS žiadnu
-*nevidel*: zrkadlový port, ktorý nesie iba jeden smer, vyzerá rovnako. **Nezaznamenané** (nikdy 0) stojí pri čiarach
-medzi dvoma vašimi zariadeniami, pri čiarach od staršieho agenta a pri čiarach uložených pred 4.10.0.
+*nevidel*: zrkadlový port, ktorý nesie iba jeden smer, vyzerá rovnako. **Nezaznamenané** (nikdy 0) stojí pri riadkoch
+medzi dvoma vašimi zariadeniami, pri riadkoch od staršieho agenta a pri riadkoch uložených pred 4.10.0.
 
 ## Stĺpce
 
@@ -127,7 +131,7 @@ Protokol, Vzdialený port, Vzdialená IP, Vzdialená krajina, Vzdialené ASN, Vy
 V ponuke **Stĺpce** môžete stĺpec skryť, posunúť hore alebo dole (aj klávesnicou: ponuka je zoznam ovládačov, Escape
 ju zavrie) a obnoviť predvolené poradie. Predvolene vypnuté: Zdrojový port, Záznam (spojenie, vzťah alebo vyhľadanie
 mena), Prvý výskyt, Počet výskytov, Bajty, Pakety, Ako videné. Otvorte záznam (pozri
-[Otvorenie záznamu](#otvorenie-záznamu)), aby ste videli začiatok čiary, jej koniec s dôvodom slovami
+[Otvorenie záznamu](#otvorenie-záznamu)), aby ste videli začiatok riadka, jeho koniec s dôvodom slovami
 (*zatvorené zariadením*, *zatvorené druhou stranou*, *resetované ...*, *ukončené po tichu*, *rozdelené po hodine,
 pokračuje v ďalšom zázname*, *nesledované do konca*, *otvorené, alebo jeho koniec nebol videný*) a jej bajty.
 Čiara, ktorej bajty boli zdieľané s inými spojeniami tej istej služby, ukazuje pri Bajtoch a Paketoch `–` (ukážte na
@@ -141,7 +145,7 @@ ako *Vzdialené meno* (reverzný DNS názov adresy, vyplnený, keď je v Nastave
 **Poznámky** sú malé štítky so slovami: *protokol odhadnutý z portu* (server ho od 4.9.0 posiela ako `port_guess`),
 *port služby odhadnutý* (`port_basis` je `first_packet` alebo `ports`), *smer odhadnutý*, *medzi dvoma
 zariadeniami*, *priemyselné*, *zo získanej základnej línie*, *videné raz*, *odpovedal <resolver>*, *CNAME <target>*;
-pri čiare spojenia aj *bajty zdieľané*, *pokračovanie*, *možné ďalšie zdrojové porty*, *nevidená odpoveď*, *SYN
+pri riadku spojenia aj *bajty zdieľané*, *pokračovanie*, *možné ďalšie zdrojové porty*, *nevidená odpoveď*, *SYN
 opakovaný*, *od agenta*, *začalo skôr, než bolo videné*.
 
 ## Filtre
@@ -156,15 +160,15 @@ Filtre, ktoré obsluhuje **server** (hľadajú teda vo všetkom v časovom rozsa
 | Pole | Tvary |
 |---|---|
 | Časové obdobie | 15 minút, 1 hodina, 24 hodín (predvolené), 7 dní, všetko, čo sa uchováva |
-| Záznam | všetko, spojenia (čiary), vzťahy, vyhľadávania mien; API prijíma zoznam (`kind=line,lookup`) |
+| Záznam | všetko, spojenia (riadky), vzťahy, vyhľadávania mien; API prijíma zoznam (`kind=line,lookup`) |
 | Zariadenie | text v ktoromkoľvek zo štyroch stĺpcov zariadenia, porovnávaný so zoznamom zariadení, ktorý drží konzola; najviac 500 zariadení. Id zariadení (`dev=3,42`, z odkazu) sa posielajú tak, ako sú, každé platné id raz, nech zoznam konzoly drží čokoľvek; viac ako 500 id vás požiada zúžiť filter. Id spolu s menom, adresou alebo hardvérovým textom sa posudzujú na zozname konzoly: kým sa ten zoznam ešte načítava, alebo keď niektoré z id neobsahuje, stránka to povie a nič nepošle (nikdy id potichu nevynechá) |
 | Vzdialená IP | jedna adresa (`203.0.113.7`, aj IPv6), prefix (`203.0.113.`), rozsah (`203.0.113.0/24`, ľubovoľná maska; `2001:db8::/32`) |
-| Vzdialený port | `443`, zoznam `80,443`, rozsah `8000-8100`, `!53` (nie); vzťahy a čiary |
-| Zdrojový port (`sport`) | rovnaké tvary; iba čiary spojení (čiaru bez zdrojového portu ponechá `!`) |
-| Ako čiara skončila (`end`, iba API) | zoznam z `open`, `closed`, `reset`, `idle`, `cut`, `not_followed`; iba čiary spojení |
+| Vzdialený port | `443`, zoznam `80,443`, rozsah `8000-8100`, `!53` (nie); vzťahy a riadky |
+| Zdrojový port (`sport`) | rovnaké tvary; iba riadky spojení (riadok bez zdrojového portu ponechá `!`) |
+| Ako riadok skončil (`end`, iba API) | zoznam z `open`, `closed`, `reset`, `idle`, `cut`, `not_followed`; iba riadky spojení |
 | Protokol | transport: TCP, UDP, ICMP, iné |
-| Protokol podľa obsahu (`proto_name`, 4.9.0) | meno protokolu z katalógu (`tls`, `ssh`, `modbus`, ...: prečítané z obsahu alebo pomenované priemyselným dekodérom), `port_guess` (protokol sa neprečítal, pomenúva ho tabuľka portov: riadky označené `≈ odhad podľa portu`), `none` (ani jedno); vzťahy a čiary; iba API, kým stránka nemá pre to pole |
-| Smer | odchádzajúce (otvorilo zariadenie), prichádzajúce (otvorila druhá strana: iba čiary spojení), nezistené |
+| Protokol podľa obsahu (`proto_name`, 4.9.0) | meno protokolu z katalógu (`tls`, `ssh`, `modbus`, ...: prečítané z obsahu alebo pomenované priemyselným dekodérom), `port_guess` (protokol sa neprečítal, pomenúva ho tabuľka portov: riadky označené `≈ odhad podľa portu`), `none` (ani jedno); vzťahy a riadky; iba API, kým stránka nemá pre to pole |
+| Smer | odchádzajúce (otvorilo zariadenie), prichádzajúce (otvorila druhá strana: iba riadky spojení), nezistené |
 | Vyhľadané meno | `.example.org` (meno a všetko pod ním), `=example.org` (presne), čokoľvek iné (obsahuje, bez ohľadu na veľkosť písmen) |
 | Vzdialená krajina | časť kódu krajiny (alebo názvu krajiny, keď kód nie je známy), bez ohľadu na veľkosť písmen; `!DE` (nie) |
 | Vzdialené ASN | časť `AS15169 Google LLC`: číslo (`15169`, `as15169`) alebo organizácia; `!text` (nie) |
@@ -198,15 +202,17 @@ bez tohto poľa (záznam vo vyrovnávacej pamäti, ktorý sa nedal prečítať) 
 stavovom riadku („záznamy boli vynechané“) je iná vec: počíta riadky, ktoré filter na krajinu, ASN alebo meno
 vynechal, lebo vyrovnávacia pamäť pre adresu *nemá hodnotu*, čo zahŕňa aj adresu, ktorá sa vyhľadala a žiadnu nemá.
 
-Filter zariadenia napísaný ako `!text` („nie toto zariadenie“) je jediný filter uplatnený v prehliadači, na
-prečítané riadky.
+Filter zariadenia (meno hostiteľa, názov zariadenia, adresa, hardvérová adresa) je časť textu, na veľkosti písmen
+nezáleží; `=text` je presne tento text. Filter zariadenia napísaný ako `!text` alebo `!=text` („nie toto zariadenie“)
+je jediný filter uplatnený v prehliadači, na prečítané riadky. **Iba toto** a **Nie toto** v bunke zariadenia
+používajú presné tvary (4.10.1).
 
 Nesprávna hodnota (napríklad `203.0.113.0/33`) sa oznámi pod poľom a nič sa nepošle.
 
 ## Stratené záznamy
 
 Keď sa záznamy o spojeniach nezapísali (fronta bola plná, dosiahol sa limit nových záznamov za sekundu, zápis
-zlyhal; pozri [čiary spojení](operations.md#čiary-spojení)), riadok pod stavovým riadkom to povie v časovom rozsahu
+zlyhal; pozri [riadky spojení](operations.md#riadky-spojení)), riadok pod stavovým riadkom to povie v časovom rozsahu
 stránky, napríklad *12 400 záznamov spojení nebolo v tomto období zapísaných, za všetky zariadenia (plná fronta,
 limit rýchlosti). Najnovšia medzera skončila 12. dec o 22:11.* Čísla sú za celú inštaláciu, nie za jedno zariadenie,
 a filter ich neskrýva (stratený záznam mu mohol zodpovedať). Keď sa nič nestratilo, riadok tam nie je. Odpoveď
@@ -218,15 +224,16 @@ Automatickej obnovy úplné čítanie. Zachytávanie ani upozornenia stratený z
 
 ## Rýchle a bezpečné čítanie
 
-Stránka iba **číta** tri tabuľky indexované podľa času (vzťahy a mená podľa posledného videnia, čiary spojení podľa
+Stránka iba **číta** tri tabuľky indexované podľa času (vzťahy a mená podľa posledného videnia, riadky spojení podľa
 začiatku). Zachytávanie nikdy nespomaľuje: nič nebeží na zachytávacom vlákne, na pruhu tokov ani v 30-sekundovom
 zápise.
 
 * Vyhľadávanie prechádza najnovšie riadky po **rezoch po 5 000 riadkov** jednej tabuľky a medzi rezmi vracia
-  databázové spojenie. Filter na presne jedno zariadenie číta čiary toho zariadenia cez ich vlastný index; ostatné
-  filtre čiary (porty, transport, smer, protokol, koniec, adresa) sa kontrolujú vo vnútri rezu, takže vo veľkej
-  tabuľke filter, ktorý zodpovedá máločomu, povie „Prehľadané až do“ skôr v čase ako ten, ktorý zodpovedá mnohému. Tam, kde má databáza druhé spojenie na čítanie (`DENIS_SQLITE_READ_CONNECTION`), rezy ho používajú.
-* Vyhľadávanie má **rozpočet** (40 rezov, 200 000 riadkov alebo 1,5 sekundy; best guess, treba odmerať; filtre na
+  databázové spojenie. Filter na presne jedno zariadenie číta riadky toho zariadenia cez ich vlastný index; ostatné
+  filtre riadka (porty, transport, smer, protokol, koniec, adresa) sa kontrolujú vo vnútri rezu, takže vo veľkej
+  tabuľke filter, ktorý zodpovedá máločomu, povie „Prehľadané až do“ skôr v čase ako ten, ktorý zodpovedá mnohému.
+  Tam, kde má databáza druhé spojenie na čítanie (od 4.10.1 predvolene), rezy ho používajú.
+* Vyhľadávanie má **rozpočet** (40 rezov, 200 000 riadkov alebo 1,5 sekundy; najlepší odhad, treba odmerať; filtre na
   krajinu, ASN a reverzné meno sa počítajú do toho istého rozpočtu). Keď sa rozpočet minie, stránka povie
   **„Prehľadané až do 12. dec 09:14.“** s **Hľadať ďalej do minulosti**, a nikdy „nič sa nenašlo“: staršie riadky sa
   ešte neprehľadali. Vyhľadávanie, ktoré dôjde k najstaršiemu uchovanému riadku, povie **„To je všetko, čo sa
@@ -243,7 +250,7 @@ zápise.
   (notebook, ktorý spal, spadnutá VPN) sa vzdá rovnako (*Server je nedostupný*), takže ďalší tik číta znova.
   Značka obsahuje aj, kto sa pýta (účet, rola a prístup k lokalitám), takže zmena vášho prístupu vždy vedie k
   úplnému čítaniu.
-* Riadky sa pohybujú: vzťah videný znova ide navrch (čiara spojenia nie: ostáva na svojom začiatku). **Hľadať ďalej
+* Riadky sa pohybujú: vzťah videný znova ide navrch (riadok spojenia nie: ostáva na svojom začiatku). **Hľadať ďalej
   do minulosti** preto môže minúť riadok, ktorý sa po prvom čítaní posunul hore; ďalšie obnovenie ho ukáže navrchu.
   Snímka sa pre vás nedrží.
 
@@ -251,22 +258,30 @@ zápise.
 
 **Exportovať CSV** na lište nástrojov stiahne riadky filtrov na stránke (rovnaký časový rozsah a filtre ako
 vyhľadávanie, od najnovších) ako súbor CSV, `denis-traffic.csv`. Ponúka sa každému prihlásenému človeku, nikdy API
-tokenu a nikdy cez kanál MSP. Riadky lokalít, ktoré nesmiete čítať, sa nezapisujú ani nepočítajú.
+tokenu a nikdy cez kanál MSP. Riadky lokalít, ktoré nesmiete čítať, sa nezapisujú ani nepočítajú. Kým je nastavený
+filter zariadenia s `!`, tlačidlo je vypnuté (4.10.1): ten filter pracuje iba na stránke, takže súbor by obsahoval
+zariadenia, ktoré vynecháva.
 
-* **Najviac 50 000 riadkov.** Export prechádza rovnaké rezy ako vyhľadávanie, s väčším rozpočtom (400 rezov, 2
-  milióny riadkov alebo 30 sekúnd; best guess, treba odmerať) a dlhšou prestávkou medzi rezmi, takže databázu nikdy
-  nedrží dlho. Súbor, ktorý neobsahuje všetko zhodné, končí komentárom, ktorý povie prečo:
-  `# Incomplete: stopped at 50000 lines ...` alebo `# Incomplete: the search budget was spent; relations and names last
-  seen before 2026-12-12T09:14:00Z, and connection lines started before it, were not searched ...` (čiara spojenia je
-  umiestnená podľa začiatku). Zúžte filtre alebo časový rozsah a exportujte znova.
+* **Najviac 50 000 riadkov.** Export prechádza rovnaké rezy ako vyhľadávanie, s väčším rozpočtom (400 rezov, 2 milióny
+  riadkov alebo 30 sekúnd; najlepší odhad, treba odmerať) a dlhšou prestávkou medzi rezmi, takže databázu nikdy nedrží
+  dlho. Súbor, ktorý neobsahuje všetko zhodné, končí komentárom, ktorý povie prečo: `# Incomplete: stopped at 50000
+  lines ...` alebo `# Incomplete: the search budget was spent; relations and names last seen before
+  2026-12-12T09:14:00Z, and connection lines started before it, were not searched ...` (riadok spojenia je umiestnená
+  podľa začiatku). Zúžte filtre alebo časový rozsah a exportujte znova. 30 sekúnd počíta iba čítanie databázy, nie
+  čas, ktorý váš prehliadač potrebuje na prijatie súboru (4.10.1); prenos dlhší ako pol hodiny sa skončí riadkom `#
+  Incomplete: the transfer took too long ...`.
+* Vzťah alebo meno sa umiestni podľa toho, kedy boli **naposledy videné**. To, čo sa počas zápisu súboru uvidí znova
+  skôr, než prišlo na rad, sa presunie do času, ktorý už export prešiel, a v súbore nie je; to isté platí pre staršie
+  stránky vyhľadávania. Nové vyhľadávanie alebo export to ukáže. Riadky spojení svoje miesto nemenia, lebo začiatok sa
+  nemení.
 * Ak sa databáza v polovici nedá čítať, stiahnutie **zlyhá** (prehliadač ukáže chybu); nikdy neskončí ako kratší
   súbor, ktorý vyzerá úplný. Zlyhanie pred prvým riadkom je chybová odpoveď (`traffic_unavailable`).
 * Stĺpce sú pevné a pomenované po anglicky pre skripty (nie vaša voľba stĺpcov): `last_seen`, `record`, `device_id`,
   `device_hostname`, `device_name`, `device_ip`, `device_mac`, `direction`, `direction_basis`, `transport`, `protocol`,
   `port_guess`, `remote_port`, `remote_ip`, `remote_device_id`, `remote_country`, `remote_country_name`, `remote_asn`,
   `remote_as_org`, `looked_up_names`, `remote_name`, `resolver`, `first_seen`, `times_seen`, `bytes`, `packets`, `notes`
-  a (4.9.0, pre čiaru spojenia; pri ostatných riadkoch prázdne) `client_port`, `started_at`, `ended_at`, `end`. Pri
-  čiare `last_seen` a `first_seen` obsahujú jej začiatok a `record` je `line` (`conn` je vzťah).
+  a (4.9.0, pre riadok spojenia; pri ostatných riadkoch prázdne) `client_port`, `started_at`, `ended_at`, `end`. Pri
+  riadku `last_seen` a `first_seen` obsahujú jej začiatok a `record` je `line` (`conn` je vzťah).
   Časy sú v UTC (`2026-12-14T09:14:00Z`); zoznamy sú oddelené `;`. Bunka, ktorú by tabuľkový procesor čítal ako
   vzorec, začína `'`.
 * Každý export sa zapíše do auditného záznamu dvakrát: `traffic.export.started` s filtrami pred odchodom prvého riadka
@@ -276,7 +291,7 @@ tokenu a nikdy cez kanál MSP. Riadky lokalít, ktoré nesmiete čítať, sa nez
 
 ## Záznamy uchované s upozornením
 
-Od 4.10.0 upozornenie, ktoré menuje druhú stranu, si ponecháva vlastnú kópiu čiar spojení a vyhľadaných mien okolo
+Od 4.10.0 upozornenie, ktoré menuje druhú stranu, si ponecháva vlastnú kópiu riadkov spojení a vyhľadaných mien okolo
 svojho času, tak dlho, ako upozornenie existuje, nech sa tu odstráni čokoľvek:
 [Spojenia za upozornením](alerting.md#spojenia-za-upozornením). Dialóg upozornenia túto kópiu ukazuje a jeho
 **Otvoriť v Prevádzke** otvorí túto stránku so zariadením a adresou vyplnenými a časovým rozsahom **Všetko, čo sa
@@ -293,7 +308,7 @@ Vyhľadané mená a adresy ukazujú, čo človek robí. Stránka nezobrazuje pou
   Vzdialené meno), zapíše záznam `traffic.search` s filtrami, **najviac raz na osobu a sadu filtrov za hodinu**:
   Automatická obnova, neskorší časový rozsah, **Hľadať ďalej do minulosti** a rovnaké vyhľadávanie o minútu neskôr ho
   znova nezapíšu. Vyhľadávanie bez takého filtra (iba čas, druh záznamu, port alebo zdrojový port, transport, smer,
-  ako čiara skončila, krajina alebo ASN) sa neaudituje.
+  ako riadok skončil, krajina alebo ASN) sa neaudituje.
 * Každý export zapíše záznam `traffic.export` (vyššie).
 * Ani jeden záznam neobsahuje riadok výsledku.
 
@@ -317,9 +332,9 @@ na tejto stránke (potiahnite pravý okraj nadpisu, dvojklik prispôsobí; uchov
 
 **Načítať demo údaje** (Nastavenia → Údaje) naplní túto stránku **iba na inštalácii bez skutočných zariadení** (váš
 vlastný hostiteľ DENIS sa za zariadenie nepočíta). Hneď ako existuje jedno skutočné zariadenie, čo je bežný stav
-inštalácie, ktorá zachytáva, vyhľadávanie a export CSV vynechávajú čiary, vzťahy a mená demo zariadení, rovnako ako
+inštalácie, ktorá zachytáva, vyhľadávanie a export CSV vynechávajú riadky, vzťahy a mená demo zariadení, rovnako ako
 reporty, prehľad súladu a denný súhrn; zariadenia a upozornenia dema ostávajú viditeľné na svojich vlastných
-stránkach. Na inštalácii iba s demom stránka ukazuje čiary spojení, vzťahy a vyhľadané mená pre niektoré demo
+stránkach. Na inštalácii iba s demom stránka ukazuje riadky spojení, vzťahy a vyhľadané mená pre niektoré demo
 zariadenia (notebooky, súborový a ERP server, kamera, tlačiareň, firewall), rozložené cez päť dní, s tunelom podľa
 portu (WireGuard na 51820, obsah nevidený) a podľa čísla IP protokolu (ESP a GRE). Riadky vyzerajú tak, ako ich píše
 4.9.0 (bez zdrojového portu, smer iba medzi dvoma zariadeniami). Verejné adresy sú dokumentačné rozsahy a mená
@@ -330,10 +345,10 @@ ani MSP). **Odstrániť demo údaje** ich vymaže.
 
 ## V tejto verzii nie je
 
-Čiary jednotlivých spojení videných otvorené (jeden riadok na TCP spojenie s presným zdrojovým portom, kto ho
+Riadky jednotlivých spojení videných otvorené (jeden riadok na TCP spojenie s presným zdrojovým portom, kto ho
 zatvoril a potvrdené „otvorené zvonku“): stránka aj odpoveď polia majú a ostávajú prázdne, kým ich zachytávanie
 nezaznamená. Čiara behu aktivity má iba zdrojový port svojho prvého paketu (pozri vyššie). Stĺpec Trvanie a Skončilo
-(podrobnosť záznamu ukazuje oboje), pole stránky pre to, ako čiara skončila (API má `end`), a pre protokol podľa
-obsahu (API má `proto_name`) a čiary spojení vo vlastnej sekcii Prevádzka zariadenia.
+(podrobnosť záznamu ukazuje oboje), pole stránky pre to, ako riadok skončil (API má `end`), a pre protokol podľa
+obsahu (API má `proto_name`) a riadky spojení vo vlastnej sekcii Prevádzka zariadenia.
 
-<!-- source-sha256: 60c3c2dcdd4018c0d1d6c46b383e44aac2c153883d4c9ea2c0ffab63af88151b -->
+<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->

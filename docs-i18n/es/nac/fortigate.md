@@ -89,7 +89,7 @@ no pasa por el cortafuegos.
      usarse desde la dirección del servidor de DENIS (`trusthost` arriba). Si DENIS informa 401 o 403 en todas las llamadas, probablemente la dirección
      *desde la que* se conecta DENIS no sea la que usted escribió.
 3. **En DENIS:** *Red → Equipos → + Añadir un conector…* → *Fortinet FortiGate (grupo de direcciones)*: **URL base**
-   `https://<FortiGate address>`, **VDOM (dejar vacío para el modo global)** (vacío si las VDOM están desactivadas), **Nombre del grupo de direcciones de bloqueo**
+   `https://<FortiGate address>`, **VDOM (dejar en blanco para el modo global)** (vacío si las VDOM están desactivadas), **Nombre del grupo de direcciones de bloqueo**
    `DENIS-BLOCK`, **Token de API**, **Nombre del grupo de direcciones de cuarentena (opcional)** (déjelo vacío salvo que haya construido ese grupo), y en
    **No bloquear nunca estas direcciones IP** las direcciones propias del FortiGate, la puerta de enlace y DENIS. Deje marcado **Verificar el certificado TLS**
    y haga que el certificado del FortiGate sea de confianza si puede (el certificado predeterminado es autofirmado: desmárquelo solo en un
@@ -111,7 +111,7 @@ que falta el relleno en `DENIS-BLOCK` (FortiOS no conserva un grupo de direccion
   de DENIS en su comentario), lo añade a `DENIS-BLOCK`, termina las sesiones abiertas del dispositivo y relee el grupo. La política de
   denegación que usted hizo descarta entonces el tráfico. **Liberar** (o el final del tiempo) saca el objeto del grupo y lo elimina,
   y relee el grupo. No se toca nada más del FortiGate.
-* **Ampliar** fija el nuevo final **a partir de ahora**, no encima del final antiguo; necesita su contraseña. El trabajo de caducidad espera unos 30
+* **Ampliar** añade tiempo a lo que queda o fija un nuevo final a partir de ahora ([cómo](../enforcement.md#respuestas-activas)); necesita su contraseña. El trabajo de caducidad espera unos 30
   segundos tras el final y entonces libera.
 * **Bloquear flujo** (necesita *Permitir que DENIS cree reglas de denegación en este cortafuegos*) crea una política de denegación `denis-<tag>-<id>` para un
   origen, destino, protocolo y puerto al principio de la tabla, relee la tabla para comprobar su posición y la elimina
@@ -141,9 +141,9 @@ Cada objeto que DENIS crea lleva `DENIS managed; owner <tag>; action <id>; by <l
 
 ## Bloquear dominio (4.5, Experimental)
 
-Etiquetas de evidencia de esta sección: **documented** (en las páginas publicadas del fabricante), **best guess** (del producto o del código de otras personas, no comprobado en una página publicada), **verified** (probado en equipo real, con la fecha). **Nada de esta sección está verificado**; se construyó y probó solo contra el dispositivo simulado de DENIS, así que la acción es Experimental y necesita los dos interruptores de laboratorio.
+Etiquetas de evidencia de esta sección: **documentado** (en las páginas publicadas del fabricante), **mejor estimación** (del producto o del código de otras personas, no comprobado en una página publicada), **verificado** (probado en equipo real, con la fecha). **Nada de esta sección está verificado**; se construyó y probó solo contra el dispositivo simulado de DENIS, así que la acción es Experimental y necesita los dos interruptores de laboratorio.
 
-**Qué escribe DENIS** (método `fqdn_group`): un objeto de dirección `denis-<tag>-<id>` de tipo `fqdn` con el nombre (documented: el tipo de dirección de cortafuegos «FQDN» de FortiOS), y con *y lo de debajo* un segundo objeto `denis-<tag>-<id>-w` de tipo `wildcard-fqdn` con `*.name` (documented: el tipo FQDN comodín; best guess que un objeto comodín no coincide con el nombre sin prefijo, así que se crean los dos). Ambos se añaden al **grupo de direcciones de bloqueo de dominios** que usted mismo crea y nombra en los ajustes del conector (*Nombre del grupo de direcciones de bloqueo de dominios (opcional)*). La liberación los saca del grupo y elimina los objetos. Cada objeto lleva `DENIS managed; owner <tag>; ...` en su comentario; un objeto con el mismo nombre que no lo lleve nunca se toca y la acción se rechaza.
+**Qué escribe DENIS** (método `fqdn_group`): un objeto de dirección `denis-<tag>-<id>` de tipo `fqdn` con el nombre (documentado: el tipo de dirección de cortafuegos «FQDN» de FortiOS), y con *y lo de debajo* un segundo objeto `denis-<tag>-<id>-w` de tipo `wildcard-fqdn` con `*.name` (documentado: el tipo FQDN comodín; mejor estimación que un objeto comodín no coincide con el nombre sin prefijo, así que se crean los dos). Ambos se añaden al **grupo de direcciones de bloqueo de dominios** que usted mismo crea y nombra en los ajustes del conector (*Nombre del grupo de direcciones de bloqueo de dominios (opcional)*). La liberación los saca del grupo y elimina los objetos. Cada objeto lleva `DENIS managed; owner <tag>; ...` en su comentario; un objeto con el mismo nombre que no lo lleve nunca se toca y la acción se rechaza.
 
 **Qué configura usted primero:** el grupo (con un miembro de relleno, FortiOS no conserva un grupo vacío) y una **política de denegación propia que use el grupo como destino**, por encima de sus políticas de permiso. Un bloqueo «no hace nada» si esa política falta o está por debajo de una de permiso: eso queda fuera de DENIS, como con los demás grupos. El grupo debe ser distinto del grupo de bloqueo y del grupo de cuarentena (esos se usan como origen).
 
@@ -151,7 +151,7 @@ Etiquetas de evidencia de esta sección: **documented** (en las páginas publica
 
 **Qué hace:** todos los dispositivos detrás de este FortiGate quedan impedidos de llegar al nombre, no solo el dispositivo que lo visitó. El plan lo dice.
 
-**Qué no hace:** FortiOS resuelve él mismo el nombre, así que un dispositivo que lo resuelva en otro sitio (DoH/DoT) o se conecte por dirección puede pasar (best guess). No termina ninguna sesión abierta. La resolución IPv4 e IPv6 es la propia de FortiOS (no probada). Aquí no se ofrece una dirección web con ruta (sin objeto URL).
+**Qué no hace:** FortiOS resuelve él mismo el nombre, así que un dispositivo que lo resuelva en otro sitio (DoH/DoT) o se conecte por dirección puede pasar (mejor estimación). No termina ninguna sesión abierta. La resolución IPv4 e IPv6 es la propia de FortiOS (no probada). Aquí no se ofrece una dirección web con ruta (sin objeto URL).
 
 **Qué probamos:** el FortiGate simulado de las pruebas de DENIS: crear o reutilizar los objetos, añadir al grupo, releer, liberar, caducidad, un objeto ajeno con el nombre (rechazado), el último miembro (rechazado), retirada de huérfanos, un grupo ausente y un grupo vacío (rechazados). Nada en un FortiGate real.
 
@@ -162,7 +162,7 @@ Etiquetas de evidencia de esta sección: **documented** (en las páginas publica
 3. **Usuario de la API.** Créelo como en la configuración rápida de arriba (*System → Administrators → REST API Admin*, o las órdenes de la CLI de allí): un perfil de administrador con *System* de lectura y escritura (necesario para finalizar sesiones en FortiOS 7.2.3), política, direcciones y servicios de *Firewall* de lectura y escritura, *Network* de lectura, todo lo demás *None*, y hosts de confianza limitados a la máquina de DENIS. Genere su token.
 4. **VDOM.** Si las VDOM están activadas, nombre la que contiene los grupos; en caso contrario déjelo vacío.
 5. *Red → Equipos* → **+ Añadir un conector…** → **Fortinet FortiGate (grupo de direcciones)**: URL base, VDOM, Nombre del grupo de direcciones de bloqueo, Token de API, *No bloquear nunca estas direcciones IP* (el propio DENIS, la puerta de enlace, el FortiGate) y, opcionalmente, el nombre del grupo de direcciones de cuarentena.
-6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba políticas en este FortiGate. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna política mientras esté desactivado. Una regla de denegación equivocada puede cortar tráfico.
+6. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba políticas en este FortiGate. Está desactivado de forma predeterminada, y DENIS no creará ninguna política mientras esté desactivado; una política creada antes se retira igualmente al liberar su acción. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Ejemplo de políticas de cuarentena
 
@@ -254,7 +254,7 @@ pasos de la acción y nunca cambia el resultado del propio bloqueo.
 
 ## Límites
 
-* Solo IPv4. FortiOS conserva los objetos IPv6 en puntos de acceso separados que DENIS no usa.
+* Solo IPv4. FortiOS conserva los objetos IPv6 en puntos de conexión de la API separados que DENIS no usa.
 * El tráfico entre dos dispositivos de la misma subred no pasa por el cortafuegos, y ninguna regla en él lo detiene.
 * La colocación de políticas es solo el principio de la tabla. No se ofrece otro anclaje.
 * Una política de denegación para un flujo en ambos sentidos son dos políticas (`denis-<tag>-<id>` y `denis-<tag>-<id>-r`).
@@ -264,11 +264,11 @@ pasos de la acción y nunca cambia el resultado del propio bloqueo.
 
 ## Dónde está conectado (4.4)
 
-Con **Leer qué gestiona este cortafuegos (solo lectura)** marcado (está marcado en un conector nuevo; un conector creado antes de la 4.4 permanece desactivado hasta que lo marque), DENIS lee qué unidades FortiAP y FortiSwitch gestiona este FortiGate y los clientes Wi-Fi de sus FortiAP. El mapa dibuja entonces una unidad gestionada bajo el FortiGate, con la interfaz que nombra el FortiGate, en lugar de dejarla flotando, y la página de dispositivo de un cliente Wi-Fi dice en qué FortiAP está, el SSID y la señal. DENIS solo envía peticiones `GET`, con el mismo token de API, dirección, VDOM y ajuste de certificado que el resto de este conector. Basta un perfil de administrador de solo lectura (acceso de lectura a Wireless, Switch controller y System). Cada afirmación sobre FortiOS de abajo lleva una etiqueta:
+Con **Leer lo que gestiona este cortafuegos (solo lectura)** marcado (está marcado en un conector nuevo; un conector creado antes de la 4.4 permanece desactivado hasta que lo marque), DENIS lee qué unidades FortiAP y FortiSwitch gestiona este FortiGate y los clientes Wi-Fi de sus FortiAP. El mapa dibuja entonces una unidad gestionada bajo el FortiGate, con la interfaz que nombra el FortiGate, en lugar de dejarla flotando, y la página de dispositivo de un cliente Wi-Fi dice en qué FortiAP está, el SSID y la señal. DENIS solo envía peticiones `GET`, con el mismo token de API, dirección, VDOM y ajuste de certificado que el resto de este conector. Basta un perfil de administrador de solo lectura (acceso de lectura a Wireless, Switch controller y System). Cada afirmación sobre FortiOS de abajo lleva una etiqueta:
 
-* `documented` (comprobado el 2026-11-02): el objeto de configuración de switch `GET /api/v2/cmdb/switch-controller/managed-switch` y sus campos `switch-id`, `name`, `sn` y `fsw-wan1-peer` (la interfaz del FortiGate por la que está conectado el switch), y el sobre de respuesta con `results`. La referencia de respuestas propia de Fortinet para las llamadas de monitorización está detrás de un inicio de sesión de desarrollador de Fortinet que no estaba disponible.
-* `best guess` (a partir de informes de campo, **no comprobado**): las llamadas de monitorización `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) y `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`), y que la interfaz de un FortiAP la nombra `connecting_interface`.
-* `verified`: nada todavía. Ningún FortiGate ha respondido estas llamadas para DENIS.
+* **documentado** (comprobado el 2026-11-02): el objeto de configuración de switch `GET /api/v2/cmdb/switch-controller/managed-switch` y sus campos `switch-id`, `name`, `sn` y `fsw-wan1-peer` (la interfaz del FortiGate por la que está conectado el switch), y el sobre de respuesta con `results`. La referencia de respuestas propia de Fortinet para las llamadas de monitorización está detrás de un inicio de sesión de desarrollador de Fortinet que no estaba disponible.
+* **mejor estimación** (a partir de informes de campo, **no comprobado**): las llamadas de monitorización `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) y `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`), y que la interfaz de un FortiAP la nombra `connecting_interface`.
+* **verificado**: nada todavía. Ningún FortiGate ha respondido estas llamadas para DENIS.
 
 Qué muestra el mapa y qué no:
 
@@ -302,4 +302,14 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
   ha desaparecido cierra la acción.
 * Una liberación de flujo que no puede eliminar o leer sus objetos de servicio o de dirección los enumera enseguida como dejados atrás.
 
-<!-- source-sha256: 1856e34550ee2d95fb46724d90e2f3e8c7d4da28c3e2410718bf9348d34a6c8c -->
+## 4.10.1: objetos cambiados
+
+* **El objeto de DENIS que sigue en el grupo con otra dirección u otro tipo, o uno de los dos objetos de un bloqueo
+  por nombre que se sacó, es una desviación:** la acción sigue abierta con un aviso. Solo la cierra un grupo que no
+  contiene ninguno de los objetos de la acción.
+* Un bloqueo de flujo que perdió una de sus dos políticas también es una desviación, no «no determinable».
+* **Un objeto renombrado se encuentra por la marca de DENIS.** Cuando la política o el objeto de dirección que creó
+  DENIS se renombró en el FortiGate, la comprobación periódica muestra una desviación y la liberación lo quita con el
+  nombre que tiene ahora. Que FortiOS muestre el nombre nuevo en el grupo está documentado, no verificado.
+
+<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->

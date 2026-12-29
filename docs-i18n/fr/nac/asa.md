@@ -58,7 +58,9 @@ La vérification est **activée** par défaut : DENIS exécute `ssh` avec `Stric
 
 ## Comment DENIS communique avec l’ASA
 
-Chaque appel ouvre une session SSH avec le `ssh` de l’hôte lui-même (`-tt`, une seule tentative de mot de passe, pas d’agent, pas de fichier de configuration utilisateur, `TERM=dumb`), se connecte, définit `terminal pager 0` et `terminal width 511`, fait son travail et ferme. Le mot de passe n’est transmis au processus fils que par son environnement (`sshpass -e`), jamais sur une ligne de commande. Chaque attente a une échéance (25 secondes par commande, 60 secondes pour `write memory`, 4 minutes pour une session entière), la réponse d’une commande est coupée à 2 Mo, et une session qui s’arrête sur une question (`[confirm]`, un mot de passe, `--More--`) est terminée, jamais répondue. Une ligne que DENIS envoie ne contient que des lettres, des chiffres et la ponctuation d’un nom ou d’une adresse, jamais un point d’interrogation (qui demande de l’aide à un ASA). Les noms qui parviennent à une ligne de commande (les groupes, la liste, le contexte) sont limités aux lettres, chiffres, points, tirets et tirets bas au moment où vous enregistrez les réglages.
+DENIS ne démarre `ssh` et `sshpass` que depuis un dossier système, et seulement quand le programme et son dossier appartiennent à root et que personne d’autre ne peut y écrire (4.10.1). Un programme installé dans le dossier personnel d’un utilisateur, par exemple `sshpass` de Homebrew sur macOS, est refusé avec ce motif.
+
+Chaque appel ouvre une session SSH avec le `ssh` de l’hôte lui-même (`-tt`, une seule tentative de mot de passe, pas d’agent, pas de fichier de configuration utilisateur, `TERM=dumb` ; `ssh` comme `sshpass` doivent être dans un dossier système et appartenir à root, `sshpass` de Homebrew sur macOS est donc refusé, 4.10.1), se connecte, définit `terminal pager 0` et `terminal width 511`, fait son travail et ferme. Le mot de passe n’est transmis au processus fils que par son environnement (`sshpass -e`), jamais sur une ligne de commande. Chaque attente a une échéance (25 secondes par commande, 60 secondes pour `write memory`, 4 minutes pour une session entière), la réponse d’une commande est coupée à 2 Mo, et une session qui s’arrête sur une question (`[confirm]`, un mot de passe, `--More--`) est terminée, jamais répondue. Une ligne que DENIS envoie ne contient que des lettres, des chiffres et la ponctuation d’un nom ou d’une adresse, jamais un point d’interrogation (qui demande de l’aide à un ASA). Les noms qui parviennent à une ligne de commande (les groupes, la liste, le contexte) sont limités aux lettres, chiffres, points, tirets et tirets bas au moment où vous enregistrez les réglages.
 
 DENIS exécute une seule session à la fois par connecteur ASA, deux de ses propres actions n’entrelacent donc pas leurs lectures et leurs écritures.
 
@@ -99,6 +101,7 @@ Les objets et les lignes qui portent la marque de votre installation DENIS mais 
 
 * IPv4 uniquement.
 * Un blocage de flux dont les lignes sont toujours en tête d’une liste qui n’est plus liée à une interface ni globale (remplacée par un autre `access-group`) n’arrête rien : depuis la 4.6.2, la vérification le montre comme un écart, non en vigueur, et la levée retire quand même les lignes. Une liaison qui ne peut pas être lue est « impossible à dire ».
+* Un blocage de flux qui a perdu sa remarque (remark) ou une de ses lignes est un écart (4.10.1). Une liste lue vide alors que les objets de DENIS sont toujours là est « impossible à dire ».
 * Une règle de flux arrête les nouvelles connexions qui entrent par l’interface à laquelle la liste est liée. Elle n’arrête pas le trafic à l’intérieur d’un sous-réseau et ne coupe pas les connexions ouvertes.
 * Le blocage d’un appareil et la quarantaine ne font rien tant que **votre propre** règle d’accès ne se réfère pas au groupe.
 * Un seul ASA à la fois par connecteur ; une paire de basculement est un connecteur dirigé vers l’unité active.
@@ -125,9 +128,9 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : un groupe ou une liste d’accès qui n’est pas trouvé sous son nom
 
-Documented à partir du code. Une levée dont le groupe de blocage n’est pas trouvé sous le nom que l’action a enregistré alors que l’objet de DENIS
+Documenté à partir du code. Une levée dont le groupe de blocage n’est pas trouvé sous le nom que l’action a enregistré alors que l’objet de DENIS
 est toujours sur l’ASA, ou dont la liste d’accès se lit comme vide alors que les objets du flux de DENIS sont toujours là (le groupe ou la liste
 renommé ou reconstruit), ne retire rien et n’est pas « levée » : l’action reste ouverte (*Le pare-feu n’a plus de groupe …*,
 *Le pare-feu n’a plus de liste d’accès …*). La relecture d’une telle levée est « impossible à dire ».
 
-<!-- source-sha256: 9ff3d55473be5539591fe1db01f93af8ba472f3ed8dc0f99131e23ca500ec2ae -->
+<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->

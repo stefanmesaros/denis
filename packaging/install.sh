@@ -16,8 +16,9 @@
 #      the program's SHA-256 against that signed list. Anything wrong: it stops before changing anything,
 #   4. installs the libpcap runtime library if the program needs it and it is missing,
 #   5. installs the program at /usr/local/lib/denis/denis (owned by the "denis" service user, so the
-#      console's own Settings -> Updates can update it later without root), a convenience symlink at
-#      /usr/local/bin/denis, the "denis" service user, the service (a systemd unit, or /etc/init.d/denis
+#      console's own Settings -> Updates can update it later without root), the command
+#      /usr/local/bin/denis (a link to a small root-owned script that runs the program, as the service user
+#      when root calls it), the "denis" service user, the service (a systemd unit, or /etc/init.d/denis
 #      on OpenRC) and /etc/denis/env. With systemd (release 4.8.0 or newer) also the host helper, SWITCHED OFF: a
 #      root-owned copy of the program at /usr/local/libexec/denis/denis-host-helper and the units
 #      denis-host-helper.socket and .service, neither enabled nor started (docs/host-care.md says how to switch
@@ -44,7 +45,7 @@
 # --allow-master-here overrides that. No port is opened: the agent only connects out to the master.
 #
 # Run it again to update (your data in /var/lib/denis is backed up first and never touched) or with
-# --uninstall to remove the program. On a PostgreSQL installation add --postgres when you run it again: without
+# --uninstall to remove the program. Data in PostgreSQL is not backed up by this script. On a PostgreSQL installation add --postgres when you run it again: without
 # it the installer stops (--standard is the explicit way to switch back to the standard build). Nothing else on the machine is changed: no firewall rules, no other
 # services, nothing takes over a port that is already in use.
 #
@@ -104,12 +105,16 @@
 set -euo pipefail
 
 REPO="stefanmesaros/denis"
-# The Ed25519 public key release files are signed with (the same key is built into the program).
+# The Ed25519 public keys release files are signed with (the same keys are built into the program): the main one, and the
+# standby one that replaces it if it is lost or leaked. A signature of either is good.
 RELEASE_PUBLIC_KEY_HEX="abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e"
+STANDBY_PUBLIC_KEY_HEX="2778fa3e700058bd21911695e26d09600c827c90075c6c3ede96a77b120ebafc"
 MIN_VERSION="0.1.3"          # the first release this installer's service layout fits
 LIBDIR=/usr/local/lib/denis  # owned by the service user, so it can update itself here (see below)
 BIN="$LIBDIR/denis"
-LINK=/usr/local/bin/denis    # a symlink to $BIN, for convenience (denis backup, denis user reset, ...)
+LINK=/usr/local/bin/denis    # a symlink to $COMMAND, for convenience (denis backup, denis user reset, ...)
+COMMAND=/usr/local/libexec/denis-command  # root-owned script that runs $BIN, never as root (see command_script)
+START_WITH=/usr/local/libexec/denis-with-settings  # root-owned script: a settings file, then a program (see start_script; --no-service)
 UNIT=/etc/systemd/system/denis.service
 ENVFILE=/etc/denis/env
 FLAVOUR_FILE=/etc/denis/flavour  # root-owned: which build the master runs (postgresql or standard), written here
@@ -139,6 +144,7 @@ ROOT=""                     # a prefix for the agent's own files; only the tests
 OPENRC_INIT=/etc/init.d/denis
 OPENRC_AGENT_INIT=/etc/init.d/denis-agent
 LOGDIR=/var/log/denis
+LOGROTATE=/etc/logrotate.d/denis  # written on OpenRC only
 STATIC_MIN_VERSION="4.1.1"  # the first release with the static builds (denis-*-unknown-linux-musl)
 SUMS_RELEASE_MIN_VERSION="4.6.1"  # the first release whose signed SHA256SUMS names it ("# denis-release <version>")
 # Another disk for the data or the backups (4.10.0, ADR 0024). A drop-in, so the unit stays as shipped and an update keeps it
@@ -157,6 +163,13 @@ NAMES=()
 say()  { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+# How to run this installer again with the options $*, for the closing lines. The one-line install command keeps it (beside
+# the key and the signature it was checked with) in a folder that is gone afterwards, so there the answer is that command again.
+again_hint() {
+  local d; d=$(dirname "$0")
+  if [ -f "$d/key" ] && [ -f "$d/sig" ]; then echo "the one-line install command again, ending in:  denis-install${*:+ $*}"
+  else echo "$([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0")${*:+ $*}"; fi
+}
 usage() { sed -n '2,/^# --- end of help ---$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0; }
 
 # ------------------------------------------------------------------------------ remote agent helpers
@@ -197,6 +210,17 @@ PrivateTmp=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_PACKET AF_UNIX AF_NETLINK
+# what a program that only watches the network never needs
+LimitCORE=0
+LockPersonality=true
+# no ProtectClock: it also blocks reading the clock's state (adjtimex), which Health shows; without CAP_SYS_TIME
+# in the bounding set the clock cannot be set anyway
+ProtectKernelLogs=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
@@ -389,15 +413,97 @@ names_database_url() {  # does file $1 (or standard input with -) set a PostgreS
   grep -Eq -- '--database-url|DENIS_DATABASE_URL=' "$1"
 }
 
-as_user() {  # run a command as the service user (runuser is missing on Alpine)
-  if command -v runuser >/dev/null; then runuser -u "$SERVICE_USER" -- "$@"
-  else su -s /bin/sh "$SERVICE_USER" -c "$(printf '%q ' "$@")"; fi
+as_user() {  # run a command as the service user (runuser is missing on Alpine), in a session of its own: that user can replace
+  # the program, and what it starts must not reach the terminal of the root shell
+  local own=""; if command -v setsid >/dev/null; then own=setsid; fi
+  if command -v runuser >/dev/null; then $own runuser -u "$SERVICE_USER" -- "$@"
+  else $own su -s /bin/sh "$SERVICE_USER" -c "$(printf '%q ' "$@")"; fi
+}
+
+person_account() {  # is the user "$SERVICE_USER" the account of a person (a number from 1000 on and a shell to sign in with)?
+  local n sh
+  n=$(id -u "$SERVICE_USER" 2>/dev/null) || return 1
+  [ "$n" -ge 1000 ] || return 1
+  sh=$(getent passwd "$SERVICE_USER" 2>/dev/null || grep "^$SERVICE_USER:" /etc/passwd 2>/dev/null) || sh=""
+  case "$sh" in */nologin|*/false) return 1 ;; esac
+}
+
+env_value() {  # the value of $1 in the settings file, as the service gets it (the last line wins, quotes and spaces around it go)
+  local v
+  v=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "${ROOT:-}$ENVFILE" 2>/dev/null | tail -n 1 | sed 's/[[:space:]]*$//' || true)
+  case "$v" in \"*\") v="${v#\"}"; v="${v%\"}" ;; \'*\') v="${v#\'}"; v="${v%\'}" ;; esac
+  printf '%s\n' "$v"
+}
+
+put_program() {  # put_program TARGET [SOURCE]: writes TARGET in $LIBDIR from SOURCE, or from standard input. All of it is done as
+  # the service user, who owns that folder: root changes nothing in it but the folder's own owner. The program goes into
+  # place with a rename, so a link at TARGET is replaced and what it points to is left alone.
+  as_user sh -c 'set -e; [ -L "$1" ] || [ ! -d "$1" ]; rm -f "$1.new"; cat ${2:+"$2"} > "$1.new"; chmod 755 "$1.new"; [ ! -L "$1" ] || rm -f "$1"; mv -f "$1.new" "$1"' sh "$@" \
+    || die "could not write $1 as the user \"$SERVICE_USER\""
+}
+
+swap_program() {  # swap_program FROM TO, both in $LIBDIR: a rename, as the service user (it needs no space on the disk)
+  as_user sh -c 'set -e; [ ! -L "$2" ] || rm -f "$2"; mv -f "$1" "$2"' sh "$1" "$2"
+}
+
+command_script() {  # the command "denis": the service user can replace the program (it updates itself), so root must not run it
+cat <<COMMAND_EOF
+#!/bin/sh
+# Written by packaging/install.sh: the command "denis". The user "$SERVICE_USER" can replace the program, so root runs it as that user.
+p=$BIN
+[ "\$(id -u)" = 0 ] || exec "\$p" "\$@"
+# at a terminal the program gets one of its own (what it is asked for still works); a pipe or a file is passed as it is, and
+# the program then runs in a session of its own, so that it never shares the terminal of the root shell
+tty=""
+if [ -t 0 ] && [ -t 1 ] && [ -t 2 ]; then tty=1; fi
+has() { command -v "\$1" >/dev/null && "\$1" --help 2>&1 | grep -q -e "\$2"; }
+# as a child, never with exec: a script started at a prompt leads its process group, and for a leader setsid forks and does not
+# wait. The keys of the terminal (Ctrl-C) do not reach the other session, so a signal to this script is passed on to it.
+run() {
+  command -v setsid >/dev/null || exec "\$@"
+  pid=""
+  trap '[ -z "\$pid" ] || kill -TERM "-\$pid" 2>/dev/null || kill -TERM "\$pid" 2>/dev/null' INT TERM HUP QUIT
+  exec 3<&0
+  setsid "\$@" <&3 3<&- &
+  pid=\$!; exec 3<&-
+  wait "\$pid"; rc=\$?
+  while kill -0 "\$pid" 2>/dev/null; do wait "\$pid"; rc=\$?; done
+  exit "\$rc"
+}
+if command -v runuser >/dev/null; then
+  if [ -n "\$tty" ] && has runuser --pty; then exec runuser --pty -u $SERVICE_USER -- "\$p" "\$@"; fi
+  run runuser -u $SERVICE_USER -- "\$p" "\$@"
+fi
+c="exec \$p"
+for a in "\$@"; do c="\$c '\$(printf '%s' "\$a" | sed "s/'/'\\\\\\\\''/g")'"; done
+if [ -n "\$tty" ] && has su --pty; then exec su --pty -s /bin/sh $SERVICE_USER -c "\$c"; fi
+run su -s /bin/sh $SERVICE_USER -c "\$c"
+COMMAND_EOF
+}
+
+start_script() {  # for --no-service: the settings file is KEY=value lines, not shell code, so a value with $ & ; or a space stays whole
+cat <<'START_EOF'
+#!/bin/sh
+# Written by packaging/install.sh: denis-with-settings SETTINGS-FILE PROGRAM [ARGUMENT...]
+# Sets the DENIS_... lines of the file the way systemd reads an EnvironmentFile (nothing in it runs), then becomes the program.
+[ $# -ge 2 ] || { echo "usage: denis-with-settings SETTINGS-FILE PROGRAM [ARGUMENT...]" >&2; exit 2; }
+[ -r "$1" ] || { echo "denis-with-settings: cannot read $1 (run it as the service user)" >&2; exit 1; }
+while IFS= read -r line || [ -n "$line" ]; do
+	case "$line" in DENIS_*=*) ;; *) continue ;; esac
+	key=${line%%=*}
+	val=${line#*=}
+	case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+	case "$val" in \"*\") val=${val#\"}; val=${val%\"} ;; esac
+	export "$key=$val"
+done < "$1"
+shift
+exec "$@"
+START_EOF
 }
 
 system_folder() {  # the folder with storage.json and secrets.key: DENIS_DATA_DIR of the settings file, as the service gets it, or $DATA
   local v
-  v=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}DENIS_DATA_DIR=//p' "${ROOT:-}$ENVFILE" 2>/dev/null | tail -n 1 | sed 's/[[:space:]]*$//' || true)
-  case "$v" in \"*\") v="${v#\"}"; v="${v%\"}" ;; \'*\') v="${v#\'}"; v="${v%\'}" ;; esac
+  v=$(env_value DENIS_DATA_DIR)
   while [ "$v" != / ] && [ "$v" != "${v%/}" ]; do v="${v%/}"; done
   echo "${v:-$DATA}"
 }
@@ -410,7 +516,7 @@ data_dir_shown() {  # what a shown command needs beside --db, so that it works o
 data_folder() {  # where the data is: $DATA, or the folder on another disk that `denis storage move` moved it to (4.10.0)
   local d
   # a program before 4.10.0 has no `storage` command and its data is in $DATA
-  d="$(as_user "$CURRENT_BIN" storage status --db "$DATA/denis.db" --data-dir "$(system_folder)" 2>/dev/null | sed -n 's|^data  *\(/.*\)$|\1|p' || true)"
+  d="$(as_user "$CURRENT_BIN" storage status --db "$DATA/denis.db" --data-dir "$(system_folder)" 2>/dev/null | sed -n 's|^data  *\(/.*\)$|\1|p' | LC_ALL=C tr -d '[:cntrl:]' || true)"
   echo "${d:-$DATA}"
 }
 
@@ -612,10 +718,41 @@ installed_is_postgres() {  # is the DENIS already here the PostgreSQL build (or 
   return 1
 }
 
+installed_version() {  # the version of the DENIS that is here (x.y.z, by its own answer), or nothing
+  local b v
+  for b in "${ROOT:-}$BIN" "${ROOT:-}$LINK"; do
+    [ -x "$b" ] || continue
+    if [ "$(id -u)" = 0 ]; then
+      id "$SERVICE_USER" >/dev/null 2>&1 || continue
+      v=$(as_user "$b" --version 2>/dev/null || true)
+    else v=$("$b" --version 2>/dev/null || true); fi
+    v=$(printf '%s\n' "$v" | sed -n 's/^denis \([0-9]\{1,6\}\.[0-9]\{1,6\}\.[0-9]\{1,6\}\).*/\1/p' | head -n 1)
+    [ -z "$v" ] || { echo "$v"; return 0; }
+  done
+}
+
 unit_has_database_url() {  # the files this installer rewrites (the unit, the OpenRC script) name a database address
   [ -f "${ROOT:-}$UNIT" ] && names_database_url "${ROOT:-}$UNIT" && return 0
   [ -f "${ROOT:-}$OPENRC_INIT" ] && names_database_url "${ROOT:-}$OPENRC_INIT" && return 0
   return 1
+}
+
+own_service_options() {  # what an administrator changed in the start command of the service file this installer rewrites
+  # printed is the command as it stands there, nothing when it is one DENIS ships or has shipped
+  local line
+  if [ -f "${ROOT:-}$UNIT" ]; then
+    line=$(sed -e ':a' -e '/\\$/{N;s/\\\n */ /;ta' -e '}' "${ROOT:-}$UNIT" | sed -n 's/^ExecStart=[[:space:]]*//p' | tail -n 1 | tr -s '[:space:]' ' ' | sed 's/ $//')
+    case "$line" in
+      "" | "$BIN run --db $DATA/denis.db" | "$LINK run --db $DATA/denis.db" | "$LINK run --db $DATA/denis.db --listen 127.0.0.1:8080") ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  elif [ -f "${ROOT:-}$OPENRC_INIT" ]; then
+    line=$(sed -n 's/^command_args=//p' "${ROOT:-}$OPENRC_INIT" | tail -n 1 | tr -d "\"'" | tr -s '[:space:]' ' ' | sed 's/ $//')
+    case "$line" in
+      "" | "run --db $DATA/denis.db") ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  fi
 }
 
 restart_hint() {  # how to restart service $1 after editing its settings
@@ -631,6 +768,10 @@ master_present() {  # is this machine already running the master (service "denis
   [ -f "$ROOT$OPENRC_INIT" ] && return 0
   [ -z "$ROOT" ] && command -v systemctl >/dev/null && systemctl list-unit-files denis.service 2>/dev/null | grep -q '^denis\.service' && return 0
   return 1
+}
+
+agent_present() {  # is the remote agent (service "denis-agent") installed here?
+  [ -f "$ROOT$AGENT_UNIT" ] || [ -f "$ROOT$OPENRC_AGENT_INIT" ]
 }
 
 agent_read_token() {  # the token without putting it on a command line, where other users see it in ps (review D-8):
@@ -684,22 +825,22 @@ agent_validate_enrolled() {  # what the enrolment gave is written into a setting
   fi
 }
 
-agent_enroll() {  # exchange the one-time code for this agent's own token, with the program just installed and verified;
-  # the result goes through a private folder, never through a command line or the screen
+agent_enroll() {  # agent_enroll [PROGRAM]: exchange the one-time code for this agent's own token, with the program just verified;
+  # the result goes through a private folder of the service user, never through a command line or the screen. The program's
+  # folder belongs to that user, so the program is run, and what it wrote is read, as that user and not as root
   local d out
-  d=$(mktemp -d) || die "cannot make a temporary folder"
-  chmod 700 "$d"
+  d=$(as_user mktemp -d /tmp/denis-enroll.XXXXXX) || die "cannot make a temporary folder"
   out="$d/out"
   say "Enrolling with the master"
-  if ! DENIS_ENROLL_CODE="$ENROLL_CODE" "${ROOT:-}$BIN" agent-enroll --out "$out" ${AGENT_ID:+--id "$AGENT_ID"} ${AGENT_NAME:+--name "$AGENT_NAME"} ${ALLOW_HTTP:+$([ "$ALLOW_HTTP" = 1 ] && echo --allow-plain-http)}; then
-    rm -rf "$d"
+  if ! DENIS_ENROLL_CODE="$ENROLL_CODE" as_user "${1:-${ROOT:-}$BIN}" agent-enroll --out "$out" ${AGENT_ID:+--id "$AGENT_ID"} ${AGENT_NAME:+--name "$AGENT_NAME"} ${ALLOW_HTTP:+$([ "$ALLOW_HTTP" = 1 ] && echo --allow-plain-http)}; then
+    as_user rm -rf "$d"
     die "the enrolment did not work (the lines above say why). Make a new code on the master: Sites -> Add agent -> One-line enrolment."
   fi
-  IFS= read -r MASTER_URL < "$out/master" || true
-  IFS= read -r AGENT_TOKEN < "$out/token" || true
-  IFS= read -r AGENT_ID < "$out/id" || true
-  if [ -f "$out/ca.pem" ]; then CA_PEM=$(cat "$out/ca.pem"); fi
-  rm -rf "$d"
+  MASTER_URL=$(as_user sed -n 1p "$out/master") || true
+  AGENT_TOKEN=$(as_user sed -n 1p "$out/token") || true
+  AGENT_ID=$(as_user sed -n 1p "$out/id") || true
+  if as_user test -f "$out/ca.pem"; then CA_PEM=$(as_user cat "$out/ca.pem") || true; fi
+  as_user rm -rf "$d"
   ENROLL_CODE=""
   [ -n "$MASTER_URL" ] && [ -n "$AGENT_TOKEN" ] && [ -n "$AGENT_ID" ] || die "the enrolment gave no usable answer"
   agent_validate_enrolled
@@ -754,6 +895,29 @@ agent_check_args() {  # validate everything given on the command line (and the C
   fi
 }
 
+openrc_caps() {  # an OpenRC older than 0.45 cannot hand capabilities to the process: the file has them instead (OPENRC_CAPS=0)
+  if [ "${OPENRC_CAPS:-1}" = 1 ]; then cat; else sed '/^capabilities=/d'; fi
+}
+
+write_log_rotation() {  # OpenRC only (with systemd the journal does this): both services add to a file in $LOGDIR
+  mkdir -p "$ROOT$(dirname "$LOGROTATE")"
+  cat > "$ROOT$LOGROTATE" <<LOGROTATE_EOF
+# Written by packaging/install.sh. The services keep the files open, so they are copied and emptied in place.
+$LOGDIR/*.log {
+	su $SERVICE_USER $SERVICE_USER
+	weekly
+	maxsize 50M
+	rotate 4
+	compress
+	missingok
+	notifempty
+	copytruncate
+}
+LOGROTATE_EOF
+  chmod 644 "$ROOT$LOGROTATE"
+  command -v logrotate >/dev/null || echo "    The log files in $LOGDIR grow without a limit until logrotate is installed (apk add logrotate); its settings for them are in $LOGROTATE"
+}
+
 write_agent_files() {  # $1 = "keep" leaves an existing agent.env alone; the service file follows $INIT
   mkdir -p "$ROOT/etc/denis"
   if [ "${1:-}" != keep ]; then
@@ -764,7 +928,8 @@ write_agent_files() {  # $1 = "keep" leaves an existing agent.env alone; the ser
     if [ -f "$ROOT$AGENT_ENVFILE" ]; then
       install -m 600 "$ROOT$AGENT_ENVFILE" "$ROOT$AGENT_ENVFILE.previous"
     fi
-    install -m 600 /dev/null "$ROOT$AGENT_ENVFILE"   # created private first, filled afterwards: the token is never world-readable
+    # created private first, filled afterwards: the token is never world-readable. Then a rename: a full disk leaves the old file
+    install -m 600 /dev/null "$ROOT$AGENT_ENVFILE.new"
     {
       echo "# Settings for the DENIS remote agent. After editing:  $(restart_hint denis-agent)"
       echo "# Written by install.sh --agent. The token is a secret: keep this file readable by root only."
@@ -776,17 +941,20 @@ write_agent_files() {  # $1 = "keep" leaves an existing agent.env alone; the ser
       [ "$AGENT_FLOWS" = 0 ] || echo "DENIS_FLOWS=true"
       [ -z "$CA_PEM" ] || echo "DENIS_MASTER_CA=$AGENT_CA"
       [ "$ALLOW_HTTP" = 0 ] || echo "DENIS_ALLOW_PLAIN_HTTP=true"
-    } > "$ROOT$AGENT_ENVFILE"
+    } > "$ROOT$AGENT_ENVFILE.new"
+    mv -f "$ROOT$AGENT_ENVFILE.new" "$ROOT$AGENT_ENVFILE"
   fi
   case "$INIT" in
     systemd)
       mkdir -p "$ROOT$(dirname "$AGENT_UNIT")"
-      agent_unit > "$ROOT$AGENT_UNIT"
-      chmod 644 "$ROOT$AGENT_UNIT" ;;
+      agent_unit > "$ROOT$AGENT_UNIT.new"
+      chmod 644 "$ROOT$AGENT_UNIT.new"
+      mv -f "$ROOT$AGENT_UNIT.new" "$ROOT$AGENT_UNIT" ;;
     openrc)
       mkdir -p "$ROOT$(dirname "$OPENRC_AGENT_INIT")"
-      openrc_agent_script > "$ROOT$OPENRC_AGENT_INIT"
-      chmod 755 "$ROOT$OPENRC_AGENT_INIT" ;;
+      openrc_agent_script | openrc_caps > "$ROOT$OPENRC_AGENT_INIT.new"
+      chmod 755 "$ROOT$OPENRC_AGENT_INIT.new"
+      mv -f "$ROOT$OPENRC_AGENT_INIT.new" "$ROOT$OPENRC_AGENT_INIT" ;;
   esac
 }
 
@@ -909,6 +1077,11 @@ HELPER_REVERT_EOF
 # Tests source this file to reach the functions above; running it that way stops here.
 if [ "${DENIS_INSTALLER_LIB:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
+# One function, called in the last line: of a download that ended early nothing runs.
+main() {
+# the folders and scripts made here are for the service user too, whatever umask root has; what is secret is made private by name
+umask 022
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:?--version needs a value}"; shift 2 ;;
@@ -965,6 +1138,9 @@ if [ -n "$STORAGE" ]; then
   if [ "$VERSION$STATIC$POSTGRES$STANDARD" = 000 ] && installed_has_storage; then STORAGE_ONLY=1; fi
 fi
 
+if [ "$UNINSTALL" = 0 ] && [ ! -e "$LIBDIR" ] && [ ! -e "$LINK" ] && [ ! -e "$DATA" ] && person_account; then
+  die "the user \"$SERVICE_USER\" here is the account of a person. DENIS runs as a user of that name, which can read the database and the key for the stored credentials. Give that account another name (usermod -l), or install DENIS on another computer. Nothing was changed."
+fi
 if [ "$POSTGRES" = 1 ] && [ "$AGENT" = 1 ]; then
   die "--postgres is for the master: an agent does not use PostgreSQL"
 fi
@@ -974,6 +1150,12 @@ if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$STORAGE_ONLY" = 0 ] && [ "$PO
 fi
 if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$STORAGE_ONLY" = 0 ] && unit_has_database_url; then
   die "the service file ($UNIT or $OPENRC_INIT) names the PostgreSQL database itself. This installer rewrites that file, so DENIS would start without its database. Move the address into $ENVFILE as DENIS_DATABASE_URL=... (the password as DENIS_DATABASE_PASSWORD=...), take --database-url out of the service file, then run the installer again. See docs/high-availability.md."
+fi
+if [ "$AGENT" = 0 ] && [ "$UNINSTALL" = 0 ] && [ "$STORAGE_ONLY" = 0 ] && [ -n "$(own_service_options)" ]; then
+  die "the start command in the service file ($UNIT or $OPENRC_INIT) was changed on this machine: $(own_service_options)
+This installer rewrites that file, so DENIS would start without those options. Put them where they stay: an option with an environment name into $ENVFILE (for example DENIS_FLOWS=true for --flows, see docs/deployment.md), with systemd any other one into a drop-in (systemctl edit denis: a line ExecStart= alone, then the whole ExecStart= line). Then set the line in the service file back to
+  $BIN run --db $DATA/denis.db
+and run the installer again. Nothing was changed."
 fi
 if [ "$AGENT" = 1 ] && [ "$UNINSTALL" = 0 ] && master_present && installed_is_postgres; then
   die "this machine runs the PostgreSQL build of the DENIS master. The agent shares its program, and installing it would replace that program with the standard build, which cannot use the database. Install the agent on a different machine."
@@ -1023,6 +1205,44 @@ svc_failed() {
     openrc) ! rc-service "$1" status >/dev/null 2>&1 ;;
     *) return 1 ;;
   esac
+}
+# An update stops the service for a moment. If this script ends in that moment (a full disk, a lost connection), the program
+# from before is put back and the service started again. Not once the new program was started: it may have changed the database.
+UNDO=0 WAS_RUNNING=0 SWAPPED=0 FILE_CAPS=0 STAGED=0 BACKUP_FILE=""
+give_caps() {  # the capture capabilities on the file $1. It then gives them to whoever starts it: only root and the service user may
+  as_user chmod 750 "$1" && setcap cap_net_raw,cap_net_admin+ep "$1"
+}
+finish() {  # the end of the script, whatever ended it (the exit status stays)
+  set +e
+  rm -rf "$TMP"
+  [ "$STAGED" = 0 ] || as_user rm -f "$BIN.next" "$BIN.next.new"
+  [ "$UNDO" = 1 ] || return 0
+  if [ "$SWAPPED" = 1 ]; then
+    if swap_program "$BIN.previous" "$BIN"; then
+      [ "$FILE_CAPS" = 0 ] || give_caps "$BIN"
+      warn "the update did not finish: the program from before is back at $BIN"
+    else
+      warn "the update did not finish, and the program from before could not be put back: it is $BIN.previous"
+    fi
+  fi
+  [ "$WAS_RUNNING" = 1 ] || return 0
+  if svc_start "$SVC"; then warn "the service $SVC was started again"
+  else warn "the service $SVC is stopped. Start it:  $(restart_hint "$SVC")"; fi
+}
+going_back() {  # $1 = service: how to put the program from before back by hand, when the new one was started and did not stay up
+  local as="sudo -u $SERVICE_USER"
+  [ "$INIT" = systemd ] || as="runuser -u $SERVICE_USER --"
+  command -v "${as%% *}" >/dev/null || as="doas -u $SERVICE_USER"
+  {
+    echo "    To go back to the program from before (docs/updates.md):"
+    if [ "$INIT" = systemd ]; then echo "      sudo systemctl stop $1"; else echo "      rc-service $1 stop"; fi
+    echo "      $as mv $BIN.previous $BIN"
+    if [ -n "$BACKUP_FILE" ]; then
+      echo "      only if it then refuses the database as too new: put the copy from before the update back, $BACKUP_FILE (docs/operations.md, Backup and restore)"
+    fi
+    [ "$FILE_CAPS" = 0 ] || echo "      chmod 750 $BIN && setcap cap_net_raw,cap_net_admin+ep $BIN"
+    echo "      $(restart_hint "$1")"
+  } >&2
 }
 svc_log() {  # the last $2 lines the service $1 wrote
   case "$INIT" in
@@ -1099,11 +1319,11 @@ if [ "$UNINSTALL" = 1 ] && [ "$AGENT" = 1 ]; then
   if [ -f "$UNIT" ] || [ -f "$OPENRC_INIT" ]; then
     say "The master is still installed here, so the program and the service user stay."
   else
-    rm -f "$LINK" "$LINK.previous"; rm -rf "$LIBDIR"
+    rm -f "$LINK" "$LINK.previous" "$COMMAND" "$START_WITH" "$LOGROTATE"; rm -rf "$LIBDIR"
   fi
-  rm -f "$AGENT_CA"
   if [ "$PURGE" = 1 ]; then
-    rm -rf "$AGENT_DATA" "$AGENT_ENVFILE" "$AGENT_ENVFILE.previous" "$LOGDIR/denis-agent.log"
+    # the certificate goes with the settings that name it
+    rm -rf "$AGENT_CA" "$AGENT_DATA" "$AGENT_ENVFILE" "$AGENT_ENVFILE.previous" "$LOGDIR/denis-agent.log"
     say "The agent and its data are removed. Delete its token on the master too (Sites)."
   else
     say "Removed. Its settings stay in $AGENT_ENVFILE and its data in $AGENT_DATA (add --purge to delete them). The token still works until you revoke it on the master."
@@ -1116,19 +1336,27 @@ if [ "$UNINSTALL" = 1 ]; then
   say "Stopping and removing DENIS (data kept unless --purge)"
   svc_remove denis
   if [ "$PURGE" = 1 ]; then remove_host_helper purge; else remove_host_helper; fi
-  rm -f "$LINK" "$LINK.previous"
-  rm -rf "$LIBDIR"
+  AGENT_STAYS=0
+  if agent_present; then AGENT_STAYS=1; else rm -f "$LINK" "$LINK.previous" "$COMMAND" "$START_WITH" "$LOGROTATE"; rm -rf "$LIBDIR"; fi
   if [ "$PURGE" = 1 ]; then
     if [ "$PURGE_STORAGE" = 1 ]; then storage_purge; fi
     rm -f "$STORAGE_DROPIN"; rmdir "$(dirname "$STORAGE_DROPIN")" 2>/dev/null || true
-    rm -rf "$DATA" /etc/denis "$LOGDIR"
-    id "$SERVICE_USER" >/dev/null 2>&1 && delete_user || true
+    rm -rf "$DATA"
+    if [ "$AGENT_STAYS" = 1 ]; then   # everything but the agent's own files
+      for d in /etc/denis/ "$LOGDIR/"; do
+        [ ! -d "$d" ] || find "$d" -mindepth 1 -maxdepth 1 ! -name "${AGENT_ENVFILE##*/}*" ! -name "${AGENT_CA##*/}" ! -name 'denis-agent.log*' -exec rm -rf {} +
+      done
+    else
+      rm -rf /etc/denis "$LOGDIR"
+      if person_account; then say "The user \"$SERVICE_USER\" stays: it is the account of a person."
+      else id "$SERVICE_USER" >/dev/null 2>&1 && delete_user || true; fi
+    fi
     if [ "$PURGE_STORAGE" = 0 ] && [ -n "$PLACES" ]; then
       say "Removed, with the data in $DATA. Not deleted, because they are on another disk:"
       printf '%s\n' "$PLACES" | sed 's/^/      /'
       if [ -n "$SYSTEM_KEPT" ]; then echo "    Delete these folders yourself when you do not need them."
       else echo "    The key for the stored credentials was in $DATA and is gone. Delete these folders yourself when you do not need them."; fi
-    elif [ -n "$SYSTEM_KEPT" ]; then say "Removed, with the data in $DATA."
+    elif [ -n "$SYSTEM_KEPT" ] || [ "$AGENT_STAYS" = 1 ]; then say "Removed, with the data in $DATA."
     else
       say "Everything removed, including the data."
     fi
@@ -1140,6 +1368,9 @@ if [ "$UNINSTALL" = 1 ]; then
       printf '%s\n' "$PLACES" | sed 's/^/      /'
     fi
   fi
+  if [ "$AGENT_STAYS" = 1 ]; then
+    echo "    The DENIS agent (service denis-agent) is still installed here, so the program, the user \"$SERVICE_USER\" and the agent's settings stay. To remove it too: --agent --uninstall"
+  fi
   exit 0
 fi
 
@@ -1149,13 +1380,21 @@ case "$(uname -m)" in
   aarch64|arm64) ARCH=aarch64 ;;
   *) die "no pre-built program for $(uname -m): build from source (docs/deployment.md)" ;;
 esac
+NEWEST=0
 if [ -z "$VERSION" ]; then
+  NEWEST=1
   say "Looking for the newest release"
   VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's|.*/||') \
     || die "could not reach GitHub"
-  case "$VERSION" in v[0-9]*) ;; *) die "could not find a release (got \"$VERSION\")" ;; esac
+  printf '%s' "$VERSION" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?' || die "could not find a release (got \"$(printf '%s' "$VERSION" | LC_ALL=C tr -d '[:cntrl:]' | cut -c1-60)\")"
 fi
 case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
+if [ "$NEWEST" = 1 ]; then  # an old release served as the newest would bring its old faults back
+  HAVE=$(installed_version)
+  if [ -n "$HAVE" ] && ver_lt "$VERSION" "$HAVE"; then
+    die "$VERSION is offered as the newest release, but DENIS $HAVE is installed here and is newer. Nothing was changed. To go back on purpose, name the release: --version $VERSION (first read docs/operations.md, Rolling back)"
+  fi
+fi
 if [ "$AGENT" = 1 ]; then
   # compare the number part only, so that 4.1.0-rc.1 counts as 4.1.0
   BASEV="${VERSION#v}"; BASEV="${BASEV%%-*}"
@@ -1178,7 +1417,7 @@ TARGET="$FLAVOUR$ARCH-unknown-linux-$LIBC"
 say "Release $VERSION for $TARGET${LIBC_WHY:+ (the static build: $LIBC_WHY)}"
 
 if [ -t 2 ]; then PROGRESS="--progress-bar"; else PROGRESS="-s"; fi
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TMP=$(mktemp -d); trap finish EXIT
 BASE="https://github.com/$REPO/releases/download/$VERSION"
 for f in "denis-$TARGET" SHA256SUMS SHA256SUMS.sig; do
   say "Downloading $f"
@@ -1191,14 +1430,17 @@ if [ "$NOSIG" = 1 ]; then
 else
   command -v openssl >/dev/null || die "openssl is needed to check the signature (or use --no-signature-check)"
   hex2bin() { printf '%b' "$(printf '%s' "$1" | sed 's/../\\x&/g')"; }
-  hex2bin "302a300506032b6570032100$RELEASE_PUBLIC_KEY_HEX" > "$TMP/key.der"
   hex2bin "$(tr -d ' \n\r' < "$TMP/SHA256SUMS.sig")" > "$TMP/sig.bin"
-  if ! out=$(openssl pkeyutl -verify -pubin -inkey "$TMP/key.der" -keyform DER -rawin -in "$TMP/SHA256SUMS" -sigfile "$TMP/sig.bin" 2>&1); then
+  signed=0
+  for key in "$RELEASE_PUBLIC_KEY_HEX" "$STANDBY_PUBLIC_KEY_HEX"; do
+    hex2bin "302a300506032b6570032100$key" > "$TMP/key.der"
+    if out=$(openssl pkeyutl -verify -pubin -inkey "$TMP/key.der" -keyform DER -rawin -in "$TMP/SHA256SUMS" -sigfile "$TMP/sig.bin" 2>&1); then signed=1; break; fi
     case "$out" in
-      *"Signature Verification Failure"*) die "THE SIGNATURE DOES NOT MATCH: the download is not from the DENIS project. Nothing was installed." ;;
+      *"Signature Verification Failure"*) ;;  # not this key
       *) die "this openssl cannot check Ed25519 signatures ($out). Update openssl, or use --no-signature-check" ;;
     esac
-  fi
+  done
+  [ "$signed" = 1 ] || die "THE SIGNATURE DOES NOT MATCH: the download is not from the DENIS project. Nothing was installed."
   say "Signature OK (signed with the DENIS release key)"
 fi
 # the signed list must be the list of the release asked for: an older, correctly signed release served under a newer
@@ -1215,8 +1457,9 @@ chmod 755 "$TMP/denis-$TARGET"
 if [ "$AGENT" = 1 ]; then
   KEEP_ENV=1  # not used by the agent; it has no port to choose
 elif [ -f "$ENVFILE" ]; then
-  LISTEN=$(sed -n 's/^DENIS_LISTEN=//p' "$ENVFILE" | tail -1)
-  say "Keeping your settings in $ENVFILE (listening on ${LISTEN:-127.0.0.1:8080})"
+  LISTEN=$(env_value DENIS_LISTEN)
+  LISTEN="${LISTEN:-127.0.0.1:8080}"   # without the line the service file's own address is used
+  say "Keeping your settings in $ENVFILE (listening on $LISTEN)"
   KEEP_ENV=1
 else
   KEEP_ENV=0
@@ -1284,46 +1527,16 @@ SVC=denis; [ "$AGENT" = 1 ] && SVC=denis-agent
 OLD_LAYOUT=0
 [ -e "$LINK" ] && [ ! -L "$LINK" ] && OLD_LAYOUT=1
 [ "$OLD_LAYOUT" = 1 ] && CURRENT_BIN="$LINK"
-if [ -x "$CURRENT_BIN" ]; then
-  UPGRADE=1
-  if [ "$AGENT" = 1 ]; then say "A DENIS program is already installed here: replacing it with $VERSION"
-  else say "Existing installation found: updating (your data is backed up first)"; fi
-  svc_stop "$SVC"
-  [ "$INIT" = none ] && warn "--no-service: if DENIS is running, stop it now and start it again after this (the files are replaced underneath it)"
-  if [ "$AGENT" = 0 ] && [ -f "$DATA/denis.db" ]; then
-    D="$(data_folder)"
-    # nothing is made below a mount folder whose disk is away
-    if [ -f "$D/denis.db" ]; then
-      as_user mkdir -p "$D/backups" || true
-      B="$D/backups/denis-before-${VERSION#v}-$(date +%Y%m%d-%H%M%S).db"
-      as_user "$CURRENT_BIN" backup --db "$DATA/denis.db" "$B" >/dev/null 2>&1 \
-        && say "Backup written to $B" || warn "could not back up the database with the old program; copy $D/denis.db yourself if it matters"
-    else
-      warn "no backup was made: the data is in $D, and its disk is not there. DENIS will not start without it"
-    fi
-  fi
-  mkdir -p "$LIBDIR"
-  if [ "$OLD_LAYOUT" = 1 ]; then
-    say "Moving the program to $LIBDIR so it can update itself from the console from now on"
-    mv "$CURRENT_BIN" "$BIN.previous"
-  else
-    cp -p "$BIN" "$BIN.previous"
-  fi
-fi
-mkdir -p "$LIBDIR"  # a fresh install: $UPGRADE is 0, so the block above never ran
-install -m 755 "$TMP/denis-$TARGET" "$BIN"
-chown -R "$SERVICE_USER":"$SERVICE_USER" "$LIBDIR"
-ln -sf "$BIN" "$LINK"
-if [ "$AGENT" = 0 ]; then
-  # which build the master runs, root-owned (the next run of this installer reads it instead of running the program)
-  mkdir -p "$(dirname "$FLAVOUR_FILE")"
-  if [ "$POSTGRES" = 1 ]; then echo postgresql; else echo standard; fi > "$FLAVOUR_FILE"
-  chown root:root "$FLAVOUR_FILE" 2>/dev/null || true
-  chmod 644 "$FLAVOUR_FILE"
-fi
 if [ "$POSTGRES" = 1 ] && ! command -v pg_dump >/dev/null; then
   warn "pg_dump is not installed: the PostgreSQL build backs the database up with it before every update, so an update from the console stops at the backup without it. Install the PostgreSQL client of your server's version (Alpine: apk add postgresql-client; Debian/Ubuntu: apt install postgresql-client)."
 fi
+
+# Everything that can fail comes before the running service is stopped: the new program is written beside the old one, and an
+# agent's enrolment code is exchanged with it.
+mkdir -p "$LIBDIR"
+chown "$SERVICE_USER":"$SERVICE_USER" "$LIBDIR"
+STAGED=1
+put_program "$BIN.next" < "$TMP/denis-$TARGET"
 
 # Capture needs CAP_NET_RAW and CAP_NET_ADMIN. systemd and OpenRC 0.45+ give them to the service user's
 # process (ambient), which leaves the file plain so the console can still update it. Without a service, or
@@ -1336,10 +1549,55 @@ if [ "$INIT" = openrc ]; then
   case "$SD_HELP" in *--capabilities*) ;; *) OPENRC_CAPS=0 ;; esac
 fi
 if [ "$INIT" = none ] || [ "$OPENRC_CAPS" = 0 ]; then
+  FILE_CAPS=1
   ensure_setcap
-  setcap cap_net_raw,cap_net_admin+ep "$BIN"
-  say "Gave $BIN the capture capabilities (cap_net_raw, cap_net_admin); update it later by running this installer again"
+  give_caps "$BIN.next"
+  say "Gave $BIN the capture capabilities (cap_net_raw, cap_net_admin), so only root and the user \"$SERVICE_USER\" may run it; update it later by running this installer again"
 fi
+if [ -n "$ENROLL_CODE" ]; then agent_enroll "$BIN.next"; fi
+
+if [ -x "$CURRENT_BIN" ]; then
+  UPGRADE=1
+  if [ "$AGENT" = 1 ]; then say "A DENIS program is already installed here: replacing it with $VERSION"
+  elif [ "$POSTGRES" = 1 ] || installed_is_postgres; then
+    say "Existing installation found: updating"
+    warn "the data is in PostgreSQL, which this script does not back up. Take a pg_dump before an update (docs/high-availability.md)"
+  else say "Existing installation found: updating (your data is backed up first)"; fi
+  if [ "$OLD_LAYOUT" = 1 ]; then
+    say "Moving the program to $LIBDIR so it can update itself from the console from now on"
+    put_program "$BIN.previous" < "$CURRENT_BIN"
+  else
+    put_program "$BIN.previous" "$BIN"
+  fi
+  if svc_running "$SVC"; then WAS_RUNNING=1; fi
+  UNDO=1
+  svc_stop "$SVC"
+  [ "$INIT" = none ] && warn "--no-service: if DENIS is running, stop it now and start it again after this (the files are replaced underneath it)"
+  if [ "$AGENT" = 0 ] && [ -f "$DATA/denis.db" ]; then
+    D="$(data_folder)"
+    # nothing is made below a mount folder whose disk is away
+    if [ -f "$D/denis.db" ]; then
+      as_user mkdir -p "$D/backups" || true
+      B="$D/backups/denis-before-${VERSION#v}-$(date +%Y%m%d-%H%M%S).db"
+      as_user "$CURRENT_BIN" backup --db "$DATA/denis.db" "$B" >/dev/null 2>&1 \
+        && { BACKUP_FILE="$B"; say "Backup written to $B"; } || warn "could not back up the database with the old program; copy $D/denis.db yourself if it matters"
+    else
+      warn "no backup was made: the data is in $D, and its disk is not there. DENIS will not start without it"
+    fi
+  fi
+fi
+[ "$UNDO" = 0 ] || SWAPPED=1
+swap_program "$BIN.next" "$BIN" || die "could not put the new program at $BIN as the user \"$SERVICE_USER\""
+mkdir -p "$(dirname "$COMMAND")"
+command_script > "$COMMAND.new"
+chmod 755 "$COMMAND.new"
+mv -f "$COMMAND.new" "$COMMAND"
+if [ "$INIT" = none ]; then
+  start_script > "$START_WITH.new"
+  chmod 755 "$START_WITH.new"
+  mv -f "$START_WITH.new" "$START_WITH"
+fi
+ln -sf "$COMMAND" "$LINK"
 if [ "$INIT" = none ]; then  # what systemd's StateDirectory and the OpenRC script's checkpath do otherwise
   D="$DATA"; [ "$AGENT" = 1 ] && D="$AGENT_DATA"
   mkdir -p "$D"; chown "$SERVICE_USER":"$SERVICE_USER" "$D"; chmod 700 "$D"
@@ -1349,21 +1607,24 @@ fi
 if [ "$AGENT" = 1 ]; then
   case "$INIT" in systemd) SVCFILE="$AGENT_UNIT" ;; openrc) SVCFILE="$OPENRC_AGENT_INIT" ;; *) SVCFILE="" ;; esac
   UPGRADE=0; [ -n "$SVCFILE" ] && [ -f "$SVCFILE" ] && UPGRADE=1
-  if [ -n "$ENROLL_CODE" ]; then agent_enroll; fi
   say "Writing the agent's settings${SVCFILE:+ and service} ($AGENT_ENVFILE${SVCFILE:+, $SVCFILE})"
   if [ "$AGENT_KEEP_ENV" = 1 ]; then write_agent_files keep; else write_agent_files; fi
   if [ "$INIT" = none ]; then
+    UNDO=0
     # the command below runs as the service user, which must be able to read its settings
     chgrp "$SERVICE_USER" "$AGENT_ENVFILE" && chmod 640 "$AGENT_ENVFILE"
     echo
     say "The DENIS agent ${VERSION#v} is installed (no service: --no-service)"
     echo "    Start it, as the service user, with its settings (put this under your own supervisor so it starts at boot):"
-    echo "      su -s /bin/sh $SERVICE_USER -c 'set -a; . $AGENT_ENVFILE; exec $BIN agent --db $AGENT_DATA/agent.db'"
-    echo "    Settings:  $AGENT_ENVFILE     Update:  bash $(basename "$0") --agent --no-service     Remove:  bash $(basename "$0") --agent --uninstall"
+    echo "      su -s /bin/sh $SERVICE_USER -c 'exec $START_WITH $AGENT_ENVFILE $BIN agent --db $AGENT_DATA/agent.db'"
+    echo "    Settings:  $AGENT_ENVFILE     Update:  $(again_hint --agent --no-service)"
+    echo "    Remove:    $(again_hint --agent --uninstall)"
     exit 0
   fi
+  [ "$INIT" != openrc ] || write_log_rotation
   say "Starting the DENIS agent"
-  svc_start denis-agent
+  UNDO=0
+  svc_start denis-agent || true   # (what went wrong is said below)
   ok=0
   for _ in $(seq 1 15); do
     sleep 1
@@ -1372,6 +1633,7 @@ if [ "$AGENT" = 1 ]; then
   done
   if [ "$ok" = 0 ]; then
     svc_log denis-agent 25 | sed 's/\x1b\[[0-9;]*m//g' | grep -v 'dat_' >&2 || true
+    [ "$SWAPPED" = 0 ] || going_back denis-agent
     die "The agent did not stay running. The lines above say why (a wrong token or address is the usual reason). Fix $AGENT_ENVFILE, then:  $(restart_hint denis-agent)"
   fi
   echo
@@ -1385,14 +1647,15 @@ if [ "$AGENT" = 1 ]; then
   master_present && echo "    This machine also runs the master: restart it ($(restart_hint denis)) to use the program just installed."
   echo
   echo "    $(svc_status_line denis-agent)     Settings:  $AGENT_ENVFILE"
-  echo "    Update:   from the master (Sites -> Update), or $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0") --agent     Remove:  $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0") --agent --uninstall"
+  echo "    Update:   from the master (Sites -> Update), or $(again_hint --agent)"
+  echo "    Remove:   $(again_hint --agent --uninstall)"
   exit 0
 fi
 
 if [ "$INIT" = systemd ]; then
 say "Writing the service ($UNIT)"
 # --- unit begin ---
-cat > "$UNIT" <<'UNIT_EOF'
+cat > "$UNIT.new" <<'UNIT_EOF'
 [Unit]
 Description=denis network asset discovery
 After=network-online.target
@@ -1428,28 +1691,41 @@ PrivateTmp=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_PACKET AF_UNIX AF_NETLINK
+# what a program that only watches the network never needs
+LimitCORE=0
+LockPersonality=true
+# no ProtectClock: it also blocks reading the clock's state (adjtimex), which Health shows; without CAP_SYS_TIME
+# in the bounding set the clock cannot be set anyway
+ProtectKernelLogs=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
 UNIT_EOF
 # --- unit end ---
-chmod 644 "$UNIT"
+chmod 644 "$UNIT.new"
+mv -f "$UNIT.new" "$UNIT"
 if ! ver_lt "$VERSION" "$HELPER_MIN_VERSION"; then
   say "Putting the host helper on the disk, switched off ($HELPER_BIN, denis-host-helper.socket; see docs/host-care.md)"
   write_host_helper_files "$TMP/denis-$TARGET"
 fi
 elif [ "$INIT" = openrc ]; then
   say "Writing the service ($OPENRC_INIT)"
-  openrc_script > "$OPENRC_INIT"
-  # an OpenRC older than 0.45 cannot hand capabilities to the process: the file has them instead (above)
-  [ "$OPENRC_CAPS" = 1 ] || sed -i '/^capabilities=/d' "$OPENRC_INIT"
-  chmod 755 "$OPENRC_INIT"
+  openrc_script | openrc_caps > "$OPENRC_INIT.new"
+  chmod 755 "$OPENRC_INIT.new"
+  mv -f "$OPENRC_INIT.new" "$OPENRC_INIT"
+  write_log_rotation
 fi
 
 if [ "$KEEP_ENV" = 0 ]; then
   ADDR=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p' | head -1)
   TLS_NAMES=$(printf '%s\n' "$ADDR" "$(hostname)" ${NAMES[@]+"${NAMES[@]}"} | grep -v '^$' | paste -sd, -)
   mkdir -p /etc/denis
+  install -m 600 /dev/null "$ENVFILE"   # private before anything is in it
   {
     echo "# Settings for the DENIS service. After editing:  $(restart_hint denis)"
     echo "# All options are listed in docs/deployment.md; any 'denis run' option with an environment name works here."
@@ -1459,22 +1735,30 @@ if [ "$KEEP_ENV" = 0 ]; then
   chmod 600 "$ENVFILE"
 fi
 PORT_NOW="${LISTEN##*:}"
+# which build the master runs, root-owned (the next run of this installer reads it instead of running the program)
+mkdir -p "$(dirname "$FLAVOUR_FILE")"
+if [ "$POSTGRES" = 1 ]; then echo postgresql; else echo standard; fi > "$FLAVOUR_FILE"
+chown root:root "$FLAVOUR_FILE" 2>/dev/null || true
+chmod 644 "$FLAVOUR_FILE"
 
 if [ "$INIT" = none ]; then
+  UNDO=0
   # the command below runs as the service user, which must be able to read its settings (no secret is in them)
   chgrp "$SERVICE_USER" "$ENVFILE" && chmod 640 "$ENVFILE"
   echo
   say "DENIS ${VERSION#v} is installed (no service: --no-service)"
   echo "    Start it, as the service user, with its settings (put this under your own supervisor so it starts at boot):"
-  echo "      su -s /bin/sh $SERVICE_USER -c 'set -a; . $ENVFILE; exec $BIN run --db $DATA/denis.db'"
+  echo "      su -s /bin/sh $SERVICE_USER -c 'exec $START_WITH $ENVFILE $BIN run --db $DATA/denis.db'"
   if [ "$UPGRADE" = 0 ]; then
     echo "    At its first start it writes the one-time password for   admin   to $DATA/first-admin-password (you must change it at first sign-in; the file is removed then)."
   else
     echo "    Updated. Your data and settings are as they were; the previous program is $BIN.previous."
+    if [ -s "$DATA/first-admin-password" ]; then echo "    The one-time password for   admin   is still in $DATA/first-admin-password (you must change it at first sign-in)."; fi
   fi
   echo "    The console will be at https://$(hostname):$PORT_NOW (it listens on ${LISTEN})."
   if [ -n "$STORAGE" ]; then storage_next; fi
-  echo "    Settings:  $ENVFILE     Update:  bash $(basename "$0") --no-service     Remove:  bash $(basename "$0") --uninstall"
+  echo "    Settings:  $ENVFILE     Update:  $(again_hint --no-service)"
+  echo "    Remove:    $(again_hint --uninstall)"
   exit 0
 fi
 
@@ -1482,7 +1766,10 @@ say "Starting DENIS"
 SINCE=$(date '+%Y-%m-%d %H:%M:%S')
 LOG_BEFORE=0
 [ "$INIT" = openrc ] && [ -f "$LOGDIR/denis.log" ] && LOG_BEFORE=$(wc -c < "$LOGDIR/denis.log")
-svc_start denis
+UNDO=0
+# DENIS is stopped here: whoever has its port now is another program (it may be on another address, so this is no error yet)
+TAKEN=0; if port_in_use "$PORT_NOW"; then TAKEN=1; fi
+svc_start denis || true   # (what went wrong is said below)
 # a host helper an administrator switched on runs the copy just replaced from its next start; one that is off stays off.
 # Not while one of its jobs is under way (an install, a waiting address change): that job would end "interrupted" (R14-2 M1)
 if [ "$INIT" = systemd ]; then
@@ -1492,19 +1779,23 @@ if [ "$INIT" = systemd ]; then
     systemctl try-restart denis-host-helper.service >/dev/null 2>&1 || true
   fi
 fi
-ok=0
+# it runs when the service is up and its port is open; when the port was open before, the service must stay up for a while
+ok=0 up=0
 for _ in $(seq 1 40); do
-  if port_in_use "$PORT_NOW"; then ok=1; break; fi
+  if svc_running denis && port_in_use "$PORT_NOW"; then up=$((up + 1)); else up=0; fi
+  if [ "$up" -ge $((TAKEN * 11 + 1)) ]; then ok=1; break; fi
   svc_failed denis && break
   sleep 1
 done
 if [ "$ok" = 0 ]; then
   svc_log denis 25 | sed 's/\x1b\[[0-9;]*m//g' | grep -vi 'password' >&2 || true
+  [ "$SWAPPED" = 0 ] || going_back denis
+  [ "$TAKEN" = 0 ] || warn "another program was using port $PORT_NOW before DENIS was started (see: ss -ltnp)"
   die "DENIS did not start. The lines above say why. Fix it, then:  $(restart_hint denis)   (settings: $ENVFILE)"
 fi
 
 # ------------------------------------------------------------------------------ what now
-HOSTS=$(sed -n 's/^DENIS_TLS_NAMES=//p' "$ENVFILE" | tail -1 | tr ',' ' ')
+HOSTS=$(env_value DENIS_TLS_NAMES | tr ',' ' ')
 echo
 say "DENIS ${VERSION#v} is running"
 if [ "${LISTEN%%:*}" = 127.0.0.1 ]; then
@@ -1517,11 +1808,12 @@ else
     echo "    The firewall (ufw) is on. To allow the console:  sudo ufw allow $PORT_NOW/tcp"
   fi
 fi
-if [ "$UPGRADE" = 0 ]; then
+PWFILE="$DATA/first-admin-password"
+# (also after a first installation that did not start and was run again: the password was never shown then)
+if [ "$UPGRADE" = 0 ] || [ -s "$PWFILE" ]; then
   echo "    Sign in as   admin   with the one-time password below (you must change it at first sign-in):"
   # 4.7.0 on: DENIS writes it to a file only the service user (and root) can read, never to the log. The file is
   # removed when the password is changed. It can come a moment after the port opens.
-  PWFILE="$DATA/first-admin-password"
   for _ in 1 2 3 4 5; do [ -s "$PWFILE" ] && break; sleep 1; done
   PW=""
   if [ -s "$PWFILE" ]; then
@@ -1547,4 +1839,7 @@ fi
 if [ -n "$STORAGE" ]; then storage_next; fi
 echo
 echo "    $(svc_status_line denis)     Settings:  $ENVFILE"
-echo "    Update:   $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0")     Remove:  $([ "$INIT" = systemd ] && echo 'sudo ')bash $(basename "$0") --uninstall"
+echo "    Update:   $(again_hint)"
+echo "    Remove:   $(again_hint --uninstall)"
+}
+main "$@"

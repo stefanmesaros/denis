@@ -18,7 +18,7 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 | **Ukončiť relácie** (zrušenie stavov) | Otvorené stavy jednej adresy: najprv prečítané, ukončené len vtedy, keď každý prečítaný stav drží presne túto adresu, najviac 2000. | Nedá sa vrátiť. Zariadenie môže hneď otvoriť nové relácie. Ak zoznam stavov obsahuje aj stavy iných adries (textová zhoda ako `10.1.1.5` sa zhoduje aj s `10.1.1.50`), DENIS neukončí žiadny a povie to. |
 | Vypnúť port | Nedostupné: firewall nemá prístupový port, ktorý by DENIS mohol vypnúť. | |
 
-Každé pravidlo, ktoré DENIS vytvorí, nesie vo svojom popise `denis-<tag>-<id>; DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` (pravidlá OPNsense nemajú pole s názvom, preto sa popis začína názvom). Text, ktorý ste napísali ako dôvod, sa do OPNsense nikdy neposiela. DENIS maže len pravidlá, ktoré nesú jeho vlastnú značku vlastníka. Pravidlo s menom v štýle DENIS, ktoré značku nenesie, sa nikdy nedotkne a akcia je odmietnutá. Položky aliasu nemajú meno a nemôžu niesť značku: nikdy sa neuvádzajú ako osirelé. Ak sa záznam o niektorej stratí, odstráňte adresu z aliasu ručne.
+Každé pravidlo, ktoré DENIS vytvorí, nesie vo svojom popise `denis-<tag>-<id>; DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` (pravidlá OPNsense nemajú pole s názvom, preto sa popis začína názvom). Text, ktorý ste napísali ako dôvod, sa do OPNsense nikdy neposiela. DENIS maže len pravidlá, ktoré nesú jeho vlastnú značku vlastníka. Pravidla s menom v štýle DENIS, ktoré značku nenesie, sa DENIS nikdy nedotkne a akcia je odmietnutá. Položky aliasu nemajú meno a nemôžu niesť značku: nikdy sa neuvádzajú ako osirelé. Ak sa záznam o niektorej stratí, odstráňte adresu z aliasu ručne.
 
 ## Krok apply je súčasťou akcie
 
@@ -35,9 +35,9 @@ OPNsense uplatní naraz **každú** uloženú zmenu svojich pravidiel. Uplatní 
 
 1. **Blokovací alias.** V OPNsense vytvorte firewallový alias typu *Host(s)* (*Firewall → Aliases*) určený pre blokovania DENIS a **blokovacie pravidlo**, ktoré ho používa (ako zdroj alebo cieľ, podľa potreby), vysoko v pravidlách. DENIS toto pravidlo nikdy nevytvára ani neupravuje. Alias môže byť prázdny, musí však existovať.
 2. **Karanténny alias (voliteľný).** Vytvorte druhý alias typu *Host(s)* a **vlastné pravidlá** pre neho: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS ich nikdy nevytvára. Meno aliasu zadajte do *Quarantine alias name*. Ak ho necháte prázdne, karanténa je vypnutá.
-3. **Používateľ API.** Vytvorte pre DENIS používateľa (*Systém → Prístup → Používatelia*), dajte mu len potrebné oprávnenia a vytvorte jeho API kľúč a tajomstvo. Čítanie a zápis: *Firewall: Alias: Edit* (položky aliasov) a pri blokovaní tokov *Firewall: Rules: Edit* a *Firewall: Automation: Filter*. Čítanie: *Diagnostics: Interfaces* (na prečítanie vlastných adries firewallu) a *Diagnostics: Firewall* (stavy). Uplatnenie filtra potrebuje oprávnenie *Firewall: Rules*. Ak to váš OPNsense vie obmedziť, povoľte používateľa API len z adresy DENIS.
-4. *Sieť → Zariadenia* → **OPNsense** → **Pridať…**: základná URL, API kľúč, tajomstvo API, meno blokovacieho aliasu, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, OPNsense) a voliteľne karanténny alias.
-5. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto OPNsense zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+3. **Používateľ API.** Vytvorte pre DENIS používateľa (*System → Access → Users*), dajte mu len potrebné oprávnenia a vytvorte jeho API kľúč a tajomstvo. Čítanie a zápis: *Firewall: Alias: Edit* (položky aliasov) a pri blokovaní tokov *Firewall: Rules: Edit* a *Firewall: Automation: Filter*. Čítanie: *Diagnostics: Interfaces* (na prečítanie vlastných adries firewallu) a *Diagnostics: Firewall* (stavy). Uplatnenie filtra potrebuje oprávnenie *Firewall: Rules*. Ak to váš OPNsense vie obmedziť, povoľte používateľa API len z adresy DENIS.
+4. *Sieť → Sieťové prvky* → **OPNsense** → **Pridať…**: základná URL, API kľúč, tajomstvo API, meno blokovacieho aliasu, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, OPNsense) a voliteľne karanténny alias. OPNsense má zvyčajne samopodpísaný certifikát: nechajte *Overovať TLS certifikát* zaškrtnuté a vložte ho ako PEM do poľa *Pripnutý certifikát*.
+5. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto OPNsense zapisuje pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Ako sa umiestňuje blokovanie toku
 
@@ -92,4 +92,17 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 * Každá zapisovacia cesta si berie zámok zariadenia (naraz jedna zmena na OPNsense), ako pri FortiGate a PAN-OS. Blokovací
   alias patrí len DENIS: adresu, ktorú do neho pridal niekto iný, odstráni uvoľnenie DENIS tej istej adresy.
 
-<!-- source-sha256: f9275e6996a3e65f4666f0d27e837d354b5f31a6f1483ab7fb541432c6163541 -->
+## 4.10.1: pravidlo, ktorého popis niekto upravil
+
+Zdokumentované podľa kódu; neskúšané na skutočnom OPNsense.
+
+* Zakazujúce pravidlo DENIS, ktoré sa na firewalle premenovalo a v popise má stále text *DENIS managed*, je odchýlka;
+  uvoľnenie ho odstráni.
+* Keď zmizne aj ten text, pravidlo drží akciu otvorenú: DENIS ho pozná podľa id, ktoré mu dal OPNsense, ale bez textu
+  ho nezmaže. Blokovacie pravidlo, ktoré ste pre tú istú prevádzku pridali sami, má iné id a uvoľnenie nezdrží. Iba
+  keď sa DENIS id nikdy nedozvedel (odpoveď sa stratila), drží akciu otvorenú každé blokovacie pravidlo pre tú istú
+  prevádzku, ktoré pri pláne neexistovalo. Zmažte ho v OPNsense, použite zmeny a akciu uvoľnite znova; ak si chcete
+  pravidlo ponechať, zavrite akciu cez *Vyriešené ručne*. Akcie vytvorené pred 4.10.1 nemajú zoznam vtedajších
+  pravidiel a posudzujú sa ako predtým.
+
+<!-- source-sha256: 8af6f5722b58249ff70ab77c7756d855dd913b335760fc4e81ec80f824467ee5 -->

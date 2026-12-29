@@ -24,8 +24,9 @@ An extended ACL has no name and no comment, so DENIS cannot write its owner mark
 
 * A VM that already holds an ACL with a weight from 60000 to 64999 that no active DENIS action accounts for is refused (*"Those weights are reserved for DENIS"*). Give your own ACLs another weight.
 * A VM that holds an ACL of its own with a weight of 65000 or more is refused too: Hyper-V may evaluate it before DENIS's deny ACL **[verify]**. Keep your own ACLs below 60000.
-* A deny ACL in the band that no active action accounts for is an **orphan** (for example after a lost record): the reconcile job lists it, and an administrator can remove it. The reconcile job lists only deny ACLs in the band and only removes what it listed, by its exact fields.
+* A deny ACL in the band that no active action accounts for is an **orphan** when DENIS's own records, ended ones included, show that a flow block made it on that VM between those two ends (4.10.1): the reconcile job lists it, and an administrator can remove it, by its exact fields. An ACL in the band that no record accounts for (after a lost record, or one an administrator gave such a weight) is not listed and not removed: remove it in Hyper-V.
 * A device that stores the new ACL with another weight than DENIS sent is detected by the read-back: the action fails and DENIS removes the ACL by the fields the device showed.
+* **Let only one DENIS installation manage a Hyper-V host.** The band and the numbers are the same in every installation, so a second DENIS refuses a VM that holds ACLs of the first.
 
 ## How a VM is found
 
@@ -46,14 +47,14 @@ A VM that holds an address of DENIS itself, the gateway, a DNS or directory serv
 
 1. **WinRM.** Enable WinRM on the Hyper-V host, over **HTTPS** (port 5986). **DENIS speaks only WinRM Basic authentication**, not NTLM or Kerberos: enable it on the host (`Set-Item WSMan:\localhost\Service\Auth\Basic $true`). HTTP (5985) works only if the host has separately opted into `AllowUnencrypted`, which would send the password in the clear on every action: do not. Kerberos and NTLM are the right long-term answer and are a known limitation of this connector.
 2. **A Windows account for DENIS** that can manage VM network adapters: a member of Hyper-V Administrators, or a narrower delegated account that may read VMs and their network adapters and write their port ACLs, extended ACLs, VLAN settings and connections (`Get-VM`, `Get-VMNetworkAdapter*`, `Add/Remove-VMNetworkAdapterAcl`, `Add/Remove-VMNetworkAdapterExtendedAcl`, `Set-VMNetworkAdapterVlan`, `Disconnect/Connect-VMNetworkAdapter`). With Basic authentication this has to be a **local** account on the host, or a domain account the host accepts for Basic **[verify]**.
-3. **Connector settings** under *Network → Equipment* → **Microsoft Hyper-V** → **Add…**: the **WinRM host**, the **port**, the **username** (for example `Administrator`), the **password**, whether to **use HTTPS**, whether to **verify the TLS certificate** (a self-signed WinRM listener certificate is the common case), and *Never quarantine these VM names*: names as Hyper-V shows them, or VM ids. **Put the VM DENIS itself runs in, and any router or firewall VM, on this list.**
+3. **Connector settings** under *Network → Equipment* → **Microsoft Hyper-V** → **Add…**: the **WinRM host**, the **port**, the **username** (for example `Administrator`), the **password**, whether to **use HTTPS**, whether to **verify the TLS certificate** (a self-signed WinRM listener certificate is the common case: paste it as PEM into *Pinned certificate* and leave the check ticked), and *Never quarantine these VM names*: names as Hyper-V shows them, or VM ids. **Put the VM DENIS itself runs in, and any router or firewall VM, on this list.**
 4. **Quarantine VLAN (optional).** Build the VLAN yourself, with its DHCP scope, gateway and ACLs: allow what a quarantined VM needs (DHCP, DNS, NTP, a remediation server) and deny the rest. DENIS never creates any of it. Enter its id (1 to 4094) in *Quarantine VLAN id*. Leave it empty to switch quarantine off. The virtual switch has to carry that VLAN on its external port.
-5. **Flow blocks:** tick *Allow DENIS to create deny rules on this Hyper-V host* only if you accept that DENIS writes ACLs on your VMs. It is off by default, and DENIS will not create or delete any ACL while it is off. Changing it needs your password. A wrong deny ACL can cut off traffic.
+5. **Flow blocks:** tick *Allow DENIS to create deny rules on this Hyper-V host* only if you accept that DENIS writes ACLs on your VMs. It is off by default, and DENIS will not create any ACL while it is off; an ACL it made before is still removed when its action is released. Changing it needs your password. A wrong deny ACL can cut off traffic.
 
 ## Refusals that protect the VM and the host
 
 * Quarantine and disconnect refuse an adapter that is **not connected** to a switch (there is nothing to do), and a quarantine refuses an adapter that is a **trunk** or uses a **private VLAN** (it belongs to a VM that carries several networks), and one already in the quarantine VLAN.
-* A release never moves a VLAN or a switch somebody else changed: if the adapter is not in the state DENIS left it in (a third VLAN, another switch), DENIS does not touch it and the release stays open. If somebody already put it back, the release only closes the record.
+* A release never moves a VLAN or a switch somebody else changed: if the adapter is not in the state DENIS left it in (a third VLAN, another switch), DENIS's change is not there any more. DENIS leaves the adapter as it is, says so and closes the action. If somebody already put it back, the release only closes the record. An adapter that still has DENIS's VLAN but is on another virtual switch now is left as it is too, and the release is refused and says so (4.10.1): the earlier VLAN belongs to the earlier switch. A switch that was only renamed is recognised by its id, and the VLAN is put back; for a quarantine set before 4.10.1, or when the host does not report the id, only the name is compared.
 * Only one DENIS action holds a virtual network adapter at a time.
 
 ## What is verified
@@ -63,7 +64,7 @@ Only against the fake WinRM server in `src/nac_hyperv/connector/tests.rs` (the S
 Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 
 * `Get-VM -Id '<guid>' | Add-VMNetworkAdapterAcl ...` (the VM from the pipeline) behaves like `-VMName`, and with no adapter named the ACLs apply to every network adapter of the VM. (The old module assumed one adapter per VM.)
-* `Get-VMNetworkAdapter` reports `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `Connected` and `IPAddresses`; `IPAddresses` is filled only for a running VM with integration services.
+* `Get-VMNetworkAdapter` reports `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `SwitchId` (best guess: the same id after the switch is renamed), `Connected` and `IPAddresses`; `IPAddresses` is filled only for a running VM with integration services.
 * `Add-VMNetworkAdapterExtendedAcl` accepts `-Action Deny -Direction Inbound|Outbound -LocalIPAddress -RemoteIPAddress -Protocol -LocalPort -RemotePort -Weight -Stateful`, and `Remove-VMNetworkAdapterExtendedAcl` with the same parameters removes exactly that ACL. An ACL with the **higher weight is evaluated first**. `Get-VMNetworkAdapterExtendedAcl` reports the fields back, writing "any" as `*` or leaving it empty.
 * `Set-VMNetworkAdapterVlan -Access -VlanId` and `-Untagged` put an adapter back as it was; `Get-VMNetworkAdapterVlan` reports `OperationMode`, `AccessVlanId`, `NativeVlanId` and the allowed list.
 * `Disconnect-VMNetworkAdapter` keeps the adapter's VLAN and ACL settings, and `Connect-VMNetworkAdapter -SwitchName` reconnects it.
@@ -138,3 +139,51 @@ Documented from the code; a lab run on the host settles what `ConvertTo-Json` pr
 * Half of an isolation (one of the two deny entries) or of a flow block is a deviation, never "gone".
 * When DENIS cannot read its own record of actions, the "already held" checks refuse and the orphan list fails instead of
   naming every DENIS ACL as an orphan.
+
+## 4.10.1: lost answers, several adapters
+
+Documented from the code; not tried on a Hyper-V host.
+
+* An answer that arrives in several parts is decoded part by part. An answer that cannot be decoded, a command that ends
+  without an exit code, and a host that lists no VM at all are "cannot tell", never "gone" or "refused".
+* A block that failed after the first of several adapters took the entry is *Not confirmed* and can be released; before, it
+  was recorded as refused.
+* A release removes every entry it can and names the one it could not.
+* A quarantine or a disconnect whose adapter was removed from the VM can be released: there is nothing to put back. While
+  another adapter of the VM is disconnected or in the quarantine VLAN, DENIS cannot tell whether it is the same one, and the
+  action stays open for a person.
+* The isolation is judged adapter by adapter: an adapter the block was made on that lost its entries is a deviation, because the
+  VM can talk through it. The release takes the entries off the adapters that have them. This needs the adapter id in the
+  answer to the port ACL read (best guess for a real host); without it, and for actions made before 4.10.1, the VM is judged as
+  a whole.
+
+### Deny entries that DENIS did not make (4.10.1)
+
+A port ACL has no name and no comment, so an entry of yours that denies all traffic looks exactly like DENIS's. DENIS goes by its
+own record and by the adapter, and removes only what it can show to be its own. Documented from the code; not tried on a
+Hyper-V host.
+
+* **Before the block** DENIS reads the entries again. If the VM got such an entry, or another network adapter, since the plan,
+  the block is refused and nothing is changed. A flow block is refused in the same way when an ACL with its weight and fields
+  is already there.
+* **Each entry's step is on the record**, also that it was seen gone after its removal. If the other entry could not be removed
+  and you make an entry of your own meanwhile, the next try leaves yours.
+* **An entry on an adapter that was added after the block** is yours: the release leaves it, does not wait for it, and says that
+  the VM may still be cut off.
+* **When DENIS cannot tell**, it removes nothing of that entry and the action stays open: the record does not show that DENIS sent
+  it, an adapter lists it twice, or the adapter the block was made on is gone and an unknown one has it. Check the VM's port
+  ACLs, then close the action with *Resolved by hand*.
+* One case cannot be told apart: you remove DENIS's entry by hand and make the same one on the same adapter while the block is
+  in force. The release removes it. Release the action first, then make your own entry.
+
+### Two virtual machines with one name (4.10.1)
+
+* DENIS allows one block with access entries per virtual machine at a time, because a second one would mix its undo data. It
+  now tells the machines apart by their id. Before, the name alone was enough, so a block of `WEB01` on one host
+  refused a block of another `WEB01` on another host.
+* The id is compared across hosts too: a virtual machine that moved to another host by live migration is still the same one.
+  A copy that was imported with the id of the original counts as the original, and is refused while the original is blocked.
+* **Actions made before.** Nothing is converted. Every action made in the response dialog since 4.1, and with the older block
+  button since 4.6.2, has the id already. An action of the older button from before 4.6.2 has the name only: it
+  counts for the host it was made on, and for another connector only when its own connector is no longer known (DENIS then
+  cannot tell, and refuses the second block). Release that action to go on.

@@ -111,7 +111,7 @@ l’élément de remplacement manque dans `DENIS-BLOCK` (FortiOS ne conserve pas
   dans son commentaire), l’ajoute à `DENIS-BLOCK`, met fin aux sessions ouvertes de l’appareil et relit le groupe. La politique de refus
   que vous avez créée rejette alors le trafic. La **levée** (ou la fin du délai) retire l’objet du groupe, le supprime
   et relit le groupe. Rien d’autre sur le FortiGate n’est touché.
-* **Prolonger** fixe la nouvelle fin **à partir de maintenant**, et non en plus de l’ancienne ; cela demande votre mot de passe. La tâche d’expiration attend environ 30
+* **Prolonger** ajoute du temps à ce qui reste ou fixe une nouvelle fin à partir de maintenant ([comment](../enforcement.md#réponses-actives)) ; cela demande votre mot de passe. La tâche d’expiration attend environ 30
   secondes après la fin, puis lève.
 * **Bloquer un flux** (nécessite *Autoriser DENIS à créer des règles de refus sur ce pare-feu*) crée une politique de refus `denis-<tag>-<id>` pour une
   source, une destination, un protocole et un port en tête de la table, relit la table pour vérifier sa position, et la retire
@@ -141,9 +141,9 @@ Chaque objet que DENIS crée porte `DENIS managed; owner <tag>; action <id>; by 
 
 ## Bloquer un domaine (4.5, Expérimental)
 
-Étiquettes de preuve de cette section : **documented** (dans les pages publiées du fournisseur), **best guess** (d’après le produit ou le code d’autrui, non vérifié dans une page publiée), **verified** (essayé sur du matériel réel, avec la date). **Rien dans cette section n’est verified** ; elle a été construite et essayée uniquement contre l’appareil simulé de DENIS, l’action est donc Expérimentale et exige les deux interrupteurs de laboratoire.
+Étiquettes de preuve de cette section : **documenté** (dans les pages publiées du fournisseur), **meilleure estimation** (d’après le produit ou le code d’autrui, non vérifié dans une page publiée), **vérifié** (essayé sur du matériel réel, avec la date). **Rien dans cette section n’est vérifié** ; elle a été construite et essayée uniquement contre l’appareil simulé de DENIS, l’action est donc Expérimentale et exige les deux interrupteurs de laboratoire.
 
-**Ce que DENIS écrit** (méthode `fqdn_group`) : un objet d’adresse `denis-<tag>-<id>` de type `fqdn` avec le nom (documented : type d’adresse de pare-feu FortiOS « FQDN »), et avec *et en dessous* un second objet `denis-<tag>-<id>-w` de type `wildcard-fqdn` avec `*.name` (documented : le type FQDN générique ; best guess qu’un objet générique ne correspond pas au nom nu, les deux sont donc créés). Les deux sont ajoutés au **groupe d’adresses de blocage de domaines** que vous créez vous-même et nommez dans les réglages du connecteur (*groupe d’adresses de blocage de domaines*). La levée les retire du groupe et supprime les objets. Chaque objet porte `DENIS managed; owner <tag>; ...` dans son commentaire ; un objet du même nom qui ne le porte pas n’est jamais touché et l’action est refusée.
+**Ce que DENIS écrit** (méthode `fqdn_group`) : un objet d’adresse `denis-<tag>-<id>` de type `fqdn` avec le nom (documenté : type d’adresse de pare-feu FortiOS « FQDN »), et avec *et en dessous* un second objet `denis-<tag>-<id>-w` de type `wildcard-fqdn` avec `*.name` (documenté : le type FQDN générique ; meilleure estimation qu’un objet générique ne correspond pas au nom nu, les deux sont donc créés). Les deux sont ajoutés au **groupe d’adresses de blocage de domaines** que vous créez vous-même et nommez dans les réglages du connecteur (*groupe d’adresses de blocage de domaines*). La levée les retire du groupe et supprime les objets. Chaque objet porte `DENIS managed; owner <tag>; ...` dans son commentaire ; un objet du même nom qui ne le porte pas n’est jamais touché et l’action est refusée.
 
 **Ce que vous préparez d’abord :** le groupe (avec un membre de remplacement, FortiOS ne conserve aucun groupe vide) et **une politique de refus de votre cru qui utilise le groupe comme destination**, au-dessus de vos politiques d’autorisation. Un blocage « ne fait rien » si cette politique manque ou se trouve sous une autorisation : cela ne dépend pas de DENIS, comme pour les autres groupes. Le groupe doit être différent du groupe de blocage et du groupe de quarantaine (ils sont utilisés comme source).
 
@@ -151,7 +151,7 @@ Chaque objet que DENIS crée porte `DENIS managed; owner <tag>; action <id>; by 
 
 **Ce que cela fait :** tous les appareils derrière ce FortiGate sont empêchés d’atteindre le nom, pas seulement l’appareil qui l’a visité. Le plan le dit.
 
-**Ce que cela ne fait pas :** FortiOS résout le nom lui-même, un appareil qui le résout ailleurs (DoH/DoT) ou se connecte par adresse peut donc passer (best guess). Il ne met fin à aucune session ouverte. La résolution IPv4 et IPv6 est celle de FortiOS (non essayée). Une adresse web avec un chemin n’est pas proposée ici (pas d’objet URL).
+**Ce que cela ne fait pas :** FortiOS résout le nom lui-même, un appareil qui le résout ailleurs (DoH/DoT) ou se connecte par adresse peut donc passer (meilleure estimation). Il ne met fin à aucune session ouverte. La résolution IPv4 et IPv6 est celle de FortiOS (non essayée). Une adresse web avec un chemin n’est pas proposée ici (pas d’objet URL).
 
 **Ce que nous avons essayé :** le faux FortiGate des tests de DENIS : création et réutilisation des objets, ajout au groupe, relecture, levée, expiration, un objet étranger sous le nom (refusé), le dernier membre (refusé), retrait d’orphelin, un groupe manquant et un groupe vide (refusés). Rien sur un vrai FortiGate.
 
@@ -162,7 +162,7 @@ Chaque objet que DENIS crée porte `DENIS managed; owner <tag>; action <id>; by 
 3. **Utilisateur d’API.** Créez-le comme dans la configuration rapide ci-dessus (*System → Administrators → REST API Admin*, ou les commandes CLI qui s’y trouvent) : un profil d’administrateur avec *System* en lecture-écriture (nécessaire pour mettre fin aux sessions sur FortiOS 7.2.3), politiques, adresses et services *Firewall* en lecture-écriture, *Network* en lecture, tout le reste sur *None*, et des hôtes approuvés limités à la machine DENIS. Générez son jeton.
 4. **VDOM.** Si les VDOM sont activés, nommez celui qui contient les groupes ; sinon, laissez vide.
 5. *Réseau → Équipements* → **+ Ajouter un connecteur…** → **Fortinet FortiGate (groupe d’adresses)** : URL de base, VDOM, Nom du groupe d’adresses de blocage, Jeton d’API, *Ne jamais bloquer ces adresses IP* (DENIS lui-même, la passerelle, le FortiGate) et, en option, le Nom du groupe d’adresses de quarantaine.
-6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des politiques sur ce FortiGate. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune politique tant que c’est désactivé. Une mauvaise règle de refus peut couper du trafic.
+6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des politiques sur ce FortiGate. C’est désactivé par défaut, et DENIS ne créera aucune politique tant que c’est désactivé ; une politique créée auparavant est quand même retirée à la levée de son action. Une mauvaise règle de refus peut couper du trafic.
 
 ## Exemple de politiques de quarantaine
 
@@ -266,9 +266,9 @@ La même requête est envoyée quand un *Bloquer l’appareil* est appliqué ; d
 
 Avec **Lire ce que ce pare-feu gère (lecture seule)** coché (il l’est pour un nouveau connecteur ; un connecteur créé avant la 4.4 reste désactivé tant que vous ne le cochez pas), DENIS lit les unités FortiAP et FortiSwitch que ce FortiGate gère et les clients Wi-Fi de ses FortiAP. La carte dessine alors une unité gérée sous le FortiGate, avec l’interface que le FortiGate nomme, au lieu de la laisser flotter, et la page d’un client Wi-Fi dit sur quel FortiAP il est, le SSID et le signal. DENIS n’envoie que des requêtes `GET`, avec le même jeton d’API, la même adresse, le même VDOM et le même réglage de certificat que le reste de ce connecteur. Un profil d’administrateur en lecture seule (accès en lecture à Wireless, Switch controller et System) suffit. Chaque affirmation sur FortiOS ci-dessous porte une étiquette :
 
-* `documented` (vérifié le 2026-11-02) : l’objet de configuration de commutateur `GET /api/v2/cmdb/switch-controller/managed-switch` et ses champs `switch-id`, `name`, `sn` et `fsw-wan1-peer` (l’interface FortiGate par laquelle le commutateur est attaché), ainsi que l’enveloppe de réponse avec `results`. La référence de réponses propre à Fortinet pour les appels de surveillance se trouve derrière une connexion développeur Fortinet qui n’était pas disponible.
-* `best guess` (d’après des retours de terrain, **non vérifié**) : les appels de surveillance `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) et `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`), et le fait que l’interface d’un FortiAP est nommée par `connecting_interface`.
-* `verified` : rien pour l’instant. Aucun FortiGate n’a répondu à ces appels pour DENIS.
+* **documenté** (vérifié le 2026-11-02) : l’objet de configuration de commutateur `GET /api/v2/cmdb/switch-controller/managed-switch` et ses champs `switch-id`, `name`, `sn` et `fsw-wan1-peer` (l’interface FortiGate par laquelle le commutateur est attaché), ainsi que l’enveloppe de réponse avec `results`. La référence de réponses propre à Fortinet pour les appels de surveillance se trouve derrière une connexion développeur Fortinet qui n’était pas disponible.
+* **meilleure estimation** (d’après des retours de terrain, **non vérifié**) : les appels de surveillance `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) et `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`), et le fait que l’interface d’un FortiAP est nommée par `connecting_interface`.
+* **vérifié** : rien pour l’instant. Aucun FortiGate n’a répondu à ces appels pour DENIS.
 
 Ce que la carte montre, et ce qu’elle ne montre pas :
 
@@ -302,4 +302,14 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
   a disparu clôt l’action.
 * Une levée de flux qui ne peut pas supprimer ou lire ses objets de service ou d’adresse les liste aussitôt comme laissés derrière.
 
-<!-- source-sha256: 1856e34550ee2d95fb46724d90e2f3e8c7d4da28c3e2410718bf9348d34a6c8c -->
+## 4.10.1 : objets modifiés
+
+* **L’objet de DENIS encore dans le groupe avec une autre adresse ou un autre type, ou l’un des deux objets d’un
+  blocage par nom retiré, est un écart :** l’action reste ouverte avec un avis. Seul un groupe qui ne contient aucun
+  des objets de l’action la ferme.
+* Un blocage de flux qui a perdu une de ses deux politiques est aussi un écart, pas « impossible à dire ».
+* **Un objet renommé est trouvé par le marqueur de DENIS.** Quand la politique ou l’objet d’adresse créé par DENIS a
+  été renommé sur le FortiGate, la vérification régulière montre un écart et la levée le retire sous le nom qu’il a
+  maintenant. Que FortiOS montre le nouveau nom dans le groupe est documenté, pas vérifié.
+
+<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->

@@ -94,7 +94,7 @@ Passively decoded (nothing is ever sent):
 | PROFINET IO | UDP 34964 (connection management), link layer (DCP Set) | a controller connecting to an IO device, record read/write, **DCP set station name / IP address**, **DCP factory reset** | order number, serial number and firmware (I&M data; checked with hand-built frames only: the public capture shows the record read, not its answer) |
 | CODESYS V2 / V3 | TCP 1200, 2455, 11740, UDP 1740–1743 | **identified only**: the runtime is recognised and the path is shown, nothing is read, written or controlled in the sense of a command | – |
 | IEC 60870-5-104 | 2404 | commands (types 45–64), clock sync, reset | – |
-| Omron FINS | 9600 | memory/parameter/program area read/write, **program area write/clear** (a control command since 4.3), **run/stop** | – |
+| Omron FINS (UDP only) | 9600 | memory/parameter/program area read/write, **program area write/clear** (a control command since 4.3), **forced set/reset** (since 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | protocol and session only (see below) | – |
 | MQTT | 1883 | PUBLISH (write), SUBSCRIBE (read) | – |
 | CoAP | 5683 | GET (read), POST/PUT/DELETE (write) | – |
@@ -187,14 +187,14 @@ until you turn it on per switch) and in the Dashboard's *Needs attention* list; 
 | Rule | When | Score |
 |---|---|---|
 | `ot_new_conversation` | a client/server/protocol path that did not exist during the learning period appears | 50; +20 writes; +25 control commands; +10 target is a controller; +10 the client itself is new (<1 h); −15 only session set-up |
-| `ot_control_command` | DENIS **sees** a STOP/START, program download, restart or operate command (not every command can be seen: read *Limits to know about*; S7comm-plus stop and download are never reported). Never suppressed by learning | 85 the first time this source does it to this target; 45 if it has before; 60 during learning; +10 for industrial targets. Repeats held for 10 min |
+| `ot_control_command` | DENIS **sees** a STOP/START, program download, restart or operate command (not every command can be seen: read *Limits to know about*; S7comm-plus stop and download are never reported). The set-up of a CIP connection (Forward Open), which every operator panel does, is not a command (since 4.10.1; an older agent still reports it as one until it is updated). Never suppressed by learning | 85 the first time this source does it to this target; 45 if it has before; 60 during learning; +10 for industrial targets. Repeats held for 10 min |
 | `ot_goose_conflict` | the same **GOOSE control block** (`gocbRef`) is published from two different source MAC addresses: a spoofed or duplicated publisher. PRP copies (one address) do not count; blocks both addresses published during learning are the baseline | 60; +15 a made-up (locally administered) address; +10 different manufacturers; +10 the newer publisher is new (<1 h). Once per 6 h per device, filed under the newer publisher; confRev and the simulation flag are evidence only |
-| `ot_internet_exposure` | industrial protocol traffic between a device and an address **outside the local network** (since 4.3 also Unitronics PCOM 20256, Red Lion 789, Niagara Fox TLS 4911, MELSEC 5006 over TCP and EtherNet/IP I/O 2222 over UDP) | 90, no learning period; once per 6 h per device |
+| `ot_internet_exposure` | industrial protocol traffic between a device and an address **outside the local network** (since 4.3 also Unitronics PCOM 20256, Red Lion 789, Niagara Fox TLS 4911, MELSEC 5006 over TCP and EtherNet/IP I/O 2222 over UDP) | 90, no learning period; 35 when the content was read and is another protocol (since 4.10.1); once per 6 h per device |
 | `ot_new_function` | a **learned** path (client, controller, protocol) uses a **function it never used**: a Modbus multiple-register write on a path that only read, a new CIP service. Judged only once the site and the path are each at least one learning period old; control commands and uploads have their own rules | 30; +25 when the same window carried writes or control commands. Once per path per hour |
 | `ot_program_upload` | a client **copies the program out** of a controller (S7comm upload, MMS domain upload). Never quiet | 70 the first time this client does it to this controller; 45 if it has before, or during learning. Once per pair per hour |
 | `ot_concurrent_masters` | **two clients write to one industrial device within 10 minutes**, one of them not an established writer (a path that wrote before and is at least one learning period old). Never quiet | 65; +15 with control commands. A redundant pair of established writers never alerts. Once per device and pair per 6 h |
 | `ot_identity_changed` | a device's **own identification answer** (EtherNet/IP ListIdentity, MMS Identify, PROFINET I&M0, Modbus 43/14) now gives another **firmware revision**, **serial number**, product or vendor. Never quiet | 65 a new revision; 75 another serial/product/vendor; +10 several fields. Once per device and field per day; not during learning |
-| `ot_recon` | a device **asks industrial devices who they are** (Modbus 43/17, ListIdentity, Who-Is/Who-Has, MMS Identify, OPC UA discovery, S7 SZL read): five or more within ten minutes, or for the first time at all. Discoverers of the learning period are learned with their usual sweep size | 65 a sweep; +10 started within the hour; 45 a first request. Once per device per hour |
+| `ot_recon` | a device **asks industrial devices who they are** (Modbus 43/17, ListIdentity, Who-Is/Who-Has, MMS Identify, OPC UA discovery, S7 SZL read): five or more within ten minutes, or for the first time at all. Discoverers of the learning period are learned with their usual sweep size, up to 256 devices in ten minutes (4.10.1; 16 before): a device that usually asks more than that raises no sweep alert | 65 a sweep; +10 started within the hour; 45 a first request. Once per device per hour |
 | `ot_cross_cell` | a **write or control command between two cells** of the register ("Zone / cell"), with no zone policy deciding the pair. A path that has written for a learning period is learned | 55; +15 control. Once per pair per 6 h |
 | `ot_new_protocol` | an industrial device **serves or speaks a protocol it never did**: a new industrial protocol, or an IT service (SSH, Telnet, web, SMB, RDP, VNC, ...) seen in east-west traffic. Learned per device for a learning period | 50; +15 serving a remote-administration service. Once per device and protocol |
 | `ot_remote_access_path` | **RDP, VNC, TeamViewer, AnyDesk or RustDesk into a control cell**: from Purdue level 4+ to level 2 or below (east-west), or from the internet to level 2 or below or an unlevelled industrial device | 70; 80 from the internet. Once per target, source and port per 6 h |
@@ -342,8 +342,10 @@ This needs the mirror port to carry the traffic between the devices (the same re
 
 ## Trying it without a plant
 
-* **`denis replay capture.pcap`** runs any Ethernet packet capture through the same decoders, inventory and rules the live
-  collector uses and prints the devices, the conversations (with the functions used) and the alerts. Nothing is stored. `--subnet`
+* **`denis replay capture.pcap`** runs any Ethernet packet capture through the same decoders, inventory and rules for
+  industrial conversations the live collector uses and prints the devices, the conversations (with the functions used) and the alerts.
+  The rules for other traffic (connections to the internet, scans) do not run on a file, so an empty alert list says nothing about that traffic.
+  A file that is cut off or damaged is read up to there, and the output says so. Nothing is stored. `--subnet`
   narrows what counts as local; `--learning-secs` sets how long new paths are accepted silently (default 0, so every new path alerts).
 * **The sample check** (a script of the project's own test set, not part of the release package) downloads real captures from the public [ICS-pcap](https://github.com/automayt/ICS-pcap) and ITI ICS-Security-Tools collections
   (Modbus, Siemens S7 and S7comm-plus, IEC 61850 MMS and GOOSE, PROFINET, IEC 104, BACnet, EtherNet/IP firmware change…) and checks that DENIS finds what each is known to contain, and
@@ -357,11 +359,12 @@ This needs the mirror port to carry the traffic between the devices (the same re
 ## Limits to know about
 
 * Decoding is **shallow by design**: enough to say *which protocol, who is the server, is it a read, a write, or
-  a state change*. It does not decode individual tags/registers, so it cannot tell *which* value was written.
+  a state change*, and for Modbus which registers a write addresses. It does not decode tags or values, so it cannot tell
+  *what* was written.
 * **A missing alert is not proof that no command was sent.** DENIS decodes **per TCP segment**, with a small, bounded
   help for messages that do not fit one segment; it does **not** reassemble TCP streams. Exactly what is covered:
   * **Several messages in one segment** (Modbus/TCP, S7comm and the other ISO-on-TCP protocols, EtherNet/IP, DNP3,
-    IEC 104, OPC UA, MQTT): every complete message is read, up to 16 per segment, and the segment is reported as the
+    IEC 104, OPC UA, MQTT): every complete message is read, up to 4,096 per segment, and the segment is reported as the
     strongest message in it (control, then write, then read). A harmless message in front of a command does not hide it.
   * **One message split across two or more segments**: one incomplete message per direction of a connection is held
     (at most 4 KB, for at most 30 s, in at most 1,024 connections, least recently used first out) and completed by
@@ -401,7 +404,7 @@ This needs the mirror port to carry the traffic between the devices (the same re
     a mirror that sees both sides of a router delivers it, is decoded once (`denis_ot_fragments_duplicate_total`); an
     exact repeat under the same source MAC is decoded again. The counters are on `/metrics`
     (`denis_ot_fragments_reassembled_total`,
-    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed"}`) and count only
+    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed|truncated"}`) and count only
     datagrams whose ports are industrial; Health warns at the first overlapping, tiny, oversized or pushed-out
     datagram, at the first one with a wrong checksum, or after a hundred incomplete ones. Known limits: the memory
     share is per source IP address, so a sender that uses many local addresses still gets many shares, and past the

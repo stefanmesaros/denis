@@ -24,13 +24,19 @@ Quellenkarte). Was geprüft wurde und wogegen, steht unter [was verifiziert wurd
 
 | Kontrolle | Beantwortet von | Abgedeckt, wenn der passende Eintrag… | Fehlerhaft, wenn… | Gilt für |
 |---|---|---|---|---|
-| **MDM** | Intune, Jamf Pro | existiert und aktuell ist | Intune es als nicht konform meldet | Computer, Laptops, Mini-PCs, Thin Clients, Telefone, Tablets |
+| **MDM** | Intune, Jamf Pro | existiert und aktuell ist | Intune es als nicht konform meldet (ein Gerät, das Intune noch nicht beurteilt hat oder das in seiner Karenzzeit ist, zählt nicht) | Computer, Laptops, Mini-PCs, Thin Clients, Telefone, Tablets |
 | **Verzeichnis** | Entra ID, Active Directory | existiert und aktuell ist | der Entra-Eintrag nur *registriert*, nicht beigetreten ist | Computer, Laptops, Mini-PCs, Thin Clients, Server, virtuelle Maschinen, Datenbankserver, Hypervisoren |
 | **Schwachstellen-Scan** | Nessus / Tenable.io | der Scanner einen aktuellen Scan der Adresse des Geräts hat | der neueste Scan älter als die Grenze ist (standardmäßig 30 Tage) | jedes Gerät mit Adresse, außer Industriegeräten (unten) |
 | **Endpunktschutz (EDR)** | Microsoft Defender for Endpoint | existiert, aktuell und onboarded ist | der Sensor nicht aktiv ist | Computer, Laptops, Mini-PCs, Thin Clients, Server, virtuelle Maschinen, Datenbankserver |
 
 Cloud-Inventar (Azure, AWS, GCP) wird als Kontext am Gerät gezeigt, ist aber keine Kontrolle. Besitzer
 und Prüfstatus eines Geräts bleiben Befunde (`critical_no_owner`, `unreviewed`), keine Matrixspalten.
+
+**Defender und die gemeinsame Anmeldung (4.10.1).** Wenn der Defender-Import die Anmeldung der Entra-ID-Quelle
+benutzt, muss seine API-Adresse ein Microsoft-Defender-Host sein (`*.securitycenter.microsoft.com`,
+`*.security.microsoft.com` oder dieselben Namen unter `microsoft.us`); eine gespeicherte Einstellung mit einer anderen
+Adresse synchronisiert nicht mehr und sagt das auch. Mit eigenen Zugangsdaten darf jede `https://`-Adresse verwendet
+werden.
 
 **Wie die Importe laufen (4.5.0).** Jeder Import (Active Directory, Jamf Pro, Defender for Endpoint, Azure, AWS, GCP und
 seit 4.6.2 auch der Import Entra ID / Intune, ebenfalls für *Jetzt synchronisieren* und nur auf dem HA-Leader)
@@ -88,9 +94,12 @@ Eine Zuordnung bedient die Abdeckungsansicht und jeden Import, sodass die CMDB-S
 Matrix übereinstimmen. Die erste Regel, die entscheidet, gewinnt:
 
 1. **Adresse** (bei Einträgen mit Adresse, etwa einem Scanner-Host): Genau ein Gerät hat sie derzeit.
+   Defender-Einträge sind seit 4.10.1 anders: Ihre Adresse ist die, an der der Computer zuletzt war, vielleicht ein
+   Heimnetz. Deshalb entscheiden zuerst ihre Namen, und die Adresse zählt nur, wenn kein Name ein Gerät findet und
+   Defender den Computer dort innerhalb des letzten Tages gesehen hat.
 2. **Vollständiger Name**, exakt (Groß-/Kleinschreibung und ein abschließender Punkt ignoriert): genau ein Gerät und genau ein Eintrag in diesem Werkzeug.
 3. **Kurzname**: das erste Label eines Namens (`reception-pc` aus `reception-pc.contoso.local`), wenn er
-   von genau einem Gerät und einem Eintrag getragen wird. Eine so entstandene Zuordnung ist mit „matched by short name“ beschriftet.
+   von genau einem Gerät und einem Eintrag getragen wird. Eine so entstandene Zuordnung ist mit „nach Kurzname zugeordnet“ beschriftet.
    Active Directory speichert vollqualifizierte Namen, während DHCP meist den kurzen ankündigt, sodass
    eine AD-Quelle ohne diese Regel fast nie passen würde.
 4. Ein von mehreren Geräten oder Einträgen getragener Name ist **mehrdeutig**, und der Eintrag passt zu keinem davon.
@@ -143,8 +152,7 @@ Wie jede Quelle hier ist dies experimentell: Prüfen Sie einige der Antworten, b
 | `coverage_unmatched` | Info | ein Gerät mit *keine Zuordnung* oder *mehrdeutig* irgendwo: Namen zu korrigieren |
 
 Keiner wird aus Unbekannt, Aus oder entfällt ausgelöst, und ein fehlender Name erzeugt nie eine Lücke. Wie jeder Befund
-erhalten sie eine Instanz je Gerät, können eine Aufgabe tragen und ihr Risiko kann akzeptiert werden: Die Matrix-
-zelle liest sich dann als **Ausgenommen**. Sie erzeugen keine Exposition.
+erhalten sie eine Instanz je Gerät, können eine Aufgabe tragen und ihr Risiko kann akzeptiert werden: Die Matrixzelle liest sich dann als **Ausgenommen**. Sie erzeugen keine Exposition.
 
 Ein offener dieser Befunde bleibt offen, solange die Zelle **Unbekannt** ist: Ein nicht synchronisiertes Werkzeug ist keine
 Behebung, deshalb wird der Befund nicht gelöst (und eine Aufgabe dazu nicht verifiziert), bis eine frische Synchronisierung das sagt.
@@ -158,12 +166,17 @@ je CVE (jede öffnet und wird einzeln behoben; die Instanzen von 4.4 und früher
 je-CVE-Instanzen öffnen an ihrer Stelle). Das „seit“ der Seite Befunde ist der Beginn der ältesten offenen Instanz dieser
 Art auf den aufgeführten Geräten.
 
-Der Import Entra ID / Intune ist nach seiner eigenen letzten Synchronisierung fällig: Active Directory, Jamf, Defender und die
-Clouds halten ihre Zeilen in derselben Tabelle, synchronisieren aber in eigenen Intervallen und verzögern ihn nicht. Der
-Import des Schwachstellen-Scanners holt zuerst alles und speichert es erst, wenn der ganze Download
-geklappt hat, sodass eine halb fehlschlagende Synchronisierung die vorherigen Zeilen behält (und bei der nächsten stündlichen
-Prüfung erneut versucht wird); je Host behält er die Funde des neuesten abgeschlossenen Scans, der den Host aufführt, sodass ein im neuesten Scan behobenes
-Plugin verschwunden ist, auch wenn ein älterer Scan es noch aufführt.
+Der Import Entra ID / Intune ist nach seiner eigenen letzten Synchronisierung fällig: Active Directory, Jamf, Defender
+und die Clouds halten ihre Zeilen in derselben Tabelle, synchronisieren aber in eigenen Intervallen und verzögern ihn
+nicht. Der Import des Schwachstellen-Scanners holt zuerst alles und speichert es erst, wenn der ganze Download
+geklappt hat, sodass eine halb fehlschlagende Synchronisierung die vorherigen Zeilen behält (und bei der nächsten
+stündlichen Prüfung erneut versucht wird); ein Fund wird erst geschlossen, wenn **derselbe Scan** erneut gelaufen ist
+und ihn nicht mehr aufführt (4.10.1; vorher ersetzte der neueste Scan beliebiger Art, der den Host aufführte, alles).
+Ein Erkennungsscan oder ein Scan eines einzelnen Plugins lässt die Ergebnisse eines vollständigen Scans daher nicht
+mehr behoben aussehen. Die Folge: Ein Problem, das Sie behoben haben, bleibt offen, bis der Scan, der es gefunden hat,
+erneut läuft oder bis Sie diesen Scan auf dem Scanner löschen. Ein Fund, den mehrere Scans aufführen, wird einmal
+gezeigt, mit dem Datum des neuesten. DENIS liest die 20 zuletzt abgeschlossenen Scans; die Funde eines aufgeführten
+Scans, der gerade läuft oder nicht gelesen wurde, bleiben, wie sie waren.
 
 ## Verlauf der Sicherheitslage
 
@@ -220,4 +233,4 @@ Die Endpunkte sind in [der API-Referenz](api.md) aufgeführt: `GET /api/coverage
 `GET /api/posture`, `POST /api/posture/sample` und die Ziel-Endpunkte unter `/api/posture/goals`.
 Die Erkennungsbefunde sind in [Erkennungsregeln](detection-rules.md) aufgeführt.
 
-<!-- source-sha256: 0487b736b34fe8f2b6a337c12a11a7adec19150f58fc2384d0e3136e3cae3819 -->
+<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->

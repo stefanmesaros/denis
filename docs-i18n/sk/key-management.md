@@ -89,9 +89,10 @@ navyše niekoľko hodnôt, ktoré hlavný kľúč zapečaťuje sám. V tomto por
 5. Až potom sa `secrets.key` nahradí (atomicky). Predchádzajúci kľúč ostane ako **`secrets.key.old`**: zálohy
    urobené pred rotáciou sa otvoria iba ním. Kontrolná hodnota dvojice v zdieľanej databáze sa aktualizuje.
 
-Ak niečo zlyhá, `secrets.key` je stále starý kľúč a databázy sú buď ešte na ňom, alebo čiastočne na novom;
-**spustite príkaz znova** (neodstraňujte `secrets.key.new` ani žurnál). `denis secrets status` povie, keď je
-rotácia nedokončená.
+Ak niečo zlyhá, `secrets.key` je stále starý kľúč a databázy sú buď ešte na ňom, alebo čiastočne na novom; **spustite
+príkaz znova** (neodstraňujte `secrets.key.new` ani žurnál). Dovtedy sa tenant, ktorého dátový kľúč je už pod novým
+hlavným kľúčom, starým kľúčom neotvorí a v jeho databáze sa nič nezmení. `denis secrets status` povie, keď je rotácia
+nedokončená.
 
 Keď už nepotrebujete zálohy spred rotácie a po spustení, ktoré ukázalo, že všetko funguje:
 
@@ -100,6 +101,14 @@ denis secrets retire-old-key --confirm
 ```
 
 Skontroluje, že nič v inštalácii starý kľúč ešte nepotrebuje, súbor prepíše a odstráni.
+
+**Tenant bez svojej databázy** (4.10.1). Keď databáza zaregistrovaného tenanta chýba (nepripojený disk, odložený
+súbor), `rotate-master` a `retire-old-key` ho pomenujú a zastavia sa: jeho tajomstvá by zostali pod starým kľúčom a
+stratili by sa s ním. Vráťte databázu späť alebo pridajte `--without-missing`, keď ten tenant žiadnu nemá. Tenant,
+ktorého dátový kľúč sa súčasným `secrets.key` nedá otvoriť, sa neotvorí a v jeho databáze sa nič nezmení.
+
+Na SQLite sa `rotate-master`, `migrate` a `downgrade-envelope` odmietnu, kým na databáze beží DENIS, a DENIS sa
+nespustí, kým neskončia (4.10.1).
 
 **Na dvojici PostgreSQL** (dvojica je experimentálna, ako v [Vysokej dostupnosti](high-availability.md)):
 
@@ -177,7 +186,7 @@ tajomstvá otvoriť): prenášajte ho tak, ako by ste prenášali tajomstvá.
 Testované na SQLite a na PostgreSQL 16: rotácia spätne prečíta každú hodnotu (prihlasovacie údaje konektorov, kľúče
 AI, notifikačné kanály, SNMP community, kľúče Autopilota, push odbery, autentifikačné aplikácie), zlyhanie uprostred
 nič nezmení, rotáciu hlavného kľúča možno prerušiť a dokončiť a nebezpečné stavy sa odmietnu skôr, než sa
-čokoľvek zapíše. Netestované: rotácia veľmi veľkej inštalácie (best guess: sekundy) a postup pre dvojicu na dvoch
+čokoľvek zapíše. Netestované: rotácia veľmi veľkej inštalácie (najlepší odhad: sekundy) a postup pre dvojicu na dvoch
 skutočných uzloch.
 
-<!-- source-sha256: e4ef9773df1a98401fa01f6aedfe3037e169cc78c3320475f648da30090d195b -->
+<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->

@@ -91,6 +91,7 @@ Comportements qui sont des faits du fournisseur non prouvés (marqués **[verify
 * `GET /networks/{id}` renvoie `productTypes` ; `GET /networks/{id}/groupPolicies` liste `groupPolicyId` et `name` (le fait que `organizationId` est renvoyé, et que la liste peut être lue, est vérifié ci-dessus).
 * `GET /devices/{serial}` renvoie `networkId` et `model` (`MS...` pour un commutateur).
 * `GET` et `PUT /devices/{serial}/switch/ports/{portId}` lisent et modifient `enabled` et `type` (`access` ou `trunk`), et un `PUT` répond le port tel qu’il est maintenant. DENIS traite un `PUT` qui répond sans le port comme inconnu, et non comme fait.
+* `GET /devices/{serial}/clients?timespan=86400` liste les clients qu’un commutateur a vus au cours du dernier jour, chacun avec son `mac` et son `switchport`. DENIS la lit avant une action sur un port pour savoir quels appareils sont derrière le port ([appareils « Ne pas toucher »](../enforcement.md#appareils--ne-pas-toucher-)). Quand le Dashboard n’a pas de telle liste pour le commutateur, ou ne nomme aucun client sur le port, le plan a un avertissement à cocher.
 * `GET /devices/{serial}/switch/ports/statuses` indique `isUplink`, `lldp` et `cdp` par port. Un port sans `isUplink` est inconnu et refusé.
 * `GET /networks/{id}/switch/linkAggregations` liste les `serial` et `portId` membres de chaque agrégation.
 * Le fait qu’une politique de client `Blocked` mette fin à une connexion déjà ouverte dépend de la gamme de produits : un point d’accès retire un client bloqué du SSID, un commutateur ou un appareil applique une politique de trafic qui arrête le nouveau trafic mais n’est pas documentée comme coupant une session ouverte.
@@ -129,8 +130,8 @@ ni modifié dans le Dashboard, et rien de ce qu’il lit ne décide ni n’assou
   Pour chaque commutateur (au plus 20 par lecture, après les points d’accès) `GET /api/v1/devices/{serial}/switch/ports/statuses` est lu
   et seul le port avec `isUplink` à vrai est utilisé : son voisin LLDP ou CDP est le parent, quand il est exactement un autre appareil
   du réseau. Aucun port signalé, deux ou plus signalés (une agrégation, une double liaison montante) ou un voisin inconnu ne dessine rien ;
-  DENIS ne prend jamais une liaison descendante pour la liaison montante. Documented : la réponse a `isUplink`, `lldp` et `cdp` par port (elle n’a pas
-  de champ nommé `uplink`). Best guess : que le voisin du port signalé est toujours renseigné. Si un commutateur n’a pas pu être
+  DENIS ne prend jamais une liaison descendante pour la liaison montante. Documenté : la réponse a `isUplink`, `lldp` et `cdp` par port (elle n’a pas
+  de champ nommé `uplink`). Meilleure estimation : que le voisin du port signalé est toujours renseigné. Si un commutateur n’a pas pu être
   interrogé (limite d’appels, budget de temps, réponse refusée), l’instantané porte une note disant que la lecture était partielle.
   **Non vérifié** sur une vraie organisation.
 * **Autorisations :** une clé d’API d’un administrateur d’organisation avec un accès en **lecture seule** suffit pour la lecture.
@@ -153,7 +154,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : le réseau du blocage, les clients inconnus et les politiques qui ne peuvent pas être rendues
 
-Documented à partir du code ; non essayé sur un Dashboard.
+Documenté à partir du code ; non essayé sur un Dashboard.
 
 * Une levée et sa relecture regardent dans le réseau où le blocage a été fait (enregistré avec l’action), pas dans le réseau que le
   connecteur nomme aujourd’hui.
@@ -163,5 +164,8 @@ Documented à partir du code ; non essayé sur un Dashboard.
   client qui est dans une stratégie de groupe.
 * Un blocage d’un client dont DENIS ne peut pas réécrire la politique telle quelle (tout sauf Normal, Whitelisted ou une stratégie de groupe, comme
   une politique par SSID) est refusé au plan, une levée n’échoue donc jamais définitivement.
+* Un port que DENIS a coupé est trouvé par le numéro de série du commutateur (4.10.1), sa levée fonctionne donc après
+  que le connecteur a été pointé vers un autre réseau ou que le commutateur y a été déplacé. Une nouvelle action exige
+  toujours que le commutateur soit dans le réseau du connecteur.
 
-<!-- source-sha256: 38d75c8dd3df01cb23ecd9d47d7aed709cc5d5b44343fc79371077cff8644aee -->
+<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->

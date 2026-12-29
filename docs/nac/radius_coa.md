@@ -53,10 +53,10 @@ DENIS's common guards (the gateway, DENIS itself, the hands-off list and so on) 
 
 **An acknowledgement is not proof.** After a Disconnect-ACK DENIS looks for up to 10 seconds for one of these, and only they make the action **completed**:
 
-* the access device's own Stop record of that session, at or after the request (5 seconds of clock difference are allowed);
+* the access device's own Stop record of that session, at or after the request (5 seconds of clock difference are allowed; up to 5 minutes when DENIS received the record after the request);
 * a Start record of a new session of the same hardware address on the same access device after the request.
 
-Otherwise the action is **unconfirmed**: "The access device acknowledged the request, but has not reported the end of the session yet." When the record arrives later, the action becomes completed by itself. If the access device goes on reporting the session, the action says so. After 10 minutes without proof the record closes as never confirmed. A Disconnect-NAK is **failed**, silence or an answer that is not genuine is **unconfirmed**; retries and answers are the same as below. A session that only went quiet, an access device that restarted, or a session DENIS itself closed as expired prove nothing. If the clock of the access device is more than 5 seconds behind, a real Stop does not count as proof and the action stays unconfirmed: keep NTP on.
+Otherwise the action is **unconfirmed**: "The access device acknowledged the request, but has not reported the end of the session yet." When the record arrives later, the action becomes completed by itself. If the access device goes on reporting the session, the action says so. After 10 minutes without proof the record closes as never confirmed. A Disconnect-NAK is **failed**, silence or an answer that is not genuine is **unconfirmed**; retries and answers are the same as below. A session that only went quiet, an access device that restarted, or a session DENIS itself closed as expired prove nothing. If the clock of the access device is more than 5 seconds behind, a new sign-in alone does not count as proof, and the action may stay unconfirmed: keep NTP on.
 
 **A release sends nothing** and closes the record; the sign-in may then be tried again.
 
@@ -73,7 +73,7 @@ Otherwise the action is **unconfirmed**: "The access device acknowledged the req
 | `user_name` | User-Name (1) | **you type it** (DENIS knows no user name for a device) |
 | `acct_session_id` | Acct-Session-Id (44) | **you type it** (DENIS knows no accounting session) |
 
-* A typed value is the action's `params.value` (API) and is sent exactly as typed. Without one, `user_name` and `acct_session_id` are **refused with the reason**, and nothing is sent. For these two attributes the connector's own *Block…* button (the old route) takes the value as the target. For `calling_station_id` and `framed_ip_address` an action from a device needs no typed value.
+* A typed value is the action's `params.value` (API) and is sent exactly as typed. Without one, `user_name` and `acct_session_id` are **refused with the reason**, and nothing is sent. For `calling_station_id` and `framed_ip_address` an action from a device needs no typed value.
 * Every packet also carries **NAS-IP-Address** (only when the connector sets one) and a **Message-Authenticator** signed with the shared secret. Nothing else.
 * The **plan** lists exactly this: the Disconnect-Request, the access device's address and port, the attribute and its value, the NAS-IP-Address, the number of tries and the wait, and that nothing is left to undo. The shared secret is never shown.
 * An access device that holds no session with that value answers with a Disconnect-NAK (`Session Context Not Found`, 503): the action then **fails** with that cause and nothing changed.
@@ -94,7 +94,7 @@ One UDP send, then at most **5** more tries of the **same** packet (the same Ide
 gate's permit for that action, and the ticket asks again, immediately before the copy, whether this DENIS is still the
 one allowed to act (the high-availability lease). If it is not, nothing is sent: before the first copy the action fails
 with "DENIS sent nothing to the device"; between two copies it stops and is **unconfirmed**, because the first copy may
-have ended the session. The old routes (the pre-4.1 "block") go through the same function and so ask the same. This
+have ended the session. This
 changes nothing else: the same packet, the same tries, the same answers (documented; checked by tests against the
 simulated access device and by source scans, not on real equipment).
 
@@ -110,7 +110,7 @@ A Disconnect creates no object on the access device, so there is nothing to list
 
 ## What is verified
 
-Only against the fake access device in `src/nac_radius_coa/orch_tests.rs` (and the authenticator tests in `src/nac_radius_coa.rs`, which check the HMAC-MD5 of RFC 2202 and a hand derived Request and Response Authenticator): the old routes send the same packet byte for byte and write the same ledger row as the pre-4.1 code, and the old unblock sends nothing; the Calling-Station-Id in every format, the Framed-IP-Address, typed User-Name and Acct-Session-Id; refusal when DENIS has no value for the attribute, for a device with no MAC or no IPv4 address, and for a protected value; the plan's statement of what is sent; NAK with its cause, silence after the bounded identical tries, a lost first packet repeated, a reply with the wrong secret; a release that sends nothing; the secret in no row, step or audit entry; the lab refusals sending zero packets; every unsupported action refused with zero packets; only Disconnect-Requests ever built. **Not verified on any real access device.**
+Only against the fake access device in `src/nac_radius_coa/orch_tests.rs` (and the authenticator tests in `src/nac_radius_coa.rs`, which check the HMAC-MD5 of RFC 2202 and a hand derived Request and Response Authenticator): the Calling-Station-Id in every format, the Framed-IP-Address, typed User-Name and Acct-Session-Id; refusal when DENIS has no value for the attribute, for a device with no MAC or no IPv4 address, and for a protected value; the plan's statement of what is sent; NAK with its cause, silence after the bounded identical tries, a lost first packet repeated, a reply with the wrong secret; a release that sends nothing; the secret in no row, step or audit entry; the lab refusals sending zero packets; every unsupported action refused with zero packets; only Disconnect-Requests ever built. **Not verified on any real access device.**
 
 *End this network sign-in* (`src/nac_radius_coa/session_tests.rs`, `src/radius/target_tests.rs`, `src/radius/confirm_tests.rs`): the packet byte for byte against a reference computed outside DENIS, every refusal with zero packets, a session that changes between the plan and the Apply, every answer with and without the accounting record, the late record, the lost high-availability lease, the release, and that the user name is only in the audit log. **Not verified on any real access device**: whether it accepts these attributes together, whether it sends the Stop record after a Disconnect, and with which cause.
 
@@ -126,7 +126,7 @@ Behaviours that are unproven vendor facts (marked **[verify]**):
 * Transient: it ends one session; the device may sign in again at once.
 * One access device per connector instance.
 * A MAC address in a format the access device does not recognise names no session; the NAK says so.
-* For a Cisco Catalyst 9800 wireless controller this is also the way to keep a client out for good (the [Catalyst 9800 connector](../nac/ciscowlc.md) only ends a session and writes no block).
+* To keep a client out for good, refuse it in the policy of your RADIUS server; that holds for a Cisco Catalyst 9800 wireless controller too (the [Catalyst 9800 connector](../nac/ciscowlc.md) also only ends a session and writes no block).
 
 ## Credentials
 
@@ -141,3 +141,4 @@ The console shows a short line under each field and a short note behind its (i).
 - **My access device stopped signing its answers**: Once your switch or access point has signed an answer, DENIS expects every later answer to be signed and treats an unsigned one as forged. Tick this only if the device really stopped signing (new firmware, another device at the same address): unsigned answers are accepted again until it signs one: the first signed answer after that unticks the box again (audited as `nac.radius.signing_resumed`). Pointing the connector at another access device, or removing it, forgets that the old one signed.
 - **Also send the Cisco audit session id**: Only for *End this network sign-in*. Tick it when a Cisco access device answers that it does not find the session (Error-Cause 503). DENIS then adds the `audit-session-id` the sign-in was reported with, when there was one.
 - **Also send the user name**: Only for *End this network sign-in*. Tick it when your access device wants the User-Name in a Disconnect-Request. DENIS adds the name the sign-in was reported with; a name longer than DENIS keeps in full refuses the action instead.
+- **Also send the time (Event-Timestamp)** (4.10.1): Off by default. DENIS then puts the time into the ordinary Disconnect-Request too, so that somebody who recorded one cannot send it again later; it helps only when the access device checks the time (RFC 5176 section 6.3). A device whose clock is wrong ignores every request then, without an answer (the action stays *unconfirmed*), so set NTP on it and try one device first. *End this network sign-in* always sends the time.

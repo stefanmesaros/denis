@@ -11,12 +11,12 @@ wichtig, was es **nicht** tut, damit Sie es ehrlich beurteilen können.
 |---|---|---|
 | Geräteregister und Warnungen | unbefugtes Lesen/Ändern | Anmeldung, Rollen, Audit-Protokoll, standardmäßig nur Loopback |
 | Benutzerkonten | Passwortraten, Diebstahl der Datenbank, Anmeldefluten | Argon2id-Hashes, Sperre mit Backoff je Konto und Adresse, Grenzen je Adresse, eine Obergrenze für gleichzeitige Passwortprüfungen ([Einzelheiten](#anmeldegrenzen-und-sperren)), keine Standard-Zugangsdaten, erzwungene Änderung bei der ersten Anmeldung |
-| Sitzungen | Diebstahl, Fixierung, Cross-Site Request Forgery, Cookie Tossing | zufällige 256-Bit-Token (nur ihr SHA-256 wird gespeichert), HttpOnly- und SameSite=Strict-Cookie, hinter TLS ein `__Host-`-Cookie ([Einzelheiten](#das-sitzungscookie-4100)), Ablauf bei Inaktivität und absolut, CSRF-Prüfung über eigenen Header bei Zustandsänderungen, `Host`-Prüfung gegen DNS-Rebinding |
+| Sitzungen | Diebstahl, Fixierung, Cross-Site Request Forgery, Cookie Tossing | zufällige 256-Bit-Token (nur ihr SHA-256 wird gespeichert), HttpOnly- und SameSite=Strict-Cookie, hinter TLS ein `__Host-`-Cookie ([Einzelheiten](#das-sitzungscookie-4100)), Ablauf bei Inaktivität und absolut, CSRF-Prüfung über eigenen Header bei Zustandsänderungen, `Host`-Prüfung gegen DNS-Rebinding, solange die Konsole auf Loopback lauscht |
 | Agentenkanal | Identitätsfälschung, Einschleusung | ein an seine ID gebundenes Token je Agent, widerrufbar, gehasht gespeichert, bei Fehlschlägen gedrosselt, Größengrenzen, Eingabeprüfung, Zeit- und Anzahlgrenzen je Bericht ([Einzelheiten](#was-ein-master-von-einem-agenten-annimmt)) |
 | Der Sammlerprozess | bösartige Netzwerk-Frames | jeder Parser prüft Grenzen und wird mit Fuzzing getestet (die Ziele stehen unter [Durchgeführte Prüfungen](#durchgeführte-prüfungen)), Protokoll-Decoder prüfen Signaturen, Zeichenketten aus dem Netzwerk werden bereinigt, überall Speichergrenzen; ein Absturz im Paketparser bleibt auf dieses Paket begrenzt, wird gezählt und auf der Zustandsseite gezeigt |
 | Die Browser der Benutzer | gespeichertes XSS über Gerätenamen | die Oberfläche baut das DOM nur mit `textContent` (nie aus HTML-Zeichenketten), strenge Content-Security-Policy (`default-src 'self'`), HTML/CSV-Ausgabe maskiert, CSV-Formel-Einschleusung neutralisiert |
 | Was ein KI-Assistent liest (MCP, Experimentell, standardmäßig aus) | ein durch versteckten Text in Gerätenamen gelenktes Modell; ein durchgesickertes Assistenten-Token; Lesen über die Standorte des Tokens hinaus | ein Token nur mit `mcp:read`, Betrachter, höchstens 90 Tage, überall sonst abgelehnt; fünfzehn nur lesende Werkzeuge über bestehende Lesezugriffe, auf Feld-Erlaubnislisten gekürzt; beobachteter Text bereinigt und verborgen, wenn er wie eine Anweisung aussieht; jeder Aufruf eine Zeile in einem verketteten (Hash-Kette) Aufrufprotokoll, bevor die Antwort gesendet wird ([Einzelheiten](#ki-assistenten-mcp-experimentell)) |
-| Protokollzeilen der Geräte (der Syslog-Eingang, Experimentell, standardmäßig aus) | eine gefälschte Zeile aus einem gelisteten Netz (UDP hat keine Anmeldung); feindlicher Text in einer Zeile; eine Flut; eine Zeile, die für etwas gehalten wird, das DENIS gesehen hat | nur gelistete Absender, geprüft, bevor eine Zeile gelesen oder ein TLS-Handshake begonnen wird; TCP und TLS verfügbar, TLS mit optionalen Client-Zertifikaten; eine Zeile wird als *gemeldet* gespeichert, nie ins Geräteregister geschrieben und nie Quelle einer automatischen Aktion; Text bereinigt, geschwärzt, begrenzt und als Text dargestellt; Budgets je Absender und gesamt und eine begrenzte Warteschlange ([Einzelheiten](#der-syslog-eingang-experimentell)) |
+| Protokollzeilen der Geräte (der Syslog-Empfang, Experimentell, standardmäßig aus) | eine gefälschte Zeile aus einem gelisteten Netz (UDP hat keine Anmeldung); feindlicher Text in einer Zeile; eine Flut; eine Zeile, die für etwas gehalten wird, das DENIS gesehen hat | nur gelistete Absender, geprüft, bevor eine Zeile gelesen oder ein TLS-Handshake begonnen wird; TCP und TLS verfügbar, TLS mit optionalen Client-Zertifikaten; eine Zeile wird als *gemeldet* gespeichert, nie ins Geräteregister geschrieben und nie Quelle einer automatischen Aktion; Text bereinigt, geschwärzt, begrenzt und als Text dargestellt; Budgets je Absender und gesamt und eine begrenzte Warteschlange ([Einzelheiten](#der-syslog-empfang-experimentell)) |
 | Der Host | Rechte | läuft ohne Privilegien nur mit `CAP_NET_RAW`/`CAP_NET_ADMIN`; führt nie etwas aus, das aus dem Netzwerk empfangen wurde |
 
 **Von Grund auf keine Hintertüren:** Es gibt keine fest eingebauten Zugangsdaten, kein Wartungskonto und keine Telemetrie. Das erste
@@ -32,10 +32,14 @@ keine Nutzungsberichte: Keine davon sagt irgendjemandem, wie Sie es nutzen.
 |---|---|---|---|
 | Aktualisierungsprüfung | `api.github.com` | alle 6 Stunden (mit eingeschalteten automatischen Sicherheitsaktualisierungen auch die Versionsliste, wenn die neueste Version eine neue Nebenlinie beginnt, und das Herunterladen einer geeigneten Version) | `--no-update-check` / `DENIS_NO_UPDATE_CHECK=1` (nur die automatische Installation: *Einstellungen → System → Aktualisierungen*) |
 | Aktualisierungsprüfung, Ausweichweg | `usedenis.com`, nur wenn GitHub nicht erreichbar ist; es sieht Ihre Adresse und die angefragte Version, sonst nichts | mit der Aktualisierungsprüfung, nur solange GitHub ausfällt | *Einstellungen → System → Aktualisierungen → Wenn GitHub nicht erreichbar ist, usedenis.com versuchen* (standardmäßig an), oder `--no-update-check` |
-| GeoIP-Datenbank (DB-IP Lite) | `db-ip.com` | monatlich | *Einstellungen → Erfassung → Netzwerk-Intelligenz* (automatische Aktualisierung aus, oder Ihre eigene MMDB-Datei) |
+| GeoIP-Datenbank (DB-IP Lite) | `db-ip.com` | monatlich | *Einstellungen → Erfassung → Netzwerkintelligenz* (automatische Aktualisierung aus, oder Ihre eigene MMDB-Datei) |
 | Support-Ende-Daten | `endoflife.date` | wöchentlich | *Einstellungen → Daten → Softwareversionen* |
 | bekannte ausgenutzte Schwachstellen | CISA, NVD, FIRST.org (EPSS) | wöchentlich | *Einstellungen → Daten → Softwareversionen* |
-| Namensauflösungen externer Adressen (Reverse-DNS) | der von Ihnen gesetzte Resolver (standardmäßig `1.1.1.1`); er erfährt die abgefragte Adresse | wenn ein Gerät mit einer noch nicht nachgeschlagenen öffentlichen Adresse spricht, und alle 5 Minuten für die meistgenutzten öffentlichen Adressen der letzten Stunde, deren zwischengespeicherte Antwort nicht mehr frisch ist (höchstens 500) | *Einstellungen → Erfassung → Netzwerk-Intelligenz* (aus, oder Ihr eigener Resolver) |
+| Namensauflösungen externer Adressen (Reverse-DNS) | der von Ihnen gesetzte Resolver (standardmäßig `1.1.1.1`); er erfährt die abgefragte Adresse | wenn ein Gerät mit einer noch nicht nachgeschlagenen öffentlichen Adresse spricht, und alle 5 Minuten für die meistgenutzten öffentlichen Adressen der letzten Stunde, deren zwischengespeicherte Antwort nicht mehr frisch ist (höchstens 500) | *Einstellungen → Erfassung → Netzwerkintelligenz* (aus, oder Ihr eigener Resolver) |
+
+Die Seite Zustand fragt auch den eigenen Resolver dieses Computers nach `example.com`, höchstens alle 5 Minuten, um zu
+erkennen, ob die Namensauflösung funktioniert. Mit `--passive-only` oder `--no-capture` tut sie das nicht (seit
+4.10.1).
 
 Sechs weitere sind **Opt-in**, standardmäßig aus statt wie die fünf oben an: die Sperrlisten, gegen die
 `threat_list_match` kontaktierte Adressen prüft, **abuse.ch Feodo Tracker**, **ThreatFox** und **URLhaus**,
@@ -43,8 +47,7 @@ Sechs weitere sind **Opt-in**, standardmäßig aus statt wie die fünf oben an: 
 *Einstellungen → Daten → Quellen für Bedrohungslisten* eingeschaltet und zeitgesteuert (täglich/wöchentlich/monatlich)
 ([Einzelheiten](detection-rules.md#threat_list_match-kontakt-mit-einer-bekannt-schädlichen-adresse-braucht---flows-und-eine-bedrohungsliste)).
 Jeder Download ist ein einfaches GET der öffentlichen Datei des Herausgebers (ThreatFox und URLhaus sind seit 4.4 API-Aufrufe mit Ihrem kostenlosen abuse.ch-Auth-Key); nichts über Ihr Netzwerk wird gesendet (die AS-Nummern von ASN-DROP
-werden offline mit der lokalen GeoIP-Datenbank zu Netzen aufgelöst). ThreatFox (seine Adressen und seine Domain-
-Indikatoren) und URLhaus tragen Ihren kostenlosen abuse.ch-Auth-Key, der unter *Einstellungen → Daten → Quellen für Bedrohungslisten* eingegeben und
+werden offline mit der lokalen GeoIP-Datenbank zu Netzen aufgelöst). ThreatFox (seine Adressen und seine Domain-Indikatoren) und URLhaus tragen Ihren kostenlosen abuse.ch-Auth-Key, der unter *Einstellungen → Daten → Quellen für Bedrohungslisten* eingegeben und
 verschlüsselt gespeichert wird, oder `DENIS_ABUSECH_AUTH_KEY` als Ausweichweg, nur per HTTPS an `threatfox-api.abuse.ch` und `urlhaus-api.abuse.ch` gesendet, nie entlang einer Weiterleitung), und die Domain-Indikatoren von ThreatFox und URLhaus werden lokal mit
 den Namen verglichen, die Geräte nachschlagen (`dns_threat_domain`); kein von einem Gerät nachgeschlagener Name verlässt je Ihr Netzwerk. Seit 4.3 wird ein Treffer
 allein auf der Tor-Exit-Liste durch eine eigene Richtlinienregel gemeldet, `anonymizer_contact` (mittel), nicht als
@@ -64,8 +67,7 @@ Voreinstellung.
   Master akzeptiert nur das eigene Bearer-Token des Agenten. Ein Agent **lehnt eine reine `http://`-Master-Adresse ab**, sofern sie nicht
   diese Maschine ist oder Sie `--allow-plain-http` für ein VPN oder einen Tunnel angeben, dem Sie vertrauen: Sonst gingen das Token und alles, was der
   Agent gesehen hat, lesbar über das Netzwerk. Läuft der Master mit `--no-tls` (hinter einem TLS-Proxy), richten Sie den Agenten auf
-  die `https://`-Adresse des Proxys. Was nicht geschützt ist: Das Token des Agenten ist ein gemeinsames Geheimnis statt eines Client-
-  Zertifikats, halten Sie es also so sicher wie ein Passwort (je Agent unter *Standorte* widerrufbar).
+  die `https://`-Adresse des Proxys. Was nicht geschützt ist: Das Token des Agenten ist ein gemeinsames Geheimnis statt eines Client-Zertifikats, halten Sie es also so sicher wie ein Passwort (je Agent unter *Standorte* widerrufbar).
 * **Passkeys** (WebAuthn) und **Einmalcodes aus einer Authenticator-App** (TOTP) werden für die Anmeldung unterstützt (unten).
   **Single Sign-on** über OpenID Connect gibt es (*Einstellungen → Anmeldung & Sicherheit → Single Sign-on*), wurde aber noch nicht
   gegen einen echten Identitätsanbieter erprobt: Die Ende-zu-Ende-Prüfung der Signatur des ID-Tokens ist die konkrete
@@ -74,18 +76,19 @@ Voreinstellung.
   [Wofür Single Sign-on nicht verifiziert ist](#wofür-single-sign-on-nicht-verifiziert-ist). SAML wird nicht
   unterstützt.
 * Die Anmeldesperre wird **je Konto und je Quelladresse** gezählt, mit einer kontoweiten Grenze dahinter: siehe
-  [Anmeldegrenzen und Sperren](#anmeldegrenzen-und-sperren) für die genauen Zahlen und dafür, was ein Angreifer dem echten Eigentümer antun kann und
-  was nicht. Hinter einem Reverse Proxy **auf derselben Maschine** wird die Client-Adresse aus dem
-  letzten `X-Forwarded-For`-Eintrag genommen (stellen Sie sicher, dass Ihr Proxy ihn setzt/anhängt); von jeder anderen Gegenstelle wird dieser Header
-  ignoriert. Ein Proxy auf einer *anderen* Maschine lässt alle Benutzer wie eine Adresse aussehen: Halten Sie den Proxy lokal.
+  [Anmeldegrenzen und Sperren](#anmeldegrenzen-und-sperren) für die genauen Zahlen und dafür, was ein Angreifer dem
+  echten Eigentümer antun kann und was nicht. Hinter einem Reverse Proxy nennen Sie den Proxy mit `--trusted-proxy`
+  (auch einen **auf derselben Maschine**: `--trusted-proxy 127.0.0.1`; eine Adresse einer anderen Maschine
+  funktioniert auch). Dann wird die Client-Adresse aus `X-Forwarded-For` genommen. Ohne das sehen auf einer neuen
+  Installation alle Benutzer hinter dem Proxy wie eine Adresse aus; für eine aktualisierte siehe [Anmeldegrenzen und
+  Sperre](#anmeldegrenzen-und-sperren).
 * **Keine Verschlüsselung im Ruhezustand** der Datenbank als Ganzes. Die SQLite-Datei enthält das Geräteregister und Passwort-Hashes;
   schützen Sie sie mit Dateirechten und Festplattenverschlüsselung. Was mit dem Datenschlüssel versiegelt ist (`secrets.key`, außerhalb der
   Datenbank): Zugangsdaten der Integrationen, Geheimnisse der Benachrichtigungskanäle und KI-Anbieter, SNMP-Communitys und -Passwörter
   sowie die Geheimnisse der Authenticator-Apps (seit 4.2). Werte, die nur zum Vergleich aufbewahrt werden, werden auch nicht im Klartext
   gespeichert: Links zu geteilten Berichten werden als Hash aufbewahrt (ein von einer früheren Version gespeicherter Link wird beim
-  ersten Start von 4.8.0 gehasht gespeichert und läuft dann nach 30 Tagen ab), und der Eintrag eines generischen Switch-Schreibtests behält einen verschlüsselten
-  Digest der Schreib-Zugangsdaten (mit `secrets.key` verschlüsselt, seit 4.8.0). Ein von einer älteren Version aufgezeichneter Schreibtest
-  bleibt gültig und wird beim ersten Start in die verschlüsselte Form überführt; nach der Rückkehr zu einer älteren Version oder nach dem Ersetzen des
+  ersten Start von 4.8.0 gehasht gespeichert und läuft dann nach 30 Tagen ab), und der Eintrag eines generischen Switch-Schreibtests behält einen Digest der Schreib-Zugangsdaten mit Schlüssel (aus `secrets.key`, seit 4.8.0). Ein von einer älteren Version aufgezeichneter Schreibtest
+  bleibt gültig und wird beim ersten Start in die Form mit Schlüssel überführt; nach der Rückkehr zu einer älteren Version oder nach dem Ersetzen des
   Master-Schlüssels führen Sie den Schreibtest eines solchen Switches erneut aus.
 * **Die Adresse einer Bedrohungsliste eines Administrators** kann ein Token in ihrer Query tragen (`?key=...`). Seit 4.8.0 behält die Zeile der Liste
   die Adresse ohne Query (und ohne Benutzernamen); die vollständige Adresse ist mit dem Datenschlüssel versiegelt wie
@@ -94,14 +97,19 @@ Voreinstellung.
   von 4.8.0 in diese Form überführt. Konsole und API zeigen die Adresse wie bisher ohne ihre Query. Nach der Rückkehr zu 4.7.x wird eine Liste,
   deren Adresse eine Query hatte, ohne sie abgerufen: Der Abruf scheitert und sagt das an der Liste, ihre Einträge veralten nach
   der Altersgrenze der Liste, und die Adresse muss dort erneut eingegeben werden.
-* API-Token sind langlebige Bearer-Zugangsdaten (nur Betrachter/Bearbeiter, gehasht gespeichert, widerrufbar, auditiert). Behandeln
-  Sie sie wie Passwörter; sie sind nicht an eine Adresse gebunden und laufen nicht ab. Ein Token ist über die dauerhafte ID des Kontos (nicht dessen Namen) an das Konto gebunden, das
-  es erstellt hat: Es funktioniert nur, solange dieses Konto existiert und aktiviert ist,
-  nie über der aktuellen Rolle dieses Kontos und nur auf den Standorten, auf die dieses Konto zugreifen darf (ein von einem
-  Administrator erstelltes Token wird mit ihm eingeschränkt, wenn er später ein auf Standorte beschränkter Bearbeiter wird). Ein Token, das keinem
-  Konto zugeordnet werden konnte (vor 4.0.2 erstellt und beim Upgrade keinem Konto zugeordnet), funktioniert für niemanden; die Tokenliste zeigt
-  es als „Ersteller unbekannt“, und ein Token, dessen Ersteller gelöscht wurde, als „Konto gelöscht“. Falsche Token werden gedrosselt
-  (10 pro Minute und Adresse), und jedes gültige Token darf 300 Anfragen pro Minute stellen.
+* API-Token sind Bearer-Zugangsdaten (nur Betrachter/Bearbeiter, gehasht gespeichert, widerrufbar, auditiert).
+  Behandeln Sie sie wie Passwörter; sie sind nicht an eine Adresse gebunden. Ein Token kann ein Ablaufdatum haben, und
+  ein Administrator kann für alle eine Höchstlebensdauer festlegen; ohne beides gilt es, bis es widerrufen wird. Ein
+  Token ist über die dauerhafte ID des Kontos (nicht dessen Namen) an das Konto gebunden, das es erstellt hat: Es
+  funktioniert nur, solange dieses Konto existiert und aktiviert ist, nie über der aktuellen Rolle dieses Kontos und
+  nur auf den Standorten, auf die dieses Konto zugreifen darf (ein von einem Administrator erstelltes Token wird mit
+  ihm eingeschränkt, wenn er später ein auf Standorte beschränkter Bearbeiter wird). Ein Token, das keinem Konto
+  zugeordnet werden konnte (vor 4.0.2 erstellt und beim Upgrade keinem Konto zugeordnet), funktioniert für niemanden;
+  die Tokenliste zeigt es als „Ersteller unbekannt“, und ein Token, dessen Ersteller gelöscht wurde, als „Konto
+  gelöscht“. Falsche Token werden gedrosselt (10 pro Minute und Adresse), und jedes gültige Token darf 300 Anfragen
+  pro Minute stellen. Seit 4.10.1 wird ein gültiges Token nie wegen der falschen abgewiesen, die von seiner Adresse
+  gesendet werden, und ein `Authorization`-Header, der nicht die Form eines DENIS-Tokens hat, wird mit `401`
+  beantwortet, ohne als falsches Token zu zählen.
 * Wer die Datenbankdatei lesen oder `denis user …` auf dem Host ausführen kann, ist faktisch Administrator.
 * Agenten werden für die ID vertraut, für die ihr Token ausgestellt wurde: Ein gestohlenes Agenten-Token erlaubt einem Angreifer,
   falsche Geräte/Verbindungen *für diesen Agenten* zu übermitteln, bis es widerrufen wird.
@@ -110,10 +118,27 @@ Voreinstellung.
   Überwachungswerkzeug.
 * Alles, was DENIS aus dem Netzwerk liest, ist nur so vertrauenswürdig wie das Netzwerk. Vermutungen zum Gerätetyp können
   gefälscht werden (ein Gerät kann behaupten, ein Drucker zu sein).
+* **Was passives Lesen nicht sehen kann.** DENIS liest eine Kopie des Datenverkehrs. Es sieht nur, was der Spiegelport oder die
+  Schnittstelle liefert: Zwei Geräte am selben Switch, Access Point oder virtuellen Host, die miteinander sprechen, ohne
+  den gespiegelten Port zu durchqueren, werden nicht gesehen, und ein überlasteter Spiegelport verwirft Frames, ohne jemandem etwas zu sagen. Der
+  Inhalt verschlüsselter Verbindungen wird nicht gelesen: DENIS kennt die Adressen, Ports, Mengen und, wo das Protokoll ihn zeigt,
+  den Namen, nicht was gesendet wurde. Ein Werkzeug, das sich in einer gewöhnlichen verschlüsselten Verbindung versteckt, ein Name, der über
+  verschlüsseltes DNS aufgelöst wird, langsamer Verkehr unterhalb der Grenzen einer Regel und ein Gerät, das nie spricht, können unbemerkt bleiben. Ein Angreifer,
+  der die Hardware- und IP-Adresse eines Geräts bereits kennt, kann sich als dieses ausgeben. „Kein Alarm“ bedeutet daher „nichts
+  gesehen“, nicht „nichts passiert“: Verwenden Sie DENIS zusätzlich zu Updates, Zugriffskontrolle und Schutz auf den Geräten.
+
+## Wie lange eine Sitzung dauert
+
+Eine Sitzung endet nach 12 Stunden ohne Aktivität und immer nach 7 Tagen. Normalerweise zählt eine geöffnete Konsole als aktiv, weil
+sich ihre Listen selbst aktualisieren. *Einstellungen, Anmeldesicherheit, Automatische Aktualisierungen zählen nicht als Aktivität* (seit 4.10.1, standardmäßig
+aus) ändert das: Nur was ein Mensch auf der Seite tut, zählt, sodass ein Rechner, den jemand mit geöffneter Konsole zurückgelassen hat, nach 12 Stunden
+abgemeldet wird. Lassen Sie es für einen Bildschirm an der Wand ausgeschaltet. Die Konsole markiert die Anfragen, die sie selbst sendet; wer
+ein Sitzungscookie gestohlen hat, würde das nicht tun, es ist also kein Schutz dagegen.
 
 ## Anmeldegrenzen und Sperren
 
-All dies liegt im Arbeitsspeicher, sodass ein Neustart die Zähler löscht (die *bekannten Adressen* unten eingeschlossen).
+Die Zähler liegen im Arbeitsspeicher, sodass ein Neustart sie löscht. Die *bekannten Adressen* unten sind gespeichert
+(seit 4.10.1) und bleiben über einen Neustart erhalten.
 
 | Grenze | Wert |
 |---|---|
@@ -124,15 +149,17 @@ All dies liegt im Arbeitsspeicher, sodass ein Neustart die Zähler löscht (die 
 | Startanfragen für die Passkey-Anmeldung von einer Adresse | 30 pro Minute (600 pro Minute für ein /64) |
 | Single-Sign-on-Startanfragen (`/api/auth/sso/login`) eines Mandanten | 60 pro Minute, dann HTTP 503 mit `Retry-After`. Beim Identitätsanbieter wartende Anmeldungen werden je Mandant gehalten (je 256, insgesamt 1.000; ein Mandant, der seine eigene Seite flutet, verdrängt nur eigene, und wenn alle 1.000 Plätze belegt sind, wird ein neuer Start mit HTTP 503 und `Retry-After` abgelehnt, ohne dass eine wartende Anmeldung verworfen wird), sodass der Verkehr eines Mandanten die Benutzer eines anderen nicht neu beginnen lassen kann |
 | Gleichzeitig laufende Passwortprüfungen | die doppelte Zahl der Prozessorkerne, mindestens 2 und höchstens 16. Bis zu 256 weitere warten bis zu 10 Sekunden; darüber hinaus ist die Antwort HTTP 503 mit `Retry-After` |
-| Verschiedene unbekannte Sitzungscookies von einer Adresse (IPv6: ein /64) | 60 pro Minute, dann HTTP 429 `rate_limited`. Ein ungültig befundenes Cookie wird 30 Sekunden gemerkt und ohne Datenbanklesen mit 401 beantwortet, sodass ein echter Benutzer mit abgelaufener Sitzung nicht betroffen ist |
+| Verschiedene unbekannte Sitzungscookies von einer Adresse (IPv6: ein /64) | 60 pro Minute, dann HTTP 429 `rate_limited`. Ein ungültig befundenes Cookie wird 30 Sekunden gemerkt und ohne Datenbanklesen mit 401 beantwortet, sodass ein echter Benutzer mit abgelaufener Sitzung nicht betroffen ist. Seit 4.10.1 wird eine gültige Sitzung nie wegen der unbekannten Cookies anderer an ihrer Adresse abgewiesen: Über der Grenze werden Cookies einzeln nacheinander geprüft, und die Anmeldeseite öffnet sich weiterhin |
 
-* **Ein Fremder kann den Eigentümer nicht aussperren.** Die Sperre bei 25 Versuchen von vielen Adressen weist nur Adressen ab, die
-  sich nie an diesem Konto angemeldet haben. Eine Adresse, die in den letzten 30 Tagen eine vollständige Anmeldung (Passwort und, wo
-  eingeschaltet, den zweiten Schritt) abgeschlossen hat, ist für dieses Konto *bekannt* (bis zu 8 Adressen je Konto) und wird von
-  der kontoweiten Sperre nicht abgewiesen; sie unterliegt weiterhin ihrer eigenen Grenze von 5, und ihre Fehlversuche zählen weiter zu den 25, sodass
-  die Gesamtzahl der Versuche, die ein unbekannter Angreifer je Konto bekommt, nicht wächst. Ein Angreifer kann ohne
-  das Passwort nicht bekannt werden. Nicht abgedeckt: Eine Passkey-Anmeldung macht eine Adresse nicht bekannt, und der Eigentümer, der sich während
-  eines Angriffs erstmals von einer neuen Adresse anmeldet, muss das Ende der Sperre abwarten.
+* **Ein Fremder kann den Eigentümer nicht aussperren.** Die Sperre bei 25 Versuchen von vielen Adressen weist nur
+  Adressen ab, die sich nie an diesem Konto angemeldet haben. Eine Adresse, die in den letzten 30 Tagen eine
+  vollständige Anmeldung (Passwort und, wo eingeschaltet, den zweiten Schritt) abgeschlossen hat, ist für dieses Konto
+  *bekannt* (bis zu 8 Adressen je Konto; seit 4.10.1 in der Datenbank mit der Zeit der letzten Anmeldung gespeichert
+  und nach 30 Tagen oder mit dem Konto entfernt) und wird von der kontoweiten Sperre nicht abgewiesen; sie unterliegt
+  weiterhin ihrer eigenen Grenze von 5, und ihre Fehlversuche zählen weiter zu den 25, sodass die Gesamtzahl der
+  Versuche, die ein unbekannter Angreifer je Konto bekommt, nicht wächst. Ein Angreifer kann ohne das Passwort nicht
+  bekannt werden. Nicht abgedeckt: Eine Passkey-Anmeldung macht eine Adresse nicht bekannt, und der Eigentümer, der
+  sich während eines Angriffs erstmals von einer neuen Adresse anmeldet, muss das Ende der Sperre abwarten.
 * IPv4-abgebildete IPv6-Adressen zählen als die IPv4-Adresse. Kontonamen sind auf Buchstaben, Ziffern und `. _ - @` beschränkt, sodass
   Schreibvarianten eines Namens sich einen Sperrzähler teilen.
 * Das Ändern eines Passworts und das Bestätigen eines Passworts für eine sensible Aktion (Einrichten einer Authenticator-App, Änderungen
@@ -151,10 +178,9 @@ All dies liegt im Arbeitsspeicher, sodass ein Neustart die Zähler löscht (die 
 * **MSP-Operatoren (4.5).** Die Operator-Anmeldung an der MSP-Konsole hat dieselben zwei Schutzmechanismen wie Konsolenbenutzer: Eine Adresse,
   von der sich der Operator in den letzten 30 Tagen angemeldet hat, wird von der 25-Versuche-Sperre aller Adressen nicht abgewiesen, und
   laufende Versuche nehmen ihren Platz im Zähler ein, bevor das Passwort geprüft wird.
-* **Hinter einem Proxy (4.5, 4.6.1).** `X-Forwarded-For` wird von den Adressen oder Bereichen verwendet, die in der Umgebungs-
-  variablen `DENIS_TRUSTED_PROXIES` genannt sind (durch Kommas getrennt, zum Beispiel `DENIS_TRUSTED_PROXIES=127.0.0.1,10.1.0.0/16`), oder mit
-  `denis run --trusted-proxy 10.1.0.0/16` (dieselbe Einstellung), und, sobald etwas genannt ist, von einem Proxy auf derselben Maschine.
-  Von einer solchen Gegenstelle ist der Client der am weitesten rechts stehende Eintrag, der nicht selbst ein vertrauenswürdiger Proxy ist. Ohne das teilt sich jeder Client hinter
+* **Hinter einem Proxy (4.5, 4.6.1).** `X-Forwarded-For` wird von den Adressen oder Bereichen verwendet, die in der Umgebungsvariablen `DENIS_TRUSTED_PROXIES` genannt sind (durch Kommas getrennt, zum Beispiel `DENIS_TRUSTED_PROXIES=127.0.0.1,10.1.0.0/16`), oder mit
+  `denis run --trusted-proxy 10.1.0.0/16` (dieselbe Einstellung). Ein Proxy auf derselben Maschine wird genauso genannt (`127.0.0.1`); eine Installation, die vor 4.6.1 angelegt
+  wurde, nimmt die Kopfzeile von ihm an, sobald irgendein Proxy genannt ist (4.10.1: eine neuere nicht mehr). Von einer solchen Gegenstelle ist der Client der am weitesten rechts stehende Eintrag, der nicht selbst ein vertrauenswürdiger Proxy ist. Ohne das teilt sich jeder Client hinter
   einem Proxy dessen Adresse, und ein Ratender verbraucht die Grenzen je Adresse oben für alle. Nennen Sie nur die
   Proxys selbst: Alles Aufgeführte darf die Client-Adresse setzen.
   * **Nichts genannt.** Eine **neue Installation** (4.6.1 oder neuer) ignoriert den Header, auch von einem Proxy auf dieser Maschine:
@@ -163,23 +189,44 @@ All dies liegt im Arbeitsspeicher, sodass ein Neustart die Zähler löscht (die 
     nimmt ihn weiterhin wie bisher von einem Proxy auf dieser Maschine. So oder so sagt die Zustandsseite, solange ein Proxy auf dieser Maschine den Header sendet und
     nicht genannt ist, das: Nennen Sie ihn mit `--trusted-proxy 127.0.0.1`, oder ignorieren Sie den Header überall mit
     `--trusted-proxy none`.
-* **Bestätigen, dass Sie es sind (4.5).** Ein Administrator, der das Passwort oder die Authenticator-App einer anderen Person zurücksetzt, deren
-  Passkeys entfernt, eine Rolle erhöht, ein Konto aktiviert, eines löscht oder eine Single-Sign-on-Identität verknüpft oder trennt (seit
-  4.6.2 auch einer, der ein Konto anlegt oder einer Person mehr Zugriff auf einen Standort gibt), wird erneut nach seinem
-  eigenen Passwort gefragt, wenn seine Anmeldung älter als 10 Minuten ist (die Antwort ist HTTP 403 `step_up_required`;
-  die Konsole fragt dann nach dem Passwort und wiederholt die Anfrage). Ein richtiges Passwort gilt 10 Minuten für diese
-  Sitzung (im Arbeitsspeicher: Ein Neustart fragt erneut). Das Entfernen des eigenen Passkeys fragt genauso. Ein MSP-Techniker an der MSP-
-  Konsole beweist es mit einem frischen zweiten Faktor der Operator-Sitzung oder dem Operator-Passwort; über den Verwaltungs-
-  kanal tritt der frische Nachweis mit zweitem Faktor des MSP an die Stelle, wie bei der Durchsetzung.
-* **Offen gehaltene Verbindungen der Konsole und des Agentenports (4.6.1).** Ein Client, der nur Verbindungen öffnet, kann den
-  Prozess nicht erschöpfen: Anfrage-Header müssen innerhalb von 20 Sekunden eintreffen (derselbe Zeitgeber beendet eine offen gehaltene Verbindung, die so
-  lange auf ihre nächste Anfrage wartet; der Browser öffnet eine neue), ein TLS-Handshake innerhalb von 10 Sekunden, und eine Verbindung,
-  auf der 15 Minuten lang in keine Richtung etwas passiert, wird geschlossen. Jeder Listener hält höchstens die Hälfte dessen, was der
-  Prozess öffnen darf (zwischen 256 und 4096; `DENIS_WEB_MAX_CONNECTIONS`), und die Konsole höchstens 256 von einer Adresse
-  (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` = keine solche Grenze; für einen Proxy auf dieser Maschine nicht gezählt). Auf dem Agenten-
-  port, wo sich viele Standorte eine Adresse teilen können, darf eine Adresse höchstens die Hälfte der Gesamtzahl des Listeners halten (4.6.2; `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` schaltet auch diese Grenze ab). Eine Verbindung über einer Grenze wird sofort geschlossen, und das Protokoll sagt
-  das. Long Polls des MSP-Kanals und Downloads bleiben innerhalb dieser Zeiten. Durch einen Test auf 127.0.0.1 verifiziert (untätige und
-  halb gesendete Anfragen werden innerhalb der Grenze geschlossen); nicht auf echter Hardware unter Last gemessen.
+* **Bestätigen, dass Sie es sind (4.5).** Ein Administrator, der das Passwort oder die Authenticator-App einer anderen
+  Person zurücksetzt, deren Passkeys entfernt, eine Rolle erhöht, ein Konto aktiviert, eines löscht oder eine
+  Single-Sign-on-Identität verknüpft oder trennt (seit 4.6.2 auch einer, der ein Konto anlegt oder einer Person mehr
+  Zugriff auf einen Standort gibt; seit 4.10.1 auch einer, der ein API-Token anlegt oder rotiert oder die
+  Single-Sign-on-Einstellungen so ändert, dass sich jemand Neues anmelden könnte), wird erneut nach seinem eigenen
+  Passwort gefragt, wenn seine Anmeldung älter als 10 Minuten ist (die Antwort ist HTTP 403 `step_up_required`; die
+  Konsole fragt dann nach dem Passwort und wiederholt die Anfrage). Ein richtiges Passwort gilt 10 Minuten für diese
+  Sitzung (im Arbeitsspeicher: Ein Neustart fragt erneut). Das Entfernen des eigenen Passkeys fragt genauso. Ein
+  MSP-Techniker an der MSP-Konsole beweist es mit einem frischen zweiten Faktor der Operator-Sitzung oder dem
+  Operator-Passwort; über den Verwaltungskanal tritt der frische Nachweis mit zweitem Faktor des MSP an die Stelle,
+  wie bei der Durchsetzung.
+* **Offen gehaltene Verbindungen der Konsole und des Agentenports (4.6.1).** Die Zahl offener Verbindungen ist
+  begrenzt, und eine, die nichts anfragt, wird geschlossen: Anfrage-Header müssen innerhalb von 20 Sekunden eintreffen
+  (HTTP/1; derselbe Zeitgeber beendet eine offen gehaltene Verbindung, die so lange auf ihre nächste Anfrage wartet;
+  der Browser öffnet eine neue), ein TLS-Handshake innerhalb von 10 Sekunden, eine Verbindung, die 90 Sekunden lang
+  keine Anfrage trug, wird innerhalb von drei Minuten geschlossen, was auch immer sonst darauf gesendet wird (4.10.1;
+  auch HTTP/2), und eine, auf der 15 Minuten lang in keine Richtung etwas passiert, wird auch dann geschlossen, wenn
+  eine Anfrage offen ist. Eine HTTP/2-Verbindung trägt höchstens 64 Anfragen gleichzeitig. Jeder Listener hält
+  höchstens die Hälfte dessen, was der Prozess öffnen darf (zwischen 256 und 4096; `DENIS_WEB_MAX_CONNECTIONS`, wobei
+  `0` nicht akzeptiert und der Standardwert verwendet wird), und die Konsole höchstens 256 von einer Adresse
+  (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` = keine solche Grenze; für einen Proxy auf dieser Maschine nicht
+  gezählt). Auf dem Agentenport, wo sich viele Standorte eine Adresse teilen können, darf eine Adresse höchstens die
+  Hälfte der Gesamtzahl des Listeners halten (4.6.2; `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` schaltet auch diese
+  Grenze ab). Eine Verbindung über einer Grenze wird sofort geschlossen, und das Protokoll sagt das. Long Polls des
+  MSP-Kanals und Downloads bleiben innerhalb dieser Zeiten. Durch Tests auf 127.0.0.1 verifiziert (untätige und halb
+  gesendete Anfragen werden innerhalb der Grenze geschlossen, ein Long Poll und ein langsamer Download werden nicht
+  abgeschnitten); nicht auf echter Hardware unter Last gemessen. Diese Grenzen halten DENIS selbst innerhalb seines
+  Speichers und seiner Dateideskriptoren. Sie halten Ihnen keinen Platz frei, während Clients mit vielen Adressen
+  immer wieder Verbindungen öffnen: Lassen Sie nur die Netzwerke an die Konsole und den Agentenport, die sie brauchen.
+* **Wie lange der Inhalt einer Anfrage dauern darf (4.10.1).** Auf den Routen der Konsole, die jeder aufrufen darf
+  (Anmeldung, ein zweiter Schritt, ein Passkey, die Freigabe am Telefon, die Routen eines Betreibers ohne Sitzung),
+  ist der Inhalt höchstens 64 KiB groß (`413 payload_too_large`) und muss innerhalb von 30 Sekunden da sein, ohne
+  Pause über 15 (`408 request_timeout`). Für jemanden, der angemeldet ist, behält jede Route ihre eigene Größengrenze,
+  und der Inhalt darf 10 Minuten brauchen, ohne Pause über 30 Sekunden. Am Agentenport muss ein Bericht oder eine
+  MSP-Kopie innerhalb von 2 Minuten ankommen und ein Backup innerhalb von 15, ohne Pause über 30 Sekunden; sonst
+  lautet die Antwort `503 body_timeout` mit `Retry-After`, und der Agent behält seine Daten und sendet sie erneut. Ein
+  Agent hat höchstens einen Bericht gleichzeitig in Arbeit, sodass er den anderen nicht die Plätze nehmen kann.
+  Gemessen wird nur das Eintreffen des Inhalts, nicht, wie lange DENIS an der Anfrage arbeitet.
 
 ## Was ein Master von einem Agenten annimmt
 
@@ -237,8 +284,7 @@ zu zeigen, wer an welchem Gerät angemeldet ist. Es ist der einzige eingehende U
 und wie sicher jeder Teil ist (dokumentiert: ein RFC sagt es; verifiziert: in den eigenen Tests von DENIS auf 127.0.0.1 und in
 einem Laborlauf auf einem Cisco Catalyst 2960-X am 2026-11-18 getestet, siehe [RADIUS-Accounting](radius-accounting.md)):
 
-* **Er empfängt nur Accounting.** Ein Datagramm, das keine Accounting-Request ist, wird ohne Antwort verworfen. Eine Anmelde-
-  anfrage (Access-Request) wird nie beantwortet und wird gezählt, weil sie bedeutet, dass einem Gerät gesagt wurde, DENIS
+* **Er empfängt nur Accounting.** Ein Datagramm, das keine Accounting-Request ist, wird ohne Antwort verworfen. Eine Anmeldeanfrage (Access-Request) wird nie beantwortet und wird gezählt, weil sie bedeutet, dass einem Gerät gesagt wurde, DENIS
   als Anmeldeserver zu verwenden. Niemand kann sich gegen DENIS authentifizieren.
 * **Nur gelistete Quellen.** Jede Quelle ist eine IP-Adresse (höchstens 64) mit eigenem gemeinsamem Geheimnis. Ein Datagramm von jeder
   anderen Adresse wird verworfen, bevor irgendetwas anderes damit geschieht; DENIS behält nur eine Zahl und die letzten acht solchen
@@ -275,16 +321,15 @@ Geräteregister gelöscht. Informieren Sie Ihre Benutzer oder Ihren Datenschutzb
 
 Einrichten und was die Konsole zeigt: [RADIUS-Accounting](radius-accounting.md).
 
-## Der Syslog-Eingang (Experimentell)
+## Der Syslog-Empfang (Experimentell)
 
-Seit 4.8.0 kann DENIS Syslog von Geräten empfangen, die Sie auflisten ([Syslog-Eingang](syslog-input.md)). Er ist **standardmäßig aus**: Solange
+Seit 4.8.0 kann DENIS Syslog von Geräten empfangen, die Sie auflisten ([Syslog-Empfang](syslog-input.md)). Er ist **standardmäßig aus**: Solange
 er aus ist, ist kein Socket offen, kein Zeitgeber läuft und keine Abfrage wird gestellt. Die Ports, die er hinzufügt, was ein sendender Angreifer tun
 und nicht tun kann, und was TLS ändert (dokumentiert: ein RFC sagt es, oder es wurde im Code gelesen, aber nicht ausgeführt; verifiziert: von einem der eigenen Tests von DENIS auf
 127.0.0.1 geprüft; Vermutung: keines von beiden):
 
 * **Neue Ports, alle von Ihnen wählbar.** Standardmäßig UDP 5514, TCP 5514 und TLS 6514, jeder getrennt eingeschaltet, jeder auf der
-  von Ihnen gewählten Lausch-Adresse (nie überall, außer Sie haken es an). Ein Port, den die Konsole, die Agentenverbindung oder der RADIUS-
-  Accounting-Empfänger belegt, wird abgelehnt. Ein Transport, der seinen Port nicht öffnen kann, stoppt allein, und die Zustandsseite sagt welcher (verifiziert).
+  von Ihnen gewählten Lausch-Adresse (nie überall, außer Sie haken es an). Ein Port, den die Konsole, die Agentenverbindung oder der RADIUS-Accounting-Empfänger belegt, wird abgelehnt. Ein Transport, der seinen Port nicht öffnen kann, stoppt allein, und die Zustandsseite sagt welcher (verifiziert).
 * **Nur gelistete Absender.** Ein Datagramm oder eine Verbindung von jeder anderen Adresse wird verworfen, bevor ein Oktett davon gelesen
   und bevor ein TLS-Handshake beginnt; DENIS behält eine Zahl und die letzten acht solchen Adressen (verifiziert).
 * **Fälschung.** Syslog über UDP hat keine Authentifizierung (dokumentiert: RFC 5426 Abschnitt 5 und RFC 3164 Abschnitt 6): Jeder, der
@@ -299,9 +344,7 @@ und nicht tun kann, und was TLS ändert (dokumentiert: ein RFC sagt es, oder es 
   gemeldete Zeile:** Ein echter Absender kann falsch liegen oder übernommen sein, deshalb wird sie als „Absender hat sein Zertifikat bewiesen“ und nie als
   mehr gezeigt (verifiziert).
 * **Was ein sendender Angreifer tun kann.** Die Tabelle innerhalb ihrer Grenzen füllen (standardmäßig 7 Tage und 500.000 Zeilen; die ältesten
-  Zeilen gehen zuerst, die Zeilenobergrenze wird beim Eintreffen gehalten, und keine Zeile wird gespeichert, während der Speicherplatz der Datenbank knapp ist), die Warnungen der zwei Syslog-Regeln auslösen (zehn fehlgeschlagene Anmeldungen für ein Gerät innerhalb von 5 Minuten; eine Konfigurations-
-  änderung) mit Zeilen, die das behaupten, ein Gerät aussehen lassen, als hätte es einen Anmeldefehler gehabt, das Budget eines Absender-Eintrags verbrauchen, sodass echte UDP-
-  Zeilen verworfen werden, und TLS-Handshakes bis zu 10 Sekunden offen halten, 16 gleichzeitig (verifiziert).
+  Zeilen gehen zuerst, die Zeilenobergrenze wird beim Eintreffen gehalten, und keine Zeile wird gespeichert, während der Speicherplatz der Datenbank knapp ist), die Warnungen der zwei Syslog-Regeln auslösen (zehn fehlgeschlagene Anmeldungen für ein Gerät innerhalb von 5 Minuten; eine Konfigurationsänderung) mit Zeilen, die das behaupten, ein Gerät aussehen lassen, als hätte es einen Anmeldefehler gehabt, das Budget eines Absender-Eintrags verbrauchen, sodass echte UDP-Zeilen verworfen werden, und TLS-Handshakes bis zu 10 Sekunden offen halten, 16 gleichzeitig (verifiziert).
 * **Was ein sendender Angreifer nicht tun kann.** Ein Gerät im Geräteregister hinzufügen, ändern oder markieren; DENIS dazu bringen, etwas zu sperren, in Quarantäne zu setzen,
   einen Port abzuschalten oder Geräte zu ändern (Regelreaktionen, automatische Durchsetzung und Autopilot lehnen eine gemeldete Warnung mit
   dem Code `reported_evidence` ab; eine Person kann weiterhin von Hand handeln); eine Zeile als Rohtext in das Protokoll von DENIS, eine Audit-Zeile, eine KI-Eingabe oder eine
@@ -321,7 +364,7 @@ und nicht tun kann, und was TLS ändert (dokumentiert: ein RFC sagt es, oder es 
 * **Ein Empfänger, auf der Hauptinstallation.** Nicht für gehostete Mandanten, nicht auf einem Agenten (verifiziert); auf einem Paar lauscht nur der führende
   Knoten (Vermutung, dass das ausreicht; nicht auf einem Paar erprobt).
 * **Nicht auf echten Geräten verifiziert.** Noch wurde keine Zeile von einem echten Switch, einer Firewall oder einem Host gelesen (siehe die Tabelle in
-  [Syslog-Eingang](syslog-input.md#erkannte-geräte)).
+  [Syslog-Empfang](syslog-input.md#erkannte-geräte)).
 
 ## Dienstprüfungen (4.6.0, experimentell)
 
@@ -357,8 +400,7 @@ Code gelesen oder auf 127.0.0.1 getestet, nicht in einem Kundennetz):
 Einrichten und was jeder Zustand bedeutet: [Dienstprüfungen](service-checks.md). Dieselbe Seite führt auf, was in einem
 echten Netzwerk nicht geprüft wurde.
 
-Eine verwandte, nur lesende Funktion, [Konfigurationsänderungen](config-changes.md), fragt einen Cisco-Switch, der schon in der Switch-
-Liste steht, mit den Lese-Zugangsdaten des Switches nach drei Konfigurations-Zeitstempeln. Sie speichert keine Konfiguration und keinen Benutzernamen.
+Eine verwandte, nur lesende Funktion, [Konfigurationsänderungen](config-changes.md), fragt einen Cisco-Switch, der schon in der Switch-Liste steht, mit den Lese-Zugangsdaten des Switches nach drei Konfigurations-Zeitstempeln. Sie speichert keine Konfiguration und keinen Benutzernamen.
 
 ## Namen auf der Leitung (Datenschutz)
 
@@ -387,35 +429,39 @@ Verbindungszeilen. Er geht mit seiner Warnung: durch die Aufbewahrungsfrist, mit
 Der Warnungsdialog bietet den Datensatz als im Browser erzeugte JSON-Datei an; das Herunterladen schreibt keinen Audit-Eintrag, behandeln Sie die Datei also wie
 die Daten darin.
 
-## Durchsetzung (größtenteils experimentell)
+## Durchsetzung
 
 Durchsetzung ist der Teil von DENIS, der Ihr Netzwerk ändern kann ([Durchsetzung](enforcement.md)). Sie ist **standardmäßig aus**. Eine
 manuelle Aktion ist der Klick eines angemeldeten Administrators, erneut mit Passwort, nach einer Vorschau. Es gibt zwei automatische Stufen,
 beide **experimentell und standardmäßig aus**: **automatische Durchsetzung durch Regeln** (eine dafür markierte Richtlinie darf ein Gerät
 selbst sperren oder in Quarantäne setzen) und darauf aufbauend **Autopilot sperren lassen**. Keine kann handeln, solange kein Administrator
-sie mit einer eingetippten Phrase und dem Passwort einschaltet, und beide brauchen die zwei Laborschalter unten; das Abschalten eines Labor-
-schalters stoppt sie. Automatische Aktionen sind immer zeitlich begrenzt (höchstens 7 Tage, 24 Stunden bei Autopilot), je Stunde
+sie mit einer eingetippten Phrase und dem Passwort einschaltet, und beide brauchen die zwei Laborschalter unten; das Abschalten eines Laborschalters stoppt sie. Automatische Aktionen sind immer zeitlich begrenzt (höchstens 7 Tage, 24 Stunden bei Autopilot), je Stunde
 und je Gerät gedeckelt und mit einem Rückgängig-Link angekündigt. Siehe [Automatisierung](enforcement.md#automatisierung). Jede Aktion, manuell oder
 automatisch, geht über einen Pfad mit einem **Not-Aus**, einer **Stundengrenze**, einem Protokoll dessen, was DENIS geändert hat, und einem Rückgängigmachen,
-das nur entfernt, was DENIS gemacht hat. Außer dem Abschalten eines Switchports über SNMP, das an
-einem echten Switch erprobt wurde, ist jeder Connector als *Experimentell* gekennzeichnet (nur gegen eine Simulation der Schnittstelle des
-Herstellers getestet) und kann nicht handeln, bis ein Administrator eine **Labor**-Einstellung einschaltet; die in 4.1 neuen Aktionen liegen hinter einem zweiten
+das nur entfernt, was DENIS gemacht hat. Die verifizierten Aktionen (je Aktion, in
+[Durchsetzung](enforcement.md#fähigkeitsmatrix)) tragen kein Kennzeichen; jede andere ist als *Experimentell* gekennzeichnet (nur gegen eine Simulation der Schnittstelle des
+Herstellers getestet) und kann nicht handeln, bis ein Administrator eine **Labor**-Einstellung einschaltet; die meisten davon liegen hinter einem zweiten
 Laborschalter, den ein Upgrade nie einschaltet. Welches Konto welche Aktion ausführen darf, ist eine eigene Berechtigung je Konto. Behandeln Sie eine
 Sperre als etwas, das Sie zuerst an einem Gerät ausprobieren, auf das Sie verzichten können.
 
 ## Aktualisierungen und Agenten
 
-Eine Aktualisierung wird nur installiert, wenn die Prüfsummenliste der Version eine gültige Signatur des Release-Schlüssels des Projekts trägt, der ins
-Programm eingebaut ist. Das gilt für jede Quelle: GitHub, den Ausweich-Host `usedenis.com` (nur verwendet, wenn GitHub nicht erreichbar ist;
-er sieht Ihre Adresse und sonst nichts und kann abgeschaltet werden) und, für einen Agenten, den Master, der ihm eine
-Version übergibt. Ein Master kann einen Agenten keinen unsignierten Code ausführen lassen: Der Agent prüft die Version selbst mit seiner eigenen Kopie des Schlüssels,
-lehnt alles ab, was nicht strikt neuer als seine eigene Version ist, und lehnt alles ab, wenn er mit `--no-self-update` gestartet wurde.
-**Automatische Sicherheitsaktualisierungen sind bei einer neuen Installation standardmäßig an** (abwählbar unter *Einstellungen → System → Aktualisierungen*): Eine
-signierte, stabile Version der laufenden Nebenlinie installiert sich selbst durch genau diese Prüfungen, nie während eine
-Durchsetzungsaktion läuft; eine neue Neben- oder Hauptversion wartet immer auf einen Administrator. Eine Installation, die
-vor 4.2 existierte, lässt sie aus, bis ein Administrator wählt. Agenten folgen der Wahl des Masters innerhalb seiner Versionslinie,
-bis für sie ein Modus gespeichert ist; sonst drückt ein Administrator *Aktualisierung* oder wählt den automatischen Modus. Vorab-
-versionen werden nur angeboten, wenn ein Administrator zustimmt, und nie automatisch installiert. Siehe [Aktualisierungen](updates.md).
+Eine Aktualisierung wird nur installiert, wenn die Prüfsummenliste der Version eine gültige Signatur eines der beiden
+Release-Schlüssel des Projekts trägt, die ins Programm eingebaut sind (der Hauptschlüssel oder der offline verwahrte
+Reserveschlüssel für den Fall, dass der Hauptschlüssel bekannt wird:
+[Aktualisierungen](updates.md#die-zwei-release-schlüssel)). Das gilt für jede Quelle: GitHub, den Ausweich-Host
+`usedenis.com` (nur verwendet, wenn GitHub nicht erreichbar ist; er sieht Ihre Adresse und sonst nichts und kann
+abgeschaltet werden) und, für einen Agenten, den Master, der ihm eine Version übergibt. Ein Master kann einen Agenten
+keinen unsignierten Code ausführen lassen: Der Agent prüft die Version selbst mit seiner eigenen Kopie des Schlüssels,
+lehnt alles ab, was nicht strikt neuer als seine eigene Version ist, und lehnt alles ab, wenn er mit
+`--no-self-update` gestartet wurde. **Automatische Sicherheitsaktualisierungen sind bei einer neuen Installation
+standardmäßig an** (abwählbar unter *Einstellungen → System → Aktualisierungen*): Eine signierte, stabile Version der
+laufenden Nebenlinie installiert sich selbst durch genau diese Prüfungen, nie während eine Durchsetzungsaktion läuft;
+eine neue Neben- oder Hauptversion wartet immer auf einen Administrator. Eine Installation, die vor 4.2 existierte,
+lässt sie aus, bis ein Administrator wählt. Agenten folgen der Wahl des Masters innerhalb seiner Versionslinie, bis
+für sie ein Modus gespeichert ist; sonst drückt ein Administrator *Aktualisierung* oder wählt den automatischen Modus.
+Vorabversionen werden nur angeboten, wenn ein Administrator zustimmt, und nie automatisch installiert. Siehe
+[Aktualisierungen](updates.md).
 
 ## Autopilot (experimentell)
 
@@ -425,7 +471,7 @@ tut, verborgen bleibt.
 * **Standardmäßig keine Durchsetzung.** Die Liste dessen, was er vorschlagen kann, ist abgeschlossen und hat keine Sperr-, Quarantäne-, Port-,
   VLAN-, Firewall- oder Connector-Aktion; sein Ausführer importiert keinen Durchsetzungscode. Ein Sperrvorschlag wird
   mit einem Link zur Sperrprüfung der Konsole weitergeleitet, wo eine Sperre Ihr Passwort oder Ihren Passkey braucht. Die eine
-  Ausnahme ist die getrennte, experimentelle und standardmäßig ausgeschaltete Option **Autopilot sperren lassen**: Sie baut auf der
+  Ausnahme ist die getrennte, experimentelle und standardmäßig ausgeschaltete Option **Autopilot blockieren lassen**: Sie baut auf der
   automatischen Durchsetzung durch Regeln auf, braucht die eingetippte Phrase, Ihr Passwort, beide Laborschalter, Autopilot nach
   seiner Schattenphase aktiv und die Übereinstimmungshürden, darf nur ein Gerät höchstens 24 Stunden in Quarantäne setzen oder sperren und geht
   über denselben Orchestrator, dieselben Grenzen und dasselbe Audit wie jede Aktion. Nur eine Datei von Autopilot erreicht die Durchsetzung, und
@@ -514,14 +560,12 @@ bis einer Ihrer Administratoren damit koppelt, und die Eigenschaften, auf die es
   eines Kunden bleibt immer die eigene Anmeldung eines Technikers. Ein in der Konsole angelegter oder mit neuem Passwort versehener Techniker muss
   bei der ersten Anmeldung vor allem anderen ein eigenes Passwort wählen. `--no-msp-console-admin` lässt die Shell den
   einzigen Weg, Techniker anzulegen, und lehnt auch diese Konsolenänderungen ab.
-* **Für MSPs**: Die eigene Konsole des Kunden führt Seiten im Browser Ihres Technikers aus: Bedienen Sie Kunden auf einer getrennten Portal-
-  Domain (siehe die Seite) und geben Sie jedem Techniker, Betrachter eingeschlossen, einen zweiten Faktor. Das Öffnen eines Kunden zeigt eine Seite,
+* **Für MSPs**: Die eigene Konsole des Kunden führt Seiten im Browser Ihres Technikers aus: Bedienen Sie Kunden auf einer getrennten Portal-Domain (siehe die Seite) und geben Sie jedem Techniker, Betrachter eingeschlossen, einen zweiten Faktor. Das Öffnen eines Kunden zeigt eine Seite,
   die sagt, wer was öffnet, und einen Klick braucht, sodass ein Link nicht in den Browser eines anderen geschoben werden kann.
 
 ## Text aus dem Netzwerk
 
-Namen, Banner, Seitentitel und SNMP-Zeichenketten, die Geräte senden, werden bereinigt, bevor sie gespeichert oder gezeigt werden: Steuer-
-zeichen, Textrichtungs-Überschreibungen und Zeichen mit Nullbreite (die einen Namen wie einen anderen aussehen lassen können) werden
+Namen, Banner, Seitentitel und SNMP-Zeichenketten, die Geräte senden, werden bereinigt, bevor sie gespeichert oder gezeigt werden: Steuerzeichen, Textrichtungs-Überschreibungen und Zeichen mit Nullbreite (die einen Namen wie einen anderen aussehen lassen können) werden
 entfernt. Text in Persisch, indischen Schriften und Emoji, die Verbindungszeichen brauchen, behält sie.
 
 ## KI-Assistenten (MCP) (Experimentell)
@@ -543,8 +587,7 @@ durch Tests festgehalten):
 * **Das Aufrufprotokoll**: Jeder Werkzeugaufruf ist eine Zeile, die vor dem Senden der Antwort geschrieben und gespült wird (keine Zeile, keine Antwort),
   je Datei in einer Hash-Kette und alle 5 Minuten im Audit-Protokoll verankert. Manipulationen nur an den Dateien werden sichtbar, nicht
   die von jemandem, der sowohl die Dateien als auch die Datenbank ändern kann.
-* **Herkunft**: Eine Anfrage aus einer Browserseite einer anderen Website wird abgelehnt (`mcp_origin`). Die Prüfung kann DNS-
-  Rebinding auf einen Namen, auf den die Konsole antworten soll, nicht verhindern; die Abwehr dort ist das Token, das eine Seite weder erfahren noch
+* **Herkunft**: Eine Anfrage aus einer Browserseite einer anderen Website wird abgelehnt (`mcp_origin`). Die Prüfung kann DNS-Rebinding auf einen Namen, auf den die Konsole antworten soll, nicht verhindern; die Abwehr dort ist das Token, das eine Seite weder erfahren noch
   anhängen kann.
 * **Die Brücke** (`denis mcp`) nimmt das Token aus der Umgebung oder einer privaten Datei, nie als Argument; sie schaltet nie
   Zertifikatsprüfungen ab, folgt keiner Weiterleitung und verwendet keinen Proxy; reines `http` nur zu einer Loopback-Adresse (`localhost` wird
@@ -577,10 +620,8 @@ Was DENIS rund um jeden Aufruf eines KI-Anbieters tut (verifiziert durch die in 
   die nicht in der Eingabe stand), ist ein Aufruf, weil der Anbieter ihn berechnet hat; ein Versuch ohne Antwort (nicht erreicht,
   ein Fehlerstatus) wird getrennt als „diesen Monat fehlgeschlagen“ gezählt. Die Zahlen eines Tages zeigen an einem ruhigen Tag 0. Autopilot führt
   sein eigenes Aufruf- und Token-Budget (Einstellungen → Autopilot); seine Aufrufe sind noch nicht in diesen Zahlen.
-* **Die Hintergrundfunktionen verwenden nur den Standardanbieter** (die Dashboard-Zusammenfassung, die automatischen Vorfall-
-  bewertungen, die Berichtszusammenfassung). Mit einem bereiten Anbieter ist er der Standard; mit mehreren können die Einstellungen nicht ohne
-  einen gespeichert werden, solange eine Hintergrundfunktion an ist, und das Formular sagt, welche Funktionen ihn verwenden. Die automatische Vorfall-
-  bewertung zählt jeden Versuch gegen ihre 50 pro Tag und wartet nach einem fehlgeschlagenen länger (20 Minuten, dann 40,
+* **Die Hintergrundfunktionen verwenden nur den Standardanbieter** (die Dashboard-Zusammenfassung, die automatischen Vorfallbewertungen, die Berichtszusammenfassung). Mit einem bereiten Anbieter ist er der Standard; mit mehreren können die Einstellungen nicht ohne
+  einen gespeichert werden, solange eine Hintergrundfunktion an ist, und das Formular sagt, welche Funktionen ihn verwenden. Die automatische Vorfallbewertung zählt jeden Versuch gegen ihre 50 pro Tag und wartet nach einem fehlgeschlagenen länger (20 Minuten, dann 40,
   höchstens drei Versuche pro Tag und Vorfall).
 * **Die Dashboard-Zusammenfassung deckt jeden Standort ab.** Eine auf einige Standorte beschränkte Person sieht „Die KI-Zusammenfassung deckt jeden
   Standort ab, deshalb wird sie nur Personen gezeigt, die alle sehen dürfen“ statt des Textes. Eine fehlgeschlagene Aktualisierung sagt das („Die
@@ -621,14 +662,15 @@ es), `SameSite=Strict` (eine Seite einer anderen Website kann es nicht senden) u
   beendet ebenfalls einmal die Sitzungen.
 * **Das Cookie des MSP-Operators folgt denselben Regeln (4.10.0).** Hinter TLS setzt die eigene Anmeldung eines Technikers an der Konsole des
   MSP (`POST /api/operator/login`) `__Host-denis_operator` (`Secure`, `Path=/`, keine `Domain`, HttpOnly,
-  SameSite=Strict); bei reinem HTTP bleibt es `denis_operator`. Nur der eine Name der Installation wird gelesen, von der Operator-
-  Seite, bei der Arbeit in einem ausgewählten Kunden und bei beiden Wegen der Abmeldung. Hinter TLS ist ein altes `denis_operator`-Cookie keine
+  SameSite=Strict); bei reinem HTTP bleibt es `denis_operator`. Nur der eine Name der Installation wird gelesen, von der Operator-Seite, bei der Arbeit in einem ausgewählten Kunden und bei beiden Wegen der Abmeldung. Hinter TLS ist ein altes `denis_operator`-Cookie keine
   Sitzung (jede Operator-Sitzung endet einmal beim Upgrade: Der Techniker meldet sich erneut an), und jede Antwort auf eine
   Anfrage, die es noch trägt, entfernt es. Eine Seite eines Kunden auf einer geteilten Domain kann die Anmeldung des Technikers daher nicht mehr setzen oder
   überschreiben.
-* **Nicht geändert:** Das Single-Sign-on-Cookie (`denis_sso`) behält seinen Namen und sein `Path=/api/auth/sso`: Es ist keine
-  Sitzung, sondern eine zehnminütige Bindung eines Anmeldeversuchs an den Browser, der ihn gestartet hat, und das Präfix `__Host-` würde
-  `Path=/` verlangen, wodurch es mit jeder Anfrage der Konsole gesendet würde. Das MSP-Portal-Cookie hieß schon `__Host-denis_msp`.
+* Das Single-Sign-on-Cookie (`denis_sso`) behält sein `Path=/api/auth/sso`: Es ist keine Sitzung, sondern eine
+  zehnminütige Bindung eines Anmeldeversuchs an den Browser, der ihn gestartet hat, und das Präfix `__Host-` würde
+  `Path=/` verlangen, wodurch es mit jeder Anfrage der Konsole gesendet würde. Hinter TLS heißt es seit 4.10.1
+  `__Secure-denis_sso`, sodass eine Seite unter einer unverschlüsselten Adresse es nicht setzen kann; eine Anmeldung,
+  die während der Aktualisierung läuft, beginnt von vorn. Das MSP-Portal-Cookie hieß schon `__Host-denis_msp`.
   API-Token sind keine Cookies und nicht betroffen.
 
 ## Die Konsole im Browser (4.5)
@@ -645,8 +687,7 @@ Was die Konsolenseite selbst tut, damit die Sitzung einer Person nicht die näch
 * **Ein Fenster kann nicht mit Esc geschlossen werden, solange seine Anfrage läuft**, und die Antwort einer Anfrage schließt nur das Fenster,
   das sie gesendet hat, nie ein seither geöffnetes.
 * **Ein hinter einer offenen Seite aktualisiertes Programm** (eine geplante Installation, eine automatische Sicherheitsaktualisierung, ein anderer Tab) zeigt
-  „DENIS wurde auf … aktualisiert. Laden Sie die Seite neu, um die neue Version zu verwenden.“ Eine von einem Administrator geänderte Rolle, Durchsetzungs-
-  berechtigung oder Standortzugriff zeigt innerhalb einer Minute „Ihre Berechtigungen haben sich geändert. Laden Sie neu, um zu sehen, was Sie tun dürfen.“
+  „DENIS wurde auf … aktualisiert. Laden Sie die Seite neu, um die neue Version zu verwenden.“ Eine von einem Administrator geänderte Rolle, Durchsetzungsberechtigung oder Standortzugriff zeigt innerhalb einer Minute „Ihre Berechtigungen haben sich geändert. Laden Sie neu, um zu sehen, was Sie tun dürfen.“
 * **Ein MSP-Techniker, dessen Sitzung in der Konsole eines Kunden endet**, sieht „Ihre MSP-Sitzung ist beendet. Öffnen Sie diesen Kunden
   erneut aus Ihrer MSP-Konsole.“ statt der eigenen Anmeldung des Kunden.
 * **Ihre eigenen IT- und OT-Regeln** werden auf der in diesem Moment gespeicherten Liste gespeichert, ein Speichern nach dem anderen: Zwei schnelle
@@ -666,18 +707,25 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   Passwort. Im Audit-Protokoll nennen Zeilen der Single-Sign-on- und KI-Einstellungen von vor 4.10.0 die Adresse; beim
   ersten Start entfernt DENIS Benutzername und Passwort daraus, lässt den Rest der Zeile, wie er war, und hält fest, wie
   viele Zeilen es geändert hat (`audit.addresses_cleaned`).
+* **Das Ändern der Einstellungen fragt, wer Sie sind (4.10.1).** Das Einschalten von Single Sign-on, ein anderer
+  Issuer, eine andere Client-ID oder ein anderes Client-Secret, eine weitere E-Mail-Domain oder das Verschieben der
+  Verknüpfungen (`move_links`) lässt jemanden sich anmelden, der es vorher nicht konnte. Ein Administrator, dessen
+  Anmeldung älter als 10 Minuten ist, gibt dafür sein Passwort an (HTTP 403 `step_up_required`; die Konsole fragt).
+  Das Ausschalten, das Entfernen einer Domain und das Ändern der Schaltflächenbeschriftung verlangen nichts. Ein
+  Administrator, der sich nur per Single Sign-on anmeldet, hat kein Passwort anzugeben: Melden Sie sich zuerst erneut
+  an ([wie](#bestätigen-mit-single-sign-on-4101)), oder verwenden Sie, wenn der Identitätsanbieter nicht erreichbar
+  ist, einen lokalen Administrator mit Passwort, oder geben Sie einem auf dem Server mit `denis user reset <name>` ein
+  Passwort.
 * Seit 4.6.2 lässt ein ohne Geheimnisse (Standard) erstelltes Backup das Client-Secret der Single-Sign-on-Einstellungen weg,
   wie alle Zugangsdaten von Integrationen: Nach einer Wiederherstellung fragt der Hinweis oben in den Einstellungen erneut danach
   (*Single Sign-on*), und Single Sign-on funktioniert wieder, sobald es eingegeben ist.
   (Im Code verifiziert, nicht auf einem laufenden System: Eine solche Kopie trägt weiterhin die Kompatibilitätsuntergrenze 77 der Datenbank, aus der sie
   erstellt wurde, sodass DENIS 4.6.x sie ablehnt, obwohl sie keinen versiegelten Wert enthält; ein Backup einer Datenbank mit Untergrenze 77 braucht
   DENIS 4.7.0 oder neuer zum Wiederherstellen, mit oder ohne Geheimnisse.)
-* Seit 4.6.2 muss die Issuer-URL eine `https://`-Adresse sein. `http://` wird nur für einen Anbieter auf der DENIS-
-  Maschine selbst akzeptiert (`127.0.0.1`, `[::1]`, `localhost`); eine gespeicherte `http://`-Adresse eines anderen Hosts wird bei
+* Seit 4.6.2 muss die Issuer-URL eine `https://`-Adresse sein. `http://` wird nur für einen Anbieter auf der DENIS-Maschine selbst akzeptiert (`127.0.0.1`, `[::1]`, `localhost`); eine gespeicherte `http://`-Adresse eines anderen Hosts wird bei
   der Anmeldung abgelehnt, bis sie auf `https://` geändert wird.
 
-* Die erste Anmeldung einer neuen Identität legt ein nach der E-Mail benanntes Betrachterkonto an und verknüpft es, in einem Datenbank-
-  schritt: Ein Fehler kann nicht mehr ein Konto ohne seine Verknüpfung hinterlassen.
+* Die erste Anmeldung einer neuen Identität legt ein nach der E-Mail benanntes Betrachterkonto an und verknüpft es, in einem Datenbankschritt: Ein Fehler kann nicht mehr ein Konto ohne seine Verknüpfung hinterlassen.
 * Eine Issuer-URL mit oder ohne abschließenden Schrägstrich ist ein Issuer (von einer älteren Version mit Schrägstrich gespeicherte Verknüpfungen
   zählen weiterhin). Seit 4.5.2 gilt das auch beim Verknüpfen: Eine Identität, die unter einer Schreibweise einen Eigentümer hat, kann nicht
   unter der anderen mit einem zweiten Konto verknüpft werden (die Verknüpfung ist eine Datenbankanweisung, die nur für den
@@ -703,17 +751,15 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   Lese- und 15 s Gesamtgrenze, und **eine Frist von 15 s je Aufruf** deckt jeden Schritt ab: Die Richtlinienprüfung des
   Issuer-Namens, die Discovery, die Auflösung des Token-Endpunkts und die Token-Anfrage bekommen jeweils, was die früheren Schritte
   übrig ließen. Höchstens 16 solche Aufrufe laufen gleichzeitig im Prozess und 4 je Mandant; ein neuer Start lässt 4 der 16 (und einen
-  der 4 eines Mandanten) für Callbacks frei, sodass eine Flut von Starts diejenigen, die schon beim Identitäts-
-  anbieter sind, nicht am Zurückkommen hindern kann. Jenseits des Budgets ist die Antwort sofort `503` mit `Retry-After`, und ein abgelehnter Start
+  der 4 eines Mandanten) für Callbacks frei, sodass eine Flut von Starts diejenigen, die schon beim Identitätsanbieter sind, nicht am Zurückkommen hindern kann. Jenseits des Budgets ist die Antwort sofort `503` mit `Retry-After`, und ein abgelehnter Start
   verbraucht keinen der 60 Starts pro Minute des Mandanten. Das Discovery-Dokument des Anbieters wird je Mandant und Issuer zwischengespeichert (höchstens
   64 Einträge), und Aufrufer, die während des Abrufs eintreffen, teilen sich diesen einen Abruf. Der Zwischenspeicher und der laufende Abruf
   werden gemeinsam unter einer Sperre betrachtet, sodass ein Aufrufer, der den Zwischenspeicher kurz vor dem Ende eines fremden Abrufs verpasst hat,
   dessen Ergebnis findet, statt erneut abzurufen.
-  **Namensauflösungen** laufen auf einem endlichen Pool von 4 Resolver-Threads für den ganzen Prozess, geteilt von der Richtlinienprüfung und
+  **Namensabfragen** laufen auf einem endlichen Pool von 4 Resolver-Threads für den ganzen Prozess, geteilt von der Richtlinienprüfung und
   dem Verbindungsaufbau jedes Aufrufs; Aufrufe, die denselben Namen erfragen, teilen sich eine Auflösung. Die Adressen, die die Richtlinie
   für ausgehende Verbindungen des Mandanten bestanden haben, werden für den Aufruf behalten und beim Verbinden verwendet, sodass der Name nicht ein zweites Mal aufgelöst wird (das
-  schließt auch die Lücke zwischen Prüfung und Verbindung). Ein Aufrufer geht bei seiner Frist; eine Auflösung, die das Betriebs-
-  system nie beendet, behält einen Pool-Thread bis zum eigenen Timeout des Systems, hält aber keinen Flug und keinen Anmeldeplatz.
+  schließt auch die Lücke zwischen Prüfung und Verbindung). Ein Aufrufer geht bei seiner Frist; eine Auflösung, die das Betriebssystem nie beendet, behält einen Pool-Thread bis zum eigenen Timeout des Systems, belegt aber weder eine laufende Abfrage noch einen Anmeldeplatz.
   Sind alle 4 Threads von solchen Auflösungen belegt, wird ein Aufruf, der eine neue braucht, sofort mit `503` abgelehnt (und nicht
   als Ausfall des Anbieters gemerkt). Grenze: Die Namensauflösung des Betriebssystems lässt sich nicht unterbrechen, sodass diese höchstens
   4 Threads und die Anmeldungen, die inzwischen einen neuen Namen brauchen, der Preis eines defekten Resolvers sind.
@@ -723,9 +769,14 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   keinen Platz (`503`), ist der Code des Anbieters schon verbraucht: DENIS behält die geprüfte Identität 60 Sekunden für diesen
   Browser (Cookie und Mandant müssen passen, und die Single-Sign-on-Einstellungen müssen sie noch erlauben), und das Neuladen der Seite
   vollendet die Anmeldung, ohne den Anbieter erneut zu fragen; nach einer Minute beginnt die Person von vorn.
-* Ein Konto, das sich per Single Sign-on anmeldet, hat kein eigenes Passwort. Um eine Authenticator-App oder einen Passkey einzurichten
-  (zum Beispiel wenn eine Richtlinie einen verlangt), weist es sich statt mit einem Passwort mit einem Single Sign-on der letzten 10 Minuten
-  aus; das Passwortfeld kann leer bleiben.
+* Ein Konto, das sich per Single Sign-on anmeldet, hat kein eigenes Passwort. Um eine Authenticator-App oder einen
+  Passkey einzurichten (zum Beispiel wenn eine Richtlinie einen verlangt), weist es sich statt mit einem Passwort mit
+  einem Single Sign-on der letzten 10 Minuten aus; das Passwortfeld kann leer bleiben. Seit 4.10.1 zählt nur eine neue
+  Anmeldung beim Anbieter (nächster Abschnitt).
+* **Eine Person beim Identitätsanbieter zu entfernen beendet ihren Zugang zu DENIS nicht.** Der Anbieter wird nur bei der Anmeldung gefragt. Deaktivieren Sie das Konto auch in DENIS: Das beendet seine Sitzungen, seine Passkeys und sein Passwort, und die API-Token, die die Person angelegt hat, funktionieren nicht mehr. Seit 4.10.1 lehnt *Mit dem Anbieter verknüpfte Konten melden sich nur mit Single Sign-on an* (Einstellungen, Single Sign-on; standardmäßig aus) Passkeys und Passwörter verknüpfter Konten ab. Es braucht einen nicht verknüpften Administrator für den Tag, an dem der Anbieter nicht da ist, und gilt auch, solange Single Sign-on ausgeschaltet ist. Solange es an ist, kann der letzte solche Administrator nicht verknüpft, deaktiviert, herabgestuft oder auf einige Standorte beschränkt werden (`sso_only_needs_local_admin`). Das Ende einer MSP-Verknüpfung deaktiviert weiterhin ein Konto, das der MSP angelegt hat, auch wenn es dieses letzte ist. Beschädigte Einstellungen (eine Handbearbeitung, eine teilweise geschriebene Kopie) gelten als eingeschaltete Option, wenn DENIS sie darin nicht lesen kann. Kann sich niemand anmelden, legt `denis user add NAME --role admin` auf dem Server einen neuen Administrator an, der die Einstellungen wieder speichern kann. Ohne die Option nennt Zustand verknüpfte Konten, die auch einen Passkey haben.
+* **Grenzen der Anmeldung (4.10.1).** Ein Konto hat höchstens drei Anmeldungen, die auf einen Code warten, und
+  höchstens 50 Sitzungen; eine neue ersetzt die älteste desselben Kontos, nie die einer anderen Person. Eine Adresse
+  kann 20 und ein IPv6-Netzwerk 40 Single Sign-ons pro Minute beginnen.
 * Ein von einem Administrator gesetztes temporäres Passwort steht einem Single Sign-on nicht im Weg (es muss weiterhin geändert werden,
   bevor man sich damit anmeldet).
 * Eine Anmeldung über den Identitätsanbieter verlangt keinen Authenticator-Code (der Anbieter ist der Nachweis). Die Richtlinie
@@ -733,9 +784,58 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   außerhalb der Anmeldeseiten mit „richten Sie zuerst einen zweiten Anmeldeschritt ein“ beantwortet, und das Einrichten wird mit einem
   Single Sign-on der letzten 10 Minuten belegt (oben).
 * Die Adresse, an die der Identitätsanbieter den Browser zurückschickt, baut DENIS aus der Anfrage: `https://`, wenn
-  DENIS selbst TLS ausliefert oder mit `--secure-cookies` läuft (hinter einem TLS-Proxy), sonst `http://`, dann der Host-
-  name, den der Browser verwendet hat (er muss `--allowed-host` schon bestehen), dann `/api/auth/sso/callback`. Die Einstellungsseite
-  zeigt die Adresse, wie sie der Browser sieht, damit Sie sie dem Identitätsanbieter geben.
+  DENIS selbst TLS ausliefert oder mit `--secure-cookies` läuft (hinter einem TLS-Proxy), sonst `http://`, dann der
+  Hostname, den der Browser verwendet hat, dann `/api/auth/sso/callback`. Die Einstellungsseite zeigt die Adresse,
+  damit Sie sie dem Identitätsanbieter geben.
+* **Eine feste Rücksprungadresse (4.10.1, optional).** *Feste Rücksprungadresse* (Einstellungen, Single Sign-on;
+  `return_address`) ist die Adresse dieser Konsole, zum Beispiel `https://denis.example.com`. Damit bekommt der
+  Anbieter immer diese Adresse, unter welchem Namen die Anfrage auch kam, und ein Browser, der die Konsole unter einem
+  anderen Namen geöffnet hat, beginnt die Anmeldung an der festen. Hinterlegen Sie sie, wenn der Anbieter
+  Rücksprungadressen großzügig akzeptiert (ein Platzhalter oder ein Präfix). Ohne sie ändert sich nichts. Sie muss
+  `https://` sein (einfaches `http://` nur für diesen Computer), ohne Pfad; alles andere wird abgelehnt
+  (`sso_return_address`). Sie zu ändern verlangt Ihr Passwort wie ein anderer Issuer.
+* **Verlangte Claims (4.10.1, optional, standardmäßig aus).** DENIS kann auch eine Anmeldung ablehnen, deren ID-Token
+  nicht sagt, dass die E-Mail-Adresse bestätigt ist (`require_email_verified`; Code `sso_email_not_verified`), Ihren
+  Tenant nicht nennt (`required_tenant`, der Claim `tid` von Microsoft Entra ID; `sso_wrong_tenant`) oder Ihre
+  Google-Workspace-Domain nicht nennt (`required_hosted_domain`, der Claim `hd`; `sso_wrong_hosted_domain`). Sie
+  gelten auch für schon vorhandene Konten, probieren Sie sie also mit einem zweiten Browser aus, während Sie noch
+  angemeldet sind. Eine Ablehnung wird als `sso.refused` auditiert. Ohne sie wird `email_verified: false` abgelehnt
+  und ein Token ohne den Claim akzeptiert, wie zuvor: Entra ID sendet ihn nicht (von Microsoft als optionaler Claim
+  dokumentiert), verlangen Sie ihn dort also nicht. Ein Gast Ihres Entra-Tenants trägt die `tid` Ihres Tenants: Der
+  Tenant-Claim hält Gäste nicht fern.
+
+### Bestätigen mit Single Sign-on (4.10.1)
+
+Ein Identitätsanbieter hält gewöhnlich eine eigene Sitzung und lässt den Browser ohne Frage wieder herein. Bis 4.10.0
+bestätigte eine solche Anmeldung eine sensible Änderung wie jede andere. Jetzt bestätigt ein Konto mit einer
+Single-Sign-on-Verknüpfung nur mit einer **neuen** Anmeldung beim Anbieter:
+
+* Die Konsole zeigt *Erneut anmelden*. DENIS schickt den Browser mit `prompt=login` und `max_age=0` zum Anbieter (`GET
+  /api/auth/sso/login?fresh=1`) und prüft die Zeit der Anmeldung im signierten ID-Token (`auth_time`): Sie darf nicht
+  vor dieser Anfrage liegen, wobei 60 Sekunden für abweichende Uhren erlaubt sind. Die Anfrage läuft über den Browser,
+  was sie verlangt hat, beweist also nichts; das tut nur das Token.
+* Sie zählt dann 10 Minuten lang in der neuen Konsolensitzung. Das wird im Arbeitsspeicher gehalten: Nach einem
+  Neustart fragt DENIS erneut.
+* Ein gewöhnliches Single Sign-on öffnet die Konsole weiterhin. Es bestätigt eine Änderung nur, wenn sein Token zeigt,
+  dass sich die Person genau dann beim Anbieter angemeldet hat.
+* Hat das Token kein `auth_time` (Code `sso_auth_time_missing`) oder ein altes (`sso_not_fresh`), sagt die Seite das,
+  niemand wird dadurch angemeldet, Ihre bestehende Sitzung bleibt, und das Audit-Protokoll erhält
+  `sso.confirm_refused`.
+* Ein Passwort oder ein Passkey, den dasselbe Konto auch hat, bestätigt weiterhin wie zuvor, außer *Mit dem Anbieter
+  verknüpfte Konten melden sich nur mit Single Sign-on an* ist eingeschaltet: Dann bestätigt nur die neue Anmeldung
+  beim Anbieter (auch für Autopilot), und auch dort, wo die Konsole sonst nach dem Passwort fragt (ihr Feld sagt dann
+  *Single Sign-on, kein Passwort*).
+* Ein durch sein erstes Single Sign-on angelegtes Konto hat ein Passwort, das niemand kennt. Um einen zweiten Schritt
+  einzurichten, den eine Richtlinie verlangt, lassen Sie das Passwort leer: Stattdessen zählt die neue Anmeldung beim
+  Anbieter.
+
+**Prüfen Sie Ihren Anbieter vor der Aktualisierung.** OpenID Connect verlangt `auth_time` im Token, wenn `max_age`
+angefragt wird. Bei manchen Anbietern muss es eventuell für den Client eingeschaltet werden (in Microsoft Entra ID ist
+es ein optionaler Claim der App-Registrierung: beste Vermutung, nicht ausprobiert). Bei einem Anbieter, der es nie
+sendet, kann eine Person, die nur Single Sign-on hat, keine sensible Änderung bestätigen und keinen zweiten
+Anmeldeschritt einrichten, den eine Richtlinie verlangt. Behalten Sie einen lokalen Administrator mit Passwort, oder
+geben Sie einem auf dem Server mit `denis user reset <name>` eines. Dies wurde nur mit dem Ersatzanbieter getestet,
+nicht mit einem echten. SAML ist nicht gebaut, daher ist sein `ForceAuthn` nicht relevant.
 
 ### Das Client-Secret des Single Sign-on im Ruhezustand (4.7.0)
 
@@ -757,8 +857,7 @@ Bereitschaftsknoten liest das Secret nie, bevor er führt.
 
 Vor der Aktualisierung erstellte Kopien enthalten das Client-Secret weiterhin im Klartext: die vor der Migration erstellte Kopie
 (`backups/denis-before-<version>-<time>.db`), jedes ältere vollständige Backup und jedes vor 4.7.0 erstellte `pg_dump`, so lange
-sie aufbewahrt werden. Verwahren Sie sie so sorgfältig wie `secrets.key`, und sobald Sie den Rückweg nicht mehr brauchen, erneuern Sie das Client-
-Secret beim Identitätsanbieter und geben Sie das neue unter *Einstellungen → Anmeldung & Sicherheit* ein.
+sie aufbewahrt werden. Verwahren Sie sie so sorgfältig wie `secrets.key`, und sobald Sie den Rückweg nicht mehr brauchen, erneuern Sie das Client-Secret beim Identitätsanbieter und geben Sie das neue unter *Einstellungen → Anmeldung & Sicherheit* ein.
 
 ### Wofür Single Sign-on nicht verifiziert ist
 
@@ -818,6 +917,11 @@ Gesicht, Geräte-PIN oder Sicherheitsschlüssel anmelden, ohne ein Passwort zu t
 * Akzeptiert: ES256 (ECDSA P-256), das jeder Plattform-Authenticator und Sicherheitsschlüssel unterstützt; Attestation wird nicht
   angefordert und nicht akzeptiert, sodass es kein Gerätezertifikat zu vertrauen gibt. Ein rückwärts laufender Zähler (geklonter Schlüssel)
   wird abgelehnt; Authenticatoren, die nicht zählen (synchronisierte Passkeys), sind in Ordnung.
+* **Das Hinzufügen eines Passkeys** verlangt das Passwort und seit 4.10.1 auch einen aktuellen Code der
+  Authenticator-App (oder einen Wiederherstellungscode, der dann verbraucht ist), wenn das Konto die App hat: Ein
+  Passkey meldet ohne die App an, daher fügt das Passwort allein keinen hinzu. Ein in dieser Sitzung in den letzten 10
+  Minuten bestätigter Code zählt. Dasselbe gilt, wenn eine Richtlinie einen Passkey verlangt und die Person den ersten
+  hinzufügt.
 * Ein Passkey kann eine ausstehende Passwortänderung nicht überspringen, kein deaktiviertes Konto anmelden, ist wie Passwörter ratenbegrenzt,
   und jede Registrierung, Entfernung und Anmeldung steht im Audit-Protokoll.
 * **Verlorenes Gerät:** Die Person entfernt ihn unter *Passkeys*; ein Administrator kann *alle* Passkeys eines Benutzers entfernen
@@ -895,19 +999,23 @@ einen richtigen ersten Code eingetippt hat. Zehn **Wiederherstellungscodes** wer
   (es wird protokolliert und beim nächsten Start erneut versucht), funktionieren sie unverändert, sodass niemand ausgesperrt wird.
   `denis serve` und `denis demo` versiegeln sie nie: Sie öffnen oft eine Kopie oder die Datenbank einer anderen Installation mit einem
   eigenen Datenverzeichnis.
-* **Vor dem Upgrade erstellte Kopien.** Sobald die laufende Datenbank kein Klartextgeheimnis mehr enthält, geht DENIS einmal durch
-  seinen eigenen Ordner `backups`: Geplante und manuelle Backups erhalten an Ort und Stelle dieselbe Versiegelung (ihr Datum bleibt), sodass sie
-  die Geheimnisse nicht mehr lesbar enthalten. Die Kopien, die der Updater vor der Aktualisierung gemacht hat (`denis-before-…`, auch die
-  jedes Mandanten unter `backups/tenants/`), bleiben genau, wie sie sind, weil sie diese Aktualisierung rückgängig machen sollen und die
-  frühere Version keine versiegelten Geheimnisse lesen kann; die Zustandsseite nennt sie, bis das Aufräumen des Updaters (oder Sie) sie entfernt.
-  Löschen Sie sie, sobald Sie nicht mehr zurückmüssen. Um die Geheimnisse in den geplanten und manuellen Backups selbst jederzeit
-  zu versiegeln, führen Sie `denis user scrub-backups` aus (mit dem `--data-dir` der Installation); es gibt aus, was es geändert hat, und kann
-  erneut ausgeführt werden. `denis user scrub-backups --include-update-copies` versiegelt auch die Kopien von vor der Aktualisierung: Tun Sie das erst, wenn Sie
-  nicht mehr zu einer älteren Version zurückmüssen, denn danach kann ein Rollback auf eine solche Kopie die
-  Authenticator-Apps nicht lesen, und jede Person richtet ihre neu ein. Nicht erfasst: Kopien, die Sie selbst anderswo gemacht haben, die Backups der Kunden,
-  die zu einem MSP hochgeladen wurden (`backups/from-agents/`, nie geöffnet), und auf PostgreSQL das Write-Ahead-Log, sein WAL-
-  Archiv, frühere Basis-Backups und Streaming-Replikate, die die alten Werte nach `VACUUM (FULL)` behalten können: Rotieren
-  Sie diese (oder schützen Sie sie wie die Datenbank) nach dem Upgrade.
+* **Vor dem Upgrade erstellte Kopien.** Sobald die laufende Datenbank kein Klartextgeheimnis mehr enthält, geht DENIS
+  einmal durch seinen eigenen Ordner `backups`: Geplante und manuelle Backups erhalten an Ort und Stelle dieselbe
+  Versiegelung (ihr Datum bleibt), sodass sie die Geheimnisse nicht mehr lesbar enthalten. Die Kopien, die der Updater
+  vor der Aktualisierung gemacht hat (`denis-before-…`, auch die jedes Mandanten unter `backups/tenants/`), bleiben
+  genau, wie sie sind, weil sie diese Aktualisierung rückgängig machen sollen und die frühere Version keine
+  versiegelten Geheimnisse lesen kann; die Zustandsseite nennt sie, bis das Aufräumen des Updaters (oder Sie) sie
+  entfernt. Löschen Sie sie, sobald Sie nicht mehr zurückmüssen. Um die Geheimnisse in den geplanten und manuellen
+  Backups selbst jederzeit zu versiegeln, führen Sie `denis user scrub-backups` aus (mit dem `--data-dir` der
+  Installation); es gibt aus, was es geändert hat, und kann erneut ausgeführt werden. `denis user scrub-backups
+  --include-update-copies` versiegelt auch die Kopien von vor der Aktualisierung: Tun Sie das erst, wenn Sie nicht
+  mehr zu einer älteren Version zurückmüssen, denn danach kann ein Rollback auf eine solche Kopie die
+  Authenticator-Apps nicht lesen, und jede Person richtet ihre neu ein. Seit 4.10.1 erhalten die Backups, die ein
+  Mandant selbst gemacht hat, dieselbe Versiegelung, einmal beim Start des Mandanten und mit dem Befehl. Nicht
+  erfasst: Kopien, die Sie selbst anderswo gemacht haben, die Backups der Kunden, die zu einem MSP hochgeladen wurden
+  (`backups/from-agents/`, nie geöffnet), und auf PostgreSQL das Write-Ahead-Log, sein WAL-Archiv, frühere
+  Basis-Backups und Streaming-Replikate, die die alten Werte nach `VACUUM (FULL)` behalten können: Rotieren Sie diese
+  (oder schützen Sie sie wie die Datenbank) nach dem Upgrade.
 * **Wenn `secrets.key` verloren geht oder ersetzt wird.** Wie bei Zugangsdaten der Integrationen kann ein versiegeltes Geheimnis dann nicht gelesen werden. Eine
   einzelne Installation startet trotzdem (wegen eines Authenticator-Geheimnisses wird der Start nie angehalten, und das Geheimnis wird nie
   entfernt), und das Protokoll und die Zustandsseite nennen die betroffenen Konten; ihre Authenticator-Codes werden abgelehnt: Diese
@@ -944,8 +1052,7 @@ einen richtigen ersten Code eingetippt hat. Zehn **Wiederherstellungscodes** wer
 Jedes Geheimnis, das DENIS speichert (Zugangsdaten der Integrationen, Passwörter der Benachrichtigungskanäle, KI-Schlüssel, SNMP-Communitys, die
 Authenticator-Apps Ihrer Benutzer, die Autopilot-Schlüssel und die Push-Abonnements), ist verschlüsselt. Bis 4.3 waren alle
 direkt mit der Schlüsseldatei `secrets.key` verschlüsselt (Format `enc1:`). Ab 4.4 hat jeder Mandant einen eigenen
-Datenschlüssel, in der Datenbank dieses Mandanten gespeichert und selbst mit `secrets.key` verschlüsselt; die Geheimnisse sind mit dem Daten-
-schlüssel verschlüsselt (Format `enc2:`). `secrets.key` bleibt die eine Datei, die Sie nie verlieren dürfen.
+Datenschlüssel, in der Datenbank dieses Mandanten gespeichert und selbst mit `secrets.key` verschlüsselt; die Geheimnisse sind mit dem Datenschlüssel verschlüsselt (Format `enc2:`). `secrets.key` bleibt die eine Datei, die Sie nie verlieren dürfen.
 
 **Was beim ersten Start von 4.4 geschieht.** DENIS erzeugt den Datenschlüssel des Mandanten und verschlüsselt jedes Geheimnis dieser
 Datenbank in **einer Transaktion** neu: alle oder keines. Sie müssen nichts tun, und nichts wird gefragt. Der Start wird nicht
@@ -1007,23 +1114,22 @@ Werte.
 - [ ] Entscheiden, welche der oben genannten ausgehenden Standardverbindungen Sie wollen, und den Rest abschalten.
 - [ ] Einzelne benannte Konten; standardmäßig *Betrachter*; nur wenige Administratoren; das Audit-Protokoll prüfen.
 - [ ] Agenten-Token rotieren, wenn sich Personal oder Hardware ändern; Token außer Betrieb genommener Agenten widerrufen.
-- [ ] Wenn Sie den Syslog-Eingang einschalten: nur die sendenden Adressen listen, TCP oder TLS statt UDP bevorzugen, ihn im Verwaltungsnetz halten und Aufbewahrung und Zeilenobergrenze prüfen.
+- [ ] Wenn Sie den Syslog-Empfang einschalten: nur die sendenden Adressen listen, TCP oder TLS statt UDP bevorzugen, ihn im Verwaltungsnetz halten und Aufbewahrung und Zeilenobergrenze prüfen.
 - [ ] Die Datenbank sichern; eine Wiederherstellung testen.
 - [ ] Das Programm aktuell halten; `cargo audit` in Ihrer Build-Pipeline ausführen.
 - [ ] In OT-Netzen: nur Spiegelport, `--profile ot`, Ausschlüsse für alles Empfindliche.
 
 ## Durchgeführte Prüfungen
 
-* Unit- und Integrationstests (780+ über die Crate) einschließlich Negativtests: unauthentifizierter Zugriff auf jede
+* Unit- und Integrationstests (mehr als 9.000) einschließlich Negativtests: unauthentifizierter Zugriff auf jede
   Route, jede Rolle auf jeder Art von Route, Sitzungs-/Cookie-Flags, Sperre, CSRF-Header, Rebinding, Token-Bindung
   und -Widerruf, Ratenbegrenzungen für API-Token, feindliches CSV/HTML, kein Einstellungsendpunkt gibt je Geheimnisse zurück.
-* Abdeckungsgesteuertes Fuzzing (libFuzzer) mit 23 Zielen über die Parser für nicht vertrauenswürdige Eingaben: erfasste Frames und der
+* Abdeckungsgesteuertes Fuzzing (libFuzzer) mit 42 Zielen über die Parser für nicht vertrauenswürdige Eingaben: erfasste Frames und der
   ganze Weg des Erfassungs-Threads je Frame, Antworten der Passkey-Anmeldung, der Lebenszyklus-Feed der Hersteller, Spiegel-Tunnel
   (ERSPAN, GRE, VXLAN, Geneve), DNS-Antworten, der Agentenbericht, der rohe SNMP-Dump, die Decoder der Industrieprotokolle
   (einschließlich der Layer-2- und BER-Leser und der Reassemblierung von IP-Fragmenten), hochgeladene SCL-Dateien, IPv6-Erweiterungsheader und
-  Identitätsnachrichten, SNMP- und SNMPv3-Antworten, Geräte-Banner, die Antwort-Parser der Durchsetzungs-Connectoren, der MSP-
-  Verwaltungskanal und der CSV-Geräteimport. Vierzehn davon liefen 2026 jeweils etwa fünf
-  Minuten (für die neueren, etwa Spiegel-Tunnel, IP-Fragment-Reassemblierung und
+  Identitätsnachrichten, SNMP- und SNMPv3-Antworten, Geräte-Banner, die Antwort-Parser der Durchsetzungs-Connectoren, der MSP-Verwaltungskanal, die Bedrohungslisten, die RADIUS-Abrechnung, Syslog und der CSV-Geräteimport. Vierzehn der ersten 23 liefen 2026 jeweils etwa fünf
+  Minuten (für die anderen, etwa Spiegel-Tunnel, IP-Fragment-Reassemblierung und
   den MSP-Kanal, ist kein solcher Lauf festgehalten) und fanden in den ersten acht Zielen zwei echte Abstürze (ein Banner und
   eine SNMP-Hex-Zeichenkette, innerhalb eines Mehrbyte-Zeichens abgeschnitten), beide behoben; für die übrigen ist kein Absturz festgehalten.
   Fünf Minuten sind ein Rauchtest, keine Zusicherung: Längere Läufe wurden nicht gemacht. Tests mit feindlichen Frames und zur Wiederherstellung
@@ -1040,10 +1146,8 @@ Werte.
   Host und die Paketparser (gezielt gebaute Frames an die Erfassungsschnittstelle senden).
 * Empfohlene Konten: eines je Rolle (`denis user add …`). `--insecure-no-auth` muss *fehlen*; es wird auf
   Nicht-Loopback-Adressen abgelehnt.
-* Zu erproben: Umgehung der Autorisierung durch Methode/Pfad/Groß- und Kleinschreibung, Sitzungsfixierung und Wiederverwendung nach Abmeldung/Passwort-
-  änderung, CSRF ohne den Header `X-Denis`, `Host`-Header-Tricks, übergroßes/tief verschachteltes JSON, Nutzlasten im CSV-Import,
-  gespeichertes XSS über Hostnamen/mDNS/SSDP/LLDP-Zeichenketten, Token-Raten am Ingest, fehlerhafte ARP/DHCP/mDNS-
-  Frames, Schleifen der DNS-Namenskompression, Ressourcenerschöpfung (viele Hosts/Verbindungen/Gespräche).
+* Zu erproben: Umgehung der Autorisierung durch Methode/Pfad/Groß- und Kleinschreibung, Sitzungsfixierung und Wiederverwendung nach Abmeldung/Passwortänderung, CSRF ohne den Header `X-Denis`, `Host`-Header-Tricks, übergroßes/tief verschachteltes JSON, Nutzlasten im CSV-Import,
+  gespeichertes XSS über Hostnamen/mDNS/SSDP/LLDP-Zeichenketten, Token-Raten am Ingest, fehlerhafte ARP/DHCP/mDNS-Frames, Schleifen der DNS-Namenskompression, Ressourcenerschöpfung (viele Hosts/Verbindungen/Gespräche).
   Erwartet wird eine saubere Ablehnung ohne Absturz; für Hosts, Verbindungen, Gespräche, Anfragegröße,
   CSV-Zeilen und gespeicherten Verlauf gibt es Grenzen.
 
@@ -1066,4 +1170,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 * Der Hauptschalter: Solange er aus ist, ruft DENIS für keine Funktion unten je einen KI-Anbieter auf, egal was darunter eingerichtet oder aktiviert ist.
 * Jede ist standardmäßig aus und ruft den obigen Anbieter nur für das auf, was darunter steht: Nichts läuft im Hintergrund, sofern die eigene Beschreibung das nicht sagt.
 
-<!-- source-sha256: b2b8c3cbadefa4a6278f467743e616ac73eb2a2b0b1e6391fd5b941e227ec486 -->
+<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->

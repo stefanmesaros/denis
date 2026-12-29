@@ -120,7 +120,7 @@ the same with your address and ports filled in.
   name, process id, message id) cut to RFC 5424's lengths and, for a recognised line, the typed fields.
 * **Bounds** (verified, `src/syslog_in/limits.rs`): at most 8,192 octets of a message are read and at most 1,024 characters are
   stored (a longer line is marked cut); a TCP frame that announces more than 65,536 octets closes the connection; at most 64
-  TCP connections and 64 TLS connections, 8 per address; 10 minutes idle closes a TCP or TLS connection; a sender entry may send
+  TCP connections and 64 TLS connections, 8 per address, and one sender entry at most half of them when several are listed; 10 minutes idle closes a TCP or TLS connection (30 seconds for one that has sent nothing yet, while at least half of its entry's connections are open); a sender entry may send
   1,000 lines a second (a burst of 4,000) and the whole receiver 5,000 (20,000). **Over the budget UDP lines are dropped and
   counted; TCP and TLS are slowed** (the sender's own buffer holds the lines), so choose TCP or TLS for a busy firewall.
 
@@ -161,6 +161,8 @@ Things to know:
 * The FortiGate and MikroTik wording differs between releases. Until a line from your equipment has been read, treat a
   silent rule as "nothing matched", not "nothing happened".
 * An `sshd-session` app name (OpenSSH 9.8 and later) is read like `sshd` (verified in the tests).
+* An `sshd` sentence counts only at the start of the message: a user name a stranger typed cannot say that somebody
+  signed in (4.10.1, verified in the tests).
 
 ## TLS and certificates
 
@@ -183,11 +185,12 @@ only, no session resumption (documented). The sender is still judged by its addr
 * **Client certificates (optional).** *Not asked for* is the default: TLS then gives confidentiality and proves DENIS to the
   sender, and the sender is still judged by its address. *Required*: the sender must present a certificate that chains to one
   of the CA certificates you paste (at most 8) **or** whose SHA-256 fingerprint you list (at most 64). Required with both lists
-  empty is refused. An expired certificate is refused. A line that arrived over TLS from a sender that proved a certificate is
+  empty is refused. An expired certificate is refused; a listed CA that has ended since stays in the list without holding up
+  another change (from 4.10.1). A line that arrived over TLS from a sender that proved a certificate is
   shown as "sender proved its certificate". **It is still a reported line**: a genuine sender can be wrong or taken over.
 * **No revocation list.** To stop trusting a certificate, remove its CA or its fingerprint. Saving the CA list *replaces* it, and
   DENIS does not show the CA texts back, so paste again every CA you still want.
-* **Bounds.** At most 16 handshakes at once, 10 seconds for a handshake. Failed handshakes are counted by reason (no client
+* **Bounds.** At most 16 handshakes at once, one sender entry at most half of them when several are listed, 10 seconds for a handshake. Failed handshakes are counted by reason (no client
   certificate, unknown CA, fingerprint not listed, expired, protocol, timeout, limit) and Health warns from 10 in an hour.
 * **A sender's rsyslog block** is in the console (*Test lines and sender settings to copy*). It is documented for rsyslog's
   `omfwd` with the `gtls` stream driver and has **not** been tried against this receiver with a real rsyslog.
@@ -202,9 +205,11 @@ only, no session resumption (documented). The sender is still judged by its addr
   1,024 characters and the cut comes after it, so a token across the end is redacted whole. Over-redaction is accepted
   (verified by tests; the exact words are in the source).
 * **Never stored:** the command of any line, read or unread: everything after `COMMAND=` (sudo) or `logged command:` (Cisco)
-  becomes `[not stored]`; a FortiGate `cfgattr` value; the user of an invalid user (verified by tests).
-* **Control and direction characters** are stored as visible escapes (`\x1b`, `‮`) and the console draws every line as
-  text, never as HTML. The text of a line is **never written to DENIS's own log**, an audit row, an error answer or a
+  becomes `[not stored]`; a FortiGate `cfgattr` value; the user of an invalid user (sshd's, and from 4.10.1 a FortiGate sign-in with
+  `reason="name_invalid"`) (verified by tests).
+* **Control and direction characters** are stored as visible escapes (`\x1b`, `\u202e`) and the console draws every line as
+  text, never as HTML. A backslash the sender wrote before something that would read as such an escape is doubled (4.10.1), so
+  the two can be told apart; every other backslash stays as sent. The text of a line is **never written to DENIS's own log**, an audit row, an error answer or a
   diagnostic bundle (verified). Raw line text never goes into an AI prompt.
 * **User names.** Who may see a user name is the setting of RADIUS accounting (*who sees user names*, an editor by default). An
   API token and the MSP's remote technician never do. For them the console and the API show the user as **hidden**
@@ -212,7 +217,8 @@ only, no session resumption (documented). The sender is still judged by its addr
   Their search reads a copy of each line's text that DENIS stores with the name already replaced (4.8.0, schema V81), never
   the text with the name, so a guessed name finds nothing and a page of results is never cut short by a name. What this
   does and does not hide:
-  * **Hidden:** the user name a recogniser read from the line (the `user` field), wherever it appears in that line's text.
+  * **Hidden:** the user name a recogniser read from the line (the `user` field), wherever it appears in that line's text as a
+    whole word, whatever its case (from 4.10.1; a line stored before is searched as it was stored).
     Searching for `[hidden]` finds such lines.
   * **Not hidden:** a name inside a line no recogniser read, a name in a recognised line that is not its `user` field (for
     example a second account named in the message, or a host name that contains a person's name), and the sender, host
@@ -229,9 +235,12 @@ only, no session resumption (documented). The sender is still judged by its addr
 ## Keeping lines, and trimming
 
 * **How long, how many.** Lines are kept for **7 days** and at most **500,000** rows by default. Both are yours to set:
-  1 to 90 days, 10,000 to 5,000,000 rows. The oldest lines go first when either limit is passed.
-  The row cap is held as lines come in: when the table is more than 10,000 rows over the cap, the receiver deletes the
-  oldest lines in batches of 10,000 (one transaction each) right after storing, so even the most the receiver accepts
+  1 to 90 days, 10,000 to 5,000,000 rows. The oldest lines go first when the period is passed. Over the row cap
+  the oldest lines of the sender entry that holds more than its share go first (4.10.1; its share: the cap divided by the
+  entries that have lines, at least 10,000), then the oldest of all: a sender that floods, or whose UDP address is forged,
+  pushes out its own lines and not those of the others.
+  The row cap is held as lines come in: when the table is more than 10,000 rows over the cap, the receiver deletes
+  lines in that order in batches of 10,000 (one transaction each) right after storing, so even the most the receiver accepts
   (5,000 lines a second) keeps the table within the cap plus about 10,000 rows. The hourly retention pass removes the rest
   beyond the cap and the period to the end, for at most 10 minutes a pass (verified by tests).
 * **Never a full disk.** While the database's disk has under 1 GiB free (an absolute limit; the Health disk warning comes earlier, also at
@@ -245,8 +254,8 @@ only, no session resumption (documented). The sender is still judged by its addr
   DENIS, so the card says so.
 * **Lowering either value deletes lines.** Before the save the console tells you how many (*"123,456 syslog lines will be
   deleted. This cannot be undone."*) and you confirm it and enter your password again. Then DENIS deletes in batches of 10,000, one transaction each, so a large
-  trim never holds the database for long; one audit row records the reason, the count and who. Raising a value needs no
-  confirmation.
+  trim never holds the database for long; one audit row records the reason, the count (from 4.10.1 also after a restart in the middle) and who. Raising a value needs no
+  confirmation, and while DENIS still deletes it stops at the raised value (from 4.10.1): what is not deleted yet stays.
 * **Backups and restore.** The lines are in the database and so in a backup; the sealed key of your own certificate is not (see
   above). The table is created by schema V80; going back is described in [Operations › Rolling back V80](operations.md#rolling-back-v80).
 
@@ -263,7 +272,7 @@ the warnings are also in Problems. Each says what was lost and where to change i
 | `syslog_in_unknown_sender` | at least 10 lines or connections from unlisted addresses in the last hour | dropped unread; list the equipment or stop it sending (a hint) |
 | `syslog_in_rate_limited` | UDP lines over a sender's budget | lost; send over TCP or send less |
 | `syslog_in_queue_full` | the queue to the database was full | lost; the database may be too slow |
-| `syslog_in_store_failing` | lines could not be stored | lost; look at the database warnings |
+| `syslog_in_store_failing` | lines could not be stored, or a stop did not wait for them | lost; look at the database warnings |
 | `syslog_in_sender_silent` | an entry that sent in the last 7 days sent nothing for 24 hours | check the equipment (a hint) |
 | `syslog_in_unbound` | more than half of a sender's lines match no device | stored without a device, cannot alert; check the site and kind of the entry (a hint) |
 | `syslog_in_near_cap` | 90 % of the row cap | raise the cap or shorten the history (a hint) |

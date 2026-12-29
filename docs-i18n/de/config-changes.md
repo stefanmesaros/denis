@@ -68,6 +68,7 @@ Die Ereignisse:
 | `changed` | die laufende Konfiguration hat sich seit der vorigen Lesung geändert | der eigene Zeitstempel des Switches oder „Zwischen zwei Lesungen bemerkt“, wenn er keinen gab |
 | `saved` | die Startkonfiguration wurde geschrieben | ebenso |
 | `restart_unsaved` | der Switch wurde neu gestartet, während Änderungen nicht gespeichert waren | zwischen zwei Lesungen bemerkt |
+| `log_reset` (4.10.1) | das Audit-Protokoll eines Omada-Standorts wurde geleert oder ging zurück, oder ein MikroTik-Router wurde neu gestartet: eine Änderung kurz davor ist nicht zu sehen | zwischen zwei Lesungen bemerkt |
 
 **Gespeichert oder nicht.** DENIS sagt, die laufende Konfiguration ist *gespeichert*, wenn die Startkonfiguration zum Zeitpunkt der
 letzten Änderung der laufenden oder danach geschrieben wurde. Es zählt sie auch als gespeichert, wenn sich die laufende
@@ -133,6 +134,7 @@ Alle in der Kategorie *Infrastruktur*, für Bearbeiter und Administratoren (veri
 | `config_saved` | die Startkonfiguration wurde geschrieben | nur Glocke |
 | `config_unsaved` / `config_unsaved_cleared` | Änderungen sind seit den gewählten Stunden nicht gespeichert / wurden gespeichert | Glocke und Kanäle |
 | `config_restart_unsaved` | der Switch wurde mit nicht gespeicherten Änderungen neu gestartet | Glocke und Kanäle, hoher Schweregrad |
+| `config_log_reset` (4.10.1) | dasselbe für ein Omada-Audit-Protokoll oder einen MikroTik-Router; Wiederholungen innerhalb einer Stunde sind eine Zeile | Glocke und Kanäle, Warnung |
 
 Eine Benachrichtigung sagt, wann, und wie sicher die Zeit ist („Der eigene Zeitstempel des Switches“ oder „Zwischen zwei Lesungen
 bemerkt“). Wenn DENIS selbst in dieser Zeit (aus seinem eigenen Aktionsprotokoll) einen Port dieses Switches geändert hat, sagt die
@@ -238,7 +240,7 @@ Die überwachten Teile (16 Tabellen; die ersten beiden verifiziert, die anderen 
   (HTTP 403), sodass die Teile danach nur teilweise gelesen werden. Aus diesem Grund wird die Administratorentabelle zuletzt
   gelesen.
 * **Die erste Lesung** vermerkt nur die Token; eine Änderung wird ab der zweiten Lesung gefunden.
-* **Die eigenen Änderungen von DENIS.** Jede Sperre und Freigabe, die DENIS über diese FortiGate vornimmt, schreibt in überwachte
+* **Die eigenen Änderungen von DENIS.** Jede Sperre und Aufhebung, die DENIS über diese FortiGate vornimmt, schreibt in überwachte
   Tabellen (Adressen, Adressgruppen, Richtlinien, Dienste). Wenn DENIS zwischen den beiden Lesungen über diesen Connector eine
   Aktion angewendet oder aufgehoben hat, sagen das Ereignis und die Benachrichtigung „DENIS selbst hat in dieser Zeit über diesen
   Connector etwas geändert.“; das Ereignis wird trotzdem angezeigt, weil eine Person in denselben Minuten etwas geändert haben
@@ -338,6 +340,8 @@ beste Vermutung). Auf den Router wird nichts geschrieben.
   zweite Prüfung verwendet die Uhr des DENIS-Servers: Ein Sprung dieser Uhr nach vorn kann wie ein Neustart aussehen, was nur eine
   neue Baseline erzeugt (eine Änderung kann übersehen, keine erfunden werden). Der Verlauf wird nur in einer Lesung verglichen,
   die auch die Laufzeit gelesen hat.
+  Seit 4.10.1 ist es das Ereignis `log_reset` mit eigener Benachrichtigung: Eine Änderung zwischen der letzten
+  Lesung und dem Neustart ist nicht zu sehen.
 * **Die eigenen Änderungen von DENIS.** Wenn DENIS zwischen den beiden Lesungen über diesen Connector eine Aktion angewendet oder
   aufgehoben hat, sagen das Ereignis und die Benachrichtigung das; das Ereignis wird trotzdem angezeigt.
 * **Eine abgelehnte oder fehlgeschlagene Lesung wird nie zu einer Änderung.** HTTP 401 oder 403 stoppt die Lesung sofort, ohne
@@ -446,6 +450,8 @@ Controller wird nichts geschrieben.
 * **Ein beschnittenes oder geleertes Protokoll.** Geht die neueste Zeit zurück oder wird das Protokoll leer, nimmt DENIS einen
   neuen Ausgangspunkt und nennt es **keine** Änderung (eine Änderung kann übersehen, keine erfunden werden; in den Tests von DENIS
   verifiziert). **Wie lange der Controller sein Audit-Protokoll behält, wurde nicht gemessen.**
+  Seit 4.10.1 ist es das Ereignis `log_reset` mit eigener Benachrichtigung: Neuere Einträge fehlen, eine davor
+  erfasste Änderung ist also nicht erkennbar.
 * **Die eigenen Sperren und Entsperren von DENIS** werden in dasselbe Protokoll geschrieben (verifiziert). Wenn DENIS zwischen den
   beiden Lesungen über diesen Connector eine Aktion angewendet oder aufgehoben hat, sagen das Ereignis und die Benachrichtigung
   „DENIS selbst hat in dieser Zeit über diesen Connector etwas geändert.“; das Ereignis wird trotzdem angezeigt, weil eine Person
@@ -480,4 +486,4 @@ RouterOS 7 anhand seines Verlaufs, ein UniFi-Controller teilweise anhand dessen,
 Omada-Controller anhand des Audit-Protokolls seines Standorts, siehe oben; RouterOS 6 wird nicht unterstützt) und eine
 Erkennungsregel „unerwartete Konfigurationsänderung“.
 
-<!-- source-sha256: 78be754adef14dd2949df3d96cee26307dc4bc5a7ceeaa4a3630fbd4923bf63d -->
+<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->

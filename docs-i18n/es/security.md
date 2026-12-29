@@ -11,11 +11,11 @@ importancia, qué **no** hace, para que pueda evaluarlo con honradez.
 |---|---|---|
 | Inventario y alertas | lectura o cambio no autorizados | inicio de sesión, roles, registro de auditoría, solo loopback de forma predeterminada |
 | Cuentas de usuario | adivinación de contraseñas, robo de la base de datos, avalanchas de inicios de sesión | hashes Argon2id, bloqueo con espera creciente por cuenta y dirección, límites por dirección, un tope de comprobaciones de contraseña simultáneas ([detalles](#límites-de-inicio-de-sesión-y-bloqueo)), sin credenciales predeterminadas, cambio obligatorio en el primer inicio de sesión |
-| Sesiones | robo, fijación, falsificación de petición entre sitios, cookie tossing | tokens aleatorios de 256 bits (solo se guarda su SHA-256), cookie HttpOnly + SameSite=Strict, detrás de TLS una cookie `__Host-` ([detalles](#la-cookie-de-sesión-4100)), caducidad por inactividad y absoluta, comprobación CSRF por cabecera propia en los cambios de estado, validación de `Host` contra el DNS rebinding |
+| Sesiones | robo, fijación, falsificación de petición entre sitios, cookie tossing | tokens aleatorios de 256 bits (solo se guarda su SHA-256), cookie HttpOnly + SameSite=Strict, detrás de TLS una cookie `__Host-` ([detalles](#la-cookie-de-sesión-4100)), caducidad por inactividad y absoluta, comprobación CSRF por cabecera propia en los cambios de estado, validación de `Host` contra el DNS rebinding mientras la consola escucha en loopback |
 | Canal de los agentes | suplantación, inyección | un token por agente ligado a su id, revocable, con hash en reposo, limitado ante fallos, límites de tamaño, validación de entradas, límites de tiempo y de cantidad por informe ([detalles](#qué-acepta-un-maestro-de-un-agente)) |
 | El proceso recolector | tramas de red maliciosas | cada analizador comprueba los límites y se prueba con fuzzing (los objetivos se enumeran en [Verificación realizada](#verificación-realizada)), los decodificadores de protocolos verifican las firmas, las cadenas de la red se depuran, límites de memoria en todas partes; un fallo dentro del analizador de paquetes se contiene a ese paquete, se cuenta y se muestra en la página Estado |
 | Los navegadores de los usuarios | XSS almacenado mediante nombres de dispositivos | la interfaz construye el DOM solo con `textContent` (nunca cadenas HTML), Content-Security-Policy estricta (`default-src 'self'`), salida HTML/CSV escapada, inyección de fórmulas en CSV neutralizada |
-| Lo que lee un asistente de IA (MCP, Experimental, desactivado de forma predeterminada) | un modelo guiado por texto oculto en nombres de dispositivos; un token de asistente filtrado; lectura más allá de los sitios del token | un token solo con `mcp:read`, de visor, como máximo 90 días, rechazado en todo lo demás; quince herramientas de solo lectura sobre lecturas existentes, recortadas a listas de campos permitidos; el texto observado se limpia y se oculta cuando parece una instrucción; cada llamada es una línea en un registro de llamadas encadenado por hashes antes de enviar la respuesta ([detalles](#asistentes-de-ia-mcp-experimental)) |
+| Lo que lee un asistente de IA (MCP, Experimental, desactivado de forma predeterminada) | un modelo guiado por texto oculto en nombres de dispositivos; un token de asistente filtrado; lectura más allá de los sitios del token | un token solo con `mcp:read`, de lector, como máximo 90 días, rechazado en todo lo demás; quince herramientas de solo lectura sobre lecturas existentes, recortadas a listas de campos permitidos; el texto observado se limpia y se oculta cuando parece una instrucción; cada llamada es una línea en un registro de llamadas encadenado por hashes antes de enviar la respuesta ([detalles](#asistentes-de-ia-mcp-experimental)) |
 | Líneas de registro de equipos (la entrada de syslog, Experimental, desactivada de forma predeterminada) | una línea falsificada desde una red listada (UDP no tiene inicio de sesión); texto hostil en una línea; una avalancha; una línea tomada por algo que DENIS vio | solo remitentes listados, comprobados antes de analizar una línea o iniciar un protocolo de enlace TLS; disponibles TCP y TLS, TLS con certificados de cliente opcionales; una línea se guarda como *notificada*, nunca se escribe en el inventario y nunca es origen de una acción automática; texto limpiado, censurado, acotado y dibujado como texto; presupuestos por remitente y total y una cola acotada ([detalles](#la-entrada-de-syslog-experimental)) |
 | El equipo anfitrión | privilegios | se ejecuta sin privilegios, solo con `CAP_NET_RAW`/`CAP_NET_ADMIN`; nunca ejecuta nada recibido de la red |
 
@@ -37,6 +37,9 @@ ellas le dice a nadie cómo lo usa.
 | fechas de fin de soporte | `endoflife.date` | semanalmente | *Ajustes → Datos → Versiones de software* |
 | vulnerabilidades explotadas conocidas | CISA, NVD, FIRST.org (EPSS) | semanalmente | *Ajustes → Datos → Versiones de software* |
 | consultas de nombres de direcciones externas (DNS inverso) | el resolutor que usted defina (`1.1.1.1` de forma predeterminada); llega a saber la dirección consultada | cuando un dispositivo habla con una dirección pública no consultada antes, y cada 5 minutos para las direcciones públicas más usadas de la última hora cuya respuesta en caché ya no es reciente (como máximo 500) | *Ajustes → Captura → Inteligencia de red* (desactivado, o su propio resolutor) |
+
+La página Estado también pregunta al resolutor propio de este ordenador por `example.com`, como máximo cada 5 minutos,
+para saber si funciona la resolución de nombres. Con `--passive-only` o `--no-capture` no lo hace (desde la 4.10.1).
 
 Seis más son **voluntarias**, desactivadas de forma predeterminada en lugar de activadas como las cinco anteriores: las
 listas de bloqueo con las que `threat_list_match` compara las direcciones contactadas, **abuse.ch Feodo Tracker**,
@@ -79,12 +82,13 @@ no un valor silencioso.
   configúrelo contra un proveedor real (por ejemplo un contenedor Keycloak o un cliente OAuth gratuito de Google Cloud) y
   confirme un inicio de sesión completo de extremo a extremo; consulte
   [Para qué no se ha verificado el inicio de sesión único](#para-qué-no-se-ha-verificado-el-inicio-de-sesión-único). SAML no se admite.
-* El bloqueo de inicio de sesión se cuenta **por cuenta y por dirección de origen**, con un límite de toda la cuenta detrás:
-  consulte [Límites de inicio de sesión y bloqueo](#límites-de-inicio-de-sesión-y-bloqueo) para las cifras exactas y para lo que un
-  atacante puede y no puede hacerle al propietario real. Detrás de un proxy inverso **en la misma máquina**, la dirección del
-  cliente se toma de la última entrada `X-Forwarded-For` (asegúrese de que su proxy la fije o la añada); de cualquier otro
-  interlocutor esa cabecera se ignora. Un proxy en una máquina *distinta* hace que todos los usuarios parezcan una sola
-  dirección: mantenga el proxy local.
+* El bloqueo de inicio de sesión se cuenta **por cuenta y por dirección de origen**, con un límite de toda la cuenta
+  detrás: consulte [Límites de inicio de sesión y bloqueo](#límites-de-inicio-de-sesión-y-bloqueo) para las cifras
+  exactas y para lo que un atacante puede y no puede hacerle al propietario real. Detrás de un proxy inverso, indique
+  el proxy con `--trusted-proxy` (también uno **en la misma máquina**: `--trusted-proxy 127.0.0.1`; una dirección de
+  otra máquina también sirve). Entonces la dirección del cliente se toma de `X-Forwarded-For`. Sin eso, en una
+  instalación nueva todos los usuarios detrás del proxy parecen una sola dirección; para una actualizada, vea [Límites
+  de inicio de sesión y bloqueo](#límites-de-inicio-de-sesión-y-bloqueo).
 * **Sin cifrado en reposo** de la base de datos en su conjunto. El archivo SQLite contiene el inventario y los hashes de
   contraseñas; protéjalo con permisos de archivo y cifrado de disco. Lo que se sella con la clave de datos (`secrets.key`,
   fuera de la base de datos): las credenciales de integraciones, los secretos de canales de notificación y proveedores de
@@ -103,14 +107,18 @@ no un valor silencioso.
   sin su consulta, como antes. Tras volver a la 4.7.x, una lista cuya dirección tenía una consulta se descarga sin ella: la
   descarga falla y lo dice en la lista, sus entradas caducan tras el límite de antigüedad de la lista, y la dirección hay que
   volver a introducirla allí.
-* Los tokens de API son credenciales de portador de larga duración (solo visor o editor, con hash en reposo, revocables,
-  auditados). Trátelos como contraseñas; no están ligados a una dirección y no caducan. Un token está atado a la cuenta que lo
-  creó, por el id permanente de la cuenta (no su nombre): funciona solo mientras esa cuenta exista y esté activa, nunca por
-  encima del rol actual de esa cuenta, y solo en los sitios a los que esa cuenta puede acceder (un token creado por un
-  administrador que más tarde pasa a ser un editor limitado a sitios queda limitado con él). Un token que no pudo atribuirse a
-  una cuenta (creado antes de la 4.0.2 y no emparejado con una cuenta en la actualización) no funciona para nadie; la lista de
-  tokens lo muestra como «creador desconocido», y un token cuyo creador fue eliminado como «cuenta eliminada». Los tokens
-  erróneos se limitan (10 por minuto por dirección) y cada token válido puede hacer 300 peticiones por minuto.
+* Los tokens de API son credenciales de portador (solo lector o editor, con hash en reposo, revocables, auditados).
+  Trátelos como contraseñas; no están ligados a una dirección. Un token puede tener fecha de caducidad, y un
+  administrador puede fijar una duración máxima para todos; sin ninguna de las dos, es válido hasta que se revoca. Un
+  token está atado a la cuenta que lo creó, por el id permanente de la cuenta (no su nombre): funciona solo mientras
+  esa cuenta exista y esté activa, nunca por encima del rol actual de esa cuenta, y solo en los sitios a los que esa
+  cuenta puede acceder (un token creado por un administrador que más tarde pasa a ser un editor limitado a sitios
+  queda limitado con él). Un token que no pudo atribuirse a una cuenta (creado antes de la 4.0.2 y no emparejado con
+  una cuenta en la actualización) no funciona para nadie; la lista de tokens lo muestra como «creador desconocido», y
+  un token cuyo creador fue eliminado como «cuenta eliminada». Los tokens erróneos se limitan (10 por minuto por
+  dirección) y cada token válido puede hacer 300 peticiones por minuto. Desde la 4.10.1 un token válido nunca se
+  rechaza por los erróneos enviados desde su dirección, y una cabecera `Authorization` que no tiene la forma de un
+  token de DENIS se responde con `401` sin contar como token erróneo.
 * Quien pueda leer el archivo de la base de datos o ejecutar `denis user …` en el equipo es, en la práctica, un
   administrador.
 * Se confía en los agentes para el id para el que se emitió su token: un token de agente robado permite a un atacante enviar
@@ -120,10 +128,29 @@ no un valor silencioso.
   supervisión.
 * Cualquier cosa que DENIS lee de la red es solo tan fiable como la red. Las suposiciones sobre el tipo de dispositivo pueden
   falsificarse (un dispositivo puede decir que es una impresora).
+* **Lo que la lectura pasiva no puede ver.** DENIS lee una copia del tráfico. Solo ve lo que entrega el puerto espejo o la
+  interfaz: dos dispositivos del mismo switch, punto de acceso o host virtual que hablan entre sí sin cruzar el puerto
+  espejado no se ven, y un espejo sobrecargado descarta tramas sin avisar a nadie. El contenido de las conexiones cifradas
+  no se lee: DENIS conoce las direcciones, los puertos, los volúmenes y, donde el protocolo lo muestra, el nombre, no lo que
+  se envió. Una herramienta que se esconde dentro de una conexión cifrada corriente, un nombre consultado por DNS cifrado, un
+  tráfico lento por debajo de los límites de una regla y un dispositivo que nunca habla pueden pasar inadvertidos. Un
+  atacante que ya conoce la dirección de hardware y la dirección IP de un dispositivo puede hacerse pasar por él. Por tanto,
+  «ninguna alerta» significa «no se vio nada», no «no pasó nada»: use DENIS junto con las actualizaciones, el control de
+  acceso y la protección en los dispositivos.
+
+## Cuánto dura una sesión
+
+Una sesión termina tras 12 horas sin actividad, y siempre tras 7 días. Normalmente una consola abierta cuenta como activa,
+porque sus listas se actualizan solas. *Ajustes, Seguridad del inicio de sesión, Las actualizaciones automáticas no cuentan
+como actividad* (4.10.1, desactivado de forma predeterminada) cambia eso: solo cuenta lo que una persona hace en la página,
+así que un equipo que alguien dejó con la consola abierta queda con la sesión cerrada tras 12 horas. Déjelo desactivado para
+una pantalla en la pared. La consola marca las solicitudes que envía por sí misma; quien robara una cookie de sesión no lo
+haría, así que esto no protege contra eso.
 
 ## Límites de inicio de sesión y bloqueo
 
-Todo esto está en memoria, así que un reinicio borra los contadores (incluidas las *direcciones conocidas* de abajo).
+Los contadores están en memoria, así que un reinicio los borra. Las *direcciones conocidas* de abajo se guardan (desde
+la 4.10.1) y se conservan tras un reinicio.
 
 | Límite | Valor |
 |---|---|
@@ -134,16 +161,17 @@ Todo esto está en memoria, así que un reinicio borra los contadores (incluidas
 | Peticiones de inicio de sesión con clave de acceso desde una dirección | 30 por minuto (600 por minuto para un /64) |
 | Peticiones de inicio de sesión único (`/api/auth/sso/login`) de un inquilino | 60 por minuto, después HTTP 503 con `Retry-After`. Los inicios de sesión que esperan en el proveedor de identidad se guardan por inquilino (256 cada uno, 1000 en total; un inquilino que inunda su propia página solo desaloja los suyos, y cuando las 1000 plazas están ocupadas se rechaza un inicio nuevo con HTTP 503 y `Retry-After` mientras no se descarta el inicio en espera de nadie), así que el tráfico de un inquilino no puede obligar a los usuarios de otro a empezar de nuevo |
 | Comprobaciones de contraseña en ejecución a la vez | el doble del número de núcleos del procesador, como mínimo 2 y como máximo 16. Hasta 256 más esperan hasta 10 segundos; más allá la respuesta es HTTP 503 con `Retry-After` |
-| Cookies de sesión desconocidas distintas desde una dirección (IPv6: un /64) | 60 por minuto, después HTTP 429 `rate_limited`. Una cookie que resulta inválida se recuerda 30 segundos y se responde 401 sin leer la base de datos, así que un usuario real con una sesión caducada no se ve afectado |
+| Cookies de sesión desconocidas distintas desde una dirección (IPv6: un /64) | 60 por minuto, después HTTP 429 `rate_limited`. Una cookie que resulta inválida se recuerda 30 segundos y se responde 401 sin leer la base de datos, así que un usuario real con una sesión caducada no se ve afectado. Desde la 4.10.1 una sesión válida nunca se rechaza por las cookies desconocidas de otros en su dirección: por encima del límite las cookies se comprueban de una en una, y la página de inicio de sesión se sigue abriendo |
 
-* **Un desconocido no puede dejar fuera al propietario.** El bloqueo tras 25 intentos desde muchas direcciones rechaza solo
-  las direcciones que nunca han iniciado sesión en esa cuenta. Una dirección que completó un inicio de sesión completo
-  (contraseña y, cuando está activo, el segundo paso) en los últimos 30 días es *conocida* para esa cuenta (hasta 8
-  direcciones por cuenta), y no la rechaza el bloqueo de toda la cuenta; sigue sujeta a su propio límite de 5, y sus intentos
-  erróneos siguen contando para los 25, así que el número total de intentos que consigue un atacante desconocido por cuenta no
-  crece. Un atacante no puede volverse conocido sin la contraseña. No cubierto: un inicio de sesión con clave de acceso no
-  marca una dirección como conocida, y el propietario que inicia sesión por primera vez desde una dirección nueva durante un
-  ataque tiene que esperar a que termine el bloqueo.
+* **Un desconocido no puede dejar fuera al propietario.** El bloqueo tras 25 intentos desde muchas direcciones rechaza
+  solo las direcciones que nunca han iniciado sesión en esa cuenta. Una dirección que completó un inicio de sesión
+  completo (contraseña y, cuando está activo, el segundo paso) en los últimos 30 días es *conocida* para esa cuenta
+  (hasta 8 direcciones por cuenta; desde la 4.10.1 guardadas en la base de datos con la hora del último inicio de
+  sesión, y eliminadas a los 30 días o con la cuenta), y no la rechaza el bloqueo de toda la cuenta; sigue sujeta a su
+  propio límite de 5, y sus intentos erróneos siguen contando para los 25, así que el número total de intentos que
+  consigue un atacante desconocido por cuenta no crece. Un atacante no puede volverse conocido sin la contraseña. No
+  cubierto: un inicio de sesión con clave de acceso no marca una dirección como conocida, y el propietario que inicia
+  sesión por primera vez desde una dirección nueva durante un ataque tiene que esperar a que termine el bloqueo.
 * Las direcciones IPv6 mapeadas a IPv4 cuentan como la dirección IPv4. Los nombres de cuenta se limitan a letras, dígitos y
   `. _ - @`, así que las variantes de escritura de un nombre comparten un recuento de bloqueo.
 * Cambiar una contraseña y confirmar una contraseña para una acción sensible (configurar una aplicación de autenticación,
@@ -167,8 +195,7 @@ Todo esto está en memoria, así que un reinicio borra los contadores (incluidas
   comprobar la contraseña.
 * **Detrás de un proxy (4.5, 4.6.1).** Se usa `X-Forwarded-For` desde las direcciones o rangos nombrados en la variable de
   entorno `DENIS_TRUSTED_PROXIES` (separados por comas, por ejemplo `DENIS_TRUSTED_PROXIES=127.0.0.1,10.1.0.0/16`), o con
-  `denis run --trusted-proxy 10.1.0.0/16` (el mismo ajuste), y desde un proxy en la misma máquina una vez que se nombra
-  alguno. De un interlocutor así, el cliente es la entrada más a la derecha que no sea ella misma un proxy de confianza. Sin
+  `denis run --trusted-proxy 10.1.0.0/16` (el mismo ajuste). Un proxy en la misma máquina se nombra igual (`127.0.0.1`); una instalación hecha antes de la 4.6.1 acepta la cabecera de él en cuanto se nombra cualquier proxy (4.10.1: una más nueva ya no). De un interlocutor así, el cliente es la entrada más a la derecha que no sea ella misma un proxy de confianza. Sin
   ello, todos los clientes detrás de un proxy comparten su dirección, y un solo adivinador consume los límites por dirección de
   arriba para todos. Nombre solo los propios proxies: cualquier cosa listada puede fijar la dirección del cliente.
   * **Nada nombrado.** Una **instalación nueva** (4.6.1 o posterior) ignora la cabecera, también desde un proxy en esta
@@ -177,26 +204,43 @@ Todo esto está en memoria, así que un reinicio borra los contadores (incluidas
     **actualizada** desde una versión anterior sigue tomándola de un proxy en esta máquina, como antes. En cualquier caso,
     mientras un proxy en esta máquina envíe la cabecera y no esté nombrado, Estado lo dice: nómbrelo con
     `--trusted-proxy 127.0.0.1`, o ignore la cabecera en todas partes con `--trusted-proxy none`.
-* **Confirmar que es usted (4.5).** A un administrador que restablece la contraseña o la aplicación de autenticación de otra
-  persona, quita sus claves de acceso, amplía un rol, activa una cuenta, la elimina o vincula o desvincula una identidad de
-  inicio de sesión único (desde la 4.6.2 también uno que crea una cuenta, o da a una persona más acceso en un sitio) se le
-  vuelve a pedir su propia contraseña cuando su inicio de sesión tiene más de 10 minutos (la respuesta es HTTP 403
-  `step_up_required`; la consola pide entonces la contraseña y repite la petición). Una contraseña correcta cuenta 10 minutos
-  para esa sesión (en memoria: un reinicio vuelve a preguntar). Quitar la propia clave de acceso lo pide igual. Un técnico de
-  MSP en la consola del MSP lo demuestra con un segundo factor reciente de la sesión de operador o con la contraseña de
-  operador; a través del canal de gestión, la prueba reciente de segundo factor del MSP ocupa su lugar, como en la
-  aplicación.
-* **Conexiones que la consola y el puerto de agentes mantienen abiertas (4.6.1).** Un cliente que solo abre conexiones no
-  puede agotar el proceso: las cabeceras de petición deben llegar en 20 segundos (el mismo temporizador termina una conexión
-  mantenida viva que espera tanto su siguiente petición; el navegador abre una nueva), un protocolo de enlace TLS en 10
-  segundos, y una conexión en la que nada se mueve en ninguna dirección durante 15 minutos se cierra. Cada oyente mantiene como
-  máximo la mitad de lo que el proceso puede abrir (entre 256 y 4096; `DENIS_WEB_MAX_CONNECTIONS`), y la consola como máximo
-  256 desde una dirección (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` = sin ese límite; no se cuenta para un proxy en esta
-  máquina). En el puerto de agentes, donde muchos sitios pueden compartir una dirección, una dirección puede tener como máximo
-  la mitad del total del oyente (4.6.2; `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` desactiva también este límite). Una conexión
-  que supere un límite se cierra de inmediato y el registro lo dice. Los sondeos largos del canal del MSP y las descargas
-  quedan dentro de estos tiempos. Verificado con una prueba en 127.0.0.1 (las peticiones inactivas y enviadas a medias se
-  cierran dentro del límite); no medido en hardware real bajo carga.
+* **Confirmar que es usted (4.5).** A un administrador que restablece la contraseña o la aplicación de autenticación
+  de otra persona, quita sus claves de acceso, amplía un rol, activa una cuenta, la elimina o vincula o desvincula una
+  identidad de inicio de sesión único (desde la 4.6.2 también uno que crea una cuenta, o da a una persona más acceso
+  en un sitio; desde la 4.10.1 también uno que crea o rota un token de API, o cambia los ajustes de inicio de sesión
+  único de modo que alguien nuevo pudiera iniciar sesión) se le vuelve a pedir su propia contraseña cuando su inicio
+  de sesión tiene más de 10 minutos (la respuesta es HTTP 403 `step_up_required`; la consola pide entonces la
+  contraseña y repite la petición). Una contraseña correcta cuenta 10 minutos para esa sesión (en memoria: un reinicio
+  vuelve a preguntar). Quitar la propia clave de acceso lo pide igual. Un técnico de MSP en la consola del MSP lo
+  demuestra con un segundo factor reciente de la sesión de operador o con la contraseña de operador; a través del
+  canal de gestión, la prueba reciente de segundo factor del MSP ocupa su lugar, como en la aplicación.
+* **Conexiones que la consola y el puerto de agentes mantienen abiertas (4.6.1).** El número de conexiones abiertas
+  está limitado, y una que no pide nada se cierra: las cabeceras de petición deben llegar en 20 segundos (HTTP/1; el
+  mismo temporizador termina una conexión mantenida viva que espera tanto su siguiente petición; el navegador abre una
+  nueva), un protocolo de enlace TLS en 10 segundos, una conexión que no llevó ninguna petición durante 90 segundos se
+  cierra en menos de tres minutos, se envíe lo que se envíe además por ella (4.10.1; también HTTP/2), y una en la que
+  nada se mueve en ninguna dirección durante 15 minutos se cierra también mientras hay una petición abierta. Una
+  conexión HTTP/2 lleva como máximo 64 peticiones a la vez. Cada oyente mantiene como máximo la mitad de lo que el
+  proceso puede abrir (entre 256 y 4096; `DENIS_WEB_MAX_CONNECTIONS`, donde `0` no se acepta y se usa el valor
+  predeterminado), y la consola como máximo 256 desde una dirección (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` =
+  sin ese límite; no se cuenta para un proxy en esta máquina). En el puerto de agentes, donde muchos sitios pueden
+  compartir una dirección, una dirección puede tener como máximo la mitad del total del oyente (4.6.2;
+  `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` desactiva también este límite). Una conexión que supere un límite se
+  cierra de inmediato y el registro lo dice. Los sondeos largos del canal del MSP y las descargas quedan dentro de
+  estos tiempos. Verificado con pruebas en 127.0.0.1 (las peticiones inactivas y enviadas a medias se cierran dentro
+  del límite, un sondeo largo y una descarga lenta no se cortan); no medido en hardware real bajo carga. Estos límites
+  mantienen al propio DENIS dentro de su memoria y sus descriptores de archivo. No le reservan un sitio libre mientras
+  clientes con muchas direcciones abren conexiones una y otra vez: deje llegar a la consola y al puerto de agentes
+  solo a las redes que los necesitan.
+* **Cuánto puede tardar el cuerpo de una petición (4.10.1).** En las rutas de la consola que cualquiera puede llamar
+  (inicio de sesión, un segundo paso, una clave de acceso, la aprobación del teléfono, las rutas de un operador sin
+  sesión) un cuerpo tiene como máximo 64 KiB (`413 payload_too_large`) y debe estar completo en 30 segundos, sin
+  pausas de más de 15 (`408 request_timeout`). Para alguien con sesión iniciada, cada ruta conserva su propio límite
+  de tamaño, y un cuerpo puede tardar 10 minutos sin pausas de más de 30 segundos. En el puerto de agentes, un informe
+  o una copia del MSP debe llegar en 2 minutos y una copia de seguridad en 15, sin pausas de más de 30 segundos; si
+  no, la respuesta es `503 body_timeout` con `Retry-After`, y el agente conserva sus datos y los envía de nuevo. Un
+  agente tiene como máximo un informe en proceso a la vez, así que no puede ocupar los sitios de los demás. Solo se
+  cronometra la llegada del cuerpo, no cuánto trabaja DENIS en la petición.
 
 ## Qué acepta un maestro de un agente
 
@@ -434,7 +478,7 @@ de *eliminar todo* de los nombres consultados o de las líneas de conexión. Se 
 datos, con el dispositivo, con el sitio o con un borrado. El diálogo de la alerta ofrece el registro como un archivo JSON creado en
 el navegador; descargarlo no escribe ninguna entrada de auditoría, así que trate el archivo como trata los datos que contiene.
 
-## Aplicación (mayormente experimental)
+## Aplicación
 
 La aplicación es la parte de DENIS que puede cambiar su red ([Aplicación](enforcement.md)). Está **desactivada de forma
 predeterminada**. Una acción manual es el clic de un administrador con sesión iniciada, con la contraseña otra vez, después de una
@@ -446,27 +490,28 @@ laboratorio los detiene. Las acciones automáticas tienen siempre un tiempo lím
 un tope por hora y por dispositivo, y se anuncian con un enlace para deshacer. Consulte
 [Automatización](enforcement.md#automatización). Toda acción, manual o automática, pasa por un único camino con un
 **interruptor de emergencia**, un **límite por hora**, un registro de lo que cambió DENIS y un deshacer que solo quita lo que hizo
-DENIS. Salvo apagar un puerto de switch por SNMP, que se ha probado en un switch real, todos los conectores llevan la etiqueta
-*Experimental* (probados solo contra una simulación de la interfaz del fabricante) y no pueden actuar hasta que un administrador
-active un ajuste de **laboratorio**; las acciones nuevas de la 4.1 están detrás de un segundo interruptor de laboratorio que una
+DENIS. Las acciones verificadas (por acción, en [Aplicación](enforcement.md#matriz-de-capacidades)) no llevan etiqueta; todas las demás llevan la etiqueta *Experimental* (probadas solo contra una simulación de la interfaz del fabricante) y no pueden actuar hasta que un administrador
+active un ajuste de **laboratorio**; la mayoría de ellas están detrás de un segundo interruptor de laboratorio que una
 actualización nunca activa. Qué cuenta puede hacer qué acción es un permiso aparte por cuenta. Trate un bloqueo como algo que
 prueba primero en un dispositivo que pueda permitirse perder.
 
 ## Actualizaciones y agentes
 
-Una actualización se instala solo si la lista de sumas de comprobación de la versión lleva una firma válida de la clave de
-publicación del proyecto, integrada en el programa. Eso vale para todo origen: GitHub, el servidor alternativo `usedenis.com`
-(usado solo cuando no se puede llegar a GitHub; ve su dirección y nada más, y puede desactivarse) y, para un agente, el maestro
-que le entrega una versión. Un maestro no puede hacer que un agente ejecute código sin firmar: el agente verifica él mismo la
-versión con su propia copia de la clave, rechaza cualquier cosa que no sea estrictamente más nueva que su propia versión y lo
-rechaza todo si se inició con `--no-self-update`. **Las actualizaciones de seguridad automáticas están activadas de forma
-predeterminada** en una instalación nueva (se desactivan en *Ajustes → Sistema → Actualizaciones*): una versión estable y firmada
-de la línea menor en ejecución se instala sola a través exactamente de estas comprobaciones, nunca mientras se ejecuta una acción
-de aplicación; una nueva versión menor o mayor espera siempre a un administrador. Una instalación anterior a la 4.2 las mantiene
-desactivadas hasta que un administrador elija. Los agentes siguen la elección del maestro dentro de su línea de versión hasta que
-se guarde un modo para ellos; de lo contrario, un administrador pulsa Actualizar o elige el modo automático. Las versiones
-preliminares solo se ofrecen si un administrador lo pide y nunca se instalan automáticamente. Consulte
-[Actualizaciones](updates.md).
+Una actualización se instala solo si la lista de sumas de comprobación de la versión lleva una firma válida de una de
+las dos claves de publicación del proyecto, integradas en el programa (la clave principal, o la clave de reserva
+guardada sin conexión por si la principal se filtra: [Actualizaciones](updates.md#las-dos-claves-de-publicación)). Eso vale
+para todo origen: GitHub, el servidor alternativo `usedenis.com` (usado solo cuando no se puede llegar a GitHub; ve su
+dirección y nada más, y puede desactivarse) y, para un agente, el maestro que le entrega una versión. Un maestro no
+puede hacer que un agente ejecute código sin firmar: el agente verifica él mismo la versión con su propia copia de la
+clave, rechaza cualquier cosa que no sea estrictamente más nueva que su propia versión y lo rechaza todo si se inició
+con `--no-self-update`. **Las actualizaciones de seguridad automáticas están activadas de forma predeterminada** en
+una instalación nueva (se desactivan en *Ajustes → Sistema → Actualizaciones*): una versión estable y firmada de la
+línea menor en ejecución se instala sola a través exactamente de estas comprobaciones, nunca mientras se ejecuta una
+acción de aplicación; una nueva versión menor o mayor espera siempre a un administrador. Una instalación anterior a la
+4.2 las mantiene desactivadas hasta que un administrador elija. Los agentes siguen la elección del maestro dentro de
+su línea de versión hasta que se guarde un modo para ellos; de lo contrario, un administrador pulsa Actualizar o elige
+el modo automático. Las versiones preliminares solo se ofrecen si un administrador lo pide y nunca se instalan
+automáticamente. Consulte [Actualizaciones](updates.md).
 
 ## Autopilot (experimental)
 
@@ -588,9 +633,9 @@ desactivado de forma predeterminada y un administrador de toda la instalación l
 Lo que devuelve una herramienta va del asistente a su proveedor; DENIS no envía nada a ninguna parte por sí mismo. Lo que lo
 contiene (documentado en el código y fijado por pruebas):
 
-* **Un solo llamante**: un token de API cuya lista de alcances es solo `mcp:read`, visor, que caduca antes de 90 días. Una
+* **Un solo llamante**: un token de API cuya lista de alcances es solo `mcp:read`, lector, que caduca antes de 90 días. Una
   sesión, un token heredado, el canal del MSP y toda ruta de administrador se rechazan; el token no llega a ninguna otra ruta.
-* **Quince herramientas de solo lectura**, cada una un `GET` de visor existente ejecutado dentro de DENIS como el token, con sus
+* **Quince herramientas de solo lectura**, cada una un `GET` de lector existente ejecutado dentro de DENIS como el token, con sus
   sitios y su cliente; nada escribe ni actúa. Cada respuesta se recorta a una lista de campos permitidos
   (`docs/mcp-tools.json`); los secretos, responsables, direcciones de correo, conversaciones y textos de error nunca están en
   una.
@@ -688,10 +733,12 @@ La cookie de sesión de la consola lleva un token aleatorio; solo se guarda su S
   `denis_operator` no es una sesión (toda sesión de operador termina una vez en la actualización: el técnico vuelve a iniciar
   sesión) y toda respuesta a una petición que todavía la lleve la elimina. Una página de un cliente en un dominio compartido ya no
   puede, por tanto, poner ni sobrescribir el inicio de sesión del técnico.
-* **Sin cambios:** la cookie de inicio de sesión único (`denis_sso`) conserva su nombre y su `Path=/api/auth/sso`: no es una sesión
-  sino un vínculo de diez minutos de un intento de inicio de sesión con el navegador que lo inició, y el prefijo `__Host-` exigiría
-  `Path=/`, que la enviaría con cada petición de la consola. La cookie del portal del MSP ya era `__Host-denis_msp`. Los tokens de
-  API no son cookies y no se ven afectados.
+* La cookie de inicio de sesión único (`denis_sso`) conserva su `Path=/api/auth/sso`: no es una sesión sino un vínculo
+  de diez minutos de un intento de inicio de sesión con el navegador que lo inició, y el prefijo `__Host-` exigiría
+  `Path=/`, que la enviaría con cada petición de la consola. Detrás de TLS su nombre es `__Secure-denis_sso` desde la
+  4.10.1, así que una página en una dirección sin cifrar no puede fijarla; un inicio de sesión en curso durante la
+  actualización empieza de nuevo. La cookie del portal del MSP ya era `__Host-denis_msp`. Los tokens de API no son
+  cookies y no se ven afectados.
 
 ## La consola en el navegador (4.5)
 
@@ -732,6 +779,14 @@ correo electrónico.
   cambie esa contraseña. En el registro de auditoría, las filas de los ajustes de inicio de sesión único e IA anteriores a la
   4.10.0 nombran la dirección; en el primer arranque DENIS saca el nombre de usuario y la contraseña de ella, deja el resto de la
   fila como estaba y registra cuántas filas cambió (`audit.addresses_cleaned`).
+* **Cambiar los ajustes pregunta quién es usted (4.10.1).** Activar el inicio de sesión único, otro emisor (issuer),
+  otro client ID o client secret, un dominio de correo más, o mover los vínculos (`move_links`) permite iniciar sesión
+  a alguien que antes no podía. Un administrador cuyo inicio de sesión tiene más de 10 minutos da su contraseña para
+  ello (HTTP 403 `step_up_required`; la consola la pide). Desactivarlo, quitar un dominio y cambiar el texto del botón
+  no piden nada. Un administrador que solo entra con inicio de sesión único no tiene contraseña que dar: vuelva a
+  iniciar sesión primero ([cómo](#confirmar-con-inicio-de-sesión-único-4101)) o, cuando no se pueda llegar al proveedor de
+  identidad, use un administrador local con contraseña, o dé una a un administrador en el servidor con `denis user
+  reset <name>`.
 * Desde la 4.6.2 una copia de seguridad hecha sin secretos (lo predeterminado) deja fuera el secreto de cliente de los ajustes de
   inicio de sesión único, como toda credencial de integración: tras una restauración, el aviso de la parte superior de Ajustes lo
   vuelve a pedir (*Inicio de sesión único*), y el inicio de sesión único vuelve a funcionar una vez introducido. (Verificado en el
@@ -742,7 +797,7 @@ correo electrónico.
   máquina de DENIS (`127.0.0.1`, `[::1]`, `localhost`); una dirección `http://` guardada de otro host se rechaza al iniciar sesión
   hasta que se cambie a `https://`.
 
-* El primer inicio de sesión de una identidad nueva crea una cuenta de visor con el nombre del correo y la vincula, en un solo
+* El primer inicio de sesión de una identidad nueva crea una cuenta de lector con el nombre del correo y la vincula, en un solo
   paso de base de datos: un fallo ya no puede dejar una cuenta sin su vínculo.
 * Una URL de emisor escrita con o sin barra final es un solo emisor (los vínculos que guardó una compilación anterior con barra
   todavía cuentan). Desde la 4.5.2 eso vale también al vincular: una identidad que tiene un propietario con una forma de escritura
@@ -781,7 +836,7 @@ correo electrónico.
   direcciones que pasaron la política de salida del inquilino se conservan para la llamada y las usa la conexión, así que el nombre
   no se consulta por segunda vez (esto también cierra el hueco entre la comprobación y la conexión). Un llamante se va en su plazo;
   una consulta que el sistema operativo nunca termina retiene un hilo del grupo hasta el tiempo de espera propio del sistema, pero
-  no retiene ningún vuelo ni plaza de inicio de sesión. Cuando los 4 hilos están ocupados por tales consultas, una llamada que
+  no retiene ninguna consulta en curso ni plaza de inicio de sesión. Cuando los 4 hilos están ocupados por tales consultas, una llamada que
   necesita una consulta nueva se rechaza de inmediato con `503` (y no se recuerda como fallo del proveedor). Límite: la consulta de
   nombres del sistema operativo no puede interrumpirse, así que esos como máximo 4 hilos, y los inicios de sesión que necesiten un
   nombre nuevo entretanto, son el coste de un resolutor averiado.
@@ -792,19 +847,84 @@ correo electrónico.
   ese navegador (la cookie y el inquilino deben coincidir, y los ajustes de inicio de sesión único deben seguir permitiéndolo), y
   recargar la página termina el inicio de sesión sin volver a preguntar al proveedor; pasado un minuto, la persona empieza de
   nuevo.
-* Una cuenta que inicia sesión con inicio de sesión único no tiene contraseña propia. Para configurar una aplicación de
-  autenticación o una clave de acceso (por ejemplo, cuando una política lo pide), se acredita con un inicio de sesión único de los
-  últimos 10 minutos en lugar de una contraseña; el campo de contraseña puede quedar vacío.
+* Una cuenta que inicia sesión con inicio de sesión único no tiene contraseña propia. Para configurar una aplicación
+  de autenticación o una clave de acceso (por ejemplo, cuando una política lo pide), se acredita con un inicio de
+  sesión único de los últimos 10 minutos en lugar de una contraseña; el campo de contraseña puede quedar vacío. Desde
+  la 4.10.1 solo cuenta un nuevo inicio de sesión en el proveedor (sección siguiente).
+* **Quitar a una persona en el proveedor de identidad no termina su acceso a DENIS.** Al proveedor se le pregunta solo
+  al iniciar sesión. Deshabilite también la cuenta en DENIS: eso termina sus sesiones, sus claves de acceso y su
+  contraseña, y los tokens de API que creó la persona dejan de funcionar.
+  Desde la 4.10.1, *Las cuentas vinculadas al proveedor inician sesión solo con inicio de sesión único* (Ajustes,
+  Inicio de sesión único; desactivado de forma predeterminada) rechaza las claves de acceso y las contraseñas de las
+  cuentas vinculadas. Necesita un administrador que no esté vinculado, para el día en que el proveedor no esté
+  disponible, y vale también mientras el inicio de sesión único está desactivado. Mientras está activado, el último
+  administrador así no se puede vincular, deshabilitar, degradar ni limitar a algunos sitios
+  (`sso_only_needs_local_admin`). El fin de un vínculo con un MSP sigue deshabilitando una cuenta que creó el MSP,
+  también cuando es esa última. Los ajustes dañados (una edición a mano, una copia escrita a medias) cuentan como que esta
+  opción está activada cuando DENIS no puede leerla en ellos. Si nadie puede iniciar sesión, `denis user add NAME --role
+  admin` en el servidor crea un administrador nuevo, que puede guardar de nuevo los ajustes. Sin la opción, Estado nombra las cuentas vinculadas que también tienen una clave de acceso.
+* **Límites del inicio de sesión (4.10.1).** Una cuenta tiene como máximo tres inicios de sesión a la espera de un
+  código y como máximo 50 sesiones; uno nuevo sustituye al más antiguo de la misma cuenta, nunca al de otra persona.
+  Una dirección puede iniciar 20 inicios de sesión único por minuto, y una red IPv6, 40.
 * Una contraseña temporal puesta por un administrador no estorba un inicio de sesión único (sigue habiendo que cambiarla antes de
   iniciar sesión con ella).
 * Un inicio de sesión a través del proveedor de identidad no pide ningún código de autenticación (el proveedor es la prueba). La
   política «exigir un segundo paso» sigue cubriendo una cuenta así: hasta que tenga una aplicación de autenticación o una clave de
   acceso, a toda petición fuera de las páginas de inicio de sesión se le responde «configure primero un segundo paso de inicio de
   sesión», y configurar uno se demuestra con un inicio de sesión único de los últimos 10 minutos (arriba).
-* La dirección a la que el proveedor de identidad devuelve el navegador la construye DENIS a partir de la petición: `https://`
-  cuando DENIS sirve TLS él mismo o se ejecuta con `--secure-cookies` (detrás de un proxy TLS), `http://` en caso contrario,
-  después el nombre de host que usó el navegador (ya debe pasar `--allowed-host`), después `/api/auth/sso/callback`. La página de
-  ajustes muestra la dirección tal como la ve el navegador, para que usted la dé al proveedor de identidad.
+* La dirección a la que el proveedor de identidad devuelve el navegador la construye DENIS a partir de la petición:
+  `https://` cuando DENIS sirve TLS él mismo o se ejecuta con `--secure-cookies` (detrás de un proxy TLS), `http://`
+  en caso contrario, después el nombre de host que usó el navegador, después `/api/auth/sso/callback`. La página de
+  ajustes muestra la dirección, para que usted la dé al proveedor de identidad.
+* **Una dirección de retorno fija (4.10.1, opcional).** *Dirección de retorno fija* (Ajustes, Inicio de sesión único;
+  `return_address`) es la dirección de esta consola, por ejemplo `https://denis.example.com`. Con ella el proveedor
+  recibe siempre esa dirección, sea cual sea el nombre con el que llegó la petición, y un navegador que abrió la
+  consola con otro nombre empieza el inicio de sesión en la fija. Guárdela cuando el proveedor acepta direcciones de
+  redirección de forma laxa (un comodín o un prefijo). Sin ella no cambia nada. Debe ser `https://` (`http://` simple
+  solo para este ordenador), sin ruta; cualquier otra cosa se rechaza (`sso_return_address`). Cambiarla pide su
+  contraseña, igual que otro emisor.
+* **Atributos (claims) exigidos (4.10.1, opcional, desactivado de forma predeterminada).** DENIS puede rechazar
+  también un inicio de sesión cuyo token de identidad no diga que la dirección de correo está verificada
+  (`require_email_verified`; código `sso_email_not_verified`), no nombre su tenant (`required_tenant`, el claim `tid`
+  de Microsoft Entra ID; `sso_wrong_tenant`) o no nombre su dominio de Google Workspace (`required_hosted_domain`, el
+  claim `hd`; `sso_wrong_hosted_domain`). Valen también para las cuentas que ya existen, así que pruébelos con un
+  segundo navegador mientras aún tiene la sesión iniciada. Un rechazo se audita como `sso.refused`. Sin ellos,
+  `email_verified: false` se rechaza y un token sin el claim se acepta, como antes: Entra ID no lo envía (documentado
+  por Microsoft como claim opcional), así que no lo exija allí. Un invitado de su tenant de Entra lleva el `tid` de su
+  tenant: el claim del tenant no deja fuera a los invitados.
+
+### Confirmar con inicio de sesión único (4.10.1)
+
+Un proveedor de identidad suele mantener una sesión propia y deja entrar de nuevo al navegador sin preguntar. Hasta la
+4.10.0 un inicio de sesión así confirmaba un cambio delicado como cualquier otro. Ahora una cuenta vinculada al inicio
+de sesión único confirma solo con un inicio de sesión **nuevo** en el proveedor:
+
+* La consola muestra *Volver a iniciar sesión*. DENIS envía el navegador al proveedor con `prompt=login` y `max_age=0`
+  (`GET /api/auth/sso/login?fresh=1`) y comprueba la hora del inicio de sesión en el token de identidad firmado
+  (`auth_time`): no debe ser anterior a esta petición, con 60 segundos permitidos por relojes que difieren. La
+  petición pasa por el navegador, así que lo que pidió no prueba nada; solo prueba el token.
+* Cuenta entonces durante 10 minutos en la nueva sesión de la consola. Se guarda en memoria: tras un reinicio DENIS
+  vuelve a preguntar.
+* Un inicio de sesión único normal sigue abriendo la consola. Confirma un cambio solo cuando su token muestra que la
+  persona inició sesión en el proveedor justo entonces.
+* Cuando el token no tiene `auth_time` (código `sso_auth_time_missing`) o tiene uno antiguo (`sso_not_fresh`), la
+  página lo dice, nadie inicia sesión con él, la sesión que usted tiene se conserva, y el registro de auditoría recibe
+  `sso.confirm_refused`.
+* Una contraseña o una clave de acceso que la misma cuenta también tenga sigue confirmando como antes, salvo que esté
+  activado *Las cuentas vinculadas al proveedor inician sesión solo con inicio de sesión único*: entonces confirma
+  solo el nuevo inicio de sesión en el proveedor (también para Autopilot), y también donde la consola pide si no la
+  contraseña (su campo dice entonces *inicio de sesión único, sin contraseña*).
+* Una cuenta creada por su primer inicio de sesión único tiene una contraseña que nadie conoce. Para configurar un
+  segundo paso que exige una política, deje la contraseña vacía: en su lugar cuenta el nuevo inicio de sesión en el
+  proveedor.
+
+**Compruebe su proveedor antes de actualizar.** OpenID Connect exige `auth_time` en el token cuando se pide `max_age`.
+Algunos proveedores pueden necesitar que se active para el cliente (en Microsoft Entra ID es un claim opcional del
+registro de la aplicación: mejor estimación, no probado). Con un proveedor que nunca lo envía, una persona que solo
+tiene inicio de sesión único no puede confirmar un cambio delicado ni configurar un segundo paso de inicio de sesión
+que pide una política. Conserve un administrador local con contraseña, o dé una a un administrador en el servidor con
+`denis user reset <name>`. Esto se probó solo con el proveedor sustituto, no con uno real. SAML no está construido,
+así que su `ForceAuthn` no se aplica.
 
 ### El secreto de cliente de inicio de sesión único en reposo (4.7.0)
 
@@ -893,6 +1013,11 @@ ser víctima de phishing.
 * Se acepta: ES256 (ECDSA P-256), que admiten todos los autenticadores de plataforma y llaves de seguridad; no se pide ni se acepta
   atestación, así que no hay certificado de dispositivo en el que confiar. Un contador que retrocede (clave clonada) se rechaza; los
   autenticadores que no cuentan (claves de acceso sincronizadas) están bien.
+* **Añadir una clave de acceso** pide la contraseña y, desde la 4.10.1, también un código actual de la aplicación de
+  autenticación (o un código de recuperación, que entonces queda gastado) cuando la cuenta tiene la aplicación: una
+  clave de acceso inicia sesión sin la aplicación, así que la contraseña sola no añade ninguna. Cuenta un código
+  confirmado en esta sesión en los últimos 10 minutos. Lo mismo vale cuando una política exige una clave de acceso y
+  la persona añade la primera.
 * Una clave de acceso no puede saltarse un cambio de contraseña pendiente, no puede iniciar sesión en una cuenta desactivada, está
   limitada en frecuencia como las contraseñas, y cada registro, eliminación e inicio de sesión está en el registro de auditoría.
 * **Dispositivo perdido:** la persona la quita en *Claves de acceso*; un administrador puede quitar *todas* las claves de acceso de
@@ -977,19 +1102,22 @@ después de que la persona escriba un primer código correcto. Se muestran una v
   (en una transacción; en un par PostgreSQL no importa qué nodo arranca primero). Hasta entonces, y si el sellado falla (se registra y
   se vuelve a intentar en el siguiente arranque), siguen funcionando como están, así que nadie queda fuera. `denis serve` y
   `denis demo` nunca los sellan: a menudo abren una copia, o la base de datos de otra instalación, con un directorio de datos propio.
-* **Copias hechas antes de la actualización.** Una vez que la base de datos activa ya no contiene ningún secreto en claro, DENIS
-  recorre una vez su propia carpeta `backups`: las copias programadas y manuales reciben el mismo sellado en el sitio (se conserva su
-  fecha), así que ya no guardan los secretos legibles. Las copias que hizo el actualizador antes de la actualización
-  (`denis-before-…`, también las de cada inquilino bajo `backups/tenants/`) se dejan exactamente como están, porque existen para
-  deshacer esa actualización y la versión anterior no puede leer secretos sellados; Estado las nombra hasta que la poda del
-  actualizador (o usted) las elimine. Elimínelas cuando ya no necesite volver atrás. Para sellar usted mismo los secretos de las
-  copias programadas y manuales en cualquier momento, ejecute `denis user scrub-backups` (con el `--data-dir` de la instalación);
-  imprime lo que cambió y puede ejecutarse de nuevo. `denis user scrub-backups --include-update-copies` sella además las copias
-  previas a la actualización: hágalo solo cuando ya no necesite volver a una versión anterior, porque después una reversión a una copia
-  así no puede leer las aplicaciones de autenticación y cada persona configura la suya de nuevo. A esto no llegan: las copias que usted
-  haya hecho en otro sitio, las copias de clientes subidas a un MSP (`backups/from-agents/`, nunca se abren) y, en PostgreSQL, el
-  registro de escritura anticipada, su archivo WAL, las copias base anteriores y las réplicas en streaming, que pueden conservar los
-  valores antiguos después de `VACUUM (FULL)`: rótelos (o protéjalos como la base de datos) tras la actualización.
+* **Copias hechas antes de la actualización.** Una vez que la base de datos activa ya no contiene ningún secreto en
+  claro, DENIS recorre una vez su propia carpeta `backups`: las copias programadas y manuales reciben el mismo sellado
+  en el sitio (se conserva su fecha), así que ya no guardan los secretos legibles. Las copias que hizo el actualizador
+  antes de la actualización (`denis-before-…`, también las de cada inquilino bajo `backups/tenants/`) se dejan
+  exactamente como están, porque existen para deshacer esa actualización y la versión anterior no puede leer secretos
+  sellados; Estado las nombra hasta que la poda del actualizador (o usted) las elimine. Elimínelas cuando ya no
+  necesite volver atrás. Para sellar usted mismo los secretos de las copias programadas y manuales en cualquier
+  momento, ejecute `denis user scrub-backups` (con el `--data-dir` de la instalación); imprime lo que cambió y puede
+  ejecutarse de nuevo. `denis user scrub-backups --include-update-copies` sella además las copias previas a la
+  actualización: hágalo solo cuando ya no necesite volver a una versión anterior, porque después una reversión a una
+  copia así no puede leer las aplicaciones de autenticación y cada persona configura la suya de nuevo. Desde la 4.10.1
+  las copias que hizo un inquilino por sí mismo reciben el mismo sellado, una vez cuando arranca el inquilino y con la
+  orden. A esto no llegan: las copias que usted haya hecho en otro sitio, las copias de clientes subidas a un MSP
+  (`backups/from-agents/`, nunca se abren) y, en PostgreSQL, el registro de escritura anticipada, su archivo WAL, las
+  copias base anteriores y las réplicas en streaming, que pueden conservar los valores antiguos después de `VACUUM
+  (FULL)`: rótelos (o protéjalos como la base de datos) tras la actualización.
 * **Si `secrets.key` se pierde o se sustituye.** Como con las credenciales de integraciones, un secreto sellado no puede leerse. Una
   instalación única arranca igualmente (para un secreto de aplicación de autenticación el arranque nunca se detiene y el secreto nunca
   se elimina), y el registro y la página Estado nombran las cuentas afectadas; sus códigos de autenticación se rechazan: esas
@@ -1089,7 +1217,7 @@ cambio de la clave maestra cubre también estos valores.
 - [ ] Ejecutar como usuario sin privilegios con capacidades (la unidad systemd lo hace); directorio de la base de datos `0700`.
 - [ ] Definir `--public-url` y hacer que la gente añada una clave de acceso o una aplicación de autenticación; exigir un segundo paso (*Ajustes* → *Inicio de sesión y seguridad*), o el inicio solo con clave de acceso para los administradores.
 - [ ] Decidir cuáles de las conexiones salientes predeterminadas anteriores quiere, y desactivar el resto.
-- [ ] Cuentas nominales individuales; *visor* de forma predeterminada; pocos administradores; revisar el registro de auditoría.
+- [ ] Cuentas nominales individuales; *lector* de forma predeterminada; pocos administradores; revisar el registro de auditoría.
 - [ ] Rotar los tokens de agente cuando cambien el personal o el hardware; revocar los tokens de agentes retirados.
 - [ ] Si activa la entrada de syslog: liste solo las direcciones que envían, prefiera TCP o TLS a UDP, manténgala en la red de gestión y compruebe la retención y el tope de filas.
 - [ ] Respaldar la base de datos; probar una restauración.
@@ -1098,17 +1226,16 @@ cambio de la clave maestra cubre también estos valores.
 
 ## Verificación realizada
 
-* Pruebas unitarias y de integración (más de 780 en la caja) que incluyen pruebas negativas: acceso sin autenticar a cada ruta, cada
+* Pruebas unitarias y de integración (más de 9000) que incluyen pruebas negativas: acceso sin autenticar a cada ruta, cada
   rol en cada tipo de ruta, indicadores de sesión y cookie, bloqueo, cabecera CSRF, rebinding, vinculación y revocación de tokens,
   límites de frecuencia de tokens de API, CSV y HTML hostiles, secretos nunca devueltos por ningún punto de conexión de ajustes.
-* Fuzzing guiado por cobertura (libFuzzer) con 23 objetivos sobre los analizadores de entradas no confiables: las tramas capturadas y
+* Fuzzing guiado por cobertura (libFuzzer) con 42 objetivos sobre los analizadores de entradas no confiables: las tramas capturadas y
   toda la ruta por trama del hilo de captura, las respuestas de inicio de sesión con clave de acceso, el feed de ciclo de vida de
   fabricantes, los túneles espejo (ERSPAN, GRE, VXLAN, Geneve), respuestas DNS, el informe de agente, el volcado SNMP sin procesar,
   los decodificadores de protocolos industriales (incluidos los lectores de capa 2 y BER y el reensamblado de fragmentos IP), los
   archivos SCL cargados, las cabeceras de extensión IPv6 y los mensajes de identidad, las respuestas SNMP y SNMPv3, los banners de
-  dispositivos, los analizadores de respuestas de los conectores de aplicación, el canal de gestión del MSP y la importación CSV de
-  activos. Catorce de ellos se ejecutaron unos cinco minutos cada uno en 2026 (no hay constancia de una ejecución así para los más
-  nuevos, como los túneles espejo, el reensamblado de fragmentos IP y el canal del MSP) y encontraron dos fallos reales en los ocho
+  dispositivos, los analizadores de respuestas de los conectores de aplicación, el canal de gestión del MSP, las listas de amenazas, la contabilidad RADIUS, syslog y la importación CSV de activos.
+  Catorce de los 23 primeros se ejecutaron unos cinco minutos cada uno en 2026 (no hay constancia de una ejecución así para los demás, como los túneles espejo, el reensamblado de fragmentos IP y el canal del MSP) y encontraron dos fallos reales en los ocho
   primeros objetivos (un banner y una cadena hexadecimal SNMP cortados dentro de un carácter de varios bytes), ambos corregidos; no
   consta ningún fallo en los demás. Cinco minutos es una prueba de humo, no una garantía: no se han hecho ejecuciones más largas. Las
   pruebas con tramas hostiles y de recuperación (unas 150 tramas mal formadas, 150 000 mutaciones, archivos de captura y de base de
@@ -1136,13 +1263,13 @@ cambio de la clave maestra cubre también estos valores.
 Explicaciones que antes se imprimían en las pantallas de la consola. La consola muestra una versión corta detrás del pequeño botón (i)
 junto a la etiqueta que explica; «Más en la documentación» en ella lleva aquí.
 
-* Permita que las personas inicien sesión a través de un proveedor de identidad (Entra ID, Okta, Google Workspace, Keycloak, cualquiera que hable OpenID Connect) en lugar de una contraseña local. El primer inicio de sesión de una identidad crea automáticamente una cuenta de visor para ella, identificada por su correo; amplíe su rol después como en cualquier otra cuenta. Si un correo ya pertenece a otra cuenta local, el inicio de sesión se rechaza hasta que un administrador vincule las dos explícitamente. Las cuentas locales, incluida la contraseña inicial de administrador, siguen funcionando junto a esto.
+* Permita que las personas inicien sesión a través de un proveedor de identidad (Entra ID, Okta, Google Workspace, Keycloak, cualquiera que hable OpenID Connect) en lugar de una contraseña local. El primer inicio de sesión de una identidad crea automáticamente una cuenta de lector para ella, identificada por su correo; amplíe su rol después como en cualquier otra cuenta. Si un correo ya pertenece a otra cuenta local, el inicio de sesión se rechaza hasta que un administrador vincule las dos explícitamente. Las cuentas locales, incluida la contraseña inicial de administrador, siguen funcionando junto a esto.
 * Opcional, con su propia clave: DENIS puede usar un proveedor de IA que usted configure para un conjunto creciente de funciones activables individualmente que se describen abajo. Cada llamada se factura a su propia cuenta con el proveedor que elija: DENIS no ejecuta ni aloja nada de esto. Solo se envía contexto compacto y ya procesado (el resumen y los motivos propios de una alerta, la etiqueta de un dispositivo), nunca tráfico sin procesar, nunca más de lo que necesita realmente la función que active.
 * El registro de decisiones anota quién reconoció, resolvió o reabrió qué alerta o incidente, cuándo y por qué. Tiene su propio periodo, independiente del ajuste anterior: permanece después de que las propias alertas e incidentes se hayan eliminado. De 90 a 3650 días; 1095 (3 años) es el predeterminado. Introduzca 0 para conservarlo para siempre. Contiene nombres de usuario y las notas que escribieron las personas, y ningún otro dato personal.
 * Una idea aproximada de cuánto se han usado realmente estas funciones: un recuento de llamadas y, cuando la propia respuesta del proveedor lo comunicó, su recuento de tokens. No es información de facturación exacta; consulte el panel de su proveedor para eso.
 * Añade a alertas y hallazgos un botón «Explicar con IA»: un resumen en lenguaje sencillo por clic. Nunca automático: solo se llama cuando hace clic en el botón, enviando solo el resumen, los motivos y la etiqueta de dispositivo propios de esa alerta o hallazgo. Desde la 4.6.0 el prompt de una alerta lleva además la propia descripción de DENIS de cada dirección que nombra la alerta (como máximo 12): la propia dirección de este dispositivo, privada (y si está dentro de una red que DENIS vigila), espacio de direcciones compartido (NAT de operador o una VPN), enlace local, loopback, multidifusión, reservada o pública, el nombre de un dispositivo del mismo sitio que el inventario tiene para ella, y quién abrió las conexiones cuando la regla lo registra. Se le dice al modelo que use estas descripciones y que nunca llame externa o pública a una dirección salvo que DENIS diga que es pública. Las mismas líneas forman parte de lo que envía el seguimiento y de su lista «Lo que se enviará».
 * Añade a las alertas un botón «Pedir la opinión de la IA» (llamado «Evaluar y explicar con IA» antes de la 4.6.0; compartido con el Análisis de comportamiento del dispositivo de abajo) y aporta la sección de evaluación: qué significa, una lectura de triaje (probablemente benigno / sospechoso / requiere investigación), qué podría pasar si se ignora y los pasos concretos siguientes, además de la estimación de riesgo propia de la IA en lenguaje sencillo, mostrada junto a la gravedad de DENIS (nunca en su lugar). Desde la 4.6.0 el diálogo de la alerta muestra el riesgo, la clasificación, el razonamiento y las comprobaciones sugeridas, y no el «qué significa» ni el «si se ignora» de la IA (la propia orientación de DENIS dice ambos); la respuesta los sigue llevando. Solo consultivo; DENIS nunca actúa por sí mismo sobre nada de ello. Solo se llama cuando hace clic en el botón, enviando los mismos datos de la alerta que la función de explicación anterior. Bajo la respuesta, los editores pueden hacer hasta seis preguntas de seguimiento sobre la misma alerta (una llamada al proveedor cada una, respuestas de como máximo 350 tokens). Cada una lleva los mismos datos que la evaluación más una copia abreviada de ella, las últimas preguntas y respuestas del hilo y, si la persona escribió una, una nota de como máximo 1000 caracteres en «Lo que sé», enviada como una afirmación no verificada que nunca cambia la gravedad ni la puntuación de DENIS. Una lista «Lo que se enviará» lo muestra antes de cada pregunta. La conversación no se guarda; solo se conserva una nota para la que la persona marque «Guardar también esto como nota en la alerta» (o guarde con «Guardar solo la nota»), en el registro de decisiones de la alerta, visible para todos los que pueden ver la alerta, y anotada en el registro de auditoría por longitud, nunca por el texto. Las propias respuestas de la IA nunca se guardan. Cuenta en las cifras de uso de abajo; sin un interruptor aparte.
-* Añade la vista de IA al Resumen del Panel (un conmutador **IA | Datos**, IA elegida primero): una breve visión general de la actividad de alertas del último día. Nunca se genera al abrir o actualizar el panel: una tarea en segundo plano la regenera por sí sola, solo cuando ha habido actividad de alertas nueva y significativa desde la última, como mucho cada pocos minutos.
+* Añade la vista de IA al Resumen del Panel (un switch **IA | Datos**, IA elegida primero): una breve visión general de la actividad de alertas del último día. Nunca se genera al abrir o actualizar el panel: una tarea en segundo plano la regenera por sí sola, solo cuando ha habido actividad de alertas nueva y significativa desde la última, como mucho cada pocos minutos.
 * Añade un botón «Preguntar a DENIS» junto a «Escanear ahora»: un panel que permanece abierto mientras se mueve entre pantallas, para cinco tipos de peticiones: preguntar por la actividad de alertas reciente («¿Qué ha cambiado en las últimas 24 horas?»), buscar un destino en el historial de tráfico propio de cada dispositivo («¿Ha hablado algo con 1.2.3.4?»), saltar directamente a una pantalla o página de Ajustes («Llévame a Topología», «Abre los ajustes de SSO»), hacer una pregunta práctica respondida desde la documentación real («¿Cómo añado un switch?»), o preguntar qué puede hacer. La IA nunca responde a partir de hechos inventados, ni actúa sobre un ajuste ni realiza acción alguna por sí misma: para una búsqueda solo elige cómo buscar, y DENIS ejecuta esa búsqueda; para una pregunta práctica solo describe una página real de la documentación. Solo se llama cuando hace una pregunta.
 * Añade una sección «Resumen de seguridad de IA» a sus informes periódicos (Ajustes → Funciones de IA → Informes de seguridad): dispositivos, dispositivos nuevos, actividad de alertas, hallazgos abiertos y riesgos aceptados durante el periodo del informe, en lenguaje sencillo. Se escribe una vez, cuando se genera y guarda un informe (con su horario actual, o «Generar ahora»), nunca con un temporizador propio aparte, y nunca para «Abrir un informe en vivo sin guardarlo» (ese enlace sigue siendo instantáneo y gratuito). Si la llamada a la IA falla, el informe se genera igualmente sin resumen.
 * Aporta una sección «Cambio de comportamiento» al mismo botón «Evaluar y explicar con IA», para alertas que describen un cambio respecto al patrón establecido de un dispositivo (destino nuevo, puerto nuevo, horas inusuales, volumen de tráfico inusual): lo que el dispositivo hace normalmente, comparado con lo que acaba de cambiar. Solo se ofrece en esos tipos de alerta: DENIS ya decidió que el cambio era significativo antes de que aparezca el botón. Solo se llama cuando hace clic en él.
@@ -1151,4 +1278,4 @@ junto a la etiqueta que explica; «Más en la documentación» en ella lleva aqu
 * El interruptor maestro: mientras está desactivado, DENIS nunca llama a ningún proveedor de IA para ninguna función de abajo, sea lo que sea que esté configurado o activado por debajo.
 * Cada una está desactivada de forma predeterminada y solo llama al proveedor de arriba para lo que dice abajo: nada se ejecuta en segundo plano salvo que su propia descripción lo diga.
 
-<!-- source-sha256: b2b8c3cbadefa4a6278f467743e616ac73eb2a2b0b1e6391fd5b941e227ec486 -->
+<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->

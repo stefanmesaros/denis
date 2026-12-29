@@ -3,12 +3,11 @@
 *Toto je strojový preklad, ktorý neskontroloval rodený hovoriaci slovenčiny. Záväzná je [anglická stránka](../../docs/threat-lists.md).*
 
 Zoznamy hrozieb sú zoznamy adries, sietí, doménových mien a webových adries, ktoré pridávate sami, popri zdrojoch v
-*Nastavenia → Údaje o softvéri → Zdroje zoznamov hrozieb*, čítané zo súboru, ktorý vložíte alebo nahráte, z webovej
+*Nastavenia → Dáta → Zdroje zoznamov hrozieb*, čítané zo súboru, ktorý vložíte alebo nahráte, z webovej
 adresy, zo servera TAXII 2.1 alebo zo zdroja MISP. DENIS nedodáva žiadny zoznam a zo zoznamu, ktorý ste
 nevytvorili, nič nesťahuje. Za zoznamy, ktoré pridáte, zodpovedáte vy. Táto stránka opisuje, čo v tejto verzii
 existuje: zoznamy, ich limity a nastavovacie API, obrazovku, na ktorej ich spravujete, formáty a pravidlá
-sťahovania, detekčné pravidlá, ktoré ich používajú, a čo to stojí. Blokovanie zo zoznamu príde v neskoršom kroku;
-obrazovka už voľbu akcie ukladá.
+sťahovania, detekčné pravidlá, ktoré ich používajú, blokovanie zo zoznamu a čo to stojí.
 
 ## Zoznamy, limity a nastavovacie API
 
@@ -94,15 +93,16 @@ index.
 
 API dáva každému zoznamu jeden `state` s `reason` a `next_actions` (4.5): `all_off` (globálny prepínač je vypnutý;
 ďalšia akcia `enable_lists`), `off` (`enable`), `fetching`, `problem` (`refresh` alebo `send_entries` a `edit`),
-`waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `stale` a `working`. `rule_off` sa
+`waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `rule_unknown` (4.10.1), `stale` a `working`. `rule_off` sa
 uvádza namiesto `working`, keď nebeží žiadne detekčné pravidlo, ktoré používa typy záznamov zoznamu: dôvod
 `rule_not_switched_on` pre pravidlo, ktoré je v tomto vydaní nové a nikto ho ešte nezapol (pri povýšení tri
 pravidlá zoznamov prídu vypnuté), `rule_switched_off` pre vypnuté; ďalšia akcia `open_rules`. Stačí jedno bežiace
-pravidlo (zoznam mien a adries so zapnutým pravidlom adries nie je `rule_off`). `stale` sa uvádza namiesto
+pravidlo (zoznam mien a adries so zapnutým pravidlom adries nie je `rule_off`). `rule_unknown` (dôvod `rules_unreadable`) sa tam uvádza vtedy, keď sa nastavenia pravidiel
+nedali prečítať, takže DENIS nevie určiť, či zoznam nejaké pravidlo používa. `stale` sa uvádza namiesto
 `working` pre sťahovaný zoznam, ktorého posledné úspešné stiahnutie je staršie než tri intervaly a hodina (dôvod
 `no_recent_success`, ďalšia akcia `refresh`); vložený alebo nahraný zoznam nikdy nie je zastaraný.
 
-**Limity** (celkový počet môžete znížiť, žiadny zvýšiť): 100 zoznamov; 500 000 záznamov v jednom zozname;
+**Obmedzenia** (celkový počet môžete znížiť, žiadny zvýšiť): 100 zoznamov; 500 000 záznamov v jednom zozname;
 2 000 000 záznamov vo všetkých zoznamoch; 64 MiB textu záznamov v jednom zozname; jedno stiahnutie najviac 32 MiB.
 Zápis, ktorý by limit prekročil, sa odmietne celý a staré záznamy ostanú. O pamäti a rýchlosti pozri „Čo to
 stojí“.
@@ -186,15 +186,14 @@ Text musí byť UTF-8; riadok, ktorý nie je, sa preskočí. Značka poradia baj
 
 ### Obyčajný text
 
-Jeden záznam na riadok. Prijíma sa: adresa IPv4 alebo IPv6, sieť v zápise CIDR (`203.0.113.0/24`), DNS meno, URL
-so schémou (`http`, `https`, `ftp`) alebo bez nej (`bad.example/path`), `address:port` a `name:port` (port sa
+Jeden záznam na riadok. Prijíma sa: adresa IPv4 alebo IPv6, sieť v zápise CIDR (`203.0.113.0/24`), DNS meno, URL so schémou (`http`, `https`) alebo bez nej (`bad.example/path`, číta sa ako `http`), `address:port` a `name:port` (port sa
 vypustí), `*.example.com` a `.example.com` (meno a všetko pod ním) a riadky súboru hosts (`0.0.0.0 bad.example`,
 berie sa každé meno za adresou; `localhost` a podobné sa preskočia). Zneškodnené podoby sa čítajú ako skutočné:
 `hxxp://`, `hxxps://`, `evil[.]example`, `evil(.)example`, `evil[dot]example`, `[:]`, `[://]`.
 
 Riadky komentárov začínajú `#`, `;` alebo `//`; ` # note` alebo ` ; note` za záznamom sa odreže. Z bežného riadka
 sa použije iba prvý token. Preskočené a spočítané: riadky príliš dlhé alebo nie v UTF-8, jednoslovné mená
-(`localhost`, hashe), neplatné adresy (`999.1.1.1`), iné schémy URL (`javascript:`, `file:`).
+(`localhost`, hashe), neplatné adresy (`999.1.1.1`), iné schémy URL (`ftp:`, `javascript:`, `file:`).
 
 ### CSV a iný oddeľovaný text
 
@@ -290,7 +289,7 @@ prihlasovacím údajom zapečateným raz pre každý zoznam.
 
 ## Používanie obrazovky
 
-*Nastavenia → Údaje o softvéri → Zdroje zoznamov hrozieb*, pod zabudovanými zdrojmi (abuse.ch, Spamhaus, Tor),
+*Nastavenia → Dáta → Zdroje zoznamov hrozieb*, pod zabudovanými zdrojmi (abuse.ch, Spamhaus, Tor),
 skupina **Vaše vlastné zoznamy**. Iba správcovia; editor alebo čitateľ namiesto nej uvidí krátku poznámku.
 
 **Hore.** *Používať moje vlastné zoznamy* je prepínač pre všetky vaše zoznamy (vypnuté: nič sa neporovnáva ani
@@ -349,9 +348,9 @@ opísané pod „Čo robí blokovanie zo zoznamu“.
 
 ## Čo robí blokovanie zo zoznamu (4.5, experimentálne)
 
-Zoznam s akciou *Upozorniť a pripraviť blokovanie* urobí z každého zhodného záznamu **jedno pripravené blokovanie**
-v stave *Čaká na vaše schválenie* (Reagovať; najviac 50 čakajúcich; po obvyklom počte dní bez schválenia sa
-zatvorí). Nikdy sa nevykoná sám: otvoríte ho, prečítate plán a zadáte heslo.
+Zoznam s akciou *Upozorniť a pripraviť blokovanie* urobí z každého zhodného záznamu **jedno pripravené blokovanie** v
+stave *Čaká na vaše schválenie* (Reagovať; najviac 50 čakajúcich, a od 4.10.1 najviac 10 na jedno zariadenie; po
+obvyklom počte dní bez schválenia sa zatvorí). Nikdy sa nevykoná sám: otvoríte ho, prečítate plán a zadáte heslo.
 
 * Uvedené **meno**: *Zablokovať doménu* na firewalle alebo smerovači, ktorý vie blokovať podľa mena (FortiGate, Palo
   Alto, MikroTik; UniFi a Omada nevedia, pozri [Vynucovanie](enforcement.md)). Je to blokovanie **pre celú sieť**:
@@ -366,11 +365,13 @@ zatvorí). Nikdy sa nevykoná sám: otvoríte ho, prečítate plán a zadáte he
 * DENIS nikdy nepripraví blokovanie mena, ktoré chráni (vlastné koncové body, verejné resolvery, vlastné meno
   konektora, vaše chránené mená).
 
-Zoznam nastavený na *Automatické blokovanie* použije blokovanie **mena** sám, **experimentálne a predvolene
-vypnuté**: iba, kým je zapnuté automatické vynucovanie s oboma laboratórnymi prepínačmi, na vybavení, ktoré
-blokovanie mena ponúka, na obmedzený čas, v rámci hodinového limitu automatických akcií, najviac raz na meno za deň
-a nikdy, keď má plán varovanie alebo odmietnutie (teda nikdy záložné blokovanie adries). Každé sa audituje
-(`nac.automation.lists.run`) a oznámi s odkazom na vrátenie.
+Zoznam nastavený na *Automatické blokovanie* použije blokovanie **mena** sám, **experimentálne a predvolene vypnuté**:
+iba, kým je zapnuté automatické vynucovanie s oboma laboratórnymi prepínačmi, na vybavení, ktoré blokovanie mena
+ponúka, na obmedzený čas, v rámci hodinového limitu automatických akcií, najviac raz na meno za deň a nikdy, keď má
+plán varovanie alebo odmietnutie (teda nikdy záložné blokovanie adries). Každé sa audituje
+(`nac.automation.lists.run`) a oznámi s odkazom na vrátenie. Dôvod, ktorý môže pominúť (firewall neodpovedá, hodinový
+limit je vyčerpaný), sa skúsi znova najviac päťkrát, zakaždým po dlhšom čakaní (4.10.1). Keď to DENIS vzdá, zapíše do
+auditného záznamu `nac.automation.lists.skipped` a pošle správu, a pripravené blokovanie zostane pre človeka.
 
 ## Bezpečné sťahovanie
 
@@ -424,12 +425,14 @@ nezmení, zoznam sa používa ďalej a zaznamená krátku chybu, napríklad `fet
 prihlasovací údaj. Zoznam ukazuje, kedy naposledy fungoval (`last_ok_at`), poslednú chybu a kedy je ďalší termín
 (`next_fetch_at`).
 
-**Nezmenené zdroje.** Ďalšie stiahnutie jedného súboru sa opýta „zmenilo sa to od tohto `ETag` /
-`Last-Modified`?“. Pri „nie“ záznamy ostanú a keďže sú stále uvedené, počítajú sa ako znova videné, takže
-nezmenený zdroj nikdy nezostarne. Zoznam TAXII sa pýta iba na to, čo pribudlo po kurzore posledného úplného
-stiahnutia; zdroj MISP číta iba udalosti zmenené od posledného úplného stiahnutia. Tieto prírastkové stiahnutia
-**pridávajú**: záznam, ktorý zdroj medzitým odstránil, opustí zoznam cez vekový limit, nie hneď. (Takým zoznamom
-nastavte vekový limit.)
+**Nezmenené zdroje.** Ďalšie stiahnutie jedného súboru sa opýta „zmenilo sa to od tohto `ETag` / `Last-Modified`?“.
+Pri „nie“ záznamy ostanú a keďže sú stále uvedené, počítajú sa ako znova videné, takže nezmenený zdroj nikdy
+nezostarne. Zoznam TAXII sa pýta iba na to, čo pribudlo po kurzore posledného úplného stiahnutia; zdroj MISP číta iba
+udalosti zmenené od posledného úplného stiahnutia. Tieto prírastkové stiahnutia **pridávajú**: záznam, ktorý zdroj
+označí ako stiahnutý (STIX `revoked`, MISP `deleted`), opustí zoznam pri najbližšom stiahnutí (od 4.10.1); ten, ktorý
+zdroj odstránil bez slova, odíde cez vlastné `valid_until`, alebo, keď žiadne nemá, cez vekový limit. (Takým zoznamom
+nastavte vekový limit.) Od 4.10.1 DENIS taký zdroj počas vekového limitu trikrát prečíta odznova, takže záznam, ktorý
+zdroj stále uvádza, nezostarne; pri zdroji MISP je to 1 000 najnovších udalostí.
 
 **Bod, od ktorého pokračovať.** Kurzor, ktorý zdroj pošle (dátum TAXII `X-TAXII-Date-Added-Last`, čas najnovšej
 udalosti MISP), sa pred uložením skontroluje: musí to byť platný čas (pri TAXII `YYYY-MM-DDTHH:MM:SS[.fraction]Z`),
@@ -498,10 +501,8 @@ záznam, zariadenie a dôkazy. Podrobnosti, skóre a falošné poplachy sú v
   nespotrebujú.
 * **Podľa zákazníka.** Pravidlá čítajú zoznamy svojej inštalácie (na serveri s tenantmi svojho tenanta) a žiadne
   iné.
-* **Na zachytávanie názvov serverov a obyčajných požiadaviek HTTP** (neskorší krok) má porovnávač už vstupný bod,
-  `Detector::list_names`, ktorý berie dávku hodnôt `Sighting` (`threat_lists::sighting`): meno, ako bolo videné
-  (`lookup`, `tls_name`, `http`), klienta, adresu servera a pri HTTP cieľ požiadavky. Zachytávacia strana ich
-  zostaví a zavolá ho; žiadne pravidlo sa nemení.
+* **Názvy serverov a obyčajné požiadavky HTTP** sa posudzujú aj tam, kde je zapnuté ich zachytávanie: pozri
+  [Čítanie názvov serverov a webových adries](#čítanie-názvov-serverov-a-webových-adries-voliteľné).
 
 ### Použitie zoznamu vo vlastných pravidlách
 
@@ -527,8 +528,7 @@ inštalácii), obnoviť a odstrániť ho, ale nie zmeniť jeho zdroj. MSP ho mô
 ### Nápoveda od toku k menu
 
 Tok nesie iba adresy, takže tok nikdy nemôže zodpovedať menu. Aby sa upozornenie lepšie čítalo, DENIS v pamäti drží
-pre každé zariadenie adresy, ktorými mu DNS odpovedalo, a pre ktoré mená, desať minút (vlastný čas životnosti
-odpovede pasívne DNS nezaznamenáva, takže sa predpokladá päť minút plus päť minút rezervy). Je to ohraničené:
+pre každé zariadenie adresy, ktorými mu DNS odpovedalo, a pre ktoré mená, desať minút (päť minút plus päť minút rezervy; vlastný čas životnosti odpovede sa tu nepoužíva). Je to ohraničené:
 najviac 128 adries na zariadenie a 50 000 spolu (plná mapa nové záznamy odmieta a počíta ich), do databázy sa nič
 nezapisuje a reštart ju vyprázdni.
 
@@ -615,8 +615,8 @@ takže staré upozornenie sa neskôr číta rovnako:
 * **Spojenie**: zariadenie a jeho adresa, vzdialená adresa, port služby a protokol, bajty odoslané a prijaté v tom
   10-sekundovom okne (tak, ako ich vidí zariadenie), celkový počet paketov (oba smery spolu), okno a agent (alebo
   vlastné zachytávanie tohto servera), ktorý to videl. V tejto verzii sa nezaznamenáva, a tak sa to aj povie:
-  zdrojový port, pakety po smeroch, prvý a posledný paket v okne, či sa dokončil TCP handshake, zachytávacie
-  rozhranie, DNS TTL a reťazec CNAME.
+  zdrojový port, pakety po smeroch, prvý a posledný paket v okne, či sa dokončil TCP handshake a zachytávacie
+  rozhranie. (Čas životnosti DNS a reťazec CNAME sa od 4.10.0 zaznamenávajú pri samotnom mene, pozri [Pasívne DNS](passive-dns.md#čas-životnosti-a-reťazec-cname).)
 * **Doména alebo služba**: každé meno so svojím zdrojom. *Zaznamenané TLS SNI* a *Zaznamenaný HTTP Host* sú mená,
   ktoré zachytávanie mien prečítalo v spojení z tohto zariadenia na túto adresu. *Priradené cez DNS (odvodené)* je
   meno, pre ktoré pasívne DNS dalo tomuto zariadeniu adresu: je to odvodenie, nikdy „zariadenie navštívilo túto
@@ -727,4 +727,4 @@ najhoršie z 20 okien:
   zo šiestich okien hlási Stav ako pri každom pravidle. Povolenka mapy nápovedy sa pripočíta k stropu pre stav
   nových pravidiel (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: 253d5eb1a72bccda953f65fc7f33df48cdf0a598d7b773e515591df0b18ab9d7 -->
+<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->

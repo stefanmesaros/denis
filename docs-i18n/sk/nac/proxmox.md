@@ -43,10 +43,10 @@ Na šablóne sa nikdy nekoná. Na hosťovi na chránenom zozname sa nikdy nekon�
    * `VM.Config.Network` na zmenu možností a pravidiel firewallu hosťa a linky sieťového zariadenia (potrebuje ho aj stará izolácia),
    * `VM.Monitor` (Proxmox 7) alebo `VM.GuestAgent.Audit` (Proxmox 8), aby sa DENIS mohol hosťovského agenta pýtať na adresy (voliteľné; bez toho sa hosť nájde len podľa adries v jeho konfigurácii) **[verify]**.
    Pre karanténnu množinu IP a pre kontroly, že firewall je zapnutý, token navyše potrebuje `Sys.Audit` na `/` (čítanie možností klastrového firewallu a množín IP) a `Sys.Modify` na `/` (zmena množiny IP). Proxmox nemá pre klastrový firewall užšie oprávnenie **[verify]**. Ak karanténu nepoužívate, stačí samotné `Sys.Audit`. Odškrtnite *Privilege Separation* alebo dajte rolu samotnému tokenu.
-2. **Nastavenia konektora** v *Sieť → Zariadenia* → **Proxmox VE** → **Pridať…**: **základná URL** (`https://<host>:8006`), **používateľ tokenu** (`user@realm`, napríklad `denis@pve`), **id tokenu**, **tajomstvo tokenu**, či **overovať TLS certifikát** (Proxmox dodáva na každom uzle samopodpísaný certifikát, takže ho nechajte vypnutý len vtedy, keď ste ho nenahradili), a *Nikdy nedávať do karantény týchto hostí*: `100`, `qemu/100`, `pve1/100` alebo `pve1/lxc/100`. **Na tento zoznam dajte hosťa, v ktorom beží samotný DENIS.**
+2. **Nastavenia konektora** v *Sieť → Sieťové prvky* → **Proxmox VE** → **Pridať…**: **základná URL** (`https://<host>:8006`), **používateľ tokenu** (`user@realm`, napríklad `denis@pve`), **id tokenu**, **tajomstvo tokenu**, či **overovať TLS certifikát** (nechajte zaškrtnuté; Proxmox dodáva na každom uzle samopodpísaný certifikát, takže do poľa *Pripnutý certifikát* vložte CA klastra, `/etc/pve/pve-root-ca.pem`, alebo overovanie odškrtnite v laboratóriu), a *Nikdy nedávať do karantény týchto hostí*: `100`, `qemu/100`, `pve1/100` alebo `pve1/lxc/100`. Uzol v položke je iba poznámka pre vás: číslo je v klastri jedinečné a hosť, ktorý sa presunul na iný uzol, zostáva chránený. **Na tento zoznam dajte hosťa, v ktorom beží samotný DENIS.**
 3. **Karanténna množina IP (voliteľná).** Vytvorte klastrovú množinu IP (Datacenter, Firewall, IPSet) a **vlastné pravidlá**, ktoré ju používajú: napríklad bezpečnostnú skupinu, ktorá povoľuje, čo hosť v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zahadzuje, zahrnutú vo firewalle hostí, alebo pravidlá datacentra. DENIS ich nikdy nevytvára. Názov množiny zadajte do *Názov karanténnej množiny IP*. Ak ho necháte prázdny, karanténa je vypnutá.
 4. **Firewall musí byť zapnutý.** Proxmox uplatňuje nastavenia firewallu hosťa len vtedy, keď je firewall zapnutý pre datacenter (Datacenter, Firewall, Options), pre uzol a pre hosťa, a sieťové zariadenie sa filtruje len vtedy, keď je na ňom zaškrtnuté *Firewall*. Pri nových akciách to DENIS kontroluje a odmietne, ak to tak nie je (blokovanie toku navyše potrebuje zapnutý vlastný firewall hosťa; DENIS kvôli tomu firewall nikdy nezapína). Stará izolácia to nekontroluje, ako predtým: nastaví vlastné možnosti hosťa a nič iné.
-5. **Blokovanie tokov:** *Povoliť DENIS vytvárať pravidlá zamietnutia na tomto Proxmoxe* zaškrtnite len vtedy, keď prijímate, že DENIS zapisuje pravidlá do firewallov vašich hostí. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+5. **Blokovanie tokov:** *Povoliť DENIS vytvárať pravidlá zamietnutia na tomto Proxmoxe* zaškrtnite len vtedy, keď prijímate, že DENIS zapisuje pravidlá do firewallov vašich hostí. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Ako sa umiestňuje blokovanie toku
 
@@ -70,8 +70,11 @@ Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[ver
 * Nové pravidlo alebo politika zastaví nové spojenia. Paketový filter prijíma pakety v stavoch sledovania spojení `ESTABLISHED` a `RELATED` pred politikou, takže už otvorené spojenie môže zostať. API nemá volanie, ktoré by vyprázdnilo tabuľku sledovania hosťa. Spätné čítanie potvrdzuje uloženú konfiguráciu; `pve-firewall` prekompiluje sadu pravidiel podľa vlastného plánu a žiadne volanie nepotvrdí, že to už dobehol.
 * Zmena možností firewallu alebo pravidla potrebuje len `VM.Config.Network` na hosťovi.
 
+* `GET /nodes` vypisuje uzly s ich `status` (`online`, `offline` alebo `unknown`; zdokumentované v prehliadači API, neoverené na klastri).
+
 ## Obmedzenia
 
+* Kým je uzol klastra mimo prevádzky, hostí na ňom sa nedá prečítať. DENIS ich vynechá iba vtedy, keď sám klaster hlási uzol ako offline a adresu má práve jeden hosť, ktorého sa dá prečítať (4.10.1); plán uzol pomenuje. Keď adresu nemá žiadny hosť, ktorého sa dá prečítať, alebo sa hosťa nedá prečítať z iného dôvodu, odmietne.
 * Jedna adresa na požiadavku: pre akcie s hostiteľom aj pre toky sa prijíma IPv4 aj IPv6.
 * Prevádzka medzi dvoma hosťami na tom istom mostíku sa filtruje len vtedy, keď je firewall zapnutý pre oboch, a pravidlo na jednom nepokrýva druhého.
 * Stará izolácia nastavuje možnosti hosťa pre všetky jeho sieťové zariadenia; či sa zariadenie bez zaškrtnutého *Firewall* filtruje, rozhoduje Proxmox a DENIS to na starej ceste nekontroluje.
@@ -90,9 +93,9 @@ Inštancie zo starších verzií fungujú ďalej a nič sa im nemení: tá istá
 
 So zaškrtnutým **Čítať virtuálne stroje tohto hostiteľa (len čítanie)** (pre nový konektor zaškrtnuté; konektor vytvorený pred 4.4 zostáva vypnutý, kým to nezaškrtnete) DENIS číta virtuálne stroje a kontajnery klastra a kreslí každý pod hostiteľom (uzlom), na ktorom beží, s mostíkom jeho sieťového zariadenia ako portom. Posielajú sa len požiadavky `GET`, s tým istým tokenom, adresou a nastavením certifikátu ako zvyšok tohto konektora. Stačí token s rolou PVEAuditor na `/` (len čítanie). Označenia dôkazov:
 
-* `documented` (skontrolované 2026-11-02): `GET /api2/json/cluster/resources?type=vm` a jeho polia `node`, `vmid`, `name`, `status`, `type` (`qemu` alebo `lxc`) a `template`, prečítané z klienta vygenerovaného zo schémy API (oficiálna stránka prehliadača API bola príliš veľká na prečítanie vcelku); obálka odpovede `{"data": ...}` a hlavička `PVEAPIToken=user@realm!tokenid=secret` (Proxmox wiki); riadok sieťového zariadenia `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` a cloud-init `ipconfigN: ip=10.1.2.3/24` (manuál `qm.conf` Proxmoxu).
-* `best guess` (neskontrolované na klastri): tvar kontajnera `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...` a že `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` na ten token odpovedá.
-* `verified`: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny klaster Proxmox neodpovedal.
+* **zdokumentované** (skontrolované 2026-11-02): `GET /api2/json/cluster/resources?type=vm` a jeho polia `node`, `vmid`, `name`, `status`, `type` (`qemu` alebo `lxc`) a `template`, prečítané z klienta vygenerovaného zo schémy API (oficiálna stránka prehliadača API bola príliš veľká na prečítanie vcelku); obálka odpovede `{"data": ...}` a hlavička `PVEAPIToken=user@realm!tokenid=secret` (Proxmox wiki); riadok sieťového zariadenia `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` a cloud-init `ipconfigN: ip=10.1.2.3/24` (manuál `qm.conf` Proxmoxu).
+* **najlepší odhad** (neskontrolované na klastri): tvar kontajnera `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...` a že `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` na ten token odpovedá.
+* **overené**: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny klaster Proxmox neodpovedal.
 
 Obmedzenia a čo sa vynecháva:
 
@@ -118,11 +121,14 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
   odmietnuté s vysvetlením prečo.
 * **Uvoľnenie nájde hosťa podľa jeho id a jednej zaznamenanej hardvérovej adresy**: sieťové zariadenie pridané alebo znova vygenerované
   medzitým už nespôsobí, že uvoľnenie zlyhá navždy; výsledok to povie. Plán a použitie si ponechávajú presnú kontrolu.
-* **Uvoľnenie izolácie sa najprv pozrie.** Staré možnosti firewallu vracia len vtedy, keď hosť stále má izoláciu
-  DENIS (`enable=1`, `DROP`, `DROP`). Možnosti, ktoré niekto medzitým nastavil, sa nechajú tak a výsledok to povie;
-  DENIS nikdy nevypne firewall hosťa, ktorý niekto medzitým zapol.
+* **Uvoľnenie izolácie sa najprv pozrie.** Staré možnosti firewallu vracia len vtedy, keď hosť stále má izoláciu DENIS
+  (`enable=1`, `DROP`, `DROP`). Možnosti, ktoré niekto medzitým nastavil, sa nechajú tak a výsledok to povie; DENIS
+  nikdy nevypne firewall hosťa, ktorý niekto medzitým zapol. Od 4.10.1 akcia zostáva otvorená, kým sú niektoré z nich
+  stále také, ako ich DENIS nastavil (nižšie).
 * **Sieťové zariadenie, ktorého firewall nie je zaškrtnutý** (pridané alebo zmenené po izolácii), necháva akciu aktívnu s
   upozornením: prevádzka cez neho sa nefiltruje.
+* **Karanténa hosťa, ktorá nič nefiltruje** (firewall hosťa alebo uzla je vypnutý, alebo sieťové zariadenie nie je
+  zaškrtnuté), sa ako varovanie zobrazí v pláne. Položka sa vytvorí a akcia je *nepotvrdená*, kým sa firewall nezapne.
 * **Karanténa množinou IP sleduje adresu.** Položkou je adresa hosťa v čase blokovania. Keď
   konfigurácia alebo agent hosťa ukazujú, že tú adresu už nemá, akcia zostáva aktívna s upozornením;
   položka môže teraz zasahovať iný stroj. Uvoľnite ju a dajte hosťa do karantény znova.
@@ -140,4 +146,22 @@ Zdokumentované z kódu; laboratórny beh rozhodne, čo na hosťovi znamená nen
   vypnutý (začnú znova platiť, keď sa zapne), sú odchýlky, nikdy „preč“.
 * Keď DENIS nedokáže prečítať vlastný záznam akcií, kontroly „už držané“ odmietnu.
 
-<!-- source-sha256: 7c3894488c2d5453ea651114832e93b1fc0cc01a6ca6a6c2dd71c8c8549d5c30 -->
+## 4.10.1: vlastné pravidlá hosťa a neskôr zmenené možnosti
+
+Zdokumentované podľa kódu; neskúšané na skutočnom klastri.
+
+* **Hosť s vlastnými zapnutými pravidlami firewallu, ktoré prepúšťajú prevádzku, sa nedá izolovať.** Proxmox uplatní
+  pravidlo pred politikou, takže pravidlo `ACCEPT` alebo bezpečnostná skupina by prevádzku cez izoláciu prepúšťali
+  ďalej. Plán sa odmietne, vypíše pravidlá a na hosťovi nič nezmení. Vypnite pravidlá v Proxmoxe a naplánujte znova.
+* **Kontrola sa pýta, či blokovanie funguje, nielen či sú tam nastavenia DENIS.** Izolácia alebo blokovanie toku je
+  odchýlka, keď bol firewall vypnutý pre datacentrum, uzol (oboje aj pri karanténe), hosťa (blokovanie toku) alebo sieťové zariadenie, a
+  izolácia aj vtedy, keď odvtedy pribudlo pravidlo, ktoré prepúšťa prevádzku.
+* **Niekto zmenil iba niektoré z možností, ktoré nastavil DENIS** (*Firewall*, *Input Policy*, *Output Policy*),
+  napríklad vypol firewall hosťa a dve politiky `DROP` nechal. Uvoľnenie nechá všetky, pomenuje tie, ktoré sú stále
+  také, ako ich DENIS nastavil, a akcia zostane otvorená; pravidelná kontrola to hlási ako odchýlku. Nastavte možnosti
+  v Proxmox VE tak, ako ich chcete, a akciu uvoľnite znova: zavrie sa, keď nezostane nič, čo nastavil DENIS. Keď je
+  to, čo zostalo, to, čo chcete, zvoľte *Vyriešené ručne…* a potvrďte, že to preberáte
+  ([Vynucovanie](../enforcement.md)).
+* **Niekto zmenil všetky**: možnosti sú jeho, uvoľnenie ich nechá, povie to a akciu zavrie, ako predtým.
+
+<!-- source-sha256: e14c9d7e0da4f018a6fdb9d4f0937bea1d986e4b1fa63021ea1a125ff2168de7 -->

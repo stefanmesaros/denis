@@ -64,9 +64,9 @@ skontrolovať. „Stav“ je poctivé hodnotenie správcu projektu; „čiastoč
 
 | Požiadavka (téma) | Mechanizmus DENIS | Dôkaz | Stav |
 |---|---|---|---|
-| Bezpečný už od návrhu, podľa rizika | Model hrozieb s tabuľkou opatrení po jednotlivých aktívach; posudzovania návrhu a kontroly kódu pred vydaniami; bezpečnostný model vynucovania je spísaný | [docs/security.md](../security.md) (Model hrozieb), [NAC.md](../../../NAC.md), záznamy z posudzovania v zdrojovom repozitári (`archive/CODE_REVIEW_*.md`, nie vo verejnom repozitári) | čiastočne: zatiaľ žiadne nezávislé posúdenie |
+| Bezpečný už od návrhu, podľa rizika | Model hrozieb s tabuľkou opatrení po jednotlivých aktívach; posudzovania návrhu a kontroly kódu pred vydaniami; bezpečnostný model vynucovania je spísaný | [docs/security.md](../security.md) (Model hrozieb), [NAC.md](../../../NAC.md), záznamy z posudzovania, ktoré uchováva správca projektu a audítorom ich dá na požiadanie | čiastočne: zatiaľ žiadne nezávislé posúdenie |
 | Bezpečný v predvolenom nastavení | Konzola predvolene počúva na loopbacku; HTTPS je predvolene zapnuté s vygenerovaným certifikátom; žiadne predvolené prihlasovacie údaje, prvé heslo správcu je náhodné, zapíše sa raz do súboru, ktorý môže čítať iba servisný účet (nikdy do logu), a musí sa zmeniť; vynucovanie je vypnuté, kým ho správca nezapne; experimentálne konektory a akcie sú za laboratórnymi prepínačmi, ktoré sú na novej inštalácii vypnuté a povýšenie ich nikdy nezapne; Autopilot a akcie pravidiel sú predvolene vypnuté | [docs/security.md](../security.md), [docs/deployment.md](../deployment.md), [docs/enforcement.md](../enforcement.md), `src/nac_lab.rs` | hotové pre uvedené body |
-| Žiadne známe zneužiteľné zraniteľnosti pri uvedení na trh | Denné `cargo audit` a `cargo deny` proti databáze RustSec; auditná úloha v CI; akceptované upozornenie vyžaduje písomné zdôvodnenie (od 4.9.0 žiadne) | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml`, `deny.toml` | čiastočne: workflow sú nové a na GitHube ešte nebežali; od 4.9.0 nie je akceptované žiadne upozornenie (RUSTSEC-2023-0071 opustil strom spolu s knižnicami jednotného prihlásenia) |
+| Žiadne známe zneužiteľné zraniteľnosti pri uvedení na trh | Denné `cargo audit` a `cargo deny` proti databáze RustSec; auditná úloha v CI; akceptované upozornenie vyžaduje písomné zdôvodnenie (od 4.9.0 žiadne) | `.github/workflows/dependency-audit.yml`, `.github/workflows/ci.yml`, `.cargo/audit.toml`, `deny.toml` | splnené: obe bežia na GitHube, audit každý deň; od 4.9.0 nie je akceptované žiadne upozornenie (RUSTSEC-2023-0071 opustil strom spolu s knižnicami jednotného prihlásenia) |
 | Riadenie prístupu a overovanie | Roly (čitateľ, editor, správca), oprávnenia po lokalitách, haše hesiel Argon2id, zablokovanie a limity rýchlosti, passkeys, kódy autentifikačnej aplikácie, voliteľné jednotné prihlásenie (OpenID Connect), session tokeny uložené iba ako SHA-256, API tokeny naviazané na účet, ktorý ich vytvoril, a zrušiteľné; vynucovacie akcie vyžadujú samostatné oprávnenie a heslo danej osoby | [docs/security.md](../security.md) (Limity prihlásenia, Passkeys, TOTP), `src/auth.rs`, `src/access.rs`, `src/nac_perm.rs` | hotové; jednotné prihlásenie nebolo vyskúšané proti skutočnému poskytovateľovi identity (uvedené v docs/security.md) |
 | Dôvernosť údajov | HTTPS pre konzolu a kanál agenta (TLS 1.2/1.3; agenti pripínajú CA mastera, neexistuje možnosť preskočiť kontrolu); prihlasovacie údaje integrácií a tajomstvá autentifikačnej aplikácie uložené ako šifrový text AES-256-GCM pod kľúčom mimo databázy; tajomstvá sú predvolene vynechané zo záloh | [docs/security.md](../security.md), `src/secrets.rs` | čiastočne: **žiadne šifrovanie v pokoji** pre databázu inventára (použite šifrovanie disku); databázový súbor je chránený oprávneniami iba pre vlastníka (režim 0600) |
 | Integrita údajov a programov | Vydania sa kontrolujú podpisom Ed25519 nad `SHA256SUMS` (kľúč je zabudovaný v programe); inštalátor overí podpis pred inštaláciou; aktualizačný mechanizmus ho overí pred nahradením programu; uložené plány vynucovania sa spotrebujú raz; každá vynucovacia akcia sa zapíše do knihy záznamov skôr, než sa zariadenia dotkne | [docs/updates.md](../updates.md), [RELEASING.md](../../../RELEASING.md), `packaging/install.sh`, `src/update.rs`, `src/nac_plan.rs` | hotové |
@@ -82,9 +82,9 @@ skontrolovať. „Stav“ je poctivé hodnotenie správcu projektu; „čiastoč
 
 | Požiadavka (téma) | Mechanizmus DENIS | Dôkaz | Stav |
 |---|---|---|---|
-| Identifikácia a dokumentovanie komponentov (SBOM) | Zoznamy softvérových komponentov CycloneDX a SPDX z `Cargo.lock` a navyše statické libpcap a musl, priložené ku každému vydaniu | [SBOM.md](SBOM.md), `tools/sbom.sh`, `tools/sbom-extra.json` | hotové: release úloha ich prikladá (verified na zverejnených vydaniach od 4.2.0) |
+| Identifikácia a dokumentovanie komponentov (SBOM) | Zoznamy softvérových komponentov CycloneDX a SPDX z `Cargo.lock` a navyše statické libpcap a musl, priložené ku každému vydaniu | [SBOM.md](SBOM.md), `tools/sbom.sh`, `tools/sbom-extra.json` | hotové: release úloha ich prikladá (overené na zverejnených vydaniach od 4.2.0) |
 | Oprava bez zbytočného odkladu; bezpečnostné aktualizácie | Opravy vychádzajú ako opravné vydania zasiahnutej vedľajšej vetvy cez podpísanú aktualizačnú cestu a inštalujú sa automaticky tam, kde sú zapnuté automatické bezpečnostné aktualizácie; vydanie, ktoré opravuje bezpečnostný problém, je označené (`SECURITY-RELEASE`, uvedené v jeho podpísanom zozname kontrolných súčtov; na usedenis.com v podpísanom manifeste; iba označenie pre konzolu, [RELEASING.md](../../../RELEASING.md)) a ohlásené vysokým oznámením tam, kde sa neinštaluje samo | `CHANGELOG.md`, [docs/updates.md](../updates.md#automatické-bezpečnostné-aktualizácie), [RELEASING.md](../../../RELEASING.md) | hotové; neexistuje samostatný prúd vydaní iba s bezpečnostnými opravami |
-| Pravidelné testy a kontroly | Asi 9 400 automatických testov, fuzz ciele pre parsery nedôveryhodného vstupu, clippy s varovaniami ako chybami, skript pred vydaním, ktorý sa zastaví pri prvom zlyhaní, kontroly kódu pred vydaniami | `tools/pre-release.sh`, `.github/workflows/ci.yml`, `fuzz/`, [RELEASING.md](../../../RELEASING.md) | čiastočne: **zatiaľ žiadny nezávislý penetračný test** |
+| Pravidelné testy a kontroly | Asi 10 000 automatických testov, fuzz ciele pre parsery nedôveryhodného vstupu, clippy s varovaniami ako chybami, skript pred vydaním, ktorý sa zastaví pri prvom zlyhaní, kontroly kódu pred vydaniami | `tools/pre-release.sh`, `.github/workflows/ci.yml`, `fuzz/`, [RELEASING.md](../../../RELEASING.md) | čiastočne: **zatiaľ žiadny nezávislý penetračný test** |
 | Verejné zverejnenie opravených zraniteľností | Bezpečnostné upozornenia GitHubu pre potvrdené problémy; ohlasovateľom sa priznáva zásluha, ak si neželajú inak | [SECURITY.md](../../../SECURITY.md) | postup existuje; z tohto postupu zatiaľ nebolo zverejnené žiadne upozornenie |
 | Politika koordinovaného zverejňovania zraniteľností | Súkromné hlásenie cez GitHub; potvrdenie do 3 pracovných dní; posúdenie a plán opravy alebo zmiernenia do 30 dní pri závažných problémoch; najviac 90 dní do zverejnenia | [SECURITY.md](../../../SECURITY.md) | hotové |
 | Kontaktná adresa na hlásenia | Súkromné hlásenie zraniteľností GitHubu na karte Security repozitára alebo mail@usedenis.com | [SECURITY.md](../../../SECURITY.md) | hotové: súkromné hlásenie zraniteľností GitHubu alebo e-mail na mail@usedenis.com pre ohlasovateľov bez účtu GitHub |
@@ -158,7 +158,7 @@ sťahovanie a v konzole a rozhodnúť, čo „podporované“ zahŕňa okrem bez
    (Prihlasovacie údaje integrácií a od 4.2 aj tajomstvá autentifikačnej aplikácie sú uložené zapečatené kľúčom
    uchovávaným mimo databázy.)
 10. **Podpísaný auditný záznam:** auditný záznam sa dá exportovať do SIEM, ale sám o sebe nie je odolný voči zásahom.
-11. **SBOM a denný audit:** release úloha prikladá súbory SBOM ku každému vydaniu (verified na zverejnených
+11. **SBOM a denný audit:** release úloha prikladá súbory SBOM ku každému vydaniu (overené na zverejnených
     vydaniach od 4.2.0) a denná kontrola závislostí beží podľa plánu; zlyhaný beh číta a rieši správca projektu.
 12. **Údaje o výrobcovi** pre vyhlásenie: meno a kontakt sú určené (pozri Rozsah); právny subjekt, ktorý sa má založiť pred prvým predajom, a poštová adresa sú otvorené.
 
@@ -183,14 +183,13 @@ sťahovanie a v konzole a rozhodnúť, čo „podporované“ zahŕňa okrem bez
 | História zmien | `CHANGELOG.md` |
 | Otvorená práca | [ROADMAP.md](../../../ROADMAP.md) |
 
-Interné kontroly kódu sa nezverejňujú. Súbory, ktoré sú iba v zdrojovom repozitári (interné posudky a návrhy v
-`archive/`), sa audítorom poskytujú na požiadanie na základe dohody o mlčanlivosti. Verejné zhrnutie praxe
+Interné kontroly kódu sa nezverejňujú. Záznamy z posudzovania a súbory, ktoré sú iba v zdrojovom repozitári (staršie návrhy v `archive/`), sa audítorom poskytujú na požiadanie na základe dohody o mlčanlivosti. Verejné zhrnutie praxe
 posudzovania je v nasledujúcej časti.
 
 ## Prax posudzovania
 
-* **Automatické testy:** asi 9 100 testovacích funkcií v zdrojovom strome (jednotkové testy v `src/`, integračné
-  testy v `tests/`, spočítané 2026-12-01), asi 60 testovacích skriptov konzoly a navyše 35 fuzz cieľov pre parsery
+* **Automatické testy:** asi 10 000 testovacích funkcií v zdrojovom strome (jednotkové testy v `src/`, integračné
+  testy v `tests/`, spočítané 2026-12-28), asi 60 testovacích skriptov konzoly a navyše 42 fuzz cieľov pre parsery
   nedôveryhodného vstupu. Clippy beží s varovaniami ako chybami a
   `tools/pre-release.sh` sa zastaví pri prvom zlyhaní.
 * **Kontroly kódu pred vydaniami.** Vydanie 4.2 prešlo kontrolou zmien 4.2 s maximálnym úsilím od viacerých
@@ -212,4 +211,4 @@ bezpečnostné aktualizácie sú na nových inštaláciách predvolene zapnuté 
 mechanizme opisuje implementáciu). Stále otvorené: zástupca pre hlásenia, registrácia u CSIRT, právny subjekt a
 poštová adresa, konečná klasifikácia a notifikovaný orgán.
 
-<!-- source-sha256: cb7ac338093b3053e07bbdf8a10a5e6ae6505a10ff5aaa0c6095d0c4666026d8 -->
+<!-- source-sha256: cf27c1b9e9da75e1ade015ab37269cf3dbcd3f97c4566b089c6aa16c60fd294e -->

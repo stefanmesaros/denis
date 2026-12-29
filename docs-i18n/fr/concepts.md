@@ -41,17 +41,20 @@ Un commutateur réseau n’envoie à chaque machine que le trafic qui lui est ad
   la détecter) ; sans cela, le trafic de ce VLAN est invisible : il n’est pas reconnu comme local, donc rien n’est
   décodé pour lui, sans aucune erreur. Voir
   [Déploiement](deployment.md#une-ou-plusieurs-interfaces-en-port-miroir-pour-une-visibilité-des-flux-sur-tout-le-réseau).
-* Le **trafic est-ouest** (trafic entre deux de vos propres appareils : un portable et le serveur de fichiers, une
-  IHM et un automate) n’est **pas enregistré par défaut**, même avec `--flows` : il montre un comportement interne
-  que DENIS ne voit autrement jamais. Activez-le par collecteur sous Réglages → Capture → Interface réseau
-  (prend effet immédiatement), ou avec `--east-west` sur un agent distant. Il est alors conservé sous forme
-  d’*arêtes de relation* : qui a parlé à qui, sur quel protocole et quel port, première et dernière observation, et
-  si l’on a vu le client ouvrir la connexion TCP (`initiator: syn`) ou si on l’a seulement supposé d’après les
-  numéros de port (`ports`). Borné à chaque étape (20 000 paires d’appareils par fenêtre de capture de 10 secondes,
-  256 arêtes par appareil pour les pairs appareils et 256 pour les adresses extérieures, la durée de conservation
-  générale) ; ce que chaque limite a coupé figure sur la page Santé. Rien ne déclenche encore d’alerte sur le trafic est-ouest. Quand il
-  est désactivé, rien entre deux de vos propres appareils n’est enregistré au-delà des conversations industrielles que DENIS
-  décode déjà ; voir [Relations](#relations-et-la-section-investiguer) ci-dessous.
+* Le **trafic est-ouest** (trafic entre deux de vos propres appareils : un portable et le serveur de fichiers, une IHM
+  et un automate) n’est **pas enregistré par défaut**, même avec `--flows` : il montre un comportement interne que
+  DENIS ne voit autrement jamais. Activez-le par collecteur sous Réglages → Capture → Interface réseau (prend effet
+  immédiatement), ou avec `--east-west` sur un agent distant. Il est alors conservé sous forme d’*arêtes de relation*
+  : qui a parlé à qui, sur quel protocole et quel port, première et dernière observation, et si l’on a vu le client
+  ouvrir la connexion TCP (`initiator: syn`) ou si on l’a seulement supposé d’après les numéros de port (`ports`).
+  Borné à chaque étape (20 000 paires d’appareils par fenêtre de capture de 10 secondes, 256 arêtes par appareil pour
+  les pairs appareils et 256 pour les adresses extérieures, la durée de conservation générale) ; ce que chaque limite
+  a coupé figure sur la page Santé. Au-delà de la limite d’une fenêtre, chaque autre appareil garde un peu de place
+  (environ 60 paires), un appareil qui la remplit ne cache donc pas les autres (4.10.1 ; de même pour les connexions
+  vers Internet, les résolutions de noms et les connexions venant d’Internet). Règles qui l’utilisent : `lan_scan`, `admin_into_critical` et
+  `segmentation_violation` ([Règles de détection](detection-rules.md)). Quand il est désactivé, rien entre deux de vos propres appareils n’est enregistré au-delà des
+  conversations industrielles que DENIS décode déjà ; voir [Relations](#relations-et-la-section-investiguer)
+  ci-dessous.
 * Le **DNS passif** (aussi sur activation, désactivé par défaut) lit les réponses DNS qui traversent la même interface et
   retient quel nom chaque appareil a recherché, mais seulement pour les recherches qui la traversent réellement : un miroir du
   côté LAN (ou DENIS tournant sur le résolveur lui-même) voit les recherches de chaque appareil, un miroir de la liaison
@@ -144,14 +147,19 @@ lignes séparées.
 
 ## Score de risque
 
-Chaque appareil a aussi un **score de risque** (0–100) construit à partir de ce qu’il expose et de ce qu’il a fait : Telnet/RDP/
-FTP ouverts…, un type non identifié, les catégories « non corrigées par nature » (IoT, caméras) et ses alertes *non acquittées*
-(les récentes et les graves comptent davantage). Les facteurs sont listés sur la page de l’appareil. **Acquitter** une alerte
-retire sa contribution : le processus est *investiguer → acquitter → le risque baisse*.
-La criticité (Modifier l'appareil) donne plus de poids aux alertes d’un appareil important. Elle ne lit pas les
-[Constats](detection-rules.md#constats--des-problèmes-persistants-avec-une-solution) propres à l’appareil ni les résultats de scanner : une
-correspondance avec une vulnérabilité exploitée connue ou une fin de vie ne relève pas ce score à elle seule. Ces faits permanents sont
-ce que classent les [Principales expositions du jour](#principales-expositions-du-jour).
+Chaque appareil a aussi un **score de risque** (0–100) construit à partir de ce qu’il expose et de ce qu’il a fait :
+Telnet/RDP/ FTP ouverts…, un type non identifié, les catégories « non corrigées par nature » (IoT, caméras) et ses
+alertes *non acquittées* (les récentes et les graves comptent davantage). Les facteurs sont listés sur la page de
+l’appareil. **Acquitter** une alerte retire sa contribution : le processus est *investiguer → acquitter → le risque
+baisse*. Depuis la 4.10.1, chaque règle dit combien pèsent ses alertes : les signes d’une attaque (un scan, une
+passerelle par défaut modifiée, du minage, un serveur DHCP illégitime) et ce qui sort de l’ordinaire pour un réseau
+bien tenu peuvent rendre un appareil à haut risque ; les nouvelles destinations, les protocoles en clair et autres
+choses courantes, ainsi que ce qu’un émetteur syslog ne fait que signaler, ajoutent ensemble au plus 30 points. La
+criticité (Modifier l'appareil) donne plus de poids aux alertes d’un appareil important. Elle ne lit pas les
+[Constats](detection-rules.md#constats--des-problèmes-persistants-avec-une-solution) propres à l’appareil ni les
+résultats de scanner : une correspondance avec une vulnérabilité exploitée connue ou une fin de vie ne relève pas ce
+score à elle seule. Ces faits permanents sont ce que classent les [Principales expositions du
+jour](#principales-expositions-du-jour).
 
 ## Principales expositions du jour
 
@@ -348,4 +356,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Les constats avec lesquels quelqu’un a décidé de vivre, et pourquoi. Ils comptent de nouveau quand le délai est écoulé ou quand un administrateur retire la décision.
 * DENIS continue de les surveiller : il avertit 14 jours et 3 jours avant la fin d’une décision, réanalyse une fois par jour ceux concernant des ports ouverts, et note dans le journal des événements quand un problème a disparu.
 
-<!-- source-sha256: 45ecae84ac6f61269aede6653a33ad94a631b9e0ea7a1180e2189f0e919de7d7 -->
+<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->

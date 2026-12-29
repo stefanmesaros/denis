@@ -8,13 +8,13 @@ Usage en laboratoire : le blocage d’hôte (ensemble d’adresses) n’est auto
 
 En plus des refus propres au connecteur, toute action passant par lui est refusée pour une adresse de boucle locale, non spécifiée, de diffusion ou de multidiffusion, pour DENIS lui-même et pour la passerelle, pour les adresses de la liste des protégés de ce connecteur, pour une adresse figurant dans une alerte `arp_conflict` ouverte (sauf si l’administrateur coche une case pour l’accepter) et pour toute adresse appartenant au SRX lui-même, avant que quoi que ce soit soit envoyé. La levée n’est jamais refusée pour ces raisons.
 
-DENIS parle au SRX en **NETCONF par SSH**, avec le programme `ssh` de l’hôte lui-même (et `sshpass` pour un mot de passe ou une clé protégée) : il n’implémente pas SSH lui-même. Il n’existe sur Junos aucune API REST aussi universelle.
+DENIS parle au SRX en **NETCONF par SSH**, avec le programme `ssh` de l’hôte lui-même (et `sshpass` pour un mot de passe ou une clé protégée) : il n’implémente pas SSH lui-même. Les deux programmes doivent être dans un dossier système, et eux comme leur dossier doivent appartenir à root sans droit d’écriture pour personne d’autre (4.10.1) ; `sshpass` de Homebrew sur macOS est donc refusé. Depuis la 4.10.1, seuls les réglages du connecteur comptent : DENIS ne lit pas les fichiers de configuration de `ssh` de l’hôte ni de l’utilisateur du service, et ne propose aucune clé d’un agent SSH. Il n’existe sur Junos aucune API REST aussi universelle.
 
 ## Ce que DENIS peut faire sur un SRX
 
 | Action | Ce que DENIS écrit | Ce qu’il ne fait pas |
 |---|---|---|
-| **Bloquer l’appareil** (ensemble d’adresses) | Un objet d’adresse `denis-<tag>-<id>` (l’adresse de l’appareil, `/32`) dans le carnet d’adresses global, ajouté à l’address-set que vous avez créé pour les blocages. Puis il met fin aux sessions ouvertes de l’appareil (au mieux). | Il ne crée ni ne modifie jamais la politique qui utilise l’ensemble. Une adresse déjà présente dans l’ensemble sous un autre nom est refusée : DENIS ne prend jamais la main sur une entrée qu’il n’a pas créée. |
+| **Bloquer l’appareil** (ensemble d’adresses) | Un objet d’adresse `denis-<tag>-<id>` (l’adresse de l’appareil, `/32`) dans le carnet d’adresses global, ajouté à l’address-set que vous avez créé pour les blocages. Puis il met fin aux sessions ouvertes de l’appareil, quel que soit leur nombre. Quand le SRX le refuse ou n’est pas joignable pour cela, le blocage reste en vigueur et peut être levé, mais il est « Non confirmé » et dit pourquoi. | Il ne crée ni ne modifie jamais la politique qui utilise l’ensemble. Une adresse déjà présente dans l’ensemble sous un autre nom est refusée : DENIS ne prend jamais la main sur une entrée qu’il n’a pas créée. |
 | **Quarantaine** (ensemble d’adresses de quarantaine) | La même chose, dans un second address-set que vous avez créé pour la quarantaine. | Il ne crée jamais de politique d’autorisation et ne modifie jamais vos politiques. Ce qu’un appareil en quarantaine peut atteindre est décidé par vos propres politiques pour cet ensemble (DHCP, DNS, NTP, un serveur de remédiation). DENIS ne les vérifie pas. |
 | **Bloquer un flux** (règle de refus) | Une politique de sécurité `denis-<tag>-<id>` (`then deny`, journalisée) pour exactement une source, une destination, un protocole et un port, **en première position dans la liste de politiques de la paire de zones** par laquelle les deux adresses sont atteintes, plus deux objets d’adresse à hôte unique et, avec un port, une application personnalisée, tous nommés d’après elle. Un flux dans les deux sens représente deux politiques, dans les deux paires de zones. | Uniquement avec l’interrupteur par instance *Autoriser DENIS à créer des règles de refus sur ce pare-feu*. Refus uniquement : aucun chemin du code ne construit de politique permit ou reject. Jamais `any` pour une adresse. Jamais une politique globale (voir ci-dessous). Les sessions déjà ouvertes continuent jusqu’à leur fin ou leur effacement : la politique en arrête de nouvelles. |
 | **Terminer les sessions** (effacement de sessions) | `clear security flow session source-prefix <ip>/32` et `destination-prefix <ip>/32`, après avoir compté les sessions de l’adresse (au plus 2000). | Cela ne peut pas être annulé. L’appareil peut aussitôt ouvrir de nouvelles sessions. Si le compte ne peut pas être lu, ou dépasse 2000, DENIS n’en termine aucune. |
@@ -48,7 +48,7 @@ Une politique de sécurité appartient à une paire de zones. DENIS n’écrit j
 3. **Compte.** Créez un utilisateur pour DENIS avec une classe de connexion qui peut utiliser NETCONF par SSH (`set system services netconf ssh` ; DENIS utilise le sous-système NETCONF sur le port 830, ou sur le port SSH si NETCONF y est servi). Ne lui donnez que ce dont il a besoin : l’accès à la configuration de `security address-book`, `security policies` et `applications` (blocages de flux), l’autorisation `commit`, `view` pour les interfaces, zones et routes, et les commandes opérationnelles `show security flow session` et `clear security flow session`. Une clé ou un mot de passe (*Mot de passe SSH* ; pour une clé protégée, la phrase secrète). L’hôte sur lequel DENIS s’exécute a besoin de `ssh` et, pour un mot de passe ou une clé protégée, de `sshpass`.
 4. **Clé d’hôte.** Mettez la clé d’hôte du SRX dans un fichier `known_hosts` que le processus DENIS peut lire et donnez son chemin. DENIS ne fait jamais confiance à une clé inconnue à la première utilisation. Ne désactivez la vérification que pour un appareil de laboratoire.
 5. *Réseau → Équipements* → **Juniper SRX** → **Ajouter** : adresse, port, utilisateur, authentification, secrets, Nom de l’address-set de blocage, *Ne jamais bloquer ces adresses IPv4* (DENIS lui-même, la passerelle, le SRX) et, en option, l’ensemble de quarantaine.
-6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des politiques sur ce SRX. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune politique tant que c’est désactivé. Le modifier demande votre mot de passe. Une mauvaise politique de refus peut couper du trafic ; la confirmation de commit la reprend si DENIS ne peut pas la confirmer.
+6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des politiques sur ce SRX. C’est désactivé par défaut, et DENIS ne créera aucune politique tant que c’est désactivé ; une politique qu’il a créée avant est toujours retirée quand son action est levée. Le modifier demande votre mot de passe. Une mauvaise politique de refus peut couper du trafic ; la confirmation de commit la reprend si DENIS ne peut pas la confirmer.
 
 ## Ce qui est vérifié
 
@@ -101,7 +101,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : un ensemble d’adresses renommé et une description modifiée
 
-Documented à partir du code ; non essayé sur un SRX.
+Documenté à partir du code ; non essayé sur un SRX.
 
 * Une réponse `get-config` sans l’élément configuration est une erreur, jamais une configuration vide.
 * Un ensemble d’adresses non trouvé sous son nom alors que l’objet d’adresse de DENIS est toujours là est « impossible à dire » : la levée ne retire
@@ -109,7 +109,8 @@ Documented à partir du code ; non essayé sur un SRX.
 * La vérification régulière distingue désormais un membre modifié d’un membre retiré : le nom de DENIS dans l’ensemble avec une autre adresse ou une
   description modifiée est un écart, « disparu » seulement quand le nom n’est pas dans l’ensemble.
 * Une levée n’est plus refusée définitivement quand la description de l’objet d’adresse de DENIS a été modifiée : le nom est sorti de
-  l’ensemble (le blocage), l’objet est laissé en place et listé comme laissé derrière.
+  l’ensemble (le blocage), l’objet est laissé en place et listé comme laissé derrière. De même depuis la 4.10.1 quand un autre ensemble d’adresses ou une
+  politique à vous utilise cet objet : Junos refuserait de le supprimer, et toute la levée avec lui.
 * De même pour un blocage de flux : une politique de refus au nom de l’action dont la description a été modifiée reste celle de DENIS quand elle est
   faite uniquement des propres objets d’adresse de l’action, et la levée la retire ; une adresse ou une application dont la description
   a été modifiée est laissée en place et listée comme laissée derrière, et ne retient plus la relecture. Une politique de ce nom faite
@@ -117,8 +118,23 @@ Documented à partir du code ; non essayé sur un SRX.
 * Une réponse qui a la configuration mais omet sa partie sécurité (le carnet d’adresses global) ne dit rien sur
   l’ensemble : la levée ne retire rien et reste ouverte, la vérification montre qu’elle ne peut pas le dire. Une réponse qui a la partie sécurité
   mais aucun carnet d’adresses global (sa dernière adresse a été supprimée sur le SRX) ne contient rien de DENIS : la levée n’a rien à
-  retirer et est levée (4.6.2 ; best guess pour ce que Junos répond alors, à lire sur un SRX de laboratoire).
+  retirer et est levée (4.6.2 ; meilleure estimation pour ce que Junos répond alors, à lire sur un SRX de laboratoire).
 * La levée d’une ligne de l’ancienne route (faite avant le chemin d’action) n’est confirmée qu’à partir d’une réponse qui contient le carnet
   d’adresses, et un ensemble non trouvé alors que son objet d’adresse `denis-block-...` est toujours là est « impossible à dire », jamais levé.
 
-<!-- source-sha256: e8181e48bb814518843d07c0323b9e1991de5f6b21512a26c95d9fdcb1c67391 -->
+## 4.10.1 : une politique de flux modifiée
+
+* **Une politique de flux déplacée sous une autre, désactivée ou modifiée, ou dont l’un des deux sens a été supprimé,
+  est un écart :** l’action reste ouverte avec un avis. Elle n’est fermée comme disparue que lorsque aucune des deux
+  politiques n’est plus dans la configuration active. Une réponse sans la partie security est « impossible à dire ».
+* **Une partie désactivée de la configuration n’est pas en vigueur.** Quand la politique, l’adresse ou l’address-set
+  de DENIS a été désactivé sur le SRX, la vérification régulière montre un écart, et un nouveau blocage dans un
+  ensemble désactivé est refusé. La levée retire toujours ce qui est là. Que Junos marque une telle partie dans sa
+  réponse est documenté, pas vérifié sur un vrai SRX.
+* **Un objet renommé est trouvé par le marqueur de DENIS.** Quand l’adresse ou la politique créée par DENIS a été
+  renommée, la vérification montre un écart et la levée la retire sous le nom qu’elle a maintenant.
+* **Une vérification pendant le délai de confirmation ne confirme rien.** Quand DENIS ne sait pas si son commit de
+  confirmation est arrivé, le SRX peut encore reprendre la modification ; tant que ce délai n’est pas écoulé, la
+  vérification répond « impossible à dire ».
+
+<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->

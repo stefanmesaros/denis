@@ -163,20 +163,27 @@ Optionale Positivlisten:
   andere wird verworfen und als `filtered` gezählt.
 - `--tunnel-vni <VNI>` (wiederholbar, 0-16777215): dasselbe für VXLAN- und Geneve-Netzwerkkennungen.
 - `--tunnel-source <IP or CIDR>` (wiederholbar): Nur Tunnelpakete, deren äußere Quelladresse auf der Liste steht (die
-  ERSPAN-Ursprungsadresse des Switches, die Cloud-Schnittstelle), werden analysiert; andere werden verworfen und als `source`
-  gezählt.
+  ERSPAN-Ursprungsadresse des Switches, die Cloud-Schnittstelle), werden ausgepackt. Ein Paket aus einer anderen
+  Quelle wird als `source` gezählt und als das gewöhnliche Paket analysiert, das es ist, sodass es als Verbindung des
+  Geräts erscheint, das es gesendet hat (seit 4.10.1; vorher wurde es übersprungen).
+- `--tunnel-dest <IP or CIDR>` (wiederholbar, seit 4.10.1): Nur Tunnelpakete, die an eine Adresse auf der Liste
+  gesendet werden, normalerweise die eigene des Collectors, werden ausgepackt; Pakete an andere Adressen sind
+  gewöhnlicher Verkehr. Setzen Sie es, wenn DENIS auch die Tunnel anderer sieht, zum Beispiel an einem Mirror-Port.
 
-**Ein Tunnel ist nicht authentifiziert.** Jeder, der ein GRE- oder VXLAN-Paket an die Adresse des Collectors senden kann, kann
-Frames einschleusen, die DENIS als gespiegelten Verkehr analysiert: ein erfundenes Gerät, eine gefälschte ARP-Antwort oder
-DHCP-Antwort. Ein lokaler Mirror-Port hat dasselbe Vertrauen nur für die, die sich in das überwachte Netz einstecken können. Setzen
-Sie `--tunnel-source` auf die Adresse des Senders und beschränken Sie zusätzlich mit einer Firewall, wer den Collector erreichen
-kann (und in einer Cloud mit einer Sicherheitsgruppe oder Netzwerksicherheitsgruppe, die UDP 4789 nur von der Mirror-Quelle
-erlaubt).
+**Ein Tunnel ist nicht authentifiziert.** Ohne diese Listen packt DENIS jedes GRE- oder VXLAN-Paket der
+eingeschalteten Arten aus, das sein Mitschnitt sieht, an welche Adresse es auch gesendet wird, nicht nur Pakete an die
+Adresse des Collectors. Wer ein solches Paket dorthin bringen kann, wo der Mitschnitt es sieht, kann Frames einschleusen, die DENIS als
+gespiegelten Verkehr analysiert: ein erfundenes Gerät, eine gefälschte ARP-Antwort oder DHCP-Antwort. Zustand erinnert
+Sie daran, solange ein Tunnel eingeschaltet und kein `--tunnel-source` gesetzt ist. Ein lokaler Mirror-Port hat
+dasselbe Vertrauen nur für die, die sich in das überwachte Netz einstecken können. Setzen Sie `--tunnel-source` auf
+die Adresse des Senders (eine Adresse kann von einem Gerät im selben Netz gefälscht werden, setzen Sie also auch
+`--tunnel-dest`) und beschränken Sie zusätzlich mit einer Firewall, wer den Collector erreichen kann (und in einer
+Cloud mit einer Sicherheitsgruppe oder Netzwerksicherheitsgruppe, die UDP 4789 nur von der Mirror-Quelle erlaubt).
 
-Bei `run` schaltet **Einstellungen > Erfassung > Netzwerkschnittstelle > Erweitert > Spiegel-Tunnel** dieselben vier Arten ein und
-aus. Eine gespeicherte Wahl gewinnt gegenüber der Befehlszeile (auch ein gespeichertes „keine“); sie gilt nach einem Neustart von
-DENIS, wie die Schnittstellenwahl, weil der Kernel-Filter beim Öffnen des Mitschnitts gebaut wird. Die Positivlisten für Sitzung,
-VNI und Quelle gibt es nur auf der Befehlszeile.
+Bei `run` schaltet **Einstellungen > Erfassung > Netzwerkschnittstelle > Erweitert > Spiegel-Tunnel** dieselben vier
+Arten ein und aus. Eine gespeicherte Wahl gewinnt gegenüber der Befehlszeile (auch ein gespeichertes „keine“); sie
+gilt nach einem Neustart von DENIS, wie die Schnittstellenwahl, weil der Kernel-Filter beim Öffnen des Mitschnitts
+gebaut wird. Die Positivlisten für Sitzung, VNI, Quelle und Ziel gibt es nur auf der Befehlszeile.
 
 Äußere IPv6-Pakete werden nur mit `--ipv6` betrachtet. Ein Tunnel dekodiert auf jeder Mitschnittschnittstelle (der Haupt- und
 jedem `--mirror-iface`); damit der gespiegelte Verkehr als Verbindungen abgerechnet oder als Industrieprotokoll dekodiert wird,
@@ -209,9 +216,12 @@ Alles andere auf diesen Protokollen wird als verworfen gezählt, nie erraten.
   einen Zeitstempel, keinen gespiegelten Frame: als `marker` gezählt. (Erkannt anhand der zwei Nexus-Mitschnitte im
   Wireshark-Wiki; der Feldaufbau ist nirgends dokumentiert, wo DENIS ihn prüfen könnte, deshalb wird nur dieses Präfix
   verglichen.)
-- **Grenzen**: Der gespiegelte Frame muss mindestens 14 und höchstens 9.216 Bytes groß sein (`inner_size`); jedes Längenfeld wird
-  gegen das Paket und gegen die vom Mitschnitt gemeldete Leitungslänge geprüft (eine „lügende“ Länge ist `malformed`); ein
-  äußeres Paket, das ein IP-**Fragment** ist, wird nicht zusammengesetzt (`fragment`); je Paket wird nichts alloziert.
+- **Grenzen**: Der gespiegelte Frame muss mindestens 14 und höchstens 9.216 Bytes groß sein (`inner_size`); jedes
+  Längenfeld wird gegen das Paket und gegen die vom Mitschnitt gemeldete Leitungslänge geprüft (eine „lügende“ Länge
+  ist `malformed`); ein äußeres Paket, das ein IP-**Fragment** ist, wird nicht zusammengesetzt (`fragment`; die
+  späteren Fragmente eines Datagramms sagen nicht, was sie tragen, daher wird bei eingeschaltetem Tunnel jedes spätere
+  GRE- oder UDP-Fragment übersprungen, außer solchen von oder an Adressen, die nicht auf den Listen oben stehen); je
+  Paket wird nichts alloziert.
 
 ### Zähler, Zustand und Metriken
 
@@ -220,13 +230,14 @@ Alles andere auf diesen Protokollen wird als verworfen gezählt, nie erraten.
 | Metrik | Bedeutung |
 | --- | --- |
 | `denis_tunnel_frames_total{kind}` | entkapselte und analysierte gespiegelte Frames; `kind` ist `erspan2`, `erspan3`, `gre`, `vxlan`, `geneve` |
-| `denis_tunnel_dropped_total{reason}` | übersprungene Tunnelpakete: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`, `source` |
+| `denis_tunnel_dropped_total{reason}` | übersprungene Tunnelpakete: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`; und `source`, das hier gezählt, aber als gewöhnliches Paket analysiert wird |
 | `denis_tunnel_session_frames{kind,session}` | Frames je ERSPAN-Sitzungs-ID oder VXLAN-/Geneve-VNI seit dem Start (höchstens 1.024 Sitzungen werden verfolgt; weitere werden nicht aufgeführt) |
 | `denis_tunnel_seen_while_off_total{kind}` | ERSPAN- oder VXLAN-Pakete, die eintrafen, während dieser Decoder ausgeschaltet war |
 
-Die Zustandsseite sagt es, wenn Tunnelverkehr den Collector erreicht, während er ausgeschaltet ist („GRE/ERSPAN-Verkehr erreicht
-diesen Collector, aber die Auswertung ist ausgeschaltet ... --tunnel-mirror erspan“), und wenn ein stetiger Anteil der
-Tunnelpakete fragmentiert ankommt (siehe MTU unten).
+Die Zustandsseite sagt es, wenn Tunnelverkehr den Collector erreicht, während er ausgeschaltet ist
+(„GRE/ERSPAN-Verkehr erreicht diesen Collector, aber die Auswertung ist ausgeschaltet ... --tunnel-mirror erspan“),
+wenn ein stetiger Anteil der Tunnelpakete fragmentiert ankommt (siehe MTU unten), und wenn Tunnel von jedem Sender
+ausgepackt werden.
 
 `denis replay capture.pcap` dekodiert jede in einer Mitschnittdatei gefundene Tunnelart und gibt eine Zeile
 „mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (...)“ aus. Ein am Collector mit
@@ -400,4 +411,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen abgedruckt waren. Die Kon
 
 * Spiegelschnittstellen sind optional und dienen nur dem Mitschnitt: nie angesprochen, nie zur Erkennung verwendet. Verwenden Sie eine an einem Switch-Mirror- oder SPAN-Port, um Verkehr zwischen anderen Geräten zu sehen. Gespeichert mit der Schaltfläche „Speichern“ oben.
 
-<!-- source-sha256: 1af717212ad360777dc1bdcbb87fb818decd36c4eb0da8659a65a1ff73d78d8e -->
+<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->

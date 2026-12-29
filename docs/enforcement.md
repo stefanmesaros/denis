@@ -29,7 +29,7 @@ what is available today. The setup of each device type is on its own page, liste
   exist as **Experimental**: off by default, they need a write test first and were tested only against simulated switches
   ([details](switches.md#any-managed-switch-with-standard-snmp-experimental-43)).
 * **Blocking, quarantine and ending sessions through the connectors** (firewalls, UniFi, Meraki, AWS, Azure, NSX-T,
-  Hyper-V, Proxmox, RADIUS Disconnect), each with the connector's own **Block** button under *Settings → Response policy*.
+  Hyper-V, Proxmox, RADIUS Disconnect), through the general path below.
   Some actions of UniFi, FortiGate, Palo Alto and MikroTik are validated on real devices (the table below says which);
   the other connectors are Experimental.
 * **The general path** with plans, durations, expiry, per-action permissions, a ledger and an API
@@ -46,21 +46,23 @@ what is available today. The setup of each device type is on its own page, liste
 | Cisco Catalyst 2960-X (WS-C2960X-48TS-L, IOS 15.2(7)E4), SNMPv2c and SNMPv3 | read, disable port, quarantine VLAN, release, extend, uplink refusal (since 4.2 a warning to tick by hand, not yet tried on the switch), LLDP placement | **Validated** ([setup](nac/snmp.md#quick-setup-cisco-catalyst-2960-x)) |
 | D-Link DGS-1100-08V2 (firmware 1.00.015), SNMPv2c | read, port off and on; no forwarding table, no LLDP, no VLAN over SNMP (a limit of the model, devices are placed by hand) | **Partly tested**: port off and on works; placement by hand is experimental ([setup](nac/snmp.md#quick-setup-d-link-dgs-1100)) |
 | Fortinet FortiGate 40F (FortiOS 7.2.3) | block device (address group, released by hand in 3 s), flow block (effect and release at once), expiry, extend, End sessions (an open SSH session cut in 1-2 s), quarantine through the address group (in at once, web access blocked, released after 5 minutes with traffic back within 1 s), cleanup | **Validated** for these actions; not tested: IPv6, HA, VDOM mode ([setup](nac/fortigate.md#quick-setup-about-10-minutes)) |
-| MikroTik E50UG (RouterOS 7.21.4) | block flow, quarantine by address, release, expiry, extend; block device (enforced, but DENIS reported its read-back as failed before 4.2) | **Validated** for block a flow and quarantine by address; not tested: block device (the 4.2 read-back fix), disabling a port, removing connections ([setup](nac/mikrotik.md#quick-setup-about-10-minutes)) |
+| MikroTik E50UG (RouterOS 7.21.4) | block device, block flow, quarantine by address, removing connections (with its prerequisites), release, expiry, extend; with a hAP ax lite behind it: block and disconnect of a Wi-Fi client through CAPsMAN | **Validated** for these actions; not tested: disabling a port, IPv6 ([setup](nac/mikrotik.md#quick-setup-about-10-minutes)) |
 | Palo Alto PA-220 (PAN-OS 10.1.14-h9) | test connection, block device through the dynamic address group (no commit, in effect within 10 s, released in 8 s), block a flow with the static deny rule and a commit (early release about 2.5 minutes), automatic expiry, extend, End sessions (an open SSH session dropped, Done in 3 s), quarantine through the dynamic group (in and out in about 10 s), the tag surviving a firewall restart with an active block | **Validated** for these actions; not tested: block through the static address group, quarantine through the static group, re-registering a lost tag, HA, IPv6 ([setup](nac/paloalto.md)) |
 | Ubiquiti UniFi Cloud Gateway Ultra (UniFi OS 5.1.33, Network 10.6.106), API key | block device (firewall policy), block a flow, release by hand, early and at expiry; with a nanoHD access point in the owner's lab, 29 October 2026, for **wireless clients only**: block by client MAC (the phone could not rejoin; released by hand; automatic expiry after 5 minutes) and disconnecting the wireless client | **Validated** for these actions; not validated: the block by MAC of a wired client, port actions ([setup](nac/unifi.md)) |
 | Cisco Catalyst C9300-24UX (IOS XE 17.15.1, SNMPv2c) and C9200CX-12P-2X2G (IOS XE 26.02.1, SNMPv3), Cisco DevNet sandbox, 29 October 2026 | read, write test, disable port and release, quarantine VLAN and release, each confirmed by reading the switch back; no client was plugged into the test port | **Verified in the sandbox** (the same methods are Validated on the 2960-X); not tested: client traffic, stacks, LAG and trunk refusals, LLDP |
 | Cisco FTD 7.0.1-84 through FDM, Cisco DevNet sandbox, 29 October 2026 (virtual) | test connection, block device through the network group with its deployment, release, cleanup | **Verified in the sandbox**, virtual device, not real equipment; every other FDM action is Experimental ([setup](nac/ftd_fdm.md)) |
 | Cisco Secure Firewall Management Center 7.7.12 through FMC, Cisco DevNet sandbox, 29 October 2026 (virtual) | sign-in, listings, dynamic objects, block device through the dynamic object and release (see the connector page) | **Verified in the sandbox**, virtual device, not real equipment; every other FMC action is Experimental ([setup](nac/ftd_fmc.md)) |
+| Amazon Web Services, lab account (eu-central-1), 3 November 2026 | block a server through the isolation group, quarantine by swapping its security groups, release at expiry, refusal of an address without a server and of protected servers and networks | **Validated** for these actions, in a cloud lab ([setup](nac/aws.md)) |
+| TP-Link Omada controller 5.15.24.19 with an ER605 and an EAP110 | reading, and the controller's own client block; **the block and the release through DENIS were not tried yet** | The client block needs no lab setting; what was tried is in [its page](nac/omada.md) |
 
-Every other connector in the matrix below is Experimental.
+The matrix below says what is *Built* and what is *Experimental*, per action.
 
 **Validation is per action** (4.2). An action validated on real equipment shows no *Experimental* mark and needs neither
 *Allow Experimental connectors (lab use)* nor *Allow experimental actions (lab use)*, by the
-owner's decision. The other actions of the same connector keep the mark and the lab settings: on UniFi, the client block
-by MAC, the Wi-Fi disconnect and the port actions; FortiGate has none left; on Palo Alto, the
-block through the static address group and the static quarantine group; on MikroTik, the block device, disabling a
-port and removing connections. The *Experimental* mark appears in the Respond dialog as a pill in the title, in the *Through* value and on the method that is
+owner's decision. The other actions of the same connector keep the mark and the lab settings: on UniFi, the block by MAC of
+a client that is not wireless and the port actions; FortiGate has none left; on Palo Alto, the
+block through the static address group, the static quarantine group and the domain block; on MikroTik, disabling a
+port and the domain block. The *Experimental* mark appears in the Respond dialog as a pill in the title, in the *Through* value and on the method that is
 Experimental in the *Through* list, and only where it applies.
 
 ## Capability matrix
@@ -74,9 +76,8 @@ Experimental in the *Through* list, and only where it applies.
   unavailable and never faked.
 
 Each cell also names the method, DENIS's name for how the action is done. Where a connector has two methods for one action
-(for example MikroTik, Meraki and Palo Alto quarantine), both are listed with their own state. "Built" and "Experimental" mean the code exists. A
-connector that has been moved onto the plan and apply path (see *What is available today*) offers its Experimental actions
-through that path; for the others, a vendor's existing action is reached through the connector's own Block button.
+(for example MikroTik, Meraki and Palo Alto quarantine), both are listed with their own state. "Built" and "Experimental" mean the code exists; every
+connector offers its actions through the plan and apply path (see *What is available today*).
 
 <!-- matrix:begin -->
 
@@ -187,7 +188,9 @@ at most 50 at a time (a poisoned list cannot flood the queue). It never executes
 password. A list set to *Automatic block* (**Experimental, off by default**) applies a name block by itself only while *automatic
 enforcement* is on with both lab switches, only on a connector that offers the name block, for at most the automatic duration, within
 the hourly limit of automatic actions, once per name per day, and never when the plan has a warning or a refusal (so never the address
-fallback). Every automatic block is audited (`nac.automation.lists.run`) and announced with an undo link.
+fallback). Since 4.10.1 a plan warns when **5 or more devices used the name in the last 7 days**, so automation leaves such a name to a
+person: it may be one your network works with, or the list may have been tampered with. DENIS counts the devices from
+[passive DNS](passive-dns.md); while that is off, or has collected nothing yet, DENIS cannot tell, and automation leaves every name to a person (a person reads it as a note of the plan). Every automatic block is audited (`nac.automation.lists.run`) and announced with an undo link.
 
 ## Settings for flow blocks on a connector
 
@@ -208,6 +211,8 @@ The common ones:
 
 | Code | What it means and what to do |
 |---|---|
+| `enforcement_unreadable` | DENIS could not read whether enforcement is switched on, so it blocks nothing. Try again; if it repeats, check the database. |
+| `connectors_unreadable` | DENIS could not read its connector settings, so it changed nothing. Try again; if it repeats, check the database. |
 | `enforcement_off` | The kill switch is off. An administrator switches it on under *Settings → Response policy*. |
 | `needs_lab` | A lab switch is missing. The text names which one. |
 | `needs_config` | The connector needs a setting first, for example the quarantine group or VLAN. Set it in the connector's settings. |
@@ -220,7 +225,9 @@ The common ones:
 | `reason`, `duration` | The reason must be 3 to 200 characters. The duration must be 5 minutes to 365 days, in whole minutes, or permanent. |
 | `target_kind`, `target` | The action does not fit the target (a device, a flow or a port), or the request names no usable address. |
 | `target_pair` | The address and the hardware address of the target do not belong together. Since 4.2.1 the text says which case it is: the address is not one the device has now (the text names its current address; choose the device from the inventory), another hardware address was seen with the address after this one (the text names it), the device chosen no longer has this hardware address, or DENIS could not read the inventory. An old row of another device, or an address the device held before it moved, no longer refuses. |
-| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | The target is your own address (for a switch port: the device you are using is behind it), or DENIS itself, the gateway (also one a person confirmed), or a DNS or directory server. This never changes. |
+| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | The target is your own address (for a switch port: the device you are using is behind it), or DENIS itself, the gateway (also one a person confirmed), or a DNS or directory server: a device whose type a person set to one. This never changes. For AWS and Azure `protected_infra` also refuses a server that only looks like one (see `protected_infra_unconfirmed`), because those actions ask no such question. |
+| `protected_infra_unconfirmed` (a warning to tick) | The device looks like a DNS or directory server only by an open port (53, 88 with 389, 636, 3268, 3269) or by the type DENIS guessed (4.10.1; before, it was refused). Any device can open such a port, so an administrator can go ahead after checking that the network does not depend on it: blocking a real one takes name resolution or sign-in down. Automation never acts on it. Set the type *DNS server* or *Domain controller* on your real servers and DENIS always refuses them. |
+| `server_behind_port` (a warning to tick) | A DNS or directory server is behind the switch port you want to switch off or move with SNMP: one whose type a person set, or one that looks like it by an open port or a guessed type (4.10.1; before, the plan did not mention it). Every record of the device counts. Automation never acts on it. When the server became known only after the plan was made, the apply is refused and a new plan shows the warning. The port actions of a controller keep their own answer for a server whose type a person set: they refuse it (`protected_infra`). |
 | `protected_net` | The address is in a network this connector is set never to block (its *protected networks* setting). You can change that setting. When the device is named by its hardware address (a quarantine from the device's page), the text names the address that matched and when it was last seen: its newest address, or one seen within a day of its newest sighting (seven days for IPv6). |
 | `protected_net_earlier` (a warning to tick) | The device, named by its hardware address, was in a protected network earlier and has been seen since at another address, today, inside a network the connector routes (when its *routed networks* are set). The warning names both addresses and their times; tick it only if the device no longer uses the old one. Without that fresh sighting the action is refused instead. |
 | `protected_earlier` (a warning to tick) | DENIS itself, a gateway or a DNS or directory server was seen with the address only more than a day before its own newest sighting, and another device of the same site has been seen with it since (4.2.1). Tick it after checking that the protected device no longer uses the address. Automation never acts on it. |
@@ -239,6 +246,10 @@ The common ones:
 | `cap_reached` | The hourly limit is used up. Wait, or raise it under *Settings → Response policy*. |
 | `same_subnet`, `no_endpoint_here` | Flow refusals, explained under *Block a connection*. |
 | `no_effect`, `effect`, `observe` | The connector could not say what it would change or undo with, so DENIS will not act. |
+
+Every place that asks "is this a protected device" asks it of the whole device (4.10.1): all rows DENIS has for its hardware address, at every
+site, and the other interfaces linked to it. One row that says gateway, DENIS itself, hands off or industrial protects them all, for a
+device, for the port it is on and for every connector.
 
 Other situations:
 
@@ -264,6 +275,10 @@ Other situations:
   removed by the release, which says so and stays open: check it on the router. On the Juniper SRX the release takes an object
   whose description was edited out of the address set and leaves the object (listed as left behind); before 4.6.2 that release
   was refused for good.
+* **A narrowed rule is a deviation (4.10.1).** A DENIS rule that somebody turned round, put on a schedule or limited to users,
+  services or places no longer blocks what the action says, so it is shown as a deviation (OPNsense, FortiGate, Palo Alto,
+  Check Point, FDM; FMC, UniFi and WatchGuard did this before). Not compared: the content of the address objects inside a
+  group of yours. Tested against simulated answers, not on the devices.
 * **The controllers and clouds read the same way (4.6.2).** A release that cannot find what it is to undo is "cannot tell" on
   these kinds too: a TP-Link Omada controller or the Meraki Dashboard that no longer knows the client (Meraki is also asked in
   the network the block was made in, not in today's setting), an AWS answer that does not list a recorded interface (only
@@ -283,6 +298,10 @@ Other situations:
   deployment that started after WatchGuard Cloud's own time of its answer to the removal where it gave one, and says from
   when a deployment counts. See [WatchGuard Firebox](nac/watchguard.md). Documented from the code and the vendor
   documentation; not run against a real account.
+* **Only a change that is really gone closes an action (4.10.1).** Every capability says exactly what is on the device: in
+  force, changed there, set up but not deployed, or gone. An answer that says only "not as DENIS set it" is "cannot tell"
+  and keeps the action open. "Not there" alone means "gone" only where the change is one value on the device (a client is
+  blocked or it is not, a port is on or off).
 * **Half of a block is a deviation (4.6.2).** A block made of several parts of which some are still there is a deviation,
   never "gone": an Azure flow block with a rule missing, edited or overtaken by an allow rule, half of a Hyper-V isolation
   or flow block, a Proxmox flow block with a rule missing or pushed down, and a Proxmox isolation with one DROP policy left
@@ -315,7 +334,11 @@ Other situations:
   action's steps before doing either. *Resolved by hand* reads the device first and is refused (`still_present`) while
   anything of DENIS's change is still there: in force, changed by someone (a deviation), set up and not deployed yet, or a
   PAN-OS tag still registered while the group does not list the address (4.7.0; before, a changed or undeployed change was
-  answered as *cannot tell* and the tick closed the record). Release it instead: the release removes it and reads it back. A removal that waits because someone else has changes pending on the device (PAN-OS
+  answered as *cannot tell* and the tick closed the record). Release it instead: the release removes it and reads it back. Since 4.10.1
+  one case has a way out: when somebody edited what DENIS made and the release therefore leaves it (a Check Point rule, some of
+  the firewall options of a Proxmox guest), the request answers `edited_on_device`, and you may confirm that you take it over.
+  The record then closes as *Changed outside DENIS* (state log reason `taken_over`, an audit entry of its own); nothing is sent
+  to the device, and DENIS no longer watches or ends what is left there. A removal that waits because someone else has changes pending on the device (PAN-OS
   without scoped commits, Check Point, FDM, FMC network groups, Juniper, SonicWall: the commit or deployment DENIS needs
   would publish their work) says so (*The removal waits: …*, code `held_by_pending` in the row's verification) and is tried
   again every 5 minutes instead of the growing back-off; the plan of such an action says this in advance.
@@ -336,9 +359,11 @@ Other situations:
   have from the moment it is written, so one that was cut off still ends on time (late at worst, and said so). A
   *Starting* or *Being removed* action that does not move for two minutes says that it is taking longer than usual and when
   DENIS looks at it again (`stalled_until` in the API): ten minutes after it stopped when another DENIS start left it, 45
-  minutes when this one may still be at it (a firewall commit or a deploy can take that long). A cut-off apply that had done
-  some of its steps becomes *Partly done*, is released at its end and can be released now; one that did nothing becomes
-  *Failed*. *Resolved by hand* on a *Partly done* action is accepted only on your word (the tick), because reading the device
+  minutes when this one may still be at it (a firewall commit or a deploy can take that long). When the time written on the
+  action is in the future (a clock that was ahead), the ten minutes count from when this DENIS first looked at any such action, and on an HA pair not before this node became the leader (4.10.1). A cut-off apply that had done
+  some of its steps becomes *Partly done*, is released at its end and can be released now; one with no
+  step on record becomes *Not confirmed*, keeps its end, and becomes *Failed* only when a second reading on a later check
+  does not find the change either (4.10.1: a slow device may still have made it; a Palo Alto tag is closed on the first). *Resolved by hand* on a *Partly done* action is accepted only on your word (the tick), because reading the device
   cannot show the part that was done. An *End sessions* that was cut off, or not confirmed, leaves the active list by itself
   (it has nothing to undo).
 * **During an update** (4.6.0). Every change DENIS makes on a device starts through one gate. While DENIS replaces its
@@ -372,6 +397,9 @@ Other situations:
   the block and releases there). A connector that records its own place with
   the action (an AWS region, a FortiGate VDOM, a PAN-OS virtual system) releases there even after the setting changed. An
   action recorded before these were stored is judged by the address alone.
+* **Leftovers after a change of settings** (4.10.1): on FortiGate, Palo Alto, Check Point, NSX, Proxmox, UniFi (firewall
+  policies) and WatchGuard Cloud the search for leftover objects also looks in the places (VDOM, vsys, layer, policy, IP set, site, Firebox) that earlier actions of the
+  connector recorded, not only in the ones its settings name now.
 * **Removing an orphan** (an object with DENIS's marker and an action id) is refused when the ledger row of that action
   cannot be read: DENIS cannot tell then that the object belongs to no live action.
 * **A suggestion closed meanwhile.** A block suggestion that someone approved, dismissed, or that expired, can no longer be
@@ -380,8 +408,14 @@ Other situations:
   DENIS's change is configured on the device but not in force yet, or still there but weakened (no longer first, disabled,
   changed). The action then stays active (*Not confirmed*, or in force with the difference said) and is never closed as
   *Changed outside DENIS*.
+* **A way into an account that may do more** (4.10.1). Nobody gives permissions they do not hold, and nobody takes over an
+  account that holds them either: making it an enabled administrator again, resetting its password or linking a single
+  sign-on identity to it needs a caller who holds every permission stored for it (`nac_holder_protected`, `403`).
+  Otherwise take the permissions away first (audited), or use `denis user reset` and `denis user enable` on the server.
 * **The last person who may release.** Disabling, demoting or deleting the last administrator who may release actions of a
-  type that are still active is refused, like taking the permission away (`nac_last_holder`, `409`) (4.5).
+  type that are still active is refused, like taking the permission away (`nac_last_holder`, `409`) (4.5). An administrator
+  limited to some sites counts only for the actions it may release (equipment bound to a site it may change), and limiting
+  an account to some sites is refused in the same way (4.10.1). Lifting such a limit is always possible.
 
 More general help is on the [Troubleshooting](troubleshooting.md) page.
 
@@ -456,6 +490,15 @@ same path, with the rule as the actor:
   firewalls, access points, servers). The guards that apply to everyone also apply here: management ports, the port DENIS or
   the gateway is behind, and the addresses on your "never block" lists. An uplink, a trunk or another port that is not a
   plain access port always carries a warning, so automation never acts on it (a person can, by hand).
+* **Not on a device someone else just moved under the rule** (4.10.1). A device's tags, type, zone, Purdue level and noise
+  profile decide which rules apply to it, and an editor or an API token may change them. DENIS records who last changed
+  one of these fields. When it was anyone but a full administrator (an editor, an administrator limited to some sites, an
+  API token, a planned-device link, an approval by phone, a relayed customer), automation leaves the device to a person
+  for 24 hours and until the rule is marked again after the change (code `placement_changed`, in the same places as the
+  codes above). To mark a rule again, open it, type your password under *Respond automatically* and save without a
+  change: the trial and the live state stay. For Autopilot blocking, switch it off and on again. Marking confirms every
+  device changed until then, so look at them first (the history of a device says who changed what). A person's own action
+  is not held back, and a device last changed before 4.10.1 is not either.
 * **Checked again every time.** The administrator who switched automation on must still exist, still be an enabled
   administrator without a site limit and still hold the permission. If not, automation stops itself, says so on every
   notification channel and writes `nac.automation.suspended` to the audit log. A database read that fails during this
@@ -506,9 +549,11 @@ are recorded with their previous value as well. With the deny-rule option off, o
 
 ## Hands-off devices
 
-DENIS never acts on some devices, whatever you ask: its own address, the gateway, a DNS or directory server, and the switches it reads. Each connector also has its own never-block lists (addresses, networks, hardware addresses, VM names). Those stay exactly as they are.
+DENIS never acts on some devices, whatever you ask: its own address, the gateway, a DNS or directory server (by the type you gave it), and the switches it reads. Each connector also has its own never-block lists (addresses, networks, hardware addresses, VM names). Those stay exactly as they are.
 
 On top of them there is one list for the whole installation, the **hands-off list**, in the section *Hands-off devices* of **Network → Readiness**: devices DENIS never acts on. A device on it is refused by every connector and by every switch port action ("never touch my safety PLC", said once). An entry is a device of the register, an IP address, a MAC address or a network. The same screen also shows, read only, DENIS's built-in rules and the lists of the connectors, so the answer to "is this device protected, and why?" is in one place.
+
+An action on a switch port asks about the devices **behind the port** too. Where the equipment names them (UniFi, Meraki and MikroTik ports, the network adapter of a Proxmox guest or a Hyper-V machine), DENIS refuses the port when one of them is on the hands-off list, is DENIS, the gateway or infrastructure, is on the connector's own never-block list, or is the device you are signed in from. The plan names the devices that are cut off. They are read again right before the write, so a device that was put on the list, or plugged in, after the plan is seen too; a list that cannot be read refuses the port. When the equipment names no device, or more than 100, the plan has a warning you tick, and automation leaves the port to a person. A release is never held back by this.
 
 A device entry follows the device: when two copies of one device are merged (a joined site's copy into the local one) or a split hardware address is folded back, the entry then names the device that remains, as the rule exceptions and watches do. From 4.6.2 the same holds for a zone member and for the subjects, excepted subjects and peers of an allow-list that pick the device (each change with its own history row), and for a rule's trial records and a prepared plan. This is done from the merge record, so it also happens after a restart in between.
 
@@ -611,10 +656,13 @@ wired and a Wi-Fi interface has two hardware addresses, so two current addresses
 under what the action does not cover. When you respond to a device, the action takes its newest current
 address in a network the firewall routes, otherwise its newest current IPv4 address; the plan shows the address it acts
 on. The plan judges the path on every current address of the device, not only on that one: a firewall that routes only
-an older one is not on the path, and the plan asks you to tick its warning. When the device list cannot be read, DENIS
+an older one is not on the path, and the plan asks you to tick its warning. While a device uses two IPv4 addresses at
+once (seen within two minutes of each other), every firewall that routes only one of them carries that warning, whichever
+address was seen last (4.10.1), so automation does not act then. When the device list cannot be read, DENIS
 does not fall back to one row: the path is not known.
 
-The refusals for DENIS itself, the gateway and DNS or directory servers still look at every address such a device
+The refusals for DENIS itself, the gateway and DNS or directory servers (since 4.10.1 a warning when only an open port or
+a guessed type says so) still look at every address such a device
 ever had. An address it was seen with only more than a day before its own newest sighting, and that another device of
 the same site has been seen with since, no longer refuses: the plan carries the warning `protected_earlier` instead,
 which a person ticks after checking that the protected device no longer uses it; automation never acts on it. A
@@ -722,6 +770,9 @@ an update to be confirmed. It is a new write of the action, so it also follows w
 connector is paused, or the lab switches the action needs are off, nothing is put back; the action records why
 (`repair_held` in its verification) and the drift notice says that DENIS did not change it. A release still works.
 
+**Extend asks the guards again (4.10.1).** An extend is refused (`409 not_extendable`) while the connector is paused, and when the
+device has meanwhile become one DENIS never blocks (hands-off, the gateway, DENIS itself). A release still works.
+
 **Extend reads the device first.** Before the end is moved, DENIS reads the block back from the equipment (except where the
 connector renews the end on the device itself, as Palo Alto does for a timed tag). In force, or changed but still there: the
 extend goes on. Not on the device any more (removed by hand, say), or set up but not in force yet: the extend is refused, the
@@ -825,6 +876,14 @@ most 30 seconds after the action is due. A removal that failed or was refused is
 minute, five minutes, a quarter of an hour, then hourly); an action a pass could not take (an extend that is still open)
 is offered again 10 seconds later. The first pass after a start waits 20 seconds, as before. Documented and checked by
 tests with a test clock (`nac_jobs_tests`); not measured on real equipment.
+
+**One slow device does not hold up the others (4.10.1).** The expiry job releases on up to four devices at the same time; the releases on
+one device stay one after the other. While it waits for a slow device (a deployment on a Cisco firewall takes minutes) it reads the ledger
+again every 10 seconds and releases what has become due on the other devices. The hourly check leaves a device that told nothing for a
+minute until its next pass and goes on with the others. After a restart of a Palo Alto firewall that lost its tags, DENIS first marks
+every affected block as not confirmed and then registers the tags again, for at most two minutes in one pass; the next pass goes on.
+Limits: more than four devices that do not answer at the same time still make the others wait, and several releases on one Cisco FTD are
+deployed one after the other.
 
 **The jobs walk the whole set across ticks (4.5.3, fourth review).** A pass of the expiry job reads at most 40 pages of 50 rows. A pass that stops
 there keeps its place (`nac.expiry_cursor`, a store setting, so it survives a restart and a failover); the next pass continues behind it, and when it
@@ -937,9 +996,9 @@ state history (`unlisted_move`, reason `unlisted`) and in the log, so that it ca
 | `pending` | Starting | yes | warn | `pending` | none | `disabled`, `unconfirmed`, `partial`, `failed`, `completed` |
 | `disabled` | In force | yes | neutral | `enforced` | `check`, `release`, `extend`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `unconfirmed` | Not confirmed | yes | warn | `unconfirmed` | `check`, `release`, `extend`, `resolve_by_hand` | `disabled`, `partial`, `rolling_back`, `restored`, `restored_elsewhere`, `failed`, `completed` |
-| `partial` | Partly done | yes | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored` |
+| `partial` | Partly done | yes | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `rolling_back` | Being removed | yes | warn | `rolling_back` | none | `disabled`, `unconfirmed`, `partial`, `rolling_back`, `rollback_failed`, `restored`, `completed` |
-| `rollback_failed` | Removal failed | yes | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored` |
+| `rollback_failed` | Removal failed | yes | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored`, `restored_elsewhere` |
 | `restored` | Released | no (history) | ok | `restored` | none | none |
 | `restored_elsewhere` | Changed outside DENIS | no (history) | neutral | `restored` | none | none |
 | `failed` | Failed | no (history) | bad | `failed` | none | `unconfirmed` |
@@ -1058,6 +1117,13 @@ kind allows it.
   90 days after, to compare.
 * **Two matches.** An IT rule acts by itself only after 2 matches at least 10 minutes apart. A connection block also
   needs the administrator who switched automation on to hold the permission to block connections.
+* **Only what the device opened itself.** A connection with an outside address is recorded under the local device,
+  whoever opened it. A zone policy, an IT rule and Autopilot on a block suggestion therefore act by themselves only when
+  DENIS saw the TCP handshakes and the device opened enough of the connections behind the response: as many as make a
+  block suggestion (3 by default) for a zone policy, 2 matches at least 10 minutes apart for an IT rule. When the other
+  side opened them, when DENIS did not see the start (a connection that has been open for long, an older agent), or for
+  UDP and other protocols without a handshake, the response stays prepared and waits for you (code
+  `opener_not_confirmed`).
 * **Connections of an IT rule.** DENIS's flow records keep no direction (the port is the smaller of the two), so a
   connection block an IT rule prepares says the direction is DENIS's guess. The plan warns about it, so such a block
   always waits for you; block the device instead if it should happen by itself. A connection to an IPv6 address is
@@ -1140,7 +1206,7 @@ Old addresses keep working: `#topology` opens *Network → Map*, `#settings/swit
 Fields every firewall connector shares. The console shows a short line under each field and a short note behind its (i); the full explanation is here. The fields that belong to one connector are explained in that connector's page.
 
 - **At most this many DENIS deny rules**: DENIS refuses a new flow block when it already manages this many deny rules on this connector (default 50, from 1 to 1000). Releasing a block frees a place.
-- **Networks this firewall routes between (CIDR, e.g. 10.0.0.0/24)**: Optional. When set, DENIS warns before blocking a flow where a device is in none of these networks, because the traffic may never pass this firewall. Leave empty if you are not sure: DENIS then says nothing about the path.
+- **Networks this firewall routes between (CIDR, e.g. 10.0.0.0/24)**: Optional. When set, DENIS warns before blocking a flow where a device is in none of these networks, because the traffic may never pass this firewall. Empty means DENIS cannot tell whether the firewall is on the path: its actions are then listed under *Other equipment*, never recommended and never used by automation.
 
 ## The connector pages
 

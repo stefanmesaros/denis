@@ -87,7 +87,8 @@ plus the few values the master key seals itself. In order:
    before the rotation open only with it. The pair's check value in the shared database is updated.
 
 If anything fails, `secrets.key` is still the old key and the databases are either still on it or partly on the new one;
-**run the command again** (do not delete `secrets.key.new` or the journal). `denis secrets status` says when a
+**run the command again** (do not delete `secrets.key.new` or the journal). Until then a tenant whose data key is already
+under the new master key is not opened with the old one, and nothing in its database is changed. `denis secrets status` says when a
 rotation is unfinished.
 
 When you no longer need backups from before the rotation, and after a start has shown that everything works:
@@ -97,6 +98,14 @@ denis secrets retire-old-key --confirm
 ```
 
 It checks that nothing in the installation still needs the old key, overwrites the file and deletes it.
+
+**A tenant without its database** (4.10.1). When a registered tenant's database is not there (a disk that is not mounted,
+a file put aside), `rotate-master` and `retire-old-key` name it and stop: its secrets would stay under the old key and be
+lost with it. Put the database back, or add `--without-missing` when that tenant has none. A tenant whose data key does
+not open with the current `secrets.key` is not opened, and nothing in its database is changed.
+
+On SQLite, `rotate-master`, `migrate` and `downgrade-envelope` are refused while DENIS runs on the database, and DENIS
+does not start until they are done (4.10.1).
 
 **On a PostgreSQL pair** (the pair is Experimental, as in [High availability](high-availability.md)):
 

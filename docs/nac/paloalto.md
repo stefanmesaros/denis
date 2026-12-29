@@ -87,8 +87,7 @@ calls can be repeated safely). A release, a check and a re-registration read and
 **Restarts.** Tags registered through the User-ID API are runtime data, not configuration. On one PA-220 with PAN-OS
 10.1.14-h9 a registered tag was still there after a commit and after a full restart; other models and versions, an HA
 failover and a dataplane restart are not tested. DENIS therefore checks the firewall regularly and after every restart it
-sees. If a block's tag is missing, DENIS shows the action as unconfirmed and registers the tag again when your settings
-allow it.
+sees. If a block's tag is missing, DENIS shows the action as unconfirmed and after a restart registers the tag again when your settings allow it.
 
 **Limits.** The registered addresses of a firewall are shared by every source (VM monitoring, Panorama, other
 integrations). A PA-220 and a PA-820 hold 1,000, a PA-850 2,500, a PA-3200 200,000 (Palo Alto's figures). DENIS refuses a
@@ -119,7 +118,7 @@ method the action was made with.
 minute, and at once when the firewall's uptime shows a restart, DENIS reads the firewall's registered addresses for its
 tags and checks the setup of the group again. All there: the action shows when it was last verified. A tag missing, or the
 group or its deny rule changed: the action is shown as *unconfirmed* at once, written to the audit log and notified. With
-*Register a tag again when the firewall lost it* (on by default) DENIS then registers a missing tag again, at most three
+*Register a tag again when the firewall lost it* (on by default) DENIS then registers a tag that went with a restart of the firewall again, at most three
 times per action per hour, only while every safety check of a new block still allows the device (kill switch, lab
 switches, protected addresses, Hands off), and only a read-back that shows the tag makes the action enforced again. It
 does not count against the hourly limit (it is the same action). From 4.6.0 it also waits while DENIS installs an update
@@ -133,6 +132,11 @@ shows that DENIS could not verify, with the time of its last proof. Right before
 again: one released, expired or changed meanwhile is not registered again. An unchanged result is written to the action at
 most every ten minutes, and a skipped re-registration is written to the audit log when its reason is new, at most hourly
 otherwise.
+
+**To end a block, release it in DENIS.** DENIS registers a missing tag again only when the firewall restarted after DENIS last
+saw the tag there. Without a restart, or when DENIS cannot read how long the firewall is up, somebody may have unregistered
+the tag on purpose: DENIS leaves it, shows the action as *unconfirmed* with that reason and notifies you (4.10.1; before, it
+registered the tag again in both cases). Release the action, or plan the block again.
 
 **The firewall's own timeout (4.3, opt-in, Experimental).** A tag registered without a timeout stays until it is
 removed ("never expire" in `show object registered-ip`): if DENIS is not running when a block ends, the block stays until
@@ -206,22 +210,24 @@ commit publishes *everybody's* pending changes, so DENIS commits only the change
    Line* None; *REST API* all off. *Device → Administrators → Add* `denis-api`: *Role Based*, profile `denis-api-role`, a long
    random password. In *Device → Setup → Interfaces → Management* (or the interface you use) add the DENIS server to
    *Permitted IP Addresses*; the list applies to every administrator, so keep your own addresses in it. Commit.
-3. **The API key.** Create it with a POST, so the password is not in a URL or in your shell history:
+3. **The API key.** Create it with a POST that reads the password from standard input, so it is not in a URL, in your shell
+   history or in the list of running processes. `fw.pem` is the certificate of the firewall's management interface, or of the
+   CA that signed it (export it under *Device → Certificate Management → Certificates*):
    ```
    read -rs PW
-   curl -sk -X POST 'https://<firewall address>/api/?type=keygen' \
-        --data-urlencode 'user=denis-api' --data-urlencode "password=$PW"
+   printf '%s' "$PW" | curl -s --cacert fw.pem -X POST 'https://<firewall address>/api/?type=keygen' \
+        --data-urlencode 'user=denis-api' --data-urlencode 'password@-'
    unset PW
    ```
    The answer carries `<key>...</key>`. Paste it straight into DENIS (step 4); do not keep it anywhere else. DENIS sends it in
-   the `X-PAN-KEY` header and uses the XML API only. (`-k` skips certificate checking for this one call; use the firewall's
-   certificate if you have one.)
+   the `X-PAN-KEY` header and uses the XML API only. (Do not skip the certificate check
+   with `-k`: the password would go to whoever answers.)
 4. **In DENIS:** *Network → Equipment → + Add a connector…* → *Palo Alto Networks PAN-OS*: **Base URL**
    `https://<firewall address>`, **vsys** (`vsys1` unless you use another), **Block address group name** `DENIS-BLOCK`, **API
    key**, **Never block these IP addresses** (the firewall's own addresses, the gateway and DENIS), **Scope commits to this
    administrator only (optional)** `denis-api` (always set it; a flow block refuses to run without it), **Quarantine address
    group name (optional)** (empty unless you built that group), and **Verify TLS certificate** (make the certificate
-   trusted; untick it only in a lab). Press **Test connection**: it reads and writes nothing, and *Commit → Preview Changes*
+   trusted, or paste a self-signed one as PEM into **Pinned certificate**; untick it only in a lab). Press **Test connection**: it reads and writes nothing, and *Commit → Preview Changes*
    must stay empty.
 5. **Settings → Response policy:** tick *Allow administrators to block devices from DENIS*. The block through the static
    address group (this step's first test) also needs *Allow Experimental connectors (lab use)*;
@@ -238,7 +244,7 @@ commit publishes *everybody's* pending changes, so DENIS commits only the change
 group, each with a commit; the action counts as enforced only when DENIS has read the **running** configuration back and found
 the change. *Block flow* writes one deny security rule at the top of the rulebase (and its address and service objects) with
 a partial commit of `denis-api`. *End sessions* runs `clear session` for the address and changes no configuration. **Extend**
-sets the new end from now, not added to the old end, and needs your password. A commit that is still running when DENIS stops
+adds time to what remains, or sets a new end counted from now ([how](../enforcement.md#active-responses)), and needs your password. A commit that is still running when DENIS stops
 waiting leaves the action *unconfirmed*; **Check now** or a release settles it. When the firewall answers a commit with
 "nothing to commit", DENIS reads the running configuration again before it calls the change published (4.6.1): if the running
 configuration does not show DENIS's change (for example a partial commit for an administrator the change is not listed
@@ -266,7 +272,7 @@ stays open; if it cannot read the running configuration, the action is *unconfir
 | **Block device** (address group) | One address object for the device, added to the static address group you created for blocks, then a commit. Ends the device's open sessions. | It never creates or edits the deny rule that uses the group. |
 | **Quarantine** (quarantine group) | The same, into a second static address group you created for quarantine. | It never creates an allow rule, and never edits your rules. What a quarantined device may reach is decided by your own security rules for that group (DHCP, DNS, NTP, a remediation server). DENIS does not check them. |
 | **Block flow** (deny rule) | One deny security rule `denis-<tag>-<id>` for exactly one source host, destination host, protocol and port, placed at the top of the security rulebase and checked there, plus single host address objects (and one service object when a protocol or port is given) named from it, then a commit. | Only with the per-instance switch *Allow DENIS to create deny rules on this firewall*, and only with the commit scoped to one administrator. Deny only: no code path builds an allow rule. Never a network, a name or an address other than the two hosts. |
-| **End sessions** (session clear) | `clear session all filter source <ip>` and `... filter destination <ip>`: at most two calls, never a call without a filter. | It cannot be undone. The device can open new sessions at once. It changes no configuration and needs no commit. **Completed** when PAN-OS accepted at least one of the two calls (not an independent check that every session ended). **Failed** when it refused both: nothing was closed, and DENIS does not read a refusal as "no open session". **Unconfirmed** when no usable answer came back. |
+| **End sessions** (session clear) | `clear session all filter source <ip>` and `... filter destination <ip>`: at most two calls, never a call without a filter. | It cannot be undone. The device can open new sessions at once. It changes no configuration and needs no commit. **Completed** when PAN-OS accepted both calls (not an independent check that every session ended). When it accepted only one, the action is *unconfirmed* and says that some sessions may still be open (4.10.1). **Failed** when it refused both: nothing was closed, and DENIS does not read a refusal as "no open session". **Unconfirmed** when no usable answer came back. |
 | Disable port | Not available: a firewall has no access port DENIS can switch off. | |
 
 Every object DENIS makes carries `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` in its description. Text you typed as a reason is never sent to the firewall. DENIS deletes only objects that carry its own owner tag. An object with a DENIS-style name that does not carry the tag is never touched, and the action is refused.
@@ -288,13 +294,13 @@ Evidence labels for this section: **documented** (in the vendor's published page
 A change made through the XML API lands in the *candidate* configuration and does nothing until a commit publishes it. A plain commit publishes **everything that is pending, including other administrators' unfinished edits.** DENIS therefore treats the commit as the most important part of every action:
 
 * **Scope the commit.** Under *Scope commits to this administrator only* enter the PAN-OS account that DENIS's API key belongs to. Every commit DENIS makes is then a partial commit of that account's own changes. A flow block (it writes a rule) **refuses to run without it**.
-* **Without the scope**, block device and quarantine still work, the plan says that a full commit publishes everything pending, and DENIS **refuses** when it can see that another administrator has changes waiting (`show config list changes`, **[verify]**). Your own earlier unfinished DENIS edits would show up the same way.
+* **Without the scope**, block device and quarantine still work, the plan says that a full commit publishes everything pending, and DENIS **refuses** when it can see that another administrator has changes waiting (`show config list changes`, **[verify]**). Edits of DENIS's own account that an earlier commit did not publish show up the same way and hold back new blocks. They do not hold back the release of the action that left them (4.10.1): DENIS records the account its edits were listed under, and goes on when only that account is listed and the listed changes are about the objects of that action (as far as the firewall names them; best guess, not checked on a firewall). When the firewall does not name them, the release goes on only after a commit whose answer was lost. Naming the account in the settings avoids the question.
 * **DENIS waits for the commit job** (up to three minutes, polling every two seconds, and never past ten minutes from the start of the action's run, whatever the firewall's answer times are) and records in the action's steps how long it took. A commit takes from seconds to several minutes on a real firewall.
 * **A commit is never assumed.** The action is *enforced* only when DENIS has read the **running** configuration back and found the change in it. A commit that is still running when the wait ends, or whose answer was lost, leaves the action *unconfirmed* (the row stays active, and a later check or release settles it).
 * **A commit the firewall refuses, or whose job finishes with anything but OK, publishes nothing.** DENIS then withdraws its own candidate objects, so nothing of it is left to be published by somebody else's commit. The action ends *failed*; if even the withdrawal is refused it ends *partial* and stays releasable.
 * **One change at a time on one firewall (4.1.2).** A block, a release or an orphan removal holds the firewall for its whole run, commit included; another one waits up to two minutes and is then refused with nothing changed. So a commit never publishes another DENIS action's half-made edits. Ending sessions and reading do not hold it.
-* **Half an action is never left in the candidate (4.1.2).** DENIS keeps a list of its own candidate edits while an action or a release runs. When a step is refused (a write, a delete of one of its objects, the commit) or an answer is lost before any commit was sent, it undoes exactly those edits, newest first: it deletes what it created and sets back what it deleted (a deleted rule goes back to the top). It never touches anything it did not change itself in that run. A commit whose outcome is unknown keeps the edits, because that commit job may still publish them; the action is then *unconfirmed* and the read-back of the running configuration decides.
-* **Releasing** commits only when the running configuration still holds something of DENIS's (or when an earlier commit of the action ended without a usable answer, because that job may still land). A candidate edit that never reached the running configuration is simply deleted.
+* **Half an action is never left in the candidate (4.1.2).** DENIS keeps a list of its own candidate edits while an action or a release runs. When a step is refused (a write, a delete of one of its objects, the commit) or an answer is lost before any commit was sent, it undoes exactly those edits, newest first: it deletes what it created and sets back what it deleted (a deleted or moved rule goes back to its place between the same neighbours, 4.10.1; when both neighbours are gone the action says so). It never touches anything it did not change itself in that run. A commit whose outcome is unknown keeps the edits, because that commit job may still publish them; the action is then *unconfirmed* and the read-back of the running configuration decides.
+* **Releasing** commits only when the running configuration still holds something of DENIS's (or when an earlier commit of the action ended without a usable answer, because that job may still land). A candidate edit that never reached the running configuration is simply deleted. An object that is gone from the candidate but still in the running configuration is listed as a leftover too, and removing it commits (4.10.1).
 
 ## Setup
 
@@ -303,13 +309,13 @@ A change made through the XML API lands in the *candidate* configuration and doe
 3. **API account.** Create an administrator for DENIS (a role-based or custom admin role) and generate its **API key**. The role needs the XML API for *Configuration* (read and write the objects and, for flow blocks, the security rulebase), *Commit* (and *Commit for other admins* is **not** needed), and *Operational Requests* (job status, clear sessions, `show config list changes`). Restrict the account's management access to the DENIS machine.
 4. **vsys.** Name the vsys that holds the groups (PAN-OS always has at least `vsys1`).
 5. *Network → Equipment* → **Palo Alto Networks PAN-OS** → **Add…**: base URL, vsys, block group name, API key, *Never block these IP addresses* (DENIS itself, the gateway, the firewall), *Scope commits to this administrator only* (the account of the API key), and optionally the quarantine group.
-6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes security rules on this firewall. It is off by default, and DENIS will not create or delete any rule while it is off. Turning it on needs your password again and is written to the audit log. A wrong deny rule can cut off traffic.
+6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes security rules on this firewall. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. Turning it on needs your password again and is written to the audit log. A wrong deny rule can cut off traffic.
 
 ## How a flow block is shaped
 
 The rule is `from any to any`, source `denis-<tag>-<id>-src` (a single `/32` address object), destination `denis-<tag>-<id>-dst`, application `any`, service `any` or the service object `denis-<tag>-<id>-svc` (TCP or UDP with the given port or range, or the whole port range when only a protocol is given), action **deny**, log at session end. The two host addresses alone make the rule exact, so DENIS does not look up zones or interfaces. In both directions, a second rule `denis-<tag>-<id>-r` swaps the two. ICMP is not built (PAN-OS matches it through an application); DENIS refuses a flow with ICMP and says why.
 
-After creating the rule DENIS moves it to the top of the rulebase and reads the rulebase back: only DENIS's own rules (same owner tag) may stand before it. If it did not land at the top, DENIS removes it and the action ends *failed*. After the commit it checks the same thing in the running configuration.
+After creating the rule DENIS moves it to the top of the rulebase and reads the rulebase back: only DENIS's own rules (same owner tag) may stand before it. If it did not land at the top, DENIS removes it and the action ends *failed*. After the commit it checks the same thing in the running configuration, and that the rule's address and service objects still hold the two addresses and the port (4.10.1).
 
 ## What is verified
 
@@ -331,7 +337,7 @@ the simulated firewall: register and release of exactly DENIS's tag, a tag alrea
 that appears between the plan and the write not taken over, another DENIS tag and foreign addresses as warnings, lost
 answers on register and unregister, the setup check (missing group, static group, a match with more than the tag, no or a
 disabled deny rule, an allow rule above it), the firewall's limit and DENIS's share, a firewall that does not page the list,
-the connection test with its probe tag, orphans from ended actions.
+the connection test with its probe tag (one an earlier test left behind is removed first, and the static groups are checked as a block checks them, 4.10.1), orphans from ended actions.
 
 Still **[verify]** for the dynamic group: the end-to-end time from the click to the blocked traffic, whether open sessions
 are cut without `clear session`, the paging of `show object registered-ip` (`limit`, `start-point`; DENIS falls back to one
@@ -345,7 +351,7 @@ Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 * A security rule with `any` as source and destination zone is accepted and matches the flow whatever zones the two hosts are in.
 * `get` and `show` on an object that does not exist answer with success and an empty result, or with an error that says the object does not exist. DENIS reads both as "not there" and any other error as "cannot tell" (never as "absent").
 * A static address group needs at least one member, and `set` at the group's `static` node merges one member without replacing the others. DENIS does not remove its own entry if it is the only member and tells you to add a placeholder.
-* `show config list changes` lists the pending changes with the administrator who made each one. If its answer cannot be read, DENIS only carries the note about the full commit.
+* `show config list changes` lists the pending changes with the administrator who made each one. If its answer cannot be read, DENIS cannot tell whose changes a commit would publish: it refuses the action before it writes anything.
 * A commit job ends with the result `OK`; any other result means nothing was published.
 * A partial commit of one administrator publishes only that administrator's changes, including when those are objects that the rule refers to.
 * `clear session all filter source <ip>` and `... filter destination <ip>` end the sessions of that address. PAN-OS may answer with an error when no session matches. DENIS then reports the action as failed (nothing changed) rather than completed.
@@ -394,7 +400,7 @@ The console shows a short line under each field and a short note behind its (i).
 - **Block address group name (static, with commit)**: Optional when the dynamic group is set. The static address group DENIS adds a device to, followed by a commit, which can take minutes. It is the fallback you choose explicitly.
 - **Quarantine dynamic address group name (optional, no commit)**: The dynamic address group you created for quarantine, with exactly one match: DENIS's quarantine tag below. DENIS registers the tag for a quarantined device and removes it when the action ends, without a commit. What the group may reach is decided by your own security rules. DENIS never creates an allow rule. Leave empty to switch this off.
 - **Quarantine tag (DENIS's own)**: Leave it empty: DENIS fills in denis-quarantine- and this installation's six-character tag when you save. Type the saved name, in single quotes, as the match of the quarantine dynamic group in PAN-OS.
-- **Register a tag again when the firewall lost it**: On by default. DENIS reads the firewall's registered addresses every minute and right after it sees a restart. When the tag of an active block or quarantine is missing, the action is shown as unconfirmed at once, and with this on DENIS registers the tag again, at most three times per action per hour, only while every safety check still allows the device, and writes it to the audit log. Off: DENIS only shows the action as unconfirmed and notifies you.
+- **Register a tag again when the firewall lost it**: On by default. DENIS reads the firewall's registered addresses every minute and right after it sees a restart. When the tag of an active block or quarantine is missing, the action is shown as unconfirmed at once, and with this on DENIS registers the tag again after a restart of the firewall, at most three times per action per hour, only while every safety check still allows the device, and writes it to the audit log. Off: DENIS only shows the action as unconfirmed and notifies you, as it always does when the tag went without a restart.
 - **At most this many registered addresses**: DENIS refuses a new block or quarantine through a dynamic group when it already holds this many registered addresses on this firewall (default 200, from 1 to 1000). The firewall's own limit is shared with every other source (a PA-220 holds 1000); DENIS also refuses when the firewall is at 95 percent of it.
 - **Let the firewall remove a timed tag by itself (experimental)** (4.3): Off by default. When on, a block or quarantine through a dynamic group that has an end registers DENIS's tag with the firewall's own timeout, the end plus 15 minutes, so the firewall removes the tag by itself if DENIS is not running at the end. DENIS still releases the action at its end. Extend renews the timeout first and is refused (the end stays) when it cannot. A permanent action, or one longer than 30 days, gets no timeout. Experimental: the timeout itself was seen working on a PA-220 with PAN-OS 10.1.14-h9, DENIS's use of it has not yet been run on a firewall (see "The firewall's own timeout").
 
@@ -403,7 +409,13 @@ The console shows a short line under each field and a short note behind its (i).
 ## 4.5.0: checks, the dynamic group and commits
 
 * **The vsys is recorded** for every method (before: only the dynamic groups); releases and read-backs go to the
-  vsys the action was made in. An action made before 4.5.0 uses today's setting.
+  vsys the action was made in. An action made before 4.5.0 uses today's setting. Since 4.10.1 the search for leftover
+  objects of ended actions looks in the vsys and the groups of today's settings and in those DENIS's records of this
+  connector name (tested against a simulated firewall); of a vsys no record names, check
+  for objects named `denis-...` yourself.
+* **Several vsys are not checked on equipment.** The command that ends the open sessions of a blocked address names no vsys. On a
+  firewall with several vsys that use the same private addresses it may also end sessions of that address in another vsys
+  (best guess: not tried on such a firewall). They can be opened again there; the block itself stays in its own vsys.
 * **A tag that comes back.** When the reconcile job finds DENIS's tag again right before it would register it
   (a restart refilling the table, an HA peer syncing), it is taken as DENIS's own registration: not registered twice,
   confirmed by the next pass and removed by the release. It is marked as someone else's (`lost_to_other`) only when
@@ -419,3 +431,11 @@ The console shows a short line under each field and a short note behind its (i).
   already published DENIS's half-made change, the action stays open (unconfirmed) and its release commits the removal,
   instead of closing as "nothing was changed" (best guess on the timing; the check reads the running configuration).
 * When the firewall cannot be reached to ask who has pending changes, the refusal now names the transport error.
+
+## 4.10.1: what counts as gone
+
+* **Address group (static):** DENIS's object in the running group with another address is a deviation; one that is only in
+  the candidate configuration is "not committed yet"; only an object in neither closes the action.
+* **Dynamic group:** a tag that is still registered while the group does not list the address, or while the deny rule no
+  longer blocks, is a deviation. Only a tag that is not registered any more counts as lost.
+* **Flow and web address blocks:** one of several rules missing from the running configuration is a deviation.

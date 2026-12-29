@@ -85,8 +85,8 @@ sitio. Consulte
 [Un sitio sigue recopilando mientras el maestro no está](deployment.md#un-sitio-sigue-recogiendo-datos-mientras-el-maestro-no-está).
 
 **Problemas con la base de datos**
-Detenga DENIS y restaure la última copia de seguridad (archivo `.backup`) sobre el archivo de la base de datos. Nunca lo
-edite mientras se esté ejecutando.
+Restaure la última copia de seguridad con `denis restore`, o copiando el archivo, exactamente como describe [Operaciones](operations.md#copia-de-seguridad-y-restauración): dos archivos
+junto a la base de datos tienen que desaparecer también, o dañan la copia restaurada. Nunca edite la base de datos.
 
 **El inicio de sesión dice «demasiados intentos», o la cuenta está bloqueada**
 Cinco contraseñas o códigos erróneos desde una dirección bloquean esa cuenta para esa dirección: 30 segundos, que se
@@ -206,7 +206,7 @@ DENIS usa HTTPS con un certificado que creó él mismo, que los navegadores no c
 
 ## El paquete de diagnóstico (4.8.0)
 
-Cuando alguien le ayude, dele el paquete de diagnóstico en lugar de describir el problema: **Ajustes, Sistema, Paquete de
+Cuando alguien le ayude, dele el paquete de diagnóstico en lugar de describir el problema: **Ajustes, Este equipo, Paquete de
 diagnóstico** (administradores de toda la instalación). Es un solo archivo, `denis-diagnostics-<date>.json.gz`, creado en
 este equipo y no enviado a ningún sitio; usted decide quién lo recibe. **Mostrar lo que contiene el archivo** muestra
 exactamente el JSON que guarda **Descargar el archivo**.
@@ -247,4 +247,4 @@ antes de pasarlo. Lo seguros que estamos: *verificado* para los secretos (una pr
 almacén que contiene todo tipo de secreto que guarda DENIS), *mejor estimación* para los nombres privados que no son
 un nombre de host (no se reconoce un valor de texto libre que usted haya escrito).
 
-<!-- source-sha256: 13936d9c5bea56e8848c953de4fdbb1addd64b843ef9a96e29c8f478638c3ccf -->
+<!-- source-sha256: eb735c7fd3666b1915132dbdd5365c7dbdf719be8312e50463f172eb0ccf2596 -->

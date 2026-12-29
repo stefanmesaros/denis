@@ -28,6 +28,7 @@ Una ACL extendida no tiene nombre ni comentario, así que DENIS no puede escribi
 * También se rechaza una VM que tenga una ACL propia con un peso de 65000 o más: Hyper-V puede evaluarla antes que la ACL de denegación de DENIS **[verify]**. Mantenga sus propias ACL por debajo de 60000.
 * Una ACL de denegación de la banda que ninguna acción activa explique es un **huérfano** (por ejemplo, tras un registro perdido): el trabajo de conciliación la enumera, y un administrador puede retirarla. El trabajo de conciliación solo enumera ACL de denegación de la banda y solo retira lo que enumeró, por sus campos exactos.
 * Un dispositivo que guarde la ACL nueva con un peso distinto del que envió DENIS se detecta en la relectura: la acción falla y DENIS retira la ACL por los campos que mostró el dispositivo.
+* **Deje que solo una instalación de DENIS gestione un host Hyper-V.** El rango y los números son los mismos en todas las instalaciones, así que un segundo DENIS ve las ACL del primero como huérfanas suyas.
 
 ## Cómo se encuentra una VM
 
@@ -48,14 +49,14 @@ Nunca se actúa sobre una VM que tenga una dirección del propio DENIS, de la pu
 
 1. **WinRM.** Active WinRM en el host Hyper-V, sobre **HTTPS** (puerto 5986). **DENIS solo habla autenticación Basic de WinRM**, no NTLM ni Kerberos: actívela en el host (`Set-Item WSMan:\localhost\Service\Auth\Basic $true`). HTTP (5985) funciona solo si el host ha activado aparte `AllowUnencrypted`, lo que enviaría la contraseña en claro en cada acción: no lo haga. Kerberos y NTLM son la respuesta correcta a largo plazo y son una limitación conocida de este conector.
 2. **Una cuenta de Windows para DENIS** que pueda gestionar los adaptadores de red de las VM: un miembro de Administradores de Hyper-V, o una cuenta delegada más restringida que pueda leer las VM y sus adaptadores de red y escribir sus ACL de puerto, ACL extendidas, ajustes de VLAN y conexiones (`Get-VM`, `Get-VMNetworkAdapter*`, `Add/Remove-VMNetworkAdapterAcl`, `Add/Remove-VMNetworkAdapterExtendedAcl`, `Set-VMNetworkAdapterVlan`, `Disconnect/Connect-VMNetworkAdapter`). Con autenticación Basic tiene que ser una cuenta **local** del host, o una cuenta de dominio que el host acepte para Basic **[verify]**.
-3. **Ajustes del conector** en *Red → Equipos* → **Microsoft Hyper-V** → **Añadir…**: el **host WinRM**, el **puerto**, el **usuario** (por ejemplo `Administrator`), la **contraseña**, si **usar HTTPS**, si **verificar el certificado TLS** (lo habitual es un certificado autofirmado del agente de escucha de WinRM) y *No poner nunca en cuarentena estos nombres de VM*: nombres tal como los muestra Hyper-V, o identificadores de VM. **Ponga en esta lista la VM en la que se ejecuta el propio DENIS y cualquier VM de router o cortafuegos.**
+3. **Ajustes del conector** en *Red → Equipos* → **Microsoft Hyper-V** → **Añadir…**: el **host WinRM**, el **puerto**, el **usuario** (por ejemplo `Administrator`), la **contraseña**, si **usar HTTPS**, si **verificar el certificado TLS** (lo habitual es un certificado autofirmado del agente de escucha de WinRM: péguelo como PEM en *Certificado fijado* y deje marcada la comprobación) y *No poner nunca en cuarentena estos nombres de VM*: nombres tal como los muestra Hyper-V, o identificadores de VM. **Ponga en esta lista la VM en la que se ejecuta el propio DENIS y cualquier VM de router o cortafuegos.**
 4. **VLAN de cuarentena (opcional).** Construya usted mismo la VLAN, con su ámbito DHCP, puerta de enlace y ACL: permita lo que necesita una VM en cuarentena (DHCP, DNS, NTP, un servidor de remediación) y deniegue el resto. DENIS nunca crea nada de ello. Escriba su identificador (de 1 a 4094) en *Identificador de VLAN de cuarentena*. Déjelo vacío para desactivar la cuarentena. El switch virtual tiene que transportar esa VLAN en su puerto externo.
-5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este host de Hyper-V* solo si acepta que DENIS escriba ACL en sus VM. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna ACL mientras esté desactivado. Cambiarlo necesita su contraseña. Una ACL de denegación equivocada puede cortar tráfico.
+5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este host de Hyper-V* solo si acepta que DENIS escriba ACL en sus VM. Está desactivado de forma predeterminada, y DENIS no creará ninguna ACL mientras esté desactivado; una ACL creada antes se retira igualmente al liberar su acción. Cambiarlo necesita su contraseña. Una ACL de denegación equivocada puede cortar tráfico.
 
 ## Rechazos que protegen la VM y el host
 
 * La cuarentena y la desconexión rechazan un adaptador que **no está conectado** a un switch (no hay nada que hacer), y una cuarentena rechaza un adaptador que es un **troncal** o usa una **VLAN privada** (pertenece a una VM que transporta varias redes), y uno que ya esté en la VLAN de cuarentena.
-* Una liberación nunca mueve una VLAN o un switch que otra persona cambió: si el adaptador no está en el estado en que DENIS lo dejó (una tercera VLAN, otro switch), DENIS no lo toca y la liberación sigue abierta. Si alguien ya lo ha devuelto a su estado, la liberación solo cierra el registro.
+* Una liberación nunca mueve una VLAN o un switch que otra persona cambió: si el adaptador no está en el estado en que DENIS lo dejó (una tercera VLAN, otro switch), el cambio de DENIS ya no está. DENIS deja el adaptador como está, lo dice y cierra la acción. Si alguien ya lo ha devuelto a su estado, la liberación solo cierra el registro.
 * Solo una acción de DENIS retiene un adaptador de red virtual cada vez.
 
 ## Qué está verificado
@@ -92,9 +93,9 @@ Las instancias de versiones anteriores siguen funcionando: el mismo nombre de VM
 
 Con **Leer las máquinas virtuales de este host (solo lectura)** marcado (marcado en un conector nuevo; un conector creado antes de la 4.4 permanece desactivado hasta que lo marque), DENIS ejecuta una única orden PowerShell fija y de solo lectura a través del canal WinRM propio de este conector (mismo host, usuario, contraseña, regla HTTPS y política de salida) y dibuja cada máquina virtual bajo el host, con el switch virtual de cada adaptador de red como puerto y su VLAN cuando es una sola VLAN de acceso. La orden no contiene ningún cmdlet que escriba ni ningún texto de un usuario o de un dispositivo. Basta una cuenta que pueda ejecutar `Get-VM` y `Get-VMNetworkAdapter` (el grupo Administradores de Hyper-V, o un derecho de lectura delegado). Etiquetas de evidencia:
 
-* `documented` (comprobado el 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): la canalización `Get-VM | Get-VMNetworkAdapter` (la VM se acepta desde la canalización) y `ConvertTo-Json`.
-* `best guess` (la página de Learn no enumera las propiedades de salida; los scripts anteriores del conector se apoyan en los mismos nombres): `VMId`, `VMName`, `Name`, `MacAddress` como 12 dígitos hexadecimales sin separadores, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` y `VlanSetting.AccessVlanId`, y el `State` de la VM. Que `ConvertTo-Json` escribe un objeto, no una matriz, para un solo elemento: la orden envuelve la lista en un objeto y el analizador acepta ambas formas.
-* `verified`: nada todavía. Ningún host Hyper-V ha respondido esta orden para DENIS.
+* **documentado** (comprobado el 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): la canalización `Get-VM | Get-VMNetworkAdapter` (la VM se acepta desde la canalización) y `ConvertTo-Json`.
+* **mejor estimación** (la página de Learn no enumera las propiedades de salida; los scripts anteriores del conector se apoyan en los mismos nombres): `VMId`, `VMName`, `Name`, `MacAddress` como 12 dígitos hexadecimales sin separadores, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` y `VlanSetting.AccessVlanId`, y el `State` de la VM. Que `ConvertTo-Json` escribe un objeto, no una matriz, para un solo elemento: la orden envuelve la lista en un objeto y el analizador acepta ambas formas.
+* **verificado**: nada todavía. Ningún host Hyper-V ha respondido esta orden para DENIS.
 
 Límites y lo que se deja fuera:
 
@@ -109,7 +110,7 @@ Límites y lo que se deja fuera:
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
 - **No poner nunca en cuarentena estos nombres de VM**: nombres de VM tal como los muestra Hyper-V, o identificadores de VM. Ponga en esta lista la VM en la que se ejecuta el propio DENIS y cualquier VM de router o cortafuegos.
-- **Identificador de VLAN de cuarentena (opcional)**: la VLAN que usted construyó para la cuarentena (de 1 a 4094), con su propio DHCP, puerta de enlace y ACL. DENIS mete un adaptador de red virtual en ella y lo vuelve a sacar, y nada más: lo que puede alcanzar la VLAN lo decide su propia red. DENIS nunca crea una ACL de permiso. Déjelo vacío para desactivar la cuarentena.
+- **Id de la VLAN de cuarentena (opcional)**: la VLAN que usted construyó para la cuarentena (de 1 a 4094), con su propio DHCP, puerta de enlace y ACL. DENIS mete un adaptador de red virtual en ella y lo vuelve a sacar, y nada más: lo que puede alcanzar la VLAN lo decide su propia red. DENIS nunca crea una ACL de permiso. Déjelo vacío para desactivar la cuarentena.
 - **Permitir que DENIS cree reglas de denegación en este host de Hyper-V**: desactivado de forma predeterminada. Cuando está activado, DENIS puede crear una ACL de denegación por cada bloqueo de flujo en la VM que posee un extremo del flujo, con un peso de 60000 a 64999 que DENIS reserva, y eliminarla de nuevo cuando la acción termina. Nunca crea una ACL de permiso. Una ACL de denegación equivocada puede cortar tráfico.
 
 ## 4.5.0: comprobaciones y liberaciones
@@ -141,4 +142,56 @@ Documentado a partir del código; una ejecución en laboratorio en el host aclar
 * Cuando DENIS no puede leer su propio registro de acciones, las comprobaciones de «ya retenido» rechazan y la lista de huérfanos falla en lugar de
   nombrar como huérfanas todas las ACL de DENIS.
 
-<!-- source-sha256: 1ad9f2880527bc1b318c1cbec6cb93e8f939eb6de0810eb09cc48823c6ca9712 -->
+## 4.10.1: respuestas perdidas, varios adaptadores
+
+Documentado a partir del código; no probado en un host Hyper-V.
+
+* Una respuesta que llega en varias partes se decodifica parte por parte. Una respuesta que no se puede decodificar,
+  una orden que termina sin código de salida y un host que no enumera ninguna VM son «no determinable», nunca
+  «desaparecido» ni «rechazado».
+* Un bloqueo que falló después de que el primero de varios adaptadores aceptara la entrada está *Sin confirmar* y se
+  puede liberar; antes se registraba como rechazado.
+* Una liberación quita todas las entradas que puede y nombra la que no pudo.
+* Una cuarentena o una desconexión cuyo adaptador se quitó de la VM se puede liberar: no hay nada que devolver.
+  Mientras otro adaptador de la VM esté desconectado o en la VLAN de cuarentena, DENIS no puede determinar si es el
+  mismo, y la acción sigue abierta para una persona.
+* El aislamiento se juzga adaptador por adaptador: un adaptador en el que se hizo el bloqueo y que perdió sus entradas
+  es una desviación, porque la VM puede comunicarse por él. La liberación quita las entradas de los adaptadores que
+  las tienen. Esto necesita el id del adaptador en la respuesta a la lectura de las ACL de puerto (mejor estimación
+  para un host real); sin él, y en las acciones hechas antes de la 4.10.1, la VM se juzga en conjunto.
+
+### Entradas de denegación que no hizo DENIS (4.10.1)
+
+Una ACL de puerto no tiene nombre ni comentario, así que una entrada suya que deniega todo el tráfico se ve
+exactamente igual que la de DENIS. DENIS se guía por su propio registro y por el adaptador, y quita solo lo que puede
+demostrar que es suyo. Documentado a partir del código; no probado en un host Hyper-V.
+
+* **Antes del bloqueo** DENIS vuelve a leer las entradas. Si la VM recibió una entrada así, u otro adaptador de red,
+  desde el plan, el bloqueo se rechaza y no se cambia nada. Un bloqueo de flujo se rechaza del mismo modo cuando ya
+  hay una ACL con su peso y sus campos.
+* **El paso de cada entrada consta en el registro**, también que se vio desaparecida después de quitarla. Si la otra
+  entrada no se pudo quitar y usted crea entretanto una propia, el siguiente intento deja la suya.
+* **Una entrada en un adaptador añadido después del bloqueo** es suya: la liberación la deja, no espera por ella y
+  dice que la VM puede seguir aislada.
+* **Cuando DENIS no puede determinarlo**, no quita nada de esa entrada y la acción sigue abierta: el registro no
+  muestra que la enviara DENIS, un adaptador la enumera dos veces, o el adaptador en el que se hizo el bloqueo ya no
+  está y la tiene uno desconocido. Compruebe las ACL de puerto de la VM y cierre después la acción con *Resuelto a
+  mano*.
+* Hay un caso que no se puede distinguir: usted quita a mano la entrada de DENIS y crea la misma en el mismo adaptador
+  mientras el bloqueo está en vigor. La liberación la quita. Libere primero la acción y cree después su propia
+  entrada.
+
+### Dos máquinas virtuales con un mismo nombre (4.10.1)
+
+* DENIS permite un solo bloqueo con entradas de acceso por máquina virtual a la vez, porque un segundo mezclaría sus
+  datos de deshacer. Ahora distingue las máquinas por su id. Antes bastaba el nombre, así que un bloqueo de `WEB01` en
+  un host rechazaba el bloqueo de otra `WEB01` en otro host.
+* El id se compara también entre hosts: una máquina virtual que pasó a otro host por migración en vivo sigue siendo la
+  misma. Una copia importada con el id de la original cuenta como la original, y se rechaza mientras la original esté
+  bloqueada.
+* **Acciones hechas antes.** No se convierte nada. Toda acción hecha en el diálogo de respuesta desde la 4.1, y con el
+  botón de bloqueo antiguo desde la 4.6.2, ya tiene el id. Una acción del botón antiguo anterior a la 4.6.2 solo tiene
+  el nombre: cuenta para el host en el que se hizo, y para otro conector solo cuando su propio conector ya no se
+  conoce (DENIS no puede determinarlo entonces y rechaza el segundo bloqueo). Libere esa acción para continuar.
+
+<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->

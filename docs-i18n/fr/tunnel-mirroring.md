@@ -92,11 +92,14 @@ Listes d’autorisation facultatives :
 
 - `--erspan-session <ID>` (répétable, 0-1023) : seules les sessions de miroir avec ces identifiants de session ERSPAN sont analysées. Tout le reste est abandonné et compté comme `filtered`.
 - `--tunnel-vni <VNI>` (répétable, 0-16777215) : la même chose pour les identifiants de réseau VXLAN et Geneve.
-- `--tunnel-source <IP or CIDR>` (répétable) : seuls les paquets de tunnel dont l’adresse source externe est dans la liste (l’adresse d’origine ERSPAN du commutateur, l’interface cloud) sont analysés ; les autres sont abandonnés et comptés comme `source`.
+- `--tunnel-source <IP or CIDR>` (répétable) : seuls les paquets de tunnel dont l’adresse source externe est dans la liste (l’adresse d’origine ERSPAN du commutateur, l’interface cloud) sont déballés. Un paquet d’une autre source est compté comme `source` et analysé comme le paquet ordinaire qu’il est, il apparaît donc comme une connexion de l’appareil qui l’a envoyé (depuis la 4.10.1 ; avant, il était ignoré).
+- `--tunnel-dest <IP or CIDR>` (répétable, depuis la 4.10.1) : seuls les paquets de tunnel envoyés à une adresse de la
+  liste, normalement celle du collecteur, sont déballés ; les paquets vers d’autres adresses sont du trafic ordinaire.
+  Réglez-le quand DENIS voit aussi les tunnels des autres, par exemple sur un port miroir.
 
-**Un tunnel n’est pas authentifié.** Quiconque peut envoyer un paquet GRE ou VXLAN à l’adresse du collecteur peut injecter des trames que DENIS analyse comme du trafic mis en miroir : un appareil inventé, une réponse ARP ou DHCP forgée. Un port miroir local n’accorde la même confiance qu’à ceux qui peuvent se brancher sur le réseau surveillé. Réglez `--tunnel-source` sur l’adresse de l’émetteur, et restreignez aussi qui peut joindre le collecteur avec un pare-feu (et, dans un cloud, un groupe de sécurité ou groupe de sécurité réseau qui n’autorise UDP 4789 que depuis la source du miroir).
+**Un tunnel n’est pas authentifié.** Sans ces listes, DENIS déballe chaque paquet GRE ou VXLAN des types activés que voit sa capture, quelle que soit l’adresse à laquelle il est envoyé, pas seulement les paquets vers l’adresse du collecteur. Quiconque peut faire passer un tel paquet devant la capture peut injecter des trames que DENIS analyse comme du trafic mis en miroir : un appareil inventé, une réponse ARP ou DHCP forgée. Santé vous le rappelle tant qu’un tunnel est activé et qu’aucun `--tunnel-source` n’est réglé. Un port miroir local n’accorde la même confiance qu’à ceux qui peuvent se brancher sur le réseau surveillé. Réglez `--tunnel-source` sur l’adresse de l’émetteur (une adresse peut être falsifiée par un appareil du même réseau, réglez donc aussi `--tunnel-dest`), et restreignez aussi qui peut joindre le collecteur avec un pare-feu (et, dans un cloud, un groupe de sécurité ou groupe de sécurité réseau qui n’autorise UDP 4789 que depuis la source du miroir).
 
-Sur `run`, **Réglages > Capture > Interface réseau > Avancé > Tunnels de miroir** active et désactive les quatre mêmes types. Un choix enregistré l’emporte sur la ligne de commande (un « none » enregistré aussi) ; il s’applique après le redémarrage de DENIS, comme le choix d’interface, parce que le filtre du noyau est construit à l’ouverture de la capture. Les listes d’autorisation de session, de VNI et de source n’existent qu’en ligne de commande.
+Sur `run`, **Réglages > Capture > Interface réseau > Avancé > Tunnels de miroir** active et désactive les quatre mêmes types. Un choix enregistré l’emporte sur la ligne de commande (un « none » enregistré aussi) ; il s’applique après le redémarrage de DENIS, comme le choix d’interface, parce que le filtre du noyau est construit à l’ouverture de la capture. Les listes d’autorisation de session, de VNI, de source et de destination n’existent qu’en ligne de commande.
 
 Les paquets externes IPv6 ne sont examinés qu’avec `--ipv6`. Un tunnel décode sur chaque interface de capture (la principale et chaque `--mirror-iface`) ; pour que le trafic mis en miroir soit comptabilisé comme flux ou décodé comme protocoles industriels, la capture a besoin du filtre large, comme pour tout miroir (`--flows`, une interface miroir ou `--profile ot`).
 
@@ -113,7 +116,7 @@ Tout le reste sur ces protocoles est compté comme abandonné, jamais deviné.
 - **VXLAN** : octet de drapeaux 0x08 (VNI valide), ou 0x88 (avec le bit de politique de groupe) ; les octets réservés sont ignorés comme l’exige la RFC 7348 ; tout le reste (VXLAN-GPE, bits de drapeau réservés) est `unsupported`. La somme de contrôle UDP n’est pas vérifiée (les émetteurs VXLAN envoient couramment 0).
 - **Geneve** : version 0, type de protocole 0x6558, options sautées d’après leur longueur ; une trame OAM ou une avec le bit des options critiques est `unsupported` (leur signification n’est pas comprise, la trame n’est donc pas devinée).
 - **Paquets marqueurs ERSPAN** (UDP 8880, premiers octets 00 40 22 eb) qu’un commutateur Cisco Nexus envoie à côté de ses sessions portent un horodatage, pas une trame mise en miroir : comptés comme `marker`. (Reconnus d’après les deux captures Nexus du wiki de Wireshark ; l’agencement des champs n’est documenté nulle part où DENIS pourrait le vérifier, seul ce préfixe est donc apparié.)
-- **Bornes** : la trame mise en miroir doit faire au moins 14 et au plus 9 216 octets (`inner_size`) ; chaque champ de longueur est vérifié par rapport au paquet et à la longueur sur le câble que rapporte la capture (une longueur « mensongère » est `malformed`) ; un paquet externe qui est un **fragment** IP n’est pas réassemblé (`fragment`) ; rien n’est alloué par paquet.
+- **Bornes** : la trame mise en miroir doit faire au moins 14 et au plus 9 216 octets (`inner_size`) ; chaque champ de longueur est vérifié par rapport au paquet et à la longueur sur le câble que rapporte la capture (une longueur « mensongère » est `malformed`) ; un paquet externe qui est un **fragment** IP n’est pas réassemblé (`fragment` ; les fragments suivants d’un datagramme ne disent pas ce qu’ils portent, donc avec un tunnel activé chaque fragment GRE ou UDP suivant est ignoré, sauf ceux depuis ou vers des adresses absentes des listes ci-dessus) ; rien n’est alloué par paquet.
 
 ### Compteurs, Santé et métriques
 
@@ -122,11 +125,11 @@ Tout le reste sur ces protocoles est compté comme abandonné, jamais deviné.
 | Métrique | Signification |
 | --- | --- |
 | `denis_tunnel_frames_total{kind}` | trames mises en miroir décapsulées et analysées ; `kind` vaut `erspan2`, `erspan3`, `gre`, `vxlan`, `geneve` |
-| `denis_tunnel_dropped_total{reason}` | paquets de tunnel ignorés : `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`, `source` |
+| `denis_tunnel_dropped_total{reason}` | paquets de tunnel ignorés : `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker` ; et `source`, compté ici mais analysé comme un paquet ordinaire |
 | `denis_tunnel_session_frames{kind,session}` | trames par identifiant de session ERSPAN ou VNI VXLAN/Geneve depuis le démarrage (au plus 1 024 sessions sont suivies ; les autres ne sont pas listées) |
 | `denis_tunnel_seen_while_off_total{kind}` | paquets ERSPAN ou VXLAN arrivés pendant que ce décodeur était désactivé |
 
-La page Santé le dit quand du trafic de tunnel atteint le collecteur alors que c’est désactivé (« du trafic GRE/ERSPAN atteint ce collecteur, mais son décodage est désactivé ... --tunnel-mirror erspan ») et quand une part régulière des paquets de tunnel arrivent fragmentés (voir MTU ci-dessous).
+La page Santé le dit quand du trafic de tunnel atteint le collecteur alors que c’est désactivé (« du trafic GRE/ERSPAN atteint ce collecteur, mais son décodage est désactivé ... --tunnel-mirror erspan »), quand une part régulière des paquets de tunnel arrivent fragmentés (voir MTU ci-dessous), et quand des tunnels de n’importe quel émetteur sont déballés.
 
 `denis replay capture.pcap` décode chaque type de tunnel trouvé dans un fichier de capture et affiche une ligne « mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (...) ». Une capture faite avec `tcpdump -i eth0 -w erspan.pcap 'ip proto 47 or udp port 4789'` sur le collecteur se rejoue comme le réseau mis en miroir.
 
@@ -243,4 +246,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les interfaces miroir sont facultatives et en capture seule : jamais sondées, jamais utilisées pour la découverte. Utilisez-en une sur un miroir de commutateur ou un port SPAN pour voir le trafic entre d’autres appareils. Enregistrées avec le bouton Enregistrer ci-dessus.
 
-<!-- source-sha256: 1af717212ad360777dc1bdcbb87fb818decd36c4eb0da8659a65a1ff73d78d8e -->
+<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->

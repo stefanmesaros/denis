@@ -60,13 +60,13 @@ Los cambios de objetos dinámicos no necesitan nada de esto y no los retienen lo
 5. **Dispositivos en los que desplegar** (modos de grupo de red y de flujo): los dispositivos FTD por nombre o identificador, como los muestra FMC.
 6. **Política de acceso** (solo bloqueos de flujo): el nombre de la política de acceso en la que DENIS escribe sus reglas de denegación.
 7. *Red → Equipos* → **Cisco Secure Firewall Management Center (FMC)** → **Añadir…**: URL base, usuario, contraseña, opcionalmente el dominio, los objetos y grupos de arriba, los dispositivos, la política, *No bloquear nunca estas direcciones IP* (el propio DENIS, la puerta de enlace, el FMC, las direcciones de gestión del FTD). Con un certificado autofirmado del FMC, pegue el certificado en *Certificado del FMC fijado (PEM, para un certificado autofirmado)* en lugar de desactivar la verificación.
-8. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas de acceso en este cortafuegos. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna regla mientras esté desactivado. Activarlo necesita de nuevo su contraseña y queda escrito en el registro de auditoría. Una regla de denegación equivocada puede cortar tráfico.
+8. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas de acceso en este cortafuegos. Está desactivado de forma predeterminada, y DENIS no creará ninguna regla mientras esté desactivado; una regla creada antes se retira igualmente al liberar su acción. Activarlo necesita de nuevo su contraseña y queda escrito en el registro de auditoría. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Qué forma tiene un bloqueo de flujo
 
 La regla es `denis-<tag>-<id>`, acción **BLOCK** (no block-with-reset), origen un objeto de host `denis-<tag>-<id>-src`, destino `denis-<tag>-<id>-dst` y, para un protocolo, el literal de puerto de destino (TCP es el protocolo 6, UDP el 17, un solo puerto o un rango, o el protocolo entero cuando no se da ningún puerto), registrada al inicio de la conexión. Se crea en la sección obligatoria con *insertar antes de la regla 1*, así que queda la primera. Después DENIS vuelve a leer las reglas: solo las reglas propias de DENIS (misma etiqueta de propietario) pueden estar antes. Si no quedó arriba, DENIS la retira y la acción termina *fallida*. Tras el despliegue vuelve a comprobar lo mismo. Una política vacía no acepta posición. La comprobación periódica de las acciones activas lee las reglas en la política de acceso en la que la acción las escribió (su identificador queda registrado), no en la que hoy nombran los ajustes; un FMC al que no se puede llegar, que rechaza el inicio de sesión o responde un error es *no determinable*, nunca *retirada* (4.6.1).
 
-Las reglas que la política hereda de una política de acceso superior, y las reglas de prefiltro, se evalúan antes que las reglas de esta política y todavía pueden permitir el flujo. DENIS no puede verlas; el plan lo dice. Las reglas de acceso de FTD comparan las direcciones antes de la traducción, así que un destino detrás de un NAT de destino se compara por su dirección pública. Las conexiones que ya están abiertas pueden continuar hasta que el dispositivo las reevalúe.
+Las reglas que la política hereda de una política de acceso superior, y las reglas de prefiltro, se evalúan antes que las reglas de esta política y todavía pueden permitir el flujo. DENIS no puede verlas; el plan lo dice. Las reglas de acceso de FTD comparan las direcciones reales (sin traducir), así que un destino detrás de un NAT estático se compara por su dirección real, no por la pública: indique la dirección real en el bloqueo (documentado por Cisco para el ASA y mostrado en sus ejemplos para el FTD; no verificado por nosotros en un dispositivo). Las conexiones que ya están abiertas pueden continuar hasta que el dispositivo las reevalúe.
 
 ## Tokens, dominios y límites de la API
 
@@ -120,7 +120,7 @@ Comportamientos que todavía son datos del fabricante no demostrados (marcados c
 
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
-- **Nombre del dominio Multi-Domain (opcional)**: el dominio de FMC en el que trabaja DENIS, por nombre o UUID. Déjelo vacío para usar el dominio predeterminado de esta cuenta. La cuenta debe tener permiso para leer y escribir objetos en este dominio.
+- **Nombre de dominio Multi-Domain (opcional)**: el dominio de FMC en el que trabaja DENIS, por nombre o UUID. Déjelo vacío para usar el dominio predeterminado de esta cuenta. La cuenta debe tener permiso para leer y escribir objetos en este dominio.
 - **Nombre del objeto dinámico de bloqueo**: el objeto dinámico que usted creó para los bloqueos. DENIS añade una dirección bloqueada a sus asignaciones y la vuelve a sacar. FMC envía el cambio a los dispositivos sin un despliegue (necesita FMC 7.0 o posterior). Usted escribe la regla de acceso que bloquea el tráfico desde o hacia este objeto; DENIS nunca la crea ni la edita. Déjelo vacío para desactivar esta forma de bloqueo.
 - **Nombre del objeto dinámico de cuarentena (opcional)**: el objeto dinámico que usted creó para la cuarentena. DENIS mete un dispositivo en él y lo vuelve a sacar, y nada más: lo que puede alcanzar lo deciden sus propias reglas de acceso. DENIS nunca crea una regla de permiso. Déjelo vacío para desactivar esta forma de cuarentena.
 - **Nombre del grupo de red de bloqueo (opcional)**: un grupo de red que usted creó para los bloqueos, usado con un despliegue en lugar de un objeto dinámico. DENIS le añade un objeto de host y después despliega a los dispositivos indicados más abajo. El grupo ya debe tener al menos un miembro. Un despliegue lleva consigo todos los cambios pendientes de esos dispositivos, así que DENIS se niega a escribir mientras otro administrador tenga allí cambios pendientes.
@@ -178,4 +178,31 @@ Documentado a partir del código; no probado en un FMC.
   dominio predeterminado de la cuenta; en otro dominio es «no determinable» con su propia frase (no hace falta que haya cambiado nada:
   DENIS no puede saber en qué dominio se hizo el bloqueo), y una persona comprueba en el FMC y marca la acción como resuelta.
 
-<!-- source-sha256: 8e878b653f245981e085b4cbccafb668f312d64d55f5e3b56e950fa647951ada -->
+## 4.10.1: lo que espera un despliegue, dispositivos y políticas renombrados
+
+Documentado a partir del código; no probado en un FMC real salvo que arriba se diga lo contrario.
+
+* **Una eliminación que no está desplegada no es una liberación.** Cuando DENIS se detuvo durante un despliegue y el
+  despliegue de la eliminación falla después o no termina, la acción sigue abierta, por muchas veces que se intente la
+  liberación. Mientras un cambio del grupo o de la política de acceso espera aún el despliegue, la comprobación
+  periódica responde «no determinable», nunca «desaparecido».
+* **Nada que desplegar justo después de un cambio.** Cuando el FMC no enumera ningún cambio por desplegar aunque DENIS
+  acaba de cambiar el grupo o la política, DENIS vuelve a leer la lista unas cuantas veces. Si sigue vacía, el
+  resultado queda abierto (sin confirmar), no hecho: o la lista llega tarde, o ninguno de los dispositivos de los
+  ajustes usa ese grupo o esa política.
+* **Los dispositivos** se recuerdan por su id, así que un dispositivo renombrado en el FMC no impide una liberación.
+  Cuando el FMC ya no enumera uno de los dispositivos de la acción, la liberación quita el bloqueo y despliega en los
+  demás, pero la acción sigue abierta y nombra el dispositivo que falta: DENIS no puede determinar si ese todavía
+  bloquea. Compruébelo, cierre después la acción con *Resuelto a mano* y marque que lo ha quitado; el registro de
+  auditoría deja constancia de que DENIS no pudo comprobar el dispositivo. Las acciones hechas antes de la 4.10.1 solo
+  tienen los nombres.
+* **Un grupo o una política de acceso renombrados** se encuentran por su id, y el cambio pendiente propio de DENIS se
+  reconoce con el nombre nuevo.
+* **El host de DENIS renombrado en el FMC** sigue en el grupo y sigue bloqueando. DENIS lo encuentra allí por la marca de su
+  descripción, muestra una desviación que lo nombra, y la liberación lo saca del grupo, lo elimina y despliega. Mejor
+  estimación (no probado en un FMC): el grupo enumera el host con su nombre nuevo.
+* **Objetos huérfanos:** cuando falla el despliegue de un objeto quitado, el objeto sigue en la lista como «eliminación sin
+  desplegar», y quitarlo otra vez repite el despliegue. Sin una lista de dispositivos no se quita una regla ni un host
+  que esté en el grupo.
+
+<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->

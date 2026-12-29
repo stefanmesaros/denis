@@ -115,6 +115,27 @@ zavedením ID inštalácie nie sú naň viazané a fungujú presne ako predtým.
 Vypršanie sa posudzuje podľa licenčných hodín, ktoré nikdy nejdú dozadu: posunutie systémového času dozadu
 licenciu nepredĺži. Malé korekcie (NTP a podobne, do 10 minút) sa tolerujú.
 
+**Keď hodiny servera skočia dopredu** o viac než 31 dní (4.10.1), dátum môže byť jednoducho nesprávny, napríklad po
+vybití batérie hodín. DENIS vtedy nový čas sám neprevezme: licencia sa ďalej posudzuje podľa času, ktorý DENIS
+napočítal, takže jeden štart v roku 2030 nespôsobí, že platná licencia vyprší. Nový čas sa prevezme, keď ho potvrdí
+jedno z nasledujúceho:
+
+* **Časový server**, ktorý udáva rovnaký čas ako server (rozdiel najviac 10 minút). Pýta sa ho cez NTP (UDP port 123)
+  a iba kým je čas pochybný, najviac raz za hodinu; `time.cloudflare.com`, ak do poľa nezadáte iný, napríklad vlastný.
+  Pri prázdnom poli sa nepýta žiadneho. Nikdy sa nepýta pri `--passive-only` (ani pri `--no-capture`, ani v profile OT
+  bez `--active`) a iba tam, kde to dovoľuje politika odchádzajúcej komunikácie. Odpovede NTP nie sú podpísané;
+  odpoveď sa použije iba pre licenciu a hodiny servera nemení.
+* **Správca.** Nastavenia, Systém, Licencia ukazujú oba časy a pýtajú sa, či je čas servera správny. Odpoveď vyžaduje
+  heslo správcu a zapíše sa do auditného záznamu.
+
+Ak sa namiesto toho opravia hodiny, po skoku nič nezostane.
+
+Potvrdený čas sa zaznamená a čas licencie sa pred neho nikdy nevráti. Ak sa potvrdil nesprávny čas, treba novú
+licenciu: jej dni sa počítajú od jej nainštalovania. Inštalácia, ktorej čas licencie posunul nesprávny dátum už pred
+4.10.1, sa raz napraví, keď súčasný čas potvrdí časový server; bez časového servera potrebuje novú licenciu. Aj na
+server, ktorý bol naozaj vypnutý viac než 31 dní, sa DENIS opýta; kým niekto neodpovie, tie dni sa licencii
+nepočítajú.
+
 **Zariadenia sa počítajú za celú inštaláciu**: všetko, čo táto konzola drží (vlastné zariadenia, zariadenia každého
 agenta a lokality do nej preposlané z iného DENIS cez `denis run --report-to`) a každý tenant vnútri
 inštalácie (nižšie).
@@ -131,6 +152,15 @@ licenciu**, kým je licencia MSP platná. V Nastavenia, Licencia sa zobrazuje ak
   úspešnej výmene, meraných licenčnými hodinami zákazníka: ak linka nefunguje, konzola je pokrytá
   dva týždne a po dni ticha zobrazí pruh. Pokrytie funguje aj po tom, ako zákazník stlačí Odpojiť
   (to preruší správu, nie licencovanie). Nič nepotrebuje sieťové spojenie s dodávateľom, takže fungujú aj odpojené (air-gapped) inštalácie.
+* **Dodávateľ potvrdzuje MSP (4.10.1).** Vlastný podpis MSP hovorí iba to, že MSP zákazníka pokrýva. Zákazník
+  **nainštalovaný s 4.10.1 alebo novšou** potrebuje aj certifikát, ktorý dodávateľ podpísal pre kľúč prepojenia MSP,
+  tým istým kľúčom, ktorým sa podpisuje každá licencia. Príde s odpoveďou MSP, takže ani tu nič nejde online. Bez neho
+  (alebo po jeho dátume) má zákazník 30-dňovú skúšobnú dobu uvedenú nižšie a Nastavenia, Licencia povedia, aby sa
+  obrátil na MSP. Inštalácia spred 4.10.1 si pokrytie ponechá aj bez certifikátu a iba ukazuje, že MSP nie je
+  potvrdený. **MSP** spustí na svojom masteri `denis msp coverage`, pošle dodávateľovi kľúč prepojenia, ktorý ukáže, a
+  súbor, ktorý dostane späť, uloží cez `denis msp coverage --set <file>`. Po `denis msp key rotate` zostanú už
+  potvrdení zákazníci potvrdení; zákazníci spárovaní odvtedy potrebujú certifikát pre nový kľúč. Obnovte ho spolu s
+  licenciou.
 * **Čo MSP počíta.** Hlavný server MSP sčíta vlastné aktívne zariadenia, aktívne zariadenia nahlásené pokrytými
   zákazníkmi a zariadenia svojich tenantov oproti svojmu limitu. Zákazník s **vlastnou platnou licenciou** ju používa a
   do spoločného fondu sa nepočíta. Ak zákazník zrkadlí svoje zariadenia aj cez `--report-to`, použije sa väčšie z nahláseného
@@ -155,7 +185,7 @@ spolu, 4.5). Je oddelená od 30-dňového vyhodnotenia, ktoré začína pri prve
 
 Zariadenia všetkých tenantov jednej inštalácie (`denis tenant add`) sa **sčítavajú so zariadeniami predvolenej konzoly** oproti
 jednej licencii inštalácie, teda licencii vloženej alebo zadanej cez `--license-file` v predvolenej konzole.
-Konzoly tenantov sa zobrazujú ako „Included in the license of this installation“ a nikdy sa neskracujú; pri prekročení limitu súčtom
+Konzoly tenantov sa zobrazujú ako „Zahrnuté v licencii tejto inštalácie“ a nikdy sa neskracujú; pri prekročení limitu súčtom
 sa skracuje len vlastný zoznam predvolenej konzoly (nikdy pod 100 zariadení). Bez komerčnej
 licencie si konzola tenanta zachováva správanie Community.
 
@@ -174,4 +204,4 @@ keď sa to blíži, koľko dní zostáva:
 * **Po uplynutí aj ochrannej lehoty** sa inštalácia vráti na edíciu Community (limit
   100 zariadení a všetko vyššie opísané), kým sa znova nenainštaluje platná licencia.
 
-<!-- source-sha256: 99038cc7431097dce61de78715be144cb72c16d75d221edc927c1d5e75eb63e2 -->
+<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->

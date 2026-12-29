@@ -29,14 +29,14 @@ Con systemd, ponga las dos credenciales en un `EnvironmentFile=` que solo pueda 
 |---|---|---|
 | `denis_events` | todos los eventos y alertas: tipo, gravedad, puntuación, resumen, detalles y el nombre/IP/MAC del dispositivo | según ocurren |
 | `denis_audit` | quién cambió qué (inicios de sesión, ediciones, administración de usuarios y tokens) | según ocurre |
-| `denis_metrics` | muestras de tendencia de 5 minutos: dispositivos, en línea, bytes de entrada y salida, alertas, por sede | cuando una muestra tiene 10 minutos |
+| `denis_metrics` | muestras de tendencia de 5 minutos: dispositivos, en línea, bytes de entrada y salida, alertas, por sitio | cuando una muestra tiene 10 minutos |
 | `denis_assets` | el inventario, incluidos los campos que usted mantiene (propietario, ubicación, número de serie, criticidad, zona, nivel Purdue…) | cuando cambia un dispositivo, y una instantánea completa cada 6 horas |
 
 Las marcas de tiempo van en `_timestamp` (microsegundos), el campo que OpenObserve indexa. El historial que ya existe se
 envía la primera vez que activa la exportación.
 
 Los datos de demostración (*Cargar datos de demostración*, Ajustes → Datos) son ficticios y nunca se exportan: ni sus
-alertas, ni sus dispositivos, ni las muestras de tendencia de sus sedes (4.9.0; verificado con pruebas internas en
+alertas, ni sus dispositivos, ni las muestras de tendencia de sus sitios (4.9.0; verificado con pruebas internas en
 proceso).
 
 **Alertas elevadas (4.9.0).** Cuando DENIS eleva la gravedad de una alerta que ya se había exportado (la regla de
@@ -85,20 +85,31 @@ para comprobar un destino antes de guardarlo.
 * **Formato**: **CEF** (ArcSight; Splunk, QRadar, Wazuh, Microsoft Sentinel, Graylog y otros lo interpretan de forma
   nativa), **LEEF** (el formato propio de IBM QRadar) o **JSON** simple (un objeto por mensaje, para cualquier otra cosa,
   como un colector propio). Los tres comparten el mismo sobre syslog RFC 5424; solo difiere el cuerpo. Para
-  Elasticsearch/OpenSearch en concreto, use el transporte **Elasticsearch (Bulk API)** de más abajo en lugar de enviar
+  Elasticsearch/OpenSearch en concreto, use el transporte **Elasticsearch (API Bulk)** de más abajo en lugar de enviar
   JSON a través de un colector syslog.
 * **Transporte**: **UDP** (un datagrama por mensaje, se envía y se olvida), **TCP** (delimitado por saltos de línea,
   con reintento tras un fallo para que lo acumulado llegue en orden) o **TLS** (TCP envuelto en cifrado; la opción
-  habitual si cruza cualquier cosa que no sea una LAN de confianza o una VPN). El certificado autofirmado de un colector
-  se puede aceptar sin verificación (una renuncia explícita en los ajustes) cuando no hay una CA pública con la que
-  comprobarlo.
+  habitual si cruza cualquier cosa que no sea una LAN de confianza o una VPN). DENIS comprueba el
+  certificado del colector con su lista integrada de autoridades públicas, no con la lista del sistema operativo.
+  Para un colector con un certificado de **su propia autoridad**, o uno que él mismo firmó, pegue ese certificado (PEM)
+  en los ajustes (4.10.1): entonces solo se confía en él, y el nombre del certificado se sigue comprobando. No comprobar
+  nada es el último recurso, una renuncia explícita. Ambas cosas son solo para syslog sobre TLS: el certificado de
+  Elasticsearch se comprueba siempre.
+* **Enviar la longitud delante de cada mensaje** (4.10.1, TCP y TLS): octet counting, el encuadre que pide la RFC 5425
+  sobre TLS. Desactivado de forma predeterminada, así que un colector existente recibe lo mismo que antes. Actívelo
+  para un colector que rechaza sobre TLS los mensajes que terminan con un salto de línea, por ejemplo la [entrada de
+  syslog](syslog-input.md) de otro DENIS.
 * **Flujos**, cada uno activable o desactivable por separado:
   * **Eventos y alertas**: todo lo que generó el detector (lo mismo que enviaban todas las versiones de DENIS
     anteriores a esta); los eventos de nivel `info` se omiten por ser ruido para un SIEM.
   * **Hallazgos**: debilidades permanentes (software fuera de soporte, vulnerabilidades explotadas conocidas, puertos
-    abiertos arriesgados, …). No tienen una secuencia natural, así que cada uno se envía una vez, la primera vez que se
-    ve, y otra vez si desaparece y más tarde vuelve.
-  * **Registro de auditoría**: quién cambió qué en la consola.
+    abiertos arriesgados, …). No tienen una secuencia natural, así que cada uno se envía una vez, la primera vez que
+    se ve, y otra vez si desaparece y más tarde vuelve. Desde la 4.10.1 son los hallazgos abiertos de la página
+    Hallazgos (se miran cada cinco minutos): un riesgo que alguien aceptó no se envía, y los hallazgos de cobertura de
+    controles sí. Las filas sueltas de un escáner de vulnerabilidades importado no se envían.
+  * **Registro de auditoría**: quién cambió qué en la consola. Desde la 4.10.1 cada registro tiene también el campo
+    `detail`: los detalles del cambio como texto JSON, como máximo 1.024 caracteres. Pueden nombrar personas,
+    dispositivos y direcciones, nunca una contraseña ni una clave.
   * **Incidentes**: un registro por cada [incidente](incidents.md) abierto, escalado, reconocido, resuelto o reabierto,
     cada uno con su `status` tras el cambio (y, al resolverse, su `disposition`); nunca se repite por cada alerta ya
     enviada arriba por **Eventos y alertas**. Desde la 4.4 este flujo pasa por la misma cola de entrega que los canales
@@ -134,6 +145,7 @@ Un mensaje CEF tiene este aspecto (LEEF y JSON llevan los mismos campos, en su p
   lleva la marca. Una alerta elevada antes de enviarse sale una sola vez, ya elevada, sin la marca (verificado con
   pruebas internas en proceso con un receptor UDP). Los registros de actualización siguen al flujo de eventos: solo se
   envían mientras esté activado.
+* LEEF lleva la frase del registro como `summary` e indica su formato de hora como `devTimeFormat` (4.10.1).
 * El texto procedente de la red (nombres de dispositivos, nombres de host) se escapa para que no pueda falsificar un
   campo CEF/LEEF ni un registro adicional, en ninguno de los tres formatos.
 * El estado aparece en la cabecera (`syslog ok …` / `FAILING`). Desde la 4.5, un destino que falla muestra `FAILING`
@@ -166,7 +178,7 @@ opción se ignora en todos los arranques posteriores.
 
 # Exportación a Elasticsearch / OpenSearch (ECS a través de la Bulk API)
 
-La misma página **Ajustes → Integraciones → SIEM / Exportación de registros**, transporte **Elasticsearch (Bulk API)**:
+La misma página **Ajustes → Integraciones → SIEM / Exportación de registros**, transporte **Elasticsearch (API Bulk)**:
 los documentos van directamente a un índice o flujo de datos mediante `POST .../_bulk`, con la forma de
 [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), sin Logstash ni Filebeat de por medio
 y sin sobre syslog. Al seleccionar este transporte, el formato pasa automáticamente a `ecs`; es el único formato que
@@ -187,7 +199,7 @@ acepta este transporte.
   separado, con la misma entrega al menos una vez basada en cursor y la misma línea de estado en la cabecera.
 
 Los grupos de campos ECS de un documento son: `event.*` (kind, action, reason, severity 0–3, risk_score),
-`source.ip`/`mac`, `host.name`, `observer.*` (el propio DENIS, más `observer.name` para el agente o sede que informa),
+`source.ip`/`mac`, `host.name`, `observer.*` (el propio DENIS, más `observer.name` para el agente o sitio que informa),
 `user.name` y `labels.*` para todo lo demás que lleva DENIS y no tiene un campo ECS dedicado (`eventId`, `assetId`, …):
 el lugar propio de ECS para datos de extensión libres, en vez de inventar nuevos grupos de campos de primer nivel.
 
@@ -195,10 +207,15 @@ el lugar propio de ECS para datos de extensión libres, en vez de inventar nuevo
 {"@timestamp":"2026-09-20T21:42:48Z","ecs":{"version":"8.11"},"event":{"kind":"event","category":["network"],"action":"arp_conflict","reason":"192.0.2.10 claimed by two devices","severity":3,"risk_score":85},"message":"192.0.2.10 claimed by two devices","source":{"ip":"192.0.2.130","mac":"02:00:5e:10:00:01"},"host":{"name":"Laptop-42"},"observer":{"product":"DENIS","vendor":"DENIS","type":"network-monitor","version":"2.9.0","hostname":"denis-host"},"labels":{"eventId":"7"}}
 ```
 
-Los errores por documento de la Bulk API de Elasticsearch (un único documento mal formado o rechazado dentro de una
-respuesta por lo demás 200) no se inspeccionan: un documento erróneo no debe hacer que toda la exportación reintente
-para siempre; compruebe los registros del propio Elasticsearch si parece que faltan documentos a pesar de que el
-exportador informa `ok`.
+La respuesta de la API Bulk se lee documento por documento (4.10.1; antes, una petición respondida con 200 contaba
+como entregada, fuera lo que fuera de sus documentos). Un documento que Elasticsearch rechaza por sí mismo (400, por
+ejemplo un campo que no encaja en el mapping del índice) se omite, se escribe en el registro de DENIS con el motivo y
+se cuenta en la línea de estado de la exportación (`refused` en la API). Cuando algunos documentos no se aceptaron por
+otro motivo (429 saturado, 401, 403, 5xx), cuando se rechazaron todos o cuando la respuesta no es de la API Bulk, la
+exportación aparece como fallida y no se omite nada: los documentos se envían de nuevo. Cada uno tiene un
+identificador hecho de su propio contenido (`create` con `_id`), así que uno que ya había llegado no se guarda dos
+veces en un índice. En un data stream eso vale dentro de su índice de respaldo actual. La clave de API necesita el
+privilegio `create_doc` para el índice.
 
 ## Detalles de la consola
 
@@ -206,4 +223,4 @@ Explicaciones que antes se mostraban impresas en las pantallas de la consola. La
 
 * Un informe es una instantánea de su red en un momento concreto: dispositivos, hallazgos, riesgos aceptados, alertas, tendencias, la visión general de cumplimiento y, desde la 4.8.0, la sección de uso de IA (vea [Visibilidad de la IA](ai-visibility.md#en-un-informe-guardado)). Los informes se guardan aquí, en el servidor de DENIS, así que puede abrir, descargar o imprimir de nuevo el del mes pasado, para un auditor o un cliente.
 
-<!-- source-sha256: cb8c1d1f9bf506d91b9ab9e979ac322025ba4cebf75f5450e50d3ce28848c829 -->
+<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->

@@ -28,10 +28,10 @@ La consola muestra esta declaración y un ejemplo de los campos que puede devolv
 active el interruptor (**Ajustes, Funciones de IA, Asistentes que leen DENIS (MCP)**). En resumen:
 
 * **Escrito por DENIS** (con tipo): identificadores, horas, gravedades, estados, recuentos, puntuaciones, direcciones
-  (se vuelven a leer como una dirección IP o MAC y se descartan cuando no lo son), la sede de cada fila (`local` o el
-  identificador de la sede).
+  (se vuelven a leer como una dirección IP o MAC y se descartan cuando no lo son), el sitio de cada fila (`local` o el
+  identificador del sitio).
 * **Escrito por la red o por una persona** (texto observado, siempre bajo `observed`): nombres de dispositivos,
-  fabricantes, suposiciones de sistema operativo, nombres de puertos y conmutadores, interlocutores, títulos y
+  fabricantes, suposiciones de sistema operativo, nombres de puertos y switches, interlocutores, títulos y
   resúmenes de alertas, notas de estado, etiquetas, ubicaciones, el nombre visible de la consola. Cada valor se limpia
   (se eliminan los caracteres invisibles y de control, los secretos se sustituyen por `[redacted]`, se corta a 128
   caracteres); un valor que parece una instrucción se sustituye por `[hidden: this text looked like an instruction]` y la
@@ -46,7 +46,7 @@ active el interruptor (**Ajustes, Funciones de IA, Asistentes que leen DENIS (MC
   nombres de directorio, textos de error, rutas de archivos.
 * **El historial de un dispositivo** (`device_history`): cada frase de la cronología solo deja pasar los huecos que
   tiene listados en `docs/mcp-tools.json` (identificadores, tipos, palabras de estado, VLAN, direcciones y los nombres
-  observados de conmutadores, puertos, interlocutores, alertas y dispositivos). Todos los demás huecos quedan vacíos,
+  observados de switches, puertos, interlocutores, alertas y dispositivos). Todos los demás huecos quedan vacíos,
   por ejemplo «Incident #12 resolved by {actor}» o «{user} changed {changes}»; una frase que no esté listada no deja
   pasar ningún hueco (verificado con pruebas).
 
@@ -58,7 +58,7 @@ La lista exacta por herramienta es `docs/mcp-tools.json` (generada a partir del 
    anterior y el ejemplo, y le pide que escriba la frase `tool results leave this installation` y su contraseña. Una
    cuenta que inicia sesión con inicio de sesión único o con una clave de acceso solo lo confirma, en su lugar, con un
    inicio de sesión de los últimos diez minutos. Solo un administrador de toda la instalación puede hacerlo (no un
-   administrador limitado a algunas sedes, ni un token, ni un MSP).
+   administrador limitado a algunos sitios, ni un token, ni un MSP).
 2. Cree un token para el asistente (abajo).
 3. Conecte el asistente (abajo).
 
@@ -74,11 +74,11 @@ registro de auditoría (`mcp.settings.updated`, `mcp.disabled`). Mientras está 
 
 * `mcp:read` **solo**: el token puede llamar a `POST /api/mcp` y a ninguna otra ruta de la API. DENIS rechaza un token
   que nombre otra área junto a ella (`400 token_scopes`, `mcp_alone`).
-* **Visor**: el rol se deriva de la lista; un token por encima de visor no puede usar MCP.
+* **Lector**: el rol se deriva de la lista; un token por encima de lector no puede usar MCP.
 * **Como máximo 90 días**: una vida más larga se rechaza (`400 token_lifetime`, `mcp_max_days`). Rótelo para un uso más
-  largo; la rotación conserva la etiqueta y las sedes.
-* **Actuando como una cuenta limitada a las sedes que el asistente debe ver**: el token lee lo que lee esa cuenta, fila
-  a fila; un dispositivo de otra sede no se muestra, ni siquiera por su identificador exacto.
+  largo; la rotación conserva la etiqueta y los sitios.
+* **Actuando como una cuenta limitada a los sitios que el asistente debe ver**: el token lee lo que lee esa cuenta, fila
+  a fila; un dispositivo de otra sitio no se muestra, ni siquiera por su identificador exacto.
 
 Una sesión, un token antiguo sin lista de ámbitos, el canal de gestión del MSP y todas las rutas de administrador se
 rechazan. Revocar el token detiene al asistente en su siguiente llamada.
@@ -151,12 +151,12 @@ token y recortado a una lista de campos permitidos. Ninguna herramienta escribe,
 Toda respuesta es un solo sobre: `tool`, un `notice` constante, `as_of` (la hora de la lectura, en UTC), `item` o
 `items`, `rows`, `total` cuando la lectura lo conoce, `truncated`, `next_cursor`, `suspicious` y `console_path` (dónde
 está el registro en la consola). Una página contiene 25 filas de forma predeterminada y 100 como máximo; un resultado
-ocupa como máximo 64 KiB. Una página que sobrepasaría un límite termina en la última fila que cabe y dice
-`truncated: true` con un cursor para la página siguiente; las filas nunca se descartan en silencio. `list_alerts`
-pagina por hora e identificador (el `before_id` de la ruta, 4.9.0), así que sigue a través de un segundo que contenga
-más de 1000 alertas; `truncated: true` sin cursor queda para el caso de que la propia ruta corte una lectura (acote la
-pregunta con `since`, `until`, `kind` o `device_id`). Un cursor está ligado a su herramienta, sus argumentos y su token,
-y caduca cuando DENIS se reinicia o el par conmuta («empiece de nuevo»).
+ocupa como máximo 32 KiB (la respuesta entera, que lo lleva dos veces, 80 KiB). Una página que sobrepasaría un límite
+termina en la última fila que cabe y dice `truncated: true` con un cursor para la página siguiente; las filas nunca se
+descartan en silencio. `list_alerts` pagina por hora e identificador (el `before_id` de la ruta, 4.9.0), así que sigue
+a través de un segundo que contenga más de 1000 alertas; `truncated: true` sin cursor queda para el caso de que la
+propia ruta corte una lectura (acote la pregunta con `since`, `until`, `kind` o `device_id`). Un cursor está ligado a
+su herramienta, sus argumentos y su token, y caduca cuando DENIS se reinicia o el par conmuta («empiece de nuevo»).
 
 ## Qué no está disponible nunca
 
@@ -186,7 +186,7 @@ una dirección ni envíe nada a ninguna parte.
 | `mcp_off` | 404 | MCP está desactivado. |
 | `unauthenticated` | 401 | Sin token, o uno erróneo, caducado o revocado. |
 | `mcp_token_only` | 403 | Una sesión, un operador o el canal del MSP: solo vale un token creado para MCP. |
-| `mcp_token_rules` | 403 | El token no es solo `mcp:read`, de visor y con caducidad de 90 días como máximo. |
+| `mcp_token_rules` | 403 | El token no es solo `mcp:read`, de lector y con caducidad de 90 días como máximo. |
 | `token_scope` | 403 | Un token con ámbitos sin el área `mcp`. |
 | `mcp_origin` | 403 | Un `Origin` que no es el de la propia consola. |
 | `rate_limited` | 429 | El presupuesto del token para este minuto está gastado. |
@@ -229,13 +229,14 @@ un texto de búsqueda, una dirección, un cursor, un token ni la dirección de q
 * **Se conserva** 90 días de forma predeterminada (de 7 a 730, en la tarjeta); pasados 256 MiB por cliente, los archivos
   más antiguos salen primero. Cada borrado es una fila de auditoría `mcp.log_pruned`.
 * **A prueba de manipulaciones frente a un cambio solo del archivo**: cada línea lleva el hash de la anterior y, cada
-  5 minutos con llamadas, el registro de auditoría recibe una fila `mcp.calls` por token con el hash de la última línea.
-  **Ajustes, IA, Asistentes que leen DENIS (MCP), Llamadas a herramientas** lista los archivos, muestra sus líneas y
-  comprueba un archivo: `ok`, `broken_at` (la primera línea que no cuadra), `no_anchor` (ninguna fila de auditoría lo
-  nombra todavía) o `cannot_tell` (lo escribió el otro equipo de un par de alta disponibilidad). Quien pueda cambiar los
-  archivos y la base de datos puede cambiar ambos; enviar el registro de auditoría a un SIEM mantiene las anclas fuera
-  del equipo. Las líneas posteriores a la última ancla (como máximo 5 minutos) se pueden recortar sin que se note hasta
-  la siguiente.
+  5 minutos con llamadas, el registro de auditoría recibe una fila `mcp.calls` por token con el hash de la última
+  línea. **Ajustes, IA, Asistentes que leen DENIS (MCP), Llamadas a herramientas** lista los archivos, muestra sus
+  líneas y comprueba un archivo: `ok`, `broken_at` (la primera línea que no cuadra), `no_anchor` (ninguna fila de
+  auditoría lo nombra todavía) o `cannot_tell` (lo escribió el otro equipo de un par de alta disponibilidad). Quien
+  pueda cambiar los archivos y la base de datos puede cambiar ambos; enviar el registro de auditoría a un SIEM
+  mantiene las anclas fuera del equipo. Las líneas posteriores a la última ancla (como máximo 5 minutos) se pueden
+  recortar sin que se note hasta la siguiente; la fila que cierra un archivo (`mcp.log_closed`, escrita en una parada
+  normal, o en el siguiente arranque tras un fallo) también es un ancla (4.10.1).
 * **Exportación**: un administrador del cliente puede descargar un archivo tal cual (auditado como `mcp.log_exported`;
   cuando esa fila de auditoría no se puede escribir, la descarga se rechaza, `503 mcp_audit_failed`). Un técnico de un
   MSP puede listar y comprobar los archivos, no leer sus líneas ni exportarlos (`403 mcp_remote_never`).
@@ -250,7 +251,7 @@ un texto de búsqueda, una dirección, un cursor, un token ni la dirección de q
   ello. DENIS no puede verlas ni limitarlas; decida qué herramientas conviven con DENIS en el mismo asistente.
 * **El resumen de un asistente no es una prueba.** Puede ser erróneo, antiguo o incompleto; las respuestas dicen cuándo
   se leyeron (`as_of`) y cuándo se cortaron (`truncated`). Compruebe en la consola lo que importe.
-* **Un token filtrado lee hasta que se revoca o caduca** (como máximo 90 días), dentro de sus sedes. Guárdelo en un
+* **Un token filtrado lee hasta que se revoca o caduca** (como máximo 90 días), dentro de sus sitios. Guárdelo en un
   archivo privado o en la configuración del cliente, legible solo por usted.
 
 ## Solución de problemas
@@ -259,7 +260,7 @@ un texto de búsqueda, una dirección, un cursor, un token ni la dirección de q
 |---|---|
 | `mcp_off` | Actívelo en Ajustes, Funciones de IA, Asistentes que leen DENIS (MCP). |
 | `unauthenticated` | El token es erróneo, ha caducado o se ha revocado: cree uno nuevo. |
-| `mcp_token_rules` / `mcp_token_only` | Use un token solo con `mcp:read`, de visor, de 90 días como máximo. |
+| `mcp_token_rules` / `mcp_token_only` | Use un token solo con `mcp:read`, de lector, de 90 días como máximo. |
 | `mcp_log_unavailable` | No se puede escribir en la carpeta de llamadas: espacio libre, propietario y modo de `mcp-calls/` (Estado lo dice). |
 | `mcp_busy`, `rate_limited` | Espere un momento; un asistente que pregunta en bucle gasta el minuto del token. |
 | El puente dice `--url must be ...` | Use `https://`, o `http://127.0.0.1:<port>` para una consola en el mismo equipo. |
@@ -273,4 +274,4 @@ Todo esto, escrito aquí con sus pruebas: una persona lo ha usado con dos client
 corpus de inyección se ha ejecutado a través de un cliente real y está escrito lo que hizo el modelo; la revisión de
 seguridad no encontró nada abierto; y se ha usado una versión con él activado.
 
-<!-- source-sha256: 709860c4c8fde91bb7d0f31fde454fa9c565ac99cd32c87bfff6ded6dc70238a -->
+<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->

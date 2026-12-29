@@ -300,6 +300,12 @@ si se perdieron su registro de reinicio y el inicio de la sesión nueva, los reg
 llevan el número antiguo, y tomar su nombre de usuario mostraría a la persona equivocada en un dispositivo como *Seguro*. Se
 hace lo mismo con un registro de fin que no encaja (verificado por pruebas).
 
+**Un número de sesión que vuelve a usar el mismo dispositivo.** Cuando no se notificó un reinicio y el mismo
+dispositivo inicia sesión con el mismo nombre de usuario bajo su número antiguo, DENIS no puede distinguirlo de un
+registro de inicio repetido mientras la sesión antigua está *Activa*: la sesión se queda como está, y su registro de
+fin puede mostrarse como uno que no encaja. Una vez que la sesión antigua está *Desactualizada*, un registro de inicio
+con una hora más reciente del equipo de acceso abre una sesión nueva (verificado por pruebas).
+
 ## Advertencias de Estado
 
 Cada advertencia enlaza con la página de ajustes. El código es el nombre estable de `GET /api/system` (verificado:
@@ -319,6 +325,8 @@ Cada advertencia enlaza con la página de ajustes. El código es el nombre estab
 | `radius_source_silent` | Una fuente con sesiones abiertas no ha enviado nada durante más tiempo que su ventana: sus sesiones quedan desactualizadas. |
 | `radius_clock` | 10 o más registros de una fuente en la última hora llevaban una hora con más de 5 minutos de diferencia respecto al reloj de este servidor: compruebe NTP. Esos registros se aplican con el reloj de este servidor (vea *Dos relojes*). |
 | `radius_near_cap` | Las sesiones conservadas alcanzan el 90 % del límite de 200 000. |
+| `radius_open_limit` | Registros de la última hora habrían abierto una sesión por encima del límite de sesiones abiertas (vea *Retención*): ni guardados ni respondidos. |
+| `radius_disk_low` | Registros de la última hora que habrían añadido una sesión no se guardaron ni se respondieron, porque el disco con la base de datos está casi lleno. |
 | `radius_tick_stalled` | El trabajo de tiempo de sesiones no ha completado una pasada durante 5 minutos, así que las sesiones no se marcan como desactualizadas ni terminan a tiempo. |
 
 `/metrics` añade `denis_radius_listening`, `denis_radius_listen_failed`, `denis_radius_packets_total`,
@@ -350,21 +358,30 @@ Los registros nombran personas (nombres de usuario o de certificado) y sus dispo
 ## Retención
 
 Las sesiones terminadas se conservan 30 días de forma predeterminada (de 1 a 365, en *Conservar los inicios de sesión
-terminados durante estos días*), y por encima de 200 000 filas salen primero las terminadas más antiguas, sea cual sea su
-antigüedad. Las sesiones abiertas nunca se podan; terminan solas tras siete días de silencio. La pasada de retención de cada
-hora borra como máximo 10 000 filas por antigüedad cada vez; las filas que superan el límite de 200 000 tienen un
-presupuesto propio, así que la tabla vuelve a su límite tras cada pasada, sean cuantas sean las sesiones que terminen en una
-hora (4.6.0); una fila de ajustes que no se puede leer no borra nada en esa hora (verificado). Tamaño: unos 90 MB en el tope
-(mejor estimación: unos 450 bytes por fila con sus índices).
+terminados durante estos días*), y por encima de 200 000 filas salen primero las terminadas más antiguas, sea cual sea
+su antigüedad. Las sesiones abiertas nunca se podan; terminan solas tras siete días de silencio. Su número está
+limitado (4.10.1): como máximo 50 000 sesiones abiertas de una fuente y 150 000 en total, para que ninguna fuente
+pueda llenar la tabla en perjuicio de las demás. Un registro que abriría una más no se guarda ni se responde, así que
+el equipo lo envía de nuevo; los registros de sesiones que DENIS ya conoce siempre pasan. Lo mismo vale para todo
+registro que añadiría una sesión mientras el disco con la base de datos está casi lleno (verificado por pruebas). La
+pasada de retención de cada hora borra como máximo 10 000 filas por antigüedad cada vez; las filas que superan el
+límite de 200 000 tienen un presupuesto propio, así que la tabla vuelve a su límite tras cada pasada, sean cuantas
+sean las sesiones que terminen en una hora (4.6.0); una fila de ajustes que no se puede leer no borra nada en esa hora
+(verificado). Tamaño: unos 90 MB en el tope (mejor estimación: unos 450 bytes por fila con sus índices).
 
 ## Límites
 
-* **UDP y MD5.** RFC 2866 no protege contra el reenvío de un registro copiado, y su autenticador es un hash MD5 con el secreto
-  compartido (documentado). Alguien en el camino puede repetir un registro y hacer que una sesión terminada parezca abierta
-  hasta que quede desactualizada; no puede hacer que DENIS cambie nada. Alguien que suplante una dirección listada puede
-  agotar el presupuesto de esa fuente, de modo que se descartan y reenvían registros legítimos. Un secreto débil se puede
-  adivinar sin conexión a partir de un solo registro capturado. Mantenga la contabilidad en la red de gestión y use un
-  secreto aleatorio largo.
+* **UDP y MD5.** RFC 2866 no protege contra el reenvío de un registro copiado, y su autenticador es un hash MD5 con el
+  secreto compartido (documentado). DENIS recuerda los últimos 8192 registros de cada fuente mientras el programa está
+  en marcha (4.10.1), así que una copia de uno de ellos no cambia nada. Alguien en el camino puede repetir un registro
+  más antiguo: puede hacer que una sesión terminada parezca abierta hasta que quede desactualizada o, con una copia
+  del registro que un equipo de acceso envía al reiniciarse, cerrar en la lista sus sesiones abiertas hasta su
+  siguiente registro; no puede hacer que DENIS cambie nada en la red, y un inicio de sesión copiado no se toma como
+  prueba de que una petición de terminar una sesión funcionó, porque no se usa su propia hora. Por eso, un equipo de
+  acceso sin NTP tampoco da nunca esa prueba. Alguien que suplante una dirección listada puede agotar el presupuesto
+  de esa fuente, de modo que se descartan y reenvían registros legítimos. Un secreto débil se puede adivinar sin
+  conexión a partir de un solo registro capturado. Mantenga la contabilidad en la red de gestión y use un secreto
+  aleatorio largo.
 * **Límites.** 2000 registros por segundo y fuente (ráfagas de 4000), una cola de 4096 registros y paquetes de como máximo
   4096 bytes (documentado: RFC 2865, sección 3). Por encima, los registros se descartan y se cuentan, y el equipo los vuelve
   a enviar (verificado).
@@ -380,4 +397,4 @@ su funcionamiento (registros, restauración, retención) en
 [Operaciones](operations.md#el-receptor-de-contabilidad-radius-460-experimental). Las rutas están en la
 [referencia de la API](api.md#contabilidad-radius).
 
-<!-- source-sha256: e6816b057aac31a6bf3a7c384053c5c576c36c0952744d6ba21732ec7df4ae1e -->
+<!-- source-sha256: ab246294e300c298237e1cdd94a9ea3690199ea8998b33259e31e7a0301bcdcd -->

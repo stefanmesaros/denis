@@ -8,7 +8,7 @@ Besides the connector's own refusals, every action through it is refused for a l
 
 ## What the old "block" really is
 
-Before 4.1 this connector's block moved every network interface of one VM into one network security group (NSG) you made for quarantine. That was always a **quarantine of the machine**, not a block of one address, and DENIS now calls it that (*Quarantine*, method `nsg_swap`). The old *Block…* and *Unblock…* buttons still do exactly this, by VM name, and old records keep working. Since 4.5.0 the old routes refuse a VM name that DENIS's device list does not know (by the Azure cloud import or a host name): without it DENIS cannot check that the VM is not DENIS itself, the gateway or a protected device. Run the cloud import for the subscription first.
+Before 4.1 this connector's block moved every network interface of one VM into one network security group (NSG) you made for quarantine. That was always a **quarantine of the machine**, not a block of one address, and DENIS now calls it that (*Quarantine*, method `nsg_swap`). The old routes are gone (*Block…* since 4.7.0, *Unblock…* since 4.9.0). An action refuses a VM name that DENIS's device list does not know (by the Azure cloud import or a host name): without it DENIS cannot check that the VM is not DENIS itself, the gateway or a protected device. Run the cloud import for the subscription first.
 
 ## What DENIS can do on Azure
 
@@ -29,7 +29,7 @@ Why an inbound and an outbound rule: DENIS cannot know whether your NSG is attac
 3. **Quarantine NSG** and, if you want the host block, an **isolation NSG**: create them and give DENIS their full resource ids. DENIS never creates or edits their rules.
 4. **NSG for DENIS's deny rules (only for flow blocks).** Create an NSG that is meant for DENIS's rules, **attach it** to the network interfaces or subnets of the machines it should protect, and give DENIS its full resource id. DENIS uses a band of 100 priority numbers in it (default from 100, configurable from 100 to 3997 as *First priority number for DENIS rules* in the connector settings): the lowest free numbers of the band. **DENIS refuses when a rule of yours that allows traffic has a lower number** than the number it would use, because that rule could still let the traffic through. Put your own allow rules at higher numbers (a default of 300 and up is fine).
 5. Fill in the connector: *tenant id*, *client id*, *client secret* (secret), *subscription id*, *resource group*, *quarantine NSG*, optionally *isolation NSG* and *NSG for DENIS deny rules*, and the VM names never to block.
-6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules in that NSG. It is off by default, and DENIS will not create or delete any rule while it is off. It needs the NSG id above. Changing it needs your password. A wrong deny rule can cut off traffic.
+6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules in that NSG. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. It needs the NSG id above. Changing it needs your password. A wrong deny rule can cut off traffic.
 
 ## Minimal permissions
 
@@ -47,7 +47,7 @@ The old routes take a VM name. The new actions take the machine's **private IP a
 
 ## Marks on the network interfaces
 
-Each interface DENIS changes through the new actions gets four tags: `denis-owner` (this install's owner tag), `denis-action` (the action id), `denis-prior-nsg` (the NSG it had, or `none`) and `denis-nsg` (the NSG DENIS put there). Your own tags are kept. They remove themselves when the action ends. The tags make a swap visible in the portal and let DENIS find a swap whose record was lost (an orphan, listed under *Health* and removed there): an orphan is put back to its prior group only while it still carries the group DENIS swapped in. NSG rules cannot carry tags, so a rule carries `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` in its description (at most 140 characters) and the name `denis-<tag>-<id>`. Text you typed as a reason is never sent to Azure. DENIS deletes only rules that carry its own owner mark. A rule with a DENIS-style name that does not is never touched, and the action is refused.
+Each interface DENIS changes through the new actions gets four tags: `denis-owner` (this install's owner tag), `denis-action` (the action id), `denis-prior-nsg` (the NSG it had, or `none`) and `denis-nsg` (the NSG DENIS put there). Your own tags are kept. They remove themselves when the action ends. The tags make a swap visible in the portal and let DENIS find a swap whose action has ended or whose record was lost (an orphan, listed under *Health*). DENIS puts an orphan back only from its own record of the action, and only while it still carries the group DENIS swapped in. If the record is lost, DENIS refuses and shows what the tag `denis-prior-nsg` says: check it and put it back yourself, because anyone who may write tags can change it. NSG rules cannot carry tags, so a rule carries `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` in its description (at most 140 characters) and the name `denis-<tag>-<id>`. Text you typed as a reason is never sent to Azure. DENIS deletes only rules that carry its own owner mark. A rule with a DENIS-style name that does not is never touched, and the action is refused.
 
 **A restore never overwrites someone else's change.** When an action ends, DENIS puts an interface back only while it still carries the NSG DENIS swapped in. If an administrator pointed it somewhere else meanwhile, DENIS leaves it alone, takes off only its own tags, and notes it in the action's steps.
 
@@ -134,3 +134,19 @@ Documented from the code; not tried on Azure.
 * An `Azure-AsyncOperation` status answer without a status is not "succeeded": DENIS polls on, and a poll that runs out is
   unknown.
 * The old routes write an interface with its `etag`, so a change made since DENIS read it is refused, not overwritten.
+
+## 4.10.1: accepted writes and releases
+
+Documented from the code; not tried on Azure.
+
+* A write Azure accepted (`202`) that ends *Failed* or *Canceled*, or whose status cannot be asked, is "not known", never
+  "refused, nothing was changed": Azure can leave the interface on the new NSG. The action stays open and can be released.
+* A release tries every interface of the machine. One that cannot be put back keeps the action open and is named; the others
+  are put back.
+* When the NSG an interface had before the quarantine was deleted meanwhile, the release says so and changes nothing on that
+  interface: set another NSG on it in Azure, then release again.
+* **Release without an NSG.** After such a refusal the action offers *Release without NSG…*. It needs a tick and your
+  password, is written to the audit log, and takes DENIS's group off that interface without putting another one on. Only the
+  NSG of the subnet, if there is one, filters the machine then, and it may be open to the internet. DENIS does this only
+  for an interface whose earlier NSG Azure says is deleted, only for the one release the person asked for, and never when
+  the time runs out, on *Retry now* or in automation.

@@ -93,7 +93,7 @@ incluidas, sus filas propias (nombre, fabricante, tipo, nombres de dominio) y la
 administrador de toda la instalación añade, edita y quita filas propias, y desactiva y vuelve a activar una fila
 incluida; cada edición se queda en la tarjeta hasta que **Guardar la lista** la envía como un solo cambio, así que un
 rechazo deja todo como lo escribió y nombra el fallo en su propia frase. Los límites (40 filas propias, 400 nombres) son
-los que indica el servidor. Todos los demás, incluidos un administrador de sede y un técnico de un MSP, leen la tarjeta
+los que indica el servidor. Todos los demás, incluidos un administrador de sitio y un técnico de un MSP, leen la tarjeta
 pero no pueden cambiarla. No se guarda nada en el navegador.
 
 ### Las llamadas propias de DENIS
@@ -109,7 +109,7 @@ o activar la actualización automática de las listas incluidas. No dice que hay
 
 ## Su política por servicio de IA
 
-Para cada servicio del catálogo usted decide una de tres cosas, para todo el inquilino y, donde lo necesite, por sede:
+Para cada servicio del catálogo usted decide una de tres cosas, para todo el inquilino y, donde lo necesite, por sitio:
 
 | Decisión | Qué hace DENIS |
 |---|---|
@@ -118,8 +118,8 @@ Para cada servicio del catálogo usted decide una de tres cosas, para todo el in
 | **Sin revisar** (lo predeterminado para todo servicio) | Aprende en silencio mientras DENIS aprende su red; después, una alerta (baja) la primera vez que cada dispositivo lo usa, y nunca más para ese dispositivo. |
 
 `GET /api/ai-services/policy` (todo usuario con sesión, incluidos los tokens de API) muestra cada servicio del catálogo
-con la decisión para todo el inquilino, las decisiones por sede que usted puede ver y quién guardó la política y cuándo.
-`PUT /api/ai-services/policy` (un administrador de todas las sedes, con sesión en la consola, nunca un token de API) la
+con la decisión para todo el inquilino, las decisiones por sitio que usted puede ver y quién guardó la política y cuándo.
+`PUT /api/ai-services/policy` (un administrador de todos los sitios, con sesión en la consola, nunca un token de API) la
 sustituye:
 
 ```json
@@ -128,19 +128,19 @@ sustituye:
  "quiet_allowed_uploads": false}
 ```
 
-Una sede se nombra por su id de agente; `""` es la sede local. La decisión de una sede prevalece sobre la del inquilino
+Un sitio se nombra por su id de agente; `""` es el sitio local. La decisión de un sitio prevalece sobre la del inquilino
 para ese servicio. Si alguna parte está mal, se rechaza todo el cambio, con `400` y `{error, code, detail}`:
 
 | Código | Significado |
 |---|---|
 | `ai_policy_decision_invalid` | Una decisión no es `allowed`, `not_allowed` ni `not_reviewed`. |
 | `ai_policy_unknown_service` | Un id de servicio no está en el catálogo en uso (filas incluidas y sus propias filas). |
-| `ai_policy_unknown_site` | Una sede no es `""` ni el id de uno de sus agentes. |
-| `ai_policy_too_many` | Más de 64 sedes, o más decisiones en un ámbito que servicios tiene el catálogo. |
+| `ai_policy_unknown_site` | Un sitio no es `""` ni el id de uno de sus agentes. |
+| `ai_policy_too_many` | Más de 64 sitios, o más decisiones en un ámbito que servicios tiene el catálogo. |
 | `ai_policy_changed` (`409`) | El cuerpo indicaba `if_at` (el `at` que leyó quien llama) y la política almacenada es más nueva: otra persona la cambió. Vuelva a leerla. Sin `if_at`, la política se sustituye como antes. |
 
 Un cambio se escribe en el registro de auditoría como `ai_policy.change` solo con recuentos, sin nombres de servicio ni de
-sede, y se aplica a la detección en cuestión de segundos. La política pertenece a cada inquilino: en una instalación de
+sitio, y se aplica a la detección en cuestión de segundos. La política pertenece a cada inquilino: en una instalación de
 MSP cada cliente decide la suya, y el técnico del MSP puede leerla y nunca cambiarla.
 
 ## Alertas
@@ -180,7 +180,7 @@ de IA y día**: conexiones, bytes salientes y entrantes, cómo se vieron los nom
 primera y la última vez. No guarda ningún nombre que no esté en la lista de servicios de IA, ninguna dirección, ningún
 nombre de usuario ni ningún contenido. Las alertas sobre servicios de IA funcionan sin él.
 
-* **El día** es el día de la sede propia del dispositivo (su zona horaria), o el de este servidor cuando la sede no tiene
+* **El día** es el día del sitio propio del dispositivo (su zona horaria), o el de este servidor cuando el sitio no tiene
   ninguna.
 * **Visto y atribuido** se mantienen separados. Un servicio se *ve* cuando el dispositivo buscó un nombre de la lista
   (respuesta DNS) o lo envió como nombre de servidor TLS. Los bytes se *atribuyen*: se cuentan por la dirección que buscó
@@ -196,7 +196,7 @@ nombre de usuario ni ningún contenido. Las alertas sobre servicios de IA funcio
   borra nada**: no se registra nada nuevo y las líneas caducan. Solo «Eliminar todo» (`DELETE /api/ai-use`) las quita
   ya; vuelve a pedir su contraseña (o, en una cuenta sin contraseña, un inicio de sesión de los últimos diez minutos) y
   también descarta las líneas que todavía esperan a escribirse, así que ninguna vuelve después. Borrar un dispositivo, o
-  quitar una sede, elimina las líneas de esos dispositivos, incluidas las que esperan; combinar dos dispositivos suma las
+  quitar un sitio, elimina las líneas de esos dispositivos, incluidas las que esperan; combinar dos dispositivos suma las
   líneas tanto en SQLite como en PostgreSQL; «Borrar todos los datos» lo vacía.
 * **Los nombres de usuario** nunca se almacenan. Se unen cuando usted lee, a partir de los inicios de sesión
   (contabilidad RADIUS) del dispositivo que se solapan con el día, y solo se muestran a una persona cuyo rol es al menos
@@ -230,14 +230,14 @@ está verificado todavía en tráfico real.
 
 | Ruta | Quién | Qué |
 |---|---|---|
-| `GET /api/ai-use?days=&site=&department=&device_type=` | todo lector (tokens de API: área inventory) | una fila por servicio usado en el periodo, con su decisión, dispositivos, usuarios, sedes, días activos, bytes |
+| `GET /api/ai-use?days=&site=&department=&device_type=` | todo lector (tokens de API: área inventory) | una fila por servicio usado en el periodo, con su decisión, dispositivos, usuarios, sitios, días activos, bytes |
 | `GET /api/ai-use/services/{id}` | todo lector | los dispositivos de un servicio |
 | `GET /api/ai-use/summary?days=&owner=` | todo lector | la tarjeta del Panel (sin nombres de usuario) |
 | `GET /api/ai-use/export.csv` | todo lector | una línea por dispositivo, servicio y día; como máximo 50 000 líneas (10 000 para un token) |
-| `GET /api/assets/{id}/ai-use` | todo lector de la sede del dispositivo | la ventana del dispositivo |
+| `GET /api/assets/{id}/ai-use` | todo lector del sitio del dispositivo | la ventana del dispositivo |
 | `GET /api/ai-use/settings` | todo lector (área settings) | el interruptor, la retención, lo que se registra ahora |
-| `PUT /api/ai-use/settings` | un administrador de todas las sedes, con sesión (nunca un token, nunca el técnico del MSP) | `{enabled?, retention_days?}` |
-| `DELETE /api/ai-use` | un administrador de todas las sedes, con la contraseña de nuevo (el técnico del MSP con el nivel Admin, con un segundo factor de los últimos diez minutos) | quita todas las líneas |
+| `PUT /api/ai-use/settings` | un administrador de todos los sitios, con sesión (nunca un token, nunca el técnico del MSP) | `{enabled?, retention_days?}` |
+| `DELETE /api/ai-use` | un administrador de todos los sitios, con la contraseña de nuevo (el técnico del MSP con el nivel Admin, con un segundo factor de los últimos diez minutos) | quita todas las líneas |
 
 Activarlo o desactivarlo, la retención y el borrado total se escriben en el registro de auditoría (`ai_use.settings`,
 `ai_use.purge`, la exportación como `ai_use.export`) solo con recuentos. **Informe a sus usuarios** antes de activarlo:
@@ -247,7 +247,7 @@ contiene el registro, no una medición que DENIS haya comprobado.
 ### La página, los ajustes y Estado
 
 * **La página** (Gobernanza, Servicios de IA; vea el [recorrido por la consola](tour.md)) tiene una fila por servicio
-  usado en el periodo: su decisión, dispositivos, usuarios (solo donde usted pueda verlos), sedes, días de uso y bytes
+  usado en el periodo: su decisión, dispositivos, usuarios (solo donde usted pueda verlos), sitios, días de uso y bytes
   marcados como mejor estimación. Haga clic en un servicio para desplegar sus dispositivos. Un administrador de toda la
   instalación fija la decisión en la fila; la página sirve para las decisiones incluso mientras el resumen está
   desactivado. Los nombres compartidos («puede incluir IA») se listan y nunca se cuentan. **Exportar CSV** da una línea
@@ -277,7 +277,7 @@ guardarlo») no la lleva.
   mientras el seguimiento de conexiones está desactivado) y lo segura que es la fila de la lista (documentado, mejor
   estimación o verificado).
 * **Dispositivos por servicio**: como máximo diez nombres de dispositivo para cada uno, los de más días primero, con la
-  sede, y luego «y N más».
+  sitio, y luego «y N más».
 * **Subidas por encima del umbral**: las alertas `upload_to_ai_service` del periodo (día, dispositivo, servicio, bytes de
   ese día, umbral, número de alerta y si está reconocida).
 * **Servidores de IA en la red**: los dispositivos en los que el escaneo de puertos encontró uno, con qué seguridad
@@ -337,10 +337,12 @@ internet, sin contraseña. DENIS los encuentra de dos formas y le dice con qué 
 Los puertos son: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, también text-generation-webui y Langflow), 8188
 (ComfyUI), 6333 (Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (servidor llama.cpp). Salvo Ollama, estos puertos son una
 **mejor estimación**. Los puertos 3000, 8000, 8080 y 8888 no son puertos de IA (los usan muchas otras cosas): ahí solo
-decide el título de la página, y solo mientras el sondeo de servicios (Ajustes, Captura, Certificados y páginas web) está
-activado: «Open WebUI», «ComfyUI», «vLLM» y «Jupyter» se reconocen así. Jupyter es un servidor de notebooks, no un
-servidor de IA: se le nombra igual, pero su rol es «notebook server» y la alerta dice **Servidor de cuadernos accesible
-desde Internet, contraseña: no se puede saber**.
+decide el título de la página, y solo mientras el sondeo de servicios (Ajustes, Captura, Certificados y páginas web)
+está activado: «Open WebUI», «ComfyUI», «vLLM» y «Jupyter» se reconocen así. Un título cuenta mientras el sondeo lo
+haya leído como máximo 14 días antes del último escaneo de puertos del dispositivo; uno más antiguo, o leído antes de
+la 4.10.1 y no desde entonces, no cuenta nada hasta que el sondeo lo lea de nuevo. Jupyter es un servidor de
+notebooks, no un servidor de IA: se le nombra igual, pero su rol es «notebook server» y la alerta dice **Servidor de
+cuadernos accesible desde Internet, contraseña: no se puede saber**.
 
 Cómo funciona y qué no hace:
 
@@ -348,7 +350,7 @@ Cómo funciona y qué no hace:
   dispositivos industriales ni en rangos que haya excluido, exactamente como antes.
 * Para Ollama, DENIS hace una única petición `GET /` simple en el puerto 11434 de un dispositivo cuyo escaneo encontró ese
   puerto abierto. No pregunta nada más: ni lista de modelos, ni instrucción.
-* Un dispositivo con un servidor de IA confirmado lleva el rol «AI server» en las razones de la suposición de su tipo
+* Un dispositivo con un servidor de IA confirmado lleva el rol «Servidor de IA» en las razones de la suposición de su tipo
   («notebook server» para Jupyter). Su tipo no cambia. Una estimación por puerto nunca crea por sí sola un rol. En los
   detalles de la alerta, `ai_server.kind` es `ai` o `notebook`.
 * La alerta «entrante desde una dirección pública» (una conexión abierta desde internet hacia un dispositivo) nombra el
@@ -359,4 +361,4 @@ Cómo funciona y qué no hace:
 * La solución está del lado de quien gestiona el servidor: que escuche solo en la dirección local, o ponerlo detrás de un
   proxy que pida contraseña. DENIS no cambia el servidor.
 
-<!-- source-sha256: 4c203dce8f2a51ad8fbdaf7aa13d5ab22cfac05a3c4069739490e07ee8cf9b3a -->
+<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->

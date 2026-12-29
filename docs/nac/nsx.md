@@ -22,24 +22,25 @@ Every rule DENIS makes has the id and display name `denis-<tag>-<id>`, two NSX t
 
 ## Setup
 
-1. **Block group.** In NSX Manager create a **group** (*Inventory, Groups*) dedicated to DENIS, with a static IP address expression (it can start empty), and a distributed firewall **deny rule** that uses the group, near the top of a security policy. **DENIS owns this group's whole `IPAddressExpression`.** Do not add other IP addresses to it by hand: DENIS's next read-modify-write replaces the list it read. An expression of another kind (a tag or name condition) in the same group is written back untouched.
+1. **Block group.** In NSX Manager create a **group** (*Inventory, Groups*) dedicated to DENIS, with a static IP address expression (it can start empty; when DENIS takes the last address out it removes the whole expression, because NSX asks for at least one address in it: best guess, not checked on a manager), and a distributed firewall **deny rule** that uses the group, near the top of a security policy. Keep the group for DENIS. An address you add to it by hand stays in it: DENIS adds and removes only its own address and writes everything else in the group back as it read it. A group whose address list is joined to another condition with **AND** is refused for a block, because an address in it would not be blocked on its own.
 2. **Quarantine group (optional).** Create a second group of the same kind and your own rules for it (allow DHCP, DNS, NTP and the remediation server, deny the rest). Give DENIS its id. Leave the setting empty to switch quarantine off.
 3. **Security policy for deny rules (only for flow blocks).** Create a security policy (*Security, Distributed Firewall*) that is meant for DENIS's rules, in the same domain, and give DENIS its id:
-   * its **applied to** must be the whole distributed firewall (`DFW`). DENIS refuses a policy with a restricted scope, because a rule in it would not cover every workload;
+   * its **applied to** must be the whole distributed firewall (`DFW`). DENIS refuses a policy with a restricted scope, because a rule in it would not cover every workload. When the scope is restricted after a block was made, the regular check says that the block is weakened (4.10.1);
    * it must be the **first policy of its category**. DENIS refuses a policy that has another policy of the same category before it. The **Emergency** category is evaluated before all others and is the right place. A policy of an earlier category (Ethernet, Emergency, Infrastructure, Environment come before Application) is evaluated first and can still decide first: DENIS can only warn about that;
    * DENIS puts its rules at the lowest free sequence numbers below every rule that is not DENIS's. If your own rules in that policy start at number 0, or leave no number free before them, DENIS refuses. The simplest policy is one that holds nothing but DENIS's rules.
 4. **NSX Manager account.** Create an account for DENIS and give it a role that can read and write groups and security policies of the domain. **[verify]** The built-in *Security Engineer* role does this; it is broader than DENIS needs, and NSX-T has no way to build a narrower role by hand. For a connector that only blocks and quarantines through groups (no rules) the same role is needed for the group write. Reading, testing and releasing need the same account.
 5. **Domain id.** NSX-T's single-site default is `default`. Each action records the domain it was made in, and its release
    and read-back go there. While the connector has active actions, a change of the domain id needs the same confirmation
    as a change of the groups or the policy.
-6. Fill in the connector: *Base URL*, *username*, *password* (secret), *domain id*, *block group id*, optionally *quarantine group id* and *security policy for DENIS deny rules*, and the IP addresses never to block.
-7. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules on this NSX Manager. It is off by default, and DENIS will not create or delete any rule while it is off. It needs the security policy id above. Changing it needs your password. A wrong deny rule can cut off traffic.
+6. Fill in the connector: *Base URL*, *username*, *password* (secret), *domain id*, *block group id*, optionally *quarantine group id* and *security policy for DENIS deny rules*, and the IP addresses never to block. If NSX Manager has a self-signed certificate, leave *Verify TLS certificate* ticked and paste it as PEM into *Pinned certificate*.
+7. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules on this NSX Manager. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. It needs the security policy id above. Changing it needs your password. A wrong deny rule can cut off traffic.
 
 ## Realization, and what "done" means
 
 NSX stores what DENIS writes as *intent* and then realizes it on the hosts, a moment later. DENIS therefore records **wait for realization** as a step of its own after every write, asks for the realized state of the group or the policy, one second apart, at most 30 times:
 
-* `success` or `partial_success` is done;
+* `success` is done;
+* `partial_success` leaves the action *not confirmed*: NSX reports some hosts without the change;
 * `failed` is a refused action: the change DENIS saved is taken back again, the action ends *failed*, and if that clean-up cannot be realized either, the action is *partly applied* and stays active until it is released;
 * a poll that runs out without an answer leaves the action *not confirmed*: the change is saved in NSX and may well be in force, but DENIS does not say so. It can still be released, and the reconcile job looks again.
 
@@ -47,7 +48,7 @@ The read-back after a write reads the group or the rule list again, a few times 
 
 ## Concurrent edits and rate limits
 
-* **A group write carries the `_revision` that was read.** If someone else changed the group in between, NSX refuses the write (`409` or `412`), and DENIS reads the group again and repeats the change, at most three times, instead of overwriting the other edit. After the third attempt it refuses and says so; the group is unchanged. The old routes (below) keep their earlier behaviour and do not send a revision.
+* **A group write carries the `_revision` that was read.** If someone else changed the group in between, NSX refuses the write (`409` or `412`), and DENIS reads the group again and repeats the change, at most three times, instead of overwriting the other edit. After the third attempt it refuses and says so; the group is unchanged.
 * **Rate limits.** NSX Manager answers `429` with a `Retry-After` when a client asks too fast. DENIS waits (at most 10 seconds each time) and repeats the request, at most three times. A `429` that does not go away is a refusal that changed nothing.
 
 ## Minimal permissions
@@ -109,7 +110,7 @@ Limits and what is left out:
 
 The console shows a short line under each field and a short note behind its (i). The full explanation of each field is here.
 
-- **Quarantine group id (optional)**: The group you created for quarantine. DENIS moves one address into it and back, and nothing else (it owns the group's whole address list): what the group may reach is decided by your own distributed firewall rules. DENIS never creates an allow rule. Leave empty to switch quarantine off.
+- **Quarantine group id (optional)**: The group you created for quarantine. DENIS moves one address into it and back, and nothing else (an address you added by hand stays): what the group may reach is decided by your own distributed firewall rules. DENIS never creates an allow rule. Leave empty to switch quarantine off.
 - **Security policy for DENIS deny rules (optional)**: The security policy you created for DENIS's deny rules, in the same domain, applied to the whole distributed firewall and first in its category. DENIS adds and deletes only its own rules in it and never edits the policy. Needed only for "Allow DENIS to create deny rules".
 - **Allow DENIS to create deny rules on this firewall**: Off by default. When on, DENIS can create one drop rule per flow block in the security policy named above, with the lowest sequence numbers of that policy, named denis-... and tagged denis-owner, and delete it again when the action ends. It never creates an allow rule. A wrong deny rule can cut off traffic.
 
@@ -125,3 +126,12 @@ The console shows a short line under each field and a short note behind its (i).
   meanwhile: best guess from the documentation, not verified on a real NSX Manager), and DENIS edits a group once at a time.
 * **`partial_success` is not "realized".** NSX Manager reports some hosts without the change; the step is *unknown* with
   "realized on some hosts only", and the action stays *not confirmed* until NSX reports full success.
+
+### 4.10.1
+
+* **A flow block whose rules were moved, disabled or edited in NSX Manager, or that lost one of its two rules, is a
+  deviation:** the action stays open with a notice. Only when neither rule is in the policy any more, or the policy itself
+  is gone from the domain of the action, is it closed as gone.
+* **The policy for DENIS's rules needs a lower sequence number than every other policy of its category.** An equal number is
+  refused as well, because NSX does not say which of the two it applies first (best guess, not verified on a real NSX Manager).
+  When another policy is put before it later, the regular check shows a deviation.

@@ -13,9 +13,9 @@ Telemetrie. Neben der Aktualisierungsprüfung (`api.github.com` alle 6 Stunden, 
 erreichbar ist; `--no-update-check` schaltet sie ab) ruft es einige Datenlisten ab und schlägt Namen externer Adressen nach;
 nichts davon meldet, wie Sie DENIS nutzen. Siehe [Sicherheit](security.md#bedrohungsmodell).
 
-**Ehrlicher Stand.** Die [Integrationsstatus-Tabelle der README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validated-and-what-is-not) sagt, was validiert ist und was nicht. Die Integrationen mit Firewalls, Switches, Cloud- und Verzeichnisdiensten wurden
-anhand von Herstellerdokumentation und Test-Fixtures gebaut. Keine davon wurde bisher unabhängig gegen ein echtes Gerät
-oder einen echten Dienst validiert. Wenn Sie eines haben, ist das genau das, worüber wir hören möchten, und ein Bericht
+**Ehrlicher Stand.** Die [Integrationsstatus-Tabelle der README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validiert-and-what-is-not) sagt, was validiert ist und was nicht. Die Integrationen mit Firewalls, Switches, Cloud- und Verzeichnisdiensten wurden
+anhand von Herstellerdokumentation und Test-Fixtures gebaut. Einige Aktionen hat der Maintainer danach auf echten Geräten geprüft
+([Validierung](nac/validation.md) nennt jede); unabhängig hat sie bisher niemand validiert. Wenn Sie ein Gerät haben, ist das genau das, worüber wir hören möchten, und ein Bericht
 „hat nicht funktioniert“ ist genauso nützlich wie ein „funktioniert“.
 
 ## 1. Installieren
@@ -28,9 +28,7 @@ Es gibt außerdem ein [Docker-Image](docker.md). Einen paketierten Windows-Colle
 * **Dauerhafter Linux-Dienst:** das signierte Installationsprogramm, siehe [Bereitstellung](deployment.md):
 
   ```bash
-  curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-  less install.sh        # read it first if you like
-  sudo bash install.sh
+  sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
   ```
 
 * **Docker:** `docker compose up demo` für die Demo; echte Erfassung braucht Host-Netzwerkmodus, siehe
@@ -147,4 +145,4 @@ Tipp: Ersetzen Sie Werte durch `<redacted>`, statt die Zeile zu löschen, damit 
 * Sagen Sie uns, was Sie verwirrt hat. Reibung bei der ersten Installation ist ein gültiger Fehler.
 * Treten Sie der [Discord-Community](https://discord.gg/QznSz2tCn) bei und erzählen Sie anderen Testern, was auf Ihrer Hardware funktioniert hat.
 
-<!-- source-sha256: 949e176be39f4c743cf27394c41259e35fcf27b68dca3661a1012a614c069752 -->
+<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->

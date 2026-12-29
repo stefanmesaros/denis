@@ -168,20 +168,27 @@ Optional allowlists:
   are analysed. Everything else is dropped and counted as `filtered`.
 - `--tunnel-vni <VNI>` (repeatable, 0-16777215): the same for VXLAN and Geneve network identifiers.
 - `--tunnel-source <IP or CIDR>` (repeatable): only tunnel packets whose outer source address is on
-  the list (the switch's ERSPAN origin address, the cloud interface) are analysed; others are
-  dropped and counted as `source`.
+  the list (the switch's ERSPAN origin address, the cloud interface) are taken apart. A packet from
+  another source is counted as `source` and analysed as the ordinary packet it is, so it shows as a
+  connection of the device that sent it (since 4.10.1; it was skipped before).
+- `--tunnel-dest <IP or CIDR>` (repeatable, since 4.10.1): only tunnel packets sent to an address on the
+  list, normally the collector's own, are taken apart; packets to other addresses are ordinary traffic.
+  Set it when DENIS also sees the tunnels of others, for example on a mirror port.
 
-**A tunnel is not authenticated.** Anyone who can send a GRE or VXLAN packet to the collector's
-address can inject frames that DENIS analyses as mirrored traffic: a made-up device, a forged ARP
-reply or DHCP answer. A local mirror port has the same trust only for those who can plug into the
-monitored network. Set `--tunnel-source` to the sender's address, and also restrict who can reach
+**A tunnel is not authenticated.** Without these lists DENIS takes apart every GRE or VXLAN packet of the
+enabled kinds that its capture sees, whatever address it is sent to, not only packets to the collector's
+address. Whoever can get such a packet past the capture can inject frames that DENIS analyses as mirrored
+traffic: a made-up device, a forged ARP reply or DHCP answer. Health reminds you while a tunnel is on and no
+`--tunnel-source` is set. A local mirror port has the same trust only for those who can plug into the
+monitored network. Set `--tunnel-source` to the sender's address (an address can be
+forged by a device in the same network, so set `--tunnel-dest` as well), and also restrict who can reach
 the collector with a firewall (and, in a cloud, a security group or network security group that
 allows UDP 4789 only from the mirror source).
 
 On `run`, **Settings > Capture > Network interface > Advanced > Mirror tunnels** switches the same four kinds on and
 off. A saved choice wins over the command line (also a saved "none"); it applies after DENIS
 restarts, like the interface choice, because the kernel filter is built when the capture opens. The
-session, VNI and source allowlists are command-line only.
+session, VNI, source and destination allowlists are command-line only.
 
 IPv6 outer packets are only looked at with `--ipv6`. A tunnel decodes on every capture interface
 (the main one and each `--mirror-iface`); for the mirrored traffic to be accounted as flows or
@@ -223,7 +230,9 @@ Everything else on these protocols is counted as dropped, never guessed at.
 - **Bounds**: the mirrored frame must be at least 14 and at most 9,216 bytes (`inner_size`);
   every length field is checked against the packet and against the wire length the capture reports
   (a "lying" length is `malformed`); an outer packet that is an IP **fragment** is not reassembled
-  (`fragment`); nothing is allocated per packet.
+  (`fragment`; the later fragments of a datagram do not say what they carry: with a source or destination list above, every
+  later GRE or UDP fragment from and to addresses on the lists is skipped; without a list, only those of a datagram whose
+  first fragment was a tunnel packet, and the others are read as ordinary traffic (4.10.1)); nothing is allocated per packet.
 
 ### Counters, Health and metrics
 
@@ -232,13 +241,14 @@ Everything else on these protocols is counted as dropped, never guessed at.
 | Metric | Meaning |
 | --- | --- |
 | `denis_tunnel_frames_total{kind}` | mirrored frames decapsulated and analysed; `kind` is `erspan2`, `erspan3`, `gre`, `vxlan`, `geneve` |
-| `denis_tunnel_dropped_total{reason}` | tunnel packets skipped: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`, `source` |
+| `denis_tunnel_dropped_total{reason}` | tunnel packets skipped: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`; and `source`, which is counted here but analysed as an ordinary packet |
 | `denis_tunnel_session_frames{kind,session}` | frames per ERSPAN session id or VXLAN/Geneve VNI since start (at most 1,024 sessions are tracked; more are not listed) |
 | `denis_tunnel_seen_while_off_total{kind}` | ERSPAN or VXLAN packets that arrived while that decoder was off |
 
 The Health page says so when tunnel traffic reaches the collector while it is off ("GRE/ERSPAN
 traffic is reaching this collector, but decoding of it is switched off ... --tunnel-mirror erspan")
-and when a steady share of the tunnel packets arrive fragmented (see MTU below).
+when a steady share of the tunnel packets arrive fragmented (see MTU below), and when tunnels are decoded from any
+sender.
 
 `denis replay capture.pcap` decodes every tunnel kind found in a capture file and prints a line
 "mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (...)". A capture taken with

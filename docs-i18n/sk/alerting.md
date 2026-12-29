@@ -2,7 +2,7 @@
 
 *Toto je strojový preklad, ktorý neskontroloval rodený hovoriaci slovenčiny. Záväzná je [anglická stránka](../../docs/alerting.md).*
 
-Upozornenia sa vždy zobrazujú v konzole. **Upozorňovanie** (*Nastavenia → Upozornenia*, správcovia) ich posiela aj von, takže konzolu nemusí nikto
+Upozornenia sa vždy zobrazujú v konzole. **Upozorňovanie** (*Nastavenia → Oznámenia*, správcovia) ich posiela aj von, takže konzolu nemusí nikto
 sledovať. Pridajte toľko kanálov, koľko chcete; každý má vlastné minimálne skóre.
 
 | Kanál | Čo potrebujete | Poznámky |
@@ -33,14 +33,14 @@ Každý kanál má aj vlastnú voľbu **Doručovanie**:
   rovnaká myšlienka ako jeho vlastné zbaľovanie opakovaní nižšie; incident v ServiceNow založený pre vystupňovanie nesie rovnaké
   `correlation_id` ako prvý.
 
-Úplné vypnutie incidentov (**Zoskupovať súvisiace upozornenia do incidentov** hore v *Nastavenia → Upozornenia*, predvolene
+Úplné vypnutie incidentov (**Zoskupovať súvisiace upozornenia do incidentov** hore v *Nastavenia → Oznámenia*, predvolene
 zapnuté) sa doručovania netýka: znamená to len, že kanál nastavený na „zoskupené“ nemá čo zoskupovať,
 takže sa potichu správa ako „samostatne“, kým sa incidenty znova nezapnú.
 
 ## Čo sa posiela a kedy
 
 * Len skutočné upozornenia (nie udalosti nízkej úrovne `info`) s aspoň **minimálnym skóre** kanála. O dvoch prevádzkových
-  správach rozhoduje len nastavenie kanála *Ktoré výstrahy*, bez ohľadu na jeho minimálne skóre (4.5): denný prehľad
+  správach rozhoduje len nastavenie kanála *Ktoré upozornenia*, bez ohľadu na jeho minimálne skóre (4.5): denný prehľad
   (len na kanáli „iba dôležité“, keď menuje nového poskytovateľa infraštruktúrneho alebo priemyselného zariadenia) a
   upozornenia na licenciu (*licencia čoskoro vyprší*, *ochranná lehota*). Ich skóre (10 až 55) nič nehovoria o nebezpečenstve
   a predvolený kanál (minimum 50, PagerDuty 70) by ich inak nikdy nedostal. Webhook z príkazového riadka si ponecháva
@@ -66,11 +66,11 @@ takže sa potichu správa ako „samostatne“, kým sa incidenty znova nezapnú
   zoskupovanie do incidentov, demo údaje). Zvýšenie upozornenia, ktoré kanál ešte neprečítal, nič navyše nepotrebuje: kanál
   ho prečíta tak, ako je teraz. Kanál pridaný po zvýšení ho nedostane (overené testami v rámci procesu). V
   *Doručeniach* sa takáto správa uvádza ako *Alert #n, raised*.
-* **Režim údržby** (*Nastavenia → Upozornenia*): stíši *všetky* kanály na 30 minút až 7 dní počas plánovaných prác. Kým
+* **Režim údržby** (*Nastavenia → Oznámenia*): stíši *všetky* kanály na 30 minút až 7 dní počas plánovaných prác. Kým
   je zapnutý, na každej obrazovke je pruh a upozornenia a oznámenia, ktoré medzitým vzniknú, sa **neposielajú** ani potom.
   Správy, ktoré už čakali, keď sa začal (upozornenie opakujúce sa proti nedostupnému prijímaču, týždenný
   súhrn), sa zadržia, nezahodia, a odídu po skončení údržby, pokiaľ dovtedy nie sú staršie než 24 hodín (4.5).
-  Ak DENIS nedokáže nastavenie údržby prečítať alebo mu porozumieť (databáza neodpovedá alebo je uložená hodnota poškodená), neháda „vypnuté“: správy čakajú ako počas údržby, odošlú sa, keď sa nastavenie dá prečítať, a Stav po troch neúspešných pokusoch za sebou uvedie *Maintenance setting for notifications*. Správy o vynucovaní a od MSP sa počas údržby posielajú ako predtým a takisto tok **incidentov** do SIEM: je to
+  Ak DENIS nedokáže nastavenie údržby prečítať alebo mu porozumieť (databáza neodpovedá alebo je uložená hodnota poškodená), neháda „vypnuté“: správy čakajú ako počas údržby, odošlú sa, keď sa nastavenie dá prečítať, a Stav po troch neúspešných pokusoch za sebou uvedie *Nastavenie údržby pre upozornenia*. Správy o vynucovaní a od MSP sa počas údržby posielajú ako predtým a takisto tok **incidentov** do SIEM: je to
   export, podobne ako tok udalostí do SIEM, ktorý režim údržby tiež nezastavuje.
 * **Stíšenie jedného zariadenia**: vo formulári úprav zariadenia *Stíšiť upozornenia do* dátumu (do konca toho dňa vo
   vlastnom časovom pásme lokality, pre vlastnú sieť konzoly v pásme konzoly; pred 4.5 sa deň končil o polnoci UTC).
@@ -89,13 +89,13 @@ databáze a odosiela sa odtiaľ, takže vidíte, v akom je stave.
 
 ![Nastavenia, Upozornenia: každý kanál s tým, čo čaká a čo bolo doručené za 24 hodín, a zoznam Doručenia](../../docs/img/settings-notifications.png)
 
-* **Pri upozornení alebo incidente** má dialóg blok **Upozornenia**: jeden riadok na kanál so stavom slovami
-  (*Delivered 12:03*, *Waiting, next try in 4 minutes*, *Not delivered: too old by the time it could be sent*, *In a
+* **Pri upozornení alebo incidente** má dialóg blok **Oznámenia**: jeden riadok na kanál so stavom slovami
+  (*Delivered 12:03*, *Waiting, next try in 4 minutes*, *Nedoručené: v čase odoslania už príliš staré*, *In a
   summary of 7 alerts, delivered 12:05*), počtom pokusov a kľúčom ticketu, ak ho prijímač vrátil. Kanál,
-  ktorý v zozname nie je, upozornenie neprijal: zabránilo tomu jeho minimálne skóre, nastavenie *Ktoré výstrahy*, režim údržby alebo stíšené
+  ktorý v zozname nie je, upozornenie neprijal: zabránilo tomu jeho minimálne skóre, nastavenie *Ktoré upozornenia*, režim údržby alebo stíšené
   zariadenie. Kanál a stav vidí každý, kto smie upozornenie čítať; text chyby prijímača
   je pre správcov.
-* **Nastavenia → Upozornenia** pre každý kanál ukazuje, koľko správ čaká a ako dlho, koľko sa
+* **Nastavenia → Oznámenia** pre každý kanál ukazuje, koľko správ čaká a ako dlho, koľko sa
   doručilo a koľko sa vzdalo za posledných 24 hodín, posledný úspech a poslednú chybu. Tieto údaje pochádzajú
   z databázy, takže prežijú reštart. **Odoslať znova nedoručené** skúsi znova vzdané správy kanála
   (upozornenia do 7 dní). Zoznam **Doručenia** nižšie ukazuje front od najnovších, filtrovaný podľa kanála a
@@ -107,6 +107,10 @@ databáze a odosiela sa odtiaľ, takže vidíte, v akom je stave.
   kanála dá jeho nedávno vzdaným správam ďalší pokus. Odpovede Telegramu sa čítajú rovnako (4.5): zablokovaný
   bot, zrušený token, neexistujúci chat a ešte nespárovaný kanál sú odmietnutia a vlastné
   *retry after N* Telegramu sa dodržiava.
+* **Úprava e-mailového kanála:** prázdne pole hesla ponechá uložené heslo (4.10.1; predtým konzola posielala
+  prázdne, ktoré ho odstránilo: ak pošta po úprave kanála prestala chodiť, zadajte heslo znova).
+* **Telegram** (*Nastavenia → Oznámenia*, 4.10.1): vložte token bota vytvoreného cez @BotFather. Kanál neposiela
+  nič, kým sa jeho chat nespáruje v *Autopilot → Schválenie telefónom*.
 * **Súhrny do PagerDuty:** každý súhrn (nápor upozornení, nahromadené) je samostatný incident PagerDuty a súhrn
   nahromadených nesie závažnosť a skóre najzávažnejšieho upozornenia v ňom, nie prvého (4.5).
 * **Test** kanála PagerDuty testovací incident hneď po otvorení vyrieši; test generického webhooku
@@ -122,7 +126,7 @@ databáze a odosiela sa odtiaľ, takže vidíte, v akom je stave.
 
 ## Ktoré upozornenia kanál dostáva: každé, alebo iba dôležité
 
-Každý kanál má nastavenie **Ktoré výstrahy**:
+Každý kanál má nastavenie **Ktoré upozornenia**:
 
 * **Iba dôležité** (predvolené pre nový kanál) posiela, čo stojí za vyrušenie: skóre 70 a viac,
   druhy, ktoré sa nikdy nestíšia (zhoda so zoznamom hrozieb, falošný server DHCP alebo router advertisement, zmena volieb DHCP,
@@ -130,8 +134,14 @@ Každý kanál má nastavenie **Ktoré výstrahy**:
   podobne) pri strednej závažnosti a vyššej, konflikt adries, priemyselné riadiace a zapisovacie príkazy a nové neznáme zariadenie
   od skóre 50. Denný prehľad sa posiela, len keď menuje poskytovateľa, ktorého infraštruktúrne alebo priemyselné
   zariadenie nikdy nepoužilo. Bežné udalosti sa neposielajú nikdy: sú v konzole a v dennom prehľade.
-* **Každá výstraha od minimálneho skóre** je to, čo kanál robil vždy. Kanál, ktorý existoval pred týmto
+* **Každé upozornenie od minimálneho skóre** je to, čo kanál robil vždy. Kanál, ktorý existoval pred týmto
   nastavením, si ho ponecháva; aktualizácia nemení nič, čo pager dostáva, kým to na kanáli nezmeníte.
+
+Kanál, ktorý berie len denný súhrn, alebo ktorého politika je *Autopilot*, nedostáva správy o incidentoch
+(4.10.1): nesie ich súhrn a vlastné správy Autopilota. Kanál, ktorý berie len dôležité upozornenia a je nastavený na
+incidenty, dostane incident len vtedy, keď je aspoň jedno jeho upozornenie dôležité alebo je jeho priorita *konať teraz* (4.10.1;
+predtým každý incident od minimálneho skóre kanála). Incident, ktorý sa stane *konať teraz* neskôr, sa pošle vtedy, a
+dôležité upozornenie, ktoré sa pridá k incidentu, ktorý kanál nedostal, sa pošle samostatne.
 
 ## Autopilot a vaše kanály
 
@@ -185,7 +195,9 @@ na kanál.
   Pravidlá (správcovia) a pravidlo znova upozorňuje; po vypršaní urobí to isté. Nikdy nepokrýva vyššie uvedené druhy,
   ktoré sa nikdy nenechávajú potichu, upozornenia o nárokoch na adresu a nových zariadeniach, upozornenie s rizikovým portom, adresou zo zoznamu hrozieb alebo
   veľkým prenosom, vaše vlastné pravidlá (majú vlastné výnimky) ani priemyselné upozornenie s vysokou závažnosťou; voľba
-  pre celé zariadenie navyše nikdy nepokrýva žiadne priemyselné ani vysoko závažné upozornenie.
+  pre celé zariadenie navyše nikdy nepokrýva žiadne priemyselné ani vysoko závažné upozornenie. Pri upozornení, ktoré nikdy
+  nemôže pokryť, to dialóg povie a uvedie dôvod hneď po otvorení, bez formulára (4.10.1); administrátor tam namiesto toho dostane
+  cestu k *Stlmiť toto pravidlo pre toto zariadenie…*, ktorého upozornenia sa potom vôbec neukladajú.
 * **Ako často sa na každé pravidlo konalo**: DENIS uchováva pre každé pravidlo a deň, koľko upozornení sa vyvolalo, ponechalo potichu,
   potvrdilo ako vyriešené, falošné alebo očakávané, uzavrelo automaticky alebo zaradilo do incidentu a koľko ich po týždni nikto
   neskontroloval. Sú to len počty (bez adries), uchovávané 400 dní nezávisle od doby uchovávania udalostí.
@@ -193,7 +205,7 @@ na kanál.
 * **Vypnuté pravidlá** nič neposudzujú, takže nič nevyvolávajú a žiadny kanál o nich nepočuje: pravidlo nové v
   vydaní prichádza vypnuté (pozri [Nové pravidlá vo vydaní](detection-rules.md#nové-pravidlá-vo-vydaní)). Skúšobné behy pravidiel, ktoré boli vo 4.4.0, boli
   vo 4.4.1 odstránené ([Skúšobné behy (odstránené vo 4.4.1)](detection-rules.md#skúšobné-behy-odstránené-vo-441)).
-* **Automaticky uzatvárať nízke upozornenia** (*Nastavenia → Upozornenia → Tiché bežné výstrahy*, predvolene vypnuté): nízke upozornenie, ktoré sa
+* **Automaticky uzatvárať nízke upozornenia** (*Nastavenia → Oznámenia → Tiché bežné upozornenia*, predvolene vypnuté): nízke upozornenie, ktoré sa
   znova nestalo (rovnaké zariadenie, druh a poskytovateľ) 3 až 30 dní (predvolene 7), potvrdí systém.
   História upozornenia to hovorí a dá sa to vrátiť. Stredné a vysoké upozornenia, vyššie uvedené druhy a upozornenia incidentu,
   ktorý ešte nikto nevyriešil (otvorený alebo potvrdený, nech vznikol akokoľvek dávno), sa takto nikdy neuzatvárajú.
@@ -202,7 +214,7 @@ na kanál.
 * Zoznam upozornení je predvolene zoradený podľa **priority**: najprv upozornenia v incidente, potom druhy, ktoré sa nikdy nenechávajú
   potichu, potom najvyššie skóre a potom najnovšie.
 * `GET /api/quiet/counters`, `GET /api/digest` a `GET/PUT /api/noise` to všetko čítajú a menia
-  (pozri referenciu API); `/metrics` má `denis_alerts_quieted_total{kind,reason}` a `denis_digest_devices`.
+  (pozri referenciu API); `/metrics` má `denis_alerts_quieted_total{kind,reason}` a `denis_digest_devices` (najnovší prehľad každej lokality, spočítané spolu).
 
 Offline vlastný nástroj projektu na prehrávanie šumu prehrá túto politiku nad exportom upozornení CSV a druhý nástroj
 upraví export tak, aby sa dal bezpečne zdieľať. Ani jeden nie je súčasťou balíka vydania.
@@ -277,7 +289,7 @@ sa tu zobrazí.
 
 *Infraštruktúra* je kategória centra upozornení (zvonček a jeho filtre), ktorú používa [stav portov](switches.md#zdravie-portov-prevádzka-chyby-a-reštarty-experimentálne-460)
 (experimentálne): sledované pripojenie, ktoré je nefunkčné, switch, ktorý sa reštartoval, switch, ktorý sa z tohto servera nedá prečítať, a
-značky *errors* a *busy* na porte. Sú to **oznámenia, nie upozornenia**: nemajú skóre, nikdy neotvárajú incident,
+značky *errors* a *silne vyťažený* na porte. Sú to **oznámenia, nie upozornenia**: nemajú skóre, nikdy neotvárajú incident,
 nikdy nespúšťajú pravidlo detekcie, reakciu, návrh na blokovanie ani návrh Autopilota a nikdy nič na
 switchi nemenia. Ktoré oznámenie dorazí ktorej osobe a na ktorý kanál, je v tabuľke v časti
 [čo sa oznamuje](switches.md#zdravie-portov-ako-sa-switch-číta-a-čo-sa-oznamuje-460). Ako každú kategóriu ju možno
@@ -350,7 +362,7 @@ neporovnávajte.
 
 ### Lokálne ciele
 
-**Nastavenia → Upozornenia → Lokálne ciele → Odmietať lokálne ciele** (4.6.1): kým je zapnuté, kanály upozornení,
+**Nastavenia → Oznámenia → Lokálne ciele → Odmietať lokálne ciele** (4.6.1): kým je zapnuté, kanály upozornení,
 integrácie (CMDB, cloud, skenery, SIEM, AI) a konektory vynucovania sa nepripájajú k samotnému hostiteľovi (loopback,
 adresy vlastných rozhraní), na link-local adresy (napríklad služba metadát cloudu `169.254.169.254`) ani na
 `0.0.0.0/8`. Súkromné siete (10/8, 172.16/12, 192.168/16, fd00::/8) zostávajú povolené: tam žijú vaše switche, firewally a
@@ -372,8 +384,8 @@ prijímače. Odmietnutý test odpovie kódom `outbound_local_refused` a povie, k
   dokážu viac a dajú sa upraviť bez reštartu). Od 4.4 sa uchováva v databáze ako každý
   kanál: upozornenia prežijú reštart aj výpadok do 24 hodín a každá požiadavka nesie hlavičky `Idempotency-Key` a
   `X-Denis-Event-Id` (telo sa nemení). Ako kanály mlčí počas režimu údržby a
-  pre stíšené zariadenie. `--webhook-volatile` (alebo `DENIS_WEBHOOK_VOLATILE=1`) vráti staré správanie v pamäti na
-  jedno ďalšie vydanie.
+  pre stíšené zariadenie. Voľba `--webhook-volatile` (front v pamäti
+  z verzie 4.3) od 4.10.1 nerobí nič a v ďalšom vydaní sa odstráni.
 * [Export do SIEM (CEF/LEEF/JSON) a OpenObserve](export.md) pre SIEM a platformy protokolov: má vlastný, samostatný
   tok **incidentov** popri vyššie opísanom zoskupovaní na kanál.
 * [Incidenty](incidents.md): ako sa súvisiace upozornenia vôbec zoskupujú a čo znamená priorita pri zoskupenej
@@ -386,7 +398,7 @@ Upozornenie `arp_conflict`, `arp_mismatch` alebo `ndp_mismatch` menuje svoj dôk
 ## Spojenia za upozornením
 
 Od 4.10.0 DENIS uchováva s každým upozornením, ktoré menuje druhú stranu (adresu alebo iné zariadenie), záznam
-spojení medzi zariadením a touto stranou okolo času upozornenia. [Riadky spojení](operations.md#čiary-spojení)
+spojení medzi zariadením a touto stranou okolo času upozornenia. [Riadky spojení](operations.md#riadky-spojení)
 a vyhľadané názvy, z ktorých sa skladá, sa mažú skôr: po uplynutí doby uchovávania alebo pre limit miesta, keď je upozornenie
 potvrdené. Záznam žije tak dlho ako upozornenie, potvrdené či nie, a je v zálohách.
 
@@ -451,8 +463,8 @@ Od 4.6.0 sa upozornenie otvára v jednom rozložení, v tomto poradí (overené 
   **videné** (porty, adresy; pri pravidle bez vlastných faktov jeho bodované dôvody) a **predtým**: koľko upozornení
   tohto pravidla pre toto zariadenie je v zozname, ktorý konzola načítala (nie počet za celý čas).
   Adresa v riadku faktov sa opisuje slovami, ktoré DENIS vie podložiť: *súkromná adresa vo vašej sieti*, *súkromná
-  adresa v žiadnej z vašich sledovaných sietí* (vlastné znenie pravidla pre sken), *zdieľaná adresa (NAT na úrovni operátora alebo VPN),
-  nie verejná*, *verejná adresa*. Trieda sa vypočíta v konzole zo samotnej adresy (overené v
+  adresa v žiadnej z vašich sledovaných sietí* (vlastné znenie pravidla pre sken), *zdieľaná adresa (NAT operátora alebo VPN), nie
+verejná*, *verejná adresa*. Trieda sa vypočíta v konzole zo samotnej adresy (overené v
   `ui/alert-dialog.js`); dlhý zoznam sa zastaví po niekoľkých položkách a povie „a ďalších {n}“.
 * **Usmernenie**, najviac tri riadky: **Ak je to skutočné**, **Normálne, ak** a **Ďalší krok**, po jednej vete napísanej pre dané pravidlo.
   Má ho 15 pravidiel, ktoré upozorňujú najčastejšie (najlepší odhad, ktoré pravidlá to sú: údaje z praxe sa nezbierajú); pri
@@ -463,7 +475,7 @@ Od 4.6.0 sa upozornenie otvára v jednom rozložení, v tomto poradí (overené 
 * Zbalené časti, každá s jednoriadkovým súhrnom v hlavičke: **Preskúmať** (ostatné upozornenia zariadenia okolo tohto,
   druhá strana, kto ďalší ju kontaktoval, incident; otvorí sa sama, keď upozornenie patrí do incidentu),
   **Názor AI** (pozri nižšie), **Skóre a podrobnosti pravidla** (každý bodovaný dôvod a ako pravidlo upozornenie posúdilo) a
-  **Upozornenia** (čo sa stalo s každou správou; otvorí sa sama, keď sa niektorá vzdala). **História** vypisuje, kto čo
+  **Oznámenia** (čo sa stalo s každou správou; otvorí sa sama, keď sa niektorá vzdala). **História** vypisuje, kto čo
   rozhodol, keď niekto rozhodol.
   Keď je zapnutý [RADIUS accounting](radius-accounting.md) (experimentálne) a zaznamenané sieťové prihlásenie zariadenia pokrýva
   čas upozornenia, *Preskúmať* má jeden riadok *Prihlásené v čase upozornenia: používateľ, ako, na ktorom prístupovom zariadení a
@@ -489,15 +501,15 @@ Od 4.6.0 sa upozornenie otvára v jednom rozložení, v tomto poradí (overené 
 * *Posúdiť a vysvetliť pomocou AI* je **Požiadať AI o názor**, v tele za *Preskúmať*. Odpoveď je zbalený panel,
   ktorého hlavička uvádza riziko slovami, zaradenie AI a poskytovateľa („not DENIS's own severity“). Vnútri: jej
   stručné zdôvodnenie, čo odporúča skontrolovať, a *Položiť otázku k tomuto upozorneniu…* na doplnenie. Vlastné
-  „What this means“ a „If ignored“ od AI sa už nezobrazujú, lebo vyššie uvedené usmernenie hovorí oboje slovami, ktoré DENIS preveril;
+  „Čo to znamená“ a „Ak sa ignoruje“ od AI sa už nezobrazujú, lebo vyššie uvedené usmernenie hovorí oboje slovami, ktoré DENIS preveril;
   API (`POST /api/ai/assess`) stále vracia `meaning` a `consequences`. Odpoveď sa s upozornením neukladá.
 * Riadok v zozname upozornení si ponecháva tlačidlo Potvrdiť a výber dôvodu.
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „Viac v dokumentácii“ v ňom vedie sem.
 
 * Zapnuté (odporúčané): bežné veci, napríklad nová adresa poskytovateľa, ktorého zariadenie už používa, sa ukladajú ako tiché udalosti, počítajú v dennom prehľade a nikdy sa neposielajú, namiesto toho, aby sa stali upozorneniami. Nič sa nemaže a rizikové udalosti (zhody so zoznamom hrozieb, falošný DHCP, skeny portov, priemyselné zápisy a podobne) sa nikdy nenechávajú potichu. Vypnuté: každá udalosť sa vyvolá ako upozornenie, ako predtým.
 * Predvolene vypnuté. Po zapnutí systém potvrdí nepotvrdené nízke upozornenie, ktoré sa znova nestalo (rovnaké zariadenie, rovnaký druh, rovnaký poskytovateľ) zvolený počet dní, v histórii ho označí ako automaticky uzavreté a dá sa to vrátiť. Stredné a vysoké upozornenia, rizikové druhy a upozornenia v otvorenom incidente sa takto nikdy neuzatvárajú.
 
-<!-- source-sha256: 226330bc72a49cac8a11013ad8676f8224f0a2475c780e4fbf6b5d04092012cc -->
+<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->

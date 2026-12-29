@@ -44,7 +44,7 @@ keď práve nepíšete do iného poľa). Hľadá len zariadenia podľa názvu, n
 (hardvérovú adresu možno napísať s dvojbodkami aj bez nich, na veľkosti písmen nezáleží; od štyroch číslic) a zobrazí osem najlepších
 zhôd s typom, adresou, hardvérovou adresou a bodkou online: najprv presná adresa, potom názvy začínajúce tým,
 čo ste napísali, a potom ostatné. Šípkami sa pohybujete, **Enter** alebo kliknutie otvorí zariadenie vo veľkom okne a posledný
-riadok, *Zobraziť všetkých {n} v Zariadeniach*, otvorí stránku Zariadenia s vyplneným hľadaním. **Escape** zatvorí zoznam, potom
+riadok, *Zobraziť všetkých N v Zariadeniach*, otvorí stránku Zariadenia s vyplneným hľadaním. **Escape** zatvorí zoznam, potom
 vyprázdni pole. Vidíte len zariadenia lokalít, ktoré smiete vidieť. Prehľadáva zoznam, ktorý konzola už
 načítala, takže počas písania od servera nič nežiada.
 **Spýtať sa DENIS** sa zobrazí vedľa *Skenovať teraz*, keď je táto funkcia AI zapnutá ([Nastavenia → Funkcie AI](#nastavenia-správcovia)):
@@ -55,8 +55,8 @@ vlastných skutočných údajov alebo skutočnej dokumentácie DENIS, nikdy z to
   tento týždeň“*: náhrada filtrov stránky Upozornenia v bežnej reči.
 * **Hľadá cieľ v histórii všetkých zariadení.** *„Komunikovalo niekedy niečo s 203.0.113.9?“*, *„ktoré
   zariadenia kontaktovali 10.0.5.0/24?“*: prehľadá vlastnú naučenú základnú líniu každého zariadenia a jeho zaznamenané
-  [vzťahy](concepts.md#vzťahy-a-časť-preskúmať), nielen nedávne upozornenia. Len presnú IP
-  adresu alebo rozsah CIDR: DENIS si neuchováva, aké doménové názvy zariadenie vyhľadávalo.
+  [vzťahy](concepts.md#vzťahy-a-časť-preskúmať), nielen nedávne upozornenia. IP adresu, rozsah
+  CIDR alebo, kde je zapnuté pasívne DNS, doménové meno ([lov domény](passive-dns.md#lov-domény)).
 * **Naviguje.** *„Vezmi ma na mapu siete“*, *„otvor nastavenia SSO“*, *„ukáž mi OT zariadenia“*: skočí priamo
   tam, rovnako ako po zadaní adresy, a nie je potom čo čítať.
 * **Odpovedá na otázky „ako na to“ a o konfigurácii** práve z tejto dokumentácie. *„Ako pridám switch?“*, *„ako
@@ -70,10 +70,10 @@ alebo opisuje, čo tam naozaj je. Žltý pruh sa zobrazuje, kým **režim údrž
 kým sú načítané demo údaje alebo je dostupná aktualizácia.
 
 Ponuka vľavo obsahuje *Prehľad* (nad ním *Sprievodca nastavením*, kým nie je označený ako hotový, a *MSP pohľad* na konzole MSP),
-*Zariadenia* (pohľady *V sieti* a *Plánované*), *Upozornenia*, *Incidenty*, *Zistenia* (Zistenia, Pokrytie, Bezpečnostný postoj) a *Sieť* (Mapa, Zariadenia, Adresy, Kontroly služieb,
+*Zariadenia* (pohľady *V sieti* a *Plánované*), *Upozornenia*, *Incidenty*, *Zistenia* (Zistenia, Pokrytie, Bezpečnostný postoj) a *Sieť* (Mapa, Sieťové prvky, Adresy, Kontroly služieb,
 Prihlásenia, Správy denníka, Zmeny konfigurácie, Reakcia, Nastavenie siete; číslo pri *Sieti* je počet reakcií, ktoré DENIS práve uplatňuje), potom skupiny
 *Záznamy* (Prevádzka, Udalosti, Auditný záznam), *Segmentácia* (Zóny, OT), *Riadenie* (Súlad, Reporty, Softvér, Služby AI) a *Správa* (Pravidlá, Lokality, Používatelia, Stav,
-Nastavenia; kanály upozornení sú v *Nastavenia → Upozornenia*). Tlačidlo na vrchu ponuky (a tlačidlo ☰ v hlavičke) ju zbalí do
+Nastavenia; kanály upozornení sú v *Nastavenia → Oznámenia*). Tlačidlo na vrchu ponuky (a tlačidlo ☰ v hlavičke) ju zbalí do
 **pruhu ikon**, aby mala stránka viac miesta: zostanú len ikony, prejdením myšou alebo tabulátorom na ikonu sa vedľa pruhu zobrazí názov stránky, čísla, ktoré
 vyžadujú pozornosť (otvorené upozornenia, incidenty, zistenia, stav), sa zmenia na malé odznaky na ikone a nadpisy skupín na tenké čiary. Otvorená stránka
 vypíše v tej istej bubline svoje podstránky (napríklad dvanásť kategórií *Nastavení*). Voľba sa uchováva pre každú osobu, v tomto prehliadači aj na serveri, takže
@@ -84,7 +84,7 @@ vás sprevádza do iného prehliadača; ponuka je na začiatku rozbalená. Na te
 ktorý hovorí, čo stránka je, jeden stavový riadok a vpravo hlavné tlačidlo stránky; potom jeden riadok ovládacích prvkov; potom zoznam alebo karty s medzerou 12 px.
 Zoznamy sa pri šírke 1024 px a viac nikdy neposúvajú do strán (výnimkou sú matica Pokrytia s pevným prvým stĺpcom a stránka Prevádzka): stĺpec,
 ktorý sa nezmestí, ustúpi a povie to pod tabuľkou; keď už žiadny stĺpec nemá kam ustúpiť, bunky sa zalomia a nadpis sa nikdy neláme uprostred slova. Oznámenia (licencia, aktualizácia, demo, návrh pravidla…) majú najviac **jeden riadok**: to najnaliehavejšie,
-s *{n} ďalšie oznámenia*, ktoré otvorí zvyšok. Riadok vysvetľujúci upozornenie, incident a zistenie sa dá natrvalo zavrieť (pre každú osobu). **Spýtať sa DENIS** vie skočiť na ktorúkoľvek z týchto stránok podľa názvu.
+s *N ďalšie oznámenia*, ktoré otvorí zvyšok. Riadok vysvetľujúci upozornenie, incident a zistenie sa dá natrvalo zavrieť (pre každú osobu). **Spýtať sa DENIS** vie skočiť na ktorúkoľvek z týchto stránok podľa názvu.
 
 ## Prehľad
 
@@ -107,7 +107,7 @@ zbalené (kliknutie na *Trendy* ich otvorí; na vyššej obrazovke sú otvorené
   o samotnom DENIS („DENIS itself: 1 problem. Open Health“) je vpravo pri nadpise.
 * **Súhrn**: včerajšok v jednej vete a fakty, ktoré nie sú čísla (čo ešte dnes treba skontrolovať,
   nesplnené ciele stavu zabezpečenia, lokality, ktoré posielajú správy, OT zariadenia). Ak je nastavený poskytovateľ AI a je zapnuté **Nastavenia → Funkcie AI →
-  AI súhrn na nástenke**, vpravo je prepínač **AI | Fakty**, pričom najprv je zvolené AI; vaša voľba sa pamätá v
+  AI súhrn na stránke Prehľad**, vpravo je prepínač **AI | Fakty**, pričom najprv je zvolené AI; vaša voľba sa pamätá v
   tomto prehliadači. Text od AI sa píše len keď sa upozornenia zmenia, nikdy pri načítaní stránky, a nikdy neriadi upozorňovanie.
   Pri vypnutom AI prepínač nie je a nikde sa o AI nehovorí.
 * **Jeden panel s tromi zoznamami**: **Najväčšie expozície dnes** (zariadenia so závažnou trvalou skutočnosťou, každé s jeho
@@ -224,14 +224,15 @@ Riadok ikon ukazuje aktuálnu ikonu a hneď vedľa **Zmeniť…**; to otvorí ok
 
 ![Stránka Upozornenia na demo údajoch: vlastná stránka v položke ponuky Upozornenia s otvorenými upozorneniami, ich skóre, typom, zariadením, tým, čo sa stalo, a odkazom na incident, do ktorého upozornenie patrí](../../docs/img/alerts.png)
 
-**Upozornenia** je zoznam všetkých signálov; číslo vedľa v ponuke sú otvorené upozornenia (nepotvrdené, nie
-tiché), v obyčajnej farbe, lebo samotné upozornenie ešte nie je volanie po človeku. Hlavička stránky hovorí, koľko je
-otvorených a koľko z nich patrí do incidentu, s odkazom na [Incidenty](#incidenty). Každé upozornenie je **jeden riadok s dvoma linkami** (54 px): závažnosť a skóre,
-jedna veta (s čipom *Incident č. {n}*), potom zariadenie, druh a čas a **Potvrdiť**; dôvody skóre sú v dialógu
-upozornenia, nie v riadku. *Kompaktné riadky* (prepínač v riadku ovládacích prvkov, pre každú osobu) z neho urobia jeden riadok s 36 px. Zoradenie je ponuka v riadku
-ovládacích prvkov (podľa priority, najnovšie, najvyššie skóre, druh, zariadenie, čo sa stalo). Riadok patriaci do
-incidentu má čip *Incident č. {n}*, ktorý ho otvorí; **Len upozornenia mimo incidentov** takéto riadky skryje. Čakajúce
-reakcie a otázky Autopilota sa zobrazujú v kartách na vrchu tejto stránky.
+**Upozornenia** je zoznam všetkých signálov; číslo vedľa v ponuke sú otvorené upozornenia (nepotvrdené, nie tiché; aj
+staré, do 1 000, potom stránka povie, že je ich viac), v obyčajnej farbe, lebo samotné upozornenie ešte nie je volanie
+po človeku. Hlavička stránky hovorí, koľko je otvorených a koľko z nich patrí do incidentu, s odkazom na
+[Incidenty](#incidenty). Každé upozornenie je **jeden riadok s dvoma linkami** (54 px): závažnosť a skóre, jedna veta
+(s čipom *Incident č. N*), potom zariadenie, druh a čas a **Potvrdiť**; dôvody skóre sú v dialógu upozornenia, nie v
+riadku. *Kompaktné riadky* (prepínač v riadku ovládacích prvkov, pre každú osobu) z neho urobia jeden riadok s 36 px.
+Zoradenie je ponuka v riadku ovládacích prvkov (podľa priority, najnovšie, najvyššie skóre, druh, zariadenie, čo sa
+stalo). Riadok patriaci do incidentu má čip *Incident č. N*, ktorý ho otvorí; **Len upozornenia mimo incidentov**
+takéto riadky skryje. Čakajúce reakcie a otázky Autopilota sa zobrazujú v kartách na vrchu tejto stránky.
 
 Veci, ktoré sa zmenili, so skóre 0–100 (vysoká ≥ 70, stredná ≥ 50, nízka ≥ 30; pod minimálnym skóre sa udalosť len
 zapíše). Kliknutím na upozornenie uvidíte celý príbeh:
@@ -240,11 +241,11 @@ zapíše). Kliknutím na upozornenie uvidíte celý príbeh:
 
 názov pravidla ako titulok, jedna veta, fakty (zariadenie, cieľ, čo bolo vidieť, ako často predtým), tri riadky
 usmernenia (*Ak je to skutočné*, *Normálne, ak*, *Ďalší krok*) a zbalené časti *Preskúmať*, *Skóre a podrobnosti pravidla*
-a *Upozornenia* ([rozloženie](alerting.md#dialóg-upozornenia)). Keď je upozornenie vybavené, **Potvrďte** ho,
+a *Oznámenia* ([rozloženie](alerting.md#dialóg-upozornenia)). Keď je upozornenie vybavené, **Potvrďte** ho,
 voliteľne s dôvodom (vyriešené / falošný poplach / očakávané správanie); potvrdené upozornenia sa už nezapočítavajú
 do skóre rizika zariadenia. Zaškrtnutím viacerých riadkov ich potvrdíte naraz, alebo **Potvrdiť všetky**. Ten istý
 druh upozornenia opakujúci sa pre to isté zariadenie je zbalený do jedného riadka („×12, opakuje sa od…“), ktorý sa kliknutím rozbalí.
-**Viac → Stlmiť toto pravidlo pre toto zariadenie…** (správcovia; pred 4.6.0 *Už na to nikdy neupozorňovať*) zastaví dané pravidlo
+**Viac → Stlmiť toto pravidlo pre toto zariadenie…** (správcovia; pred 4.6.0 *Nikdy na to znovu neupozorňovať*) zastaví dané pravidlo
 pre dané zariadenie bez cesty na stránku Pravidlá; neskoršie upozornenia sa po zvolený čas neukladajú.
 **Toto je normálne…** (editori a správcovia) uzavrie upozornenie ako očakávané správanie a podobné neskoršie upozornenia
 po zvolený čas (predvolene 90 dní) drží mimo zoznamu upozornení, pre toto pravidlo na tomto zariadení, pre toto zariadenie a
@@ -265,18 +266,18 @@ Editori môžu pod touto odpoveďou o upozornení ďalej hovoriť (*Položiť ot
 otázku alebo napíšte vlastnú a pridajte **Čo viem**, fakt, ktorý máte len vy, napríklad „telefón sa hneď potom
 vypol“; posiela sa s otázkou ako neoverené tvrdenie a nikdy nemení vlastnú závažnosť ani skóre DENIS.
 **Čo sa odošle** ukáže presný text pred odoslaním. Konverzácia sa po zatvorení upozornenia neuchováva;
-zaškrtnite *Uložiť to aj ako poznámku k výstrahe* (alebo použite *Uložiť iba poznámku*) a svoju poznámku dáte do *Histórie*, kde
+zaškrtnite *Uložiť to aj ako poznámku k upozorneniu* (alebo použite *Uložiť iba poznámku*) a svoju poznámku dáte do *Histórie*, kde
 ju číta každý, kto upozornenie vidí. **Pokračovať v „Spýtať sa DENIS“** prenesie upozornenie so sebou do panela Spýtať sa DENIS.
 **CSV upozornení** (tlačidlo vedľa *zobraziť potvrdené*) exportuje zoznam. Pruh **Vyvolaných upozornení** na Prehľade otvorí
-stránku Upozornenia obmedzenú na upozornenia vyvolané v tom čase, vrátane potvrdených, s čipom **Raised {from} – {to}**
+stránku Upozornenia obmedzenú na upozornenia vyvolané v tom čase, vrátane potvrdených, s čipom **Vyvolané od – do**
 (**×** ho zruší); adresa je `#alerts/time/<since>-<until>` (unixové sekundy, koniec nie je zahrnutý) a čas
 starší než upozornenia, ktoré konzola drží, sa prečíta zo servera.
 
-Dialóg upozornenia, ktoré patrí do incidentu, začína **Súčasť incidentu č. {n}: {title} ({status}).** a odkazom
-**Otvoriť incident**. **Zobraziť týchto {n} upozornení v zozname upozornení** v incidente (adresa `#alerts/incident/<id>`)
-obmedzí zoznam na upozornenia daného incidentu vrátane potvrdených, s čipom **Incident č. {n}** (**×** ho zruší).
-Adresy `#alerts/<id>` a `#incidents/<id>` sú krátke tvary `#alert/<id>` a `#incident/<id>`; každá adresa,
-ktorá fungovala predtým, funguje aj teraz.
+Dialóg upozornenia, ktoré patrí do incidentu, začína **Súčasť incidentu č. N: názov (stav).** a odkazom
+**Otvoriť incident**. **Zobraziť týchto N upozornení v zozname upozornení** v incidente (adresa
+`#alerts/incident/<id>`) obmedzí zoznam na upozornenia daného incidentu vrátane potvrdených, s čipom **Incident č. N** (**×** ho zruší). Adresy `#alerts/<id>` a `#incidents/<id>` sú krátke tvary `#alert/<id>` a `#incident/<id>`;
+každá adresa, ktorá fungovala predtým, funguje aj teraz. Upozornenie, ktoré nie je v načítanom zozname, sa hľadá medzi
+najnovšími 10 000; keď sa tam nenájde, správa to povie (4.10.1).
 
 **Preskúmať**, zbaliteľná časť v tom istom dialógu, ukazuje upozornenie v kontexte: ostatné udalosti zariadenia hodinu
 pred a po, čo DENIS zaznamenal medzi zariadením a druhou stranou upozornenia, ktoré ďalšie zariadenia kontaktovali
@@ -310,7 +311,7 @@ radia; tlačidlá pod ním (*Otvoriť*, *Potvrdené*, *Vyriešené*, *Všetky*, 
 vypísať. Upozornenie, ktoré zostáva samostatné, ostáva na Upozorneniach; incidenty tam nikdy nič neskrývajú ani nenahrádzajú.
 Reakcia čakajúca na vaše schválenie ostáva na stránke Upozornenia; kým nejaká čaká, riadok na Incidentoch to hovorí a odkazuje
 na ňu. Kliknutím na incident uvidíte jeho časovú os, dotknuté zariadenia, zistenia na týchto zariadeniach a, ak je nastavený
-poskytovateľ AI, **Posúdiť dôsledky pomocou AI**; pod časovou osou **Zobraziť týchto {n} upozornení v zozname upozornení** otvorí Upozornenia
+poskytovateľ AI, **Posúdiť dôsledky pomocou AI**; pod časovou osou **Zobraziť týchto N upozornení v zozname upozornení** otvorí Upozornenia
 obmedzené na daný incident (`#alerts/incident/<id>`). Na incidente sa pracuje v troch krokoch (*Otvoriť*, *Potvrdené*,
 *Vyriešené*), pri každom sa zaznamená kto a kedy; **Vyriešiť…** vyžaduje dôvod a nič, čo s incidentom urobíte, nikdy neuzavrie
 zistenie. Všetky podrobnosti, vrátane toho, čo spúšťa zoskupovanie a ako incidenty dorazia do vašich kanálov upozornení, sú v
@@ -393,7 +394,7 @@ stav je v API (`not_applicable` a `not_applicable: true` na ukazovateli) a v ulo
 
 ## Sieť
 
-*Sieť* je skupina v ľavej ponuke s deviatimi stránkami: **Mapa**, **Zariadenia**, **Adresy**, **Kontroly služieb**, **Prihlásenia**, **Správy denníka**, **Zmeny konfigurácie**, **Reakcia** a **Nastavenie siete** ([Kontroly služieb](service-checks.md), [RADIUS accounting](radius-accounting.md) a [Zmeny konfigurácie](config-changes.md) opisujú tri stránky z 4.6.0).
+*Sieť* je skupina v ľavej ponuke s deviatimi stránkami: **Mapa**, **Sieťové prvky**, **Adresy**, **Kontroly služieb**, **Prihlásenia**, **Správy denníka**, **Zmeny konfigurácie**, **Reakcia** a **Nastavenie siete** ([Kontroly služieb](service-checks.md), [RADIUS accounting](radius-accounting.md) a [Zmeny konfigurácie](config-changes.md) opisujú tri stránky z 4.6.0).
 
 **Mapa** kreslí vaše sieťové prvky (switche, firewally, routery, prístupové body, kontroléry) s káblami medzi nimi, stranu k internetu
 hore, a zariadenia pod každým portom switcha alebo prístupovým bodom; od 40 zariadení na lokalite sa zoskupia do jedného boxu, ktorý môžete otvoriť.
@@ -402,6 +403,7 @@ odstráni šum (nič sa nemaže); vyhľadávanie, filtre a minimapa udržia veľ
 okno. Kliknutím na box uvidíte jeho podrobnosti, porty a akcie, ktoré s ním smiete urobiť. Každý kábel hovorí, odkiaľ ho DENIS pozná: potvrdený (zariadenie
 ho ohlasuje cez LLDP alebo CDP), najlepší odhad z prepínacích tabuliek alebo nastavený ručne ([podrobnosti](switches.md)).
 Správcovia ukladajú rozloženie pre všetkých (ukladá sa samo); ostatní si mapu môžu preusporiadať pre vlastný pohľad.
+Vyhľadanie ukáže zariadenie zo zavretej skupiny alebo pri skrytom boxe iba dočasne: uložené rozloženie sa nezmení.
 Na obrázku je vygenerovaná vzorová sieť so skupinami: je vybraný box *18 Wi-Fi klientov* pod prístupovým
 bodom, na ktorom sú, a bočný panel ich vypisuje.
 
@@ -409,7 +411,7 @@ bodom, na ktorom sú, a bočný panel ich vypisuje.
 
 Z klávesnice sa tabulátorom dostanete na box, Enterom ho vyberiete a šípkami ho posuniete o 10 px (so Shiftom o 50). Na dotykovej obrazovke jeden prst posúva mapu (alebo ťahá box) a dva prsty štipnutím približujú. Pri viac než 1 500 otvorených zariadeniach naraz sa zariadenia kreslia na plátno pod mapou, aby bola rýchla; stále na ne možno kliknúť, ťahať ich a posúvať šípkami, ale takto nakreslené zariadenie nemá bublinu a nie je v poradí klávesu Tab (použite vyhľadávacie pole).
 
-**Zariadenia** sú jedna tabuľka: každý switch, ktorý DENIS číta, a každý firewall, kontrolér alebo cloudová platforma, cez ktorú koná, so stavom
+**Sieťové prvky** sú jedna tabuľka: každý switch, ktorý DENIS číta, a každý firewall, kontrolér alebo cloudová platforma, cez ktorú koná, so stavom
 slovami, časom posledného čítania a tým, čo s ním DENIS vie robiť. Otvorením riadka uvidíte porty ako mriežku; riadok kontroléra (UniFi, Meraki)
 sa otvorí na prístupové body a switche, ktoré spravuje, len na čítanie, s počtom klientov na každom. Značka *Experimentálny* označuje
 produkt, cez ktorý DENIS zatiaľ nemôže konať bez laboratórnych nastavení ([čo bolo overené](nac/validation.md)).
@@ -432,7 +434,7 @@ auditovaná akcia, neodmieta sa).
 ![Pridanie zariadenia: výber produktu](../../docs/img/network-add-equipment.png)
 
 **Nastavenie siete** je sprievodca v siedmich krokoch: *Objaviť* (čo DENIS už pasívne našiel), *Potvrdiť bránu*, *Pridať zariadenie*,
-*To isté zariadenie?* (rozhrania jedného počítača), *Káble, v ktorých si DENIS nie je istý*, *Prístupové údaje na zápis* a *Skúšobný beh*. Do každého kroku sa dá
+*To isté zariadenie?* (rozhrania jedného počítača), *Káble, ktorými si DENIS nie je istý*, *Prístupové údaje na zápis* a *Skúšobný beh*. Do každého kroku sa dá
 neskôr vrátiť. Konektor, ktorého test to nevedel vyskúšať naozaj (*Pred skutočnou akciou sa nedá otestovať*), nechá *Prístupové
 údaje na zápis* čakať na vás: DENIS cez neho zatiaľ nemôže konať. Na zariadenie sa nezapíše nič, kým nestlačíte jeho vlastné tlačidlo, a skúšobný beh len zisťuje, čo je možné.
 
@@ -547,7 +549,7 @@ a aj tie tichšie, keď DENIS funguje, ale niektoré údaje chýbajú: analyzát
 hodiny vzdialeného agenta idú tak zle, že sa jeho záznamy zahadzujú, switch sa dal prečítať len čiastočne, upozornenia
 sa zahodili ([Prevádzka](operations.md#varovania-stavu-ktoré-ukazujú-na-údaje-ktoré-nevidíte)). Ponuka ukazuje, koľko problémov je. Nižšie: verzia a doba behu, veľkosť databázy (a koľko
 z nej je voľné miesto), voľný disk, zahodené pakety, posledný sweep a koľko riadkov má každá tabuľka (na čo sa pozrieť,
-keď je databáza väčšia, než sa čakalo). **Sledovanie internetového pripojenia** počíta pakety, ktoré zachytávanie preskočilo, keď
+keď je databáza väčšia, než sa čakalo). **Sledovanie spojení z internetu** počíta pakety, ktoré zachytávanie preskočilo, keď
 nápor internetového skenovania dosiahol limity na okno (bežne nula).
 
 **Čo DENIS nevidí** je časť tejto stránky (predvolene otvorená): pre každé rozhranie na zachytávanie, čo dorazilo a čo sa po ceste stratilo alebo
@@ -587,7 +589,7 @@ Systém → Aktualizácie vzdialených agentov* ([Aktualizácie](updates.md#aktu
 
 ## Upozorňovanie (správcovia)
 
-*Nastavenia → Upozornenia.*
+*Nastavenia → Oznámenia.*
 
 ![Upozorňovanie](../../docs/img/alerting.png)
 
@@ -644,7 +646,7 @@ odstránia a auditný záznam to ukáže. Po aktualizácii skontrolujte stránku
 
 Všetko o inštalácii, čo sa netýka ľudí, v dvanástich kategóriách zobrazených ako podponuka pod
 *Nastaveniami*: Systém, Tento počítač, Upozornenia, Prihlasovanie a zabezpečenie, Zachytávanie, Politika reakcie, Dáta, Integrácie, Funkcie AI, Autopilot,
-MSP a Vzhľad. (Pred 4.9.0 bol *Tento počítač* súčasťou *Systému* a *MSP* a *Vzhľad* boli tri kategórie s názvami *MSP management*, *MSP customers* a *Branding & MSP*; každá stará adresa stále otvorí správne miesto.) Pod *MSP* vypisujú *Technici* (4.10.0) technikov MSP: pridajte technika
+MSP a Vzhľad. (Pred 4.9.0 bol *Tento počítač* súčasťou *Systému* a *MSP* a *Vzhľad* boli tri kategórie s názvami *Správa cez MSP*, *Zákazníci MSP* a *Branding a MSP*; každá stará adresa stále otvorí správne miesto.) Pod *MSP* vypisujú *Technici* (4.10.0) technikov MSP: pridajte technika
 (jeho heslo sa zobrazí raz), vyberte zákazníkov, ktorých smie otvoriť, zablokujte ho, dajte mu nové heslo alebo odstráňte jeho druhé
 kroky; zmeny, ktoré dávajú prístup, žiadajú *Potvrďte, že ste to vy* (vaše heslo a kód z overovacej aplikácie). Nad tým *Nastaviť
 tento DENIS ako MSP* (4.10.0, časť 2) vypisuje, čo MSP potrebuje, každý riadok hotový, treba urobiť, vyžaduje pozornosť alebo DENIS to
@@ -658,18 +660,18 @@ slová, *Spárované*), dajte technikom prístup, pozastavte, odstráňte, nasta
 * **Tento počítač**: počítač, na ktorom DENIS beží, **Starostlivosť o počítač** (pomocný program hostiteľa: jeho prepínač,
   aktualizácie operačného systému, reštarty, procesory, ktoré smie DENIS používať, a úlohy hostiteľa; experimentálne, predvolene vypnuté,
   [podrobnosti](host-care.md)) a **diagnostický balík** (súbor vytvorený na tomto počítači po tom, čo ste videli, čo presne obsahuje, s vynechanými adresami, pokiaľ ich nezaškrtnete).
-* **Upozornenia**: kanály, do ktorých sa posielajú upozornenia ([Upozorňovanie](alerting.md)).
+* **Oznámenia**: kanály, do ktorých sa posielajú upozornenia ([Upozorňovanie](alerting.md)).
 * **Prihlasovanie a zabezpečenie**: kto musí použiť druhý krok, prihlásenie len prístupovým kľúčom, jednotné prihlásenie (OIDC), certifikát
   HTTPS (stiahnite miestnu CA alebo použite vlastnú).
 * **Zachytávanie**: čo DENIS vidí: rozhrania na objavovanie a zrkadlenie a listener pre agentov (pod *Rozšírené*: prevádzka východ–západ,
   pasívne DNS a IEC 61850 Sampled Values, každé predvolene vypnuté), duplicitné pakety (predvolene sa počítajú), **Oddelené siete**
   (nižšie), sledované VLAN, sledované siete a aktívne sondovanie, certifikáty a webové stránky, test stability pripojenia a
-  Sieťová inteligencia (GeoIP / reverzný DNS) a na Linuxe karta **Spôsob zachytávania a procesy** (kruh AF_PACKET alebo libpcap, koľko procesov zachytávania na rozhranie a od 4.9.0 jadrá procesora, ktoré smú vlákna zachytávania používať; pozri [Nasadenie](deployment.md#zachytávací-backend-kruh-af_packet-na-linuxe) a [Jadrá procesora na zachytávanie](deployment.md#jadrá-procesora-pre-zachytávanie)). Switche a konektory sú v *Sieť → Zariadenia*.
+  Sieťová inteligencia (GeoIP / reverzný DNS) a na Linuxe karta **Spôsob zachytávania a procesy** (kruh AF_PACKET alebo libpcap, koľko procesov zachytávania na rozhranie a od 4.9.0 jadrá procesora, ktoré smú vlákna zachytávania používať; pozri [Nasadenie](deployment.md#zachytávací-backend-kruh-af_packet-na-linuxe) a [Jadrá procesora na zachytávanie](deployment.md#jadrá-procesora-pre-zachytávanie)). Switche a konektory sú v *Sieť → Sieťové prvky*.
 * **Politika reakcie**: čo smie DENIS robiť: prepínač, ktorý správcom umožňuje zablokovať zariadenie (predvolene vypnutý), jeho hodinový limit,
   laboratórne nastavenia pre experimentálne akcie a automatizáciu. Čo platí, je v *Sieť → Reakcia*
   ([podrobnosti](enforcement.md)).
 * **Dáta**: uchovávanie údajov, **miesto pre záznamy spojení** a karta **riadky spojení** (prepínač *Zaznamenávať každé spojenie*,
-  limit nových záznamov za sekundu, čo sa zaznamená a čo stratí, *Vymazať všetky riadky spojení*; [podrobnosti](operations.md#čiary-spojení)), **prehľad používania AI** (4.8.0: prepínač, predvolene vypnutý, s dialógom o monitorovaní
+  limit nových záznamov za sekundu, čo sa zaznamená a čo stratí, *Vymazať všetky riadky spojení*; [podrobnosti](operations.md#riadky-spojení)), **prehľad používania AI** (4.8.0: prepínač, predvolene vypnutý, s dialógom o monitorovaní
   zamestnancov, doba uchovávania riadkov a *Odstrániť všetky záznamy o používaní AI*; stránka je *Služby AI*), údaje o verziách softvéru (obnovovanie koncov podpory a zneužívaných zraniteľností, vlastné
   CVE), zdroje zoznamov hrozieb (automaticky sťahované blokovacie zoznamy abuse.ch, Spamhaus a výstupných uzlov Tor, každý s vlastným plánom, a
   bezplatný **abuse.ch Auth-Key**, ktorý potrebuje ThreatFox) a demo údaje: načítajte vymyslenú firmu na preskúmanie, odstráňte ju alebo **vymažte všetky údaje**, keď ste pripravení
@@ -765,7 +767,7 @@ V *Nastavenia* → **Zachytávanie** → **Sieťová inteligencia**:
 
 ## Používatelia: druhý krok a Prihlasovanie a zabezpečenie
 
-Stránka *Používatelia* ukazuje, ako sa každá osoba prihlasuje (overovacia aplikácia, prístupové kľúče), a **Obnoviť** odstráni niekomu
+Stránka *Používatelia* ukazuje, ako sa každá osoba prihlasuje (overovacia aplikácia, prístupové kľúče), a **Resetovať** odstráni niekomu
 overovaciu aplikáciu po strate telefónu. V *Nastavenia* → **Prihlasovanie a zabezpečenie** môže správca vyžadovať druhý
 krok pre správcov alebo pre všetkých a osobitne vyžadovať **len prístupový kľúč** (keď si ho dotknutá osoba
 pridá, jej heslo už neotvorí reláciu).
@@ -774,7 +776,9 @@ pridá, jej heslo už neotvorí reláciu).
 
 ![Auditný záznam](../../docs/img/audit.png)
 
-Každé prihlásenie, zmena, úprava používateľa, tokenu, kanála a pravidla s tým, kto ju urobil, s filtrom, posledných 100 až 1000 záznamov.
+Každé prihlásenie, zmena, úprava používateľa, tokenu, kanála a pravidla s tým, kto ju urobil, s filtrom podľa textu a
+podľa rozsahu. Naraz sa načíta najnovších 2 000 záznamov rozsahu; **Načítať staršie záznamy** pod tabuľkou načíta
+ďalších 2 000 (4.10.1).
 
 ## Môj účet
 
@@ -788,13 +792,14 @@ a **overovaciu aplikáciu** ako druhý krok po hesle, so záložnými kódmi ([p
 
 ![Reporty](../../docs/img/reports.png)
 
-Stránka **Reporty** (Analyze) uchováva na serveri DENIS snímky stavu vašej siete. Report je samostatná
+Stránka **Reporty** (*Riadenie*) uchováva na serveri DENIS snímky stavu vašej siete. Report je samostatná
 stránka: súhrn, prehľad súladu, zistenia, akceptované riziká, trendy, zariadenia podľa rizika, upozornenia a životný cyklus. Nesie
 váš branding. **Otvorte** ho, **stiahnite** ako jeden HTML súbor alebo vytlačte (či uložte ako PDF) a odovzdajte
 klientovi alebo audítorovi.
 
-* **Vytvoriť report teraz** (editori a správcovia) za posledných 7 dní až rok. Report sa uloží, takže
-  minulomesačný je tam aj budúci mesiac, presne taký, aký bol.
+* **Vytvoriť report teraz** (editori a správcovia) za posledných 7 dní až rok. Report sa uloží, takže minulomesačný je
+  tam aj budúci mesiac, presne taký, aký bol. Keď je hotový, stránka to povie tlačidlom **Otvoriť**; žiadne okno sa
+  neotvorí samo.
 * **Naplánovať** (správcovia): každý týždeň alebo mesiac, za zvolené obdobie, voliteľne po dokončení poslaný e-mailom
   ako odkaz. Zoznam pod každým naplánovaným reportom hovorí, či bol odoslaný („E-mailed to 3“) alebo prečo nie
   (nie je verejná URL, žiadny e-mailový kanál, alebo chyba poštového servera); na report sa robí jeden pokus. DENIS uchováva N najnovších naplánovaných reportov a staršie odstraňuje; z ručne
@@ -810,4 +815,4 @@ klientovi alebo audítorovi.
 
 `/report?days=7` stále dáva živý report, ktorý sa neukladá (pozri [API](api.md)).
 
-<!-- source-sha256: de7e503c6d69a0600ce67f58b8cb93b7aa6b44b630c757f46caa5086da6638c8 -->
+<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->

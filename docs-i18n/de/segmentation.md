@@ -97,16 +97,17 @@ Regeln. Die Auswahl für „welche Geräte“ ist auf beiden Seiten dieselbe: ei
 
 Eine IT- oder OT-Regel darf in ihren Gerätelisten eine **Zone** nennen (bei einer IT-Regel *für diese Geräte* und *nie für*,
 bei einer OT-Regel *Ziele* und *erlaubte Absender*; nie eine Ausnahme). Sie wird als `{"kind": "zone", "value": "z:<id>"}`
-gespeichert und bedeutet genau, was die Zone bedeutet: die Geräte, die in sie aufgelöst werden (die erste passende Zone nach Position, eine Geräte-
-Festlegung zuerst). Wissenswert, bevor Sie es nutzen:
+gespeichert und bedeutet genau, was die Zone bedeutet: die Geräte, die in sie aufgelöst werden (die erste passende Zone nach Position, eine Geräte-Festlegung zuerst). Wissenswert, bevor Sie es nutzen:
 
-* **Die Regel folgt der Zone.** Das Bearbeiten der Zone, das Bearbeiten einer anderen Zone, die ihr Geräte wegnimmt (die erste passende Zone
-  gewinnt), oder das Verschieben eines Geräts (Tag, Registerfeld, Purdue-Ebene, Adresse) ändert, welche Geräte die Regel erfasst, ohne
-  Bearbeitung der Regel. Die eigenen Attribute
-  des Geräts werden beim Abgleich gelesen wie bei jedem anderen Regelsubjekt; die Zonendefinitionen sind die, die die Segmentierungs-
-  Engine bei ihrem letzten Neuladen übersetzt hat (innerhalb von Sekunden nach einer Zonenbearbeitung). Auch der Live-Detektor baut seine Zonen einmal pro
-  Minute neu auf, sodass ein Gerät, dessen Tag, Typ oder Adresse sich geändert hat, oder ein neues Gerät im Netzwerk einer Zone, innerhalb einer Minute in
-  seiner neuen Zone beurteilt wird; ein fehlschlagendes Neuladen (die Datenbank war kurz nicht erreichbar) wird 5 Sekunden später erneut versucht.
+* **Die Regel folgt der Zone.** Das Bearbeiten der Zone, das Bearbeiten einer anderen Zone, die ihr Geräte wegnimmt
+  (die erste passende Zone gewinnt), oder das Verschieben eines Geräts (Tag, Registerfeld, Purdue-Ebene, Adresse)
+  ändert, welche Geräte die Regel erfasst, ohne Bearbeitung der Regel. Die eigenen Attribute des Geräts werden beim
+  Abgleich gelesen wie bei jedem anderen Regelsubjekt; die Zonendefinitionen sind die, die die Segmentierungs-Engine
+  bei ihrem letzten Neuladen übersetzt hat (innerhalb von Sekunden nach einer Zonenbearbeitung). Auch der
+  Live-Detektor baut seine Zonen einmal pro Minute neu auf, sodass ein Gerät, dessen Tag, Typ oder Adresse sich
+  geändert hat, oder ein neues Gerät im Netzwerk einer Zone, innerhalb einer Minute in seiner neuen Zone beurteilt
+  wird (bis dahin wird das, was ein neues Gerät tut, von keiner Richtlinie beurteilt); ein fehlschlagendes Neuladen
+  (die Datenbank war kurz nicht erreichbar) wird 5 Sekunden später erneut versucht.
 * **Beobachtete Zuordnungen zählen.** Ein Gerät, das nur durch seine Adresse (`cidr`) oder durch einen erkannten Typ in einer Zone ist, wird
   wie jedes andere erfasst; die Vorschau meldet, wie viele nur so in der Zone sind, da ein Gerät diese selbst ändern kann.
 * **IT-Regeln sehen nur Verkehr nach außen.** Eine Zone in einer IT-Regel bedeutet den Datenverkehr dieser Geräte zu Adressen
@@ -121,8 +122,7 @@ Festlegung zuerst). Wissenswert, bevor Sie es nutzen:
   und nach dem Bearbeiten, Löschen oder Wiederherstellen einer Zone meldet die Konsole, wie viele Geräte jede gefolgte Zone
   gewonnen oder verloren hat (auch im Audit-Protokoll vermerkt, `watches_following`), weil das Verschieben eines Geräts aus einer Zone es in
   eine andere bringen kann.
-* **Warum es passte, später.** Eine Regelwarnung hat keine Richtlinienrevision, deshalb hält eine, die über eine Zone passte, in ihren Details die Zonen-
-  ID, den Namen und die Revision, wie das Gerät zugeordnet war, und den Segmentierungs-Schnappschuss fest (`zone_subject`); der
+* **Warum es passte, später.** Eine Regelwarnung hat keine Richtlinienrevision, deshalb hält eine, die über eine Zone passte, in ihren Details die Zonen-ID, den Namen und die Revision, wie das Gerät zugeordnet war, und den Segmentierungs-Schnappschuss fest (`zone_subject`); der
   Inhalt der Revision steht im Verlauf der Zone.
 * **Export und Import.** `GET /api/rules/export` schreibt jedes Zonen-Subjekt mit dem Zonennamen in `note`. Der Import einer
   Datei, deren Zonen-ID hier unter anderem Namen existiert, wird abgelehnt (Zonen-IDs unterscheiden sich zwischen Installationen), ebenso eine, die
@@ -132,9 +132,12 @@ Festlegung zuerst). Wissenswert, bevor Sie es nutzen:
   aus, sodass diese Regel bei mehr warnen würde. Entfernen Sie Zonen-Subjekte vor dem Herabstufen.
 
 Eine `zone_rule` oder `allow_list` hat einen **Modus**: `alert` (Standard, sobald von Hand gespeichert) oder `record`.
-Im Modus `record` werden dieselben Verstöße mit Schweregrad `info` gespeichert — sichtbar in Ereignissen und in
-der eigenen Verstoßzahl der Richtlinie — und nie als Warnung ausgelöst oder irgendwohin gesendet. So wird eine
-Richtlinie ausprobiert, bevor sie jemanden alarmieren kann.
+Im Modus `record` werden dieselben Verstöße mit Schweregrad `info` gespeichert — sichtbar in Ereignissen und in der
+eigenen Verstoßzahl der Richtlinie — und nie als Warnung ausgelöst oder irgendwohin gesendet. So wird eine Richtlinie
+ausprobiert, bevor sie jemanden alarmieren kann. Eine Richtlinie im Modus `record` steht nie vor einer anderen
+(4.10.1): Verstößt dieselbe Verbindung auch gegen eine Richtlinie im Modus `alert` oder gegen einen Grenzstandard,
+löst diese ihre Warnung aus, und was nur aufgezeichnet wird, verbraucht nicht die Warnungen des Clients für die
+Stunde.
 
 Grenzen (die Ihre Regeln zuvor hatten, angehoben, nicht entfernt): 500 `it_watch`, 500 `ot_watch`,
 1000 `zone_rule`, 500 `allow_list` (jede bis zu 200 Einträge), 64 Zonen.
@@ -189,10 +192,10 @@ kann auf der Seite Regeln ausgeschaltet werden, wenn es für einen Standort übe
 
 * **Das Beurteilen von Datenverkehr, das Auslösen von Warnungen und das Auflösen der Zonenmitgliedschaft sind automatisch** — sie sind
   Beobachtung, derselbe Maßstab, den DENIS überall sonst anlegt.
-* **Anlegen, Bearbeiten, Umordnen, Löschen oder Wiederherstellen einer Zone oder Richtlinie ist immer ein
-  Administrator**, über die Konsole, mit Vorschau vor dem Speichern und Versionierung
-  danach (`revision`, 409 bei veralteter Bearbeitung, Verlauf und Wiederherstellung). Keine erneute Passworteingabe —
-  dies ändert, was DENIS *sagt*, nicht das Netzwerk, derselbe Maßstab wie bei `PUT /api/rules`.
+* **Anlegen, Bearbeiten, Löschen oder Wiederherstellen einer Zone oder Richtlinie ist immer ein Administrator**, über
+  die Konsole, mit Vorschau vor dem Speichern und Versionierung danach (`revision`, 409 bei veralteter Bearbeitung,
+  Verlauf und Wiederherstellung). Keine erneute Passworteingabe — dies ändert, was DENIS *sagt*, nicht das Netzwerk,
+  derselbe Maßstab wie bei `PUT /api/rules`.
 * **DENIS lernt nie selbst eine Richtlinie.** Nichts befördert beobachteten Datenverkehr von selbst zu „erlaubt“;
   nur das Speichern durch eine Person legt eine Richtlinie an oder weitet sie aus.
 * **Standardmäßig blockiert oder ändert hier nichts etwas im Netzwerk.** Keine Zone, Richtlinie oder kein Verstoß
@@ -232,8 +235,7 @@ die Zelle für den Compliance-Nachweis: Eine Sperrregel oder ein Grenzstandard d
 Zeitfenster ist nichts übergegangen), *nichts beobachtet* (leer — keine Regel, kein Verkehr) oder **nicht abgedeckt** (grau schraffiert).
 
 **Nicht abgedeckt ist der eine Zustand, den man sorgfältig lesen sollte.** Lokal-zu-lokal-Verkehr außer dekodierten
-industriellen Protokollen ist nur sichtbar, wo die Ost-West-Erfassung eingeschaltet ist (Einstellungen → Erfassungs-
-schnittstellen; standardmäßig aus). Ein Zonenpaar am selben Standort, dessen einzig mögliche Belege Ost-West-Verkehr sind
+industriellen Protokollen ist nur sichtbar, wo die Ost-West-Erfassung eingeschaltet ist (Einstellungen → Erfassungsschnittstellen; standardmäßig aus). Ein Zonenpaar am selben Standort, dessen einzig mögliche Belege Ost-West-Verkehr sind
 und dessen Standort sie nicht eingeschaltet hat, zeigt *nicht abgedeckt* — nie *nichts beobachtet* und nie *verweigert,
 nichts beobachtet* —, weil DENIS tatsächlich keine Belege in die eine oder andere Richtung hat. Die Kopfzeile der Matrix sagt das in
 klaren Worten, wann immer ein Standort nicht abgedeckt ist. Ein zonenübergreifendes Paar, das nie über ein Gerätepaar am selben Standort
@@ -300,20 +302,21 @@ Entscheidung eines Administrators, für ein Gerät nach dem anderen.
   aufgeführt, ohne die Schaltfläche. Eine über die alte Anfrage *Blockieren…* eines Konnektors gemachte Sperre (bis 4.6) wird seit
   4.9.0 nicht von DENIS aufgehoben (das alte *Entsperren…* antwortet `410 retired`): Heben Sie sie am Gerät auf und schließen Sie den Datensatz dann mit
   *Von Hand gelöst …* ([Durchsetzung](enforcement.md)).
-* **Die Konnektoren.** Alle zwanzig Arten im Code sind angeschlossen: Switch-Ports über SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD über FDM und über FMC,
-  SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (eine Adressliste und zwei Drop-Regeln in der Forward-Kette über die REST-API; nur am Simulator
-  getestet, siehe `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox und RADIUS Disconnect. Jede hat eine
-  Einrichtungsseite in `docs/nac/` (unter *Hinweise zur Einrichtung* des Konnektors genannt). Firewalls blockieren eine Adresse, indem sie eine Gruppe oder Liste ändern,
-  die Ihnen gehört; UniFi und Meraki blockieren eine MAC; AWS, Azure, Hyper-V und Proxmox verschieben eine VM in eine Quarantänegruppe oder -firewall; RADIUS beendet eine
-  Sitzung. Außer der SNMP-Portsteuerung, die an einem echten Switch ausprobiert wurde, ist jede davon als *Experimentell* gekennzeichnet (nur am Simulator
-  getestet) und braucht den Laborschalter, bevor sie blockieren kann; siehe [Durchsetzung](enforcement.md).
+* **Die Konnektoren.** Alle zweiundzwanzig Arten im Code sind angeschlossen: Switch-Ports über SNMP, FortiGate, Palo
+  Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD über FDM und über FMC, SonicWall, WatchGuard, OPNsense,
+  MikroTik RouterOS (eine Adressliste und zwei Drop-Regeln in der Forward-Kette über die REST-API), NSX-T, UniFi, TP-Link Omada, Meraki, Cisco Catalyst 9800, AWS, Azure,
+  Hyper-V, Proxmox und RADIUS Disconnect. Jede hat eine Einrichtungsseite in `docs/nac/` (unter *Hinweise zur
+  Einrichtung* des Konnektors genannt). Firewalls blockieren eine Adresse, indem sie eine Gruppe oder Liste ändern,
+  die Ihnen gehört; UniFi, Omada und Meraki blockieren eine MAC; AWS, Azure, Hyper-V und Proxmox verschieben eine VM
+  in eine Quarantänegruppe oder -firewall; RADIUS und der Catalyst 9800 beenden eine Sitzung. Welche dieser Aktionen als
+  *Experimentell* gekennzeichnet sind und die Laborschalter brauchen und welche ohne sie funktionieren, steht je Aktion in der
+  [Fähigkeitsmatrix](enforcement.md#fähigkeitsmatrix).
 * **Geschützte Listen.** Jeder Konnektor hat eine eigene Liste *Diese ... nie blockieren* (Adressen, MACs, VM-Namen, Instanz-IDs,
   Gäste oder Ziele). Setzen Sie DENIS selbst, das Gateway und Ihre Verwaltungsrechner darauf; für Hyper-V und Proxmox muss sie
   die VM oder den Gast nennen, in dem DENIS läuft.
 * **Schutzregeln, die keine Einrichtung brauchen.** Bei jedem Konnektor, der eine Adresse oder MAC annimmt, wird eine Sperre abgelehnt, bevor
   etwas gesendet wird, bei einer Loopback-, unspezifizierten, Broadcast- oder Multicast-Adresse, bei DENIS selbst und beim Gateway und wenn die
-  Adressliste, gegen die DENIS prüft, nicht gelesen werden kann. Bei einer Adresse oder MAC, die in einer **offenen Adresskonflikt-
-  Warnung (`arp_conflict`) der letzten 24 Stunden** genannt ist, und seit 4.7.0 auch bei einer Adresse, die **laut Geräteinventar am Standort des Konnektors zwei Geräte jetzt halten**,
+  Adressliste, gegen die DENIS prüft, nicht gelesen werden kann. Bei einer Adresse oder MAC, die in einer **offenen Adresskonflikt-Warnung (`arp_conflict`) der letzten 24 Stunden** genannt ist, und seit 4.7.0 auch bei einer Adresse, die **laut Geräteinventar am Standort des Konnektors zwei Geräte jetzt halten**,
   gleich was die Warnungen sagen (eine bestätigte Warnung zählt nicht, das
   Inventar schon). „Jetzt halten“ folgt der Regel von [die Adressen, die ein Gerät jetzt hat](enforcement.md): Der neueste Anspruch
   gewinnt, sodass ein Gerät, das vor Tagen mit der Adresse gesehen wurde, bevor ein anderes sie übernahm, kein zweiter Inhaber ist; zwei Geräte
@@ -322,14 +325,14 @@ Entscheidung eines Administrators, für ein Gerät nach dem anderen.
   DENIS seine Warnungen oder Geräte nicht lesen kann, wird die Sperre ohne Kästchen abgelehnt. Das Anhaken wird im Audit-Protokoll festgehalten. VM- und
   Instanz-Ziele sind keine Adressen, für sie gilt also nur ihre geschützte Liste.
 
-**Experimentelle Konnektoren.** Die Konsole markiert einen Konnektor neben seinem Namen als *Experimentell*; was verifiziert wurde, wo und wann, steht in
-[Validierung](nac/validation.md). **Laborschalter:** Solange *Experimentelle Konnektoren erlauben (Laborbetrieb)* (Einstellungen →
-Durchsetzung, nur Administratoren, protokolliert) aus ist, was bei einer Neuinstallation der Standard ist, lehnt DENIS das Sperren
-über einen solchen Konnektor ab, in der Vorschau und erneut beim Anwenden; Testen, Lesen und Aufheben funktionieren weiter. Eine Installation,
+**Experimentelle Aktionen.** Die Konsole markiert eine Aktion als *Experimentell*, wo sie es ist; was verifiziert wurde, wo und wann, steht in
+[Validierung](nac/validation.md). **Laborschalter:** Solange *Experimentelle Konnektoren erlauben (Laborbetrieb)* und *Experimentelle Aktionen erlauben
+(Laborbetrieb)* (Einstellungen → Reaktionsrichtlinie, nur Administratoren, protokolliert) aus sind, was bei einer Neuinstallation der Standard ist, lehnt DENIS eine
+experimentelle Aktion ab, in der Vorschau und erneut beim Anwenden; Testen, Lesen und Aufheben funktionieren weiter. **Eine Aktion, die nicht
+experimentell ist, fragt diese Schalter nicht:** Der Schalter, der jede neue Sperre stoppt, ist *Administratoren erlauben, Geräte aus DENIS zu blockieren*. Eine Installation,
 die beim Upgrade schon einen Konnektor hatte, bekommt den Schalter einmal eingeschaltet, mit einem Hinweis in der Konsole und einem
-Audit-Eintrag (`nac.lab.auto_enabled`), damit nichts stillschweigend aufhört zu funktionieren; ein Administrator kann ihn ausschalten. Die auf echten
-Geräten validierten Arten stehen in einer Tabelle, `VALIDATED_ON_HARDWARE` in `src/nac_registry.rs` (heute: SNMP). Behandeln Sie die erste Sperre über jeden davon als Test an einem Gerät, dessen Verlust Sie verschmerzen können, und heben Sie sie auf, um
-den Rückweg zu prüfen. Die SNMP-Portsteuerung wurde an einem echten Switch ausprobiert ([Switches](switches.md#was-verifiziert-ist-und-was-nicht)).
+Audit-Eintrag (`nac.lab.auto_enabled`), damit nichts stillschweigend aufhört zu funktionieren; ein Administrator kann ihn ausschalten. Behandeln Sie die erste Sperre über jeden Konnektor als Test an einem Gerät, dessen Verlust Sie verschmerzen können, und heben Sie sie auf, um
+den Rückweg zu prüfen.
 
 Das Sicherheitsmodell, die fünf Aktionen, Quarantäne, Laufzeiten, Berechtigungen und die Tabelle, was jeder Konnektor kann,
 siehe [Durchsetzung](enforcement.md).
@@ -349,4 +352,4 @@ Zonen und Richtlinien blockieren von selbst nichts. Sie fließen auf zwei Arten 
   selbst, dem Gateway, industriellen (OT) Geräten oder Netzwerkinfrastruktur, und jede automatische Aktion ist zeitlich
   begrenzt und protokolliert. Siehe [Durchsetzung, Automatisierung](enforcement.md#automatisierung).
 
-<!-- source-sha256: e992a18741f2f0f704feaaad6e55e92c2c0f182c3cbb2fc9f65ef7bb08966a7e -->
+<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->

@@ -46,14 +46,13 @@ Den Modus wählen Sie unter **Einstellungen → Autopilot** (Reiter *Modus*; die
 |---|---|---|
 | **Aus** (der Standard bei jeder Installation) | Nichts. | Entscheidet nichts, schlägt nichts vor, sendet nichts. |
 | **Schatten** | Beobachtet und protokolliert, was er getan *hätte*: bei welchen Warnungen er Sie unterbrochen hätte, welche er in die Zusammenfassung gelegt hätte, was er vorgeschlagen hätte. Zeigt Ihnen einen Bericht. | Ändert nichts, legt nichts ab, sendet keine Nachricht, und ein Schattenvorschlag lässt sich nicht anwenden. |
-| **Aktiv** | Handelt innerhalb der erlaubten Maßnahmenklassen, unten. | Sperrt nie, es sei denn, Sie haben zusätzlich [Autopilot darf sperren](#autopilot-darf-sperren-experimentell) eingeschaltet. Jede Aktion hat ein Rückgängig und einen Audit-Eintrag. |
+| **Aktiv** | Handelt innerhalb der erlaubten Maßnahmenklassen, unten. | Sperrt nie, es sei denn, Sie haben zusätzlich [Autopilot darf sperren](#autopilot-darf-sperren-experimentell) eingeschaltet. Jede Aktion hat einen Audit-Eintrag und ein Rückgängig, außer wenn sie nur eine Tatsache bestätigt hat (die Tabelle unten). |
 
 Das Einschalten von Autopilot beginnt immer im Schattenmodus. Um von Schatten zu Aktiv zu wechseln, brauchen Sie alles Folgende:
 
-* mindestens **7 Tage** im Schattenmodus (für ein Unternehmen werden 14 empfohlen; das Minimum lässt sich anheben, nicht senken),
+* mindestens **7 Tage** im Schattenmodus, an denen DENIS wirklich beobachtet hat (eine Pause und ein gestoppter Dienst zählen nicht; für ein Unternehmen werden 14 empfohlen; das Minimum lässt sich anheben, nicht senken),
 * den **Schattenbericht geöffnet** zu haben während dieser Schattenphase (er zählt, ebenso seine Übereinstimmungszahl für
-  das automatische Ablegen, nur, wenn er von einem Administrator geöffnet wurde, der für die ganze Installation entscheiden darf: nicht über ein API-
-  Token, eine MSP-Verbindung oder ein auf einige Standorte beschränktes Konto),
+  das automatische Ablegen, nur, wenn er von einem Administrator geöffnet wurde, der für die ganze Installation entscheiden darf: nicht über ein API-Token, eine MSP-Verbindung oder ein auf einige Standorte beschränktes Konto),
 * eine aktuelle **Bestätigung des Haftungshinweises** (er fragt erneut, wenn sich sein Wortlaut ändert: Der Wortlaut hat sich in 4.1.0 geändert, sodass eine früher gegebene Bestätigung erneut gegeben werden muss),
 * Ihr Passwort (oder einen Passkey).
 
@@ -61,7 +60,7 @@ Das Einschalten von Autopilot beginnt immer im Schattenmodus. Um von Schatten zu
 nur, wie im Schattenmodus, bis er erneut bestätigt ist: Er legt nichts ab, sendet keine Frage und sperrt nie.
 Die Übersicht sagt das.
 
-Das Umschalten auf Aus ist immer ein Klick, aus jedem Modus. Eine **Pause** (1 bis 72 Stunden, aus der Konsole oder
+Das Umschalten auf Aus ist immer ein Klick, aus jedem Modus. Eine **Pausieren** (1 bis 72 Stunden, aus der Konsole oder
 aus jeder Autopilot-Nachricht) wirkt so lange wie Aus und kehrt dann zurück; ein vorzeitiges Fortsetzen geht nur in der Konsole.
 
 ## Die Schattenwoche
@@ -76,22 +75,25 @@ was Sie tatsächlich getan haben:
 * die Fragen, die er gestellt hätte, und ob Sie später dasselbe von Hand getan haben,
 * was die KI gekostet hat und wie oft ihre Antworten abgelehnt wurden.
 
-Das automatische Ablegen (unten) lässt sich erst einschalten, wenn die Übereinstimmung **95 %** oder besser ist.
+Das automatische Ablegen (unten) lässt sich erst einschalten, wenn die Übereinstimmung **95 %** oder besser ist, über
+mindestens 10 Warnungen, die Sie selbst geschlossen haben, im Bericht über die ganze Schattenzeit (nicht über ein
+kürzeres Zeitfenster, das Sie gewählt haben). Zeigt ein späterer Bericht weniger, legt das automatische Ablegen nichts
+ab, bis der Wert wieder erreicht ist.
 
 ## Was er entscheidet: vier Körbe
 
 Jede Warnung oder Gruppe zusammengehöriger Warnungen über ein Gerät geht in einen dieser:
 
-1. **Sofort melden**: eine Nachricht auf Ihr Telefon, sofort.
-2. **Tägliche Zusammenfassung**: eine Nachricht pro Tag zu Ihrer Zusammenfassungszeit (standardmäßig 08:00).
+1. **Sofort melden**: eine Nachricht auf Ihr Telefon, innerhalb von etwa einer Minute.
+2. **Tägliche Zusammenfassung**: eine Nachricht pro Tag zu Ihrer Zusammenfassungszeit (standardmäßig 08:00). Sie umfasst die Zeit seit der
+   vorigen Zusammenfassung (mindestens 24 Stunden, höchstens 7 Tage), sodass eine späte oder ausgefallene nichts auslässt.
 3. **Wochenbericht**: ein Abschnitt des Wochenberichts.
 4. **Abgelegt**: mit einer Begründung bestätigt, sichtbar und rückgängig zu machen (nur mit eingeschaltetem automatischem Ablegen, siehe unten).
 
 DENIS berechnet ohne jede KI für jede Gruppe eine **Untergrenze** (den leisesten erlaubten Korb) und eine **Obergrenze**
 sowie einen Standard. Diese unterbrechen immer, gleich zu welcher Zeit oder was die KI sagt:
 
-* Warnungen einer Art, die nie als Routine behandelt wird (Treffer auf Bedrohungslisten, Rogue-DHCP oder Router-
-  Ankündigungen, ein geänderter Resolver, Auffächern auf viele Hosts, Sweeps, industrielle Befehle und Schreibzugriffe,
+* Warnungen einer Art, die nie als Routine behandelt wird (Treffer auf Bedrohungslisten, Rogue-DHCP oder Router-Ankündigungen, ein geänderter Resolver, Auffächern auf viele Hosts, Sweeps, industrielle Befehle und Schreibzugriffe,
   Segmentierungsverstöße, ein Konflikt mit der Gateway-Adresse und so weiter; die Liste ist die eigene des ruhigen Stroms),
 * eine sehr hohe Punktzahl (90 oder mehr), ein Vorfall, der jetzt Aufmerksamkeit braucht, ein offener Sperrvorschlag,
 * ein neues Gerät mit Herstelleradresse, sobald der Standort seinen ersten Tag hinter sich hat,
@@ -103,26 +105,16 @@ halten alles zurück außer dem, was unterbrechen muss.
 
 ## Was er tun darf: Maßnahmenklassen
 
-Autopilot schlägt immer nur Aktionen aus einer geschlossenen Liste vor, die DENIS aus Tatsachen baut, die es kennt. Jede hat eine
-Klasse, die festlegt, wie viel Nachweis sie von Ihnen braucht.
+Autopilot schlägt immer nur Aktionen aus einer geschlossenen Liste vor, die DENIS aus Tatsachen baut, die es kennt. Jede hat eine Klasse, die festlegt, wie viel Nachweis sie von Ihnen braucht. In dieser Version schlägt Autopilot vor: ein Gerät bestätigen, einen Anbieter für ein Gerät erlauben, niedrige Warnungen ablegen, einen Cluster als erwartet bestätigen und einen Link zu einem Sperrvorschlag. 
 
 | Klasse | Was | Wer entscheidet | Vom Telefon | Rückgängig |
 |---|---|---|---|---|
 | 1 Ablegen | `low`-Warnungen bestätigen, die Sie schon als erwartet bezeichnet haben, bei Routinearten von Geräten | Autopilot, **nur wenn** das automatische Ablegen an ist und die Übereinstimmungsschranke erreicht wurde | entfällt | 30 Tage, in der Zusammenfassung aufgeführt |
-| 2 Tatsachen bestätigen | „Ist dieses Gerät Ihres?“; ein Gerät als sensibel markieren | Sie | ein Tipp | Gerät bearbeiten |
-| 3a Mehr beobachten | passives DNS einschalten; Autopilot pausieren | Sie | ein Tipp | ein Klick |
-| 3b Als normal akzeptieren | einen Anbieter für ein Gerät erlauben; eine stille Ausnahme für eine Regel auf einem Gerät; eine Häufung als erwartet bestätigen | Sie | Tipp **und** Ihr Passwort oder Passkey auf dem Telefon | 30 Tage; die Ausnahme selbst gilt 180 Tage, dann werden Sie erneut gefragt |
-| 3c Abstimmen | ein vorhandener Entwurf für Regeleinstellungen; das Rauschprofil eines Geräts leiser machen | Sie | Passkey (oder Ihr Passwort) auf dem Telefon | 30 Tage |
+| 2 Tatsachen bestätigen | „Ist dieses Gerät Ihres?“ | Sie | ein Tipp | Gerät bearbeiten |
+| 3b Als normal akzeptieren | einen Anbieter für ein Gerät erlauben; eine Häufung als erwartet bestätigen | Sie | Tipp **und** Ihr Passwort oder Passkey auf dem Telefon | 30 Tage |
 | 4 Durchsetzen | **keine**: Autopilot verlinkt nur zur Sperrprüfung der Konsole (außer die eigene, standardmäßig ausgeschaltete Option [Autopilot darf sperren](#autopilot-darf-sperren-experimentell) ist eingeschaltet) | ein Administrator in der Konsole | nur Link, keine Freigabe-Schaltfläche | das eigene Aufheben der Sperrprüfung |
 
-Eine **Ablehnungsliste** wird geprüft, wenn eine Option erstellt wird, und erneut, wenn sie angewendet wird. Unter anderem
-dämpft, legt ab oder erlaubt Autopilot nie: eine Art, die nie Routine ist, eine Warnung, die eine Notausstiegs-Schranke
-getroffen hat (ein riskanter Port, eine große erste Übertragung an einen neuen Anbieter, ein Treffer auf einer Bedrohungsliste), eine Warnung, die
-zu einem Vorfall gehört, der Aufmerksamkeit braucht, das Gateway, den DENIS-Host oder ein Industriegerät; er legt nie
-etwas oberhalb von `low` ab; er arbeitet nie an mehr als einem Gerät auf einmal; er erstellt nie eine Ausnahme,
-die Warnungen verwirft; er deaktiviert nie eine Regel, setzt kein Gewicht auf null und hebt keine Mindestpunktzahl an; und er unternimmt
-nichts an einem Gerät, dessen Name wie eine Anweisung an ein KI-System aussieht (außer es als sensibel zu markieren
-oder zu bestätigen).
+Eine **Ablehnungsliste** wird geprüft, wenn eine Option erstellt wird, und erneut, wenn sie angewendet wird. Unter anderem dämpft, legt ab oder erlaubt Autopilot nie: eine Art, die nie Routine ist, eine Warnung, die eine Notausstiegs-Schranke getroffen hat (ein riskanter Port, eine große erste Übertragung an einen neuen Anbieter, ein Treffer auf einer Bedrohungsliste), eine Warnung, die zu einem Vorfall gehört, der Aufmerksamkeit braucht, das Gateway, den DENIS-Host oder ein Industriegerät; er legt nie etwas oberhalb von `low` ab; er arbeitet nie an mehr als einem Gerät auf einmal; er erstellt nie eine Ausnahme, die Warnungen verwirft; er deaktiviert nie eine Regel, setzt kein Gewicht auf null, senkt nicht die Punktzahl einer Regel und hebt keine Mindestpunktzahl an; und er unternimmt nichts an einem Gerät, dessen Name wie eine Anweisung an ein KI-System aussieht (außer es zu bestätigen).
 
 Bevor eine freigegebene Aktion angewendet wird, prüft Autopilot erneut, dass die Warnungen noch existieren und noch
 offen sind, dass nichts Schwerwiegenderes hinzugekommen ist, dass das Gerät noch existiert und dass die Aktion die ist,
@@ -160,7 +152,7 @@ Sie es einschalten, wählen Sie je Datenart, was hinausgehen darf:
 
 | Daten | Cloud-Standard | Gesendet als |
 |---|---|---|
-| Geräterolle, Rauschprofil, Kennzeichen „sensibel“ | an | `camera`, `iot_cloud` ... |
+| Geräterolle, Ruheprofil, Kennzeichen „sensibel“ | an | `camera`, `iot_cloud` ... |
 | Fakten zur Warnung (Art, Schweregrad, Punktzahl, Anzahlen, Alter, Begründungscodes, Bytes) | an | Zahlen und Codes |
 | Identität des Anbieters (AS-Nummer und Organisation) | an | die AS-Nummer und ihr Name |
 | **Gerätenamen** | **aus** | ist es aus, eine Nummer: „device D3“ |
@@ -199,20 +191,22 @@ Administrator beantwortet, deshalb funktioniert er nur, solange dieses Konto ein
 andernfalls wird jeder Tipp abgelehnt und nichts verbraucht. Nachrichten ohne Tokens (die Zusammenfassung, eine
 Unterbrechung) gehen weiterhin an jede installierte Web-App.
 
-* Klassen 2 und 3a: das Token allein (ein Tipp).
+* Klasse 2: das Token allein (ein Tipp).
 * Klasse 3b: das Token **und** Ihr Passwort oder Passkey auf dem Telefon.
-* Klasse 3c: ein an diese eine Frage gebundener Passkey (oder Ihr Passwort, wenn Sie keinen Passkey haben).
 * Klasse 4: nie vom Telefon.
 
-Telefone werden mit einem Einmalcode aus der Konsole gekoppelt. Wege: ntfy (funktioniert hinter NAT, kein offener Port
-nötig), die installierte Web-App mit Web Push und ein Telegram-Bot. Ausführbare ntfy-Nachrichten brauchen ein
-zugriffsgeschütztes Thema.
+Telefone werden mit einem Einmalcode aus der Konsole gekoppelt. Werden die Telefone eines Kontos entzogen, verliert es auch das Recht, vom Telefon aus zu genehmigen; wird wieder eines gekoppelt, erhält es das Recht zurück (4.10.1). Wege: ntfy (funktioniert hinter NAT, kein offener Port nötig), die installierte Web-App mit Web Push und ein Telegram-Bot. ntfy-Nachrichten haben nur auf einem zugriffsgeschützten Thema Schaltflächen und mit einem eigenen **Antwort-Token** (seit 4.10.1): ein zweites Zugriffstoken, auf Ihrem ntfy-Server erstellt, das nur in das Antwortthema schreiben darf (*Ein Telefon koppeln*, *Antwort-Token eingeben*). Jeder, der eine Nachricht lesen kann, kann das Token in ihren Schaltflächen lesen, daher setzt DENIS dort nie das Token des Kanals selbst ein. Ohne Antwort-Token trägt eine Nachricht nur den Details-Link; eine vor 4.10.1 erstellte Kopplung hat keines, bis Sie es eingeben.
+
+Wird ein Konto deaktiviert oder gelöscht oder verliert es die Administratorrolle, werden die ntfy- und Telegram-Kopplungen, die es
+erstellt hat, zusammen mit seinen Web-App-Abonnements entfernt (seit 4.10.1). Eine vor 4.10.1 erstellte Kopplung sagt nicht, wer sie
+erstellt hat, und wird dann ebenfalls entfernt: koppeln Sie erneut.
 
 Nachrichten werden an die gekoppelten ntfy-Themen, Web-Push-Abonnements und Telegram-Chats gesendet und an jeden
 Kanal, dessen Richtlinie *autopilot* ist. Hat einer dieser Kanäle eine Stunde lang nicht zugestellt, geht eine
-Unterbrechung auch an die anderen Kanäle, die wichtige oder Autopilot-Warnungen annehmen, sodass ein defekter
-Kanal nie Schweigen bedeutet. Die Zustellung ist gegen lokale Simulationen von ntfy, Web Push und der
-Telegram-Bot-API getestet; Hin-und-zurück-Läufe mit echten Telefonen sind noch nicht verifiziert (siehe unten).
+Unterbrechung auch an die anderen Kanäle, die wichtige oder Autopilot-Warnungen annehmen, sodass ein defekter Kanal
+nie Schweigen bedeutet. Der Telegram-Bot schreibt nur auf Englisch. Die Zustellung ist gegen lokale Simulationen von
+ntfy, Web Push und der Telegram-Bot-API getestet; Hin-und-zurück-Läufe mit echten Telefonen sind noch nicht
+verifiziert (siehe unten).
 
 ## Fragen im Zeitverlauf
 
@@ -221,6 +215,10 @@ Telegram-Bot-API getestet; Hin-und-zurück-Läufe mit echten Telefonen sind noch
   gestellt; im Schattenmodus kann nichts freigegeben werden.
 * Bekommt eine Häufung neue Warnungen, ersetzt eine neue Frage zu denselben Warnungen die ältere (die ältere
   ist *abgelöst*), sodass nur eine wartet.
+* Wenn Warnungen einen Cluster nur verlassen (Sie bestätigen eine, eine wird älter, als Autopilot zurückblickt, das
+  Fenster eines Vorfalls endet), wurde der Rest schon gemeldet: Es gibt keine zweite Nachricht, und eine Frage, die
+  noch wartet, bleibt so, wie sie gestellt wurde (4.10.1). Eine neue Warnung, eine höhere Priorität oder eine Änderung
+  des Vorfalls ist eine neue Nachricht.
 * Ein Sperrvorschlag, der immer wieder passt, ist eine Entscheidung und eine Nachricht, nicht eine je Beobachtung.
 * Ein freigegebener Vorschlag, dessen Anwendung mittendrin angehalten wurde (ein Neustart, eine verlorene Lease), wird nach
   10 Minuten als *fehlgeschlagen* mit dem Vermerk „stopped while being applied: check“ markiert; wenn das Getane zurückgenommen
@@ -247,10 +245,8 @@ Telegram-Bot-API getestet; Hin-und-zurück-Läufe mit echten Telefonen sind noch
 
 Autopilot speichert seine Entscheidungen (welche Warnungen, welcher Korb, warum und wer geantwortet hat) in der eigenen
 Datenbank von DENIS, mit derselben Aufbewahrung wie Warnungen. Gerätenamen, Adressen und Verhaltensmuster sind
-personenbezogene Daten. Für einen Haushalt gilt normalerweise die Haushaltsausnahme. Ein Unternehmen oder ein Managed-
-Service-Anbieter ist der Verantwortliche für die Gerätedaten seiner Mitarbeiter und Gäste: Namen oder Adressen
-an ein Cloud-Modell zu senden, macht diesen Anbieter zu einem Auftragsverarbeiter, was einen Auftragsverarbeitungsvertrag, eine Übermittlungs-
-grundlage für Anbieter außerhalb der EU und ein Verzeichnis der Verarbeitungstätigkeiten braucht. Der Beitrag von DENIS ist, minimale Daten zum
+personenbezogene Daten. Für einen Haushalt gilt normalerweise die Haushaltsausnahme. Ein Unternehmen oder ein Managed-Service-Anbieter ist der Verantwortliche für die Gerätedaten seiner Mitarbeiter und Gäste: Namen oder Adressen
+an ein Cloud-Modell zu senden, macht diesen Anbieter zu einem Auftragsverarbeiter, was einen Auftragsverarbeitungsvertrag, eine Übermittlungsgrundlage für Anbieter außerhalb der EU und ein Verzeichnis der Verarbeitungstätigkeiten braucht. Der Beitrag von DENIS ist, minimale Daten zum
 Standard zu machen, genau zu zeigen, was gesendet wird, und ein lokales Modell zu einer vollwertigen Wahl zu machen. Das Überwachen der
 Geräte von Beschäftigten kann in manchen Ländern die Zustimmung des Betriebsrats erfordern. Prüfen Sie Ihre eigene Lage;
 diese Seite ist keine Rechtsberatung, und DENIS kontrolliert die eigene Aufbewahrung eines Anbieters nicht.
@@ -269,8 +265,9 @@ dieselben Prüfungen, der Notschalter, die Stundengrenze, das Journal und das Au
 
 **Was er nie tut.**
 
-* Er handelt nie allein nach der Meinung des Modells: Der Auslöser ist der Schweregrad einer Regel oder eines Detektors. Das Modell kann nur senken: Eine
-  Antwort „wahrscheinlich harmlos“ beendet es.
+* Er handelt nie nach der Meinung des Modells: Der Auslöser ist der Schweregrad einer Regel oder eines Detektors, und
+  das KI-Modell wird zu einer Warnung, die sofort gemeldet werden muss, nicht befragt, sodass seine Antwort eine
+  automatische Sperre weder auslösen noch aufhalten kann.
 * Er greift nie bei OT-Geräten, Netzwerk- oder Server-Infrastruktur, dem Gateway, DENIS selbst, einem Gerät, das Sie als
   sensibel markiert haben, oder bei etwas ein, was die Schutzregeln ablehnen (Uplinks, geschützte Adressen, die Adresse, von der Sie angemeldet sind).
 * Ein Sperrvorschlag einer Regel wird nicht weiter ausgeführt, als die Regel selbst handeln würde (4.6.1): Ihre Reaktion steht auf
@@ -372,4 +369,4 @@ Replay nicht verpassen darf. Geben Sie einen echten Export nie unverändert weit
 Freigabeprotokoll, [API](api.md) zu den Routen `/api/autopilot`, [Erkennungsregeln](detection-rules.md)
 zu Ausnahmen und den Regeln, die die Warnungen auslösen.
 
-<!-- source-sha256: a1b0f06db0b0d8d02800ad190c0101e674bc72c7a127dd9828c9f23645279c0f -->
+<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->

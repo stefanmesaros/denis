@@ -6,27 +6,31 @@ DENIS findet Geräte durch Mithören und, sofern Sie es nicht anders sagen, durc
 Intrusion-Detection- oder -Prevention-System (IDS/IPS), ein Endpunktschutzprodukt (EDR/Antivirus mit Netzwerkmodul) oder
 eine Firewall mit Bedrohungsabwehr wie der erste Schritt eines Angriffs aus: Ein Rechner spricht viele Adressen und viele
 Ports an. Läuft ein solches Werkzeug auf dem DENIS-Server oder sitzt es zwischen ihm und den Geräten, kann es eine Warnung
-„Port-Scan“ oder „ARP“ über DENIS auslösen. Diese Seite sagt genau, was DENIS sendet, damit Sie die Warnung erkennen, sie
+„Port-Scan“ oder „ARP“ über DENIS auslösen. Diese Seite sagt, was die Erkennung an die Geräte Ihres Netzwerks sendet, und nennt, was DENIS sonst sendet, damit Sie die Warnung erkennen, sie
 bewusst zulassen oder verringern können.
 
 ## Was DENIS sendet
 
-Alles Folgende wird nur vom DENIS-Server gesendet. Die Sweeps gehen an Hosts im **eigenen Subnetz der Hauptschnittstelle**
+Alles in der Tabelle wird nur vom DENIS-Server gesendet. Die Sweeps gehen an Hosts im **eigenen Subnetz der Hauptschnittstelle**
 (Geräte, die auf einem Spiegelport oder in einem anderen überwachten Netz gesehen werden, werden nie durchlaufen). Die eine
 Ausnahme ist ein einzelnes bekanntes Gerät, das auf Anforderung erneut gescannt wird (**Erneut scannen**, eine Bestätigung
 der Behebung, eine erneute Risikoprüfung, die Überprüfung einer Aufgabe): Es wird, wo auch immer es ist, auf Ports gescannt
 und bei ausbleibender Antwort angepingt, soweit die Schalter für Portscan und Ping seines Netzes es erlauben, und nie, wenn
-es industriell ist. Mit `--passive-only` wird nichts gesendet, und im OT-Profil wird nichts gesendet, sofern nicht
+es industriell ist. Mit `--passive-only` wird nichts davon gesendet, und im OT-Profil auch nicht, sofern nicht
 `--active` angegeben ist.
 
 | Was | Wann | Detail |
 |---|---|---|
-| ARP-Sweep | alle 300 s (`--sweep-interval`, mindestens 30 s) | ein ARP-„who-has“ für jede Adresse des Subnetzes (höchstens ein /24), zwei Durchläufe, im Abstand von 2 ms (50 ms im OT-Profil) |
+| ARP-Sweep | alle 300 s (`--sweep-interval`, mindestens 30 s) | ein ARP-„who-has“ für jede Adresse des Subnetzes (bis zu 1.022 Hosts, ein /22; bei einem größeren Netz nur das eigene /24 von DENIS), zwei Durchläufe, im Abstand von 2 ms (50 ms im OT-Profil) |
 | Ping (ICMP-Echo) | jeder Sweep, sofern der Ping nicht ausgeschaltet ist | eine Echo-Anfrage an jeden Host, der auf den ARP-Sweep geantwortet hat, 800 ms Zeitlimit |
 | TCP-Portscan | je Host höchstens einmal pro 1.800 s (`--rescan-interval`), und für jeden Host, wenn jemand **Jetzt scannen** drückt (`POST /api/scan`); nie, während der Portscan ausgeschaltet ist | ein schlichter TCP-Connect (vollständiger Handshake, kein halb offener SYN-Scan) zu jedem von 81 gängigen Ports (die Liste in `SCAN_PORTS`, `src/fingerprint.rs`), bis zu 64 Verbindungen gleichzeitig, je 800 ms Zeitlimit |
 | Banner-Abrufe | nach dem Portscan, auf als offen gefundenen Ports (also nie, während der Portscan aus ist) | eine Verbindung zu jedem der als offen gefundenen Ports 21, 22, 25, 80, 8000, 8080 und 8888 (Begrüßung oder HTTP-Header lesen); die Ports 23, 445, 1433 und 3306 (Telnet, SMB, MSSQL, MySQL/MariaDB) ebenso, außer mit `--no-extended-banners`. SMB und MSSQL senden eine kurze feste Aushandlung (nichts wird authentifiziert) |
-| Zertifikats- und Webseitenprobe | **standardmäßig aus**; eingeschaltet alle 24 h oder 7 Tage | TLS-Handshakes (plus zwei kurze Prüfungen, ob der Server noch alte TLS-Versionen oder schwache Chiffren akzeptiert) und ein `GET /` auf Ports, die der Portscan schon offen gefunden hat; höchstens 8 Geräte gleichzeitig |
+| Zertifikats- und Webseitenprobe | **standardmäßig aus**; eingeschaltet alle 24 h oder 7 Tage | TLS-Handshakes (plus zwei kurze Prüfungen, ob der Server noch alte TLS-Versionen oder schwache Chiffren akzeptiert, und eine weitere, wenn kein Zertifikat gelesen wurde) und ein `GET /` auf Ports, die der Portscan schon offen gefunden hat; höchstens 8 Geräte gleichzeitig |
 | IPv6-Erkennung | nur mit `--ipv6` | eine All-Nodes-Echo-Anfrage und höchstens 1.024 getaktete Neighbor Solicitations je Sweep, nur link-lokal |
+
+**Nur was Sie selbst einrichten, sendet mehr**, auch mit `--passive-only`: das Auslesen der von Ihnen hinzugefügten Switches (SNMP, UDP 161),
+die [Dienstprüfungen](service-checks.md) und der Verbindungsstabilitätstest sowie die Anfragen an die Firewalls, Controller und Cloud-Dienste,
+die Sie verbunden haben. Jede geht nur an die Adresse, die Sie eingegeben haben.
 
 Es gibt keinen Exploit, kein Passwortraten und kein Prüfen auf Schwachstellen. „Schwachstellen“ in DENIS ergeben sich aus dem
 Vergleich von Bannern und Ports, die es schon gelesen hat, mit eigenen Daten oder aus dem Import der Ergebnisse eines
@@ -170,8 +174,7 @@ Browser-Abschnitt.
 Eine zweite Art von Warnung hat nichts mit dem eigenen Verkehr von DENIS zu tun. Ein Access Point, Mesh-Knoten, Router oder
 Switch hat oft mehrere Hardwareadressen: eine für den kabelgebundenen Port und eine je Funkmodul, die sich in der letzten
 Stelle oder den letzten zwei unterscheiden. Wenn das Gerät für dieselbe IP-Adresse erst von einer und dann von einer anderen
-antwortet, sieht ein Werkzeug, das ARP beobachtet, dass eine IP-Adresse den Besitzer wechselt, und so sehen auch ARP-Cache-
-Poisoning oder MAC-Spoofing aus. Eine solche Warnung über einen Access Point ist meist ein vom Access Point verursachter
+antwortet, sieht ein Werkzeug, das ARP beobachtet, dass eine IP-Adresse den Besitzer wechselt, und so sehen auch ARP-Cache-Poisoning oder MAC-Spoofing aus. Eine solche Warnung über einen Access Point ist meist ein vom Access Point verursachter
 Fehlalarm, nicht von DENIS oder irgendetwas im Netzwerk.
 
 DENIS achtet auf dasselbe (die Regel `arp_conflict`) und kann ein solches Gerät als **ein Gerät** mit mehreren Schnittstellen
@@ -187,4 +190,4 @@ Etikett oder auf seiner Verwaltungsseite.
 [Schnellstart](quickstart.md) · [Bereitstellung](deployment.md) · [OT-Leitfaden](ot-guide.md) · [Konzepte](concepts.md) ·
 [Fehlerbehebung](troubleshooting.md)
 
-<!-- source-sha256: 54106d39980fad2338567c1a681b453b451ea04772c82889552f416a9ee9a27f -->
+<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->

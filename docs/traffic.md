@@ -1,6 +1,6 @@
 # Traffic
 
-The **Traffic** page (menu group *Operate*, before *Events*; address `#traffic`) is one list of what the devices
+The **Traffic** page (menu group *Records*; address `#traffic`) is one list of what the devices
 on your network talked to, newest first, over **all devices**. It is the same record that each device's own
 *Traffic* tab shows, with filters, so you can ask "which devices talked to this address", "who used port 3389 in
 the last hour" or "what did a name resolve to" without opening devices one at a time.
@@ -41,6 +41,11 @@ ports, lines between two devices and lines from agents have none. Its direction 
 fields for one connection seen open (who closed it, a reset, "opened from outside") are in the answer and on the page,
 and are empty until DENIS records single connections from the capture; the page shows `–` for them meanwhile.
 
+* **Bytes** count every packet at its length on the network. A packet that was split into IP fragments counts whole (since 4.10.1,
+  before only its first fragment did): the other fragments are added to the connection of the first. When DENIS did not see the
+  first fragment, or saw it last, the bytes of an internet connection are on a row of their own with port 0, and between two of your
+  devices they are not counted. A mirror that delivers every packet twice counts fragments twice (see
+  [duplicates](deployment.md)).
 * **Last seen** is, for a relation, the start of the last ten-second capture window in which it was seen, not the time
   of each connection; for a connection line it is the line's **start** (a line does not move when it goes on).
 * **Device IP** is the address the device has *now*, not the address it had at the time of the record.
@@ -191,7 +196,9 @@ that could not be read) shows `–`, never "Loading…". The count in the status
 different thing: it counts rows a filter on country, ASN or name left out because the cache holds *no value* for the
 address, which includes an address that was looked up and has none.
 
-A device filter written `!text` ("not this device") is the only filter applied in the browser, to the rows read.
+A device filter (host name, device name, address, hardware address) is a part of the text, any case; `=text` is exactly
+this text. A device filter written `!text` or `!=text` ("not this device") is the only filter applied in the browser, to
+the rows read. **Only this** and **Not this** of a device cell use the exact forms (4.10.1).
 
 A wrong value (for example `203.0.113.0/33`) is told under the field and nothing is sent.
 
@@ -217,7 +224,7 @@ worker, on the flow lane or in the 30-second flush.
 * A search walks the newest rows in **slices of 5,000 rows** of one table and gives the database connection back between
   slices. A filter on exactly one device reads that device's lines on their own index; the other filters of a line
   (ports, transport, direction, protocol, end, an address) are checked inside the slice, so on a large table a filter
-  that matches little says "Searched back to" sooner in time than one that matches much. Where the database has a second read connection (`DENIS_SQLITE_READ_CONNECTION`) the slices use it.
+  that matches little says "Searched back to" sooner in time than one that matches much. Where the database has a second read connection (the default since 4.10.1) the slices use it.
 * A search has a **budget** (40 slices, 200,000 rows, or 1.5 seconds; best guess, to be measured; the country, ASN and
   reverse-name filters count against the same budget). When the budget is
   spent the page says **"Searched back to 12 Dec 09:14"** with **Search further back**, and never "nothing found":
@@ -240,14 +247,20 @@ worker, on the flow lane or in the 30-second flush.
 
 **Export CSV** in the toolbar downloads the rows of the filters on the page (the same time range and filters as the
 search, newest first) as a CSV file, `denis-traffic.csv`. It is offered to every signed-in person, never to an API token
-and never over the MSP channel. Rows of sites you may not read are neither written nor counted.
+and never over the MSP channel. Rows of sites you may not read are neither written nor counted. While a device filter with
+`!` is set the button is off (4.10.1): that filter works on the page only, so the file would hold the devices it leaves out.
 
 * **At most 50,000 lines.** The export walks the same slices as the search, with a larger budget (400 slices, 2 million
   rows, or 30 seconds; best guess, to be measured) and a longer pause between slices, so it never holds the database
   for long. A file that does not hold everything that matches ends with a comment line that says why:
   `# Incomplete: stopped at 50000 lines ...` or `# Incomplete: the search budget was spent; relations and names last
   seen before 2026-12-12T09:14:00Z, and connection lines started before it, were not searched ...` (a connection line
-  is placed by its start). Narrow the filters or the time range and export again.
+  is placed by its start). Narrow the filters or the time range and export again. The 30 seconds count the reading of the
+  database only, not the time your browser needs to receive the file (4.10.1); a transfer of more than half an hour ends
+  with `# Incomplete: the transfer took too long ...`.
+* A relation or a name is placed by when it was **last seen**. One that is seen again while the file is being written, before
+  its turn came, moves to a time the export has already passed and is not in the file; the same holds for the older pages of
+  a search. A new search or export shows it. Connection lines keep their place, because a start does not change.
 * If the database cannot be read half way, the download **fails** (the browser shows an error); it never ends as a
   shorter file that looks complete. A failure before the first line is an error answer (`traffic_unavailable`).
 * The columns are fixed and named in English for scripts (not your column choice): `last_seen`, `record`, `device_id`,

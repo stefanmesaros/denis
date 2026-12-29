@@ -39,17 +39,18 @@ každého tenanta zvlášť.
 Ďalšie príkazy: `denis tenant list`, `denis tenant suspend <id>` / `resume <id>` a
 `denis tenant limit <id> [key] [value]` (nižšie).
 
-**Pozastavenie tenanta zastaví všetko bez reštartu.** Bežiaci `denis run` si zmenu všimne do niekoľkých sekúnd:
-agenti tenanta dostanú `503`, jeho konzola odmieta požiadavky a každá z jeho úloh na pozadí (notifikačné kanály,
-export do SIEM, konektory riadenia portov, importy z cloudu a skenerov, zálohy, Autopilot a jeho telefónni
-odberatelia) sa zastaví. Dve úlohy bežia ďalej, pretože pozastavenie zastaví novú prácu a nikdy cestu späť: tá,
-ktorá uvoľňuje vynucovacie akcie, keď im uplynie čas, a tá, ktorá porovnáva záznamovú knihu akcií so zariadeniami.
-Blokovanie nastavené na hodinu skončí po hodine aj, kým je tenant pozastavený. Od 4.6.2 druhá úloha číta a
-uvoľňuje iba, kým je tenant pozastavený (alebo už nie je v riadiacom úložisku): blokovanie, ktoré bolo na zariadení
-oslabené, sa nevráti a akcia povie prečo (*Tento nájomca je pozastavený*). Nič sa neodstraňuje a agenti si nechajú
-svoju frontu a pošlú ju po obnovení. `resume` agentov hneď znova prijme a spustí úlohy, ktoré sa dajú znova
-vytvoriť; niekoľko tých, ktoré vlastnia niečo, čo sa nedá znova vytvoriť (jednorazové úlohy), ostane zastavených do
-ďalšieho reštartu DENIS.
+**Pozastavenie tenanta zastaví všetko bez reštartu.** Bežiaci `denis run` si zmenu všimne do niekoľkých sekúnd: agenti
+tenanta dostanú `503`, jeho konzola odmieta požiadavky a každá z jeho úloh na pozadí (notifikačné kanály, export do
+SIEM, konektory riadenia portov, importy z cloudu a skenerov, zálohy, Autopilot a jeho telefónni odberatelia) sa
+zastaví. Dve úlohy bežia ďalej, pretože pozastavenie zastaví novú prácu a nikdy cestu späť: tá, ktorá uvoľňuje
+vynucovacie akcie, keď im uplynie čas, a tá, ktorá porovnáva záznamovú knihu akcií so zariadeniami. Blokovanie
+nastavené na hodinu skončí po hodine aj, kým je tenant pozastavený. Od 4.6.2 druhá úloha číta a uvoľňuje iba, kým je
+tenant pozastavený (alebo už nie je v riadiacom úložisku): blokovanie, ktoré bolo na zariadení oslabené, sa nevráti a
+akcia povie prečo (*Tento nájomca je pozastavený*). Od 4.10.1 to platí aj vtedy, keď sa DENIS spustí, kým je tenant
+pozastavený: tenant sa načíta iba s tými dvoma bežiacimi úlohami a obnovenie nepotrebuje reštart. Nič sa neodstraňuje
+a agenti si nechajú svoju frontu a pošlú ju po obnovení. `resume` agentov hneď znova prijme a spustí úlohy, ktoré sa
+dajú znova vytvoriť; niekoľko tých, ktoré vlastnia niečo, čo sa nedá znova vytvoriť (jednorazové úlohy), ostane
+zastavených do ďalšieho reštartu DENIS.
 
 ### Limity a odchádzajúci zoznam povolených (nastavuje MSP, nie tenant)
 
@@ -64,9 +65,10 @@ denis tenant limit acme ingest.agent_backup_quota_mb     # no value: back to the
 
 | Kľúč | Význam | Predvolené |
 |---|---|---|
-| `ingest.max_concurrent_applies` | Hlásenia agentov, ktoré sa naraz spracúvajú (alebo čakajú na zámok spracovania tenanta). Ďalšie dostanú `429` s `Retry-After`; agenti to skúsia znova. Číta sa pri štarte. | 4 (1-64) |
+| `ingest.max_concurrent_applies` | Hlásenia agentov, ktoré sa naraz spracúvajú (alebo čakajú na zámok spracovania tenanta). Ďalšie dostanú `429` s `Retry-After`; agenti to skúsia znova. Jeden agent má z nich najviac jedno (4.10.1). Číta sa pri štarte. | 4 (1-64) |
 | `ingest.max_requests_per_minute` | Požiadavky za minútu na jeden token agenta (nad to `429`). `0` = bez limitu. | 120 |
 | `ingest.agent_backup_quota_mb` | Celková veľkosť záloh, ktoré smú agenti tohto tenanta nahrať (počíta sa to, čo uvoľní orezanie na počet ponechávaných). Nad to nahrávanie dostane `507` a Stav tomuto tenantovi zobrazí varovanie. `0` = bez limitu. Jedno nahratie je aj tak obmedzené na 500 MiB. | 20480 |
+| `storage.own_backups_max` | Koľko vlastných záloh smie tenant mať, ručných a naplánovaných spolu, na všetkých miestach (4.10.1). Pri dosiahnutí limitu sa ručná záloha odmietne (`507`, kód `tenant_backup_limit`) a naplánovaná nahradí najstaršiu naplánovanú (keď žiadna nie je, odmietne sa a ohlási ako neúspešná záloha). Zníženie limitu nič neodstráni. Nezávisle od neho sa neurobí záloha, po ktorej by zostalo voľných menej než 5 % disku (najviac 5 GiB). `0` = bez limitu. | 30 |
 | `egress.allow` | Adresy, siete CIDR alebo hostiteľské mená, ku ktorým sa integrácie tenanta smú dostať, hoci sú súkromné (pozri nižšie). | prázdne |
 
 Limity sa na bežiacom DENIS uplatnia do niekoľkých sekúnd. Ak sa riadiace úložisko chvíľu nedá čítať, tenant si
@@ -103,13 +105,37 @@ denis tenant import acme --from acme-2026-10-01.db --name "Acme"
 `export` zapíše databázu tenanta ako samostatnú databázu DENIS: dá sa bezpečne spustiť, kým DENIS beží, otvoriť cez
 `denis serve --db`, prevádzkovať ako vlastnú inštaláciu alebo importovať inde. `default` exportuje vlastnú databázu
 inštalácie. `import` prinesie samostatnú databázu (`denis.db` inštalácie, zálohu, export inej inštalácie) ako nového
-tenanta; zdrojový súbor sa nikdy nemení. Agentom importovaného zákazníka treba prepísať existujúci token s
-predponou tenanta (`dat_<id>_…` namiesto `dat_…`): tokeny sa ukladajú ako hash, takže to DENIS za vás urobiť nemôže.
+tenanta; zdrojový súbor sa nikdy nemení. Po importe sa všetci prihlásia znova (od 4.10.1); účty a heslá sú také, aké
+boli pri vytvorení súboru, takže ich prejdite, ak sa odvtedy niektorý účet vypol alebo zmenil. Agentom importovaného
+zákazníka treba prepísať existujúci token s predponou tenanta (`dat_<id>_…` namiesto `dat_…`): tokeny sa ukladajú ako
+hash, takže to DENIS za vás urobiť nemôže.
 
-**Odstránenie tenanta.** `denis tenant delete acme --yes` odstráni registráciu (hostiteľské mená konzoly, limity,
+**Odstránenie tenanta.** Najprv DENIS zastavte (kým beží, príkaz odmietne). `denis tenant delete acme --yes` odstráni registráciu (hostiteľské mená konzoly, limity,
 členstvá operátorov) a premenuje databázový súbor tenanta na `acme.db.deleted`; ten súbor odstráňte sami, keď si
 budete istí. Na inštalácii s PostgreSQL (`--database-url`, experimentálne) zruší schému a rolu tenanta so všetkým, čo
-v nich je, natrvalo. `default` sa odstrániť nedá.
+v nich je, natrvalo. `default` sa odstrániť nedá. Od 4.10.1 sa premenujú aj priečinky tenanta (jeho zálohy a zálohy
+jeho agentov, na každom mieste pre zálohy), na `acme.deleted-<time>`; miesto, ktorého disk tam nie je, sa pomenuje a
+jeho vyčistenie zostáva na vás. Odstránenie je v auditnom zázname inštalácie (`tenant.delete`).
+
+Keď akcie vynucovania tenanta na jeho zariadeniach ešte platia (blokovania, karantény, porty), DENIS ich po odstránení
+tenanta nikdy neuvoľní, preto sa príkaz od 4.10.1 zastaví a žiada, aby ste si vybrali:
+
+* `denis tenant delete acme --yes --release-first`: príkaz každú akciu uvoľní, zariadenie spätne
+  prečíta, znova spočíta, čo platí, a potom tenanta odstráni. Ak sa niektorá nedá uvoľniť (zariadenie, ktoré
+  neodpovedá) alebo počet nie je nula, nič sa neodstráni a DENIS to po spustení skúsi znova.
+* `denis tenant delete acme --yes --leave-actions-in-force`: odstráni tenanta a akcie nechá na zariadeniach natrvalo;
+  vrátite ich tam ručne. Ich počet sa zapíše do auditného záznamu.
+
+Ak tenant už nie je v zozname tenantov, ale jeho databázový súbor (na PostgreSQL: jeho schéma) tam stále je,
+príkaz nevie spočítať jeho akcie a nič neodstráni. Skontrolujte jeho zariadenia a potom pridajte `--delete-uncounted` (4.10.1).
+
+Najprv ich môžete uvoľniť aj v konzole tenanta. Uvoľnenie sa testovalo proti náhradám, nie týmto príkazom na skutočnom
+zariadení (používa rovnakú cestu ako uvoľnenie časovanej akcie).
+
+**Opätovné použitie id (4.10.1).** `denis tenant add` a `denis tenant import` odmietnu id, kým existujú súbory
+skoršieho tenanta s týmto id, a pomenujú ich: nový zákazník nikdy neuvidí zálohy predchádzajúceho. Bežiaci DENIS,
+ktorý ešte drží odstráneného tenanta, z neho nového neobsluhuje: konzola nového tenanta odpovedá `503
+tenant_not_running` a jeho agenti dostávajú `503`, kým sa DENIS nereštartuje.
 
 **Tenanti v PostgreSQL (experimentálne).** `denis tenant move-to-postgres --database-url ...` skopíruje riadiace
 úložisko a súbory SQLite tenantov do databázy inštalácie, ktorá beží s `--database-url`, takže dvojica uzlov môže
@@ -117,12 +143,13 @@ prevádzkovať tých istých tenantov. Najprv DENIS zastavte; `--dry-run` ukáž
 nedotknuté, každá tabuľka sa potom skontroluje a príkaz možno po prerušení spustiť znova. Pozri
 [Vysokú dostupnosť](high-availability.md#riadiaca-schéma-a-schémy-tenantov-na-postgresql-44).
 
-**Tajomstvá z inej inštalácie sa neprenášajú.** Zapečatené tajomstvá (prihlasovacie údaje konektorov, webhooky a
-heslá kanálov, kľúče AI) sa dajú čítať iba kľúčom inštalácie, ktorá ich zapečatila. Pri importe a pri každom
-neskoršom spustení tenanta sa tajomstvo, ktoré táto inštalácia nevie prečítať, odstráni a uvedie ako „zadajte znova“
-(Nastavenia ukazujú, čo chýba, rovnaké oznámenie ako po obnovení zálohy) a auditný záznam
-`tenant.secrets.reentry_required` ich pomenúva. Nikdy to nezastaví import ani spustenie. Tajomstvá, ktoré sa
-dešifrujú (export z tej istej inštalácie), sa ponechajú.
+**Tajomstvá z inej inštalácie sa neprenášajú.** Zapečatené tajomstvá (prihlasovacie údaje konektorov, webhooky a heslá
+kanálov, kľúče AI) sa dajú čítať iba kľúčom inštalácie, ktorá ich zapečatila. Pri importe sa tajomstvo, ktoré táto
+inštalácia nevie prečítať, odstráni a uvedie ako „zadajte znova“ (Nastavenia ukazujú, čo chýba, rovnaké oznámenie ako
+po obnovení zálohy) a auditný záznam `tenant.secrets.reentry_required` ich pomenúva. Nikdy to nezastaví import.
+Tajomstvá, ktoré sa dešifrujú (export z tej istej inštalácie), sa ponechajú. Pri neskoršom spustení sa pre nesprávny
+kľúč nič neodstráni: keď sa dátový kľúč tenanta súčasným `secrets.key` nedá otvoriť alebo ten súbor chýba, tenant sa
+neotvorí (503) a jeho databáza zostane, ako je, kým sa správny kľúč nevráti (4.10.1).
 
 **Databáza vie, ktorému tenantovi patrí.** Každá databáza tenanta nesie id tenanta (označí sa pri vytvorení alebo
 importe tenanta; staršie databázy sa označia pri prvom otvorení). Súbor umiestnený do slotu iného tenanta (napríklad
@@ -135,7 +162,7 @@ Oddelene od vlastných používateľov každého tenanta je **operátor** techni
 samostatného prihlásenia do každého:
 
 ```bash
-denis operator add alex                  # prints a random password, shown once
+denis operator add alex                  # prints a one-time password, shown once
 denis operator grant alex acme editor    # role: viewer, editor or admin
 denis operator revoke alex acme
 denis operator disable alex              # ends their sessions; enable reverses it
@@ -145,10 +172,11 @@ denis operator delete alex
 
 Operátor sa prihlasuje na `/operator.html` na vlastnej konzole inštalácie, vidí tenantov, ku ktorým mu bol udelený
 prístup, a pre každého počet zariadení, otvorené upozornenia, lokality a posledné hlásenie agenta a jedného otvorí,
-aby v ňom pracoval s udelenou rolou. Vlastný auditný záznam toho tenanta ho zapisuje ako `operator:<name>`, nie ako
-jedného z vlastných používateľov tenanta; vlastná prihlasovacia politika tenanta (SSO, povinné 2FA) sa na neho
-nevzťahuje a vlastné stránky účtu tenanta používať nemôže. Prístup sa znova kontroluje pri každej požiadavke, takže
-odvolanie alebo vypnutie pôsobí hneď, nie až pri ďalšom prihlásení.
+aby v ňom pracoval s udelenou rolou. Operátor, ktorý má druhý faktor, vidí tieto čísla až po jeho preukázaní v tejto
+relácii (4.10.1). Vlastný auditný záznam toho tenanta ho zapisuje ako `operator:<name>`, nie ako jedného z vlastných
+používateľov tenanta; vlastná prihlasovacia politika tenanta (SSO, povinné 2FA) sa na neho nevzťahuje a vlastné
+stránky účtu tenanta používať nemôže. Prístup sa znova kontroluje pri každej požiadavke, takže odvolanie alebo
+vypnutie pôsobí hneď, nie až pri ďalšom prihlásení.
 
 **Príkazy fungujú, kým DENIS beží (4.9.0).** Operátori, zákazníci MSP, tenanti, doména portálu a podpisový kľúč MSP
 sa držia v riadiacom úložisku, v súbore `control.db` v dátovom adresári (s `--database-url` v schéme
@@ -183,22 +211,33 @@ medzitým vytvorení tenanti už nie sú uvedení) a čo sa stane na kľúči in
 operátora, ktorá sa neotvorí, odmieta kódy až do `denis operator reset-factors <name>`; kľúč prepojenia, ktorý sa
 neotvorí, nič nepodpisuje), je v [Prevádzke](operations.md#zálohovanie-a-obnova). Na PostgreSQL je riadiace
 úložisko schéma `denis_control` v databáze: záloha konzoly vypíše iba vlastnú schému úložiska a neobsahuje ho;
-uchováva ho výpis pred aktualizáciou a vlastná záloha databázy (documented; neskúšané na skutočnom serveri
+uchováva ho výpis pred aktualizáciou a vlastná záloha databázy (zdokumentované; neskúšané na skutočnom serveri
 PostgreSQL).
 
 **Druhý faktor (4.1).** Každý operátor si môže na stránke operátora zaregistrovať druhý faktor: autentifikačnú
 aplikáciu (TOTP) alebo passkey, registrované a odstraňované iba s heslom (a s čerstvým preukázaním, keď už nejaký
 faktor existuje). Je povinný, nie voliteľný, všade, kde sa operátor dostáva k zákazníkovi na diaľku: otvorenie
-zákazníka MSP a každá požiadavka po ňom potrebujú zaregistrovaný faktor a preukázanie v aktuálnej relácii a
-nebezpečné požiadavky preukázanie z posledných 10 minút. Zmena zoznamu zákazníkov MSP potrebuje faktor, čerstvé
-preukázanie a heslo. Od 4.7.0 operátor, ktorý má faktor zaregistrovaný, ho preukáže v aktuálnej relácii aj pred
-prácou v tenantovi tejto inštalácie (vrátane `default`): **Otvoriť** najprv žiada kód alebo passkey a každá
-požiadavka do tenanta bez preukázania v relácii sa odmietne s kódom `operator_stepup_required`. Operátor bez faktora
-stále otvorí tenanta tejto inštalácie iba heslom. Faktory sa dajú registrovať a preukazovať iba tam, kde je zapnutá
-vzdialená správa zákazníkov (jej kľúč chráni kódy aplikácie). Keď sa neskôr vypne, operátor so zaregistrovaným
-faktorom sa odmietne (`operator_stepup_required`), kým sa znova nezapne alebo sa faktory neodstránia: faktor sa
-nikdy nepreskočí. `denis operator reset-factors <name>` odstráni faktory operátora. Časy preukázania sa držia iba v
-pamäti, takže reštart alebo prepnutie žiada nové preukázanie. Pozri [Správu MSP](msp-management.md).
+zákazníka MSP a každá požiadavka po ňom potrebujú zaregistrovaný faktor a preukázanie v aktuálnej relácii a nebezpečné
+požiadavky preukázanie z posledných 10 minút. Zmena zoznamu zákazníkov MSP potrebuje faktor, čerstvé preukázanie a
+heslo. Od 4.7.0 operátor, ktorý má faktor zaregistrovaný, ho preukáže v aktuálnej relácii aj pred prácou v tenantovi
+tejto inštalácie (vrátane `default`). Od 4.10.1 si ho operátorská stránka žiada hneď po hesle: do preukázania neukáže
+žiadneho zákazníka, tenanta ani číslo a každá iná požiadavka tej relácie sa odmietne (kód `stepup_required` na
+vlastných cestách operátorskej stránky, `operator_stepup_required` v konzole tenanta).
+
+**Vyžadovanie faktora.** `denis operator require-factor on` žiada od každého operátora druhý faktor, aj pre tenantov
+tejto inštalácie: kto ho nemá, môže si ho iba nastaviť (`operator_second_factor_required`). Inštalácia, ktorej prvý
+operátor vznikne s 4.10.1 alebo novšou, začína so zapnutým; existujúca zostáva, ako je, kým to nezapnete (hovorí to
+karta Technici). Kým je to vypnuté, operátor bez faktora stále otvorí tenanta tejto inštalácie iba heslom, preto nech
+si ho nastaví každý operátor. `off` to vráti a bez slova príkaz povie, čo je nastavené. Faktor sa dá nastaviť a
+preukázať aj s vypnutou vzdialenou správou zákazníkov; potrebuje iba tajný kľúč inštalácie. Nastavenie prvého faktora
+operátora sa ohlási na každom kanáli notifikácií, lebo dovtedy naň stačí samotné heslo.
+
+`denis operator reset-factors <name>` odstráni faktory operátora a od 4.10.1 ho všade odhlási. Nesprávne kódy zamknú
+reláciu, v ktorej boli zadané, a 25 nesprávnych zo všetkých relácií spolu zamkne ostatné relácie operátora (s
+ohlásením: heslo možno niekto pozná), nikdy však tú, ktorá už faktor preukázala. Operátor má najviac 20 relácií;
+ďalšie prihlásenie ukončí najstaršiu. Čo `denis operator` zmení zo shellu, je v auditnom zázname inštalácie ako zmena
+urobená v konzole (`msp.technician.*`, `command line`). Časy preukázania sa držia iba v pamäti, takže reštart alebo
+prepnutie žiada nové preukázanie. Pozri [Správu MSP](msp-management.md).
 
 ## Čo izolácia znamená v praxi
 
@@ -235,10 +274,12 @@ funguje, ale tieto obmedzenia sa začínajú prejavovať.
   autentifikačné aplikácie (ktoré sa nikdy neodstraňujú: to by vyplo druhý krok) sa tu neotvoria, takže kódy tých
   ľudí sa odmietajú. Auditované oznámenie importu (`tenant.secrets.reentry_required`) uvádza oboje; každú uvedenú
   autentifikačnú aplikáciu resetujte (*Používatelia* alebo `denis user reset-mfa`), aby si ju človek nastavil znova.
-* **Využitie disku je obmedzené iba čiastočne.** Zálohy agentov majú bajtovú kvótu na tenanta; vlastný rast údajov
-  tenanta obmedzujú jeho nastavenia retencie, nie strop veľkosti, takže jeden tenant môže zaplniť disk všetkým.
-* **Nový tenant a obnovený tenant, ktorý bol pri štarte pozastavený, potrebujú reštart**, aby sa spustili ich úlohy a
-  konzola (tenanti sa načítavajú pri štarte DENIS). `denis tenant delete` odstráni tenanta (vyššie).
+* **Využitie disku je obmedzené iba čiastočne.** Zálohy agentov majú bajtovú kvótu na tenanta, vlastné zálohy tenanta
+  majú obmedzený počet a neurobí sa záloha, po ktorej by zostalo voľných menej než 5 % disku (najviac 5 GiB); vlastný
+  rast údajov tenanta obmedzujú jeho nastavenia retencie, nie strop veľkosti, takže jeden tenant môže zaplniť disk
+  všetkým.
+* **Nový tenant potrebuje reštart**, aby sa spustili jeho úlohy a konzola (tenanti sa načítavajú pri štarte DENIS).
+  `denis tenant delete` odstráni tenanta (vyššie).
 * **Zdieľané obohacovacie údaje.** Reverzné DNS a vyhľadávania GeoIP sú zámerne pre celú inštaláciu.
 * **V e-mailoch nie je odkaz na konzolu tenanta.** `--public-url` je adresa tenanta `default`. Plánované e-mailové
   reporty tenanta a automatické oznámenia o vynucovaní neobsahujú odkaz na konzolu; oznámenie namiesto toho povie,
@@ -247,6 +288,14 @@ funguje, ale tieto obmedzenia sa začínajú prejavovať.
   databázová rola pre každého) a oba uzly dvojice ich prevádzkujú; tenanti, ktorí sú ešte v súboroch SQLite, sa pri
   štarte odmietnu, kým ich `denis tenant move-to-postgres` neskopíruje. S mnohými tenantmi zatiaľ neodmerané. Pozri
   [Vysokú dostupnosť](high-availability.md#riadiaca-schéma-a-schémy-tenantov-na-postgresql-44).
+* **Meno loopback odinakiaľ nevedie k žiadnemu tenantovi** (4.10.1): pri tenantoch patrí požiadavka, ktorej `Host` je
+  `localhost` alebo adresa loopback, predvolenému tenantovi iba vtedy, keď prichádza zo samotného počítača (alebo
+  DENIS počúva iba na loopbacku). Za zverejneným portom kontajnera prichádza požiadavka zo siete kontajnera a dostane
+  404, ktorá to povie: spustite DENIS s `--allowed-host localhost` (`DENIS_ALLOWED_HOSTS`) a port zverejnite iba na
+  `127.0.0.1`.
+* **Účty, ktoré vytvoril technik, zostávajú** (4.10.1): účet, ktorý technik operátora vytvoril v konzole tenanta, sa
+  neskončí, keď technik odíde. Stránka Používatelia ho označí („vytvoril technik, ktorý už odišiel“); rozhoduje
+  správca tenanta. Účty vytvorené pred 4.10.1 značku nemajú (ich autora menuje auditný záznam).
 * **Reverzné proxy musia prepúšťať hostiteľské meno** (`proxy_set_header Host $host;`). Proxy, ktoré prepíše
   hostiteľa na `127.0.0.1`, pošle premávku každého tenanta na predvolenú konzolu, kde prihlasovacie údaje nesedia
   (zlyhá zatvorene, ale nikto sa neprihlási).
@@ -267,7 +316,6 @@ za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v nej vedie sem.
 
 * Riadok na lokalitu (počet zariadení, otvorené upozornenia, posledné hlásenie). Užitočné, keď spravujete viac než
   pár lokalít: MSP s viacerými zákazníkmi alebo jedna firma s viacerými pobočkami.
-* Koľko nahratých záloh každého zákazníka si táto inštalácia ponecháva (staršie sa odstraňujú automaticky). Dôležité
-  iba, keď sem zákazníci posielajú zálohy.
+* Koľko nahratých záloh každého zákazníka si táto inštalácia ponecháva: najprv najnovšiu z každého dňa, potom ďalšie (4.10.1); čo je nad počet, sa odstráni automaticky. Dôležité iba, keď sem zákazníci posielajú zálohy.
 
-<!-- source-sha256: 21c4ffefda1f44f18036185caa924550b124b98249e57bbc3a59dc1a5ae954a7 -->
+<!-- source-sha256: c90cd1460945bb6e14a769fea5fba2d8e9d3fee8aa26b276112091ce16857bf6 -->

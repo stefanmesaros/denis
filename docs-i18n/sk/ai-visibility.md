@@ -46,8 +46,8 @@ Katalóg je krátky zoznam so zdrojmi: `data/ai_services.json`, vytvorený nást
 * `ai_only`: `true`, keď sa cez názvy prenáša iba používanie AI. `false` označuje názov zdieľaný s iným použitím.
   Zobrazuje sa ako „môže obsahovať AI“ a nikdy sa nepočíta ako používanie AI.
 * `basis`, `source`, `read`: nakoľko je riadok istý, adresa, odkiaľ pochádza, a dátum, kedy bol prečítaný.
-  **documented** znamená, že to hovorí dokument výrobcu alebo norma; **best guess** znamená prax, zdroj tretej
-  strany alebo úsudok; **verified** znamená videné na skutočnej prevádzke alebo zariadení. V katalógu zatiaľ nič
+  **zdokumentované** znamená, že to hovorí dokument výrobcu alebo norma; **najlepší odhad** znamená prax, zdroj tretej
+  strany alebo úsudok; **overené** znamená videné na skutočnej prevádzke alebo zariadení. V katalógu zatiaľ nič
   overené nie je. Riadok je len taký istý ako jeho najslabší názov. Generátor odmietne riadok bez zdrojovej
   adresy alebo dátumu prečítania.
 
@@ -149,12 +149,12 @@ rozhoduje každý zákazník o svojej sám a technik MSP ju môže čítať a ni
 | Pravidlo | Kedy | Potrebuje |
 |---|---|---|
 | [`ai_service_first_use`](detection-rules.md#ai_service_first_use-služba-ai-použitá-prvýkrát-potrebuje-pasívne-dns-alebo-zachytávanie-názvov-serverov) | Zariadenie používa službu AI, posúdené podľa vašej politiky (vyššie). | pasívne DNS alebo zachytávanie názvov serverov |
-| [`upload_to_ai_service`](detection-rules.md#upload_to_ai_service-veľké-nahratie-do-služby-ai-potrebuje---flows-a-pasívne-dns) | Zariadenie pošle za deň 20 MB alebo viac jednej službe AI; pri službe označenej ako Povolené až od 200 MB, alebo nikdy, keď je nastavené `quiet_allowed_uploads`. Obe prahové hodnoty sú best guess a dajú sa zmeniť na stránke Pravidlá. | `--flows` a pasívne DNS |
+| [`upload_to_ai_service`](detection-rules.md#upload_to_ai_service-veľké-nahratie-do-služby-ai-potrebuje---flows-a-pasívne-dns) | Zariadenie pošle za deň 20 MB alebo viac jednej službe AI; pri službe označenej ako Povolené až od 200 MB, alebo nikdy, keď je nastavené `quiet_allowed_uploads`. Obe prahové hodnoty sú najlepší odhad a dajú sa zmeniť na stránke Pravidlá. | `--flows` a pasívne DNS |
 | [`ai_service_from_unusual_device`](detection-rules.md#ai_service_from_unusual_device-službu-ai-používa-server-alebo-priemyselné-zariadenie-potrebuje-pasívne-dns-alebo-zachytávanie-názvov-serverov) | Server, NAS, hypervízor, úložný systém, kamera, tlačiareň, priemyselné zariadenie alebo zariadenie na úrovni Purdue 3 či nižšej používa službu AI. Vaša politika ho neutíši. Pri priemyselných zariadeniach sa nikdy nestlmuje. | pasívne DNS alebo zachytávanie názvov serverov |
 
-Nakoľko je upozornenie isté: priradenie názvu k službe je **documented** pri riadkoch, ktorých základ to uvádza, a
-**best guess** pri ostatných (každé upozornenie uvádza základ riadku). Že bol názov videný, je to, čo DENIS
-pozoroval. Žiadne z týchto pravidiel zatiaľ nebolo **verified** na skutočnej prevádzke.
+Nakoľko je upozornenie isté: priradenie názvu k službe je **zdokumentované** pri riadkoch, ktorých základ to uvádza, a
+**najlepší odhad** pri ostatných (každé upozornenie uvádza základ riadku). Že bol názov videný, je to, čo DENIS
+pozoroval. Žiadne z týchto pravidiel zatiaľ nebolo **overené** na skutočnej prevádzke.
 
 Čo dodržiava každé pravidlo AI:
 
@@ -184,7 +184,7 @@ obsah. Upozornenia na služby AI fungujú aj bez neho.
 * **Videné a priradené** sa držia oddelene. Služba je *videná*, keď zariadenie vyhľadalo názov zo zoznamu
   (odpoveď DNS) alebo ho odoslalo ako názov servera v TLS. Bajty sú *priradené*: počítajú sa podľa adresy, ktorú
   zariadenie vyhľadalo, takže keď jedna adresa obsluhuje viac názvov, niektoré bajty môžu patriť inej stránke
-  (best guess, `bytes_basis: "dns_answer_of_address"`). Kým je sledovanie spojení vypnuté, bajty sa nepočítajú
+  (najlepší odhad, `bytes_basis: "dns_answer_of_address"`). Kým je sledovanie spojení vypnuté, bajty sa nepočítajú
   (`null`, nikdy 0).
 * **Nikdy sa nezaznamenávajú**: názvy zdieľané s iným použitím (riadky „môže obsahovať AI“), hostiteľ DENIS,
   vyhľadávania lokálneho DNS servera. Servery a priemyselné zariadenia sa zaznamenávajú.
@@ -211,7 +211,7 @@ uvádza počet dní, počas ktorých sa v období používala (**3 dni**, **1 de
 2“. V **Prevádzke** nad spojeniami karta **Služby AI** pre každú službu uvádza vaše rozhodnutie (značka, slovo a
 tvar rámčeka, nikdy iba farba), dni, v ktorých sa používala, hodiny dňa, v ktorých sa používala (vždy slovami,
 napríklad „medzi 08:00 a 19:00“, s pásom 24 buniek vedľa; žiadna hodina sa nenazýva neskorou ani nezvyčajnou),
-prvý a posledný čas, odoslané a prijaté bajty (s označením **≈**: best guess, počítané podľa adresy, ktorú
+prvý a posledný čas, odoslané a prijaté bajty (s označením **≈**: najlepší odhad, počítané podľa adresy, ktorú
 zariadenie vyhľadalo; „nepočíta sa“, kým je sledovanie spojení vypnuté), ako DENIS názov videl, a odkaz na otvorené
 upozornenie, keď zariadenie poslalo službe za jeden deň 20 MB alebo viac. Pod tabuľkou: kto bol v tom čase na
 zariadení prihlásený (iba pre osobu, ktorej to nastavenie identity dovoľuje; inak riadok hovorí, že je to skryté;
@@ -224,8 +224,8 @@ použili tento týždeň 6 služieb AI“, najviac šesť služieb s ich prvými
 poriadku*, *Povedali ste nie* alebo pre ostatných *Zatiaľ nerozhodnuté*. Keď má zariadenie nastaveného vlastníka,
 **Zobraziť pre** pridá *Zariadenia <vlastník>* a každá služba potom nesie jeden vecný riadok („Použitá v 5 z
 posledných 7 dní, naposledy …“); nič sa neporovnáva, neposudzuje ani neblokuje. Tieto obrazovky sú pohľady iba na
-čítanie na vyššie opísaný záznam. Nakoľko si je DENIS istý číslami: documented pre zoznam, best guess pre bajty;
-nič zatiaľ nie je verified na skutočnej prevádzke.
+čítanie na vyššie opísaný záznam. Nakoľko si je DENIS istý číslami: zdokumentované pre zoznam, najlepší odhad pre bajty;
+nič zatiaľ nie je overené na skutočnej prevádzke.
 
 | Cesta | Kto | Čo |
 |---|---|---|
@@ -240,14 +240,14 @@ nič zatiaľ nie je verified na skutočnej prevádzke.
 
 Zapnutie a vypnutie, doba uchovávania a odstránenie všetkého sa zapisujú do auditného záznamu (`ai_use.settings`,
 `ai_use.purge`, export ako `ai_use.export`) iba s počtami. **Povedzte to svojim používateľom** skôr, ako ho
-zapnete: pozri Súkromie nižšie. Nič o prevádzke AI zatiaľ nie je verified na skutočnej sieti: čísla sú to, čo
+zapnete: pozri Súkromie nižšie. Nič o prevádzke AI zatiaľ nie je overené na skutočnej sieti: čísla sú to, čo
 obsahuje záznam, nie meranie, ktoré DENIS skontroloval.
 
 ### Stránka, nastavenia a Stav
 
 * **Stránka** (Riadenie, Služby AI; pozri [prehliadku konzoly](tour.md#služby-ai)) má jeden riadok na službu použitú
   v období: vaše rozhodnutie, zariadenia, používateľov (iba kde ich smiete vidieť), lokality, dni používania a bajty
-  označené ako best guess. Kliknutím na službu rozbalíte jej zariadenia. Správca celej inštalácie nastavuje
+  označené ako najlepší odhad. Kliknutím na službu rozbalíte jej zariadenia. Správca celej inštalácie nastavuje
   rozhodnutie priamo v riadku; stránka funguje pre rozhodnutia aj vtedy, keď je prehľad vypnutý. Zdieľané názvy
   („môže obsahovať AI“) sa uvádzajú a nikdy sa nepočítajú. **Exportovať CSV** dáva jeden riadok na zariadenie,
   službu a deň (stĺpce v [API](api.md)).
@@ -272,8 +272,8 @@ uloženia“) ju neobsahuje.
 * Obdobie a „Rozhodnutia tak, ako platili pri uložení tohto reportu (naposledy uložil … dňa …)“ a dátum zoznamu
   služieb AI.
 * „10 zariadení použilo 6 služieb AI. Rozhodnutia: 2 povolené, 1 nepovolená, 3 neposúdené.“ a jeden riadok na
-  službu: druh, rozhodnutie, zariadenia, dni používania, odoslané a prijaté bajty (best guess, alebo „nepočíta sa“,
-  kým je sledovanie spojení vypnuté) a nakoľko je riadok zoznamu istý (documented, best guess alebo verified).
+  službu: druh, rozhodnutie, zariadenia, dni používania, odoslané a prijaté bajty (najlepší odhad, alebo „nepočíta sa“,
+  kým je sledovanie spojení vypnuté) a nakoľko je riadok zoznamu istý (zdokumentované, najlepší odhad alebo overené).
 * **Zariadenia podľa služby**: najviac desať názvov zariadení pre každú, najprv tie s najviac dňami, s lokalitou,
   potom „a ďalších N“.
 * **Nahrávania nad prahovou hodnotou**: upozornenia `upload_to_ai_service` z obdobia (deň, zariadenie, služba,
@@ -290,10 +290,10 @@ ako jeho dátum: rozhodnutia a čísla sú tie z daného dňa.
 
 ### Nakoľko je to isté, na jednom mieste
 
-Na tejto stránke a v konzole sa používajú rovnaké tri slová. **documented**: hovorí to dokument výrobcu alebo
-norma. **best guess**: prax, zdroj tretej strany alebo úsudok (každý údaj o bajtoch je taký, pretože bajty sa
-počítajú podľa adresy, ktorú zariadenie vyhľadalo). **verified**: videné na skutočnej prevádzke alebo zariadení.
-Nič o prevádzke AI, pravidlách AI, prehľade ani lokálnych serveroch AI zatiaľ nie je verified na skutočnej sieti.
+Na tejto stránke a v konzole sa používajú rovnaké tri slová. **zdokumentované**: hovorí to dokument výrobcu alebo
+norma. **najlepší odhad**: prax, zdroj tretej strany alebo úsudok (každý údaj o bajtoch je taký, pretože bajty sa
+počítajú podľa adresy, ktorú zariadenie vyhľadalo). **overené**: videné na skutočnej prevádzke alebo zariadení.
+Nič o prevádzke AI, pravidlách AI, prehľade ani lokálnych serveroch AI zatiaľ nie je overené na skutočnej sieti.
 Prehľad nenesie označenie „experimentálny“: je voliteľný a predvolene vypnutý.
 
 ### Limity, povedané priamo
@@ -330,16 +330,17 @@ spôsobmi a povie vám, nakoľko si je istý:
 
 | Formulácia | Čo znamená | Nakoľko isté |
 |---|---|---|
-| `Ollama (port guess)` | Zariadenie má otvorený port, ktorý Ollama zvyčajne používa (11434). Porty sa dajú zmeniť a číslo portu nikdy nedokazuje, že ide o danú službu. | best guess (IANA registruje 11434 pre Ollama, takže port je documented; že ho toto zariadenie prevádzkuje, je odhad) |
-| `Ollama, confirmed by its answer` | Služba v poslednom skene portov zariadenia odpovedala na jedinú obyčajnú požiadavku `GET /` textom `Ollama is running`. DENIS uchováva čas skenu spolu s odpoveďou; po neskoršom skene, pri ktorom sa odpoveď nepodarilo znova prečítať (port neodpovedal včas alebo tam teraz odpovedá iná služba), je to opäť odhad z portu, kým Ollama neodpovie ešte raz. | documented (to je odpoveď, ktorú opisuje vlastná dokumentácia Ollama); DENIS ju na skutočnom zariadení zatiaľ nevidel |
+| `Ollama (port guess)` | Zariadenie má otvorený port, ktorý Ollama zvyčajne používa (11434). Porty sa dajú zmeniť a číslo portu nikdy nedokazuje, že ide o danú službu. | najlepší odhad (IANA registruje 11434 pre Ollama, takže port je zdokumentované; že ho toto zariadenie prevádzkuje, je odhad) |
+| `Ollama, confirmed by its answer` | Služba v poslednom skene portov zariadenia odpovedala na jedinú obyčajnú požiadavku `GET /` textom `Ollama is running`. DENIS uchováva čas skenu spolu s odpoveďou; po neskoršom skene, pri ktorom sa odpoveď nepodarilo znova prečítať (port neodpovedal včas alebo tam teraz odpovedá iná služba), je to opäť odhad z portu, kým Ollama neodpovie ešte raz. | zdokumentované (to je odpoveď, ktorú opisuje vlastná dokumentácia Ollama); DENIS ju na skutočnom zariadení zatiaľ nevidel |
 
-Porty sú: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, tiež text-generation-webui a Langflow), 8188 (ComfyUI),
-6333 (Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (server llama.cpp). Okrem Ollama sú tieto porty **best guess**.
-Porty 3000, 8000, 8080 a 8888 nie sú porty AI (používa ich mnoho iných vecí): tam rozhoduje iba titulok stránky a
-iba vtedy, keď je zapnuté sondovanie služieb (Nastavenia, Zachytávanie, Certifikáty a webové stránky): takto sa
-rozpoznávajú „Open WebUI“, „ComfyUI“, „vLLM“ a „Jupyter“. Jupyter je server notebookov, nie server AI: pomenuje sa
-rovnako, ale jeho rola je „server notebookov“ a upozornenie hovorí **Server notebookov dostupný z internetu, heslo:
-nedá sa určiť**.
+Porty sú: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, tiež text-generation-webui a Langflow), 8188 (ComfyUI), 6333
+(Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (server llama.cpp). Okrem Ollama sú tieto porty **najlepší odhad**. Porty 3000,
+8000, 8080 a 8888 nie sú porty AI (používa ich mnoho iných vecí): tam rozhoduje iba titulok stránky a iba vtedy, keď
+je zapnuté sondovanie služieb (Nastavenia, Zachytávanie, Certifikáty a webové stránky): takto sa rozpoznávajú „Open
+WebUI“, „ComfyUI“, „vLLM“ a „Jupyter“. Názov stránky sa počíta, kým ho sondovanie prečítalo najviac 14 dní pred
+najnovším skenom portov zariadenia; starší názov, alebo názov prečítaný pred 4.10.1 a odvtedy už nie, neznamená nič,
+kým ho sondovanie neprečíta znova. Jupyter je server notebookov, nie server AI: pomenuje sa rovnako, ale jeho rola je
+„server notebookov“ a upozornenie hovorí **Server notebookov dostupný z internetu, heslo: nedá sa určiť**.
 
 Ako to funguje a čo to nerobí:
 
@@ -357,4 +358,4 @@ Ako to funguje a čo to nerobí:
 * Náprava je na strane toho, kto server prevádzkuje: nechať ho počúvať iba na lokálnej adrese alebo ho dať za proxy,
   ktorá žiada heslo. DENIS server nemení.
 
-<!-- source-sha256: 4c203dce8f2a51ad8fbdaf7aa13d5ab22cfac05a3c4069739490e07ee8cf9b3a -->
+<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->

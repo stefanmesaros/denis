@@ -1,11 +1,10 @@
 # Threat lists
 
 Threat lists are lists of addresses, networks, domain names and web addresses that you add yourself, next to the sources
-under *Settings → Software data → Threat list sources*, read from a file you paste or upload, from a web address, from a TAXII 2.1
+under *Settings → Data → Threat list sources*, read from a file you paste or upload, from a web address, from a TAXII 2.1
 server or from a MISP feed. DENIS ships no list and fetches nothing from a list you did not create. Lists you add are your
 responsibility. This page describes what exists in this version: the lists, their limits and their settings API, the screen
-where you manage them, the formats and the fetching rules, the detection rules that use them, and what it costs. Blocking from a
-list comes in a later step; the screen already stores the choice of action.
+where you manage them, the formats and the fetching rules, the detection rules that use them, blocking from a list, and what it costs.
 
 ## Lists, limits and the settings API
 
@@ -82,10 +81,11 @@ the last error, how many entries of each kind it holds and how much memory the c
 
 The API gives each list one `state` with a `reason` and `next_actions` (4.5): `all_off` (the global switch is off; next action
 `enable_lists`), `off` (`enable`), `fetching`, `problem` (`refresh` or `send_entries`, and `edit`), `waiting_first_fetch`
-(`refresh`), `no_entries` (`send_entries`), `rule_off`, `stale` and `working`. `rule_off` is said in place of `working` when no
+(`refresh`), `no_entries` (`send_entries`), `rule_off`, `rule_unknown` (4.10.1), `stale` and `working`. `rule_off` is said in place of `working` when no
 detection rule that uses the list's entry types runs: reason `rule_not_switched_on` for a rule that is new in this release and
 nobody switched on yet (on an upgrade the three list rules arrive off), `rule_switched_off` for one switched off; next action
-`open_rules`. One rule that runs is enough (a list of names and addresses with the address rule on is not `rule_off`). `stale` is
+`open_rules`. One rule that runs is enough (a list of names and addresses with the address rule on is not `rule_off`). `rule_unknown` (reason `rules_unreadable`) is said there when the rule
+settings could not be read, so DENIS cannot tell whether a rule uses the list. `stale` is
 said in place of `working` for a fetched list whose last successful fetch is older than three intervals and an hour (reason
 `no_recent_success`, next action `refresh`); a pasted or uploaded list is never stale.
 
@@ -171,7 +171,7 @@ Text must be UTF-8; a line that is not is skipped. A byte order mark and Windows
 ### Plain text
 
 One entry per line. Accepted: an IPv4 or IPv6 address, a network in CIDR notation (`203.0.113.0/24`), a DNS
-name, a URL with a scheme (`http`, `https`, `ftp`) or without (`bad.example/path`), `address:port` and
+name, a URL with a scheme (`http`, `https`) or without (`bad.example/path`, read as `http`), `address:port` and
 `name:port` (the port is dropped), `*.example.com` and `.example.com` (the name and everything below it), and
 hosts-file lines (`0.0.0.0 bad.example`, every name after the address is taken; `localhost` and the like are
 skipped). Defanged forms are read as the real thing: `hxxp://`, `hxxps://`, `evil[.]example`, `evil(.)example`,
@@ -179,7 +179,7 @@ skipped). Defanged forms are read as the real thing: `hxxp://`, `hxxps://`, `evi
 
 Comment lines start with `#`, `;` or `//`; ` # note` or ` ; note` after an entry is cut off. Only the first
 token of an ordinary line is used. Skipped and counted: lines that are too long or not UTF-8, single-word
-names (`localhost`, hashes), invalid addresses (`999.1.1.1`), other URL schemes (`javascript:`, `file:`).
+names (`localhost`, hashes), invalid addresses (`999.1.1.1`), other URL schemes (`ftp:`, `javascript:`, `file:`).
 
 ### CSV and other delimited text
 
@@ -270,7 +270,7 @@ call. The console then adds each ticked collection as a list of its own, with th
 
 ## Using the screen
 
-*Settings → Software data → Threat list sources*, under the built-in sources (abuse.ch, Spamhaus, Tor), the group
+*Settings → Data → Threat list sources*, under the built-in sources (abuse.ch, Spamhaus, Tor), the group
 **Your own lists**. Administrators only; an editor or a viewer sees a short note instead.
 
 **The top.** *Use my own lists* is the switch for all your lists (off: nothing is matched or fetched, the lists and their
@@ -326,7 +326,7 @@ list does".
 ## What a block from a list does (4.5, Experimental)
 
 A list whose action is *Alert and prepare a block* turns each matched entry into **one prepared block** in *Waiting for your approval*
-(Respond; at most 50 waiting; closed after the usual days without approval). It never executes by itself: you open it, read the plan
+(Respond; at most 50 waiting, and since 4.10.1 at most 10 for one device; closed after the usual days without approval). It never executes by itself: you open it, read the plan
 and give your password.
 
 * A listed **name**: *Block domain* on the firewall or router that can block by name (FortiGate, Palo Alto, MikroTik; UniFi and Omada
@@ -344,6 +344,9 @@ A list set to *Automatic block* applies a **name** block by itself, **Experiment
 enforcement is on with both lab switches, on equipment that offers the name block, for a limited time, within the hourly limit of
 automatic actions, at most once per name per day, and never when the plan has a warning or a refusal (so never the address
 fallback). Each is audited (`nac.automation.lists.run`) and announced with an undo link.
+A reason that may pass (the firewall does not answer, the hourly limit is used up) is tried again up to five times, each
+time after a longer wait (4.10.1). When DENIS gives up, it writes `nac.automation.lists.skipped` to the audit log and sends a
+message, and the prepared block stays for a person.
 
 ## Fetching safely
 
@@ -398,8 +401,11 @@ records a short error, for example `fetch: server answered HTTP 503`, `fetch: ti
 **Unchanged sources.** The next fetch of a single file asks "has it changed since this `ETag` / `Last-Modified`?". On
 "no" the entries stay, and because they are still listed they count as seen again, so an unchanged feed never ages
 out. A TAXII list asks only for what was added after the cursor of its last complete pull; a MISP feed reads only
-events changed since its last complete pull. These incremental pulls **add**: an entry the source has since removed leaves
-the list through the age limit, not at once. (Set an age limit on such lists.)
+events changed since its last complete pull. These incremental pulls **add**: an entry the source marks as
+withdrawn (STIX `revoked`, MISP `deleted`) leaves the list with the next pull (since 4.10.1); one the source removed without a
+word leaves through its own `valid_until`, or, when it has none, through the age limit. (Set an age limit on such lists.) Since 4.10.1 DENIS reads such a source from the
+start again three times within the age limit, so an entry the source still lists does not age; of a MISP feed that is the
+1,000 newest events.
 
 **The point to continue from.** The cursor a source sends (the TAXII `X-TAXII-Date-Added-Last` date, the newest MISP event
 time) is checked before it is kept: it must be a valid time (for TAXII `YYYY-MM-DDTHH:MM:SS[.fraction]Z`), not more than a day
@@ -461,10 +467,8 @@ and false positives are in [Detection rules](detection-rules.md).
   tries at most three prepared blocks per pass; a name that automation already
   blocked within a day, and the prepared blocks of a pass that has reached the hourly limit, do not use up those tries.
 * **Per customer.** The rules read the lists of their own installation (on a server with tenants, of their own tenant) and no others.
-* **For the capture of server names and plain-HTTP requests** (a later step) the matcher already has its entry point,
-  `Detector::list_names`, which takes a batch of `Sighting` values (`threat_lists::sighting`): the name, how it was seen
-  (`lookup`, `tls_name`, `http`), the client, the server address and, for HTTP, the request target. The capture side builds them
-  and calls it; no rule changes.
+* **Server names and plain-HTTP requests** are judged too where their capture is switched on: see
+  [Reading server names and web addresses](#reading-server-names-and-web-addresses-opt-in).
 
 ### Using a list in your own rules
 
@@ -486,8 +490,8 @@ only), refresh it and delete it, but not change its source. The MSP can take it 
 ### The flow-to-name hint
 
 A flow carries only addresses, so a flow can never match a name. To help read an alert, DENIS keeps in memory, per device, the
-addresses it was answered with by DNS, and for which names, for ten minutes (the answer's own time to live is not recorded by passive
-DNS, so five minutes plus five of grace are assumed). It is bounded: at most 128 addresses per device and 50,000 in all (a full map
+addresses it was answered with by DNS, and for which names, for ten minutes (five minutes plus five of grace; the answer's own time to live is
+not used here). It is bounded: at most 128 addresses per device and 50,000 in all (a full map
 refuses new entries and counts them), nothing is written to the database, and a restart empties it.
 
 * It only **adds words to an alert** that a name match or a listed address raised, and says it is an **estimate**. It never raises an
@@ -567,8 +571,8 @@ for your own lists) carry a **Connection evidence** section in the alert dialog,
 * **Connection**: the device and its address, the remote address, the service port and protocol, bytes sent and received in
   that 10-second window (as the device sees them), the packet total (both directions together), the window, and the agent
   (or this server's own capture) that saw it. Not recorded in this version, and said so: the source port, packets per direction,
-  first and last packet inside the window, whether a TCP handshake completed, the capture interface, the DNS TTL and the CNAME
-  chain.
+  first and last packet inside the window, whether a TCP handshake completed and the capture interface. (The DNS time-to-live and the
+  CNAME chain are recorded since 4.10.0 with the name itself, see [Passive DNS](passive-dns.md#time-to-live-and-cname-chain).)
 * **Domain or service**: every name with its source. *Observed TLS SNI* and *Observed HTTP Host* are names the capture of names
   read in a connection from this device to this address. *DNS correlated (inferred)* is a name this device was given the
   address for by passive DNS: an inference, never "the device visited this site"; when several names point to the address

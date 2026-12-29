@@ -6,13 +6,13 @@ Lab use: the host block (address set) is allowed only while an administrator has
 
 Besides the connector's own refusals, every action through it is refused for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, for the addresses on this connector's protected list, for an address in an open `arp_conflict` alert (unless the administrator ticks a box to accept that) and for any address that belongs to the SRX itself, before anything is sent. Releasing is never refused for these reasons.
 
-DENIS talks to the SRX over **NETCONF through SSH**, with the host's own `ssh` program (and `sshpass` for a password or a protected key): it does not implement SSH itself. There is no REST API on Junos that is as universal.
+DENIS talks to the SRX over **NETCONF through SSH**, with the host's own `ssh` program (and `sshpass` for a password or a protected key): it does not implement SSH itself. Both programs must be in a system folder, and they and their folder must belong to root with no write permission for anybody else (4.10.1); `sshpass` from Homebrew on macOS is therefore refused. Since 4.10.1 only the settings of the connector count: DENIS does not read the `ssh` configuration files of the host or of the service user, and offers no key of an SSH agent. There is no REST API on Junos that is as universal.
 
 ## What DENIS can do on an SRX
 
 | Action | What DENIS writes | What it does not do |
 |---|---|---|
-| **Block device** (address set) | One address object `denis-<tag>-<id>` (the device's address, `/32`) in the global address book, added to the address-set you created for blocks. Then it ends the device's open sessions (best effort). | It never creates or edits the policy that uses the set. An address that is already in the set under another name is refused: DENIS never takes over an entry it did not make. |
+| **Block device** (address set) | One address object `denis-<tag>-<id>` (the device's address, `/32`) in the global address book, added to the address-set you created for blocks. Then it ends the device's open sessions, however many there are. When the SRX refuses that or cannot be reached for it, the block stays in force and can be released, but it is "Unconfirmed" and says why. | It never creates or edits the policy that uses the set. An address that is already in the set under another name is refused: DENIS never takes over an entry it did not make. |
 | **Quarantine** (quarantine address set) | The same, into a second address-set you created for quarantine. | It never creates an allow policy, and never edits your policies. What a quarantined device may reach is decided by your own policies for that set (DHCP, DNS, NTP, a remediation server). DENIS does not check them. |
 | **Block flow** (deny rule) | One security policy `denis-<tag>-<id>` (`then deny`, logged) for exactly one source, destination, protocol and port, **first in the policy list of the zone pair** the two addresses are reached through, plus two single host address objects and, with a port, one custom application, all named from it. A flow in both directions is two policies, in the two zone pairs. | Only with the per-instance switch *Allow DENIS to create deny rules on this firewall*. Deny only: no code path builds a permit or reject policy. Never `any` for an address. Never a global policy (see below). Sessions that are already open continue until they end or are cleared: the policy stops new ones. |
 | **End sessions** (session clear) | `clear security flow session source-prefix <ip>/32` and `destination-prefix <ip>/32`, after the sessions of the address were counted (at most 2000). | It cannot be undone. The device can open new sessions at once. If the count cannot be read, or is above 2000, DENIS ends none. |
@@ -28,7 +28,7 @@ Junos keeps a **candidate** configuration next to the running one, and a **commi
 2. It **edits** the candidate and **checks** the result (`commit check`), so a change the SRX would refuse is refused with nothing committed. A failure after the edit leaves the candidate as it was (`discard-changes`, also from a second session when the first one was lost, and only when the difference mentions DENIS's own names).
 3. A change that **adds** something (a set member, a policy) is committed with **`commit confirmed 2`**: unless DENIS confirms it, the SRX takes the change back by itself after two minutes. So if DENIS crashes, loses the session or finds the running configuration not as planned, a bad policy does not stay.
 4. DENIS reads the **running** configuration back (the policy is there, first in its pair, as planned) and only then sends the **confirming commit**, recorded as the step *confirm the commit*. The read-back of the action counts the change as in force only when that step finished. A refused or lost confirmation leaves the action *not confirmed* (or *partly applied* when the clean-up cannot be committed either), active and visible, and the SRX takes the change back.
-5. A change that **removes** something is a plain commit: taking a block away cannot lock anyone out.
+5. A change that **removes** something is a plain commit: taking a block away cannot lock anyone out. Under the lock DENIS reads the running configuration again; when it is not the one the removal was prepared from, nothing is removed and the action says to try again (4.10.1).
 6. The lock is always released.
 
 DENIS does not use the commit confirmation as an undo of its own: it removes what it made by name and owner tag.
@@ -46,7 +46,7 @@ A security policy belongs to a zone pair. DENIS never writes a policy it cannot 
 3. **Account.** Create a user for DENIS with a login class that may use NETCONF over SSH (`set system services netconf ssh`; DENIS uses the NETCONF subsystem on port 830, or on the SSH port if NETCONF is served there). Give it only what it needs: configure access to `security address-book`, `security policies` and `applications` (flow blocks), the `commit` permission, `view` for interfaces, zones and routes, and the operational commands `show security flow session` and `clear security flow session`. A key or a password (*SSH password*; for a protected key, the passphrase). The host DENIS runs on needs `ssh` and, for a password or a protected key, `sshpass`.
 4. **Host key.** Put the SRX's host key in a `known_hosts` file the DENIS process can read and give its path. DENIS never trusts an unknown key on first use. Turn verification off only for a lab device.
 5. *Network → Equipment* → **Juniper SRX** → **Add…**: address, port, user, authentication, secrets, block address-set name, *Never block these IPv4 addresses* (DENIS itself, the gateway, the SRX), and optionally the quarantine set.
-6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes policies on this SRX. It is off by default, and DENIS will not create or delete any policy while it is off. Changing it needs your password. A wrong deny policy can cut off traffic; the commit confirmation takes it back if DENIS cannot confirm it.
+6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes policies on this SRX. It is off by default, and DENIS will not create any policy while it is off; a policy it made before is still removed when its action is released. Changing it needs your password. A wrong deny policy can cut off traffic; the commit confirmation takes it back if DENIS cannot confirm it.
 
 ## What is verified
 
@@ -107,7 +107,8 @@ Documented from the code; not tried on an SRX.
 * The regular check now tells a changed member from a removed one: DENIS's name in the set with another address or an edited
   description is a deviation, gone only when the name is not in the set.
 * A release no longer refuses for good when the description of DENIS's address object was edited: the name is taken out of
-  the set (the block), the object is left in place and listed as left behind.
+  the set (the block), the object is left in place and listed as left behind. The same since 4.10.1 when another address
+  set or policy of yours uses that object: Junos would refuse to delete it, and with it the whole release.
 * The same for a flow block: a deny policy of the action's name whose description was edited is still DENIS's when it is
   made only of the action's own address objects, and the release removes it; an address or application whose description
   was edited is left in place and listed as left behind, and no longer holds back the read-back. A policy of that name made
@@ -118,3 +119,16 @@ Documented from the code; not tried on an SRX.
   remove and is released (4.6.2; best guess for what Junos answers then, to be read on a lab SRX).
 * The release of a row of the old route (made before the action path) is confirmed only from a reply that holds the address
   book, and a set not found while its address object `denis-block-...` is still there is "cannot tell", never released.
+
+## 4.10.1: a changed flow policy
+
+* **A flow policy moved below another one, deactivated or edited, or one of the two directions deleted, is a deviation:** the
+  action stays open with a notice. Only when neither policy is in the running configuration any more is it closed as gone. An
+  answer without the security part is "cannot tell".
+* **A deactivated part of the configuration is not in force.** When DENIS's policy, address or the address-set was
+  deactivated on the SRX, the regular check shows a deviation, and a new block into a deactivated set is refused. The release
+  still removes what is there. That Junos marks such a part in its answer is documented, not verified on a real SRX.
+* **A renamed object is found by DENIS's marker.** When the address or policy DENIS made was renamed, the check shows a
+  deviation and the release removes it under the name it has now.
+* **A check during the confirmation time confirms nothing.** When DENIS does not know whether its confirming commit arrived,
+  the SRX may still take the change back; until that time has passed the check answers "cannot tell".

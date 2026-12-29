@@ -10,7 +10,7 @@ Además de los rechazos propios del conector, toda acción a través de él se r
 
 ## Qué es en realidad el antiguo «bloqueo»
 
-Antes de la 4.1, el bloqueo de este conector trasladaba todas las interfaces de red de una instancia EC2 a un grupo de seguridad que usted creaba para la cuarentena. Eso siempre fue una **cuarentena de la instancia**, no el bloqueo de una dirección, y ahora DENIS lo llama así (*Cuarentena*, método `security_group_swap`). Los antiguos botones *Bloquear…* y *Desbloquear* siguen haciendo exactamente esto, por identificador de instancia, y los registros antiguos siguen funcionando. Desde la 4.5.0, las rutas antiguas rechazan un identificador de instancia que la lista de dispositivos de DENIS no conozca (la importación de la nube de AWS no lo ha enumerado): sin él, DENIS no puede comprobar que la instancia no sea el propio DENIS, la puerta de enlace o un dispositivo protegido. Ejecute antes la importación de la nube para la cuenta.
+Antes de la 4.1, el bloqueo de este conector trasladaba todas las interfaces de red de una instancia EC2 a un grupo de seguridad que usted creaba para la cuarentena. Eso siempre fue una **cuarentena de la instancia**, no el bloqueo de una dirección, y ahora DENIS lo llama así (*Cuarentena*, método `security_group_swap`). Las rutas antiguas ya no existen (*Bloquear…* desde la 4.7.0, *Desbloquear…* desde la 4.9.0). Una acción rechaza un identificador de instancia que la lista de dispositivos de DENIS no conozca (la importación de la nube de AWS no lo ha enumerado): sin él, DENIS no puede comprobar que la instancia no sea el propio DENIS, la puerta de enlace o un dispositivo protegido. Ejecute antes la importación de la nube para la cuenta.
 
 ## Qué puede hacer DENIS en AWS
 
@@ -64,7 +64,7 @@ Las rutas antiguas toman un identificador de instancia. Las acciones nuevas toma
 
 ## Marcas en las interfaces de red
 
-Cada interfaz que DENIS cambia con las acciones nuevas recibe cuatro etiquetas: `denis-owner` (la etiqueta de propietario de esta instalación), `denis-action` (el identificador de la acción), `denis-prior-groups` (los grupos que tenía, separados por comas, o `unknown` cuando no caben en los 256 caracteres que puede tener el valor de una etiqueta) y `denis-sg` (el grupo que DENIS puso ahí). Sus propias etiquetas se conservan. DENIS quita las suyas cuando la acción termina. Las etiquetas hacen visible un intercambio en la consola y permiten a DENIS encontrar un intercambio cuyo registro se perdió (un huérfano, que figura en *Estado* y se retira allí): un huérfano se devuelve a sus grupos anteriores solo mientras siga llevando únicamente el grupo que DENIS intercambió, y nunca se adivina cuando los grupos anteriores son `unknown`: entonces sus etiquetas se quedan para que las lea una persona y los grupos se arreglan a mano.
+Cada interfaz que DENIS cambia con las acciones nuevas recibe cuatro etiquetas: `denis-owner` (la etiqueta de propietario de esta instalación), `denis-action` (el identificador de la acción), `denis-prior-groups` (los grupos que tenía, separados por comas, o `unknown` cuando no caben en los 256 caracteres que puede tener el valor de una etiqueta) y `denis-sg` (el grupo que DENIS puso ahí). Sus propias etiquetas se conservan. DENIS quita las suyas cuando la acción termina. Las etiquetas hacen visible un intercambio en la consola y permiten a DENIS encontrar un intercambio cuya acción ha terminado o cuyo registro se perdió (un huérfano, que figura en *Estado*). DENIS devuelve un huérfano solo a partir de su propio registro de la acción, y solo mientras siga llevando el grupo que DENIS intercambió. Si el registro se perdió, DENIS rechaza y muestra lo que dice la etiqueta `denis-prior-groups`: compruébela y devuelva los grupos usted mismo, porque cualquiera que pueda escribir etiquetas puede cambiarla.
 
 **Una restauración nunca sobrescribe el cambio de otra persona.** Cuando una acción termina, DENIS devuelve una interfaz a su estado anterior solo mientras siga llevando únicamente el grupo que DENIS intercambió. Si un administrador le dio otros grupos entretanto, DENIS la deja tranquila, quita solo sus propias etiquetas y lo dice en el resultado de la liberación: qué interfaz, qué grupos llevaba en lugar del grupo que DENIS había puesto (la etiqueta `denis-sg`), y que DENIS no los volvió a cambiar. Una liberación así nunca se comunica como un simple «retirado»: se pide a la persona que mire esa interfaz en AWS.
 
@@ -116,7 +116,7 @@ Las instancias de versiones anteriores siguen funcionando y nada cambia para ell
 
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
-- **Identificador del grupo de seguridad de aislamiento (opcional)**: el grupo de seguridad que usted creó para el bloqueo de host: sin ninguna regla, ni entrante ni saliente (quite también la regla saliente predeterminada que permite todo), de modo que una instancia cuyas interfaces lleven solo este grupo no puede enviar ni recibir conexiones nuevas. DENIS solo cambia los grupos de las interfaces y vuelve a poner los antiguos, y nunca crea ni edita una regla en él. Déjelo vacío para desactivar el bloqueo de host.
+- **Id del grupo de seguridad de aislamiento (opcional)**: el grupo de seguridad que usted creó para el bloqueo de host: sin ninguna regla, ni entrante ni saliente (quite también la regla saliente predeterminada que permite todo), de modo que una instancia cuyas interfaces lleven solo este grupo no puede enviar ni recibir conexiones nuevas. DENIS solo cambia los grupos de las interfaces y vuelve a poner los antiguos, y nunca crea ni edita una regla en él. Déjelo vacío para desactivar el bloqueo de host.
 
 ## 4.5.0: comprobaciones y liberaciones
 
@@ -145,4 +145,14 @@ forma) es «no determinable»; solo el `InvalidNetworkInterfaceID.NotFound` de E
 respuesta sin el conjunto de interfaces es un error, nunca una lista vacía. La acción registra además el punto de acceso a través del cual se hizo;
 cuando el conector usa otro, «not found» es también «no determinable».
 
-<!-- source-sha256: 690da2d47d53278878d59ea8b75f2a0603352a3535a1b8113645778a6a3ca912 -->
+## 4.10.1: errores de la pasarela y liberaciones
+
+Documentado a partir del código.
+
+* Un error sin código de error de EC2 (un `502` o `504` de una pasarela) deja abierto el resultado de un cambio: la
+  acción queda sin confirmar y se puede liberar. Antes se registraba como rechazada.
+* Una liberación prueba todas las interfaces de la instancia. Una que no se puede devolver (su grupo de seguridad
+  anterior se borró, la clave no puede quitar etiquetas) mantiene la acción abierta y se nombra; las demás se
+  devuelven.
+
+<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->

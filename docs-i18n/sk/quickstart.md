@@ -76,13 +76,15 @@ Na novej inštalácii začína piatimi fázami: *Inštalácia*, *Otvoriť konzol
 
 ![Prvá otázka sprievodcu nastavením: odkiaľ DENIS získa vašu sieť, s možnosťami kontrolér, vlastná sieť, zrkadlový port a vzorové údaje](../../docs/img/start-question.png)
 
-1. **Odkiaľ získam svoju sieť?** (len na nových inštaláciách; na aktualizovanej je to za voľbou *Zmeniť, ako DENIS získava
-   vašu sieť*.) Zaškrtnite všetko, čo máte: **kontrolér alebo firewall**, ktorý DENIS dokáže čítať (UniFi, Meraki,
-   Omada, FortiGate, MikroTik, Proxmox, Hyper-V, bezdrôtový kontrolér Cisco 9800), **vlastnú sieť počítača** (vždy zapnutá),
-   **zrkadlový port (SPAN)** alebo **vzorové údaje** (vymyslená firma, zreteľne označená). Potom odpovedzte, či sa DENIS smie
-   zariadení v tejto sieti pýtať, kto sú (ARP a ping každých päť minút; priemyselné zariadenia sa nikdy nepingujú). Vaše
-   odpovede sa uchovajú, ak stránku zavriete.
-2. **Načítajte svoj kontrolér** (ak ste ho zaškrtli). Vyberte produkt, vytvorte kľúč alebo účet len na čítanie podľa stránky, stlačte
+1. **Odkiaľ získam svoju sieť?** (len na nových inštaláciách; na aktualizovanej je to za voľbou *Zmeniť, ako DENIS
+   získava vašu sieť*.) Zaškrtnite všetko, čo máte: **kontrolér alebo firewall**, ktorý DENIS dokáže čítať (UniFi,
+   Meraki, Omada, FortiGate, MikroTik, Proxmox, Hyper-V, bezdrôtový kontrolér Cisco 9800), **vlastnú sieť počítača**
+   (vždy zapnutá), **zrkadlový port (SPAN)** alebo **vzorové údaje** (vymyslená firma, zreteľne označená). Potom
+   odpovedzte, či sa DENIS smie zariadení v tejto sieti pýtať, kto sú (ARP a ping každých päť minút; priemyselné
+   zariadenia sa nikdy nepingujú). Vaše odpovede sa uchovajú, ak stránku zavriete. Keď ich neskôr zmeníte, stránka
+   vychádza z toho, čo DENIS robí teraz (aj keď sa to zmenilo v Nastaveniach), a dopytovanie sa zmení, iba ak zmeníte
+   odpoveď naň (4.10.1).
+2. **Prečítať váš kontrolér** (ak ste ho zaškrtli). Vyberte produkt, vytvorte kľúč alebo účet len na čítanie podľa stránky, stlačte
    *Testovať pripojenie* a potom *Uložiť a načítať*. DENIS len číta zoznam klientov a zariadení; na kontroléri nič
    nemení a odtiaľto sa nedá nič zablokovať. Produkty, ktorých čítanie nebolo skontrolované na skutočnom zariadení,
    sú označené ako *Experimentálny*. Prvé čítanie trvá minútu či dve; stránka potom ukáže, čo sa načítalo.
@@ -97,7 +99,7 @@ Na novej inštalácii začína piatimi fázami: *Inštalácia*, *Otvoriť konzol
    * *Váš zoznam zariadení*: DENIS videl aspoň jedno skutočné zariadenie (vzorové zariadenia sa nikdy nepočítajú).
    * *Dostávať upozornenia*: zapnutý kanál upozornení (samotný export do syslogu alebo SIEM nikoho neinformuje).
    * *Čítať jeden switch (len na čítanie)*, voliteľné: switch pridaný a raz prečítaný cez komunitu SNMP len na čítanie alebo používateľa
-     SNMPv3. Krok ponúka **počítadlá prevádzky a chýb** (*Experimentálny*, ako v *Sieť → Zariadenia*): tento server DENIS ich číta,
+     SNMPv3. Krok ponúka **počítadlá prevádzky a chýb** (*Experimentálny*, ako v *Sieť → Sieťové prvky*): tento server DENIS ich číta,
      nikdy nezapisuje, z adresy na správu switcha, takže switch na vzdialenej lokalite potrebuje trasu
      alebo VPN. Zobrazuje sa len správcovi celej inštalácie.
    * *Zapnúť počítadlá prevádzky a chýb*: len kým switche z verzií pred 4.6.0 ešte nemajú rozhodnuté o počítadlách.
@@ -107,9 +109,10 @@ Na novej inštalácii začína piatimi fázami: *Inštalácia*, *Otvoriť konzol
    Pod **Keď budete mať čas** (zatvorené, kým nie sú prvé kroky hotové alebo preskočené): čo nič nespravuje, zabezpečenie
    prihlasovania, vaši kolegovia, zálohy a reporty, pomenovanie troch najdôležitejších zariadení, čítanie kontroléra a
    zrkadlový port (oboje voliteľné) a vlastný branding (voliteľný).
-5. **Vaša sieť na prvý pohľad.** Tri čísla (zariadenia, neznáme zariadenia, zariadenia, o ktorých nevie žiadny nástroj na správu), čo DENIS
-   **nevidí** (napríklad: bez zrkadlového portu vidí, aké zariadenia existujú, nie s kým komunikujú) a čo je zapnuté
-   a vypnuté (blokovanie je vypnuté, nič sa nám neposiela).
+5. **Vaša sieť na prvý pohľad.** Tri čísla (zariadenia, neznáme zariadenia, zariadenia, o ktorých nevie žiadny nástroj
+   na správu), čo DENIS **nevidí** (napríklad: bez zrkadlového portu vidí, aké zariadenia existujú, nie s kým
+   komunikujú) a čo je zapnuté a vypnuté (či DENIS blokuje sám, podľa nastavenia; je to vypnuté, pokiaľ to
+   administrátor nezapol; nič sa nám neposiela).
 
 ![Prvý pohľad v sprievodcovi nastavením: päť fáz, kontrolný zoznam, tri čísla, čo DENIS nevidí a čo je zapnuté a vypnuté](../../docs/img/start-first-look.png)
 
@@ -132,10 +135,11 @@ ktoré posielajú správy), nie „všetko je v poriadku“. Každý vidí len l
 *Strata monitorovania*: stav samotného switcha vtedy nie je známy. Riadky o switchoch pochádzajú zo
 [stavu portov](switches.md#zdravie-portov-prevádzka-chyby-a-reštarty-experimentálne-460) (experimentálne).
 
-**Týždenný súhrn.** Ak ho zapnete (na stránke Štart alebo v *Upozorňovaní*), DENIS pošle raz za týždeň jeden e-mail s počtami: nové
-a neznáme zariadenia, upozornenia podľa závažnosti, čo nevidel a čo urobiť ako ďalšie. Neobsahuje adresy zariadení.
-Odkaz v ňom otvorí vašu konzolu a vyžaduje prihlásenie. Súhrn je **len v angličtine**; samotná konzola je
-preložená. *Poslať jeden teraz* ho odošle hneď; deň a čas si nastavíte sami. Cesty (routes), ktoré to zabezpečujú, sú uvedené v [API](api.md#všetky-cesty).
+**Týždenný súhrn.** Ak ho zapnete (na stránke Štart alebo v *Upozorňovaní*), DENIS pošle raz za týždeň jeden e-mail s
+počtami: nové a neznáme zariadenia, upozornenia podľa závažnosti, otvorené incidenty (ako na stránke Incidenty), čo
+nevidel a čo urobiť ako ďalšie. Neobsahuje adresy zariadení. Odkaz v ňom otvorí vašu konzolu a vyžaduje prihlásenie.
+Súhrn je **len v angličtine**; samotná konzola je preložená. *Poslať jeden teraz* ho odošle hneď; deň a čas si
+nastavíte sami. Cesty (routes), ktoré to zabezpečujú, sú uvedené v [API](api.md#všetky-cesty).
 
 ## 3. Preskúmajte s demo údajmi (voliteľné)
 
@@ -164,7 +168,7 @@ tá istá práca podrobnejšie.
 3. **Opíšte dôležité zariadenia.** Otvorte server, NAS alebo kameru → **Upraviť zariadenie**: názov, vlastník,
    umiestnenie, kritickosť (*vysoká* pre veci, o ktoré nesmiete prísť). Opravte nesprávny typ zariadenia; vaša hodnota platí
    všade. Alebo importujte tabuľku: **Zariadenia CSV** → upraviť → **Importovať CSV**.
-4. **Posielajte upozornenia tam, kde ich uvidíte.** *Nastavenia → Upozornenia* → pridajte **Slack**, **Teams**, **e-mail**,
+4. **Posielajte upozornenia tam, kde ich uvidíte.** *Nastavenia → Oznámenia* → pridajte **Slack**, **Teams**, **e-mail**,
    **PagerDuty** alebo **webhook**, stlačte **Test** ([podrobnosti](alerting.md)).
 5. **Nechajte ho učiť sa.** Prvých 24 hodín sa DENIS *učí*: nové zariadenia a ciele sa zaznamenávajú, ale
    neupozorňuje sa na ne (pruh ukazuje zostávajúci čas). Upozornenia neposudzujte, kým toto obdobie neskončí.
@@ -189,7 +193,7 @@ denis run --db /var/lib/denis/denis.db
 denis run --public-url https://denis.example.com   # the address people type; enables passkeys over HTTPS
 denis run --threat-list bad-ips.txt --flows        # alert on contact with known-bad addresses
 denis serve --db copy.db            # look at a database (a backup, a copy) without capturing anything
-denis backup /safe/place/denis-backup.db           # verified copy of the database, while running
+sudo -u denis denis backup /safe/place/denis-backup.db --db /var/lib/denis/denis.db   # verified copy, while running (installed server)
 denis --help                        # everything
 ```
 
@@ -210,8 +214,8 @@ Ako ho spustiť ako službu, pozri [Nasadenie](deployment.md).
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „Viac v dokumentácii“ v ňom vedie sem.
 
 * Kontrolný zoznam toho, čo nová inštalácia zvyčajne potrebuje: vaša sieť, zabezpečenie prihlasovania, upozornenia, kolegovia, zálohy a váš branding. Každá položka sa zafarbí na zeleno, keď je naozaj hotová.
 
-<!-- source-sha256: 0cf4bc198d0954fb12333b80b725c4737693b4a1c0d6ee25f01ca9c6da4918b9 -->
+<!-- source-sha256: cdb8a7b1779fa81b8b542a3de04debc7ad1ffe12227c4417825f598af2af84a5 -->

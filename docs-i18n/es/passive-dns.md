@@ -22,15 +22,15 @@ dispositivo.
 ## Qué puede ver DENIS: la ubicación lo decide todo
 
 El DNS pasivo solo lee las respuestas que cruzan una interfaz en la que DENIS realmente captura. Un mapa de nombres
-vacío en una instalación conectada a un puerto de conmutador corriente es el resultado esperado, no un error: mire la
+vacío en una instalación conectada a un puerto de switch corriente es el resultado esperado, no un error: mire la
 tarjeta de estado (abajo) antes de suponer que algo va mal.
 
 | Dónde escucha DENIS | Qué registra el DNS pasivo |
 |---|---|
-| Un espejo/SPAN del conmutador de acceso, o del puerto LAN del router | Las respuestas de todos los clientes, del resolutor local y de resolutores externos. La imagen completa. |
+| Un espejo/SPAN del switch de acceso, o del puerto LAN del router | Las respuestas de todos los clientes, del resolutor local y de resolutores externos. La imagen completa. |
 | DENIS se ejecuta en el propio resolutor (un equipo con Pi-hole, un router) | Todas las respuestas que envía: sus propias tramas, aceptadas a propósito. Imagen completa. |
 | Un espejo solo del enlace WAN | Solo las búsquedas del propio router hacia arriba. Cada nombre se atribuye al **router** (es el cliente en ese tramo): correcto, pero inútil por dispositivo. |
-| Un puerto de conmutador corriente, sin espejo | Nada sobre otros dispositivos. La tarjeta de estado explica por qué. |
+| Un puerto de switch corriente, sin espejo | Nada sobre otros dispositivos. La tarjeta de estado explica por qué. |
 | Cualquier ubicación, con clientes que usan DoH o DoT (DNS seguro de los navegadores, DNS privado de Android, perfiles de DNS cifrado de Apple) | Nada para esas búsquedas: son HTTPS o TLS, no DNS en claro. DoT aparece como un enlace de flujo `tcp/853`, pero su contenido es invisible; DoH, ni eso. `dns_resolver_changed` (abajo) no ve a un dispositivo que se ha pasado por completo a uno de ellos. |
 
 Necesita contabilidad de tráfico (`--flows`) o una interfaz espejo, el mismo requisito que el
@@ -81,7 +81,7 @@ dominio conocido como malicioso pero nunca llegó a él» sigue siendo útil sab
 intentó. A DENIS se le indica, en su propia instrucción, que nunca describa una simple búsqueda como un contacto.
 
 Cuando la cobertura es parcial (el DNS pasivo es un ajuste por recolector), la respuesta señala que los nombres solo se
-registran en los recolectores que lo tienen activado, siempre que al menos una sede que usted puede leer lo tenga
+registran en los recolectores que lo tienen activado, siempre que al menos un sitio que usted puede leer lo tenga
 desactivado.
 
 ## La alerta `dns_resolver_changed`
@@ -103,11 +103,13 @@ La puntuación, con palabras: 40 puntos de base por un resolutor que este dispos
 | el servidor DNS que reparte ahora su propio servidor DHCP (probablemente solo una renovación de la concesión) | −30 |
 | usado ya por al menos otros 3 dispositivos de aquí (un resolutor asentado) | −20 |
 
-Una alerta por dispositivo cada seis horas; si tres o más dispositivos pasan al *mismo* resolutor nuevo en una hora,
-todos se registran, pero solo los tres primeros generan alerta; el resto recibe una nota de que esto parece un cambio
+Una alerta por dispositivo cada seis horas. Otro resolutor nuevo que el dispositivo use dentro de esas seis horas no
+se olvida (desde la 4.10.1): se notifica cuando el dispositivo lo vuelve a usar después de que hayan pasado, y cada
+resolutor se notifica una vez. Si tres o más dispositivos pasan al *mismo* resolutor nuevo en una hora, todos se
+registran, pero solo los tres primeros generan alerta; el resto recibe una nota de que esto parece un cambio
 deliberado en toda la red, junto con `dhcp_options_changed`. Cuando esta regla salta, suprime durante diez minutos la
-alerta `new_destination` correspondiente en el puerto 53, así que un cambio de resolutor produce una alerta, no dos más
-un incidente combinado espurio.
+alerta `new_destination` correspondiente en el puerto 53, así que un cambio de resolutor produce una alerta, no dos
+más un incidente combinado espurio.
 
 *Falso positivo típico:* usted (o el usuario) cambió de proveedor de DNS, activó un cliente VPN o sustituyó el router.
 La alerta lo dice claramente en su texto «se puede ignorar si», y no hace falta hacer nada cuando eso es lo que ha
@@ -129,7 +131,7 @@ las [conexiones que se guardan con una alerta](alerting.md#las-conexiones-detrá
 * la **cadena CNAME**: los nombres por los que pasó la respuesta, en orden. Se guardan los cuatro primeros; si hay más,
   se muestra el último de toda la cadena después de «…».
 
-**Sin registrar** (nunca 0 ni «ninguno») aparece en los nombres registrados antes de la 4.10.0 y en los nombres de un
+**No registrado** (nunca 0 ni «ninguno») aparece en los nombres registrados antes de la 4.10.0 y en los nombres de un
 agente antiguo. La [caché de respuestas](#límites-y-retención) no cambia ninguno de los dos valores: una respuesta
 repetida dice su propio tiempo de vida.
 
@@ -147,6 +149,8 @@ repetida dice su propio tiempo de vida.
   de la que salió la consulta, así que un dispositivo de la red no puede colocar respuestas falsas a otro. Una consulta
   y su respuesta vistas en interfaces distintas de un mismo DENIS (un TAP con una interfaz por sentido) se emparejan.
   Cada cliente puede tener como máximo 256 consultas a la espera de respuesta.
+* Los resolutores que responden en un sitio se recuerdan durante 24 horas después de su última respuesta (4.10.1), así
+  que un ordenador que respondió DNS para otros una vez no se queda fuera del registro para siempre.
 * **Listas de amenazas (4.5).** Con el DNS pasivo activado, la búsqueda de un nombre que figura en una de sus
   [listas de amenazas](threat-lists.md) genera [`threat_list_domain`](detection-rules.md). Mientras exista una
   lista con nombres, DENIS guarda además en memoria, por dispositivo, las direcciones que se le respondieron, durante
@@ -208,4 +212,4 @@ en la red, igual que con cualquier otra supervisión que introduzca. Mantener co
 borrar lo registrado) cuando ya no haga falta son las dos formas más sencillas de limitar cuántos de esos datos quedan
 por ahí.
 
-<!-- source-sha256: b9cad84afb98a5a07936d46717bb44335427aeb87d400b7c4f90e2d37ba24c08 -->
+<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->

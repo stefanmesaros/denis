@@ -2,7 +2,7 @@
 
 *Traducción automática, no revisada por un hablante nativo; prevalece la [página en inglés](../../docs/traffic.md).*
 
-La página **Tráfico** (grupo de menú *Operación*, antes de *Eventos*; dirección `#traffic`) es una sola lista de aquello
+La página **Tráfico** (grupo de menú *Registros*; dirección `#traffic`) es una sola lista de aquello
 con lo que han hablado los dispositivos de su red, lo más reciente primero, sobre **todos los dispositivos**. Es el mismo
 registro que muestra la pestaña *Tráfico* propia de cada dispositivo, con filtros, para que pueda preguntar «qué
 dispositivos hablaron con esta dirección», «quién usó el puerto 3389 en la última hora» o «a qué se resolvió un nombre»
@@ -10,13 +10,13 @@ sin abrir los dispositivos uno a uno.
 
 ![La página Tráfico con datos de demostración: una fila por dispositivo, dirección remota y servicio, con el protocolo, la dirección, el puerto remoto, el nombre consultado y notas como puerto de servicio estimado. Los dispositivos y las direcciones son ficticios.](../../docs/img/traffic.png)
 
-**Quién puede abrirla.** Toda persona con sesión iniciada, sea cual sea su rol. Una persona limitada a algunas sedes ve
-solo los dispositivos de esas sedes, y ninguna fila ni recuento de otra. Un **token de API no puede leerla** (un token es
+**Quién puede abrirla.** Toda persona con sesión iniciada, sea cual sea su rol. Una persona limitada a algunos sitios ve
+solo los dispositivos de esos sitios, y ninguna fila ni recuento de otra. Un **token de API no puede leerla** (un token es
 la forma en que los registros salen en bloque): las rutas responden `403 token_refused`. Un técnico de un proveedor de
 servicios gestionados puede buscar en un cliente cada vez; no hay búsqueda entre clientes, y un técnico **no puede
 exportar**.
 
-**Con qué seguridad.** Todo lo de esta página es comportamiento documentado del código de la 4.9.0. La velocidad de la
+**Qué tan seguro.** Todo lo de esta página es comportamiento documentado del código de la 4.9.0. La velocidad de la
 búsqueda en una base de datos grande todavía no se ha medido en una instalación real: las cifras de presupuesto de más
 abajo son mejores estimaciones.
 
@@ -41,7 +41,7 @@ diez segundos, una por tramo de actividad (termina tras 60 segundos de silencio 
 siguiente dice *continuación*). El **puerto de origen** de una línea es el puerto del cliente de su primer paquete (el
 del propio dispositivo cuando él abrió la conexión, el del otro lado cuando la abrió el otro lado), con la nota *más
 puertos de origen posibles*: un tramo de actividad puede contener muchas conexiones, y solo se registra el puerto del
-primer paquete. La captura lee el conmutador una vez por ventana de diez segundos, así que la primera ventana después de
+primer paquete. La captura lee el switch una vez por ventana de diez segundos, así que la primera ventana después de
 activar el registro (o después de que DENIS arranque) no lleva puertos de origen: una línea que se abre en ella toma el
 puerto de su ventana siguiente, si llega antes de que se escriba la línea (30 segundos después de su inicio); una línea
 que termina dentro de esa primera ventana, o que se escribe antes, no tiene ninguno. Las líneas registradas antes de que
@@ -50,6 +50,11 @@ dirección solo se conoce para el tráfico entre dos dispositivos. Los campos de
 cerró, un restablecimiento, «abierta desde fuera») están en la respuesta y en la página, y están vacíos hasta que DENIS
 registre conexiones individuales desde la captura; la página muestra `–` para ellos entretanto.
 
+* **Los bytes** cuentan cada paquete por su longitud en la red. Un paquete dividido en fragmentos IP cuenta entero
+  (desde la 4.10.1; antes, solo su primer fragmento): los demás fragmentos se suman a la conexión del primero. Cuando
+  DENIS no vio el primer fragmento, o lo vio el último, los bytes de una conexión a Internet están en una fila propia
+  con el puerto 0, y entre dos dispositivos suyos no se cuentan. Un espejo que entrega cada paquete dos veces cuenta
+  los fragmentos dos veces (vea [duplicados](deployment.md)).
 * **Visto por última vez** es, para una relación, el inicio de la última ventana de captura de diez segundos en la que se
   vio, no la hora de cada conexión; para una línea de conexión es el **inicio** de la línea (una línea no se mueve cuando
   continúa).
@@ -221,8 +226,10 @@ muestra `–`, nunca «Cargando…». El recuento de la línea de estado («regi
 que un filtro de país, ASN o nombre dejó fuera porque la caché *no tiene ningún valor* para la dirección, lo que incluye
 una dirección que se consultó y no tiene ninguno.
 
-Un filtro de dispositivo escrito `!text` («no este dispositivo») es el único que se aplica en el navegador, a las filas
-leídas.
+Un filtro de dispositivo (nombre de host, nombre del dispositivo, dirección, dirección de hardware) es una parte del
+texto, en mayúsculas o minúsculas; `=text` es exactamente ese texto. Un filtro de dispositivo escrito `!text` o
+`!=text` («no este dispositivo») es el único que se aplica en el navegador, a las filas leídas. **Solo esto** y **Esto
+no** de una celda de dispositivo usan las formas exactas (4.10.1).
 
 Un valor erróneo (por ejemplo, `203.0.113.0/33`) se indica bajo el campo y no se envía nada.
 
@@ -246,12 +253,12 @@ La página solo **lee** tres tablas indexadas por tiempo (las relaciones y los n
 las líneas de conexión por su inicio). Nunca ralentiza la captura: nada se ejecuta en un proceso de captura, en la vía de
 flujos ni en el volcado de 30 segundos.
 
-* Una búsqueda recorre las filas más nuevas en **porciones de 5000 filas** de una tabla y devuelve la conexión a la base
-  de datos entre porción y porción. Un filtro sobre exactamente un dispositivo lee las líneas de ese dispositivo por su
-  propio índice; los demás filtros de una línea (puertos, transporte, dirección, protocolo, fin, una dirección) se
-  comprueban dentro de la porción, así que en una tabla grande un filtro que coincide con poco dice «Buscado hasta» antes
-  en el tiempo que uno que coincide con mucho. Cuando la base de datos tiene una segunda conexión de lectura
-  (`DENIS_SQLITE_READ_CONNECTION`), las porciones la usan.
+* Una búsqueda recorre las filas más nuevas en **porciones de 5000 filas** de una tabla y devuelve la conexión a la
+  base de datos entre porción y porción. Un filtro sobre exactamente un dispositivo lee las líneas de ese dispositivo
+  por su propio índice; los demás filtros de una línea (puertos, transporte, dirección, protocolo, fin, una dirección)
+  se comprueban dentro de la porción, así que en una tabla grande un filtro que coincide con poco dice «Buscado hasta»
+  antes en el tiempo que uno que coincide con mucho. Cuando la base de datos tiene una segunda conexión de lectura (lo
+  predeterminado desde la 4.10.1), las porciones la usan.
 * Una búsqueda tiene un **presupuesto** (40 porciones, 200 000 filas o 1,5 segundos; mejor estimación, por medir; los
   filtros de país, ASN y nombre inverso cuentan contra el mismo presupuesto). Cuando se agota, la página dice
   **«Buscado hasta 12 Dec 09:14.»** con **Buscar más atrás**, y nunca «no se encontró nada»: las filas más antiguas
@@ -267,8 +274,8 @@ flujos ni en el volcado de 30 segundos.
   mientras la pestaña del navegador está oculta, mientras escribe en un filtro, mientras hay un menú abierto y mientras
   se muestran registros antiguos. Una lectura que falla deja las últimas filas en la página, atenuadas, bajo un mensaje
   con su hora; nunca se muestra como una lista vacía. Una lectura sin respuesta tras 45 segundos (un portátil que se
-  durmió, una VPN caída) se abandona igual (*No se puede llegar al servidor*), así que la siguiente vuelta lee de nuevo.
-  La marca nombra además quién pregunta (cuenta, rol y acceso a sedes), así que un cambio en su acceso siempre produce una
+  durmió, una VPN caída) se abandona igual (*No se puede contactar con el servidor*), así que la siguiente vuelta lee de nuevo.
+  La marca nombra además quién pregunta (cuenta, rol y acceso a sitios), así que un cambio en su acceso siempre produce una
   lectura completa.
 * Las filas se mueven: una relación vista de nuevo pasa arriba (una línea de conexión no: se queda en su inicio). Por eso
   **Buscar más atrás** puede perderse una fila que subió tras la primera lectura; la siguiente actualización la muestra
@@ -277,16 +284,25 @@ flujos ni en el volcado de 30 segundos.
 ## Exportar a CSV
 
 **Exportar CSV**, en la barra de herramientas, descarga las filas de los filtros de la página (el mismo intervalo de
-tiempo y los mismos filtros que la búsqueda, lo más reciente primero) como un archivo CSV, `denis-traffic.csv`. Se ofrece
-a toda persona con sesión iniciada, nunca a un token de API y nunca por el canal del MSP. Las filas de sedes que no puede
-leer no se escriben ni se cuentan.
+tiempo y los mismos filtros que la búsqueda, lo más reciente primero) como un archivo CSV, `denis-traffic.csv`. Se
+ofrece a toda persona con sesión iniciada, nunca a un token de API y nunca por el canal del MSP. Las filas de sitios
+que no puede leer no se escriben ni se cuentan. Mientras hay un filtro de dispositivo con `!`, el botón está
+desactivado (4.10.1): ese filtro actúa solo en la página, así que el archivo contendría los dispositivos que deja
+fuera.
 
 * **Como máximo 50 000 líneas.** La exportación recorre las mismas porciones que la búsqueda, con un presupuesto mayor
-  (400 porciones, 2 millones de filas o 30 segundos; mejor estimación, por medir) y una pausa mayor entre porciones, así
-  que nunca retiene la base de datos mucho tiempo. Un archivo que no contiene todo lo que coincide termina con una línea
-  de comentario que dice por qué: `# Incomplete: stopped at 50000 lines ...` o `# Incomplete: the search budget was
-  spent; relations and names last seen before 2026-12-12T09:14:00Z, and connection lines started before it, were not
-  searched ...` (una línea de conexión se sitúa por su inicio). Acote los filtros o el intervalo y exporte de nuevo.
+  (400 porciones, 2 millones de filas o 30 segundos; mejor estimación, por medir) y una pausa mayor entre porciones,
+  así que nunca retiene la base de datos mucho tiempo. Un archivo que no contiene todo lo que coincide termina con una
+  línea de comentario que dice por qué: `# Incomplete: stopped at 50000 lines ...` o `# Incomplete: the search budget
+  was spent; relations and names last seen before 2026-12-12T09:14:00Z, and connection lines started before it, were
+  not searched ...` (una línea de conexión se sitúa por su inicio). Acote los filtros o el intervalo y exporte de
+  nuevo. Los 30 segundos cuentan solo la lectura de la base de datos, no el tiempo que su navegador necesita para
+  recibir el archivo (4.10.1); una transferencia de más de media hora termina con `# Incomplete: the transfer took too
+  long ...`.
+* Una relación o un nombre se sitúa por cuándo se **vio por última vez**. Lo que se vuelve a ver mientras se escribe
+  el archivo, antes de que llegara su turno, pasa a un momento que la exportación ya ha dejado atrás y no está en el
+  archivo; lo mismo vale para las páginas más antiguas de una búsqueda. Una nueva búsqueda o exportación lo muestra.
+  Las líneas de conexión conservan su lugar, porque un inicio no cambia.
 * Si la base de datos no se puede leer a medio camino, la descarga **falla** (el navegador muestra un error); nunca
   termina como un archivo más corto que parezca completo. Un fallo antes de la primera línea es una respuesta de error
   (`traffic_unavailable`).
@@ -369,4 +385,4 @@ Faltan una columna de Duración y otra de Fin (el detalle del registro muestra a
 terminó una línea (la API tiene `end`) y para el protocolo por contenido (la API tiene `proto_name`), y las líneas de
 conexión en la sección Tráfico propia de un dispositivo.
 
-<!-- source-sha256: 60c3c2dcdd4018c0d1d6c46b383e44aac2c153883d4c9ea2c0ffab63af88151b -->
+<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->

@@ -47,10 +47,16 @@ first_password_hint() {
 case "$1" in
   demo)
     shift
-    if [ ! -f "$DB" ]; then
+    # The demo data is loaded into a file of its own and gets the name $DB only when it is complete: a load that was
+    # interrupted is done again, and whatever is at $DB is never deleted or replaced.
+    if [ ! -e "$DB" ]; then
       echo "docker-entrypoint: no database at $DB yet -- loading the built-in demo data"
       first_password_hint
-      denis demo --db "$DB" load
+      rm -f "$DB.demo-part"*
+      denis demo --db "$DB.demo-part" load
+      [ ! -s "$DB.demo-part-wal" ] || { echo "docker-entrypoint: the demo data was not written to its end" >&2; exit 1; }
+      mv -n "$DB.demo-part" "$DB"
+      rm -f "$DB.demo-part"*
     fi
     exec denis serve --db "$DB" "$@"
     ;;

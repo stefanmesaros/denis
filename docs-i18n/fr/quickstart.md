@@ -76,17 +76,20 @@ Sur une nouvelle installation, il commence par cinq étapes : *Installation*, *O
 
 ![La première question de l’assistant de configuration : d’où DENIS obtient votre réseau, avec contrôleur, réseau propre, port miroir et données d’exemple à cocher](../../docs/img/start-question.png)
 
-1. **D’où est-ce que je tiens mon réseau ?** (nouvelles installations uniquement ; sur une installation mise à jour, la question se trouve derrière *Changer la façon dont DENIS obtient
-   votre réseau*.) Cochez tout ce que vous avez : un **contrôleur ou un pare-feu** que DENIS peut lire (UniFi, Meraki,
-   Omada, FortiGate, MikroTik, Proxmox, Hyper-V, un contrôleur sans fil Cisco 9800), le **réseau de la machine elle-même** (toujours actif),
-   un **port miroir (SPAN)**, ou des **données d’exemple** (une entreprise inventée, clairement signalée). Répondez ensuite si DENIS peut demander aux
-   appareils de ce réseau qui ils sont (ARP et ping toutes les cinq minutes ; les appareils industriels ne sont jamais interrogés par ping). Vos
-   réponses sont conservées si vous fermez la page.
-2. **Lisez votre contrôleur** (si vous l’avez coché). Choisissez le produit, créez une clé ou un compte en lecture seule comme l’indique la page, appuyez sur
+1. **D’où vient mon réseau ?** (nouvelles installations uniquement ; sur une installation mise à jour,
+   la question se trouve derrière *Changer la façon dont DENIS obtient votre réseau*.) Cochez tout ce que vous avez :
+   un **contrôleur ou un pare-feu** que DENIS peut lire (UniFi, Meraki, Omada, FortiGate, MikroTik, Proxmox, Hyper-V,
+   un contrôleur sans fil Cisco 9800), le **réseau de la machine elle-même** (toujours actif), un **port miroir
+   (SPAN)**, ou des **données d’exemple** (une entreprise inventée, clairement signalée). Répondez ensuite si DENIS
+   peut demander aux appareils de ce réseau qui ils sont (ARP et ping toutes les cinq minutes ; les appareils
+   industriels ne sont jamais interrogés par ping). Vos réponses sont conservées si vous fermez la page. Quand vous
+   les modifiez plus tard, la page part de ce que DENIS fait maintenant (aussi quand cela a été changé dans les
+   Réglages), et le sondage ne change que si vous modifiez la réponse qui le concerne (4.10.1).
+2. **Lire votre contrôleur** (si vous l’avez coché). Choisissez le produit, créez une clé ou un compte en lecture seule comme l’indique la page, appuyez sur
    *Tester la connexion*, puis sur *Enregistrer et lire*. DENIS ne lit que la liste des clients et des appareils ; il ne change rien sur le
    contrôleur, et rien ne peut bloquer quoi que ce soit depuis cet endroit. Les produits dont la lecture n’a pas été vérifiée sur du matériel réel
    sont marqués *Expérimental*. La première lecture prend une à deux minutes ; la page affiche ensuite ce qui a été lu.
-3. **Qui DENIS doit-il informer ?** Une adresse e-mail et votre serveur de messagerie. DENIS n’envoie un e-mail de test que lorsque vous appuyez
+3. **Qui doit recevoir des nouvelles de DENIS ?** Une adresse e-mail et votre serveur de messagerie. DENIS n’envoie un e-mail de test que lorsque vous appuyez
    sur le bouton, et le mot de passe est stocké chiffré. Vous pouvez à la place utiliser Slack, Teams ou un webhook sous *Alertes sortantes*.
 4. **La liste de contrôle.** DENIS juge lui-même chaque étape d’après ce qui est réellement configuré ; il ne considère jamais un clic comme une preuve. Chaque
    étape a une phrase, un bouton et, une fois accomplie, la preuve (par exemple « La capture tourne sur eth0 »). Elle indique
@@ -107,9 +110,10 @@ Sur une nouvelle installation, il commence par cinq étapes : *Installation*, *O
    Sous **Quand vous aurez le temps** (fermé jusqu’à ce que les premières étapes soient terminées ou ignorées) : ce que rien ne gère, la sécurité
    de la connexion, vos collègues, les sauvegardes et les rapports, donner un nom à vos trois appareils les plus importants, lire un contrôleur et un
    port miroir (tous deux facultatifs), et votre image de marque (facultatif).
-5. **Votre réseau, premier coup d'œil.** Trois chiffres (appareils, appareils inconnus, appareils qu’aucun outil de gestion ne connaît), ce que DENIS **ne**
-   voit **pas** (par exemple : sans port miroir, il voit quels appareils existent, pas à qui ils parlent), et ce qui est activé
-   et désactivé (le blocage est désactivé, rien ne nous est envoyé).
+5. **Votre réseau, premier coup d'œil.** Trois chiffres (appareils, appareils inconnus, appareils qu’aucun outil de
+   gestion ne connaît), ce que DENIS **ne** voit **pas** (par exemple : sans port miroir, il voit quels appareils
+   existent, pas à qui ils parlent), et ce qui est activé et désactivé (si DENIS bloque de lui-même, selon le réglage
+   ; c’est désactivé sauf si un administrateur l’a activé ; rien ne nous est envoyé).
 
 ![Le premier coup d’œil de l’assistant de configuration : les cinq étapes, la liste de contrôle, trois chiffres, ce que DENIS ne voit pas et ce qui est activé et désactivé](../../docs/img/start-first-look.png)
 
@@ -132,10 +136,12 @@ rapportent), et non « tout va bien ». Chaque personne ne voit que les sites qu
 *Perte de surveillance* : l’état du commutateur lui-même n’est alors pas connu. Les lignes sur les commutateurs viennent de
 l’[état des ports](switches.md#état-des-ports--trafic-erreurs-et-redémarrages-expérimental-460) (Expérimental).
 
-**Le résumé hebdomadaire.** Si vous l’activez (dans Démarrage, ou sous *Alertes sortantes*), DENIS envoie un e-mail par semaine avec des comptages : appareils nouveaux
-et inconnus, alertes par gravité, ce qu’il n’a pas pu voir et la prochaine chose à faire. Il ne contient aucune adresse d’appareil.
-Le lien qu’il contient ouvre votre console et exige de se connecter. Le résumé est **uniquement en anglais** ; la console, elle, est
-traduite. *En envoyer un maintenant* l’envoie aussitôt ; le jour et l’heure sont à votre choix. Les routes correspondantes sont listées dans l’[API](api.md#toutes-les-routes).
+**Le résumé hebdomadaire.** Si vous l’activez (dans Démarrage, ou sous *Alertes sortantes*), DENIS envoie un e-mail
+par semaine avec des comptages : appareils nouveaux et inconnus, alertes par gravité, les incidents ouverts (comme sur
+la page Incidents), ce qu’il n’a pas pu voir et la prochaine chose à faire. Il ne contient aucune adresse d’appareil.
+Le lien qu’il contient ouvre votre console et exige de se connecter. Le résumé est **uniquement en anglais** ; la
+console, elle, est traduite. *En envoyer un maintenant* l’envoie aussitôt ; le jour et l’heure sont à votre choix. Les
+routes correspondantes sont listées dans l’[API](api.md#toutes-les-routes).
 
 ## 3. Explorer avec des données de démonstration (facultatif)
 
@@ -171,7 +177,7 @@ le même travail en plus détaillé.
 6. **Réglez le bruit.** Onglet *Règles* : chaque détection, avec son poids et ses seuils. Une règle trop bruyante pour
    vous (par exemple les nouvelles destinations sur les portables) peut être atténuée, sans être désactivée
    ([détails](detection-rules.md)).
-7. **Sécurisez la console.** Ajoutez une **passkey** ou une application d’authentification (cliquez sur votre nom → *Mon compte*), créez un
+7. **Sécurisez la console.** Ajoutez une **clé d’accès** ou une application d’authentification (cliquez sur votre nom → *Mon compte*), créez un
    compte nominatif par personne, et exigez une deuxième étape sous *Réglages → Connexion et sécurité*. HTTPS est déjà activé
    (un certificat auto-signé ; faites confiance à l’autorité de certification DENIS ou installez le vôtre, voir
    [Déploiement](deployment.md#accéder-à-linterface-en-sécurité-https-est-activé-par-défaut)).
@@ -189,7 +195,7 @@ denis run --db /var/lib/denis/denis.db
 denis run --public-url https://denis.example.com   # the address people type; enables passkeys over HTTPS
 denis run --threat-list bad-ips.txt --flows        # alert on contact with known-bad addresses
 denis serve --db copy.db            # look at a database (a backup, a copy) without capturing anything
-denis backup /safe/place/denis-backup.db           # verified copy of the database, while running
+sudo -u denis denis backup /safe/place/denis-backup.db --db /var/lib/denis/denis.db   # verified copy, while running (installed server)
 denis --help                        # everything
 ```
 
@@ -214,4 +220,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Une liste de contrôle de ce dont une nouvelle installation a généralement besoin : votre réseau, la sécurité de la connexion, les notifications, les collègues, les sauvegardes et votre image de marque. Chaque élément devient vert quand il est réellement accompli.
 
-<!-- source-sha256: 0cf4bc198d0954fb12333b80b725c4737693b4a1c0d6ee25f01ca9c6da4918b9 -->
+<!-- source-sha256: cdb8a7b1779fa81b8b542a3de04debc7ad1ffe12227c4417825f598af2af84a5 -->

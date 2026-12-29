@@ -39,17 +39,20 @@ konfiguriert.
 Weitere Befehle: `denis tenant list`, `denis tenant suspend <id>` / `resume <id>` und
 `denis tenant limit <id> [key] [value]` (unten).
 
-**Einen Mandanten zu sperren hält alles an, ohne Neustart.** Ein laufendes `denis run` bemerkt die Änderung innerhalb weniger
-Sekunden: Die Agenten des Mandanten erhalten `503`, seine Konsole lehnt Anfragen ab, und jede seiner Hintergrundaufgaben
-(Benachrichtigungskanäle, SIEM-Export, Connectoren der Portsteuerung, Cloud- und Scanner-Importe, Backups, Autopilot und dessen
-Telefonabonnenten) wird gestoppt. Zwei Aufgaben laufen weiter, weil eine Sperre neue Arbeit stoppt und nie den Weg zurück:
-diejenige, die Durchsetzungsaktionen freigibt, wenn ihre Zeit endet, und diejenige, die das Aktionsjournal mit den Geräten
-vergleicht. Eine für eine Stunde gesetzte Sperre endet auch nach der Stunde, während der Mandant gesperrt ist. Seit 4.6.2 liest
-die zweite nur und gibt nur frei, während der Mandant gesperrt ist (oder nicht mehr im Control Store steht): Eine auf dem Gerät
-abgeschwächte Sperre wird nicht wiederhergestellt, und die Aktion sagt, warum (*Dieser Mandant ist gesperrt*). Nichts wird
-gelöscht, und die Agenten behalten ihren Puffer und senden ihn nach einer Wiederaufnahme. `resume` akzeptiert die Agenten sofort
-wieder und startet die Aufgaben, die neu aufgebaut werden können; die wenigen, die etwas besitzen, das sich nicht neu aufbauen
-lässt (einmalige Aufgaben), bleiben bis zum nächsten Neustart von DENIS gestoppt.
+**Einen Mandanten zu sperren hält alles an, ohne Neustart.** Ein laufendes `denis run` bemerkt die Änderung innerhalb
+weniger Sekunden: Die Agenten des Mandanten erhalten `503`, seine Konsole lehnt Anfragen ab, und jede seiner
+Hintergrundaufgaben (Benachrichtigungskanäle, SIEM-Export, Connectoren der Portsteuerung, Cloud- und Scanner-Importe,
+Backups, Autopilot und dessen Telefonabonnenten) wird gestoppt. Zwei Aufgaben laufen weiter, weil eine Sperre neue
+Arbeit stoppt und nie den Weg zurück: diejenige, die Durchsetzungsaktionen freigibt, wenn ihre Zeit endet, und
+diejenige, die das Aktionsjournal mit den Geräten vergleicht. Eine für eine Stunde gesetzte Sperre endet auch nach der
+Stunde, während der Mandant gesperrt ist. Seit 4.6.2 liest die zweite nur und gibt nur frei, während der Mandant
+gesperrt ist (oder nicht mehr im Control Store steht): Eine auf dem Gerät abgeschwächte Sperre wird nicht
+wiederhergestellt, und die Aktion sagt, warum (*Dieser Mandant ist gesperrt*). Seit 4.10.1 gilt das auch, wenn DENIS
+gestartet wird, während ein Mandant gesperrt ist: Der Mandant wird nur mit diesen zwei laufenden Aufgaben geladen, und
+eine Wiederaufnahme braucht keinen Neustart. Nichts wird gelöscht, und die Agenten behalten ihren Puffer und senden
+ihn nach einer Wiederaufnahme. `resume` akzeptiert die Agenten sofort wieder und startet die Aufgaben, die neu
+aufgebaut werden können; die wenigen, die etwas besitzen, das sich nicht neu aufbauen lässt (einmalige Aufgaben),
+bleiben bis zum nächsten Neustart von DENIS gestoppt.
 
 ### Limits und die Positivliste für ausgehende Verbindungen (vom MSP gesetzt, nicht vom Mandanten)
 
@@ -64,9 +67,10 @@ denis tenant limit acme ingest.agent_backup_quota_mb     # no value: back to the
 
 | Schlüssel | Bedeutung | Standard |
 |---|---|---|
-| `ingest.max_concurrent_applies` | Agentenberichte, die gleichzeitig angewendet werden (oder auf die Anwendungssperre des Mandanten warten). Weitere werden mit `429` und `Retry-After` beantwortet; Agenten versuchen es erneut. Beim Start gelesen. | 4 (1-64) |
+| `ingest.max_concurrent_applies` | Agentenberichte, die gleichzeitig angewendet werden (oder auf die Anwendungssperre des Mandanten warten). Weitere werden mit `429` und `Retry-After` beantwortet; Agenten versuchen es erneut. Ein Agent hat höchstens einen davon (4.10.1). Beim Start gelesen. | 4 (1-64) |
 | `ingest.max_requests_per_minute` | Anfragen pro Minute für ein Agenten-Token (`429` darüber hinaus). `0` = kein Limit. | 120 |
 | `ingest.agent_backup_quota_mb` | Gesamtgröße der Backups, die die Agenten dieses Mandanten hochladen dürfen (wobei zählt, was das Beschneiden auf die Behaltezahl freigibt). Darüber erhält ein Upload `507`, und Zustand zeigt diesem Mandanten eine Warnung. `0` = kein Limit. Ein einzelner Upload bleibt auf 500 MiB begrenzt. | 20480 |
+| `storage.own_backups_max` | Wie viele eigene Backups der Mandant haben darf, von Hand und nach Zeitplan zusammen, an allen Orten (4.10.1). An der Grenze wird ein Backup von Hand abgelehnt (`507`, Code `tenant_backup_limit`), und ein geplantes nimmt den Platz des ältesten geplanten ein (gibt es keines, wird es abgelehnt und als fehlgeschlagenes Backup gemeldet). Das Senken der Grenze entfernt nichts. Unabhängig davon wird kein Backup erstellt, das weniger als 5 % der Platte (höchstens 5 GiB) frei ließe. `0` = keine Grenze. | 30 |
 | `egress.allow` | Adressen, CIDR-Netze oder Hostnamen, die die Integrationen des Mandanten erreichen dürfen, obwohl sie privat sind (siehe unten). | leer |
 
 Die Limits gelten für ein laufendes DENIS innerhalb von Sekunden. Kann der Control Store für einen Moment nicht gelesen werden,
@@ -102,16 +106,35 @@ denis tenant import acme --from acme-2026-10-01.db --name "Acme"
 ```
 
 `export` schreibt die Datenbank eines Mandanten als eigenständige DENIS-Datenbank heraus: bei laufendem DENIS sicher
-ausführbar, mit `denis serve --db` zu öffnen, als eigene Installation lauffähig oder anderswo importierbar.
-`default` exportiert die eigene Datenbank der Installation. `import` holt eine eigenständige Datenbank (die `denis.db` einer
-Installation, ein Backup, den Export einer anderen Installation) als neuen Mandanten herein; die Quelldatei wird nie geändert.
-Bei den Agenten eines importierten Kunden muss das vorhandene Token mit dem Präfix des Mandanten neu geschrieben werden
+ausführbar, mit `denis serve --db` zu öffnen, als eigene Installation lauffähig oder anderswo importierbar. `default`
+exportiert die eigene Datenbank der Installation. `import` holt eine eigenständige Datenbank (die `denis.db` einer
+Installation, ein Backup, den Export einer anderen Installation) als neuen Mandanten herein; die Quelldatei wird nie
+geändert. Nach einem Import meldet sich jeder neu an (ab 4.10.1); Konten und Passwörter sind so, wie sie beim
+Erstellen der Datei waren; gehen Sie sie also durch, wenn seither eines abgeschaltet oder geändert wurde. Bei den
+Agenten eines importierten Kunden muss das vorhandene Token mit dem Präfix des Mandanten neu geschrieben werden
 (`dat_<id>_…` statt `dat_…`): Token werden als Hash gespeichert, DENIS kann das also nicht für Sie tun.
 
-**Einen Mandanten entfernen.** `denis tenant delete acme --yes` entfernt die Registrierung (Konsolen-Hostnamen, Limits,
-Operator-Mitgliedschaften) und benennt die Datenbankdatei des Mandanten in `acme.db.deleted` um; löschen Sie diese Datei selbst,
-wenn Sie sicher sind. Auf einer PostgreSQL-Installation (`--database-url`, Experimentell) löscht es Schema und Rolle des
-Mandanten mit allem darin, endgültig. `default` kann nicht gelöscht werden.
+**Einen Mandanten entfernen.** Stoppen Sie zuerst DENIS (der Befehl lehnt ab, solange es läuft). `denis tenant delete acme --yes` entfernt die Registrierung (Konsolen-Hostnamen, Limits, Operator-Mitgliedschaften) und benennt die Datenbankdatei des Mandanten in `acme.db.deleted` um; löschen Sie diese Datei selbst, wenn Sie sicher sind. Auf einer PostgreSQL-Installation (`--database-url`, Experimentell) löscht es Schema und Rolle des Mandanten mit allem darin, endgültig. `default` kann nicht gelöscht werden. Seit 4.10.1 werden auch die Ordner des Mandanten umbenannt (seine Backups und die seiner Agenten, an jedem Ort für Backups), in `acme.deleted-<time>`; ein Ort, dessen Platte nicht da ist, wird genannt und bleibt Ihnen zum Aufräumen. Die Löschung steht im Audit-Protokoll der Installation (`tenant.delete`).
+
+Wenn Durchsetzungsaktionen des Mandanten auf seinen Geräten noch in Kraft sind (Sperren, Quarantänen, Ports), hebt
+DENIS sie nie mehr auf, sobald der Mandant weg ist; deshalb hält der Befehl seit 4.10.1 an und lässt Sie wählen:
+
+* `denis tenant delete acme --yes --release-first`: Der Befehl hebt jede Aktion auf, liest das Gerät zurück, zählt erneut, was in Kraft ist, und löscht dann den Mandanten. Lässt sich eine nicht aufheben (ein Gerät, das nicht antwortet) oder ist die Anzahl nicht null, wird nichts gelöscht, und DENIS versucht es nach seinem Start erneut.
+* `denis tenant delete acme --yes --leave-actions-in-force`: löscht den Mandanten und lässt die Aktionen endgültig auf
+  den Geräten; Sie machen sie dort von Hand rückgängig. Die Anzahl wird ins Audit-Protokoll geschrieben.
+
+Steht ein Mandant nicht mehr in der Mandantenliste, seine Datenbankdatei (auf PostgreSQL: sein Schema) ist aber noch da,
+kann der Befehl seine Aktionen nicht zählen und löscht nichts. Prüfen Sie seine Geräte und fügen Sie dann `--delete-uncounted`
+hinzu (seit 4.10.1).
+
+Sie können sie auch zuerst in der Konsole des Mandanten aufheben. Die Aufhebung wurde gegen Ersatzgeräte getestet,
+nicht über diesen Befehl auf echten Geräten (er benutzt denselben Weg wie die Aufhebung einer zeitlich begrenzten
+Aktion).
+
+**Eine ID wieder verwenden (4.10.1).** `denis tenant add` und `denis tenant import` lehnen eine ID ab, solange Dateien
+eines früheren Mandanten mit dieser ID da sind, und nennen sie: Ein neuer Kunde sieht nie die Backups des vorigen. Ein
+laufendes DENIS, das den gelöschten Mandanten noch hält, bedient den neuen nicht daraus: Die Konsole des neuen
+Mandanten antwortet `503 tenant_not_running`, und seine Agenten bekommen `503`, bis DENIS neu gestartet wird.
 
 **Mandanten in PostgreSQL (Experimentell).** `denis tenant move-to-postgres --database-url ...` kopiert den Control Store und die
 SQLite-Dateien der Mandanten in die Datenbank einer Installation, die mit `--database-url` läuft, sodass ein Knotenpaar dieselben
@@ -119,12 +142,15 @@ Mandanten betreiben kann. Stoppen Sie DENIS zuerst; `--dry-run` zeigt, was gesch
 unberührt, jede Tabelle wird danach geprüft, und der Befehl kann nach einer Unterbrechung erneut ausgeführt werden. Siehe
 [Hochverfügbarkeit](high-availability.md#das-control-schema-und-die-mandantenschemas-auf-postgresql-44).
 
-**Geheimnisse einer anderen Installation werden nicht übernommen.** Versiegelte Geheimnisse (Zugangsdaten von Connectoren,
-Webhooks und Passwörter von Kanälen, KI-Schlüssel) lassen sich nur mit dem Schlüssel der Installation lesen, die sie versiegelt
-hat. Beim Import und bei jedem späteren Start des Mandanten wird ein Geheimnis, das diese Installation nicht lesen kann, entfernt
-und als „erneut eingeben“ aufgeführt (die Einstellungen zeigen, was fehlt, derselbe Hinweis wie nach der Wiederherstellung eines
-Backups), und ein Audit-Eintrag `tenant.secrets.reentry_required` nennt sie. Er hält den Import oder den Start nie auf.
-Geheimnisse, die sich entschlüsseln lassen (ein Export aus derselben Installation), bleiben.
+**Geheimnisse einer anderen Installation werden nicht übernommen.** Versiegelte Geheimnisse (Zugangsdaten von
+Connectoren, Webhooks und Passwörter von Kanälen, KI-Schlüssel) lassen sich nur mit dem Schlüssel der Installation
+lesen, die sie versiegelt hat. Beim Import wird ein Geheimnis, das diese Installation nicht lesen kann, entfernt und
+als „erneut eingeben“ aufgeführt (die Einstellungen zeigen, was fehlt, derselbe Hinweis wie nach der Wiederherstellung
+eines Backups), und ein Audit-Eintrag `tenant.secrets.reentry_required` nennt sie. Er hält den Import nie auf.
+Geheimnisse, die sich entschlüsseln lassen (ein Export aus derselben Installation), bleiben. Bei einem späteren Start
+wird wegen eines falschen Schlüssels nichts entfernt: Lässt sich der Datenschlüssel eines Mandanten mit der aktuellen
+`secrets.key` nicht öffnen oder fehlt diese Datei, wird der Mandant nicht geöffnet (503), und seine Datenbank bleibt,
+wie sie ist, bis der richtige Schlüssel zurück ist (4.10.1).
 
 **Eine Datenbank weiß, zu welchem Mandanten sie gehört.** Jede Mandantendatenbank trägt ihre Mandanten-ID (gestempelt, wenn der
 Mandant angelegt oder importiert wird; ältere Datenbanken werden beim ersten Öffnen gestempelt). Eine in den Platz eines anderen
@@ -137,7 +163,7 @@ Getrennt von den eigenen Benutzern jedes Mandanten ist ein **Operator** ein Tech
 jedem ein eigenes Konto zu haben:
 
 ```bash
-denis operator add alex                  # prints a random password, shown once
+denis operator add alex                  # prints a one-time password, shown once
 denis operator grant alex acme editor    # role: viewer, editor or admin
 denis operator revoke alex acme
 denis operator disable alex              # ends their sessions; enable reverses it
@@ -145,12 +171,14 @@ denis operator reset-password alex
 denis operator delete alex
 ```
 
-Ein Operator meldet sich unter `/operator.html` an der eigenen Konsole der Installation an, sieht die ihm gewährten Mandanten
-und deren jeweilige Geräteanzahl, offene Warnungen, Standorte und den letzten Agentenbericht und öffnet einen, um darin mit der
-gewährten Rolle zu arbeiten. Das Audit-Protokoll dieses Mandanten verzeichnet ihn als `operator:<name>`, nicht als einen
-Benutzer des Mandanten; die eigene Anmelderichtlinie des Mandanten (SSO, verpflichtende 2FA) gilt nicht für ihn, und er kann die
-eigenen Kontoseiten des Mandanten nicht nutzen. Der Zugriff wird bei jeder Anfrage neu geprüft, sodass ein Entzug oder eine
-Deaktivierung sofort wirkt, nicht erst bei der nächsten Anmeldung.
+Ein Operator meldet sich unter `/operator.html` an der eigenen Konsole der Installation an, sieht die ihm gewährten
+Mandanten und deren jeweilige Geräteanzahl, offene Warnungen, Standorte und den letzten Agentenbericht und öffnet
+einen, um darin mit der gewährten Rolle zu arbeiten. Ein Operator mit zweitem Faktor sieht diese Zahlen erst, nachdem
+er ihn in dieser Sitzung nachgewiesen hat (4.10.1). Das Audit-Protokoll dieses Mandanten verzeichnet ihn als
+`operator:<name>`, nicht als einen Benutzer des Mandanten; die eigene Anmelderichtlinie des Mandanten (SSO,
+verpflichtende 2FA) gilt nicht für ihn, und er kann die eigenen Kontoseiten des Mandanten nicht nutzen. Der Zugriff
+wird bei jeder Anfrage neu geprüft, sodass ein Entzug oder eine Deaktivierung sofort wirkt, nicht erst bei der
+nächsten Anmeldung.
 
 **Die Befehle funktionieren, während DENIS läuft (4.9.0).** Operatoren, MSP-Kunden, Mandanten, die Portal-Domain und der
 MSP-Signaturschlüssel werden im Control Store gehalten, der Datei `control.db` im Datenverzeichnis (mit `--database-url` das
@@ -191,21 +219,35 @@ Schema `denis_control` in der Datenbank: Das Backup der Konsole sichert nur das 
 er wird durch den Dump vor einer Aktualisierung und durch das eigene Backup der Datenbank erhalten (dokumentiert; nicht auf einem
 echten PostgreSQL-Server ausgeführt).
 
-**Zweiter Faktor (4.1).** Jeder Operator kann auf der Operatorseite einen zweiten Faktor einrichten: eine Authenticator-App
-(TOTP) oder einen Passkey, eingerichtet und entfernt nur mit dem Passwort (und einem frischen Nachweis, sobald ein Faktor
-besteht). Er ist überall dort verpflichtend, nicht optional, wo ein Operator einen Kunden aus der Ferne erreicht: Das Öffnen
-eines MSP-Kunden und jede Anfrage danach brauchen einen eingerichteten Faktor und einen Nachweis in der aktuellen Sitzung, und
-gefährliche Anfragen brauchen einen Nachweis aus den letzten 10 Minuten. Das Ändern der Kundenliste des MSP braucht einen Faktor,
-einen frischen Nachweis und das Passwort.
-Seit 4.7.0 weist ein Operator, der einen Faktor eingerichtet hat, ihn auch in der aktuellen Sitzung nach, bevor er in einem
-Mandanten dieser Installation arbeitet (einschließlich `default`): **Öffnen** fragt zuerst nach dem Code oder dem Passkey, und
-jede Anfrage in den Mandanten ohne Nachweis in der Sitzung wird mit dem Code `operator_stepup_required` abgelehnt. Ein Operator
-ohne Faktor öffnet einen Mandanten dieser Installation weiterhin allein mit dem Passwort. Faktoren können nur dort eingerichtet
-und nachgewiesen werden, wo die Fernverwaltung von Kunden eingeschaltet ist (ihr Schlüssel schützt die App-Codes). Wird sie
-später ausgeschaltet, wird ein Operator mit eingerichtetem Faktor abgelehnt (`operator_stepup_required`), bis sie wieder
-eingeschaltet oder die Faktoren entfernt sind: Der Faktor wird nie übersprungen. `denis operator reset-factors <name>` entfernt
-die Faktoren eines Operators. Die Nachweiszeiten werden nur im Arbeitsspeicher gehalten, sodass ein Neustart oder ein Failover
-einen neuen Nachweis verlangt. Siehe [MSP-Verwaltung](msp-management.md).
+**Zweiter Faktor (4.1).** Jeder Operator kann auf der Operatorseite einen zweiten Faktor einrichten: eine
+Authenticator-App (TOTP) oder einen Passkey, eingerichtet und entfernt nur mit dem Passwort (und einem frischen
+Nachweis, sobald ein Faktor besteht). Er ist überall dort verpflichtend, nicht optional, wo ein Operator einen Kunden
+aus der Ferne erreicht: Das Öffnen eines MSP-Kunden und jede Anfrage danach brauchen einen eingerichteten Faktor und
+einen Nachweis in der aktuellen Sitzung, und gefährliche Anfragen brauchen einen Nachweis aus den letzten 10 Minuten.
+Das Ändern der Kundenliste des MSP braucht einen Faktor, einen frischen Nachweis und das Passwort. Seit 4.7.0 weist
+ein Operator, der einen Faktor eingerichtet hat, ihn auch in der aktuellen Sitzung nach, bevor er in einem Mandanten
+dieser Installation arbeitet (einschließlich `default`). Seit 4.10.1 fragt die Operatorseite direkt nach dem Passwort
+danach: Bis zum Nachweis zeigt sie keinen Kunden, keinen Mandanten und keine Zahl, und jede andere Anfrage dieser
+Sitzung wird abgelehnt (Code `stepup_required` auf den eigenen Routen der Operatorseite, `operator_stepup_required` in
+der Konsole eines Mandanten).
+
+**Ihn verlangen.** `denis operator require-factor on` verlangt von jedem Operator einen zweiten Faktor, auch für die
+Mandanten dieser Installation: Wer keinen hat, kann ihn nur einrichten (`operator_second_factor_required`). Eine
+Installation, deren erster Operator mit 4.10.1 oder neuer angelegt wird, beginnt damit eingeschaltet; eine bestehende
+bleibt, wie sie ist, bis Sie es einschalten (die Karte Techniker sagt es). Solange es aus ist, öffnet ein Operator
+ohne Faktor einen Mandanten dieser Installation weiterhin allein mit dem Passwort; lassen Sie also jeden Operator
+einen einrichten. `off` nimmt es zurück, und ohne ein Wort sagt der Befehl, was eingestellt ist. Ein Faktor lässt sich
+auch bei ausgeschalteter Fernverwaltung von Kunden einrichten und nachweisen; er braucht nur den geheimen Schlüssel
+der Installation. Das Einrichten des ersten Faktors eines Operators wird auf jedem Benachrichtigungskanal angekündigt,
+weil bis dahin das Passwort allein dafür genügt.
+
+`denis operator reset-factors <name>` entfernt die Faktoren eines Operators und meldet ihn seit 4.10.1 überall ab.
+Falsche Codes sperren die Sitzung, in der sie eingegeben wurden, und 25 falsche aus allen Sitzungen zusammen sperren
+die anderen Sitzungen des Operators (mit einer Ankündigung: Jemand kennt vielleicht das Passwort), nie eine, die schon
+einen Faktor nachgewiesen hat. Ein Operator behält höchstens 20 Sitzungen; eine weitere Anmeldung beendet die älteste.
+Was `denis operator` aus der Shell ändert, steht im Audit-Protokoll der Installation wie eine Änderung in der Konsole
+(`msp.technician.*`, von `command line`). Die Nachweiszeiten werden nur im Arbeitsspeicher gehalten, sodass ein
+Neustart oder ein Failover einen neuen Nachweis verlangt. Siehe [MSP-Verwaltung](msp-management.md).
 
 ## Was Isolation in der Praxis bedeutet
 
@@ -244,11 +286,13 @@ mehr funktioniert, aber dann beginnen diese Grenzen zu zählen.
   Personen abgelehnt werden. Der im Audit festgehaltene Hinweis des Imports (`tenant.secrets.reentry_required`) führt beides auf;
   setzen Sie jede aufgeführte Authenticator-App zurück (*Benutzer* oder `denis user reset-mfa`), damit die Person sie neu
   einrichtet.
-* **Der Plattenverbrauch ist nur teilweise begrenzt.** Agenten-Backups haben ein Byte-Kontingent je Mandant; das Wachstum der
-  eigenen Daten eines Mandanten wird durch seine Aufbewahrungseinstellungen begrenzt, nicht durch eine Größengrenze, sodass ein
-  Mandant die Platte für alle noch füllen kann.
-* **Ein neuer Mandant und ein beim Start gesperrter, wieder aufgenommener brauchen einen Neustart**, um ihre Aufgaben und
-  Konsole zu starten (Mandanten werden beim Start von DENIS geladen). `denis tenant delete` entfernt einen Mandanten (oben).
+* **Der Plattenverbrauch ist nur teilweise begrenzt.** Agenten-Backups haben ein Byte-Kontingent je Mandant, die
+  eigenen Backups eines Mandanten sind in ihrer Zahl begrenzt, und es wird kein Backup erstellt, das weniger als 5 %
+  der Platte (höchstens 5 GiB) frei ließe; das Wachstum der eigenen Daten eines Mandanten wird durch seine
+  Aufbewahrungseinstellungen begrenzt, nicht durch eine Größengrenze, sodass ein Mandant die Platte für alle noch
+  füllen kann.
+* **Ein neuer Mandant braucht einen Neustart**, um seine Aufgaben und seine Konsole zu starten (Mandanten werden beim
+  Start von DENIS geladen). `denis tenant delete` entfernt einen Mandanten (oben).
 * **Geteilte Anreicherungsdaten.** Reverse-DNS- und GeoIP-Abfragen sind bewusst installationsweit.
 * **Kein Link zur Konsole eines Mandanten in Mails.** `--public-url` ist die Adresse des Mandanten `default`. Die geplanten
   Berichtsmails und automatischen Durchsetzungshinweise eines Mandanten tragen keinen Konsolenlink; der Hinweis sagt
@@ -257,6 +301,15 @@ mehr funktioniert, aber dann beginnen diese Grenzen zu zählen.
   Schema und eine Datenbankrolle), und beide Knoten eines Paars betreiben sie; Mandanten, die noch in SQLite-Dateien liegen,
   werden beim Start abgelehnt, bis `denis tenant move-to-postgres` sie kopiert hat. Noch nicht mit vielen Mandanten gemessen.
   Siehe [Hochverfügbarkeit](high-availability.md#das-control-schema-und-die-mandantenschemas-auf-postgresql-44).
+* **Ein Loopback-Name von anderswo erreicht keinen Mandanten** (4.10.1): Mit Mandanten gehört eine Anfrage, deren
+  `Host` `localhost` oder eine Loopback-Adresse ist, nur dann zum Standardmandanten, wenn sie vom Computer selbst
+  kommt (oder DENIS nur auf Loopback lauscht). Hinter einem veröffentlichten Container-Port kommt die Anfrage aus dem
+  Container-Netzwerk und bekommt eine 404, die das sagt: Starten Sie DENIS mit `--allowed-host localhost`
+  (`DENIS_ALLOWED_HOSTS`), und veröffentlichen Sie den Port nur auf `127.0.0.1`.
+* **Von einem Techniker angelegte Konten bleiben** (4.10.1): Ein Konto, das ein Techniker eines Operators in der
+  Konsole eines Mandanten angelegt hat, endet nicht, wenn der Techniker geht. Die Seite Benutzer kennzeichnet es („von
+  einem Techniker angelegt, der gegangen ist“); der Administrator des Mandanten entscheidet. Vor 4.10.1 angelegte
+  Konten haben keine Kennzeichnung (das Audit-Protokoll nennt, wer sie angelegt hat).
 * **Reverse-Proxys müssen den Hostnamen durchreichen** (`proxy_set_header Host $host;`). Ein Proxy, der den Host in
   `127.0.0.1` umschreibt, schickt den Verkehr jedes Mandanten an die Standardkonsole, wo die Zugangsdaten nicht passen (er
   schlägt sicher fehl, aber niemand kann sich anmelden).
@@ -276,6 +329,6 @@ mehr funktioniert, aber dann beginnen diese Grenzen zu zählen.
 Erklärungen, die früher auf den Konsolenbildschirmen abgedruckt waren. Die Konsole zeigt eine Kurzfassung hinter der kleinen Schaltfläche (i) neben der Beschriftung, die sie erklärt; „Mehr in der Dokumentation“ darin führt hierher.
 
 * Eine Zeile pro Standort (Geräteanzahl, offene Warnungen, letzter Bericht). Nützlich, sobald Sie mehr als ein paar Standorte verwalten — ein MSP mit mehreren Kunden oder ein Unternehmen mit mehreren Niederlassungen.
-* Wie viele hochgeladene Backups jedes Kunden diese Installation behält (ältere werden automatisch entfernt). Nur relevant, sobald Kunden hier Backups hochladen.
+* Wie viele hochgeladene Backups jedes Kunden diese Installation behält: zuerst das neueste jedes Tages, dann weitere (4.10.1); was über die Zahl hinausgeht, wird automatisch entfernt. Nur relevant, sobald Kunden hier Backups hochladen.
 
-<!-- source-sha256: 21c4ffefda1f44f18036185caa924550b124b98249e57bbc3a59dc1a5ae954a7 -->
+<!-- source-sha256: c90cd1460945bb6e14a769fea5fba2d8e9d3fee8aa26b276112091ce16857bf6 -->

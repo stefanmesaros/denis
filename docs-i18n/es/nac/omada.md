@@ -14,9 +14,9 @@ Además de los rechazos propios del conector, toda acción a través de él se r
 
 Cada afirmación de esta página sobre la interfaz o el equipo de TP-Link lleva una de estas tres etiquetas:
 
-* **documented**: comprobado en una página que TP-Link publica (leída el 2 de noviembre de 2026).
-* **best guess**: de memoria, de una respuesta de la comunidad o del código de otras personas; no comprobado en nada que TP-Link publique.
-* **verified**: comprobado en equipo real, con la fecha. **Nada de este conector está verificado.**
+* **documentado**: comprobado en una página que TP-Link publica (leída el 2 de noviembre de 2026).
+* **mejor estimación**: de memoria, de una respuesta de la comunidad o del código de otras personas; no comprobado en nada que TP-Link publique.
+* **verificado**: comprobado en equipo real, con la fecha. Lo que está verificado figura al final, en [Verificado y no verificado](#verificado-y-no-verificado); ninguna otra línea lo está.
 
 ## Qué puede hacer DENIS en un controlador Omada
 
@@ -50,7 +50,7 @@ Omada tiene **URL Filtering** (reglas de puerta de enlace y reglas EAP) en los a
 
 ## Permisos
 
-La app necesita leer sitios, dispositivos y clientes, y bloquear y desbloquear clientes. Que un rol de nivel visor pueda hacer las lecturas, y qué rol pueda bloquear, es la **mejor estimación**: una integración de terceros informa de que una app de solo lectura no puede controlar dispositivos. Si *Probar conexión* pasa pero un bloqueo se rechaza con HTTP 403, dé a la app un rol que pueda gestionar clientes.
+La app necesita leer sitios, dispositivos y clientes, y bloquear y desbloquear clientes. Que un rol de nivel lector pueda hacer las lecturas, y qué rol pueda bloquear, es la **mejor estimación**: una integración de terceros informa de que una app de solo lectura no puede controlar dispositivos. Si *Probar conexión* pasa pero un bloqueo se rechaza con HTTP 403, dé a la app un rol que pueda gestionar clientes.
 
 ## TLS
 
@@ -67,11 +67,11 @@ DENIS inicia sesión como la app con el flujo de credenciales de cliente de OAut
 
 | Llamada | Por qué | Etiqueta |
 |---|---|---|
-| `GET /api/info` (sin inicio de sesión) | Comparar el `omadacId` del controlador con el Omada ID de los ajustes; leer su versión. Un controlador que no responde se prueba sin la comparación. | best guess |
-| `GET /openapi/v1/{omadacId}/sites` | Encontrar el sitio por nombre o identificador. Dos sitios con el mismo nombre se rechazan. | best guess |
-| `GET .../sites/{siteId}/devices` | Los dispositivos gestionados, para que DENIS nunca bloquee uno. | best guess |
-| `POST /openapi/v2/{omadacId}/sites/{siteId}/clients` con `{page, pageSize, scope, filters}` | La lista de clientes v2 (una consulta, no un cambio): `scope` 0 todos los clientes, 3 clientes bloqueados. DENIS lee hasta 10 páginas de 1000. | best guess |
-| `POST .../clients/{mac}/block`, `.../unblock` | Los únicos cambios. La MAC se escribe como la enumera el controlador (`AA-BB-CC-DD-EE-FF`). | best guess |
+| `GET /api/info` (sin inicio de sesión) | Comparar el `omadacId` del controlador con el Omada ID de los ajustes; leer su versión. Un controlador que no responde se prueba sin la comparación. | mejor estimación |
+| `GET /openapi/v1/{omadacId}/sites` | Encontrar el sitio por nombre o identificador. Dos sitios con el mismo nombre se rechazan. | mejor estimación |
+| `GET .../sites/{siteId}/devices` | Los dispositivos gestionados, para que DENIS nunca bloquee uno. | mejor estimación |
+| `POST /openapi/v2/{omadacId}/sites/{siteId}/clients` con `{page, pageSize, scope, filters}` | La lista de clientes v2 (una consulta, no un cambio): `scope` 0 todos los clientes, 3 clientes bloqueados. DENIS lee hasta 10 páginas de 1000. | mejor estimación |
+| `POST .../clients/{mac}/block`, `.../unblock` | Los únicos cambios. La MAC se escribe como la enumera el controlador (`AA-BB-CC-DD-EE-FF`). | mejor estimación |
 
 **El bloqueo se comprueba releyéndolo.** Con la lista de clientes v2, DENIS lee la lista de clientes bloqueados (`scope` 3). Un controlador sin esa lista (el controlador 5.15.24.19 responde HTTP 404, **verificado** el 5 de noviembre de 2026) se comprueba a través del registro propio del cliente, `GET .../clients/{mac}`, cuya marca `blocked` figura en el archivo OpenAPI del propio controlador (**documentado**; DENIS la lee igual antes y después del cambio). Si no hay ninguna de las dos, o el registro no lleva la marca, DENIS se niega a bloquear. Se rechaza un cliente que el controlador ya bloquea (DENIS no se apropia de un bloqueo que no hizo), y también un cliente que el controlador no conoce.
 
@@ -102,9 +102,9 @@ En el controlador, *Clients*: busque el cliente y elija *Unblock* (o retírelo d
 
 ## Verificado y no verificado
 
-* **documented**: la Open API existe con un modo Client para el uso entre sistemas; la app se crea en *Settings → Platform Integration → Open API*; el controlador muestra Client ID, Client Secret, Omada ID e Interface Access Address; la cabecera `Authorization` necesita el prefijo `AccessToken=` (artículo de soporte de TP-Link 109315). La referencia con todas las rutas y cuerpos la sirve el propio controlador (*Online API Document* en el mismo menú) y no está en una página pública, así que **ninguna de las rutas pudo comprobarse allí**.
-* **best guess**: todo lo demás de lo anterior: la llamada del token y su cuerpo, los campos de la respuesta, los códigos de error, todas las rutas, la lista de clientes v2 con `scope`, la forma de escribir la MAC, la página de identidad del controlador, los nombres de los campos de dispositivos y clientes, el puerto 8043, los roles. Fuentes: un hilo de la comunidad de TP-Link sobre la llamada del token y el código de dos integraciones de terceros (una integración de Home Assistant y un servidor MCP para Omada), leídos el 2 de noviembre de 2026.
-* **verified**, 5 de noviembre de 2026, TP-Link Omada Controller 5.15.24.19 (software, Docker) con un ER605 v2.30 (firmware 2.4.5) y un EAP110(EU) v4.0 (firmware 5.1.2): la página de identidad del controlador (`/api/info`, `omadacId`, `controllerVer`), el inicio de sesión (credenciales de cliente) y la cabecera `AccessToken=`, la lista de sitios, la prueba de conexión, la lectura de los dispositivos y de los clientes (la lista de clientes v1, porque este controlador responde 404 a la lista v2), un cliente Wi-Fi con su dirección, SSID y punto de acceso. **Todavía no verificado en este controlador:** el bloqueo y la liberación en sí, el efecto en el tráfico, un cliente cableado.
+* **documentado**: la Open API existe con un modo Client para el uso entre sistemas; la app se crea en *Settings → Platform Integration → Open API*; el controlador muestra Client ID, Client Secret, Omada ID e Interface Access Address; la cabecera `Authorization` necesita el prefijo `AccessToken=` (artículo de soporte de TP-Link 109315). La referencia con todas las rutas y cuerpos la sirve el propio controlador (*Online API Document* en el mismo menú) y no está en una página pública, así que **ninguna de las rutas pudo comprobarse allí**.
+* **mejor estimación**: todo lo demás de lo anterior: la llamada del token y su cuerpo, los campos de la respuesta, los códigos de error, todas las rutas, la lista de clientes v2 con `scope`, la forma de escribir la MAC, la página de identidad del controlador, los nombres de los campos de dispositivos y clientes, el puerto 8043, los roles. Fuentes: un hilo de la comunidad de TP-Link sobre la llamada del token y el código de dos integraciones de terceros (una integración de Home Assistant y un servidor MCP para Omada), leídos el 2 de noviembre de 2026.
+* **verificado**, 5 de noviembre de 2026, TP-Link Omada Controller 5.15.24.19 (software, Docker) con un ER605 v2.30 (firmware 2.4.5) y un EAP110(EU) v4.0 (firmware 5.1.2): la página de identidad del controlador (`/api/info`, `omadacId`, `controllerVer`), el inicio de sesión (credenciales de cliente) y la cabecera `AccessToken=`, la lista de sitios, la prueba de conexión, la lectura de los dispositivos y de los clientes (la lista de clientes v1, porque este controlador responde 404 a la lista v2), un cliente Wi-Fi con su dirección, SSID y punto de acceso. **Todavía no verificado en este controlador:** el bloqueo y la liberación en sí, el efecto en el tráfico, un cliente cableado.
 * **Verificado contra un controlador local simulado sobre TLS, en el conjunto de pruebas**: el inicio de sesión y su cabecera, un solo inicio de sesión compartido por todas las llamadas, un token renovado tras caducar (error y HTTP 401), un secreto erróneo, una redirección del inicio de sesión que no se sigue, el sitio por nombre o identificador, la paginación, los rechazos que no deben enviar nada (un dispositivo gestionado, la propia dirección del controlador, una MAC protegida, un cliente ya bloqueado, un cliente desconocido, un controlador sin la lista v2), el bloqueo con su relectura, la liberación (también cuando se desbloqueó el cliente a mano), un controlador que dice que no, una respuesta perdida tras el cambio y que el secreto no está en ninguna ruta, fila ni paso.
 
 ## Qué hardware lo verificaría
@@ -135,7 +135,7 @@ controlador); detalles, límites y lo que sigue abierto: [Cambios de configuraci
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
 - **Omada ID**: se muestra junto a la app de Open API en el controlador (Settings, Platform Integration, Open API).
-- **Sitio (nombre o identificador)**: el único sitio del controlador sobre el que actúa este conector.
+- **Sitio (nombre o id)**: el único sitio del controlador sobre el que actúa este conector.
 - **No bloquear nunca estas direcciones MAC**: enumere el propio DENIS, su puerta de enlace, el controlador y cualquier dispositivo que nunca se deba cortar. De todos modos se rechaza un punto de acceso, switch o puerta de enlace gestionados del sitio.
 - **Leer los clientes y dispositivos que ve este controlador**: solo lectura. Activado de forma predeterminada en un conector nuevo. Un conector creado antes de la 4.3 lee los clientes solo después de que un administrador lo marque.
 - **Avisarme cuando se registre un cambio en el registro de auditoría de este sitio (Experimental)** (4.6.0): desactivado de forma predeterminada. Solo lectura: cada 15 minutos DENIS lee solo la hora de la entrada más reciente del registro de auditoría del sitio, con la misma app de Open API, y dice cuándo apareció una entrada nueva. Nunca conserva lo que dice la entrada, sus valores antiguos o nuevos ni quién la hizo. Los bloqueos y desbloqueos del propio DENIS se escriben en el mismo registro y se marcan como de DENIS. Vea [Cambios de configuración](../config-changes.md#omada-el-registro-de-auditoría-del-sitio).
@@ -148,4 +148,4 @@ y cuando el controlador responde que no conoce al cliente, la acción sigue abie
 controller has no record of this client any more*. Compruebe los clientes bloqueados en el controlador y marque la acción como resuelta
 a mano. Una respuesta de registro de cliente que no es un registro es un error, nunca «cliente desconocido».
 
-<!-- source-sha256: 115819d9c46f12ce9d48f2e1ca2eeec057eb3829b85f565546246153a39a8120 -->
+<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->

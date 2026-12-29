@@ -58,23 +58,19 @@ das der Server weiterleitet.
 *Netzwerk → Anmeldungen → Einrichtung* (ein Administrator der gesamten Installation; ein Standort-Administrator, ein
 Bearbeiter, ein Betrachter und ein API-Token können sie nicht öffnen, verifiziert):
 
-1. **Quellen.** Fügen Sie je sendender Adresse eine Quelle hinzu: einen Namen, die Art (*Zugangsgerät* oder *RADIUS-Server*), die eine IP-
-   Adresse, von der sie sendet (kein Hostname, kein Präfix; IPv4 oder IPv6), den Standort, zu dem ihre Sitzungen gehören, den Zwischenabstand,
+1. **Quellen.** Fügen Sie je sendender Adresse eine Quelle hinzu: einen Namen, die Art (*Zugangsgerät* oder *RADIUS-Server*), die eine IP-Adresse, von der sie sendet (kein Hostname, kein Präfix; IPv4 oder IPv6), den Standort, zu dem ihre Sitzungen gehören, den Zwischenabstand,
    auf den sie eingestellt ist (0, wenn sie keine sendet, sonst 60 bis 86.400 Sekunden; standardmäßig 900) und ihr **gemeinsames Geheimnis**. Höchstens 64
    Quellen; zwei Quellen mit derselben Adresse werden abgelehnt (verifiziert).
 2. **Das gemeinsame Geheimnis, je Quelle.** Mindestens 16 Zeichen (dokumentiert: RFC 2865 Abschnitt 3 verlangt mindestens 16
-   Oktette), höchstens 128. Es wird versiegelt gespeichert, nie wieder angezeigt, auch nicht Administratoren, nie in eine Protokoll-
-   zeile oder einen Audit-Eintrag geschrieben und aus Backups ausgelassen: Geben Sie es nach einer Wiederherstellung erneut ein (verifiziert). Verwenden Sie einen langen zufälligen Wert
+   Oktette), höchstens 128. Es wird versiegelt gespeichert, nie wieder angezeigt, auch nicht Administratoren, nie in eine Protokollzeile oder einen Audit-Eintrag geschrieben und aus Backups ausgelassen: Geben Sie es nach einer Wiederherstellung erneut ein (verifiziert). Verwenden Sie einen langen zufälligen Wert
    und für jede Quelle einen anderen.
-3. **Die Empfangsadresse.** Eine Adresse dieses Servers und ein Port, zum Beispiel `192.0.2.20:1813` (1813 ist der Accounting-
-   Port, dokumentiert: RFC 2866 Abschnitt 3). Es gibt keinen Standard, der überall lauscht; `0.0.0.0` oder `::` wird
-   nur akzeptiert, wenn Sie *Auf jeder Adresse dieses Servers empfangen* anhaken (verifiziert). Bevorzugen Sie die Adresse in Ihrem Verwaltungs-
-   netzwerk. Ihre Firewall muss UDP von den aufgeführten Quellen dorthin durchlassen. Bei *jeder Adresse* wählt das Betriebssystem
+3. **Die Empfangsadresse.** Eine Adresse dieses Servers und ein Port, zum Beispiel `192.0.2.20:1813` (1813 ist der Accounting-Port, dokumentiert: RFC 2866 Abschnitt 3). Es gibt keinen Standard, der überall lauscht; `0.0.0.0` oder `::` wird
+   nur akzeptiert, wenn Sie *Auf jeder Adresse dieses Servers empfangen* anhaken (verifiziert). Bevorzugen Sie die Adresse in Ihrem Verwaltungsnetzwerk. Ihre Firewall muss UDP von den aufgeführten Quellen dorthin durchlassen. Bei *jeder Adresse* wählt das Betriebssystem
    die Absenderadresse jeder Antwort nach seiner Route: Auf einem Server mit einer zweiten Adresse im selben Netzwerk oder
    bei asymmetrischem Routing kann eine Antwort von einer anderen Adresse ausgehen als der, an die das Gerät gesendet hat, und das
    Gerät ignoriert sie dann und sendet den Datensatz erneut (dokumentiert: Verhalten von Linux und BSD bei einem an
    jede Adresse gebundenen Socket; in keinem Test gesehen). Eine eigene Empfangsadresse vermeidet das.
-   Der Port darf nicht der UDP-Port des Syslog-Eingangs (Experimentell, 4.8.0) sein, wenn dieser mit UDP auf derselben Adresse eingeschaltet ist (standardmäßig 5514); das Speichern wird mit `port_used_by_syslog_input` abgelehnt (durch einen Test verifiziert), und das Speichern des Syslog-Eingangs lehnt den RADIUS-Port ebenso ab.
+   Der Port darf nicht der UDP-Port des Syslog-Empfangs (Experimentell, 4.8.0) sein, wenn dieser mit UDP auf derselben Adresse eingeschaltet ist (standardmäßig 5514); das Speichern wird mit `port_used_by_syslog_input` abgelehnt (durch einen Test verifiziert), und das Speichern des Syslog-Empfangs lehnt den RADIUS-Port ebenso ab.
 4. **Wer Benutzernamen sehen darf** und **wie lange beendete Sitzungen aufbewahrt werden** (siehe *Datenschutz* und *Aufbewahrung* unten).
 5. Haken Sie *RADIUS-Accounting empfangen* an und drücken Sie **Speichern**. Das Speichern verlangt erneut Ihr Passwort, ebenso jede Änderung an der
    Adresse, den Quellen, einem Geheimnis oder daran, wer Benutzernamen sehen darf; jede Änderung wird als `radius.accounting.updated`
@@ -97,8 +93,7 @@ als Sicherheitsnetz, und *Zustand* und `/metrics` zeigen nichts und lesen nichts
 Datenbankzugriff zählt). Solange er aus ist, aber noch Sitzungen offen sind, läuft der Sitzungszeit-Job einmal pro Minute, bis die
 letzte beendet ist, und stoppt dann (durch einen Test verifiziert).
 
-Der **Message-Authenticator** eines Datensatzes wird, sofern vorhanden, so geprüft, wie RFC 5176 Abschnitt 3.4 es für Disconnect-
-Pakete beschreibt (dokumentiert für Disconnect und CoA; beste Vermutung, dass Accounting-Sender ihn ebenso berechnen). Werden alle
+Der **Message-Authenticator** eines Datensatzes wird, sofern vorhanden, so geprüft, wie RFC 5176 Abschnitt 3.4 es für Disconnect-Pakete beschreibt (dokumentiert für Disconnect und CoA; beste Vermutung, dass Accounting-Sender ihn ebenso berechnen). Werden alle
 Datensätze einer Quelle als *bad Message-Authenticator* verworfen, obwohl das Geheimnis stimmt, haken Sie nur für diese Quelle *Message-Authenticator dieser Quelle ignorieren*
 an.
 
@@ -111,8 +106,7 @@ Platzhalter: Wählen Sie eigene.
 **Lesen Sie dies, bevor Sie etwas tippen.** Diese Zeilen ändern die AAA-Konfiguration des Switches, die entscheidet, wer sich
 auf dem Switch selbst und an seinen Ports anmelden darf. Zwei Fehler sperren Menschen aus:
 
-* Auf einem Switch ohne `aaa new-model` (Anmeldungen mit Line-Passwörtern) stellt `aaa new-model` die Fernanmeldung auf die AAA-
-  Methoden um: Ohne einen lokalen Benutzer und zuvor `aaa authentication login default local` kann sich niemand mehr aus der Ferne
+* Auf einem Switch ohne `aaa new-model` (Anmeldungen mit Line-Passwörtern) stellt `aaa new-model` die Fernanmeldung auf die AAA-Methoden um: Ohne einen lokalen Benutzer und zuvor `aaa authentication login default local` kann sich niemand mehr aus der Ferne
   anmelden (dokumentiert: Cisco-IOS-Konfigurationsleitfaden zu AAA; dass ein Switch ohne lokalen Benutzer dann vty-Anmeldungen ablehnt, ist eine
   beste Vermutung aus dem IOS-Verhalten).
 * Auf einem Switch, der schon 802.1X macht, nennen seine `aaa ... default`-Zeilen bereits Ihre RADIUS-Gruppe (zum Beispiel
@@ -164,8 +158,7 @@ write memory
 ```
 
 **Nur für einen Labor-Switch, der noch kein 802.1X macht** (das hat der Laborlauf des Eigentümers verwendet; nie auf einem Switch, an dessen
-Ports sich schon Menschen anmelden): Fügen Sie im selben Fenster `reload in 15`, nach Schritt 2 und vor Schritt 3, Ihren RADIUS-
-Server hinzu und schalten Sie 802.1X ein, mit dem Testport im offenen Modus, damit der Datenverkehr fließt, auch wenn eine Anmeldung fehlschlägt:
+Ports sich schon Menschen anmelden): Fügen Sie im selben Fenster `reload in 15`, nach Schritt 2 und vor Schritt 3, Ihren RADIUS-Server hinzu und schalten Sie 802.1X ein, mit dem Testport im offenen Modus, damit der Datenverkehr fließt, auch wenn eine Anmeldung fehlschlägt:
 
 ```
 radius server MY-RADIUS
@@ -208,8 +201,7 @@ Erster Lauf auf echten Geräten, im Labor des Eigentümers: Cisco Catalyst WS-C2
 (Docker), das MAC Authentication Bypass vom Switch akzeptiert; DENIS 4.6.0 empfängt auf UDP 1813 von einer Quelle der Art
 *Zugangsgerät*. Verifiziert: Der Switch sendete Accounting Start und Stop für eine MAB-Anmeldung (2 Starts, 1 Stop, nachdem das
 Kabel neu eingesteckt wurde), und DENIS speicherte sie; *Netzwerk, Anmeldungen* zeigte die aktive MAB-Anmeldung mit genanntem
-Zugangsgerät; *Zustand* zeigte 5 angenommen, 0 verworfen, 1 aktive und 1 beendete Sitzung; `show aaa servers` zeigte 4 erfolgreiche Accounting-
-Transaktionen, 0 fehlgeschlagene. Der Switch zählte einen Timeout und eine Neuübertragung zu DENIS (längste Antwort
+Zugangsgerät; *Zustand* zeigte 5 angenommen, 0 verworfen, 1 aktive und 1 beendete Sitzung; `show aaa servers` zeigte 4 erfolgreiche Accounting-Transaktionen, 0 fehlgeschlagene. Der Switch zählte einen Timeout und eine Neuübertragung zu DENIS (längste Antwort
 etwa 6,2 Sekunden); kein Datensatz ging verloren. Die langsame erste Antwort war sehr wahrscheinlich ein Datensatz, der in der Lücke von bis zu fünf
 Sekunden zwischen *Speichern* und offenem Port gesendet und aus seiner Neuübertragung beantwortet wurde (beste Vermutung; die Lücke selbst wurde auf
 Loopback gemessen, 4,8 Sekunden); 4.6.0 öffnet den Port sofort nach dem Speichern.
@@ -245,10 +237,9 @@ Server liest, ist eine beste Vermutung, in der Probe zu prüfen.
   wann zuletzt gehört, warum sie endete und *Wie sicher* (*Sicher*, *Wahrscheinlich*, *Unklar* mit Begründung). Ein Wert, den der
   Datensatz nicht enthielt, heißt *Nicht gemeldet*, nie eine Vermutung (verifiziert). Der Block wird auf einer Installation nicht gezeigt, auf der
   der Empfänger nie eingerichtet wurde.
-* **Der Warnungsdialog**: eine Zeile *Angemeldet zur Zeit des Alarms: …*, wenn eine Sitzung des Geräts der Warnung den
+* **Der Warnungsdialog**: eine Zeile *Angemeldet zur Zeit der Warnung: …*, wenn eine Sitzung des Geräts der Warnung den
   Zeitpunkt der Warnung abdeckt; sie öffnet den Block des Geräts (verifiziert).
-* **Netzwerk → Anmeldungen**: jede aufgezeichnete Anmeldung, zuletzt gehörte zuerst, mit Filtern nach Zustand, Standort, Quelle, Hardware-
-  Adresse, Zugangsgerät und Text sowie *Nur die keinem Gerät zugeordneten* (verifiziert).
+* **Netzwerk → Anmeldungen**: jede aufgezeichnete Anmeldung, zuletzt gehörte zuerst, mit Filtern nach Zustand, Standort, Quelle, Hardware-Adresse, Zugangsgerät und Text sowie *Nur die keinem Gerät zugeordneten* (verifiziert).
 * **Zustand**, *Überwachung*, Zeile *Netzwerkanmeldungen* (`#health/sign-ins`): der Empfänger, jede Quelle, der zuletzt
   gehörte Datensatz und die Zahlen angenommener und verworfener Datensätze der letzten Stunde (verifiziert).
 
@@ -281,6 +272,12 @@ Neustart-Datensatz und der Start der neuen Sitzung verloren, tragen die Zwischen
 ihren Benutzernamen zu übernehmen, würde die falsche Person als *Sicher* an einem Gerät zeigen. Dasselbe geschieht bei einem Ende-Datensatz, der
 nicht passt (durch Tests verifiziert).
 
+**Eine Sitzungsnummer, die dasselbe Gerät erneut verwendet.** Wurde ein Neustart nicht gemeldet und meldet sich
+dasselbe Gerät mit demselben Benutzernamen unter seiner alten Nummer an, kann DENIS das nicht von einem wiederholten
+Startdatensatz unterscheiden, solange die alte Sitzung *Aktiv* ist: Die Sitzung bleibt, wie sie ist, und ihr
+Enddatensatz wird möglicherweise als einer gezeigt, der nicht passt. Ist die alte Sitzung *Veraltet*, öffnet ein
+Startdatensatz mit einer neueren Zeit des Zugangsgeräts eine neue Sitzung (durch Tests verifiziert).
+
 ## Zustandswarnungen
 
 Jede Warnung verlinkt auf die Einstellungsseite. Der Code ist der stabile Name in `GET /api/system` (verifiziert: `src/health.rs`).
@@ -300,6 +297,8 @@ Eine Quelle, die nur aufgeführt ist, während der Empfänger aus ist, bekommt e
 | `radius_source_silent` | Eine Quelle mit offenen Sitzungen hat länger als ihr Fenster nichts gesendet: Ihre Sitzungen veralten. |
 | `radius_clock` | 10 oder mehr Datensätze einer Quelle in der letzten Stunde trugen eine Zeit, die mehr als 5 Minuten von der Uhr dieses Servers abwich: Prüfen Sie NTP. Diese Datensätze werden mit der Uhr dieses Servers angewendet (siehe *Zwei Uhren*). |
 | `radius_near_cap` | Die aufbewahrten Sitzungen erreichen 90 % der Grenze von 200.000. |
+| `radius_open_limit` | Datensätze der letzten Stunde hätten eine Sitzung über der Grenze offener Sitzungen geöffnet (siehe *Aufbewahrung*): nicht gespeichert und nicht beantwortet. |
+| `radius_disk_low` | Datensätze der letzten Stunde, die eine Sitzung hinzugefügt hätten, wurden nicht gespeichert und nicht beantwortet, weil der Datenträger mit der Datenbank fast voll ist. |
 | `radius_tick_stalled` | Der Sitzungszeit-Job hat 5 Minuten lang keinen Durchlauf beendet, sodass Sitzungen nicht rechtzeitig als veraltet markiert oder beendet werden. |
 
 `/metrics` fügt `denis_radius_listening`, `denis_radius_listen_failed`, `denis_radius_packets_total`,
@@ -321,8 +320,7 @@ Die Datensätze nennen Personen (Benutzer- oder Zertifikatsnamen) und ihre Gerä
   oder *Alle, die sich anmelden können (auch Betrachter)* wählen. Alle anderen sehen *Verborgen*, und der Textfilter trifft keine Namen,
   die sie nicht sehen dürfen (verifiziert).
 * **API-Tokens und ein MSP-Techniker sehen Benutzernamen nie**, egal was gewählt ist (verifiziert).
-* **Wohin sie gehen**: Nur die Seiten und die API des RADIUS-Accounting lesen die Sitzungstabelle; Benachrichtigungen, Kanal-
-  nachrichten, Syslog- und SIEM-Exporte, Berichte und die Eingaben von Autopilot und KI tun es nicht (verifiziert durch eine Suche im Quellcode
+* **Wohin sie gehen**: Nur die Seiten und die API des RADIUS-Accounting lesen die Sitzungstabelle; Benachrichtigungen, Kanalnachrichten, Syslog- und SIEM-Exporte, Berichte und die Eingaben von Autopilot und KI tun es nicht (verifiziert durch eine Suche im Quellcode
   nach jedem Leser der Tabelle; kein automatischer Test hält es so).
 * Die Sitzungen eines Geräts werden mit dem Gerät und mit seinem Standort gelöscht und mit dem Inventar entfernt (verifiziert). Sie
   sind wie der Rest der Datenbank in einem Datenbank-Backup (beste Vermutung).
@@ -330,25 +328,36 @@ Die Datensätze nennen Personen (Benutzer- oder Zertifikatsnamen) und ihre Gerä
 
 ## Aufbewahrung
 
-Beendete Sitzungen werden standardmäßig 30 Tage aufbewahrt (1 bis 365, unter *Beendete Anmeldungen so viele Tage behalten*), und jenseits von
-200.000 Zeilen gehen die ältesten beendeten zuerst, gleich wie alt sie sind. Offene Sitzungen werden nie entfernt; sie enden von selbst
-nach sieben Tagen Stille. Der stündliche Aufbewahrungsdurchlauf löscht höchstens 10.000 Zeilen nach Alter auf einmal; die Zeilen über
-der Grenze von 200.000 haben ein eigenes Budget, sodass die Tabelle nach jedem Durchlauf wieder an ihrer Grenze ist, wie viele
-Sitzungen auch in einer Stunde enden (4.6.0); eine Einstellungszeile, die nicht gelesen werden kann, löscht in dieser Stunde nichts (verifiziert). Größe: etwa 90 MB an der Grenze (beste Vermutung: etwa 450 Bytes je Zeile
-mit ihren Indizes).
+Beendete Sitzungen werden standardmäßig 30 Tage aufbewahrt (1 bis 365, unter *Beendete Anmeldungen so viele Tage
+behalten*), und jenseits von 200.000 Zeilen gehen die ältesten beendeten zuerst, gleich wie alt sie sind. Offene
+Sitzungen werden nie entfernt; sie enden von selbst nach sieben Tagen Stille. Ihre Zahl ist begrenzt (4.10.1):
+höchstens 50.000 offene Sitzungen einer Quelle und 150.000 insgesamt, damit keine Quelle die Tabelle zulasten der
+anderen füllen kann. Ein Datensatz, der eine weitere öffnen würde, wird nicht gespeichert und nicht beantwortet,
+sodass das Gerät ihn erneut sendet; Datensätze zu Sitzungen, die DENIS schon kennt, kommen immer durch. Dasselbe gilt
+für jeden Datensatz, der eine Sitzung hinzufügen würde, solange der Datenträger mit der Datenbank fast voll ist (durch
+Tests verifiziert). Der stündliche Aufbewahrungsdurchlauf löscht höchstens 10.000 Zeilen nach Alter auf einmal; die
+Zeilen über der Grenze von 200.000 haben ein eigenes Budget, sodass die Tabelle nach jedem Durchlauf wieder an ihrer
+Grenze ist, wie viele Sitzungen auch in einer Stunde enden (4.6.0); eine Einstellungszeile, die nicht gelesen werden
+kann, löscht in dieser Stunde nichts (verifiziert). Größe: etwa 90 MB an der Grenze (beste Vermutung: etwa 450 Bytes
+je Zeile mit ihren Indizes).
 
 ## Grenzen
 
-* **UDP und MD5.** RFC 2866 hat keinen Schutz dagegen, dass ein kopierter Datensatz erneut gesendet wird, und sein Authenticator ist ein
-  MD5-Hash mit dem gemeinsamen Geheimnis (dokumentiert). Jemand auf dem Weg kann einen Datensatz wiedereinspielen und eine beendete Sitzung offen aussehen lassen,
-  bis sie veraltet; er kann DENIS nicht dazu bringen, etwas zu ändern. Jemand, der eine aufgeführte Adresse fälscht, kann das
-  Budget dieser Quelle aufbrauchen, sodass echte Datensätze verworfen und erneut gesendet werden. Ein schwaches Geheimnis lässt sich offline aus einem mitgeschnittenen
-  Datensatz erraten. Halten Sie Accounting im Verwaltungsnetzwerk und verwenden Sie ein langes zufälliges Geheimnis.
+* **UDP und MD5.** RFC 2866 hat keinen Schutz dagegen, dass ein kopierter Datensatz erneut gesendet wird, und sein
+  Authenticator ist ein MD5-Hash mit dem gemeinsamen Geheimnis (dokumentiert). DENIS merkt sich, solange das Programm
+  läuft, die letzten 8.192 Datensätze jeder Quelle (4.10.1), sodass eine Kopie eines davon nichts ändert. Jemand auf
+  dem Weg kann einen älteren Datensatz wiedereinspielen: Er kann eine beendete Sitzung offen aussehen lassen, bis sie
+  veraltet, oder mit einer Kopie des Datensatzes, den ein Zugangsgerät beim Neustart sendet, dessen offene Sitzungen
+  in der Liste bis zu ihrem nächsten Datensatz schließen; er kann DENIS nicht dazu bringen, etwas im Netzwerk zu
+  ändern, und eine kopierte Anmeldung gilt nicht als Beweis, dass eine Anfrage zum Beenden einer Sitzung gewirkt hat,
+  weil ihre eigene Zeit nicht verwendet wird. Ein Zugangsgerät ohne NTP liefert diesen Beweis daher auch nie. Jemand,
+  der eine aufgeführte Adresse fälscht, kann das Budget dieser Quelle aufbrauchen, sodass echte Datensätze verworfen
+  und erneut gesendet werden. Ein schwaches Geheimnis lässt sich offline aus einem mitgeschnittenen Datensatz erraten.
+  Halten Sie Accounting im Verwaltungsnetzwerk und verwenden Sie ein langes zufälliges Geheimnis.
 * **Schranken.** 2.000 Datensätze pro Sekunde je Quelle (Spitzen von 4.000), eine Warteschlange von 4.096 Datensätzen, Pakete von höchstens 4.096
   Bytes (dokumentiert: RFC 2865 Abschnitt 3). Darüber werden Datensätze verworfen und gezählt, und das Gerät sendet sie
   erneut (verifiziert).
-* **Was ein echter Switch sendet, ist noch nicht bekannt.** Welche Attribute ein Catalyst in seine Start-, Interim- und Stop-
-  Datensätze schreibt, wie er die Hardware-Adresse schreibt, ob er Event-Timestamp, Framed-IP-Address, das VLAN oder die
+* **Was ein echter Switch sendet, ist noch nicht bekannt.** Welche Attribute ein Catalyst in seine Start-, Interim- und Stop-Datensätze schreibt, wie er die Hardware-Adresse schreibt, ob er Event-Timestamp, Framed-IP-Address, das VLAN oder die
   Anmeldemethode sendet: alles beste Vermutung bis zum Prüfstand. Jedes Attribut ist in DENIS optional, und die Konsole sagt, was nicht
   gemeldet wurde.
 * **Hochverfügbarkeit**: Nur der führende Knoten betreibt den Empfänger; die Geräte müssen an die Adresse senden, die dem
@@ -359,4 +368,4 @@ Mehr zur Sicherheit des Empfängers unter [Sicherheit](security.md#der-radius-ac
 Betrieb (Protokolle, Wiederherstellung, Aufbewahrung) unter [Betrieb](operations.md#der-radius-accounting-empfänger-460-experimentell).
 Die Routen stehen in der [API-Referenz](api.md#radius-accounting).
 
-<!-- source-sha256: e6816b057aac31a6bf3a7c384053c5c576c36c0952744d6ba21732ec7df4ae1e -->
+<!-- source-sha256: ab246294e300c298237e1cdd94a9ea3690199ea8998b33259e31e7a0301bcdcd -->

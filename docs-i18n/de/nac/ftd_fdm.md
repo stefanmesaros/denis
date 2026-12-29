@@ -8,7 +8,7 @@ Status: **Gerät blockieren über die Netzwerkgruppe ist in der Cisco-DevNet-San
 
 Diese Seite ist für eine FTD, die Sie **lokal mit FDM** (dem Manager auf dem Gerät) verwalten. Eine von einem Firewall Management Center (FMC) verwaltete FTD ist ein anderer Konnektor.
 
-Laborbetrieb: Gerät blockieren über die Netzwerkgruppe braucht keinen der beiden Laborschalter. Die Quarantänegruppe und die Datenflusssperre (Sperrregel) sind nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* sowohl *Experimentelle Konnektoren erlauben (Laborbetrieb)* als auch *Experimentelle Aktionen erlauben (Laborbetrieb)* eingeschaltet hat, und sie tragen das Experimentell-Kennzeichen. Dieser Konnektor ist neu in 4.1 und hat keine ältere Schaltfläche zum Blockieren. Alles läuft über den Dialog Reagieren: ein Plan, den Sie lesen, eine Bestätigung, eine Zeitbegrenzung (standardmäßig eine Stunde) und ein Aufheben, das DENIS auch selbst vornimmt, wenn die Zeit abgelaufen ist.
+Laborbetrieb: Gerät blockieren über die Netzwerkgruppe braucht keinen der beiden Laborschalter. Die Quarantänegruppe und die Datenflusssperre (Sperrregel) sind nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* sowohl *Experimentelle Aktionen erlauben (Laborbetrieb)* als auch *Experimentelle Aktionen erlauben (Laborbetrieb)* eingeschaltet hat, und sie tragen das Experimentell-Kennzeichen. Dieser Konnektor ist neu in 4.1 und hat keine ältere Schaltfläche zum Blockieren. Alles läuft über den Dialog Reagieren: ein Plan, den Sie lesen, eine Bestätigung, eine Zeitbegrenzung (standardmäßig eine Stunde) und ein Aufheben, das DENIS auch selbst vornimmt, wenn die Zeit abgelaufen ist.
 
 Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehnt für eine Loopback-, unspezifizierte, Broadcast- oder Multicast-Adresse, für DENIS selbst und für das Gateway, für DNS- und Verzeichnisserver, für alles in den *geschützten Netzwerken* des Konnektors und in *Diese IP-Adressen nie blockieren*, für die Adresse, mit der Sie die Konsole erreichen, für die Adresse in der Basis-URL des Konnektors und für jede Adresse der FTD selbst (ihre Schnittstellen und die Standby-Adresse eines Hochverfügbarkeitspaars, die DENIS jedes Mal von FDM liest).
 
@@ -106,10 +106,7 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 
 ## 4.5.0: Prüfungen und Aufhebungen
 
-* **Eingerichtet, aber noch nicht bereitgestellt.** Die stündliche Prüfung und *Jetzt prüfen* schließen eine Aktion nicht mehr als „nicht mehr auf dem Gerät“,
-  wenn das Objekt oder die Regel von DENIS wie geplant auf FDM steht, aber nicht bereitgestellt ist: Die Aktion bleibt aktiv und unbestätigt
-  („DENIS's change is on FDM as planned but not deployed to the FTD yet“) und wird bestätigt, sobald das Deployment
-  gelaufen ist. Ein Gruppenupdate, das DENIS nach dem Zurückziehen einer anderen Aktion ausstehend ließ, wird nicht als das dieser Sperre genommen.
+* **Eingerichtet, aber noch nicht bereitgestellt.** Die stündliche Prüfung und *Jetzt prüfen* schließen eine Aktion nicht mehr als „nicht mehr auf dem Gerät“, wenn das Objekt oder die Regel von DENIS wie geplant auf FDM steht, aber nicht bereitgestellt ist: Die Aktion bleibt aktiv und unbestätigt („DENIS's change is on FDM as planned but not deployed to the FTD yet“) und wird bestätigt, sobald das Deployment gelaufen ist. Ein Gruppenupdate, das DENIS nach dem Zurückziehen einer anderen Aktion ausstehend ließ, wird nicht als das dieser Sperre genommen. Auch ein Entfernen, das auf sein Deployment wartet, wer auch immer es vorgenommen hat, ist nicht „weg“ (seit 4.10.1).
 * **Eine Regel, die jemand verschoben hat.** Eine Datenflussregel, die noch da, aber nicht mehr an erster Stelle oder nicht mehr so ist, wie DENIS sie gesetzt hat, lässt
   die Aktion mit einem Hinweis aktiv; das Aufheben entfernt sie. Erst eine verschwundene Regel schließt die Aktion.
 * **Ein Stopp während des Wartens auf das Deployment.** DENIS hält „deploy started“ mit der Job-ID fest, bevor es wartet. Nach einem
@@ -135,5 +132,11 @@ Aus dem Code dokumentiert; nicht auf einer FTD ausprobiert.
 * Eine auf dem Gerät umbenannte Sperrregel einer Datenflusssperre (sie nennt noch die eigenen Objekte der Aktion) ist eine Abweichung, nie „verschwunden“;
   das Aufheben entfernt sie. Ein Objekt des Datenflusses, dessen Beschreibung bearbeitet wurde, wird vom Aufheben stehen gelassen und hält
   sein Zurücklesen nicht mehr zurück.
+* **Ein umbenanntes Netzwerkobjekt wird über das Kennzeichen von DENIS gefunden.** Wurde das Objekt von DENIS auf dem
+  Gerät umbenannt, zeigt die Prüfung eine Abweichung, und das Aufheben nimmt es unter dem Namen, den es jetzt hat, aus
+  der Gruppe.
+* **Eine Entfernung, die nicht deployt ist, ist nicht „verschwunden“.** Solange die Entfernung einer Sperre auf ihr
+  Deployment wartet oder DENIS die ausstehenden Änderungen nicht lesen kann, antwortet die Prüfung „nicht
+  feststellbar“: Die Firewall kann die Sperre noch durchsetzen.
 
-<!-- source-sha256: 47bfd5d20a3f418449efd742b1ca6cef7a1c5aabe9243f083fd5371e1eace235 -->
+<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->

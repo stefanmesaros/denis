@@ -24,13 +24,18 @@ carte de source). Ce qui a été vérifié, et contre quoi, se trouve dans [ce q
 
 | Contrôle | Répondu par | Couvert quand l’enregistrement correspondant… | En défaut quand… | S’applique à |
 |---|---|---|---|---|
-| **MDM** | Intune, Jamf Pro | existe et est à jour | Intune le signale comme non conforme | ordinateurs, portables, mini-PC, clients légers, téléphones, tablettes |
+| **MDM** | Intune, Jamf Pro | existe et est à jour | Intune le signale comme non conforme (un appareil qu’Intune n’a pas encore jugé, ou qui est dans son délai de grâce, n’est pas compté) | ordinateurs, portables, mini-PC, clients légers, téléphones, tablettes |
 | **Annuaire** | Entra ID, Active Directory | existe et est à jour | l’enregistrement Entra est seulement *enregistré* (registered), pas joint | ordinateurs, portables, mini-PC, clients légers, serveurs, machines virtuelles, serveurs de base de données, hyperviseurs |
 | **Analyse des vulnérabilités** | Nessus / Tenable.io | le scanner a une analyse récente de l’adresse de l’appareil | l’analyse la plus récente est plus ancienne que la limite (30 jours par défaut) | tout appareil avec une adresse, sauf les appareils industriels (ci-dessous) |
-| **Protection des postes (EDR)** | Microsoft Defender for Endpoint | existe, à jour et intégré | le capteur n’est pas actif | ordinateurs, portables, mini-PC, clients légers, serveurs, machines virtuelles, serveurs de base de données |
+| **Protection des terminaux (EDR)** | Microsoft Defender for Endpoint | existe, à jour et intégré | le capteur n’est pas actif | ordinateurs, portables, mini-PC, clients légers, serveurs, machines virtuelles, serveurs de base de données |
 
 L’inventaire cloud (Azure, AWS, GCP) est montré comme contexte sur un appareil mais n’est pas un contrôle. Le
 propriétaire et l’état d’examen d’un appareil restent des constats (`critical_no_owner`, `unreviewed`), pas des colonnes de la matrice.
+
+**Defender et la connexion partagée (4.10.1).** Quand l’import Defender utilise la connexion de la source Entra ID,
+son adresse d’API doit être un hôte Microsoft Defender (`*.securitycenter.microsoft.com`, `*.security.microsoft.com`,
+ou les mêmes noms sous `microsoft.us`) ; un réglage enregistré avec une autre adresse cesse de se synchroniser et le
+dit. Avec ses propres identifiants, toute adresse `https://` peut être utilisée.
 
 **Comment s’exécutent les importations (4.5.0).** Chaque importation (Active Directory, Jamf Pro, Defender for Endpoint, Azure, AWS, GCP, et
 depuis la 4.6.2 aussi l’importation Entra ID / Intune, y compris pour *Synchroniser maintenant* et sur le leader HA seulement)
@@ -87,7 +92,11 @@ active peut perturber des automates fragiles. La même boîte règle l’ancienn
 Un seul mécanisme de rapprochement sert la vue de couverture et toutes les importations, la page CMDB, le panneau de l’appareil et la
 matrice concordent donc. La première règle qui décide l’emporte :
 
-1. **Adresse** (pour les enregistrements qui en portent une, comme un hôte de scanner) : exactement un appareil la détient actuellement.
+1. **Adresse** (pour les enregistrements qui en portent une, comme un hôte de scanner) : exactement un appareil la
+   détient actuellement. Les enregistrements Defender sont différents depuis la 4.10.1 : leur adresse est celle où
+   l’ordinateur se trouvait en dernier, peut-être un réseau domestique ; leurs noms décident donc d’abord, et
+   l’adresse ne compte que si aucun nom ne trouve d’appareil et que Defender y a vu l’ordinateur au cours du dernier
+   jour.
 2. **Nom complet**, exactement (casse et point final ignorés) : exactement un appareil et exactement un enregistrement dans cet outil.
 3. **Nom court** : le premier libellé d’un nom (`reception-pc` de `reception-pc.contoso.local`), quand il
    est détenu par exactement un appareil et un enregistrement. Une correspondance de ce genre est étiquetée « mis en correspondance par nom court ».
@@ -158,12 +167,17 @@ par CVE (chacune s’ouvre et se corrige à part ; les instances de la 4.4 et an
 instances par CVE s’ouvrent à leur place). La date « depuis » de la page Constats est le début de l’instance ouverte la plus ancienne de cette
 sorte sur les appareils listés.
 
-L’importation Entra ID / Intune est due d’après sa propre dernière synchronisation : Active Directory, Jamf, Defender et les
-clouds gardent leurs lignes dans la même table mais synchronisent à leurs propres intervalles et ne la retardent pas. L’importation
-du scanner de vulnérabilités récupère tout d’abord et n’enregistre que lorsque le téléchargement entier a
-réussi, une synchronisation qui échoue à mi-chemin conserve donc les lignes précédentes (et est retentée à la vérification
-horaire suivante) ; pour chaque hôte, elle conserve les constats de la dernière analyse terminée qui liste l’hôte, un
-plugin corrigé dans l’analyse la plus récente disparaît donc même si une analyse plus ancienne le liste encore.
+L’importation Entra ID / Intune est due d’après sa propre dernière synchronisation : Active Directory, Jamf, Defender
+et les clouds gardent leurs lignes dans la même table mais synchronisent à leurs propres intervalles et ne la
+retardent pas. L’importation du scanner de vulnérabilités récupère tout d’abord et n’enregistre que lorsque le
+téléchargement entier a réussi, une synchronisation qui échoue à mi-chemin conserve donc les lignes précédentes (et
+est retentée à la vérification horaire suivante) ; un constat n’est fermé que lorsque **la même analyse** a tourné de
+nouveau et ne le liste plus (4.10.1 ; avant, l’analyse la plus récente, de quelque type que ce soit, qui listait
+l’hôte remplaçait tout). Une analyse de découverte, ou l’analyse d’un seul plugin, ne fait donc plus paraître corrigés
+les résultats d’une analyse complète. La conséquence : un problème que vous avez corrigé reste ouvert jusqu’à ce que
+l’analyse qui l’a trouvé tourne de nouveau, ou jusqu’à ce que vous supprimiez cette analyse sur le scanner. Un constat
+listé par plusieurs analyses est montré une fois, avec la date de la plus récente. DENIS lit les 20 dernières analyses
+terminées ; les constats d’une analyse listée qui est en cours ou n’a pas été lue restent tels quels.
 
 ## Historique de posture
 
@@ -220,4 +234,4 @@ Les points de terminaison sont listés dans [la référence de l’API](api.md) 
 `GET /api/posture`, `POST /api/posture/sample` et les points de terminaison des objectifs sous `/api/posture/goals`.
 Les constats de détection sont listés dans [Règles de détection](detection-rules.md).
 
-<!-- source-sha256: 0487b736b34fe8f2b6a337c12a11a7adec19150f58fc2384d0e3136e3cae3819 -->
+<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->

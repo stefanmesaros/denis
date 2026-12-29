@@ -10,7 +10,7 @@ Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehn
 
 ## Was die alte „Sperre“ wirklich ist
 
-Vor 4.1 verschob die Sperre dieses Konnektors jede Netzwerkschnittstelle einer EC2-Instanz in eine Sicherheitsgruppe, die Sie für die Quarantäne angelegt haben. Das war immer eine **Quarantäne der Instanz**, keine Sperre einer Adresse, und DENIS nennt es jetzt so (*Quarantäne*, Methode `security_group_swap`). Die alten Schaltflächen *Blockieren* und *Entsperren* tun weiterhin genau dies, nach Instanz-ID, und alte Datensätze funktionieren weiter. Seit 4.5.0 lehnen die alten Wege eine Instanz-ID ab, die die Geräteliste von DENIS nicht kennt (der AWS-Cloud-Import hat sie nicht aufgeführt): Ohne sie kann DENIS nicht prüfen, dass die Instanz nicht DENIS selbst, das Gateway oder ein geschütztes Gerät ist. Führen Sie zuerst den Cloud-Import für das Konto aus.
+Vor 4.1 verschob die Sperre dieses Konnektors jede Netzwerkschnittstelle einer EC2-Instanz in eine Sicherheitsgruppe, die Sie für die Quarantäne angelegt haben. Das war immer eine **Quarantäne der Instanz**, keine Sperre einer Adresse, und DENIS nennt es jetzt so (*Quarantäne*, Methode `security_group_swap`). Die alten Wege gibt es nicht mehr (*Blockieren …* seit 4.7.0, *Entsperren …* seit 4.9.0). Eine Aktion lehnt eine Instanz-ID ab, die die Geräteliste von DENIS nicht kennt (der AWS-Cloud-Import hat sie nicht aufgeführt): Ohne sie kann DENIS nicht prüfen, dass die Instanz nicht DENIS selbst, das Gateway oder ein geschütztes Gerät ist. Führen Sie zuerst den Cloud-Import für das Konto aus.
 
 ## Was DENIS auf AWS tun kann
 
@@ -50,11 +50,10 @@ Vor 4.1 verschob die Sperre dieses Konnektors jede Netzwerkschnittstelle einer E
 **Warum jede Sicherheitsgruppe des Kontos und der Region, nicht nur die zwei, die Sie angelegt haben.** AWS prüft `ModifyNetworkInterfaceAttribute` gegen
 jede Sicherheitsgruppe, die einer Schnittstelle *gegeben* wird. Die Schnittstelle in die Quarantäne- oder Isolationsgruppe zu setzen, braucht diese zwei, aber **sie
 zurückzusetzen, braucht die Gruppe, die sie vorher hatte**, und das ist jede Gruppe, die eine Instanz von Ihnen verwendet. Eine Richtlinie, die nur die zwei DENIS-Gruppen nennt, verschiebt die
-Instanz weg und kann sie dann nicht zurückbringen (AWS antwortet mit `UnauthorizedOperation` auf die alte Gruppe; beim ersten Lauf gegen ein echtes AWS-
-Konto gefunden, 3. November 2026, Region eu-central-1). Wenn Sie `security-group/*` nicht wollen, führen Sie jede Gruppe auf, die Ihre Instanzen tragen können. Beschränken Sie diese
+Instanz weg und kann sie dann nicht zurückbringen (AWS antwortet mit `UnauthorizedOperation` auf die alte Gruppe; beim ersten Lauf gegen ein echtes AWS-Konto gefunden, 3. November 2026, Region eu-central-1). Wenn Sie `security-group/*` nicht wollen, führen Sie jede Gruppe auf, die Ihre Instanzen tragen können. Beschränken Sie diese
 Anweisung nie auf die zwei DENIS-Gruppen.
 
-**DENIS prüft das, bevor es irgendetwas isoliert.** Für jede Netzwerkschnittstelle der Instanz sendet es einen *Probelauf* der Änderung (`ModifyNetworkInterfaceAttribute` mit `DryRun`: AWS antwortet mit `DryRunOperation`, wenn der Aufruf erlaubt wäre, und ändert nichts), einmal für das Zurücksetzen der Schnittstelle in die Gruppen, die sie jetzt hat, und einmal für das Geben der Quarantäne- oder Isolationsgruppe. Würde AWS eines davon ablehnen, sagt DENIS das in klaren Worten und fasst die Instanz nicht an: Es isoliert nie eine Instanz, die es nicht wieder freigeben könnte. Die Probeläufe sind zwei zusätzliche Anfragen je Schnittstelle, nur wenn eine Aktion angewendet wird, und sie zählen wie jeder andere Aufruf gegen die Anfragerate des Kontos (eine gedrosselte wird wie unten beschrieben abgewartet).
+**DENIS prüft das, bevor es irgendetwas isoliert.** Für jede Netzwerkschnittstelle der Instanz sendet es einen *Probelauf* der Änderung (`ModifyNetworkInterfaceAttribute` mit `DryRun`: AWS antwortet mit `DryRunOperation`, wenn der Aufruf erlaubt wäre, und ändert nichts), einmal für das Zurücksetzen der Schnittstelle in die Gruppen, die sie jetzt hat, und einmal für das Geben der Quarantäne- oder Isolationsgruppe. Würde AWS eines davon ablehnen, sagt DENIS das in klaren Worten und fasst die Instanz nicht an: Es isoliert nie eine Instanz, die es nicht wieder aufheben könnte. Die Probeläufe sind zwei zusätzliche Anfragen je Schnittstelle, nur wenn eine Aktion angewendet wird, und sie zählen wie jeder andere Aufruf gegen die Anfragerate des Kontos (eine gedrosselte wird wie unten beschrieben abgewartet).
 
 `DescribeNetworkInterfaces` lässt sich in EC2 nicht auf Ressourcen beschränken. **[verify]** in Ihrem Konto die genauen Ressourcen-ARNs, gegen die `ModifyNetworkInterfaceAttribute` geprüft wird (die Schnittstelle und jede ihr gegebene Sicherheitsgruppe). `ec2:CreateTags` und `ec2:DeleteTags` brauchen nur die neuen Aktionen (die alten Wege schreiben keine Tags): Ohne `CreateTags` wird eine neue Aktion abgelehnt und nimmt ihren Tausch zurück, sodass es nie einen Tausch ohne Markierung gibt. DENIS braucht nie `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` oder irgendeine Netzwerk-ACL-Berechtigung, und ein Test stellt fest, dass der Code sie nie aufruft. Eine Bedingung auf den Tag `denis-owner` kann `DeleteTags` weiter einengen.
 
@@ -64,7 +63,7 @@ Die alten Wege nehmen eine Instanz-ID. Die neuen Aktionen nehmen die **private I
 
 ## Markierungen an den Netzwerkschnittstellen
 
-Jede Schnittstelle, die DENIS über die neuen Aktionen ändert, bekommt vier Tags: `denis-owner` (der Eigentümer-Tag dieser Installation), `denis-action` (die Aktions-ID), `denis-prior-groups` (die Gruppen, die sie hatte, durch Komma getrennt, oder `unknown`, wenn sie nicht in die 256 Zeichen passen, die ein Tag-Wert haben darf) und `denis-sg` (die Gruppe, die DENIS dort eingesetzt hat). Ihre eigenen Tags bleiben erhalten. DENIS entfernt seine eigenen, wenn die Aktion endet. Die Tags machen einen Tausch in der Konsole sichtbar und lassen DENIS einen Tausch finden, dessen Datensatz verloren ging (ein verwaistes Objekt, unter *Zustand* aufgeführt und dort entfernt): Ein verwaistes Objekt wird nur dann auf seine früheren Gruppen zurückgesetzt, solange es noch nur die Gruppe trägt, die DENIS hineingetauscht hat, und wird nie geraten, wenn die früheren Gruppen `unknown` sind: Dann bleiben seine Tags, damit eine Person sie lesen kann, und die Gruppen werden von Hand repariert.
+Jede Schnittstelle, die DENIS über die neuen Aktionen ändert, bekommt vier Tags: `denis-owner` (der Eigentümer-Tag dieser Installation), `denis-action` (die Aktions-ID), `denis-prior-groups` (die Gruppen, die sie hatte, durch Komma getrennt, oder `unknown`, wenn sie nicht in die 256 Zeichen passen, die ein Tag-Wert haben darf) und `denis-sg` (die Gruppe, die DENIS dort eingesetzt hat). Ihre eigenen Tags bleiben erhalten. DENIS entfernt seine eigenen, wenn die Aktion endet. Die Tags machen einen Tausch in der Konsole sichtbar und lassen DENIS einen Tausch finden, dessen Aktion beendet ist oder dessen Datensatz verloren ging (ein verwaistes Objekt, unter *Zustand* aufgeführt). DENIS setzt ein verwaistes Objekt nur anhand seines eigenen Datensatzes der Aktion zurück und nur, solange es noch die Gruppe trägt, die DENIS hineingetauscht hat. Ist der Datensatz verloren, lehnt DENIS ab und zeigt, was das Tag `denis-prior-groups` sagt: Prüfen Sie es und setzen Sie es selbst zurück, denn jeder, der Tags schreiben darf, kann es ändern.
 
 **Ein Wiederherstellen überschreibt nie die Änderung eines anderen.** Wenn eine Aktion endet, setzt DENIS eine Schnittstelle nur zurück, solange sie noch nur die Gruppe trägt, die DENIS hineingetauscht hat. Hat ein Administrator ihr inzwischen andere Gruppen gegeben, lässt DENIS sie in Ruhe, nimmt nur seine eigenen Tags ab und sagt das im Ergebnis des Aufhebens: welche Schnittstelle, welche Gruppen sie statt der von DENIS gesetzten Gruppe (dem Tag `denis-sg`) trug, und dass DENIS sie nicht zurückgeändert hat. Ein solches Aufheben wird nie als schlichtes „entfernt“ gemeldet: Der Person wird gesagt, sich diese Schnittstelle in AWS anzusehen.
 
@@ -135,8 +134,7 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   Gruppe mehr trägt, wird die Aktion als anderswo entfernt festgehalten.
 * **Ein Rückgängigmachen unmittelbar nach einem abgelehnten Schritt** (ein abgelehnter Tag, eine abgelehnte zweite Schnittstelle) liest, bis es den eigenen
   Tausch von DENIS sieht, und setzt die alten Gruppen zurück, auch wenn die Antwort von EC2 noch nachhinkt.
-* **Der alte Weg lehnt** eine Instanz ab, deren irgendeine Schnittstelle die Quarantäne- oder die Isolationsgruppe oder einen DENIS-
-  Tag aus einer anderen Aktion trägt: Sein Aufheben würde sonst die Gruppe jener Aktion zurücksetzen.
+* **Der alte Weg lehnt** eine Instanz ab, deren irgendeine Schnittstelle die Quarantäne- oder die Isolationsgruppe oder einen DENIS-Tag aus einer anderen Aktion trägt: Sein Aufheben würde sonst die Gruppe jener Aktion zurücksetzen.
 
 ## 4.6.2: nur EC2s „nicht gefunden“ beweist, dass eine Schnittstelle verschwunden ist
 
@@ -145,4 +143,14 @@ Form), ist „nicht feststellbar“; nur `InvalidNetworkInterfaceID.NotFound` vo
 Antwort ohne die Menge der Schnittstellen ist ein Fehler, nie eine leere Liste. Die Aktion hält auch den Endpunkt fest, über den sie gemacht wurde;
 nutzt der Konnektor einen anderen, ist „nicht gefunden“ ebenfalls „nicht feststellbar“.
 
-<!-- source-sha256: 690da2d47d53278878d59ea8b75f2a0603352a3535a1b8113645778a6a3ca912 -->
+## 4.10.1: Gateway-Fehler und Aufhebungen
+
+Aus dem Code dokumentiert.
+
+* Ein Fehler ohne EC2-Fehlercode (`502` oder `504` eines Gateways) lässt den Ausgang einer Änderung offen: Die Aktion
+  ist nicht bestätigt und kann aufgehoben werden. Vorher wurde sie als abgelehnt festgehalten.
+* Ein Aufheben versucht jede Schnittstelle der Instanz. Eine, die nicht zurückgesetzt werden kann (ihre frühere
+  Sicherheitsgruppe wurde gelöscht, der Schlüssel darf keine Tags entfernen), hält die Aktion offen und wird genannt;
+  die anderen werden zurückgesetzt.
+
+<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->

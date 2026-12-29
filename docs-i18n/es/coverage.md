@@ -24,7 +24,7 @@ tarjeta de fuente). Qué se comprobó, y contra qué, está en [lo que se verifi
 
 | Control | Lo responde | Cubierto cuando el registro emparejado… | Con fallos cuando… | Se aplica a |
 |---|---|---|---|---|
-| **MDM** | Intune, Jamf Pro | existe y es reciente | Intune lo declara no conforme | ordenadores, portátiles, mini PC, clientes ligeros, teléfonos, tabletas |
+| **MDM** | Intune, Jamf Pro | existe y es reciente | Intune lo declara no conforme (no se cuenta un dispositivo que Intune aún no ha evaluado o que está en su periodo de gracia) | ordenadores, portátiles, mini PC, clientes ligeros, teléfonos, tabletas |
 | **Directorio** | Entra ID, Active Directory | existe y es reciente | el registro de Entra solo está *registrado*, no unido | ordenadores, portátiles, mini PC, clientes ligeros, servidores, máquinas virtuales, servidores de bases de datos, hipervisores |
 | **Análisis de vulnerabilidades** | Nessus / Tenable.io | el escáner tiene un análisis reciente de la dirección del dispositivo | el análisis más nuevo es más antiguo que el límite (30 días de forma predeterminada) | todos los dispositivos con dirección, excepto los dispositivos industriales (abajo) |
 | **Protección de endpoints (EDR)** | Microsoft Defender for Endpoint | existe, es reciente y está incorporado | el sensor no está activo | ordenadores, portátiles, mini PC, clientes ligeros, servidores, máquinas virtuales, servidores de bases de datos |
@@ -32,6 +32,11 @@ tarjeta de fuente). Qué se comprobó, y contra qué, está en [lo que se verifi
 El inventario de la nube (Azure, AWS, GCP) se muestra como contexto en un dispositivo, pero no es un control. El
 responsable y el estado de revisión de un dispositivo siguen siendo hallazgos (`critical_no_owner`, `unreviewed`), no
 columnas de la matriz.
+
+**Defender y el inicio de sesión compartido (4.10.1).** Cuando la importación de Defender usa el inicio de sesión de
+la fuente Entra ID, su dirección de API debe ser un host de Microsoft Defender (`*.securitycenter.microsoft.com`,
+`*.security.microsoft.com` o los mismos nombres bajo `microsoft.us`); un ajuste guardado con otra dirección deja de
+sincronizar y lo dice. Con credenciales propias se puede usar cualquier dirección `https://`.
 
 **Cómo se ejecutan las importaciones (4.5.0).** Cada importación (Active Directory, Jamf Pro, Defender for Endpoint,
 Azure, AWS, GCP y, desde 4.6.2, también la importación de Entra ID / Intune, tanto para *Sincronizar ahora* como solo
@@ -94,7 +99,9 @@ Un solo mecanismo de emparejamiento sirve a la vista de cobertura y a todas las 
 el panel del dispositivo y la matriz coinciden. Gana la primera regla que decide:
 
 1. **Dirección** (para registros que la incluyen, como un equipo del escáner): la tiene ahora exactamente un
-   dispositivo.
+   dispositivo. Los registros de Defender son distintos desde la 4.10.1: su dirección es donde estuvo el equipo por
+   última vez, que puede ser una red doméstica, así que primero deciden sus nombres, y la dirección solo cuenta cuando
+   ningún nombre encuentra un dispositivo y Defender vio allí el equipo en el último día.
 2. **Nombre completo**, exacto (sin distinguir mayúsculas y sin contar un punto final): exactamente un dispositivo y
    exactamente un registro en esa herramienta.
 3. **Nombre corto**: la primera etiqueta de un nombre (`reception-pc` de `reception-pc.contoso.local`), cuando lo
@@ -174,9 +181,13 @@ A la importación de Entra ID / Intune le toca según su propia última sincroni
 y las nubes guardan sus filas en la misma tabla pero sincronizan con sus propios intervalos y no la retrasan. La
 importación del escáner de vulnerabilidades primero obtiene todo y solo lo guarda cuando toda la descarga ha
 funcionado, así que una sincronización que falla a medias conserva las filas anteriores (y se vuelve a intentar en la
-siguiente comprobación horaria); para cada equipo conserva los hallazgos del análisis completado más reciente que
-incluye el equipo, de modo que un complemento corregido en el análisis más nuevo desaparece aunque un análisis
-anterior todavía lo incluya.
+siguiente comprobación horaria); un hallazgo se cierra solo cuando **el mismo análisis** se ha ejecutado de nuevo y ya
+no lo incluye (4.10.1; antes, el análisis más reciente de cualquier tipo que incluía el equipo lo reemplazaba todo).
+Por eso un análisis de descubrimiento, o de un solo complemento, ya no hace que los resultados de un análisis completo
+parezcan corregidos. La consecuencia: un problema que usted ha corregido sigue abierto hasta que el análisis que lo
+encontró se ejecute de nuevo, o hasta que usted elimine ese análisis en el escáner. Un hallazgo que incluyen varios
+análisis se muestra una vez, con la fecha del más reciente. DENIS lee los 20 análisis completados más recientemente;
+los hallazgos de un análisis incluido que está en marcha o no se leyó quedan como estaban.
 
 ## Historial de postura
 
@@ -233,4 +244,4 @@ Los puntos de conexión se enumeran en [la referencia de la API](api.md): `GET /
 `GET /api/posture`, `POST /api/posture/sample` y los puntos de conexión de objetivos en `/api/posture/goals`.
 Los hallazgos de detección se enumeran en [Reglas de detección](detection-rules.md).
 
-<!-- source-sha256: 0487b736b34fe8f2b6a337c12a11a7adec19150f58fc2384d0e3136e3cae3819 -->
+<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->

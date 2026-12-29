@@ -62,7 +62,8 @@ edit, delete or restore is one click to undo). Since 4.5 a zone cannot be delete
 or not (409):
 
 * **`zone_rule`** — "traffic from zone A to zone B is allowed / denied", optionally only for listed
-  services (protocol and ports). `any` is allowed on one side. `bidirectional: true` covers both
+  services (protocol and ports; `tcp` or `udp` without ports also covers the industrial protocols on that
+  transport). `any` is allowed on one side. `bidirectional: true` covers both
   directions with one rule.
 * **`allow_list`** — "these devices talk **only** to these peers and services": the cameras-to-
   recorder case, and what *freezing a device's behaviour* (a planned addition, see "What is not yet
@@ -104,7 +105,7 @@ pin first). Things worth knowing before using it:
   attributes are read at match time, like every other rule subject; the zone definitions are the ones the segmentation
   engine compiled at its last reload (within seconds of a zone edit). The live detector also rebuilds its zones once a
   minute, so a device whose tag, type or address changed, or a new device in a zone's network, is judged in its new
-  zone within a minute; a reload that fails (the database was briefly unavailable) is tried again 5 seconds later.
+  zone within a minute (until then what a new device does is not judged by a policy); a reload that fails (the database was briefly unavailable) is tried again 5 seconds later.
 * **Observed placements count.** A device that is in a zone only by its address (`cidr`) or by a detected type is
   covered like any other; the preview reports how many are in the zone only that way, since a device can change those
   itself.
@@ -133,7 +134,9 @@ pin first). Things worth knowing before using it:
 A `zone_rule` or `allow_list` has a **mode**: `alert` (the default once saved by hand) or `record`.
 In `record` mode, the very same violations are stored at `info` severity — visible in Events and in
 the policy's own violation count — and never raised as an alert or sent anywhere. This is how a
-policy is tried before it can page anyone.
+policy is tried before it can page anyone. A policy in `record` mode never stands in front of another one (4.10.1): when
+the same connection also violates a policy in `alert` mode or a boundary default, that one raises its alert, and what is
+only recorded does not use up the client's alerts of the hour.
 
 Limits (raising the ones your rules had before, not removing them): 500 `it_watch`, 500 `ot_watch`,
 1000 `zone_rule`, 500 `allow_list` (each up to 200 entries), 64 zones.
@@ -188,7 +191,7 @@ can be switched off on the Rules page if it becomes redundant for a site.
 
 * **Judging traffic, raising alerts, and resolving zone membership are automatic** — they are
   observation, the same bar DENIS applies everywhere else.
-* **Creating, editing, reordering, deleting or restoring a zone or a policy is always an
+* **Creating, editing, deleting or restoring a zone or a policy is always an
   administrator**, through the console, with the change previewed before it is saved and versioned
   afterwards (`revision`, 409 on a stale edit, history and restore). No password re-confirmation —
   this changes what DENIS *says*, not the network, the same bar as `PUT /api/rules`.
@@ -235,7 +238,9 @@ industrial protocols is visible only where east-west accounting is switched on (
 interfaces; off by default). A same-site zone pair whose only possible evidence is east-west traffic,
 and whose site does not have it on, shows *not covered* — never *nothing seen* and never *denied,
 nothing seen* — because DENIS genuinely has no evidence either way. The matrix header says so in
-plain words whenever any site is not covered. A cross-zone pair that could never be observed through
+plain words whenever any site is not covered. A window counts as covered only when that traffic was recorded
+through the whole of it: accounting that was off, or DENIS or an agent that did not run for more than a day, starts it
+anew, and a longer window shows *not covered* until enough days have passed. A cross-zone pair that could never be observed through
 a same-site device pair at all (no site has members in both zones) is not subject to this gate: it
 shows its ordinary state, since there was never anything to hide.
 
@@ -299,13 +304,12 @@ administrator's decision, made for one device at a time.
   listed, without the button. A block made through a connector's old *Block…* request (up to 4.6) is not released by
   DENIS since 4.9.0 (the old *Unblock…* answers `410 retired`): release it on the device, then close the record with
   *Resolved by hand…* ([Enforcement](enforcement.md)).
-* **The connectors.** All twenty kinds in the code are wired: switch ports by SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD through FDM and through FMC,
-  SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (an address list and two forward drop rules over the REST API; simulator-tested
-  only, see `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox and RADIUS Disconnect. Each has a
+* **The connectors.** All twenty-two kinds in the code are wired: switch ports by SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD through FDM and through FMC,
+  SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (an address list and two forward drop rules over the REST API), NSX-T, UniFi, TP-Link Omada, Meraki, Cisco Catalyst 9800, AWS, Azure, Hyper-V, Proxmox and RADIUS Disconnect. Each has a
   setup page in `docs/nac/` (named under the connector's *Setup notes*). Firewalls block an address by changing a group or list that you
-  own; UniFi and Meraki block a MAC; AWS, Azure, Hyper-V and Proxmox move a VM into a quarantine group or firewall; RADIUS ends a
-  session. Apart from SNMP port control, which has been tried on one real switch, each of them is labelled *Experimental* (simulator
-  tested only) and needs the lab switch before it can block; see [Enforcement](enforcement.md).
+  own; UniFi, Omada and Meraki block a MAC; AWS, Azure, Hyper-V and Proxmox move a VM into a quarantine group or firewall; RADIUS and the Catalyst 9800 end a
+  session. Which of these actions are labelled *Experimental* and need the lab switches, and which work without them, is listed per
+  action in the [capability matrix](enforcement.md#capability-matrix).
 * **Protected lists.** Each connector has its own *Never block these ...* list (addresses, MACs, VM names, instance ids,
   guests or targets). Put DENIS itself, the gateway and your management hosts on it; for Hyper-V and Proxmox it must name
   the VM or guest that DENIS runs in.
@@ -321,14 +325,14 @@ administrator's decision, made for one device at a time.
   DENIS cannot read its alerts or devices, the block is refused with no box. Ticking is recorded in the audit log. VM and
   instance targets are not addresses, so only their protected list applies.
 
-**Experimental connectors.** The console marks a connector *Experimental* next to its name; what was verified, where and when is in
-[Validation](nac/validation.md). **Lab switch:** while *Allow Experimental connectors (lab use)* (Settings →
-Enforcement, administrators only, audited) is off, which is the default for a new install, DENIS refuses to block
-through such a connector, in the preview and again in the apply; testing, reading and releasing still work. An install
+**Experimental actions.** The console marks an action *Experimental* where it is; what was verified, where and when is in
+[Validation](nac/validation.md). **Lab switches:** while *Allow Experimental connectors (lab use)* and *Allow experimental actions
+(lab use)* (Settings → Response policy, administrators only, audited) are off, which is the default for a new install, DENIS refuses
+an Experimental action, in the preview and again in the apply; testing, reading and releasing still work. **An action that is not
+Experimental does not ask these switches:** the switch that stops every new block is *Allow administrators to block devices from DENIS*. An install
 that already had a connector when it was upgraded gets the switch turned on once, with a notice in the console and an
-audit entry (`nac.lab.auto_enabled`), so nothing silently stops working; an administrator can turn it off. The kinds
-validated on real equipment are listed in one table, `VALIDATED_ON_HARDWARE` in `src/nac_registry.rs` (today: SNMP). Treat the first block on each as a trial on a device you can afford to lose, and release it to check the
-way back. The SNMP port control has been tried on one real switch ([Switches](switches.md#what-is-verified-and-what-is-not)).
+audit entry (`nac.lab.auto_enabled`), so nothing silently stops working; an administrator can turn it off. Treat the first block through each connector as a trial on a device you can afford to lose, and release it to check the
+way back.
 
 For the safety model, the five actions, quarantine, durations, permissions and the table of what each connector can do,
 see [Enforcement](enforcement.md).

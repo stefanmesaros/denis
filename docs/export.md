@@ -83,15 +83,25 @@ before saving it.
   instead of routing JSON through a syslog collector.
 * **Transport**: **UDP** (one datagram per message, fire and forget), **TCP** (newline-framed, retried after
   a failure so the backlog arrives in order), or **TLS** (TCP wrapped in encryption — the usual choice
-  crossing anything but a trusted LAN or a VPN). A self-signed collector's certificate can be trusted without
-  verification (an explicit opt-out in the settings) when there is no public CA to check it against.
+  crossing anything but a trusted LAN or a VPN). DENIS checks the
+  collector's certificate against its built-in list of public authorities, not against the list of the operating system.
+  For a collector with a certificate of **your own authority**, or one it signed itself, paste that certificate (PEM) into
+  the settings (4.10.1): then only it is trusted, and the name in the certificate is still checked. Not checking at all is
+  the last resort, an explicit opt-out. Both are for TLS syslog only: the certificate of Elasticsearch is always checked.
+* **Send the length in front of each message** (4.10.1, TCP and TLS): octet counting, the framing RFC 5425 asks for over
+  TLS. Off by default, so an existing collector gets what it got before. Switch it on for a collector that refuses
+  messages that end with a line feed over TLS, for example the [syslog input](syslog-input.md) of another DENIS.
 * **Streams**, each independently on or off:
   * **Events and alerts** — everything the detector raised (the same as every DENIS release before this
     one sent); `info`-level events are skipped as noise for a SIEM.
   * **Findings** — standing weaknesses (end-of-support software, known-exploited vulnerabilities, risky
     open ports, …). These have no natural sequence, so each one is sent once, the first time it is seen,
-    and again if it clears and later comes back.
-  * **Audit log** — who changed what in the console.
+    and again if it clears and later comes back. Since 4.10.1 they are the open findings of the Findings page
+    (looked at every five minutes): a risk somebody accepted is not sent, and the control-coverage findings are.
+    The single rows of an imported vulnerability scanner are not sent.
+  * **Audit log** — who changed what in the console. Since 4.10.1 each record also has the field `detail`: the details
+    of the change as JSON text, at most 1,024 characters. They can name people, devices and addresses, never a password or
+    key.
   * **Incidents** — one record per [incident](incidents.md) opened, escalated, acknowledged, resolved or re-opened,
     each with its `status` after the change (and, when resolved, its `disposition`); never a repeat for
     every alert already sent above through **Events and alerts**. Since 4.4 this stream goes through the same
@@ -123,6 +133,7 @@ A CEF message looks like this (LEEF and JSON carry the same fields, in their own
   (JSON: `"update": "raised"`; ECS: `labels.update`). Replace your copy with the record that carries the mark. An
   alert raised before it was sent goes once, already raised, without the mark (verified by in-process tests with a
   UDP receiver). The update records follow the events stream: they are sent only while it is on.
+* LEEF carries the sentence of the record as `summary` and names its time format as `devTimeFormat` (4.10.1).
 * Text from the network (device names, hostnames) is escaped so it cannot forge a CEF/LEEF field or an
   extra record, in any of the three formats.
 * Health shows in the header (`syslog ok …` / `FAILING`). Since 4.5 a target that fails shows `FAILING` with the
@@ -179,9 +190,14 @@ own place for free-form extension data, rather than inventing new top-level fiel
 {"@timestamp":"2026-09-20T21:42:48Z","ecs":{"version":"8.11"},"event":{"kind":"event","category":["network"],"action":"arp_conflict","reason":"192.0.2.10 claimed by two devices","severity":3,"risk_score":85},"message":"192.0.2.10 claimed by two devices","source":{"ip":"192.0.2.130","mac":"02:00:5e:10:00:01"},"host":{"name":"Laptop-42"},"observer":{"product":"DENIS","vendor":"DENIS","type":"network-monitor","version":"2.9.0","hostname":"denis-host"},"labels":{"eventId":"7"}}
 ```
 
-Elasticsearch's own per-document bulk errors (a malformed or rejected single document inside an otherwise-200
-response) are not inspected — a bad document must not make the whole export retry forever; check
-Elasticsearch's own logs if documents seem to be missing despite the exporter reporting `ok`.
+The answer of the Bulk API is read for each document (4.10.1; before, a request answered 200 counted as delivered,
+whatever became of its documents). A document that Elasticsearch refuses for itself (400, for example a field that does
+not fit the index mapping) is skipped, written to DENIS's log with the reason and counted in the export's health line
+(`refused` in the API). When some documents were not taken for another reason (429 too busy, 401, 403, 5xx), when every
+document was refused, or when the answer is not one of the Bulk API, the export shows as failing and nothing is skipped:
+the documents are sent again. Each one has an id made of its own content (`create` with `_id`), so one that had arrived
+is not stored twice in an index. In a data stream that holds within its current backing index. The API key needs the
+`create_doc` privilege for the index.
 
 ## Details from the console
 

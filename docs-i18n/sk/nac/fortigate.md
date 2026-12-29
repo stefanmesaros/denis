@@ -79,16 +79,16 @@ neprechádza firewallom.
    ```
    Posledný príkaz ukáže **token raz**: skopírujte ho rovno do DENIS (krok 3), nevkladajte ho nikam inam. Ak ho
    stratíte, spustite príkaz znova; starý token prestane fungovať.
-   * **Prečo System read-write?** Ukončenie relácií (časť *End sessions* blokovania a rovnomenná akcia) potrebuje
+   * **Prečo System read-write?** Ukončenie relácií (časť *Ukončiť relácie* blokovania a rovnomenná akcia) potrebuje
      `System: Read/Write` na FortiOS 7.2.3; len s *Read* FortiOS na toto volanie odpovedá 401/403. **System read-write je
      silné oprávnenie**: obmedzte REST API administrátora na server DENIS cez *Trusted Hosts* (urobené vyššie) a token
      držte v tajnosti. Všetky ostatné oprávnenia zostávajú *None*; nikdy nepoužívajte `super_admin`.
-   * *Block device* a *Quarantine* potrebujú oprávnenie na adresy *Firewall* (read-write); *Block flow* pridáva politiky a služby
+   * *Zablokovať zariadenie* a *Karanténa* potrebujú oprávnenie na adresy *Firewall* (read-write); *Block flow* pridáva politiky a služby
      (read-write); čítanie *Network* je potrebné na vyhľadanie trasy pri blokovaní toku.
    * **Dôveryhodné hostitele v praxi nie sú voliteľné.** Keďže profil je široký, REST API administrátor by mal byť
      použiteľný len z adresy servera DENIS (`trusthost` vyššie). Ak DENIS pri každom volaní hlási 401 alebo 403, adresa,
      *z ktorej* sa DENIS pripája, pravdepodobne nie je tá, ktorú ste zadali.
-3. **V DENIS:** *Sieť → Zariadenia → + Pridať konektor…* → *Fortinet FortiGate (skupina adries)*: **Základná URL**
+3. **V DENIS:** *Sieť → Sieťové prvky → + Pridať konektor…* → *Fortinet FortiGate (skupina adries)*: **Základná URL**
    `https://<FortiGate address>`, **VDOM (ponechajte prázdne pre globálny režim)** (prázdne, ak sú VDOM vypnuté), **Názov blokovacej skupiny adries**
    `DENIS-BLOCK`, **API token**, **Názov skupiny adries karantény (voliteľné)** (nechajte prázdne, ak ste túto skupinu nevytvorili) a pod
    **Tieto IP adresy nikdy neblokovať** vlastné adresy FortiGate, brána a DENIS. Nechajte **Overovať TLS certifikát**
@@ -111,7 +111,7 @@ FortiGate (skontrolujte rozhrania, NAT a poradie politík); blokovanie odmietnut
   DENIS v komentári), pridá ho do `DENIS-BLOCK`, ukončí otvorené relácie zariadenia a prečíta skupinu späť. Zakazujúca
   politika, ktorú ste vytvorili, potom prevádzku zahadzuje. **Uvoľnenie** (alebo koniec času) objekt zo skupiny vyberie a
   zmaže ho a skupinu prečíta späť. Ničoho iného na FortiGate sa nedotkne.
-* **Predĺžiť** nastaví nový koniec **od teraz**, nie navrch starého konca; potrebuje vaše heslo. Úloha vypršania počká asi 30
+* **Predĺžiť** pridá čas k zostávajúcemu alebo nastaví nový koniec od teraz ([ako](../enforcement.md#aktívne-reakcie)); potrebuje vaše heslo. Úloha vypršania počká asi 30
   sekúnd po konci a potom uvoľní.
 * **Zablokovať tok** (potrebuje *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle*) vytvorí navrchu tabuľky zakazujúcu politiku `denis-<tag>-<id>` pre jeden
   zdroj, cieľ, protokol a port, prečíta tabuľku späť na kontrolu polohy a na konci ju
@@ -141,9 +141,9 @@ Každý objekt, ktorý DENIS vytvorí, nesie v komentári `DENIS managed; owner 
 
 ## Blokovanie domény (4.5, Experimentálne)
 
-Označenia dôkazov pre túto časť: **documented** (na zverejnených stránkach výrobcu), **best guess** (z produktu alebo kódu iných ľudí, neskontrolované na zverejnenej stránke), **verified** (vyskúšané na skutočnom vybavení, s dátumom). **Nič v tejto časti nie je verified**; bolo to postavené a vyskúšané len proti simulovanému zariadeniu DENIS, preto je akcia Experimentálna a potrebuje oba laboratórne prepínače.
+Označenia dôkazov pre túto časť: **zdokumentované** (na zverejnených stránkach výrobcu), **najlepší odhad** (z produktu alebo kódu iných ľudí, neskontrolované na zverejnenej stránke), **overené** (vyskúšané na skutočnom vybavení, s dátumom). **Nič v tejto časti nie je overené**; bolo to postavené a vyskúšané len proti simulovanému zariadeniu DENIS, preto je akcia Experimentálna a potrebuje oba laboratórne prepínače.
 
-**Čo DENIS zapisuje** (metóda `fqdn_group`): objekt adresy `denis-<tag>-<id>` typu `fqdn` s menom (documented: typ adresy firewallu FortiOS „FQDN“) a pri *a všetko pod ním* druhý objekt `denis-<tag>-<id>-w` typu `wildcard-fqdn` s `*.name` (documented: typ wildcard FQDN; best guess, že wildcard objekt nezodpovedá holému menu, preto sa vytvárajú oba). Oba sa pridajú do **skupiny adries na blokovanie domén**, ktorú vytvoríte sami a uvediete v nastaveniach konektora (*Názov skupiny adries na blokovanie domén (voliteľné)*). Uvoľnenie ich zo skupiny vyberie a objekty zmaže. Každý objekt nesie v komentári `DENIS managed; owner <tag>; ...`; objektu s rovnakým menom, ktorý ho nenesie, sa nikdy nedotkne a akcia je odmietnutá.
+**Čo DENIS zapisuje** (metóda `fqdn_group`): objekt adresy `denis-<tag>-<id>` typu `fqdn` s menom (zdokumentované: typ adresy firewallu FortiOS „FQDN“) a pri *a všetko pod ním* druhý objekt `denis-<tag>-<id>-w` typu `wildcard-fqdn` s `*.name` (zdokumentované: typ wildcard FQDN; najlepší odhad, že wildcard objekt nezodpovedá holému menu, preto sa vytvárajú oba). Oba sa pridajú do **skupiny adries na blokovanie domén**, ktorú vytvoríte sami a uvediete v nastaveniach konektora (*Názov skupiny adries na blokovanie domén (voliteľné)*). Uvoľnenie ich zo skupiny vyberie a objekty zmaže. Každý objekt nesie v komentári `DENIS managed; owner <tag>; ...`; objektu s rovnakým menom, ktorý ho nenesie, sa nikdy nedotkne a akcia je odmietnutá.
 
 **Čo nastavíte najprv:** skupinu (s jedným zástupným členom, FortiOS neudrží prázdnu skupinu) a **vlastnú zakazujúcu politiku, ktorá skupinu používa ako cieľ**, nad vašimi povoľujúcimi politikami. Blokovanie „nič nerobí“, ak tá politika chýba alebo je pod povoľujúcou: to je mimo DENIS, ako pri ostatných skupinách. Skupina sa musí líšiť od blokovacej skupiny a karanténnej skupiny (tie sa používajú ako zdroj).
 
@@ -151,7 +151,7 @@ Označenia dôkazov pre túto časť: **documented** (na zverejnených stránkac
 
 **Čo robí:** všetkým zariadeniam za týmto FortiGate zabráni dostať sa na meno, nielen zariadeniu, ktoré ho navštívilo. Plán to hovorí.
 
-**Čo nerobí:** FortiOS si meno prekladá sám, takže zariadenie, ktoré ho preloží inde (DoH/DoT) alebo sa pripája po adrese, sa môže dostať cez (best guess). Neukončuje otvorené relácie. Preklad IPv4 a IPv6 je vlastný FortiOS (nevyskúšané). Webová adresa s cestou sa tu neponúka (žiadny objekt URL).
+**Čo nerobí:** FortiOS si meno prekladá sám, takže zariadenie, ktoré ho preloží inde (DoH/DoT) alebo sa pripája po adrese, sa môže dostať cez (najlepší odhad). Neukončuje otvorené relácie. Preklad IPv4 a IPv6 je vlastný FortiOS (nevyskúšané). Webová adresa s cestou sa tu neponúka (žiadny objekt URL).
 
 **Čo sme vyskúšali:** simulovaný FortiGate v testoch DENIS: vytvorenie/opätovné použitie objektov, pridanie do skupiny, spätné čítanie, uvoľnenie, vypršanie, cudzí objekt pod menom (odmietnuté), posledný člen (odmietnuté), odstránenie osirelých, chýbajúca skupina a prázdna skupina (odmietnuté). Na skutočnom FortiGate nič.
 
@@ -161,8 +161,8 @@ Označenia dôkazov pre túto časť: **documented** (na zverejnených stránkac
 2. **Karanténna skupina (voliteľná).** Vytvorte druhú skupinu adries, opäť so zástupným členom, a **vlastné politiky** pre ňu: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS ich nikdy nevytvára. Meno skupiny zadajte do *Názov skupiny adries karantény (voliteľné)*. Ak ho necháte prázdny, karanténa je vypnutá.
 3. **API používateľ.** Vytvorte ho ako v rýchlom nastavení vyššie (*System → Administrators → REST API Admin* alebo príkazmi CLI tam): administrátorský profil so *System* read-write (potrebné na ukončovanie relácií na FortiOS 7.2.3), *Firewall* politiky, adresy a služby read-write, *Network* read, všetko ostatné *None* a dôveryhodné hostitele obmedzené na stroj DENIS. Vygenerujte jeho token.
 4. **VDOM.** Ak sú VDOM zapnuté, uveďte ten, ktorý obsahuje skupiny; inak nechajte prázdne.
-5. *Sieť → Zariadenia* → **+ Pridať konektor…** → **Fortinet FortiGate (skupina adries)**: Základná URL, VDOM, Názov blokovacej skupiny adries, API token, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, FortiGate) a voliteľne Názov skupiny adries karantény.
-6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto FortiGate zapisuje politiky. Predvolene je vypnuté a kým je vypnuté, DENIS žiadnu politiku nevytvorí ani nezmaže. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+5. *Sieť → Sieťové prvky* → **+ Pridať konektor…** → **Fortinet FortiGate (skupina adries)**: Základná URL, VDOM, Názov blokovacej skupiny adries, API token, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, FortiGate) a voliteľne Názov skupiny adries karantény.
+6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto FortiGate zapisuje politiky. Predvolene je vypnuté a kým je vypnuté, DENIS žiadnu politiku nevytvorí; politika vytvorená skôr sa pri uvoľnení jej akcie napriek tomu odstráni. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Príklad karanténnych politík
 
@@ -249,7 +249,7 @@ Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[ver
   sa mohli, ale nemuseli uzavrieť. Skontrolujte na FortiGate (*Dashboard → FortiView Sessions* alebo
   `diagnose sys session filter src <ip>` a `diagnose sys session list`).
 
-Tá istá požiadavka sa posiela, keď sa uplatňuje *Block device*; tam sa jej odpoveď zaznamená ako poznámka v krokoch
+Tá istá požiadavka sa posiela, keď sa uplatňuje *Zablokovať zariadenie*; tam sa jej odpoveď zaznamená ako poznámka v krokoch
 akcie a nikdy nemení výsledok samotného blokovania.
 
 ## Obmedzenia
@@ -266,9 +266,9 @@ akcie a nikdy nemení výsledok samotného blokovania.
 
 So zaškrtnutým **Čítať, čo tento firewall spravuje (len čítanie)** (pre nový konektor je zaškrtnuté; konektor vytvorený pred 4.4 zostáva vypnutý, kým to nezaškrtnete) DENIS číta, ktoré jednotky FortiAP a FortiSwitch tento FortiGate spravuje a ktorých Wi-Fi klientov majú jeho FortiAP. Mapa potom nakreslí spravovanú jednotku pod FortiGate, s rozhraním, ktoré FortiGate uvádza, namiesto toho, aby ju nechala voľne, a stránka zariadenia Wi-Fi klienta hovorí, na ktorom FortiAP je, SSID a signál. DENIS posiela len požiadavky `GET`, s tým istým API tokenom, adresou, VDOM a nastavením certifikátu ako zvyšok tohto konektora. Stačí administrátorský profil len na čítanie (prístup na čítanie k Wireless, Switch controller a System). Každé tvrdenie o FortiOS nižšie nesie označenie:
 
-* `documented` (skontrolované 2026-11-02): konfiguračný objekt switcha `GET /api/v2/cmdb/switch-controller/managed-switch` a jeho polia `switch-id`, `name`, `sn` a `fsw-wan1-peer` (rozhranie FortiGate, cez ktoré je switch pripojený) a obálka odpovede s `results`. Vlastná referencia odpovedí Fortinet pre monitorovacie volania je za vývojárskym prihlásením Fortinet, ktoré nebolo k dispozícii.
-* `best guess` (z hlásení z praxe, **neskontrolované**): monitorovacie volania `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) a `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`) a že rozhranie FortiAP sa uvádza v `connecting_interface`.
-* `verified`: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny FortiGate neodpovedal.
+* **zdokumentované** (skontrolované 2026-11-02): konfiguračný objekt switcha `GET /api/v2/cmdb/switch-controller/managed-switch` a jeho polia `switch-id`, `name`, `sn` a `fsw-wan1-peer` (rozhranie FortiGate, cez ktoré je switch pripojený) a obálka odpovede s `results`. Vlastná referencia odpovedí Fortinet pre monitorovacie volania je za vývojárskym prihlásením Fortinet, ktoré nebolo k dispozícii.
+* **najlepší odhad** (z hlásení z praxe, **neskontrolované**): monitorovacie volania `GET /api/v2/monitor/wifi/managed_ap` (`wtp_id`, `name`, `connecting_from`, `connecting_interface`, `mesh_uplink`), `GET /api/v2/monitor/switch-controller/managed-switch/status` (`serial`, `name`, `connecting_from`, `fgt_peer_port_name`, `peer_device_name`, `peer_port_name`) a `GET /api/v2/monitor/wifi/client` (`mac`, `ip`, `ssid`, `wtp_id`, `wtp_name`, `signal`, `vlan`) a že rozhranie FortiAP sa uvádza v `connecting_interface`.
+* **overené**: zatiaľ nič. Na tieto volania pre DENIS ešte žiadny FortiGate neodpovedal.
 
 Čo mapa ukazuje a čo nie:
 
@@ -302,4 +302,14 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
   ktorá je preč.
 * Uvoľnenie toku, ktoré nedokáže zmazať alebo prečítať svoje objekty služby alebo adries, ich hneď uvedie ako ponechané.
 
-<!-- source-sha256: 1856e34550ee2d95fb46724d90e2f3e8c7d4da28c3e2410718bf9348d34a6c8c -->
+## 4.10.1: zmenené objekty
+
+* **Objekt DENIS, ktorý je stále v skupine s inou adresou alebo typom, alebo vybratý jeden z dvoch objektov blokovania
+  podľa mena, je odchýlka:** akcia zostane otvorená s oznámením. Zavrie ju iba skupina, v ktorej nie je žiadny z
+  objektov akcie.
+* Aj blokovanie toku, ktoré prišlo o jednu zo svojich dvoch politík, je odchýlka, nie „nevie určiť“.
+* **Premenovaný objekt sa nájde podľa značky DENIS.** Keď sa politika alebo objekt adresy, ktorý vytvoril DENIS, na
+  FortiGate premenoval, pravidelná kontrola ukáže odchýlku a uvoľnenie ho odstráni pod menom, ktoré má teraz. To, že
+  FortiOS ukazuje nové meno v skupine, je zdokumentované, nie overené.
+
+<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->

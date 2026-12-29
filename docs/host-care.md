@@ -75,7 +75,7 @@ state changes by itself.
 | `installed_off` | a unit file is there; the socket is absent or nothing listens on it | `sudo systemctl enable --now denis-host-helper.socket` (this is how every installation starts, not a fault) |
 | `not_answering` (reason `no_answer` or `bad_answer`) | the socket accepts, but no valid answer to `hello` within 5 seconds, tried 3 times | `systemctl status denis-host-helper.socket denis-host-helper.service` |
 | `not_answering` (reason `not_allowed` or `refused`) | the socket does not let the DENIS service user in, or the host helper does not accept the caller | `id denis; ls -l /run/denis-host-helper/helper.sock`; running the installer again writes the units anew |
-| `running` | `hello` answered with the protocol version DENIS speaks | none; an older host helper is shown with what it lacks, and the installer updates it |
+| `running` | `hello` answered with the protocol version DENIS speaks | none; an older host helper is shown with what it lacks, and the installer updates it. Since 4.10.1 a host helper from before this DENIS is named as older also when it offers everything: an update of DENIS does not replace it, so what was corrected in it since then is missing until root runs the installer again |
 | `cannot_tell` | the check itself failed (a unit folder that cannot be read, an unexpected error) | the status command; nothing is assumed, and nothing is asked of a host helper DENIS cannot tell about |
 
 The command is shown only to a local administrator of the whole installation; an MSP operator is told that someone
@@ -110,12 +110,17 @@ the same transaction as its audit entry (`host.job.requested`, `host.job.refused
 helper's record by the request id and moves the row by what it finds. It never sends a lost request again by itself, so a
 request whose checks went stale cannot run later. A job the host helper provably never received (it is not in its record,
 and it would still be there had it been made) ends `refused` with the reason `helper_never_received`; a job DENIS cannot
-tell about stays `unknown`. The only repeat of a request is within the request itself, right after a lost answer, with the
+tell about stays `unknown`, with the reason: the host helper does not answer, or it answers and has no record of the job
+(`helper_record_lost`). After 30 days DENIS stops asking about such a job. A change of the management address that waits
+for a confirmation becomes `unknown` too when the host helper has no record of it 15 minutes after its time to confirm;
+from then on it does not keep another change from being asked for. When the computer was given another host name,
+its planned jobs of the old name are refused and those that were sent become `unknown` (`computer_renamed`); this is
+done at the start of DENIS, and not in a pair of two computers, where the other name is the other computer. The only repeat of a request is within the request itself, right after a lost answer, with the
 same request id, and only while the host helper would still recognise that id (fewer than 200 jobs since).
 
 A planned job can be cancelled until it is sent (`POST /api/host/jobs/{job_uid}/cancel`); this needs no password and no
-switch, because a cancel is the way back of a plan. DENIS keeps the newest 1,000 rows; an older row that has ended is
-removed when a new one is written.
+switch, because a cancel is the way back of a plan. DENIS keeps the newest 1,000 rows; an older row that has ended, or
+that DENIS no longer asks about, is removed when a new one is written.
 
 ## In the console: Settings, This computer
 
@@ -157,7 +162,8 @@ DENIS may use, the management address and shutting down are below the card.
 
 **The password again.** Every dialog that changes the computer asks for the password again, except of a person who has
 none to give: an administrator who signs in with single sign-on, or whom the passkey policy limits to a passkey, proves
-themselves with a sign-in of the last 10 minutes instead (the dialog says so and has no password field; with an older
+themselves with a sign-in of the last 10 minutes instead (since 4.10.1 single sign-on needs a
+[new sign-in at the identity provider](security.md#confirming-with-single-sign-on-4101)) (the dialog says so and has no password field; with an older
 sign-in the server answers `reauth_sso` and the dialog says to sign in again). An MSP operator's second factor of the
 last 10 minutes counts. `GET /api/host/environment` tells the console which of the three applies (`reauth`:
 `password`, `fresh_sign_in`, `second_factor`); the server decides it the same way when the request arrives.
@@ -181,7 +187,8 @@ Shown in Settings, This computer while the host helper answers.
   to be checked on a test machine): add only package sources you trust as much as the distribution. Updates from
   Ubuntu Pro (ESM) count as "other" (their sources name themselves differently, best guess: `UbuntuESM`,
   `UbuntuESMApps`), so they are listed without a tick and an MSP operator cannot install them; install them on the
-  computer itself. Looking needs neither the switch nor a password, and makes no host job in DENIS. The list is
+  computer itself. Looking needs neither the switch nor a password, and makes no host job in DENIS; a list
+  looked at less than 30 seconds ago is shown again instead (4.10.1). The list is
   kept in memory until DENIS restarts or the computer is asked to change it. Updates the computer holds back itself
   (kept back, held, or phased by Ubuntu) are counted and never offered.
 * **Refresh the package list…** runs `apt-get update` on the computer. It uses the computer's network (its package
@@ -210,23 +217,31 @@ Shown in Settings, This computer while the host helper answers.
 
 **Checks before** (DENIS; listed on the job's page, all at once): no update of DENIS under way and no update hold in
 force (`update_running`), no
-backup being written (`backup_running`), no action on the network ending within 20 minutes and none being released now
-(`action_expiring`); an action whose release failed is shown as a warning and does not refuse. A failed check refuses the
+backup being written (`backup_running`), no action on the network ending within 20 minutes and none being set up or released now
+(`action_expiring`); an action whose release failed is shown as a warning and does not refuse. On an
+installation with several tenants the actions of all of them count, because a restart stops them all; a tenant whose
+actions cannot be read is a warning (`tenant_actions_unknown`). A failed check refuses the
 job with every reason (`host_precheck_failed`) and nothing is asked of the computer. The host helper adds its own: one job
 at a time (`helper_busy`) and no other package manager at work (`package_manager_busy`: a dpkg lock held, or apt, dpkg or
 unattended-upgrades running as root; a process of another user with such a name does not count).
 
 **When**: now, or at a time you choose (within 30 days). A planned job runs its checks again when its time comes and is
-refused if one fails; it can be cancelled until it starts. Switching "Looking after the computer" off cancels every
+refused if one fails; it can be cancelled until it starts. Since 4.10.1 it waits while the host helper is busy with another
+job, it is not started more than one hour after its time (`host_plan_missed`: DENIS or the computer was off), and a job
+planned here is refused when the account that planned it is gone, disabled or no longer an administrator of the whole
+installation (`host_asker_not_authorised`). Switching "Looking after the computer" off cancels every
 planned job.
 
 **Afterwards: two separate results** on the job's page, written once, within about 20 minutes of the end:
 "1. Is the computer running?" (the host helper answers; `not_back` after 15 minutes without an answer) and "2. Is the
 sensor receiving frames?" per capture interface: `receiving` (DENIS read a frame after the job), `quiet_line` (no frame,
 and the card counts none either: normal on a quiet line, never a fault), `stuck` (the card counts frames, DENIS read none
-for 3 minutes), `link_down`, or `cannot_tell`.
+for 3 minutes), `link_down`, or `cannot_tell`. Right after a start of DENIS there is no reading of the interfaces yet, and an
+interface can be missing from one reading: the answer then waits, and is `cannot_tell` only at the end of the 20 minutes.
 
-**Output**: the last 16 KiB of what apt said is kept with the job; a password in a proxy address is replaced by `***`.
+**Output**: the last 16 KiB of what apt said is kept with the job; in every web address the user name, the
+password and, since 4.10.1, the path are replaced by `***` (a private package source often has its token there); only the
+paths of the Ubuntu and Debian archives are kept.
 Nothing DENIS sent (no password) is in it.
 
 **Idempotent**: every request carries a request id. A second click with the same id answers the same host job; a lost
@@ -285,7 +300,7 @@ submit button with its reasons. Where a person may not ask now, one sentence say
   takes the cores that are in both and says so.
 
 **Checks before** a restart (DENIS; all listed, ADR 0019 section 5): no update of DENIS under way (`update_running`), no
-backup being written (`backup_running`), no action on the network ending within 20 minutes and none being released now
+backup being written (`backup_running`), no action on the network ending within 20 minutes and none being set up or released now
 (`action_expiring`; an action whose release failed is a warning, since a restart may be the cure), and on the leader of a
 PostgreSQL pair the tick **"the other node takes over"** (`ha_leader`). That tick is offered only when the standby was
 seen in the last 3 minutes; otherwise the restart is refused (`ha_no_standby`), because nothing would take over. A
@@ -325,21 +340,29 @@ minutes or is rolled back); the host helper reads the card itself and asks syste
   port on this computer did not answer 3 times, a minute apart. A service someone stopped is never restarted, a quiet
   line never counts, and silence alone is never a reason. When DENIS listens only on another address than loopback or
   "every address", there is no such check (and no restart for "not answering").
+  A start is never judged, however long the move of the data or the conversion of the database takes: DENIS says that it
+  starts before it begins them (4.10.1). The guard therefore does not cure a start that hangs.
+  The host helper itself is started by DENIS's first call to it, also after a restart of the computer: until DENIS has
+  sent its first report the guard does not run, and it cannot see a DENIS that hangs before that.
 * **Steps**: it restarts the DENIS service; it waits 10 minutes; when the fault is back within 30 minutes of that
   restart, it restarts the computer. A restart of the computer needs a report of DENIS younger than 10 minutes; DENIS
   that does not answer sends none, so for "DENIS does not answer" the guard in practice only restarts the service and
   then holds back (`held_cannot_tell`) rather than restart the computer. Only a stuck capture, with DENIS still
   reporting, can lead to a restart of the computer. At most 3 restarts of the service in 24 hours, and at most 1 restart of the
   computer in 24 hours (the same limit as a restart a person asks for). After a restart of the computer that did not
-  cure the fault, it stops until a person switches it on again.
+  cure the fault, it stops until a person switches it on again. A restart of the service that failed to run does not
+  count as "the fault is back", so it never leads to a restart of the computer; a restart of the computer that failed to
+  run is not asked for again within 24 hours (`computer_restart_failed`).
 * **It holds back** when DENIS's last report is older than 10 minutes (`held_cannot_tell`), when that report says a
   backup is written, an update runs or an action expires soon (`held_flags`), when a limit is reached (`held_limit`),
-  and when the restart's own check says no (the package manager is busy, another job runs).
+  and when the restart's own check says no (the package manager is busy, another job runs). Since 4.10.1 a restart of a
+  DENIS that does not answer, put off only for that, is asked for again until an hour after DENIS's last report.
 
 Every restart is a job of the host helper and an entry of its record, and DENIS lists it among its host jobs too (asked by
 "the host helper itself", with the two results afterwards: is the computer running, is the sensor receiving frames). When
 DENIS answers again it writes each restart, hold and stop into its audit log (`host.auto_restart.fired`, by `host-helper`) and raises one notice for each.
-Switching it on or off is audited `host.auto_restart.set` with the value before and after. An MSP operator sees the row
+Switching it on or off is audited `host.auto_restart.asked` before the helper is asked (and again with `result: unknown`
+when its answer was lost, since 4.10.1) and `host.auto_restart.set` with the value before and after. An MSP operator sees the row
 and never a button.
 
 `GET /api/host/auto-restart` answers `{on, interfaces, stopped, last_fired, limits, entries, capture_interfaces, may}`;
@@ -360,14 +383,14 @@ start; switch it off with `network: {config: disabled}` in `/etc/cloud/cloud.cfg
 changed from DENIS; the card says why and the address is changed on the computer itself.
 
 **The dialog's own checks**, each with its reason when it fails: the interface is not a capture interface
-(`host_capture_interface`); the network settings are the simple case above (`host_netplan_unknown`); the console listens
+(`host_capture_interface`; in the first seconds after a start DENIS cannot tell yet, `host_capture_unknown`); the network settings are the simple case above (`host_netplan_unknown`); the console listens
 on every address of the computer (`DENIS_LISTEN` is `0.0.0.0` or `::`), so it will answer at the new one
 (`host_ip_would_cut_console`: listening on the old address only would cut the only way to the console, and listening on
 loopback behind a reverse proxy or on another address means a confirmation can never arrive at the new address); all
 three ways back can be set up (`host_ways_back_not_ready`: run the installer again); no other change waits
 (`host_address_pending`). DENIS's own checks, as before a restart: no update of DENIS under way (`update_running`), no
-backup being written (`backup_running`), and no action on the network that ends within 20 minutes or is being released
-now (`action_expiring`). Equipment often admits only the management address it knows; a release that has to reach it
+backup being written (`backup_running`), and no action on the network that ends within 20 minutes or is being set up
+or released now (`action_expiring`). Equipment often admits only the management address it knows; a release that has to reach it
 while the change waits could fail, so the change waits until those actions are over (`host_precheck_failed` with the
 reasons). These checks are made when the change starts; nothing holds a new timed action or a release while the
 change waits, so do not start or release actions until you keep the change or go back (the dialog says so). Then the
@@ -400,7 +423,8 @@ the MSP link reach DENIS, or that the computer can be reached from every network
 answers on any of its addresses from any network it is on, so reaching the new address from the old segment says little
 about other segments). The Keep dialog says so. DENIS compares the local address of the
 connection the request arrived on with the new address (with DHCP: an address the interface has now that is none of the
-old ones); a Keep that arrived elsewhere is refused (`host_keep_wrong_address`), and the page at the old address shows
+old ones: when the DHCP server gives the computer the address it had, the change cannot be kept and the old settings come
+back, so give it another address there or leave the settings as they are; the dialog says so); a Keep that arrived elsewhere is refused (`host_keep_wrong_address`), and the page at the old address shows
 the link to the new one instead of Keep. While the change waits, a banner with the time left is on every page of the
 console. The time left is counted from the host helper's own time (`confirm_until`), not from when the page was opened.
 **Go back to the old address now** is possible from either address while it waits, needs no password and no switch (a
@@ -409,9 +433,23 @@ the old address are changed by hand.
 
 When nobody keeps it, the old address comes back by itself: the job ends *Went back* with the way that took it
 (`time_ran_out`, `way_back_timer`, `way_back_boot`, `helper_restarted`, or `person_chose`; `way_back_command` when
-root ran `denis-host-helper host-helper revert-network` by hand, or `install.sh --uninstall` ran it). When even putting the old
-settings back fails, the job ends *Failed* (`revert_failed`) and the other ways back stay armed. Audit: `host.address.applied`,
-`host.address.confirmed`, `host.address.reverted`, besides the `host.job.*` rows.
+root ran `denis-host-helper host-helper revert-network` by hand, or `install.sh --uninstall` ran it). *Went back* is said
+only when the interface has its old address again (with DHCP: an address); it has 20 seconds for that. A settings file that
+somebody changed by hand while the change waited does not hold the way back up: it is kept as
+`/var/lib/denis-host-helper/address/changed-by-hand.yaml`, and the job's output says so. When even putting the old
+settings back fails (`revert_failed`), or the old address does not come back (`revert_unverified`), the job ends *Failed*
+and the other ways back stay armed. The card then says so and
+offers **Go back to the old address now** again, as often as needed; the change can no longer be kept, and a new change is
+refused until the old settings are back. The job keeps its end *Failed*; the card says when the old settings came back and
+by which way. When the console cannot be reached, or the host helper is older than 4.10.1 (the card then shows the
+command instead of the button), root takes the same way back on the computer:
+
+```
+sudo /usr/local/libexec/denis/denis-host-helper host-helper revert-network
+```
+
+Audit: `host.address.applied`, `host.address.confirmed`, `host.address.reverted`, `host.address.revert_asked` (asked for
+again, and the old settings were not back when the host helper answered), besides the `host.job.*` rows.
 
 ## Shutting the computer down
 

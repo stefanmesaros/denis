@@ -30,7 +30,7 @@ Dos novedades de la 4.6.0 que puede encontrar: la lista **Requiere atención** d
 ## Vista MSP (opcional)
 
 Desactivada de forma predeterminada. Un administrador la activa en **Ajustes → Marca y MSP → Vista MSP** para instalaciones
-que gestionan más de un par de sitios: un MSP con varios clientes, o una empresa con varias sedes. Una fila por sitio (la
+que gestionan más de un par de sitios: un MSP con varios clientes, o una empresa con varios sitios. Una fila por sitio (la
 red local y cada agente remoto que pueda ver, respetando su propio acceso por sitio): estado en línea, número de
 dispositivos, alertas abiertas por gravedad, hora del último informe. Haga clic en una fila para abrir los dispositivos de
 ese sitio.
@@ -62,8 +62,8 @@ DENIS, nunca de lo que el modelo ya «sabe» sobre redes en general:
   semana»*: un sustituto en lenguaje llano de los filtros propios de la página Alertas.
 * **Buscar un destino en el historial de todos los dispositivos.** *«¿Ha hablado alguna vez algo con 203.0.113.9?»*, *«¿qué
   dispositivos han contactado con 10.0.5.0/24?»*: busca en la línea base aprendida de cada dispositivo y en sus
-  [relaciones](concepts.md#relaciones-y-la-sección-investigar) registradas, no solo en las alertas recientes. Solo una
-  dirección IP exacta o un rango CIDR: DENIS no guarda qué nombres de dominio consultó un dispositivo.
+  [relaciones](concepts.md#relaciones-y-la-sección-investigar) registradas, no solo en las alertas recientes. Una
+  dirección IP, un rango CIDR o, donde el DNS pasivo está activado, un nombre de dominio ([la búsqueda de dominios](passive-dns.md#la-búsqueda-de-dominios)).
 * **Navegar.** *«Llévame al mapa de la red»*, *«abre los ajustes de SSO»*, *«muéstrame los dispositivos OT»*: salta
   directamente allí, igual que escribir la dirección, sin nada que leer después.
 * **Responder preguntas sobre cómo hacer algo y sobre configuración** a partir de esta misma documentación. *«¿Cómo añado un
@@ -126,9 +126,9 @@ qué es y qué ha estado haciendo esta red? Todo está en la página; solo Tende
   Health») está a la derecha del encabezado.
 * **Resumen**: el día de ayer en una frase y los datos que no son cifras (lo que queda por revisar hoy, los objetivos de
   postura no cumplidos, los sitios que informan, los dispositivos OT). Con un proveedor de IA configurado y **Ajustes →
-  Funciones de IA → Resumen de IA del panel** activado, hay a su derecha un conmutador **AI | Facts** con AI elegido primero;
+  Funciones de IA → Resumen de IA del panel** activado, hay a su derecha un switch **AI | Facts** con AI elegido primero;
   su elección se recuerda en este navegador. El texto de la IA solo se escribe cuando cambian las alertas, nunca al cargar la
-  página, y nunca dirige las alertas. Con la IA desactivada no hay conmutador y nada menciona la IA.
+  página, y nunca dirige las alertas. Con la IA desactivada no hay switch y nada menciona la IA.
 * **Un panel con tres listas**: **Principales exposiciones de hoy** (los dispositivos con un hecho persistente grave, cada uno
   con su motivo más fuerte; [cómo se ordena](concepts.md#principales-exposiciones-de-hoy); la ventana del dispositivo muestra todos los
   motivos), **Alertas recientes** y **Hallazgos que requieren atención**. Las tres columnas tienen el mismo número de filas (de
@@ -214,7 +214,7 @@ La agrupación y los filtros son por navegador, como las columnas de las tablas;
 **Dispositivos previstos** (4.8.0). Un dispositivo que está pedido pero aún no está en la red es un *dispositivo previsto*, un
 registro propio aparte del registro de activos. La vista Previsto tiene su propia cabecera (el recuento, y **+ Añadir dispositivo
 previsto**, **Importar CSV…**, **Plantilla CSV** y **Exportar CSV** a la derecha); el primer control de la fila de debajo es un
-conmutador de dos botones, **En la red** y **Previsto**; la vista Previsto los enumera por estado o por fecha prevista, y la tabla
+switch de dos botones, **En la red** y **Previsto**; la vista Previsto los enumera por estado o por fecha prevista, y la tabla
 de dispositivos nunca enumera ninguno. Las direcciones son `#assets`, `#assets/planned`, `#assets/planned/arrivals` y
 `#assets/planned/import`. Detalles: [Gestión de activos](asset-management.md#dispositivos-previstos).
 
@@ -269,16 +269,17 @@ el tipo de dispositivo correspondiente; el tipo de dispositivo es una lista (pri
 
 ![La página Alertas con datos de demostración: su propia página en la entrada Alertas del menú, con las alertas abiertas, su puntuación, tipo, dispositivo y lo que ocurrió, y un enlace al incidente al que pertenece una alerta](../../docs/img/alerts.png)
 
-**Alertas** es la lista de todas las señales; el número a su lado en el menú son las alertas abiertas (sin confirmar y no
-silenciosas), en color neutro, porque una alerta por sí sola no es una llamada a una persona. La cabecera de la página dice
-cuántas están abiertas y cuántas de ellas pertenecen a un incidente, con un enlace a [Incidentes](#incidentes). Cada alerta es
-**una fila de dos líneas** (54 px): gravedad y puntuación, la frase única (con la insignia *Incident #N*), después el
-dispositivo, el tipo y la hora, y **Confirmar**; los motivos de la puntuación están en el cuadro de diálogo de la alerta, no en
-la fila. *Filas compactas* (un interruptor de la fila de controles, guardado por persona) la reduce a una línea de 36 px. La
-ordenación es un menú de la fila de controles (por prioridad, las más recientes, la puntuación más alta, tipo, dispositivo, lo
-que ocurrió). Una fila que pertenece a un incidente lleva una insignia *Incident #N* que lo abre; **Solo alertas fuera de
-incidentes** oculta esas filas. Las respuestas en espera y las preguntas de Autopilot aparecen en tarjetas en la parte superior
-de esta página.
+**Alertas** es la lista de todas las señales; el número a su lado en el menú son las alertas abiertas (sin confirmar y
+no silenciosas; también las antiguas, hasta 1000, y después la página dice que hay más), en color neutro, porque una
+alerta por sí sola no es una llamada a una persona. La cabecera de la página dice cuántas están abiertas y cuántas de
+ellas pertenecen a un incidente, con un enlace a [Incidentes](#incidentes). Cada alerta es **una fila de dos líneas**
+(54 px): gravedad y puntuación, la frase única (con la insignia *Incident #N*), después el dispositivo, el tipo y la
+hora, y **Confirmar**; los motivos de la puntuación están en el cuadro de diálogo de la alerta, no en la fila. *Filas
+compactas* (un interruptor de la fila de controles, guardado por persona) la reduce a una línea de 36 px. La
+ordenación es un menú de la fila de controles (por prioridad, las más recientes, la puntuación más alta, tipo,
+dispositivo, lo que ocurrió). Una fila que pertenece a un incidente lleva una insignia *Incident #N* que lo abre;
+**Solo alertas fuera de incidentes** oculta esas filas. Las respuestas en espera y las preguntas de Autopilot aparecen
+en tarjetas en la parte superior de esta página.
 
 Cosas que cambiaron, puntuadas de 0 a 100 (alta ≥ 70, media ≥ 50, baja ≥ 30; por debajo de la puntuación mínima un suceso solo
 se registra). Haga clic en una alerta para ver la historia completa:
@@ -309,23 +310,24 @@ propia de DENIS dice lo que significa la alerta y lo que ocurre si se ignora, as
 se muestran. A la IA se le dice qué clase de dirección es cada una de las direcciones de la alerta (este dispositivo, privada y
 si está en una red supervisada, o pública), así que no llama externa a una dirección privada.
 Los editores pueden seguir hablando de la alerta bajo esa respuesta (*Hacer una pregunta sobre esta alerta…*, hasta seis
-preguntas por hilo): elija una pregunta sugerida o escriba una, y añada **What I know** (un dato que solo usted tiene, como «el
+preguntas por hilo): elija una pregunta sugerida o escriba una, y añada **Lo que sé** (un dato que solo usted tiene, como «el
 teléfono se apagó justo después de esto»), que se envía con la pregunta como afirmación no verificada y nunca cambia la gravedad
 ni la puntuación propias de DENIS.
 **What will be sent** muestra el texto exacto antes de que salga. La conversación no se conserva cuando cierra la alerta; marque
-*Also keep this as a note on the alert* (o use *Save note only*) para poner su nota en *Historial*, donde la lee todo el que
-pueda ver la alerta. **Continue in Ask DENIS** lleva la alerta al panel de Preguntar a DENIS.
+*Guardar también esto como nota en la alerta* (o use *Guardar solo la nota*) para poner su nota en *Historial*, donde la lee todo el que
+pueda ver la alerta. **Continuar en «Preguntar a DENIS»** lleva la alerta al panel de Preguntar a DENIS.
 **CSV de alertas** (un botón junto a *mostrar confirmadas*) exporta la lista. Una barra de **Alertas generadas** del Panel abre
-la página Alertas reducida a las alertas generadas en esa hora, mostrando también las confirmadas, con una insignia **Raised
-{from} – {to}** (**×** la quita); la dirección es `#alerts/time/<since>-<until>` (segundos Unix, el final no incluido), y una hora
+la página Alertas reducida a las alertas generadas en esa hora, mostrando también las confirmadas, con una insignia **Generadas {from} –
+{to}** (**×** la quita); la dirección es `#alerts/time/<since>-<until>` (segundos Unix, el final no incluido), y una hora
 más antigua que las alertas que tiene la consola se lee del servidor.
 
-Un cuadro de diálogo de una alerta que pertenece a un incidente empieza con **Parte del incidente #N: title (status).** y un
-enlace **Abrir el incidente**. **Mostrar estas N alertas en la lista de alertas**, en un incidente (dirección
-`#alerts/incident/<id>`), reduce la lista a las alertas de ese incidente, mostrando también las confirmadas, con una insignia
-**Incident #N** (**×** la quita).
-Las direcciones `#alerts/<id>` y `#incidents/<id>` son formas cortas de `#alert/<id>` y `#incident/<id>`; todas las direcciones
-que funcionaban antes siguen funcionando.
+Un cuadro de diálogo de una alerta que pertenece a un incidente empieza con **Parte del incidente #N: title
+(status).** y un enlace **Abrir el incidente**. **Mostrar estas N alertas en la lista de alertas**, en un incidente
+(dirección `#alerts/incident/<id>`), reduce la lista a las alertas de ese incidente, mostrando también las
+confirmadas, con una insignia **Incident #N** (**×** la quita). Las direcciones `#alerts/<id>` y `#incidents/<id>` son
+formas cortas de `#alert/<id>` y `#incident/<id>`; todas las direcciones que funcionaban antes siguen funcionando. Una
+alerta que no está en la lista cargada se busca entre las 10 000 más recientes; cuando no se encuentra allí, un
+mensaje lo dice (4.10.1).
 
 **Investigar**, una sección plegable del mismo cuadro de diálogo, muestra la alerta en su contexto: los demás sucesos del
 dispositivo una hora antes y después, lo que DENIS registró entre el dispositivo y la otra parte de la alerta, qué otros
@@ -356,13 +358,13 @@ dispositivo.
 que necesitan a una persona: *Actuar ahora* o *Investigar hoy*). Las alertas relacionadas se agrupan en un incidente con su propia
 prioridad (*Actuar ahora* / *Investigar hoy* / *Revisar* / *Puede esperar*), de modo que un dispositivo que pasa por varias fases de
 un problema es una sola fila en la que trabajar en lugar de varias repartidas por la página [Alertas](#alertas). La línea de arriba
-dice cuántos están abiertos y cómo se clasifican; los botones de debajo (*Abierto*, *Reconocido*, *Resuelto*, *Todos*, cada uno con
+dice cuántos están abiertos y cómo se clasifican; los botones de debajo (*Abierto*, *Confirmado*, *Resuelto*, *Todos*, cada uno con
 su recuento, una lista en un teléfono) eligen cuáles enumerar. Una alerta que se queda sola permanece sin más en Alertas: los
 incidentes nunca ocultan ni sustituyen nada allí. Una respuesta que espera su aprobación permanece en la página Alertas; mientras
 haya una esperando, una línea de Incidentes lo dice y enlaza con ella. Haga clic en un incidente para ver su cronología, los
 dispositivos implicados, los hallazgos en esos dispositivos y, con un proveedor de IA configurado, **Evaluar consecuencias con IA**;
 bajo la cronología, **Mostrar estas N alertas en la lista de alertas** abre Alertas reducida a ese incidente
-(`#alerts/incident/<id>`). Un incidente se trabaja en tres pasos (*Abierto*, *Reconocido*, *Resuelto*), cada uno registrado con quién
+(`#alerts/incident/<id>`). Un incidente se trabaja en tres pasos (*Abierto*, *Confirmado*, *Resuelto*), cada uno registrado con quién
 y cuándo; **Resolver…** necesita un motivo, y nada de lo que haga con un incidente cierra nunca un hallazgo. Todos los detalles,
 incluido qué activa la agrupación y cómo llegan los incidentes a sus canales de notificación, en [Incidentes](incidents.md).
 
@@ -435,12 +437,12 @@ controles NIST SP 800-53), **ISO/IEC 27001:2022 Annex A**, **NIS2 Article 21**, 
 **SOC 2** (Trust Services Criteria) y **CMMC 2.0** (a través de NIST SP 800-171): cuáles están implantados, en parte o todavía no, y por
 qué. Es evidencia para su propia evaluación, no una certificación. Imprima la página para conservarla. Desde la 4.5 los controles de
 supervisión cuentan como implantados solo mientras el detector está realmente en marcha (cuando últimamente no ha ejecutado su
-comprobación periódica dicen *partly*, con el motivo). Un control para juzgar el cual no hay evidencia dice **not assessed** con el
-motivo, nunca *in place*: en una consola que todavía no ha visto ningún dispositivo (sin captura en marcha y sin que ningún sitio haya
+comprobación periódica dicen *parcial*, con el motivo). Un control para juzgar el cual no hay evidencia dice **no evaluado** con el
+motivo, nunca *implantado*: en una consola que todavía no ha visto ningún dispositivo (sin captura en marcha y sin que ningún sitio haya
 entregado datos), todos los controles que se apoyan en lo que se ve, y la segmentación cuando no hay ningún dispositivo industrial ni
-zona o política que juzgar (antes de la 4.5 decía *in place*). Los controles que se apoyan en ajustes (el registro de auditoría, el
-segundo paso de inicio de sesión, la entrega de alertas) conservan su estado. Una medida sin nada que contar muestra *n/a* en lugar de
-100 %. Los encabezados de grupo cuentan *in place* entre los controles evaluados y nombran aparte los no evaluados. El mismo estado está
+zona o política que juzgar (antes de la 4.5 decía *implantado*). Los controles que se apoyan en ajustes (el registro de auditoría, el
+segundo paso de inicio de sesión, la entrega de alertas) conservan su estado. Una medida sin nada que contar muestra *n/d* en lugar de
+100 %. Los encabezados de grupo cuentan *implantado* entre los controles evaluados y nombran aparte los no evaluados. El mismo estado está
 en la API (`not_applicable`, y `not_applicable: true` en una medida) y en los informes guardados.
 
 ## Red
@@ -457,7 +459,8 @@ arrastre una caja para colocarla; **Ocultar del mapa** quita ruido (no se elimin
 usable un sitio grande; **Pantalla completa** da toda la ventana al mapa. Haga clic en una caja para ver sus detalles, sus puertos y las
 acciones que puede realizar sobre ella. Cada cable dice cómo lo conoce DENIS: confirmado (el equipo lo anuncia por LLDP o CDP), una
 mejor estimación a partir de las tablas de reenvío, o fijado a mano ([detalles](switches.md)). Los administradores guardan la
-disposición para todos (se guarda sola); los demás pueden reorganizar el mapa para su propia vista. La imagen muestra una red de ejemplo
+disposición para todos (se guarda sola); los demás pueden reorganizar el mapa para su propia vista. Una búsqueda muestra solo por ahora un
+dispositivo de un grupo cerrado o de una caja oculta: la disposición guardada no cambia. La imagen muestra una red de ejemplo
 generada con sus grupos: está seleccionada la caja *18 Wi-Fi clients*, bajo el punto de acceso en el que están, y el panel lateral los
 enumera.
 
@@ -551,7 +554,7 @@ uno?* No es una función con etiqueta: es un registro opcional, como el DNS pasi
 * **Una fila por servicio de IA** que se usó en el periodo elegido (7 o 30 días): el servicio con su proveedor y su clase y si la fila de la lista
   está *documentado* o es una *mejor estimación*, **Su decisión**, el número de dispositivos, usuarios y sitios, visto por primera y última vez, los días
   en que se usó (una tira de días con su frase) y los bytes enviados y recibidos. Los bytes van marcados con **≈**: se cuentan por la dirección que
-  un dispositivo consultó, así que son una mejor estimación, y la página dice *not counted* mientras el seguimiento de conexiones está
+  un dispositivo consultó, así que son una mejor estimación, y la página dice *no se cuenta* mientras el seguimiento de conexiones está
   desactivado. Haga clic en el nombre de un servicio para desplegar los dispositivos que lo usaron, con su sitio, departamento, tipo, días, bytes y
   cómo los vio DENIS (respuesta DNS o nombre de servidor TLS), y un enlace que abre la ventana del dispositivo.
 * **Su decisión** es *Permitido*, *No permitido* o *Sin revisar*, cada una con una marca, la palabra y una forma de borde, nunca solo el color. Un
@@ -572,7 +575,7 @@ En la **ventana del dispositivo**, mientras el resumen está activado, Resumen l
 (daily), Anthropic API (3 days)», cada uno un enlace a su fila aquí, y después «and 2 more») y Tráfico lleva la tarjeta **Servicios de IA**: por
 servicio, su decisión, los días, las horas del día en palabras (con una tira al lado, nunca solo un color), los bytes con **≈** (una mejor
 estimación), cómo lo vio DENIS y un enlace a la alerta abierta cuando se enviaron 20 MB o más en un día. Mientras está desactivado, Resumen dice
-«not recorded (the AI use overview is off)» con un enlace a *Ajustes → Datos*, y Tráfico no muestra nada. Un dispositivo que respondió como
+«no registrado (el resumen de uso de IA está desactivado)» con un enlace a *Ajustes → Datos*, y Tráfico no muestra nada. Un dispositivo que respondió como
 servidor de IA (Ollama, por ejemplo) tiene además la tarjeta **Servidor de IA en este dispositivo** en Resumen: el servicio, **✓ confirmed by its
 answer** o **≈ (estimación por puerto)** y, cuando Internet llegó hasta él, el hallazgo de la alerta abierta con un enlace a la alerta (DENIS no
 cambia el servidor). El **Panel** tiene una tarjeta **La IA en su red** (tercera tarjeta de la última fila) solo mientras el resumen está
@@ -620,7 +623,7 @@ detección y qué reglas se pausaron por ser demasiado lentas ([detalles](operat
 
 ![Lo que DENIS no puede ver](../../docs/img/visibility.png)
 
-La sección **Resumen** de un dispositivo tiene un interruptor, **Alert on every connection from the internet**, para un dispositivo al que nunca se
+La sección **Resumen** de un dispositivo tiene un interruptor, **Avisar en cada conexión desde internet**, para un dispositivo al que nunca se
 debe poder llegar desde fuera; y **Conexiones recientes** (Tráfico) muestra, por dirección y servicio, quién inició el tráfico (**Iniciada por**) y
 qué fue la conexión, en uno de tres niveles de certeza: confirmado por el contenido, deducido del puerto o sin decidir
 ([detalles](connection-protocols.md)).
@@ -703,7 +706,7 @@ muestra. Revise la página Usuarios tras la actualización.
 
 Todo lo de la instalación que no tiene que ver con personas, en doce categorías mostradas como submenú bajo *Ajustes*: Sistema, Este equipo,
 Notificaciones, Inicio de sesión y seguridad, Captura, Política de respuesta, Datos, Integraciones, Funciones de IA, Autopilot, MSP y Marca.
-(Antes de la 4.9.0, *Este equipo* formaba parte de *Sistema*, y *MSP* y *Marca* eran tres categorías llamadas *MSP management*, *MSP customers* y
+(Antes de la 4.9.0, *Este equipo* formaba parte de *Sistema*, y *MSP* y *Marca* eran tres categorías llamadas *Gestión por un MSP*, *Clientes del MSP* y
 *Marca y MSP*; todas las direcciones antiguas siguen abriendo el lugar correcto.) En *MSP*, *Técnicos* (4.10.0) enumera a los técnicos del MSP:
 añada uno (su contraseña se muestra una vez), elija los clientes que puede abrir, desactívelo, dele una contraseña nueva o quite sus segundos pasos;
 los cambios que dan acceso piden *Confirme que es usted* (su contraseña y un código de su aplicación de autenticación). Encima, *Configurar este DENIS
@@ -840,7 +843,9 @@ ninguna sesión).
 
 ![Registro de auditoría](../../docs/img/audit.png)
 
-Cada inicio de sesión y cada cambio de usuario, token, canal y regla con quién lo hizo, con filtros, de las últimas 100 a 1000 entradas.
+Cada inicio de sesión y cada cambio de usuario, token, canal y regla con quién lo hizo, con filtros por texto y por
+intervalo. Se leen de una vez las 2000 entradas más recientes del intervalo; **Leer entradas más antiguas**, debajo de
+la tabla, lee las 2000 siguientes (4.10.1).
 
 ## Mi cuenta
 
@@ -855,12 +860,13 @@ inicie sesión con huella, rostro, PIN del dispositivo o llave de seguridad en l
 
 ![Informes](../../docs/img/reports.png)
 
-La página **Informes** (Analyze) guarda instantáneas de su red en el servidor de DENIS. Un informe es una página autónoma: resumen, visión de
+La página **Informes** (*Gobernanza*) guarda instantáneas de su red en el servidor de DENIS. Un informe es una página autónoma: resumen, visión de
 cumplimiento, hallazgos, riesgos aceptados, tendencias, dispositivos por riesgo, alertas y ciclo de vida. Lleva su marca. **Abrirlo**,
 **Descargarlo** como un archivo HTML o imprimirlo (o guardarlo como PDF) para entregarlo a un cliente o a un auditor.
 
-* **Crear un informe ahora** (editores y administradores) para los últimos 7 días hasta un año. El informe se guarda, así que el del mes pasado sigue ahí
-  el mes que viene, exactamente como era.
+* **Crear un informe ahora** (editores y administradores) para los últimos 7 días hasta un año. El informe se guarda,
+  así que el del mes pasado sigue ahí el mes que viene, exactamente como era. Cuando está listo, la página lo dice con
+  un botón **Abrir**; ninguna ventana se abre por sí sola.
 * **Programar** (administradores): cada semana o cada mes, cubriendo el periodo que elija, opcionalmente enviado por correo como enlace cuando esté
   listo. La lista dice bajo cada informe programado si se envió por correo («E-mailed to 3») o por qué no (sin URL pública, sin canal de correo o el error
   del servidor de correo); se hace un intento por informe. DENIS conserva los N informes programados más recientes y quita los anteriores; de los informes
@@ -879,4 +885,4 @@ cumplimiento, hallazgos, riesgos aceptados, tendencias, dispositivos por riesgo,
 
 `/report?days=7` sigue dando un informe en vivo que no se guarda (consulte la [API](api.md)).
 
-<!-- source-sha256: de7e503c6d69a0600ce67f58b8cb93b7aa6b44b630c757f46caa5086da6638c8 -->
+<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->

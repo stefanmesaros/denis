@@ -2,7 +2,7 @@
 
 Status: **Experimental.** Everything below was built from Check Point's published Management API reference and checked against a fake Management Server in DENIS's own tests. It has never been run against a real Security Management Server. The vendor behaviours that are still unproven are listed under *Verified and not verified* below.
 
-Lab use: the old block (*Block device*, the address group) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. Quarantine and flow blocks are new in 4.1 and need that switch and also *Allow experimental enforcement actions*. A flow block also needs *Allow DENIS to create deny rules on this firewall* ticked on this connector. Testing, reading and releasing always work.
+Lab use: the old block (*Block device*, the address group) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. Quarantine and flow blocks are new in 4.1 and need that switch and also *Allow experimental actions (lab use)*. A flow block also needs *Allow DENIS to create deny rules on this firewall* ticked on this connector. Testing, reading and releasing always work.
 
 Besides the connector's own refusals, every action through it is refused for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, for DNS and directory servers, for anything in *Never block these IP addresses*, and for the address you are using to reach the console. Release is never refused for these reasons.
 
@@ -36,7 +36,7 @@ A Management session's edits are private to that session until it is **published
 * **An install pushes everything already published in the package**, including other administrators' published changes that have not been installed yet. DENIS shows that in every plan (and the existing warning, that the install also publishes any other pending policy change in the package, stays).
 * A publish and an install can each take minutes. The time limit of an action starts when the install has finished.
 
-A release removes the member (and the host object), publishes and installs. A release whose earlier attempt published but did not install only installs. If Check Point refuses, or another administrator's unpublished changes are in the way, the action stays active and DENIS tries again, with growing waits, and tells you.
+A release removes the member (and the host object), publishes and installs. A release whose earlier attempt published but did not install only installs. DENIS installs only on the gateways the connector settings name; when the block was also installed on a gateway that is not named any more, the action stays open and names that gateway, until a policy without the block is installed there (4.10.1). If Check Point refuses, or another administrator's unpublished changes are in the way, the action stays active and DENIS tries again, with growing waits, and tells you.
 
 ## Setup on the Check Point
 
@@ -68,7 +68,7 @@ In SmartConsole, remove the member from your group first, delete the host and se
 * **Verified (against a local fake Management Server over TLS, in the test suite):** the request sequence and that it is the same for the old routes, the refusal while another administrator has unpublished changes (and when the sessions cannot be read, and with the check off), the discard after any refusal before the publish, no discard after a lost publish answer, that a rule is checked at the top inside the session and a rule that did not land there is discarded and never published, that only Drop rules are ever built, that quarantine sends only membership calls, an install that never finishes (unconfirmed, then settled by asking its task again), a failed install, a release that only installs, orphan listing and removal by marker only, a foreign object under a DENIS name left alone, and that refusals send nothing.
 * **Not verified: everything on a real Security Management Server.** In particular, behaviours that are unproven vendor facts (marked **[verify]** in the code):
   * `login` answers `sid` and the session `uid`; `X-chkp-sid` is accepted on every other call; the API-key login form works on R81.20 and later.
-  * **`show-sessions` (with `view-published-sessions` false) lists the open sessions with `user-name`, `uid` and a `changes` count**, and a session of another administrator with changes is unpublished work. If your version answers differently, DENIS refuses until you tick the option above.
+  * **`show-sessions` (with `view-published-sessions` false) lists the open sessions with `user-name`, `uid` and a `changes` count**, and a session of another administrator with changes is unpublished work. Documented: Check Point's API reference (2.0) lists `changes` ("Number of pending changes") for a session. Best guess: that a server always sends it; DENIS asks for the full details to be sure to get it where it exists, and a session without it counts as "cannot be read". If your version answers differently, DENIS refuses until you tick the option above.
   * `add-host`, `add-service-tcp` and `add-service-udp` take a `comments` text and `set-group` takes `members.add` and `members.remove`; `delete-host` is refused while a group still refers to the object; an **empty group is accepted** (DENIS never makes one: it refuses to add to an empty group).
   * `add-access-rule` with `position` `top` and `action` `Drop` puts the rule first in the layer; **`show-access-rulebase` shows the session's own unpublished edits** and nests rules in `access-section` entries (DENIS walks them). DENIS checks the position by reading the rule base itself, so a version that places the rule elsewhere makes the action fail instead of publishing it.
   * `publish` and `install-policy` answer a `task-id`, and `show-task` reports `succeeded`, `failed`, `partially succeeded` or `in progress`. Check Point's API has no call that reads what a gateway currently enforces, so *enforced* means the install task succeeded and the database shows the change, not that DENIS saw a gateway drop traffic.
@@ -118,3 +118,29 @@ comment or address is a deviation, not gone; the release takes it out of the gro
 A group answered without its list of members is an answer DENIS cannot read, never an empty group (for a row of the old
 route too: its release then removes nothing and is not "released"). A drop rule of a flow block renamed in SmartConsole (it still carries DENIS's comment and names the action's
 own hosts) is a deviation, never "gone"; the release removes it.
+
+## 4.10.1: an edited rule, and a removal that is not installed
+
+Documented from the code; not tried on a real Management Server.
+
+* **A rule DENIS created and a person edited is not deleted.** When the comment, the action, the addresses or the service of
+  DENIS's rule were changed in SmartConsole, the release is refused, says which rule it is, and the action stays open as a
+  deviation. Check the rule, delete it in SmartConsole when it is not needed, publish, and release the action again. A rule that
+  was only moved, disabled or renamed is still removed by the release. The same holds for an edited rule that was renamed as
+  well: DENIS finds it by its own host objects.
+* **Taking an edited rule over.** When you want to keep the rule, choose *Resolved by hand…* after the refused release and
+  confirm that you take it over. It needs a reason and your password and is written to the audit log. The record closes as
+  *Changed outside DENIS*; the rule and DENIS's objects it uses stay, and DENIS no longer watches or ends them. A rule that
+  is still as DENIS set it is refused: release it instead.
+* **A removal that is not installed is not "gone".** When DENIS published the removal of a block and the installation failed, the
+  gateways still enforce the block: the regular check answers "cannot tell" until a gateway policy newer than the last
+  publish is there. Release the action again.
+* **A removal somebody else published and did not install is not "gone" either.** DENIS compares the time of the last publish
+  (`show-last-published-session`) with the policy installation date of each gateway in the settings
+  (`show-gateways-and-servers`). Until every one is newer, the action is *unconfirmed*; dates that cannot be read are "cannot
+  tell". Install the policy in SmartConsole, or release the action: DENIS then installs it. Any later publish counts too, so
+  on a server with many publishes the action may stay open until the next installation. A publish made while an installation
+  runs can look installed (best guess: Check Point dates the installation, not the revision that was compiled).
+* **A gateway that had the block and is not listed** by the Management Server (renamed, hidden from DENIS's account, or
+  taken out of service) is "cannot tell": DENIS does not know whether it still blocks. The action stays open and names the
+  gateway. Check it; when it does not block, mark the action *Resolved by hand*.

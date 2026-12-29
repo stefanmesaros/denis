@@ -55,7 +55,7 @@ firewalle, a DENIS ju nikdy neprevezme.
    používate aj statickú skupinu alebo blokovanie tokov. Web UI a REST API vypnuté, Command Line None. *Device → Administrators*: účet
    DENIS s touto rolou. Či na zápisy značiek stačí samotný *User-ID Agent*, sa zatiaľ neskontrolovalo.
 6. **Urobte commit raz.** Je to jediný commit, ktorý metóda potrebuje.
-7. V DENIS (*Sieť → Zariadenia → + Pridať konektor… → Palo Alto Networks PAN-OS*): **Názov dynamickej blokovacej skupiny adries (bez commitu, odporúčané)**
+7. V DENIS (*Sieť → Sieťové prvky → + Pridať konektor… → Palo Alto Networks PAN-OS*): **Názov dynamickej blokovacej skupiny adries (bez commitu, odporúčané)**
    `DENIS-DYN-BLOCK`; **Značka blokovania (vlastná značka DENIS)** nechajte prázdnu a uložte: DENIS doplní `denis-blocked-<id>`. To meno použite v krokoch 1 a 2.
    Voliteľne dvojica karantény. Statický **Názov blokovacej skupiny adries** je teraz voliteľný. Stlačte **Testovať pripojenie**: musí
    povedať, že dynamická skupina sa našla so správnou zhodou, že zakazujúce pravidlo je prvé a že User-ID API je
@@ -89,7 +89,7 @@ volania sa dajú bezpečne opakovať). Uvoľnenie, kontrola aj opätovná regist
 **Reštarty.** Značky zaregistrované cez User-ID API sú prevádzkové údaje, nie konfigurácia. Na jednom PA-220 s PAN-OS
 10.1.14-h9 bola zaregistrovaná značka po commite aj po úplnom reštarte stále tam; iné modely a verzie, prepnutie
 HA a reštart dátovej roviny sa netestovali. DENIS preto kontroluje firewall pravidelne a po každom reštarte, ktorý
-vidí. Ak značka blokovania chýba, DENIS ukáže akciu ako nepotvrdenú a zaregistruje značku znova, keď to vaše nastavenia
+vidí. Ak značka blokovania chýba, DENIS ukáže akciu ako nepotvrdenú a po reštarte zaregistruje značku znova, keď to vaše nastavenia
 dovoľujú.
 
 **Obmedzenia.** Registrované adresy firewallu zdieľajú všetky zdroje (monitorovanie VM, Panorama, iné
@@ -121,7 +121,7 @@ metódu, ktorou akcia vznikla.
 minútu a hneď, keď doba behu firewallu ukáže reštart, DENIS číta registrované adresy firewallu pre svoje
 značky a znova kontroluje nastavenie skupiny. Všetko je tam: akcia ukazuje, kedy bola naposledy overená. Chýba značka alebo
 sa zmenila skupina či jej zakazujúce pravidlo: akcia sa hneď ukáže ako *nepotvrdená*, zapíše sa do auditného záznamu a oznámi. So
-zapnutým *Znova zaregistrovať značku, ktorú firewall stratil* (predvolene zapnuté) DENIS potom chýbajúcu značku zaregistruje znova, najviac trikrát
+zapnutým *Znova zaregistrovať značku, ktorú firewall stratil* (predvolene zapnuté) DENIS potom značku stratenú pri reštarte firewallu zaregistruje znova, najviac trikrát
 na akciu za hodinu, len kým každá bezpečnostná kontrola nového blokovania zariadenie stále povoľuje (núdzový vypínač, laboratórne
 prepínače, chránené adresy, Nezasahovať), a až spätné čítanie, ktoré značku ukáže, robí akciu znova platnou. Do hodinového limitu
 sa nezapočítava (je to tá istá akcia). Od 4.6.0 tiež čaká, kým DENIS inštaluje aktualizáciu
@@ -135,6 +135,11 @@ ukazuje, že ju DENIS nedokázal overiť, s časom posledného dôkazu. Tesne pr
 znova: uvoľnená, vypršaná alebo medzitým zmenená sa znova neregistruje. Nezmenený výsledok sa do akcie zapisuje
 najviac každých desať minút a preskočená opätovná registrácia sa zapisuje do auditného záznamu, keď je jej dôvod nový, inak najviac raz
 za hodinu.
+
+**Blokovanie ukončíte uvoľnením v DENIS.** DENIS zaregistruje chýbajúcu značku znova len vtedy, keď sa firewall reštartoval po tom, čo tam DENIS
+značku naposledy videl. Bez reštartu, alebo keď DENIS nevie prečítať, ako dlho firewall beží, ju mohol niekto odregistrovať úmyselne:
+DENIS to tak nechá, akciu ukáže s týmto dôvodom ako *nepotvrdenú* a upozorní vás (4.10.1; predtým ju v oboch prípadoch registroval
+znova). Akciu uvoľnite, alebo blokovanie naplánujte znova.
 
 **Vlastný časový limit firewallu (4.3, voliteľný, Experimentálny).** Značka zaregistrovaná bez časového limitu zostáva, kým sa
 neodstráni („never expire“ v `show object registered-ip`): ak DENIS nebeží, keď blokovanie skončí, blokovanie trvá, kým
@@ -208,23 +213,26 @@ commit zverejní čakajúce zmeny *všetkých*, preto DENIS robí commit len zmi
    Line* None; *REST API* všetko vypnuté. *Device → Administrators → Add* `denis-api`: *Role Based*, profil `denis-api-role`, dlhé
    náhodné heslo. V *Device → Setup → Interfaces → Management* (alebo rozhraní, ktoré používate) pridajte server DENIS do
    *Permitted IP Addresses*; zoznam platí pre každého administrátora, takže v ňom nechajte aj vlastné adresy. Commit.
-3. **API kľúč.** Vytvorte ho cez POST, aby heslo nebolo v URL ani v histórii shellu:
+3. **API kľúč.** Vytvorte ho cez POST, ktorý číta heslo zo štandardného vstupu, aby nebolo v URL, v histórii shellu ani v zozname bežiacich
+   procesov. `fw.pem` je certifikát rozhrania správy firewallu alebo CA, ktorá ho podpísala (exportujte ho v
+   *Device → Certificate Management → Certificates*):
    ```
    read -rs PW
-   curl -sk -X POST 'https://<firewall address>/api/?type=keygen' \
-        --data-urlencode 'user=denis-api' --data-urlencode "password=$PW"
+   printf '%s' "$PW" | curl -s --cacert fw.pem -X POST 'https://<firewall address>/api/?type=keygen' \
+        --data-urlencode 'user=denis-api' --data-urlencode 'password@-'
    unset PW
    ```
    Odpoveď nesie `<key>...</key>`. Vložte ho rovno do DENIS (krok 4); nikde inde ho neuchovávajte. DENIS ho posiela v
-   hlavičke `X-PAN-KEY` a používa len XML API. (`-k` preskočí kontrolu certifikátu pre toto jedno volanie; ak máte certifikát
-   firewallu, použite ho.)
-4. **V DENIS:** *Sieť → Zariadenia → + Pridať konektor…* → *Palo Alto Networks PAN-OS*: **Základná URL**
-   `https://<firewall address>`, **vsys** (`vsys1`, pokiaľ nepoužívate iný), **Názov blokovacej skupiny adries** `DENIS-BLOCK`, **API
-   kľúč**, **Tieto IP adresy nikdy neblokovať** (vlastné adresy firewallu, brána a DENIS), **Obmedziť commity iba na tohto
-   správcu (voliteľné)** `denis-api` (vždy ho nastavte; blokovanie toku bez neho odmietne bežať), **Názov skupiny
-   adries karantény (voliteľné)** (prázdne, pokiaľ ste tú skupinu nevytvorili) a **Overovať TLS certifikát** (urobte certifikát
-   dôveryhodným; odškrtnite len v laboratóriu). Stlačte **Testovať pripojenie**: nič nečíta ani nezapisuje, a *Commit → Preview Changes*
-   musí zostať prázdne.
+   hlavičke `X-PAN-KEY` a používa len XML API. (Kontrolu certifikátu nevynechávajte
+   cez `-k`: heslo by dostal ktokoľvek, kto odpovie.)
+4. **V DENIS:** *Sieť → Sieťové prvky → + Pridať konektor…* → *Palo Alto Networks PAN-OS*: **Základná URL**
+   `https://<firewall address>`, **vsys** (`vsys1`, pokiaľ nepoužívate iný), **Názov blokovacej skupiny adries**
+   `DENIS-BLOCK`, **API kľúč**, **Tieto IP adresy nikdy neblokovať** (vlastné adresy firewallu, brána a DENIS),
+   **Obmedziť commity iba na tohto správcu (voliteľné)** `denis-api` (vždy ho nastavte; blokovanie toku bez neho
+   odmietne bežať), **Názov skupiny adries karantény (voliteľné)** (prázdne, pokiaľ ste tú skupinu nevytvorili) a
+   **Overovať TLS certifikát** (urobte certifikát dôveryhodným alebo vložte samopodpísaný ako PEM do poľa **Pripnutý
+   certifikát**; odškrtnite len v laboratóriu). Stlačte **Testovať pripojenie**: iba číta, nič nezapisuje, a *Commit
+   → Preview Changes* musí zostať prázdne.
 5. **Nastavenia → Politika reakcie:** zaškrtnite *Správcom povoliť blokovanie zariadení z DENIS*. Blokovanie cez statickú
    skupinu adries (prvý test tohto kroku) potrebuje aj *Povoliť experimentálne konektory (laboratórne použitie)*;
    karanténa cez statickú skupinu navyše potrebuje *Povoliť experimentálne akcie (laboratórne použitie)*. Blokovanie toku, ukončovanie
@@ -240,7 +248,8 @@ commit zverejní čakajúce zmeny *všetkých*, preto DENIS robí commit len zmi
 skupine, každá s commitom; akcia sa počíta za platnú len vtedy, keď DENIS prečítal **bežiacu** konfiguráciu späť a našiel
 zmenu. *Zablokovať tok* zapíše jedno zakazujúce bezpečnostné pravidlo navrch rulebase (a jeho objekty adries a služieb) s
 čiastočným commitom `denis-api`. *Ukončiť relácie* spustí `clear session` pre adresu a nemení žiadnu konfiguráciu. **Predĺžiť**
-nastaví nový koniec od teraz, nepridá sa k starému koncu, a potrebuje vaše heslo. Commit, ktorý ešte beží, keď DENIS prestane
+pridá čas k zostávajúcemu alebo nastaví nový koniec od teraz
+([ako](../enforcement.md#aktívne-reakcie)) a potrebuje vaše heslo. Commit, ktorý ešte beží, keď DENIS prestane
 čakať, necháva akciu *nepotvrdenú*; vyrieši ju **Skontrolovať teraz** alebo uvoľnenie. Keď firewall odpovie na commit
 „nothing to commit“, DENIS prečíta bežiacu konfiguráciu znova, skôr než zmenu nazve zverejnenou (4.6.1): ak bežiaca
 konfigurácia zmenu DENIS neukazuje (napríklad čiastočný commit pre administrátora, pod ktorým zmena nie je
@@ -275,13 +284,13 @@ Každý objekt, ktorý DENIS vytvorí, nesie v popise `DENIS managed; owner <tag
 
 ## Blokovanie domény (4.5, Experimentálne)
 
-Označenia dôkazov pre túto časť: **documented** (na zverejnených stránkach výrobcu), **best guess** (z produktu alebo kódu iných ľudí, neskontrolované na zverejnenej stránke), **verified** (vyskúšané na skutočnom vybavení, s dátumom). **Nič v tejto časti nie je verified**; bolo to postavené a vyskúšané len proti simulovanému zariadeniu DENIS, preto je akcia Experimentálna a potrebuje oba laboratórne prepínače.
+Označenia dôkazov pre túto časť: **zdokumentované** (na zverejnených stránkach výrobcu), **najlepší odhad** (z produktu alebo kódu iných ľudí, neskontrolované na zverejnenej stránke), **overené** (vyskúšané na skutočnom vybavení, s dátumom). **Nič v tejto časti nie je overené**; bolo to postavené a vyskúšané len proti simulovanému zariadeniu DENIS, preto je akcia Experimentálna a potrebuje oba laboratórne prepínače.
 
-**Čo DENIS zapisuje** (metóda `url_category`): **vlastnú kategóriu URL** `denis-<tag>-<id>` typu URL List s položkou `name/` (a pri *a všetko pod ním* aj `*.name/`) alebo pre obyčajnú adresu HTTP s cestou `name/path` a `name/path/*` (best guess, z pravidiel vzorov kategórií URL PAN-OS, neskontrolované na firewalle: položka bez záverečného `/` zodpovedá aj dlhším menám ako `name.au` a `*.name` je spôsob, akým PAN-OS zapisuje mená pod ním; webová adresa s dopytom alebo s `*` či `^` v ceste je odmietnutá, pretože PAN-OS tie znaky číta ako vzory), s popisom nesúcim `DENIS managed; owner <tag>; ...`, a **zakazujúce bezpečnostné pravidlo** `denis-<tag>-<id>` (zóna any do zóny any, ľubovoľný zdroj a cieľ, tá kategória, akcia deny, záznam na konci relácie) presunuté **navrch** rulebase a tam skontrolované, potom commit. Uvoľnenie pravidlo a kategóriu zmaže a urobí commit. Potrebuje *Povoliť DENIS vytvárať zakazujúce pravidlá* a **commit obmedzený na jedného administrátora**, presne ako blokovanie toku, a riadi sa rovnakými pravidlami commitu a vrátenia (DENIS vráti vlastné kandidátske úpravy, keď nejaký krok zlyhá).
+**Čo DENIS zapisuje** (metóda `url_category`): **vlastnú kategóriu URL** `denis-<tag>-<id>` typu URL List s položkou `name/` (a pri *a všetko pod ním* aj `*.name/`) alebo pre obyčajnú adresu HTTP s cestou `name/path` a `name/path/*` (najlepší odhad, z pravidiel vzorov kategórií URL PAN-OS, neskontrolované na firewalle: položka bez záverečného `/` zodpovedá aj dlhším menám ako `name.au` a `*.name` je spôsob, akým PAN-OS zapisuje mená pod ním; webová adresa s dopytom alebo s `*` či `^` v ceste je odmietnutá, pretože PAN-OS tie znaky číta ako vzory), s popisom nesúcim `DENIS managed; owner <tag>; ...`, a **zakazujúce bezpečnostné pravidlo** `denis-<tag>-<id>` (zóna any do zóny any, ľubovoľný zdroj a cieľ, tá kategória, akcia deny, záznam na konci relácie) presunuté **navrch** rulebase a tam skontrolované, potom commit. Uvoľnenie pravidlo a kategóriu zmaže a urobí commit. Potrebuje *Povoliť DENIS vytvárať zakazujúce pravidlá* a **commit obmedzený na jedného administrátora**, presne ako blokovanie toku, a riadi sa rovnakými pravidlami commitu a vrátenia (DENIS vráti vlastné kandidátske úpravy, keď nejaký krok zlyhá).
 
-**Čo robí:** všetkým zariadeniam za týmto firewallom zabráni dostať sa na meno. Obyčajná adresa HTTP s cestou (`http://example.com/a/b`) sa stáva položkami `example.com/a/b` a `example.com/a/b/*` (best guess); cesta HTTPS sa nikdy neblokuje.
+**Čo robí:** všetkým zariadeniam za týmto firewallom zabráni dostať sa na meno. Obyčajná adresa HTTP s cestou (`http://example.com/a/b`) sa stáva položkami `example.com/a/b` a `example.com/a/b/*` (najlepší odhad); cesta HTTPS sa nikdy neblokuje.
 
-**Čo nerobí:** PAN-OS vidí meno v hlavičke HTTP Host alebo v mene servera TLS; zašifrované meno servera (ECH) alebo pripojenie po adrese sa nezhoduje. Pre-rules Panoramy sa vyhodnocujú ako prvé. **Neznáme:** či vlastná kategória URL v bezpečnostnom pravidle potrebuje na firewalle licenciu URL Filtering (best guess: nie, treba potvrdiť na zariadení). Potrebuje commit, takže na malom firewalle minúty.
+**Čo nerobí:** PAN-OS vidí meno v hlavičke HTTP Host alebo v mene servera TLS; zašifrované meno servera (ECH) alebo pripojenie po adrese sa nezhoduje. Pre-rules Panoramy sa vyhodnocujú ako prvé. **Neznáme:** či vlastná kategória URL v bezpečnostnom pravidle potrebuje na firewalle licenciu URL Filtering (najlepší odhad: nie, treba potvrdiť na zariadení). Potrebuje commit, takže na malom firewalle minúty.
 
 **Čo sme vyskúšali:** simulovaný firewall v testoch DENIS (vytvorenie, spätné čítanie z bežiacej konfigurácie, uvoľnenie, odstránenie osirelých, cudzia kategória alebo pravidlo pod menom odmietnuté). Na skutočnom PAN-OS nič.
 
@@ -290,7 +299,7 @@ Označenia dôkazov pre túto časť: **documented** (na zverejnených stránkac
 Zmena urobená cez XML API pristane v *kandidátskej* konfigurácii a nič nerobí, kým ju commit nezverejní. Obyčajný commit zverejní **všetko, čo čaká, vrátane nedokončených úprav iných administrátorov.** DENIS preto zaobchádza s commitom ako s najdôležitejšou časťou každej akcie:
 
 * **Obmedzte commit.** Do *Obmedziť commity iba na tohto správcu (voliteľné)* zadajte účet PAN-OS, ktorému patrí API kľúč DENIS. Každý commit DENIS je potom čiastočný commit vlastných zmien tohto účtu. Blokovanie toku (zapisuje pravidlo) **bez neho odmietne bežať**.
-* **Bez rozsahu** blokovanie zariadenia a karanténa stále fungujú, plán hovorí, že úplný commit zverejní všetko čakajúce, a DENIS **odmietne**, keď vidí, že iný administrátor má čakajúce zmeny (`show config list changes`, **[verify]**). Vaše skoršie nedokončené úpravy DENIS by sa ukázali rovnako.
+* **Bez rozsahu** blokovanie zariadenia a karanténa stále fungujú, plán hovorí, že úplný commit zverejní všetko čakajúce, a DENIS **odmietne**, keď vidí, že iný administrátor má čakajúce zmeny (`show config list changes`, **[verify]**). Úpravy vlastného účtu DENIS, ktoré skorší commit nezverejnil, sa ukážu rovnako a zdržia nové blokovania. Nezdržia uvoľnenie akcie, ktorá ich zanechala (4.10.1): DENIS si zaznamená účet, pod ktorým boli jeho úpravy uvedené, a pokračuje, keď je uvedený iba ten účet a uvedené zmeny sa týkajú objektov tejto akcie (nakoľko ich firewall pomenúva; najlepší odhad, neoverené na firewalle). Keď ich firewall nepomenúva, uvoľnenie pokračuje iba po commite, ktorého odpoveď sa stratila. Ak účet uvediete v nastaveniach, otázka nevznikne.
 * **DENIS čaká na úlohu commitu** (až tri minúty, dopytuje každé dve sekundy a nikdy nie dlhšie než desať minút od začiatku behu akcie, nech sú časy odpovedí firewallu akékoľvek) a v krokoch akcie zaznamenáva, ako dlho trvala. Commit trvá na skutočnom firewalle od sekúnd po niekoľko minút.
 * **Commit sa nikdy nepredpokladá.** Akcia je *v platnosti* len vtedy, keď DENIS prečítal **bežiacu** konfiguráciu späť a našiel v nej zmenu. Commit, ktorý po skončení čakania stále beží alebo ktorého odpoveď sa stratila, necháva akciu *nepotvrdenú* (riadok zostáva aktívny a vyrieši ho neskoršia kontrola alebo uvoľnenie).
 * **Commit, ktorý firewall odmietne alebo ktorého úloha skončí čímkoľvek iným než OK, nezverejní nič.** DENIS potom stiahne vlastné kandidátske objekty, takže nič z neho nezostane, aby to zverejnil commit niekoho iného. Akcia skončí ako *zlyhalo*; ak je odmietnuté aj stiahnutie, skončí ako *čiastočná* a zostáva uvoľniteľná.
@@ -304,8 +313,8 @@ Zmena urobená cez XML API pristane v *kandidátskej* konfigurácii a nič nerob
 2. **Karanténna skupina (voliteľná).** Vytvorte druhú statickú skupinu adries, opäť so zástupným členom, a **vlastné bezpečnostné pravidlá** pre ňu: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS ich nikdy nevytvára. Meno skupiny zadajte do *Názov skupiny adries karantény (voliteľné)*. Ak ho necháte prázdny, karanténa je vypnutá.
 3. **API účet.** Vytvorte pre DENIS administrátora (rolovú alebo vlastnú admin rolu) a vygenerujte jeho **API kľúč**. Rola potrebuje XML API pre *Configuration* (čítať a zapisovať objekty a pri blokovaní tokov bezpečnostný rulebase), *Commit* (a *Commit for other admins* **netreba**) a *Operational Requests* (stav úloh, vyčistenie relácií, `show config list changes`). Prístup účtu na správu obmedzte na stroj DENIS.
 4. **vsys.** Uveďte vsys, ktorý obsahuje skupiny (PAN-OS má vždy aspoň `vsys1`).
-5. *Sieť → Zariadenia* → **Palo Alto Networks PAN-OS** → **Pridať…**: základná URL, vsys, názov blokovacej skupiny, API kľúč, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, firewall), *Obmedziť commity iba na tohto správcu (voliteľné)* (účet API kľúča) a voliteľne karanténna skupina.
-6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto firewalle zapisuje bezpečnostné pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí ani nezmaže. Jeho zapnutie vyžaduje znova vaše heslo a zapisuje sa do auditného záznamu. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
+5. *Sieť → Sieťové prvky* → **Palo Alto Networks PAN-OS** → **Pridať…**: základná URL, vsys, názov blokovacej skupiny, API kľúč, *Tieto IP adresy nikdy neblokovať* (samotný DENIS, brána, firewall), *Obmedziť commity iba na tohto správcu (voliteľné)* (účet API kľúča) a voliteľne karanténna skupina.
+6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto firewalle zapisuje bezpečnostné pravidlá. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo nevytvorí; pravidlo vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Jeho zapnutie vyžaduje znova vaše heslo a zapisuje sa do auditného záznamu. Nesprávne zakazujúce pravidlo môže odrezať prevádzku.
 
 ## Ako vyzerá blokovanie toku
 
@@ -347,7 +356,7 @@ Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[ver
 * Bezpečnostné pravidlo so zdrojovou a cieľovou zónou `any` sa prijíma a zodpovedá toku, nech sú dvaja hostitelia v akýchkoľvek zónach.
 * `get` a `show` na objekte, ktorý neexistuje, odpovedajú úspechom a prázdnym výsledkom alebo chybou, že objekt neexistuje. DENIS oboje číta ako „nie je tam“ a každú inú chybu ako „nevie určiť“ (nikdy ako „chýba“).
 * Statická skupina adries potrebuje aspoň jedného člena a `set` na uzle `static` skupiny zlúči jedného člena bez nahradenia ostatných. DENIS neodstráni vlastnú položku, ak je jediným členom, a povie vám, aby ste pridali zástupný objekt.
-* `show config list changes` vypisuje čakajúce zmeny s administrátorom, ktorý každú urobil. Ak sa jej odpoveď nedá prečítať, DENIS len nesie poznámku o úplnom commite.
+* `show config list changes` vypisuje čakajúce zmeny s administrátorom, ktorý každú urobil. Ak sa jej odpoveď nedá prečítať, DENIS nevie určiť, čie zmeny by commit zverejnil: akciu odmietne skôr, než niečo zapíše.
 * Úloha commitu skončí výsledkom `OK`; akýkoľvek iný výsledok znamená, že sa nič nezverejnilo.
 * Čiastočný commit jedného administrátora zverejní len zmeny toho administrátora, aj keď ide o objekty, na ktoré pravidlo odkazuje.
 * `clear session all filter source <ip>` a `... filter destination <ip>` ukončia relácie tej adresy. PAN-OS môže odpovedať chybou, keď žiadna relácia nezodpovedá. DENIS potom akciu nahlási ako zlyhanú (nič sa nezmenilo), nie dokončenú.
@@ -380,7 +389,7 @@ minút DENIS API kľúčom konektora číta dva prevádzkové príkazy `show` (l
 `show system last-commit-info` a `show config list change-summary`. Hovorí, **že prebehol commit** (medzi dvoma
 čítaniami) a **či zmeny čakajú na commit** („not committed since …“, s upozornením po hodinách, ktoré ste zvolili).
 Nikdy nehovorí, čo sa zmenilo ani kto commit urobil: uchováva len krátky odtlačok prvej odpovede a „prázdna alebo nie“
-druhej. Namerané na PA-220 s PAN-OS 10.1.14-h9 (verified); podrobnosti, obmedzenia a čo je stále otvorené:
+druhej. Namerané na PA-220 s PAN-OS 10.1.14-h9 (overené); podrobnosti, obmedzenia a čo je stále otvorené:
 [Zmeny konfigurácie](../config-changes.md#palo-alto-commity-a-zmeny-ktoré-naň-čakajú).
 
 ## Podrobnosti z konzoly
@@ -395,7 +404,7 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 - **Názov blokovacej skupiny adries (statická, s commitom)**: Voliteľný, keď je nastavená dynamická skupina. Statická skupina adries, do ktorej DENIS pridá zariadenie, po čom nasleduje commit, ktorý môže trvať minúty. Je to záloha, ktorú si zvolíte výslovne.
 - **Názov dynamickej karanténnej skupiny adries (voliteľné, bez commitu)**: Dynamická skupina adries, ktorú ste vytvorili pre karanténu, s presne jednou zhodou: karanténnou značkou DENIS nižšie. DENIS značku zaregistruje pre zariadenie v karanténe a po skončení akcie ju bez commitu odstráni. O tom, kam skupina dosiahne, rozhodujú vaše vlastné bezpečnostné pravidlá. DENIS nikdy nevytvára povoľujúce pravidlo. Ak to necháte prázdne, je to vypnuté.
 - **Značka karantény (vlastná značka DENIS)**: Nechajte prázdne: DENIS pri uložení doplní denis-quarantine- a šesťznakový tag tejto inštalácie. Uložené meno napíšte v apostrofoch ako zhodu karanténnej dynamickej skupiny v PAN-OS.
-- **Znova zaregistrovať značku, ktorú firewall stratil**: Predvolene zapnuté. DENIS číta registrované adresy firewallu každú minútu a hneď po tom, čo uvidí reštart. Keď chýba značka aktívneho blokovania alebo karantény, akcia sa hneď ukáže ako nepotvrdená a so zapnutým DENIS značku zaregistruje znova, najviac trikrát na akciu za hodinu, len kým každá bezpečnostná kontrola zariadenie stále povoľuje, a zapíše to do auditného záznamu. Vypnuté: DENIS akciu len ukáže ako nepotvrdenú a upozorní vás.
+- **Znova zaregistrovať značku, ktorú firewall stratil**: Predvolene zapnuté. DENIS číta registrované adresy firewallu každú minútu a hneď po tom, čo uvidí reštart. Keď chýba značka aktívneho blokovania alebo karantény, akcia sa hneď ukáže ako nepotvrdená a so zapnutým DENIS značku po reštarte firewallu zaregistruje znova, najviac trikrát na akciu za hodinu, len kým každá bezpečnostná kontrola zariadenie stále povoľuje, a zapíše to do auditného záznamu. Vypnuté: DENIS akciu len ukáže ako nepotvrdenú a upozorní vás, ako vždy, keď značka zmizla bez reštartu.
 - **Najviac toľko registrovaných adries**: DENIS odmietne nové blokovanie alebo karanténu cez dynamickú skupinu, keď už na tomto firewalle drží toľko registrovaných adries (predvolene 200, od 1 do 1000). Vlastný limit firewallu sa zdieľa so všetkými ostatnými zdrojmi (PA-220 udrží 1000); DENIS odmietne aj vtedy, keď je firewall na 95 percentách.
 - **Nechať firewall odstrániť časovo obmedzenú značku sám (experimentálne)** (4.3): Predvolene vypnuté. Keď je zapnuté, blokovanie alebo karanténa cez dynamickú skupinu, ktorá má koniec, zaregistruje značku DENIS s vlastným časovým limitom firewallu, koniec plus 15 minút, takže firewall značku odstráni sám, ak DENIS na konci nebeží. DENIS akciu stále uvoľňuje na konci. Predĺženie limit najprv obnoví a je odmietnuté (koniec zostane), keď to nejde. Trvalá akcia alebo dlhšia než 30 dní limit nedostane. Experimentálne: samotný limit bol videný fungovať na PA-220 s PAN-OS 10.1.14-h9, jeho použitie v DENIS sa na firewalle zatiaľ nespustilo (pozri „Vlastný časový limit firewallu“).
 
@@ -404,7 +413,13 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 ## 4.5.0: kontroly, dynamická skupina a commity
 
 * **Vsys sa zaznamenáva** pre každú metódu (predtým: len pre dynamické skupiny); uvoľnenia a spätné čítania idú do
-  vsys, v ktorom akcia vznikla. Akcia vytvorená pred 4.5.0 používa dnešné nastavenie.
+  vsys, v ktorom akcia vznikla. Akcia vytvorená pred 4.5.0 používa dnešné nastavenie. Od 4.10.1 hľadanie zvyšných
+  objektov skončených akcií pozerá do vsys a skupín dnešných nastavení a do tých, ktoré menujú záznamy DENIS pre tento
+  konektor (testované proti simulovanému firewallu); vo vsys, ktorý žiadny záznam nemenuje, hľadajte objekty s menom
+  `denis-...` sami.
+* **Viac vsys nie je overených na zariadení.** Príkaz, ktorý ukončí otvorené relácie zablokovanej adresy, nemenuje vsys. Na firewalle
+  s viacerými vsys, ktoré používajú rovnaké súkromné adresy, môže ukončiť aj relácie tejto adresy v inom vsys (najlepší odhad:
+  na takom firewalle neskúšané). Tam sa dajú otvoriť znova; samotné blokovanie zostáva vo svojom vsys.
 * **Značka, ktorá sa vráti.** Keď úloha zosúladenia nájde značku DENIS znova tesne pred tým, než by ju registrovala
   (reštart znova naplní tabuľku, synchronizuje sa HA partner), berie sa ako vlastná registrácia DENIS: neregistruje sa dvakrát,
   potvrdí ju ďalší prechod a odstráni uvoľnenie. Ako cudzia (`lost_to_other`) sa označí len vtedy, keď
@@ -418,7 +433,15 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
   je preč v oboch, zavrie akciu. Nad pravidlom DENIS sa počítajú len vlastné zakazujúce pravidlá tejto inštalácie.
 * **Commit niekoho iného.** Keď je commit DENIS odmietnutý po inom commite (administrátora, push z Panoramy),
   ktorý už zverejnil polovičnú zmenu DENIS, akcia zostáva otvorená (nepotvrdená) a jej uvoľnenie commitne odstránenie,
-  namiesto zavretia ako „nič sa nezmenilo“ (best guess pre načasovanie; kontrola číta bežiacu konfiguráciu).
+  namiesto zavretia ako „nič sa nezmenilo“ (najlepší odhad pre načasovanie; kontrola číta bežiacu konfiguráciu).
 * Keď sa firewall nedá dosiahnuť na zistenie, kto má čakajúce zmeny, odmietnutie teraz pomenúva chybu prenosu.
 
-<!-- source-sha256: 026d67f6920770d502c50cb1e3a9050ec81082908675c94659faa0d5788f1cad -->
+## 4.10.1: čo sa počíta ako preč
+
+* **Skupina adries (statická):** objekt DENIS v bežiacej skupine s inou adresou je odchýlka; taký, ktorý je iba v
+  kandidátskej konfigurácii, je „ešte nie je commitnutý“; akciu zavrie iba objekt, ktorý nie je ani v jednej.
+* **Dynamická skupina:** tag, ktorý je stále zaregistrovaný, kým skupina adresu neuvádza alebo zakazujúce pravidlo už
+  neblokuje, je odchýlka. Ako stratený sa počíta iba tag, ktorý už zaregistrovaný nie je.
+* **Blokovania toku a webovej adresy:** jedno z viacerých pravidiel, ktoré v bežiacej konfigurácii chýba, je odchýlka.
+
+<!-- source-sha256: 61b442ccaed91b0028c0663e7567300c594b2c842a12f7c7dd736adb2adb638f -->

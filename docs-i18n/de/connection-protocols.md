@@ -96,7 +96,7 @@ Vorfallansicht:
 |---|---|
 | (erkannt am Namen) | das Gerät hat einen Namen des Werkzeugs nachgeschlagen, oder der Servername des Werkzeugs wurde in der Verbindung gelesen |
 | (erkannt am Inhalt), (nach Inhalt) | die ersten Pakete der Verbindung sind das Protokoll des Werkzeugs oder des Tunnels |
-| (am Inhalt erkannt, beste Schätzung), (nach Inhalt, beste Schätzung) | die ersten Pakete passen zu einer Signatur, die eine beste Vermutung ist |
+| (am Inhalt erkannt, beste Vermutung), (nach Inhalt, beste Vermutung) | die ersten Pakete passen zu einer Signatur, die eine beste Vermutung ist |
 | (nach IP-Protokollnummer) | GRE oder ESP: Die Protokollnummer legt die Art fest |
 | (Port-Schätzung, Inhalt nicht gesehen), (nach Port, Inhalt nicht gesehen) | nur die Portnummer; der Inhalt wurde nicht gelesen |
 | (Port-Schätzung: der Inhalt ist TLS), (Port-Schätzung: der Inhalt ist HTTP) | der Inhalt wurde gelesen und ist TLS oder HTTP, wie das Werkzeug es auf seinem Port verwendet; er nennt das Werkzeug nicht |
@@ -119,7 +119,7 @@ Paket passte, eine zuvor erkannte Verbindung behält also ihre Antwort. *Beleg:*
 Spezifikation des Protokolls oder den eigenen Quellcode des Programms festgelegt; **beste Vermutung** = aus öffentlichen
 Beschreibungen (Regeln der Angriffserkennung, Open-Source-Klassifizierer für Verkehr) gebaut und noch nicht an echtem Verkehr
 geprüft. Eine beste Vermutung hat kein Etikett und ist nicht ausgeschaltet, aber `remote_access_tool` bewertet ein dadurch
-erkanntes Werkzeug als Schätzung („am Inhalt erkannt, beste Schätzung“). Eine Übereinstimmung nach bester Vermutung lässt DENIS
+erkanntes Werkzeug als Schätzung („am Inhalt erkannt, beste Vermutung“). Eine Übereinstimmung nach bester Vermutung lässt DENIS
 nie die Warnung eines **anderen** Werkzeugs fallen, aber der Port eines Werkzeugs, dessen eigene Signatur eine beste Vermutung ist
 (TeamViewer, RustDesk, NetSupport), löst keine Warnung aus, wenn seine ersten Pakete gelesen wurden und nicht das Werkzeug sind:
 Ein echter TeamViewer, dessen erste Pakete von der Signatur abweichen, wird dann übersehen, bis ein Labormitschnitt ihn bestätigt

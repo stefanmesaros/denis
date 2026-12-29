@@ -115,6 +115,11 @@ la base de datos y se envía desde ahí, así que puede ver en qué punto está.
   canal da a sus mensajes abandonados recientes otra oportunidad. Las respuestas de Telegram se leen igual (4.5): un bot
   bloqueado, un token revocado, un chat que no existe y un canal aún no emparejado son rechazos, y se obedece el propio
   *retry after N* de Telegram.
+* **Editar un canal de correo electrónico:** un campo de contraseña vacío conserva la contraseña guardada (4.10.1; antes la
+  consola enviaba una vacía, lo que la borraba: si el correo dejó de llegar tras editar el canal, vuelva a introducir la
+  contraseña).
+* **Telegram** (*Ajustes → Notificaciones*, 4.10.1): pegue el token de un bot creado con @BotFather. El canal no envía nada
+  hasta que su chat se empareja en *Autopilot → Aprobación por teléfono*.
 * **Resúmenes a PagerDuty:** cada resumen (una tormenta de alertas, un atraso) es su propio incidente de PagerDuty, y un
   resumen de atraso lleva la gravedad y la puntuación de la alerta más grave que contiene, no de la primera (4.5).
 * **Probar** un canal de PagerDuty resuelve el incidente de prueba justo después de abrirlo; una prueba al webhook genérico
@@ -125,8 +130,7 @@ la base de datos y se envía desde ahí, así que puede ver en qué punto está.
   aplicación y de MSP nunca se pliegan y se envían primero, en su propio carril, por delante del flujo de alertas.
 * **Estado** avisa cuando algo se abandonó en la última hora, cuando el mensaje más antiguo de un canal ha esperado más de 15
   minutos y cuando se rechazaron mensajes porque había demasiados en espera.
-* El flujo de **incidentes** del SIEM (consulte [Exportar a SIEM](export.md)) usa la misma cola como un canal llamado *Incident
-  stream to the SIEM*, que se muestra solo para lectura una vez que ha tenido un registro.
+* El flujo de **incidentes** del SIEM (consulte [Exportar a SIEM](export.md)) usa la misma cola como un canal llamado *Flujo de incidentes al SIEM*, que se muestra solo para lectura una vez que ha tenido un registro.
 
 ## Qué alertas recibe un canal: todas o solo las importantes
 
@@ -141,6 +145,12 @@ Cada canal tiene un ajuste **Qué alertas**:
   rutinarios nunca se envían: están en la consola y en el resumen diario.
 * **Todas las alertas desde la puntuación mínima** es lo que un canal ha hecho siempre. Un canal que existía antes de este
   ajuste lo conserva; actualizar no cambia nada de lo que recibe un busca, hasta que usted lo cambie en el canal.
+
+Un canal que recibe solo el resumen diario, o cuya política es *Autopilot*, no recibe mensajes sobre incidentes (4.10.1): el
+resumen y los mensajes propios de Autopilot los incluyen. Un canal que recibe solo alertas importantes y está configurado
+para incidentes recibe un incidente solo cuando al menos una de sus alertas es importante o su prioridad es *act now*
+(4.10.1; antes, todo incidente a partir de la puntuación mínima del canal). Un incidente que pasa a *act now* más tarde se
+envía entonces, y una alerta importante que se une a un incidente que el canal no recibió se envía por separado.
 
 ## Autopilot y sus canales
 
@@ -160,7 +170,7 @@ enumera cada una de esas aceptaciones con su caducidad y un botón para retirarl
 Un suceso rutinario (una dirección nueva de un proveedor que un dispositivo ya usa, puertos aleatorios entre pares, un
 teléfono ausente, un volumen muy dentro de lo que un dispositivo envía normalmente y similares) no se elimina ni se oculta:
 se **mantiene en silencio**. Se guarda como un suceso `info` con el registro del motivo (`raw_details.quiet`: el código del
-motivo, el perfil de ruido del dispositivo, una frase sencilla y lo que habría sido), se cuenta y aparece en el **resumen
+motivo, el perfil de silencio del dispositivo, una frase sencilla y lo que habría sido), se cuenta y aparece en el **resumen
 diario**. Nada silencioso se envía nunca a un canal.
 
 * **Mostrar silenciosas** en la página Alertas enumera los sucesos silenciosos en la lista, en gris, cada uno con su motivo. La
@@ -178,7 +188,7 @@ diario**. Nada silencioso se envía nunca a un canal.
   en la dirección de la pasarela y un dispositivo nuevo con una MAC de fabricante. También cualquier suceso con un puerto de
   riesgo, una dirección de la lista de amenazas, 10 MB o más a un proveedor nuevo o 200 MB o más en cinco minutos desde un
   dispositivo que no es un servidor.
-* Los **perfiles de ruido** (estándar, IoT en la nube, personal, infraestructura, industrial) deciden qué sucesos rutinarios se
+* Los **Perfiles de silencio** (estándar, IoT en la nube, personal, infraestructura, industrial) deciden qué sucesos rutinarios se
   mantienen en silencio para un dispositivo. DENIS sugiere uno a partir del tipo de dispositivo; cámbielo en el panel del
   dispositivo. La página Reglas enumera cada perfil, cuántos dispositivos lo tienen y qué cambia.
 * **Permitir este proveedor** (en el cuadro de diálogo de una alerta): registra un proveedor como uno que este dispositivo usa,
@@ -195,7 +205,10 @@ diario**. Nada silencioso se envía nunca a un canal.
   regla vuelve a alertar; cuando caduca ocurre lo mismo. Nunca cubre los tipos anteriores que nunca se mantienen en silencio,
   las alertas de reclamación de dirección y de dispositivo nuevo, una alerta con un puerto de riesgo, una dirección de la
   lista de amenazas o una transferencia grande, sus propias reglas (tienen sus propias excepciones) ni una alerta industrial
-  de gravedad alta; la opción de todo el dispositivo tampoco cubre nunca ninguna alerta industrial o de gravedad alta.
+  de gravedad alta; la opción de todo el dispositivo tampoco cubre nunca ninguna alerta industrial o de gravedad alta. Para
+  una alerta que nunca puede cubrir, el cuadro de diálogo lo dice y explica por qué en cuanto se abre, sin formulario (4.10.1);
+  un administrador recibe allí en su lugar el camino a *Silenciar esta regla para este dispositivo…*, cuyas alertas entonces
+  no se guardan en absoluto.
 * **Con qué frecuencia se actuó sobre cada regla**: DENIS guarda, por regla y día, cuántas alertas se generaron, se mantuvieron
   en silencio, se confirmaron como resueltas, falsas o esperadas, se cerraron automáticamente o se pusieron en un incidente, y
   cuántas nadie revisó tras una semana. Son solo recuentos (sin direcciones), guardados 400 días sea cual sea la retención de
@@ -214,7 +227,7 @@ diario**. Nada silencioso se envía nunca a un canal.
 * La lista Alertas se ordena por **prioridad** de forma predeterminada: primero las alertas de un incidente, después los tipos
   que nunca se mantienen en silencio, después la puntuación más alta y después las más recientes.
 * `GET /api/quiet/counters`, `GET /api/digest` y `GET/PUT /api/noise` leen y cambian todo esto (vea la referencia de la API);
-  `/metrics` tiene `denis_alerts_quieted_total{kind,reason}` y `denis_digest_devices`.
+  `/metrics` tiene `denis_alerts_quieted_total{kind,reason}` y `denis_digest_devices` (el resumen más reciente de cada sitio, sumados).
 
 Sin conexión, la herramienta propia del proyecto de reproducción de ruido reproduce esta capa de políticas sobre una
 exportación CSV de alertas, y una segunda herramienta deja una exportación segura para compartir. Ninguna forma parte del
@@ -245,7 +258,7 @@ la persona solo en su propia línea *By*.
 
 ## El centro de notificaciones
 
-La campana de la barra superior, entre el conmutador claro/oscuro y su cuenta, enumera lo que debería saber: acciones que DENIS
+La campana de la barra superior, entre el switch claro/oscuro y su cuenta, enumera lo que debería saber: acciones que DENIS
 realizó o que no pudo confirmar, bloqueos liberados, prorrogados o terminados, lo que hizo la automatización o Autopilot, que se
 alcanzó el límite de acciones por hora, un conector al que DENIS no pudo llegar, cambios en el interruptor de emergencia, los
 interruptores de laboratorio y la lista «No tocar», un sitio cuyo agente dejó de informar, una copia de seguridad fallida, una
@@ -290,7 +303,7 @@ también aparecerá aquí.
 
 *Infraestructura* es una categoría del centro de notificaciones (la campana y sus filtros), usada por el
 [estado de los puertos](switches.md#salud-de-puertos-tráfico-errores-y-reinicios-experimental-460) (Experimental): un enlace vigilado
-caído, un switch que se reinició, un switch que no se puede leer desde este servidor y las marcas *errores* y *ocupado* de un
+caído, un switch que se reinició, un switch que no se puede leer desde este servidor y las marcas *errores* y *muy cargado* de un
 puerto. Son **avisos, no alertas**: no tienen puntuación, nunca abren un incidente, nunca inician una regla de detección, una
 respuesta, una sugerencia de bloqueo o una propuesta de Autopilot, y nunca cambian nada en un switch. Qué aviso llega a qué
 persona y a qué canal está en la tabla de
@@ -388,8 +401,8 @@ cambiarlo.
   arriba son más capaces y se pueden editar sin reiniciar). Desde la 4.4 se guarda en la base de datos como cualquier canal: las
   alertas sobreviven a un reinicio y a una caída de hasta 24 horas, y cada solicitud lleva una `Idempotency-Key` y una cabecera
   `X-Denis-Event-Id` (el cuerpo no cambia). Como los canales, calla durante el modo de mantenimiento y para un dispositivo
-  silenciado. `--webhook-volatile` (o `DENIS_WEBHOOK_VOLATILE=1`) recupera el comportamiento antiguo en memoria durante una
-  versión más.
+  silenciado. La opción `--webhook-volatile` (la cola en memoria de la 4.3)
+  no hace nada desde la 4.10.1 y se elimina en la próxima versión.
 * [Exportación a SIEM (CEF/LEEF/JSON) y OpenObserve](export.md) para SIEM y plataformas de registros: tiene su propio flujo
   de **Incidentes** aparte, junto a la agrupación por canal de arriba.
 * [Incidentes](incidents.md): cómo se agrupan las alertas relacionadas en primer lugar, y qué significa la prioridad de un
@@ -411,7 +424,7 @@ El cuadro de diálogo de la alerta lo muestra en **Evidencia** como **Conexiones
 
 * **Qué se ve:** una tabla de las conexiones (hora y cómo terminó cada una, quién la abrió, servicio y puertos, la dirección de la
   otra parte, bytes y paquetes, notas), los nombres consultados con el origen de cada uno y, en palabras, lo que no se registró o no
-  se puede saber. Un campo vacío dice «not recorded». Mientras el registro no se ha escrito, el cuadro de diálogo dice cuándo
+  se puede saber. Un campo vacío dice «no registrado». Mientras el registro no se ha escrito, el cuadro de diálogo dice cuándo
   corresponde; una alerta sin registro dice por qué. Un registro que no se puede leer se muestra como tal, con **Intentar de
   nuevo**, nunca como una lista vacía.
 * **Abrir en Tráfico** abre la página [Tráfico](traffic.md) filtrada por el dispositivo de la alerta y la dirección de la otra
@@ -464,15 +477,14 @@ Desde la 4.6.0 una alerta se abre con una sola disposición, en este orden (veri
 `tools/ui-smoke.mjs`):
 
 * **La cabecera:** el nombre de la regla como título, la gravedad en palabras, la puntuación, la hora y el estado (*Abierta*,
-  *Reconocida* o *Mantenida en silencio*), y **×** para cerrar. Un lector de pantalla anuncia el cuadro de diálogo por ese título.
+  *Confirmado* o *Mantenida en silencio*), y **×** para cerrar. Un lector de pantalla anuncia el cuadro de diálogo por ese título.
 * **La frase única** de la alerta y, para un suceso silencioso, por qué se mantuvo en silencio.
-* **Datos:** el **dispositivo** (su nombre lo abre, su dirección de hardware, su perfil de ruido), el **destino** u **otra parte**
+* **Datos:** el **dispositivo** (su nombre lo abre, su dirección de hardware, su perfil de silencio), el **destino** u **otra parte**
   cuando la alerta tiene uno (para un escaneo: una dirección privada de su red, o que no está en ninguna de sus redes
   supervisadas), lo que se **vio** (los puertos, las direcciones; para una regla sin datos propios, sus motivos puntuados) y
   **antes**: cuántas alertas de esta regla para este dispositivo hay en la lista que ha cargado la consola (no un recuento de todos
   los tiempos). Una dirección en una línea de datos se describe con palabras que DENIS puede sostener: *una dirección privada de su
-  red*, *a private address in none of your monitored networks* (la redacción propia de una regla de escaneo), *a shared address
-  (carrier-grade NAT or a VPN), not a public one*, *a public address*. La clase la calcula la consola a partir de la propia
+  red*, *una dirección privada en ninguna de sus redes supervisadas* (la redacción propia de una regla de escaneo), *una dirección compartida (NAT del operador o una VPN), no una pública*, *una dirección pública*. La clase la calcula la consola a partir de la propia
   dirección (verificado en `ui/alert-dialog.js`); una lista larga se detiene tras unas pocas entradas y dice «and N more».
 * **Orientación**, como máximo tres líneas: **Si es real**, **Normal si** y **Siguiente paso**, una frase escrita para la regla. Las
   15 reglas que se activan con más frecuencia tienen una (una mejor estimación sobre cuáles son: no se recogen cifras de campo);
@@ -521,4 +533,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Activado (recomendado): lo rutinario, como una dirección nueva de un proveedor que un dispositivo ya usa, se guarda como sucesos silenciosos, se cuenta en el resumen diario y nunca se envía, en lugar de convertirse en alertas. No se elimina nada, y los sucesos de riesgo (coincidencias con la lista de amenazas, DHCP no autorizado, escaneos de puertos, escrituras industriales y similares) nunca se mantienen en silencio. Desactivado: cada suceso se genera como alerta, como antes.
 * Desactivado de forma predeterminada. Cuando está activado, una alerta baja sin confirmar que no ha vuelto a ocurrir (mismo dispositivo, mismo tipo, mismo proveedor) durante el número de días elegido la confirma el sistema, queda anotada en su historial como cerrada automáticamente y se puede deshacer. Las alertas medias y altas, los tipos de riesgo y las alertas de un incidente abierto nunca se cierran así.
 
-<!-- source-sha256: 226330bc72a49cac8a11013ad8676f8224f0a2475c780e4fbf6b5d04092012cc -->
+<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->

@@ -22,7 +22,7 @@ Two more things, both on **MS switches**:
 
 | Action | What DENIS writes | What it does not do |
 |---|---|---|
-| **Disable port** | `PUT /devices/{serial}/switch/ports/{portId}` with `enabled = false` on one port of an MS switch in the configured network, then reads the port back. Released with `enabled = true`, only when the port is still down. | Never an uplink (the port the Dashboard reaches the switch through), a trunk, a member of a link aggregation, a port with an LLDP or CDP neighbour, or a port DENIS cannot show to be a plain access port. It is also refused when the port is already off. |
+| **Disable port** | `PUT /devices/{serial}/switch/ports/{portId}` with `enabled = false` on one port of an MS switch in the configured network, then reads the port back. Released with `enabled = true`, only when the port is still down and the switch is still in the network it was switched off in (4.10.1; else a person checks the port and uses *Resolved by hand*). | Never an uplink (the port the Dashboard reaches the switch through), a trunk, a member of a link aggregation, a port with an LLDP or CDP neighbour, or a port DENIS cannot show to be a plain access port. It is also refused when the port is already off. |
 | Quarantine by VLAN (`access_vlan`) | Not built in this release. | |
 | End sessions | Not available: Meraki documents no way to end a session on an MX or MS. | |
 
@@ -89,6 +89,7 @@ Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 * `GET /networks/{id}` returns `productTypes`; `GET /networks/{id}/groupPolicies` lists `groupPolicyId` and `name` (that `organizationId` is returned, and that the list can be read, is verified above).
 * `GET /devices/{serial}` returns `networkId` and `model` (`MS...` for a switch).
 * `GET` and `PUT /devices/{serial}/switch/ports/{portId}` read and change `enabled` and `type` (`access` or `trunk`), and a `PUT` answers the port as it is now. DENIS treats a `PUT` that answers without the port as unknown, not as done.
+* `GET /devices/{serial}/clients?timespan=86400` lists the clients a switch saw in the last day, each with its `mac` and its `switchport`. DENIS reads it before a port action to know which devices are behind the port ([hands-off devices](../enforcement.md#hands-off-devices)). When the Dashboard has no such list for the switch, or names no client on the port, the plan has a warning to tick.
 * `GET /devices/{serial}/switch/ports/statuses` reports `isUplink`, `lldp` and `cdp` per port. A port with no `isUplink` is unknown and refused.
 * `GET /networks/{id}/switch/linkAggregations` lists each aggregation's member `serial` and `portId`.
 * Whether a client policy `Blocked` ends a connection that is already open depends on the product line: an access point removes a blocked client from the SSID, a switch or an appliance applies a traffic policy that stops new traffic but is not documented as tearing down an open session.
@@ -161,3 +162,5 @@ Documented from the code; not tried on a Dashboard.
   client that is in a group policy.
 * A block of a client whose policy DENIS cannot write back as it is (anything but Normal, Whitelisted or a group policy, such
   as a policy per SSID) is refused at the plan, so a release never fails for good.
+* A port DENIS switched off is found by the switch's serial number (4.10.1), so its release works after the connector was pointed
+  at another network or the switch was moved to one. A new action still needs the switch to be in the connector's network.

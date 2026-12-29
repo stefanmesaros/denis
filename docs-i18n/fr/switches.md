@@ -3,7 +3,7 @@
 > *Traduction automatique, non relue par un locuteur natif. La [page en anglais](../../docs/switches.md) fait foi.*
 
 *Réseau* → **Carte** est une seule carte : vos équipements (commutateurs, pare-feu, routeurs, points d’accès, contrôleurs) avec les câbles
-qui les relient, chacun marqué confirmé, best guess ou défini à la main (voir ci-dessous) et, quand vous les demandez, les appareils sous
+qui les relient, chacun marqué confirmé, meilleure estimation ou défini à la main (voir ci-dessous) et, quand vous les demandez, les appareils sous
 chaque port de commutateur. Cliquez sur un commutateur pour voir ses ports et ce qui est branché sur chacun ; **Équipements** montre les mêmes ports sous forme de grille. Il
 faut pour cela que vos commutateurs répondent en SNMP, vous indiquez donc à DENIS lesquels lire.
 
@@ -29,11 +29,18 @@ l’infrastructure (à la main seulement, avec des avertissements à cocher) ; r
 Avec l’état des ports activé pour un commutateur (Expérimental, 4.6.0), la même lecture prend aussi les compteurs de trafic et d’erreurs de
 ses ports et la durée de fonctionnement du commutateur, en lecture seule : voir [État des ports](#état-des-ports--trafic-erreurs-et-redémarrages-expérimental-460).
 
-Une interrogation ne fait jamais que lire, toujours avec la communauté en lecture (SNMPv2c) ou l’utilisateur en lecture (SNMPv3). DENIS envoie **une seule sorte de
-SET** : `ifAdminStatus` d’**un seul port**, uniquement pour un commutateur auquel vous avez donné une **communauté d’écriture** ou un **utilisateur d’écriture** distinct, uniquement quand un **administrateur le demande et le confirme** avec
-son mot de passe (voir [Désactiver un port](#désactiver-un-port)). Un commutateur sans communauté d’écriture n’est jamais écrit.
-Une table qu’un commutateur n’implémente pas est simplement omise ; seul un commutateur qui ne répond pas du tout est une erreur, affichée sur
-la ligne du commutateur avec la raison.
+Une interrogation ne fait jamais que lire, toujours avec la communauté en lecture (SNMPv2c) ou l’utilisateur en
+lecture (SNMPv3). DENIS écrit **trois objets** et rien d’autre : `ifAdminStatus` d’**un seul port** (le couper et le remettre) et, pour le
+VLAN de quarantaine, `vmVlan` (Cisco IOS) ou `dot1qPvid` (autres commutateurs, expérimental) d’**un seul port**. Uniquement
+pour un commutateur auquel vous avez donné une **communauté d’écriture** ou un **utilisateur d’écriture** distinct, et uniquement
+quand un **administrateur le demande et le confirme** avec son mot de passe (voir [Désactiver un port](#désactiver-un-port)), quand
+une durée que vous avez fixée se termine, ou quand vous laissez [l’automatisation](enforcement.md#automatisation) le faire. Un commutateur sans communauté d’écriture n’est jamais écrit. SNMPv2c ne chiffre ni ne
+signe ses réponses (documenté, RFC 3584 et RFC 3414) : quiconque se trouve sur le chemin entre DENIS et le commutateur
+peut les lire et les modifier, y compris les tables qui disent qui est branché où. Pour un commutateur dont DENIS peut
+couper des ports, utilisez SNMPv3 avec authentification et chiffrement, ou gardez sa gestion sur un réseau à part. Le
+plan d’une action de port sur un commutateur lu par SNMPv2c le dit aussi (4.10.1). Une table qu’un commutateur
+n’implémente pas est simplement omise ; seul un commutateur qui ne répond pas du tout est une erreur, affichée sur la
+ligne du commutateur avec la raison.
 
 ## Tout commutateur administrable avec SNMP standard (Expérimental, 4.3)
 
@@ -44,7 +51,7 @@ a trouvé et ce qu’il ne peut pas faire avec ce commutateur. Rien à cette ét
 **La marque** vient de `sysObjectID` (le nombre après `1.3.6.1.4.1.` est le numéro d’entreprise SNMP du fournisseur) et de
 `sysDescr`, par une table d’environ 80 lignes dans le programme (`src/snmp_profile/vendors.tsv`) : Cisco, HPE et Aruba
 (ArubaOS-Switch, ArubaOS-CX), Juniper, MikroTik, Ubiquiti, Netgear, TP-Link, D-Link, Zyxel, Dell, Extreme, Huawei, Fortinet
-(FortiSwitch) et quelques autres. Le modèle est une best guess tirée de la description (ou d’ENTITY-MIB `entPhysicalModelName`) et peut être
+(FortiSwitch) et quelques autres. Le modèle est une meilleure estimation tirée de la description (ou d’ENTITY-MIB `entPhysicalModelName`) et peut être
 vide. Un commutateur que personne n’a listé est quand même lu : le détail dit « fabricant non reconnu » et continue avec les tables standard.
 La marque ne change aucun comportement ; elle est seulement affichée.
 
@@ -55,7 +62,7 @@ La marque ne change aucun comportement ; elle est seulement affichée.
 | IF-MIB `ifTable` / `ifXTable` | les ports : nom, lien, vitesse, allumé ou éteint |
 | BRIDGE-MIB `dot1dBasePortIfIndex`, `dot1dTpFdbPort` | quelle interface est chaque port de pont ; l’ancienne table de transfert |
 | Q-BRIDGE-MIB `dot1qTpFdbPort`, `dot1qVlanFdbId`, `dot1qPvid`, `dot1qVlanStaticName` | qui est branché sur quel port, dans quel VLAN ; le VLAN d’accès de chaque port |
-| Q-BRIDGE-MIB `dot1qVlanStaticEgressPorts`, `dot1qVlanStaticUntaggedPorts` (sinon `dot1qVlanCurrentEgressPorts` et `dot1qVlanCurrentUntaggedPorts`) | de quels VLAN chaque port est membre **étiqueté** et membre **non étiqueté** |
+| Q-BRIDGE-MIB `dot1qVlanStaticEgressPorts`, `dot1qVlanStaticUntaggedPorts` (sinon `dot1qVlanCurrentEgressPorts` et `dot1qVlanCurrentUntaggedPorts`) | de quels VLAN chaque port est membre **étiqueté** et membre **sans étiquette VLAN** |
 | LLDP-MIB | les voisins que chaque port voit |
 | ENTITY-MIB `entPhysicalModelName`, POWER-ETHERNET-MIB | demandés une fois chacun, seulement pour noter si le commutateur les a (et un nom de modèle) |
 
@@ -110,9 +117,9 @@ un équipement qui a son propre connecteur, ni sur le D-Link DGS-1100, dont la c
 * **Power over Ethernet** (POWER-ETHERNET-MIB) : si le commutateur y répond. En lecture seule.
 
 Quand une table manque, une courte raison est affichée à la place (par exemple *pas de table de transfert par SNMP*, *LLDP est désactivé ou non
-proposé*, *la table des VLAN n’a répondu qu’en partie*). Preuve : `documented` (les noms de tables et les OID sont les MIB standard, RFC 4188,
-RFC 4363, RFC 3621, IEEE 802.1AB) ; `verified` (2026-10 : Cisco Catalyst 2960-X et D-Link DGS-1100-08V2, voir ci-dessous) ; toute autre marque est
-`best guess` tant qu’un commutateur réel de cette marque n’a pas répondu.
+proposé*, *la table des VLAN n’a répondu qu’en partie*). Preuve : **documenté** (les noms de tables et les OID sont les MIB standard, RFC 4188,
+RFC 4363, RFC 3621, IEEE 802.1AB) ; **vérifié** (2026-10 : Cisco Catalyst 2960-X et D-Link DGS-1100-08V2, voir ci-dessous) ; toute autre marque est
+**meilleure estimation** tant qu’un commutateur réel de cette marque n’a pas répondu.
 
 ### Jonction des ports : le port d’un point d’accès ou d’un commutateur qu’un contrôleur n’a pas nommé
 
@@ -130,8 +137,8 @@ est déjà lu (aucune interrogation supplémentaire), et seulement quand la rép
   *signalé par le contrôleur*. Ce n’est qu’un affichage ; rien n’est bloqué ni modifié à cause de cela, et il disparaît quand le
   commutateur ne montre plus l’appareil. `GET /api/topology/controller-clients` le porte comme `infra[].uplink.port`, avec
   `uplink.via` réglé sur `learned from <switch> by lldp` ou `learned from <switch> by mac table`.
-* **Limites :** `best guess` : l’adresse MAC que le contrôleur donne pour un point d’accès est celle que son commutateur apprend. Certains points
-  d’accès utilisent une autre adresse MAC de base sur leur port Ethernet ; dans ce cas rien n’est trouvé et le port reste vide. `verified` : pas
+* **Limites :** **meilleure estimation** : l’adresse MAC que le contrôleur donne pour un point d’accès est celle que son commutateur apprend. Certains points
+  d’accès utilisent une autre adresse MAC de base sur leur port Ethernet ; dans ce cas rien n’est trouvé et le port reste vide. **vérifié** : pas
   encore sur du matériel réel (testé avec des fixtures enregistrées seulement).
 
 ### Vérifié avec
@@ -152,35 +159,35 @@ n’est validé. Merci de signaler ce que montre votre commutateur.
 Les petits appareils TP-Link (points d’accès Omada EAP en mode autonome, commutateurs Easy Smart et JetStream, routeurs Archer) n’ont aucune
 interface REST que DENIS connaisse, et **DENIS n’en invente pas**. Ce qu’il fait avec eux est ce qu’il fait avec tout appareil :
 le SNMP standard là où l’appareil le propose, LLDP, et ce qu’il voit sur le réseau. Chaque affirmation de cette page est étiquetée
-**documented** (dans une page que TP-Link publie, lue le 2 novembre 2026), **best guess** (mémoire, retours du terrain, noms de produits : non
-vérifié) ou **verified** (sur du matériel réel, avec une date). **Rien ici n’est verified : aucun commutateur ni point d’accès TP-Link n’a été
+**documenté** (dans une page que TP-Link publie, lue le 2 novembre 2026), **meilleure estimation** (mémoire, retours du terrain, noms de produits : non
+vérifié) ou **vérifié** (sur du matériel réel, avec une date). **Rien ici n’est vérifié : aucun commutateur ni point d’accès TP-Link n’a été
 interrogé par DENIS.**
 
 | Quoi | Étiquette | Source et détail |
 |---|---|---|
-| Le numéro d’entreprise SNMP de TP-Link est 11863. | documented | FAQ TP-Link 1330 (objets CPU et mémoire des commutateurs T1600/T2600, `1.3.6.1.4.1.11863.6.4...`). DENIS nomme un appareil `TP-Link` à partir d’un `sysObjectID` sous `1.3.6.1.4.1.11863` (`src/snmp_profile/vendors.tsv`). |
-| Les commutateurs JetStream proposent SNMP v1/v2c (Maintenance, SNMP), avec des communautés en lecture seule ou en lecture-écriture. | documented | FAQ TP-Link 3282 (VLAN par SNMP sur un commutateur JetStream). SNMP v3 n’y est que mentionné, avec un renvoi au guide. |
-| La même FAQ lit les VLAN d’un commutateur JetStream avec les fichiers MIB propres à TP-Link, téléchargés par modèle. | documented | DENIS lit à la place la Q-BRIDGE-MIB standard ; qu’un modèle JetStream la remplisse est une **best guess**. |
-| Un EAP autonome a une page SNMP parmi ses fonctions de gestion (EAP225 3.0 et EAP245 3.0 sont nommés). | documented | Guide de démarrage rapide des EAP autonomes de TP-Link. Les MIB auxquelles il répond **ne sont pas documentées** dans ce que DENIS a pu vérifier. |
-| Les modèles JetStream répondent aux tables de transfert standard IF-MIB, BRIDGE-MIB/Q-BRIDGE-MIB et à LLDP-MIB. | best guess | Les fixtures des tests de DENIS sont construites à partir des noms de produits TP-Link, non capturées. DENIS lit la table qui répond et dit dans le détail du commutateur lesquelles ont répondu. |
-| Les commutateurs Easy Smart (`TL-SG105E`, `TL-SG108E`, `TL-SG1016DE`, ...) répondent peu ou pas en SNMP. | best guess | Les fiches de vente et un témoignage d’utilisateur se contredisent. DENIS lit ce qui répond ; un commutateur qui ne répond qu’à `ifTable` est lu comme « ports seulement », sans placement. |
-| Un EAP autonome n’est pas un commutateur SNMP ; DENIS le voit par capture passive, DHCP et LLDP. | best guess | Voir ci-dessous. |
-| L’écriture d’`ifAdminStatus` (coupure de port) fonctionne sur tout modèle TP-Link. | **not documented** | Aucune page TP-Link trouvée par DENIS ne le dit. Le contrôle des ports par le chemin générique reste **Expérimental** pour tout modèle TP-Link. |
+| Le numéro d’entreprise SNMP de TP-Link est 11863. | documenté | FAQ TP-Link 1330 (objets CPU et mémoire des commutateurs T1600/T2600, `1.3.6.1.4.1.11863.6.4...`). DENIS nomme un appareil `TP-Link` à partir d’un `sysObjectID` sous `1.3.6.1.4.1.11863` (`src/snmp_profile/vendors.tsv`). |
+| Les commutateurs JetStream proposent SNMP v1/v2c (Maintenance, SNMP), avec des communautés en lecture seule ou en lecture-écriture. | documenté | FAQ TP-Link 3282 (VLAN par SNMP sur un commutateur JetStream). SNMP v3 n’y est que mentionné, avec un renvoi au guide. |
+| La même FAQ lit les VLAN d’un commutateur JetStream avec les fichiers MIB propres à TP-Link, téléchargés par modèle. | documenté | DENIS lit à la place la Q-BRIDGE-MIB standard ; qu’un modèle JetStream la remplisse est une **meilleure estimation**. |
+| Un EAP autonome a une page SNMP parmi ses fonctions de gestion (EAP225 3.0 et EAP245 3.0 sont nommés). | documenté | Guide de démarrage rapide des EAP autonomes de TP-Link. Les MIB auxquelles il répond **ne sont pas documentées** dans ce que DENIS a pu vérifier. |
+| Les modèles JetStream répondent aux tables de transfert standard IF-MIB, BRIDGE-MIB/Q-BRIDGE-MIB et à LLDP-MIB. | meilleure estimation | Les fixtures des tests de DENIS sont construites à partir des noms de produits TP-Link, non capturées. DENIS lit la table qui répond et dit dans le détail du commutateur lesquelles ont répondu. |
+| Les commutateurs Easy Smart (`TL-SG105E`, `TL-SG108E`, `TL-SG1016DE`, ...) répondent peu ou pas en SNMP. | meilleure estimation | Les fiches de vente et un témoignage d’utilisateur se contredisent. DENIS lit ce qui répond ; un commutateur qui ne répond qu’à `ifTable` est lu comme « ports seulement », sans placement. |
+| Un EAP autonome n’est pas un commutateur SNMP ; DENIS le voit par capture passive, DHCP et LLDP. | meilleure estimation | Voir ci-dessous. |
+| L’écriture d’`ifAdminStatus` (coupure de port) fonctionne sur tout modèle TP-Link. | **non documenté** | Aucune page TP-Link trouvée par DENIS ne le dit. Le contrôle des ports par le chemin générique reste **Expérimental** pour tout modèle TP-Link. |
 
 **Comment un appareil TP-Link est reconnu.** Trois indices indépendants, chacun un vote, aucun un ordre : la **marque** d’après `sysObjectID` et
 `sysDescr` (les lignes de l’entreprise 11863 : `t1600`, `t2600` et `t3700` JetStream, `sg3` JetStream administrable, `sg2` JetStream intelligent,
-`sg10` Easy Smart, `eap` point d’accès autonome, `archer` routeur : les mots sont une **best guess** d’après les noms de produits) ; l’**adresse
+`sg10` Easy Smart, `eap` point d’accès autonome, `archer` routeur : les mots sont une **meilleure estimation** d’après les noms de produits) ; l’**adresse
 matérielle** (le fabricant de l’OUI, « TP-LINK TECHNOLOGIES » est un faible indice d’« appareil réseau », « TP-Link Systems » est l’activité de maison connectée
 Kasa/Tapo et se lit comme IoT) ; et le **nom d’hôte** que l’appareil annonce quand il prend une adresse (`EAP245`, `TL-SG3428`,
-`Archer_C7` : un modèle suivi d’un nombre, **best guess**). Un simple `eap` ou `tl-` dans un nom ne suffit pas.
+`Archer_C7` : un modèle suivi d’un nombre, **meilleure estimation**). Un simple `eap` ou `tl-` dans un nom ne suffit pas.
 
 **Un EAP en mode autonome.** Sans Omada, DENIS n’a aucune liste de clients pour lui : un EAP autonome ne liste ses clients que sur sa propre page
-web (**best guess** ; TP-Link documente que la page web autonome gère le point d’accès lui-même et n’est pas accessible tant qu’un contrôleur le gère). DENIS voit le point d’accès comme un
+web (**meilleure estimation** ; TP-Link documente que la page web autonome gère le point d’accès lui-même et n’est pas accessible tant qu’un contrôleur le gère). DENIS voit le point d’accès comme un
 appareil (son adresse par DHCP ou capture, son modèle par son nom), voit les clients tels qu’ils apparaissent sur le réseau, et voit sa
 position quand le point d’accès ou le commutateur auquel il est accroché annonce LLDP. Il ne peut pas lister les clients Wi-Fi de ce point d’accès,
 ne peut pas dire quel SSID un client utilise, et ne peut pas bloquer ni déconnecter un client par lui. Pour cela, adoptez le point d’accès dans un
 contrôleur Omada et utilisez le [connecteur Omada](nac/omada.md). Si le point d’accès répond en SNMP, les tables standard qu’il propose sont
-lues comme celles de tout commutateur ; qu’il le fasse est une **best guess**.
+lues comme celles de tout commutateur ; qu’il le fasse est une **meilleure estimation**.
 
 **Modèles TP-Link connus pour répondre / non essayés.** *Connus pour répondre :* aucun. Aucun appareil TP-Link n’a été interrogé ; les tests utilisent des fixtures
 construites. *Documentés pour proposer SNMP :* les commutateurs JetStream (FAQ 3282 : T1600/T2600 nommés pour les objets CPU et mémoire dans la FAQ 1330) et les EAP autonomes (EAP225 3.0, EAP245 3.0 nommés dans le guide de démarrage rapide). *Pas essayés du tout :* tous les modèles, en particulier les
@@ -196,9 +203,10 @@ Pour les deux commutateurs testés sur du matériel réel, il existe une configu
    en lecture seule**, et n’autorisez **que l’adresse du serveur DENIS** à l’utiliser (une liste d’accès sur le commutateur). En v2c la
    communauté circule sans chiffrement, donnez-lui donc un long nom aléatoire et traitez-la comme un mot de passe que quiconque peut observer
    ce lien pourrait apprendre.
-2. *Réseau* → *Équipements* → **+ Ajouter un commutateur…** : un nom, l’adresse du commutateur (`192.168.1.2`, ou `192.168.1.2:1161`
-   pour un autre port), la **Version SNMP** et la communauté, ou pour SNMPv3 l’utilisateur et ses mots de passe. La communauté
-   et les mots de passe sont stockés chiffrés, ne sont plus jamais affichés (laissez-les vides lors d’une modification pour les garder) et
+2. *Réseau* → *Équipements* → **+ Ajouter un équipement…**, *Ajouter un commutateur* : un nom, l’adresse du commutateur (`192.168.1.2`, ou
+   `192.168.1.2:1161` pour un autre port), la **Version SNMP** (un nouveau commutateur commence à SNMPv3, 4.10.1) et
+   la communauté, ou pour SNMPv3 l’utilisateur et ses mots de passe. La communauté et les mots de passe sont stockés
+   chiffrés, ne sont plus jamais affichés (laissez-les vides lors d’une modification pour les garder) et
    n’apparaissent jamais dans le journal d’audit.
 3. Appuyez sur **Lire maintenant**. Il dit combien de ports, de voisins et d’adresses MAC ont été lus, ou pourquoi pas (« aucune réponse de
    l’appareil » : vérifiez que SNMP est activé, la communauté, et que le port UDP 161 est joignable depuis le serveur DENIS).
@@ -206,7 +214,7 @@ Pour les deux commutateurs testés sur du matériel réel, il existe une configu
 
 ![Ajouter un équipement : choisissez le produit, et DENIS ne demande que ce dont il a besoin](../../docs/img/network-add-equipment.png)
 
-L’interrogation s’exécute depuis le collecteur DENIS (pas dans un observateur `denis serve`). L’intervalle est de 5 minutes par défaut (de 60 à 3600 secondes).
+L’interrogation s’exécute depuis le collecteur DENIS (pas dans une console de lecture `denis serve`). L’intervalle est de 5 minutes par défaut (de 60 à 3600 secondes).
 
 ## Désactiver un port
 
@@ -220,7 +228,7 @@ journalisé, annoncé sur tous les canaux d’alerte et listé jusqu’à ce que
 
 ### L’activer (deux fois)
 
-1. *Réglages* → **Application** : *Autoriser les administrateurs à bloquer des appareils depuis DENIS* (désactivé par défaut ; ce seul interrupteur couvre aussi
+1. *Réglages* → **Politique de réponse** : *Autoriser les administrateurs à bloquer des appareils depuis DENIS* (désactivé par défaut ; ce seul interrupteur couvre aussi
    les connecteurs de pare-feu et de cloud, voir [Zones et politiques](segmentation.md#connecteurs-dapplication)), et le maximum de blocages
    par heure pour l’ensemble des administrateurs (10 par défaut). Le désactiver arrête immédiatement les nouveaux blocages ; il ne remet pas en service
    les ports déjà coupés, et les remettre en service depuis DENIS continue de fonctionner.
@@ -277,11 +285,14 @@ de module). Il envoie ensuite le SET et **relit le port** :
   possible à la main avec ses avertissements (le D-Link derrière le Catalyst, quand DENIS est branché sur le Catalyst) ;
 * le port de l’**appareil que vous utilisez** pour cette requête même (l’adresse de votre session appartient à un appareil derrière le
   port : `own_session`) ;
-* une **table de transfert lue seulement en partie** (`snapshot_truncated`) : un parcours Q-BRIDGE ou BRIDGE arrêté à une limite, ou
-  les tables par VLAN d’un commutateur Cisco coupées (la limite de lignes, des contextes VLAN qui n’ont pas répondu, ou un VLAN non atteint qu’
-  aucune interrogation n’a encore lu). Les VLAN non atteints repris de l’interrogation qui les a lus en dernier sont complets. La
-  lecture juste avant une action de port parcourt les VLAN d’un commutateur Cisco comme l’interrogation régulière
-  (son propre *VLAN lus par interrogation*, en reprenant là où la dernière interrogation s’est arrêtée) ;
+* une **table de transfert lue seulement en partie** (`snapshot_truncated`) : un parcours Q-BRIDGE ou BRIDGE arrêté à
+  une limite, ou les tables par VLAN d’un commutateur Cisco coupées (la limite de lignes, des contextes VLAN qui n’ont
+  pas répondu, ou un VLAN non atteint qu’ aucune interrogation n’a encore lu). Une table que le commutateur renvoie
+  dans le désordre, cesse de donner, ou ne donne pas alors qu’il l’avait fait à une interrogation antérieure compte
+  aussi comme lue en partie ; une table Q-BRIDGE qui ne répond pas n’est jamais remplacée par celle, plus courte, de
+  BRIDGE-MIB. Les VLAN non atteints repris de l’interrogation qui les a lus en dernier sont complets. La lecture juste
+  avant une action de port parcourt les VLAN d’un commutateur Cisco comme l’interrogation régulière (son propre *VLAN
+  lus par interrogation*, en reprenant là où la dernière interrogation s’est arrêtée) ;
 * une liste que DENIS ne peut pas lire (le registre, les alertes de conflit d’adresses, les actions actives, les passerelles confirmées, les
   marques de port et les interfaces d’un appareil : `unreadable`) : elle n’est jamais lue comme vide. Les alertes de conflit d’adresses ne sont
   demandées que pour les appareils derrière le port (sa table de transfert, ses voisins LLDP, un appareil placé à la main) :
@@ -305,9 +316,9 @@ de module). Il envoie ensuite le SET et **relit le port** :
 * plus que la limite horaire, une autre action en cours sur le même commutateur, un commutateur sans communauté d’écriture, ou un commutateur
   qui n’est pas lu régulièrement (DENIS ne pourrait pas remarquer le retour du port).
 
-Permis, mais seulement après avoir coché *I understand this also cuts off the devices listed above* (je comprends que cela coupe aussi les appareils listés ci-dessus) : **plusieurs MAC** derrière le
+Permis, mais seulement après avoir coché que vous comprenez ce qui est coupé en plus (par exemple *Je comprends que cela coupe tout ce qui se trouve derrière ce port.*) : **plusieurs MAC** derrière le
 port (un téléphone de bureau avec un PC derrière, un petit commutateur sous un bureau), un **voisin LLDP qui n’est pas un commutateur** (un
-point d’accès : tous les clients sans fil derrière lui), ou **rien de vu** sur le port à l’instant.
+point d’accès : tous les clients sans fil derrière lui), ou **rien observé** sur le port à l’instant.
 
 ### Les ports qui ne sont pas de simples ports d’accès : à la main seulement, avec des avertissements à cocher
 
@@ -325,7 +336,7 @@ coupe :
 | `trunk_port` | le commutateur dit que le port est un **trunk 802.1Q** (Cisco IOS), même avec une seule MAC derrière |
 | `lag_member` | le port est membre d’un **EtherChannel/LAG** (sur tout commutateur qui l’indique) |
 | `cdp_neighbour` | un appareil Cisco s’annonce sur le port par **CDP** (un commutateur, un point d’accès, un routeur, un téléphone IP Cisco) |
-| `class_unknown` | un port Cisco IOS dont le commutateur n’a pas indiqué le mode trunk, sauf si exactement un appareil et aucun voisin sont derrière |
+| `class_unknown` | un port Cisco IOS dont le commutateur n’a pas indiqué le mode trunk, sauf si exactement un appareil et aucun voisin sont derrière ; ou n’importe quel port tant que le commutateur n’a donné qu’une partie d’une table qui nomme les voisins, les trunks ou l’agrégation de liens (quand DENIS ne peut pas montrer que son propre chemin vers le commutateur passe par un autre port, une table de voisins lue en partie refuse avec `denis_path`) |
 | `behind_port` | tout port que la règle unique des ports n’appelle pas un simple port d’accès (une liaison montante, un trunk, un équipement réseau appris là, l’arbre couvrant, un port marqué comme équipement non géré), avec le nombre et les noms de ce qui est derrière |
 
 Ces ports ne sont **jamais proposés** par DENIS (la fenêtre Réagir les liste sous *À la main seulement*, avec l’avertissement, jamais comme
@@ -386,10 +397,10 @@ Certains VLAN ne donnent aucune table de transfert même quand tout le reste fon
   snmp-server group <group> v3 priv context vlan- match prefix read <view>
   ```
 
-  **Verified** sur un Catalyst 2960-X, IOS 15.2(7)E4, SNMPv3, le 3 novembre 2026 : les groupes `DENIS-RO` et `DENIS-RW` n’avaient aucun
+  **Vérifié** sur un Catalyst 2960-X, IOS 15.2(7)E4, SNMPv3, le 3 novembre 2026 : les groupes `DENIS-RO` et `DENIS-RW` n’avaient aucun
   contexte `vlan-`. Après ajout de la ligne, les lectures par VLAN ont fonctionné : la lecture est passée de 20 à 29 adresses MAC
   et le VLAN de chaque appareil est devenu disponible. En SNMPv2c, l’équivalent est que la communauté soit acceptée avec
-  `<community>@<vlan>` (documented, non vérifié).
+  `<community>@<vlan>` (documenté, non vérifié).
 
 Ce que DENIS fait alors : il lit le reste. Les VLAN qui ont répondu sont utilisés comme d’habitude, et le détail du commutateur nomme les VLAN
 qui n’ont pas répondu. En 4.2.4, une action de port n’est refusée que sur un port qui porte un VLAN que DENIS n’a pas pu lire (DENIS
@@ -430,7 +441,7 @@ Les deux mêmes actions, le test d’écriture et la lecture des ports et des ta
 ### Annuler, dérive, et ce qui est annoncé
 
 * **Activer** (*Réseau* → *Réponse* → *Actuellement bloqué par DENIS*, ou la carte du port dans *Équipements*) demande une confirmation ordinaire et aucun mot de passe, et
-  fonctionne tant que le contrôle des ports est désactivé. DENIS ne remet en service que les ports qu’**il** a désactivés (son propre registre), après avoir vérifié que
+  fonctionne même quand le contrôle des ports est désactivé. DENIS ne remet en service que les ports qu’**il** a désactivés (son propre registre), après avoir vérifié que
   l’index porte toujours le même nom de port.
 * Retirer un commutateur, ou sa communauté d’écriture, alors que des ports désactivés par DENIS sont encore coupés demande d’abord confirmation :
   DENIS ne pourra plus les remettre en service ensuite ; il faudrait le faire sur le commutateur.
@@ -439,7 +450,10 @@ Les deux mêmes actions, le test d’écriture et la lecture des ports et des ta
   DENIS ne le désactive jamais de nouveau de lui-même.
 * **Redémarrages** : sur beaucoup de commutateurs, un port désactivé par SNMP n’est coupé que dans la configuration en cours et revient
   quand le commutateur redémarre, sauf si quelqu’un enregistre la configuration. **Il n’est pas garanti qu’un blocage par DENIS survive à un
-  redémarrage du commutateur.**
+  redémarrage du commutateur.** À l’inverse : si quelqu’un enregistre la configuration du commutateur pendant que DENIS garde un port
+  coupé (ou dans le VLAN de quarantaine), la configuration enregistrée le contient aussi. DENIS ne rétablit que la
+  configuration en cours : après un redémarrage ultérieur, le port peut donc être de nouveau coupé (ou dans le VLAN de quarantaine).
+  Enregistrez de nouveau la configuration une fois que DENIS a levé la mesure. (Meilleure estimation : d’après la façon dont les commutateurs gardent leur configuration, non essayé sur un commutateur.)
 * Chaque blocage, remise en service, résultat *non confirmé* et dérive va à **tous les canaux d’alerte activés**, quel que soit leur
   score minimal et le mode maintenance. Tant qu’une action de DENIS est en vigueur, **Santé** affiche un avertissement qui les compte. Les ports que le premier contrôle de port (4.0 et 4.1, avant la 4.2) a coupés n’ont pas d’échéance propre : **Santé** les nomme dans une deuxième note, « actions faites par DENIS par une route qu’il n’utilise plus sans échéance », avec le nombre de ports de commutateur (et de blocages faits par la requête Block propre d’un connecteur, l’autre sorte de ce genre), et `GET /api/nac` porte les nombres sous `without_end`, sur les sites que le lecteur peut voir (la note compte tous les sites). Toute personne qui
   peut voir *Réseau* voit la liste des ports que DENIS a coupés (qui, quand) ; seuls les administrateurs voient le motif et peuvent les remettre en service.
@@ -511,6 +525,10 @@ est une erreur, jamais une liste vide : rien n’est oublié, et la boucle d’i
 * **Port trouvé par le seul numéro (4.5).** Quand une annonce LLDP ne nomme aucun port que DENIS peut rapprocher par le nom et que le port n’est trouvé
   que par le numéro de port local de LLDP (l’ifIndex seulement sur certains commutateurs), l’appareil y est montré mais jamais comme un placement
   dont DENIS est sûr (`via: lldp_number`, raison `location_by_number`).
+* **Appris sur un port que le commutateur n’a pas nommé (4.10.1).** Quand un second commutateur, lu récemment, a
+  l’appareil seul sur un port qu’il n’a rattaché à aucune interface, l’appareil peut être branché là : l’emplacement
+  sur le premier commutateur est montré, mais DENIS n’en est pas sûr (raison `no_ifindex`). Un port sans nom avec
+  d’autres appareils dessus mène ailleurs et ne compte pas.
 * **VLAN Cisco repris (4.5).** Les entrées d’un VLAN qu’une interrogation n’a pas atteint ne sont reprises de l’interrogation précédente que
   si celle-ci a lu le même appareil (identifiant de châssis, nom, sysObjectID) et date d’au plus trois heures. Sinon le VLAN compte
   comme non lu, et les actions de port sur ses ports sont refusées.
@@ -586,11 +604,11 @@ seule couleur) :
 * **confirmé** (trait plein) : l’équipement l’annonce lui-même, par LLDP ou CDP, sur un port avec un seul voisin, et DENIS peut
   dire de quel équipement il s’agit : par une adresse de son châssis que DENIS connaît pour cet équipement, ou, pour un commutateur que DENIS lit,
   parce que ce commutateur annonce celui-ci en retour. Depuis la 4.6.2, un voisin rapproché seulement par le nom ou l’adresse
-  de gestion qu’il envoie est une **best guess** (moyenne : une trame peut porter n’importe quel nom ou adresse), ne marque pas le port comme un
+  de gestion qu’il envoie est une **meilleure estimation** (moyenne : une trame peut porter n’importe quel nom ou adresse), ne marque pas le port comme un
   lien entre commutateurs et n’empêche pas les tables de transfert de placer cet équipement. Les noms et les adresses ne sont
   rapprochés que sur le site propre du commutateur qui annonce, un nom partagé par deux commutateurs d’un site ne correspond à aucun des deux, et chaque
   site a ses propres boîtes de réseau dans la vue de niveau 3 (deux agences qui utilisent toutes deux 192.168.1.0/24 sont deux réseaux).
-* **best guess** (tirets, avec le degré de sûreté : élevé, moyen, faible) : à partir des tables de transfert. Un port qui ne porte que les propres
+* **meilleure estimation** (tirets, avec le degré de sûreté : élevé, moyen, faible) : à partir des tables de transfert. Un port qui ne porte que les propres
   adresses d’un appareil est le câble de cet appareil (élevé). Un commutateur que DENIS lit et dont la propre adresse est apprise sur un port partagé est supposé être derrière lui
   (moyen) ; un autre équipement vu seulement là est supposé être derrière ce commutateur, port inconnu (faible). Un commutateur qui ne lit aucune table de
   transfert propre (le D-Link DGS-1100) est placé d’après la vue des autres commutateurs. Deux voisins ou plus annonçant sur un port sont
@@ -628,7 +646,7 @@ Certains commutateurs ne peuvent pas dire quelle adresse MAC est sur quel port. 
 Un administrateur peut dire « cet appareil est sur le port N » à la place :
 
 * **Où.** Sur le panneau de l’appareil, dans *Emplacement et réponse*, **Le placer à la main…** (un commutateur, un port dans la liste des simples ports d’accès qui ont un lien, montrés avec leur rôle, et une note). Le panneau affiche alors **placé à la main** avec qui l’a fait et quand cela prend fin, et **Modifier**, **Confirmer à nouveau** et **Effacer**. *Réseau → Équipements* affiche **Placés à la main…** (dans le menu **⋯** de la ligne et dans son détail) sur un commutateur sans table de transfert, avec la liste de ses placements (confirmer à nouveau, effacer). L’API est `GET/PUT /api/switches/{id}/manual-ports` et `DELETE …/{entry}` ; en définir un exige un administrateur qui peut agir, et chaque changement est audité (`nac.manual_port.set`, `nac.manual_port.clear`).
-* **Seulement là où DENIS n’a pas mieux.** Un placement est refusé quand le commutateur indique une table de transfert (elle n’est jamais écrasée ; s’il en apparaît une plus tard, le placement est ignoré), quand le commutateur n’a pas été lu récemment, quand le port n’est pas un simple port d’accès avec un lien et rien qui s’annonce (ni liaison montante, trunk, agrégation de liens, port de gestion, ni port avec un voisin LLDP ou CDP), quand l’appareil est DENIS lui-même, la passerelle, un serveur DNS ou d’annuaire ou « Ne pas toucher », ou quand un commutateur qui le sait mieux dit que l’appareil est ailleurs. Deux appareils sur un port exigent que l’administrateur dise que le partage est voulu.
+* **Seulement là où DENIS n’a pas mieux.** Un placement est refusé quand le commutateur indique une table de transfert (elle n’est jamais écrasée ; s’il en apparaît une plus tard, le placement est ignoré), quand le commutateur n’a pas été lu récemment, quand le port n’est pas un simple port d’accès avec un lien et rien qui s’annonce (ni liaison montante, trunk, agrégation de liens, port de gestion, ni port avec un voisin LLDP ou CDP), quand l’appareil est DENIS lui-même, la passerelle, un serveur DNS ou d’annuaire (d’après le type que vous lui avez donné) ou « Ne pas toucher », ou quand un commutateur qui le sait mieux dit que l’appareil est ailleurs. Deux appareils sur un port exigent que l’administrateur dise que le partage est voulu.
 * **Ce que cela permet.** Seulement **couper** le port. Un déplacement de VLAN est refusé pour un tel port (il a besoin de ce que le commutateur dit du VLAN du port). Dans le plan, le refus « pas de table de transfert » devient **un avertissement qui doit être coché** (« {who} a placé un appareil sur ce port à la main le {date}. DENIS ne peut pas vérifier ce qui est sur ce port. »), le nom du port tapé reste, et l’appareil placé compte dans « ce que cela coupe », DENIS lui-même, la passerelle et les appareils « Ne pas toucher » sont donc refusés comme pour tout port.
 * **Combien de temps il tient.** 30 jours (la fin est affichée ; un clic le confirme de nouveau), et pas au-delà d’un changement du lien du port : DENIS lit `ifLastChange` et refuse un placement fait avant le dernier changement du lien, ou quand le commutateur ne le dit pas. Il est refusé quand le port n’a pas de lien, et quand DENIS lui-même est derrière le commutateur (un autre commutateur apprend DENIS sur un port qui y mène), parce qu’alors n’importe quel port pourrait être le chemin vers DENIS. C’est **Expérimental** : il faut le second interrupteur de laboratoire comme pour toute nouvelle action, et l’interrupteur d’urgence, la limite horaire et le mot de passe comme toujours.
 * **Juste avant l’écriture.** Le commutateur est relu ; le lien, les voisins, l’âge et le changement de lien sont jugés de nouveau, et `ifAdminStatus` est lu et relu comme pour toute action de port. Il n’y a pas de table de transfert à comparer, la comparaison habituelle « les mêmes appareils sont toujours derrière le port » est donc remplacée par ces vérifications.
@@ -655,15 +673,15 @@ réel (voir [Ce qui est vérifié, et ce qui ne l’est pas](#ce-qui-est-vérifi
 
 * **Désactivé pour un commutateur présent avant la mise à jour**, jusqu’à ce qu’un administrateur l’active. Sa ligne dans *Réseau* →
   *Équipements* dit « Désactivé. DENIS lit les ports de ce commutateur mais pas leur occupation. » avec **Activer**. Une carte au-dessus
-  du tableau (*Trafic et erreurs*, administrateurs de toute l’installation seulement) propose **Activer pour les {n}**, **Choisir…**
+  du tableau (*Trafic et erreurs*, administrateurs de toute l’installation seulement) propose **Activer pour les N**, **Choisir…**
   et **Les laisser désactivés** pour tous les commutateurs sur lesquels personne n’a encore décidé, et l’[assistant de configuration](quickstart.md#2a-lassistant-de-configuration--un-premier-regard-sur-votre-réseau)
   montre l’étape *Activer les compteurs de trafic et d’erreurs* tant qu’il y en a un. *Les laisser désactivés* est aussi une décision : ces
   commutateurs quittent la carte, et chacun peut être activé plus tard dans sa ligne.
 * **Activé pour un commutateur ajouté plus tard** : la case *Lire les compteurs de trafic et d’erreurs (lecture seule)* est déjà cochée dans le formulaire
   d’ajout. Décochez-la pour laisser les compteurs désactivés pour ce commutateur.
-* **En lecture seule.** DENIS n’envoie que des requêtes de lecture (`GET`, `GETNEXT`, `GETBULK`) avec la communauté en lecture ou l’utilisateur en lecture ;
+* **Lecture seule.** DENIS n’envoie que des requêtes de lecture (`GET`, `GETNEXT`, `GETBULK`) avec la communauté en lecture ou l’utilisateur en lecture ;
   rien n’est écrit sur le commutateur pour cela et l’identifiant d’écriture n’est jamais utilisé.
-* **Environ 30 requêtes de lecture de plus par lecture** (best guess : cela dépend du nombre de ports et du nombre de lignes que le
+* **Environ 30 requêtes de lecture de plus par lecture** (meilleure estimation : cela dépend du nombre de ports et du nombre de lignes que le
   commutateur met dans une réponse), vers l’adresse de gestion du commutateur seulement, à l’intérieur de la lecture normale et avec sa propre limite
   de temps de 5 secondes.
 * **Lu par ce serveur DENIS**, depuis le réseau de gestion, jamais par l’agent d’un site distant. Un commutateur d’un site
@@ -680,7 +698,7 @@ réel (voir [Ce qui est vérifié, et ce qui ne l’est pas](#ce-qui-est-vérifi
 ### Ce qui est lu
 
 IF-MIB standard par SNMP v2c et v3 (RFC 2863), avec la durée de fonctionnement du commutateur (RFC 3418, et RFC 2790 là où le commutateur
-l’a). Les identifiants sont ceux des textes MIB (documented) ; lesquels un modèle donné propose réellement n’est connu que lorsqu’un
+l’a). Les identifiants sont ceux des textes MIB (documenté) ; lesquels un modèle donné propose réellement n’est connu que lorsqu’un
 commutateur réel est lu.
 
 | Objet | À quoi il sert |
@@ -704,7 +722,7 @@ a environ 4 minutes (voir *Un seul chemin pour chaque lecture*), un **Lire maint
 s’est produit entre deux lectures. Il ne fait confiance à un tel compteur que tant que le temps entre deux lectures est inférieur à la moitié de
 ce qu’il faut au port à pleine vitesse pour compter jusqu’au sommet. À l’intervalle par défaut de 5 minutes, cela vaut pour un port à 10 Mbit/s
 seulement ; un port plus rapide avec uniquement des compteurs 32 bits affiche « Non proposé par ce commutateur » (déduit de la règle dans le
-code, documented). La plupart des commutateurs administrables ont les compteurs 64 bits (best guess).
+code, documenté). La plupart des commutateurs administrables ont les compteurs 64 bits (meilleure estimation).
 
 ### Ce qu’un port affiche
 
@@ -772,7 +790,7 @@ forment une liste distincte.
 Trois événements passent par la cloche et vos canaux, de la même façon qu’une interface de capture qui tombe : **un lien
 surveillé est coupé**, **un commutateur a redémarré** (une fois par redémarrage, seulement quand la durée de fonctionnement a reculé et que la preuve est forte, voir
 ci-dessous) et **un commutateur ne peut pas être lu depuis ce serveur** (après trois lectures planifiées échouées d’affilée ; il se ferme avec
-la première bonne lecture). Les deux marques, **erreurs** et **occupé**, sont montrées dans Équipements et sur le tableau de bord et vont
+la première bonne lecture). Les deux marques, **erreurs** et **très chargé**, sont montrées dans Équipements et sur le tableau de bord et vont
 seulement à la cloche, pour les éditeurs et les administrateurs. Les chiffres et le tableau complet sont dans [Conditions d’état des
 ports](#conditions-détat-des-ports-460).
 
@@ -811,13 +829,13 @@ lectures, les échecs d’affilée, ce qu’il est advenu des compteurs et les 2
 
 Avec l’état des ports activé, une lecture demande aussi les chiffres propres au commutateur (en lecture seule, dans la même lecture, dans une phase à
 part avec une limite de 3 secondes située à l’intérieur du temps que les compteurs avaient déjà, une nouvelle tentative par requête, et au plus 256 lignes
-d’une même table). Lesquels un commutateur donné propose est une **best guess** : les identifiants sont ceux des textes MIB
-(documented), et rien n’a été lu sur un commutateur réel.
+d’une même table). Lesquels un commutateur donné propose est une **meilleure estimation** : les identifiants sont ceux des textes MIB
+(documenté), et rien n’a été lu sur un commutateur réel.
 
 | Chiffre | Demandé dans cet ordre | Objet |
 |---|---|---|
 | Charge du processeur | seulement d’un commutateur que DENIS reconnaît comme Cisco : `cpmCPUTotal5minRev` (CISCO-PROCESS-MIB, `1.3.6.1.4.1.9.9.109.1.1.1.1.8`) ; puis `hrProcessorLoad` (HOST-RESOURCES-MIB, moyenne sur les processeurs) ; puis `100 - ssCpuIdle` (UCD-SNMP-MIB) | pourcentage |
-| Utilisation de la mémoire | seulement d’un commutateur Cisco : le pool 1, « Processor », de CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` et `Free` ; sur IOS XE il peut ne décrire que le pool d’un seul processus, best guess) ; puis les lignes `hrStorageRam` de `hrStorageTable` ; puis `memTotalReal` et `memAvailReal` (UCD-SNMP-MIB) | pourcentage du total |
+| Utilisation de la mémoire | seulement d’un commutateur Cisco : le pool 1, « Processeur », de CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` et `Free` ; sur IOS XE il peut ne décrire que le pool d’un seul processus, meilleure estimation) ; puis les lignes `hrStorageRam` de `hrStorageTable` ; puis `memTotalReal` et `memAvailReal` (UCD-SNMP-MIB). Un commutateur sous Linux avec net-snmp compte les tampons et le cache comme utilisés ; DENIS les déduit là où le commutateur les liste (`Memory buffers`, `Cached memory`, `memBuffer`, `memCached` ; depuis la 4.10.1, meilleure estimation) | pourcentage du total |
 | Durée de fonctionnement | `sysUpTime` et `hrSystemUptime`, que chaque lecture prenait déjà | affichée comme chiffre depuis la 4.6.0 |
 
 La console affiche le chiffre avec la source qui a répondu (`GET /api/switches/{id}/device-health` la nomme sous
@@ -825,7 +843,7 @@ La console affiche le chiffre avec la source qui a répondu (`GET /api/switches/
 n’a pas pu être lu cette fois (le temps était écoulé, le commutateur est devenu muet) est « inconnu » : une marque ouverte passe au gris et une marque
 absente le reste. Aucun n’est jamais montré comme 0 %, et aucun ne dit que le commutateur est hors service.
 
-**La lecture d’une table augmente la charge du processeur du commutateur** (documented par Cisco pour les grandes tables SNMP ; best guess pour les autres
+**La lecture d’une table augmente la charge du processeur du commutateur** (documenté par Cisco pour les grandes tables SNMP ; meilleure estimation pour les autres
 marques), un chiffre pris pendant une lecture inclut donc la propre lecture de DENIS. C’est pourquoi le chiffre sur 5 minutes est préféré et
 pourquoi `cpu_high` est une **marque** (cloche seulement, jamais un message vers un canal) : le processeur à 90 % ou plus dans 3 des 4 dernières
 lectures qui le connaissaient, prenant fin quand les 4 sont sous 80 %. `mem_high` est pareil avec 90 % et 85 %. Les seuils sont
@@ -833,33 +851,40 @@ fixes en 4.6.0.
 
 ### Power over Ethernet (4.6.0)
 
-Si le commutateur propose POWER-ETHERNET-MIB (RFC 3621, documented ; quels modèles l’implémentent est une best guess), une lecture demande aussi
+Si le commutateur propose POWER-ETHERNET-MIB (RFC 3621, documenté ; quels modèles l’implémentent est une meilleure estimation), une lecture demande aussi
 la puissance, l’état, la consommation et le seuil d’utilisation de chaque groupe PoE et, seulement quand il y a un groupe, l’état de
 détection et la classe de chaque port PoE.
 
 * **État et classe, pas les watts.** La MIB standard n’a aucun chiffre pour la puissance d’un port, DENIS montre donc l’état d’un port
-  PoE (désactivé, en recherche, alimentation, défaut, test, autre défaut) et sa classe, et le dit (documented).
-* **`poe_fault`** (une marque, cloche seulement) : un port signale un défaut alors que son alimentation est activée, sur 2 lectures d’affilée.
-  **`poe_budget`** (une marque, cloche seulement) : l’alimentation signale un défaut, ou son utilisation est égale ou supérieure au seuil propre du commutateur
-  (90 % de sa puissance quand il n’en donne pas) dans 3 des 4 dernières lectures.
-* **Quel port est-ce ?** La RFC 3621 ne dit pas comment un port PoE (groupe et numéro) se rattache à une interface. DENIS n’en rattache un
-  que lorsqu’exactement un nom d’interface physique se termine par `/<port>` dans ce module, ou quand le commutateur a un seul groupe
-  et autant de ports PoE que de ports physiques ; sinon le port PoE est listé par son propre numéro et n’est pas rattaché. Chaque
-  réponse dit comment il a été rattaché (`name` ou `position`), et c’est une **best guess** (verified seulement contre un commutateur de substitution).
+  PoE (désactivé, en recherche, alimentation, défaut, test, autre défaut) et sa classe, et le dit (documenté).
+* **`poe_fault`** (une marque, cloche seulement) : un port signale un défaut alors que son alimentation est activée,
+  sur 2 lectures d’affilée. **`poe_budget`** (une marque, cloche seulement) : l’alimentation signale un défaut, ou
+  l’utilisation d’un groupe PoE (souvent un membre d’une pile) est égale ou supérieure au seuil propre de ce groupe
+  (90 % de sa puissance quand il n’en donne pas) dans 3 des 4 dernières lectures. Les watts affichés sont la somme des
+  groupes ; la marque est jugée par groupe, un membre plein n’est donc pas caché par les autres. Les groupes qui
+  partagent leur puissance sont aussi jugés un par un (meilleure estimation).
+* **Quel port est-ce ?** La RFC 3621 ne dit pas comment un port PoE (groupe et numéro) se rattache à une interface.
+  DENIS n’en rattache un que lorsqu’exactement un nom d’interface physique se termine par `/<port>` dans ce module
+  (parmi plusieurs, celui des ports intégrés, `1/0/5` et non `1/1/5`), ou quand le commutateur a un seul groupe et
+  autant de ports PoE que de ports physiques ; sinon le port PoE est listé par son propre numéro et n’est pas
+  rattaché. Chaque réponse dit comment il a été rattaché (`name` ou `position`), et c’est une **meilleure estimation** (vérifié
+  seulement contre un commutateur de substitution).
 * Un commutateur sans PoE répond « non proposé », pas une erreur. `GET /api/switches/{id}/poe` répond `200` avec
   `"offered": false`.
 
 ### Un lien qui change sans cesse (4.6.0)
 
 Une lecture enregistre un **changement de lien** pour un port quand l’état de son lien diffère de la lecture précédente, ou quand son propre temps
-de « dernier changement » a avancé alors que le commutateur n’a pas redémarré (les deux colonnes sont IF-MIB, RFC 2863, documented). Les nombres bruts
-de l’horloge du commutateur sont comparés, un redémarrage ou un compteur de fonctionnement qui a rebouclé est donc « pas de preuve », jamais un changement (verified).
+de « dernier changement » a avancé alors que le commutateur n’a pas redémarré (les deux colonnes sont IF-MIB, RFC 2863, documenté). Les nombres bruts
+de l’horloge du commutateur sont comparés, un redémarrage ou un compteur de fonctionnement qui a rebouclé est donc « pas de preuve », jamais un changement (vérifié).
 Un lien qui a rebondi trois fois entre deux lectures est **un** changement enregistré, c’est tout ce qu’une lecture peut voir.
 
 * La carte du port montre le **nombre de changements de lien au cours des 24 dernières heures**.
-* Pour un lien que vous surveillez, la condition **`flapping`** s’ouvre à 3 changements enregistrés en 60 minutes et se ferme quand 60 minutes
-  passent sans aucun (cloche et canaux). Avant la 4.6.0, un lien qui rebondissait entre les lectures n’ouvrait rien ; que le
-  compte corresponde à ce qu’une personne appellerait un lien instable sur un commutateur réel est une best guess.
+* Pour un lien que vous surveillez, la condition **`flapping`** s’ouvre à 3 changements enregistrés en 60 minutes et
+  se ferme quand 60 minutes passent sans aucun (cloche et canaux). Un commutateur lu moins souvent que toutes les 10
+  minutes est jugé sur ses 6 dernières lectures à la place, car une lecture enregistre un changement. Avant la 4.6.0,
+  un lien qui rebondissait entre les lectures n’ouvrait rien ; que le compte corresponde à ce qu’une personne
+  appellerait un lien instable sur un commutateur réel est une meilleure estimation.
 
 ### L’historique et sa taille
 
@@ -877,16 +902,16 @@ Deux sortes d’historique sont conservées.
 Une heure est agrégée une fois qu’elle a au moins deux heures (davantage avec un long intervalle de lecture), au plus 48 heures par commutateur
 et par passage, une longue interruption est donc rattrapée sur plusieurs passages. Une heure dans laquelle un port n’a aucune lecture n’écrit aucune ligne pour ce
 port : un graphique y montre un trou, jamais un « coupé » deviné. **Les échantillons bruts ne sont retirés que pour les heures déjà agrégées**, une
-agrégation qui échoue ou prend du retard ne perd donc rien que les réglages conservent (verified). L’agrégation répartit une lecture qui
+agrégation qui échoue ou prend du retard ne perd donc rien que les réglages conservent (vérifié). L’agrégation répartit une lecture qui
 chevauche une heure exactement comme le fait un graphique, un graphique à partir des heures égale donc un graphique à partir des échantillons sur la même plage à
-l’arrondi près (verified).
+l’arrondi près (vérifié).
 
 Le graphique d’un port et le graphique des chiffres d’un commutateur proposent **24 heures, 7 jours, 30 jours, 90 jours et un an**
 (`?range=24h|7d|30d|90d|1y`), au plus 300 intervalles. La réponse dit d’où viennent les données (`source` : `samples`,
 `hourly` ou `mixed`) et depuis quand des données existent (`kept_from`) ; une plage plus longue que ce qui est conservé est dessinée à partir de `kept_from`,
 sans remplissage.
 
-**Taille** (best guess, non mesurée) : avec 50 commutateurs de 48 ports lus toutes les 5 minutes, 8 jours d’échantillons représentent environ 200 à
+**Taille** (meilleure estimation, non mesurée) : avec 50 commutateurs de 48 ports lus toutes les 5 minutes, 8 jours d’échantillons représentent environ 200 à
 400 Mo de plus dans la base de données. Les chiffres horaires d’un commutateur de 48 ports dont tous les ports sont actifs font 48 x 24 = 1 152 lignes par
 jour, environ 104 000 en 90 jours (calcul). Un commutateur retiré de la liste emporte ses lignes ; les lignes d’un port que le
 commutateur ne liste plus disparaissent quand son historique a expiré. *Effacer toutes les données* les supprime aussi.
@@ -911,11 +936,11 @@ seulement.
 | `link_down` | un lien surveillé | le lien est coupé, absent ou coupé en couche inférieure alors que le port est activé | le lien est actif | 2 | 2 | cloche et canaux |
 | `errors` | un port avec un historique | des erreurs en entrée ou en sortie dans au moins 3 des 4 derniers bons échantillons | aucune erreur dans les 4 derniers bons échantillons | 1 | 1 | cloche seulement |
 | `busy` | un port avec un historique et une vitesse connue | utilisation à 90 % ou plus dans au moins 3 des 4 derniers bons échantillons | utilisation sous 80 % dans les 4 derniers bons échantillons | 1 | 1 | cloche seulement |
-| `flapping` | un lien surveillé | 3 changements de lien enregistrés ou plus au cours des 60 dernières minutes | aucun changement de lien au cours des 60 dernières minutes | 1 | 1 | cloche et canaux |
+| `flapping` | un lien surveillé | 3 changements de lien enregistrés ou plus au cours des 60 dernières minutes (6 lectures, quand elles prennent plus longtemps) | aucun changement de lien pendant ce temps | 1 | 1 | cloche et canaux |
 | `cpu_high` | un commutateur qui propose sa charge processeur | processeur à 90 % ou plus dans au moins 3 des 4 dernières lectures qui la connaissaient | sous 80 % dans les 4 dernières lectures qui la connaissaient | 1 | 1 | cloche seulement |
 | `mem_high` | un commutateur qui propose son utilisation de mémoire | utilisation de la mémoire à 90 % ou plus dans au moins 3 des 4 dernières lectures qui la connaissaient | sous 85 % dans les 4 dernières lectures qui la connaissaient | 1 | 1 | cloche seulement |
 | `poe_fault` | un port PoE | le port signale un défaut alors que son alimentation est activée | le port alimente, recherche ou est désactivé | 2 | 2 | cloche seulement |
-| `poe_budget` | un commutateur qui propose son alimentation PoE | l’alimentation est en défaut, ou son utilisation est égale ou supérieure au seuil propre du commutateur (sinon 90 % de sa puissance) dans au moins 3 des 4 dernières lectures | en dessous dans les 4 dernières lectures | 1 | 1 | cloche seulement |
+| `poe_budget` | un commutateur qui propose son alimentation PoE | l’alimentation est en défaut, ou l’utilisation d’un groupe PoE est égale ou supérieure à son propre seuil (sinon 90 % de sa puissance) dans au moins 3 des 4 dernières lectures | en dessous dans les 4 dernières lectures | 1 | 1 | cloche seulement |
 
 | De | Mauvaise | Bonne | Ni l’une ni l’autre | Inconnue | Rien à juger |
 |---|---|---|---|---|---|
@@ -955,14 +980,17 @@ réussisse (un **Lire maintenant** réussi le remet immédiatement au calendrier
 réussi le ferme. L’avis dit ce que ce serveur a vu : « DENIS could not read switch … from this server ». Il
 ne dit jamais que le commutateur, ou un appareil derrière lui, est hors service ou hors ligne.
 
-**L’état d’un commutateur** (Santé, Réseau -> Équipements, la carte, la page d’un appareil) est jugé d’après sa tentative la plus récente.
-Un commutateur dont la tentative la plus récente n’était pas permise par la politique sortante du locataire est *Inconnu* (raison `not_allowed` :
-rien n’a été demandé), jamais *Sain*. Après une tentative échouée qui ne l’a pas encore rendu « impossible à lire » (moins de trois
-d’affilée), le commutateur garde son dernier état tel qu’à la dernière lecture qui l’a lu, et cet état devient périmé de lui-même
-quand aucune lecture ne réussit pendant trois intervalles et deux minutes. Une sorte de condition que cette version ne connaît pas (écrite par
-une version plus récente) est *Inconnue*, jamais omise. L’avertissement « non permis » de Santé reste tant que les lignes refusées continuent
-d’arriver (aussi quand le commutateur est essayé un intervalle sur deux après des échecs), et un commutateur non permis n’est pas
-listé comme « n’a pas pu être lu N fois ».
+**L’état d’un commutateur** (Santé, Réseau -> Équipements, la carte, la page d’un appareil) est jugé d’après sa
+tentative la plus récente. Un commutateur dont la tentative la plus récente n’était pas permise par la politique
+sortante du locataire est *Inconnu* (raison `not_allowed` : rien n’a été demandé), jamais *En bon état* ; ses conditions
+ouvertes (un lien qui était coupé) sont *inconnues* jusqu’à ce qu’il soit lu de nouveau, et aucun avis ne dit qu’elles
+ont pris fin. Après une tentative échouée qui ne l’a pas encore rendu « impossible à lire » (moins de trois
+d’affilée), le commutateur garde son dernier état tel qu’à la dernière lecture qui l’a lu, et cet état devient périmé
+de lui-même quand aucune lecture ne réussit pendant trois intervalles et deux minutes. Une sorte de condition que
+cette version ne connaît pas (écrite par une version plus récente) est *Inconnue*, jamais omise. L’avertissement « non
+permis » de Santé reste tant que les lignes refusées continuent d’arriver (aussi quand le commutateur est essayé un
+intervalle sur deux après des échecs), et un commutateur non permis n’est pas listé comme « n’a pas pu être lu N fois
+».
 
 **Quand l’horloge du serveur est reculée.** DENIS horodate chaque lecture avec l’horloge de ce serveur. Quand cette horloge était
 en avance puis est corrigée (NTP corrigeant une horloge matérielle erronée, une machine virtuelle restaurée d’un instantané), les horodatages
@@ -970,7 +998,7 @@ stockés se trouvent dans le futur. Un horodatage en avance de plus de deux inte
 recul : les lectures planifiées et **Lire maintenant** continuent comme si la dernière lecture n’existait pas, l’instantané du commutateur est
 de nouveau enregistré, les compteurs sont dus, les nouvelles lignes sont horodatées avec l’heure corrigée, et un état jugé d’après un tel horodatage
 affiche *Inconnu* (périmé) jusqu’à l’arrivée d’une nouvelle lecture. Pourquoi : sinon rien ne serait lu, et un travail arrêté
-afficherait encore *Sain*, aussi longtemps que l’horloge avait été en avance. Une petite correction (quelques secondes) n’est pas un recul. Les
+afficherait encore *En bon état*, aussi longtemps que l’horloge avait été en avance. Une petite correction (quelques secondes) n’est pas un recul. Les
 lignes futures restent dans l’historique jusqu’à ce que le temps réel les dépasse, un graphique peut donc s’y terminer par une courte lacune.
 
 **`--passive-only` et le profil OT.** Un commutateur que vous avez ajouté est lu quoi qu’ils disent, compteurs compris : c’est une
@@ -1001,7 +1029,7 @@ secondes) ; un avis émis deux fois est une seule ligne dans la cloche.
 **Jamais une action.** Ce sont des avis, ni des alertes ni des incidents : aucune règle de détection, aucune réponse de règle, aucune suggestion de
 blocage et aucune proposition d’Autopilot n’en part, et rien n’est jamais changé sur un commutateur à cause d’eux.
 
-**Le journal des changements** (*Changements* sur le commutateur, `GET /api/topology/changes`) enregistre aussi un lien de port qui monte ou tombe
+**Le journal des changements** (*Modifications* sur le commutateur, `GET /api/topology/changes`) enregistre aussi un lien de port qui monte ou tombe
 entre deux lectures planifiées (`port_link`), un redémarrage du commutateur (`switch_restart`), un redémarrage de son seul agent SNMP
 (`snmp_restart`, sans avis) et le rebouclage à 497 jours de sa durée de fonctionnement (`uptime_wrap`).
 
@@ -1073,7 +1101,7 @@ protocoles les plus forts que le commutateur propose : le **Catalyst 2960-X sous
 SHA-1 et AES-128 pour lui ; c’est encore bien mieux que SNMPv2c.
 
 **Deux utilisateurs, comme avec les deux communautés.** L’**utilisateur en lecture** sert à chaque interrogation et n’a besoin que d’un accès en lecture. L’
-**utilisateur d’écriture** ne sert que lorsqu’un administrateur désactive ou réactive un port (voir [Désactiver un port](#désactiver-un-port)) ;
+**utilisateur d’écriture** ne sert qu’à couper et remettre un port et à le déplacer dans le VLAN de quarantaine et retour (voir [Désactiver un port](#désactiver-un-port)) ;
 donnez-lui un accès en écriture à `ifAdminStatus` seulement (sur un commutateur Cisco aussi `vmVlan` pour le VLAN de quarantaine, voir ci-dessous), et
 gardez-le distinct, pour que l’interrogation ne porte jamais de droits d’écriture.
 Laissez le nom de l’utilisateur d’écriture vide et DENIS reste en lecture seule sur ce commutateur. Le contrôle des ports par SNMPv3 est validé sur le
@@ -1178,4 +1206,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les lignes courbes montrent derrière quelle passerelle se trouve un appareil, pas qui parle à qui : un seul collecteur ne peut pas voir le trafic ordinaire d’appareil à appareil. Les flèches en tirets sont de vraies conversations que DENIS a décodées pour les protocoles industriels (OT), montrées sur les sites de 60 appareils au plus. Les arcs en pointillés regroupent les appareils d’un même type. La couleur est le niveau de risque ; les nœuds estompés n’ont pas été vus récemment ; un point rouge marque des alertes non acquittées. Faites glisser pour déplacer ; Ctrl ou ⌘ + molette (ou pincez) pour zoomer.
 
-<!-- source-sha256: 8482343667f1e200613a2c596c3f56038fdaeaa747546513528be17c4c2cf076 -->
+<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->

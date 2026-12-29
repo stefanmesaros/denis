@@ -8,7 +8,7 @@ Status: **nicht mehr experimentell (4.4.2).** Am 5. November 2026 wurden die Ver
 
 Laborbetrieb: keiner. Die Client-Sperre ist eine Aktion wie jede validierte: Sie braucht den Notschalter (*Administratoren erlauben, Geräte aus DENIS zu blockieren*), die Berechtigung des Kontos und das Passwort beim Anwenden. Dieser Konnektor ist neu in 4.4 und hat keine ältere Schaltfläche zum Blockieren. Alles läuft über den Dialog Reagieren: ein Plan, den Sie lesen, eine Bestätigung, eine Zeitbegrenzung (standardmäßig eine Stunde) und ein Aufheben, das DENIS auch selbst vornimmt, wenn die Zeit abgelaufen ist. Das Aufheben einer Aktion funktioniert immer.
 
-Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehnt für eine Loopback-, unspezifizierte, Broadcast- oder Multicast-Adresse, für DENIS selbst und für das Gateway, für alles auf der Liste „Hände weg“ und in *Diese MAC-Adressen nie blockieren* und für eine Adresse in einer offenen `arp_conflict`-Warnung (sofern der Administrator nicht ein Kästchen ankreuzt, um das hinzunehmen), bevor irgendetwas gesendet wird. Der Konnektor ergänzt: Ein Gerät, das der Controller selbst im Standort verwaltet (ein Access Point, ein Switch oder das Gateway), wird abgelehnt, ebenso ein Client, der die eigene Adresse des Controllers oder eine der eigenen Adressen von DENIS hat.
+Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehnt für eine Loopback-, unspezifizierte, Broadcast- oder Multicast-Adresse, für DENIS selbst und für das Gateway, für alles auf der Hands-off-Liste und in *Diese MAC-Adressen nie blockieren* und für eine Adresse in einer offenen `arp_conflict`-Warnung (sofern der Administrator nicht ein Kästchen ankreuzt, um das hinzunehmen), bevor irgendetwas gesendet wird. Der Konnektor ergänzt: Ein Gerät, das der Controller selbst im Standort verwaltet (ein Access Point, ein Switch oder das Gateway), wird abgelehnt, ebenso ein Client, der die eigene Adresse des Controllers oder eine der eigenen Adressen von DENIS hat.
 
 ## Belegkennzeichnungen
 
@@ -16,7 +16,7 @@ Jede Aussage über die Schnittstelle oder Ausrüstung von TP-Link auf dieser Sei
 
 * **dokumentiert**: auf einer Seite geprüft, die TP-Link veröffentlicht (gelesen am 2. November 2026).
 * **beste Vermutung**: aus dem Gedächtnis, aus einer Community-Antwort oder aus dem Code anderer; in nichts geprüft, was TP-Link veröffentlicht.
-* **verifiziert**: auf echten Geräten geprüft, mit Datum. **Nichts in diesem Konnektor ist verifiziert.**
+* **verifiziert**: auf echten Geräten geprüft, mit Datum. Was verifiziert ist, steht am Ende unter [Verifiziert und nicht verifiziert](#verifiziert-und-nicht-verifiziert); jede andere Zeile ist es nicht.
 
 ## Was DENIS auf einem Omada-Controller tun kann
 
@@ -124,8 +124,7 @@ Aus, bis Sie für diesen Konnektor *Melden, wenn im Audit-Protokoll dieses Stand
 15 Minuten liest DENIS den neuesten Eintrag des Audit-Protokolls des Standorts (`GET /openapi/v1/{omadacId}/sites/{siteId}/audit-logs?page=1&pageSize=1`)
 mit der Open-API-App des Konnektors (nur GET, nichts wird geschrieben) und nimmt nur seinen Zeitpunkt. Es sagt, **dass im
 Audit-Protokoll des Controllers für diesen Standort eine Änderung erfasst wurde**, nie, was sich geändert hat oder wer es getan hat: Der Text des Eintrags, seine alten und
-neuen Werte und der Name der Person werden ungelesen verworfen. Das globale Audit-Protokoll des Controllers wird nicht verwendet (es bewegt sich bei Web-
-Anmeldungen). Die eigenen Sperren und Entsperrungen von DENIS werden in dasselbe Standortprotokoll geschrieben und als die eigenen von DENIS markiert. Wie lange der
+neuen Werte und der Name der Person werden ungelesen verworfen. Das globale Audit-Protokoll des Controllers wird nicht verwendet (es bewegt sich bei Web-Anmeldungen). Die eigenen Sperren und Entsperrungen von DENIS werden in dasselbe Standortprotokoll geschrieben und als die eigenen von DENIS markiert. Wie lange der
 Controller sein Audit-Protokoll behält, wurde nicht gemessen; ein beschnittenes oder geleertes Protokoll ist ein neuer Ausgangspunkt, nie eine
 Änderung. Auf einem Omada-Software-Controller mit einem ER605 und einem EAP110 gemessen (verifiziert; die Controller-Version wurde nicht
 festgehalten); Einzelheiten, Grenzen und was noch offen ist: [Konfigurationsänderungen](../config-changes.md#omada-das-audit-protokoll-des-standorts).
@@ -148,4 +147,4 @@ und wenn der Controller antwortet, dass er den Client nicht kennt, bleibt die Ak
 controller has no record of this client any more*. Prüfen Sie die gesperrten Clients im Controller und markieren Sie die Aktion von Hand als gelöst.
 Eine Antwort auf den Client-Datensatz, die kein Datensatz ist, ist ein Fehler, nie „unbekannter Client“.
 
-<!-- source-sha256: 115819d9c46f12ce9d48f2e1ca2eeec057eb3829b85f565546246153a39a8120 -->
+<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->

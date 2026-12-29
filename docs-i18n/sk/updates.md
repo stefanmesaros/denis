@@ -21,11 +21,21 @@ inštalácii od verzie 4.2 predvolene zapnuté, vypnete ich jedným prepínačom
 
 | Krok | Podrobnosť |
 |---|---|
-| Overenie | Zoznam kontrolných súčtov vydania musí niesť platný **podpis** kľúča vydaní projektu (verejný kľúč je zabudovaný vo vašom DENIS). Súbor, ktorý nezodpovedá podpísanému kontrolnému súčtu, sa odmietne. Samotný kompromitovaný účet na GitHube vám nedokáže podsunúť kód. |
+| Overenie | Zoznam kontrolných súčtov vydania musí niesť platný **podpis** jedného z [dvoch kľúčov vydaní](#dva-kľúče-vydaní) projektu (verejné kľúče sú zabudované vo vašom DENIS). Súbor, ktorý nezodpovedá podpísanému kontrolnému súčtu, sa odmietne. Samotný kompromitovaný účet na GitHube vám nedokáže podsunúť kód. |
 | Test | Skôr než sa čokoľvek nahradí, nový program sa opýta na svoju verziu; ak sa na tomto počítači nedá spustiť, aktualizácia sa zastaví a nič sa nezmení. |
-| Záloha | **Od verzie 4.6.0 na SQLite patrí kópia k migrácii:** nový program pri prvom štarte, skôr než čokoľvek zmení, zapíše overenú kópiu každej databázy, ktorú sa chystá povýšiť, do priečinka `backups` (`denis-before-<version>-<time>.db`, prístupná len vlastníkovi; v každom priečinku sa ponecháva päť najnovších; tenanti v `backups/tenants/<id>/`). Platí to pre každý spôsob aktualizácie (toto tlačidlo, balík, obraz kontajnera, človek, ktorý program nahradí) a medzi kópiou a povýšením sa nedá nič zapísať. Inštalátor len vopred skontroluje, že sa kópie zmestia, a inak aktualizáciu nezačne: dvojnásobok veľkosti každej databázy (s jej logom zápisov vopred, write-ahead log), ktorú nový program povyšuje, spočítaný za všetky databázy, ktorých kópie idú na ten istý disk; databáza, ktorú nový program nepovyšuje, miesto nepotrebuje. Nový program skontroluje pred každou kópiou znova: dvojnásobok veľkosti databázy, alebo jednonásobok, ak už aktualizácia nainštalovaná verziou 4.5.x drží kópiu tejto databázy (pozri [Voľné miesto na aktualizáciu](#voľné-miesto-na-aktualizáciu)). Ak sa kópiu pri štarte nepodarí urobiť, databáza sa **nepovýši** a štart zlyhá (predchádzajúci program nedotknutý súbor stále otvorí); `DENIS_MIGRATE_WITHOUT_COPY=1` povýši bez kópie, na vaše vlastné riziko (Stav to uvádza). Na PostgreSQL inštalátor pred prepnutím stále robí `pg_dump`; aktualizácia urobená mimo zabudovaného aktualizátora tam žiadny nerobí, urobte si ho sami. Aktualizácie nainštalované verziou 4.5.x robili kópiu v starom programe, ako predtým. |
+| Záloha | **Od verzie 4.6.0 na SQLite patrí kópia k migrácii:** nový program pri prvom štarte, skôr než čokoľvek zmení, zapíše overenú kópiu každej databázy, ktorú sa chystá povýšiť, do priečinka `backups` (`denis-before-<version>-<time>.db`, prístupná len vlastníkovi; v každom priečinku sa ponecháva päť najnovších; tenanti v `backups/tenants/<id>/`). Platí to pre každý spôsob aktualizácie (toto tlačidlo, balík, obraz kontajnera, človek, ktorý program nahradí) a medzi kópiou a povýšením sa nedá nič zapísať. Inštalátor len vopred skontroluje, že sa kópie zmestia, a inak aktualizáciu nezačne: dvojnásobok veľkosti každej databázy (s jej logom zápisov vopred, write-ahead log), ktorú nový program povyšuje, spočítaný za všetky databázy, ktorých kópie idú na ten istý disk; databáza, ktorú nový program nepovyšuje, miesto nepotrebuje. Nový program skontroluje pred každou kópiou znova: dvojnásobok veľkosti databázy, alebo jednonásobok, ak už aktualizácia nainštalovaná verziou 4.5.x drží kópiu tejto databázy (pozri [Voľné miesto na aktualizáciu](#voľné-miesto-na-aktualizáciu)). Ak sa kópiu pri štarte nepodarí urobiť, databáza sa **nepovýši** a štart zlyhá (predchádzajúci program nedotknutý súbor stále otvorí); `DENIS_MIGRATE_WITHOUT_COPY=1` povýši bez kópie, na vaše vlastné riziko (Stav to uvádza). Na PostgreSQL inštalátor pred prepnutím stále robí `pg_dump` (tenanti: vedľa neho po jednom archíve; ak niektorý z nich zlyhá, aktualizácia sa nezačne); aktualizácia urobená mimo zabudovaného aktualizátora tam žiadny nerobí, urobte si ho sami. Aktualizácie nainštalované verziou 4.5.x robili kópiu v starom programe, ako predtým. |
 | Prepnutie | Starý program sa ponechá ako `denis.previous`, nový zaujme jeho miesto a DENIS sa reštartuje **na mieste** (ten istý proces, tie isté argumenty). |
 | Potvrdenie | Aktualizácia sa považuje za dokončenú, keď nová verzia bežala aspoň minútu **a** fungujú jej povinné časti (pozri [Ako sa aktualizácia potvrdzuje](#ako-sa-aktualizácia-potvrdzuje)); samotný čas ju nepotvrdí. Dovtedy (najviac asi jedenásť minút po dokončení štartu novej verzie) DENIS nespúšťa sám od seba žiadnu automatickú reakciu; pozri [Nikdy uprostred vynucovacej akcie](#nikdy-uprostred-vynucovacej-akcie). Ak sa nová verzia dvakrát nespustí, **predchádzajúca verzia sa vráti automaticky**. Od verzie 4.6.0 sa databáza vracia z kópie len vtedy, keď predchádzajúca verzia nedokáže použiť povýšenú databázu ([Návrat bez obnovy](#návrat-bez-obnovy-od-460)); konzola vám povie, čo sa stalo. |
+
+### Dva kľúče vydaní
+
+Od 4.10.1 DENIS prijíma podpis ktorýmkoľvek z dvoch kľúčov, ktoré sú v ňom zabudované. **Hlavný kľúč** podpisuje každé
+vydanie. **Záložný kľúč** nepodpisuje nič, kým je hlavný kľúč v bezpečí; jeho súkromná časť sa drží offline. Ak sa
+hlavný kľúč niekedy stratí alebo unikne, ďalšie vydanie sa podpíše záložným kľúčom, nainštaluje sa ako každé iné a
+starý hlavný kľúč už neprijíma. Čokoľvek táto dokumentácia hovorí o „kľúči vydaní“, platí pre oba: tlačidlo
+aktualizácie, automatické aktualizácie, náhradný hostiteľ, vzdialení agenti, podpísané zoznamy aj inštalátor. DENIS
+starší ako 4.10.1 pozná iba hlavný kľúč a potom by sa musel aktualizovať ručne inštalátorom. Kľúče, ktoré podpisujú
+licencie, sú iné.
 
 Aktualizácia vaše údaje nemení: nová verzia databázu migruje dopredu presne tak ako pri každom ručnom povýšení,
 a až potom, čo záloha existuje. Ponúkajú sa len novšie verzie; staršia sa nikdy neinštaluje.
@@ -75,6 +85,9 @@ Obmedzenia, povedané priamo:
 
 ### Keď sa nedokáže vrátiť sám
 
+Štarty sa počítajú, až keď nový program prečítal svoje voľby, získal zámok a našiel svoje údaje. Verzia, ktorá zlyhá
+skôr (napríklad odmietne voľbu, ktorú používate), sa nepočíta: starý program vráťte ručne.
+
 Po prepnutí musí nový program bežať aspoň minútu a ukázať, že funguje (pozri nižšie). Ak sa dvakrát nespustí, tretí štart
 vráti predchádzajúci program (a na SQLite aj databázu spred aktualizácie, ak sa zmenil jej formát). Od verzie 4.6.1 sa štart
 počíta ako zlyhaný len do 24 hodín od inštalácie a nie vtedy, keď beží agent a čaká na svoj master (stav *confirmed pending
@@ -83,19 +96,24 @@ vyhodnotená ako zhoršená (pozri [Ako sa aktualizácia potvrdzuje](#ako-sa-akt
 štarte. Od verzie 4.5.0 sa dva prípady (a od 4.5.2 tretí, posledný v tomto zozname) namiesto polovičného
 vykonania odmietnu a nový program sa naďalej spúšťa:
 
-* **PostgreSQL, schéma bola migrovaná.** Starý program odmieta schému novšiu než jeho vlastná (aj vo verzii 4.6.0, nech hranica
-  kompatibility hovorí čokoľvek: PostgreSQL hranicu zatiaľ nepoužíva), takže jeho vrátenie by spôsobilo, že by sa
-  nespustil ani jeden z uzlov. DENIS zaznamená verziu schémy pred aktualizáciou a tú, ktorú nový program našiel po otvorení
-  databázy; ak sa líšia, starý program nevracia. Poznámka (v boxe aktualizácie v konzole a v logu pri každom štarte)
-  uvádza obe verzie a dump spred aktualizácie. Ručný návrat: zastavte DENIS na oboch uzloch, obnovte tento dump pomocou
-  `pg_restore --clean` a potom spustite predchádzajúcu verziu. Od 4.5 dump obsahuje hlavnú schému, riadiacu schému
-  aj každú schému tenanta, takže jedna obnova vráti všetky. Nová verzia, ktorá zlyhá skôr, než otvorí databázu, sa vráti
-  ako predtým.
+* **PostgreSQL, schéma bola migrovaná.** Starý program odmieta schému novšiu než jeho vlastná (aj vo verzii 4.6.0,
+  nech hranica kompatibility hovorí čokoľvek: PostgreSQL hranicu zatiaľ nepoužíva), takže jeho vrátenie by spôsobilo,
+  že by sa nespustil ani jeden z uzlov. DENIS zaznamená verziu schémy pred aktualizáciou a tú, ktorú nový program
+  našiel po otvorení databázy; ak sa líšia, starý program nevracia. Poznámka (v boxe aktualizácie v konzole a v logu
+  pri každom štarte) uvádza obe verzie a dump spred aktualizácie. Ručný návrat: zastavte DENIS na oboch uzloch,
+  obnovte tento dump pomocou `pg_restore --clean` a potom spustite predchádzajúcu verziu. Dump obsahuje hlavnú schému
+  a riadiacu schému. Od 4.10.1 má každá schéma tenanta vlastný archív vedľa neho, v priečinku
+  `denis-before-<version>-<time>.db.tenants` (od 4.5 do 4.10.0 boli v samotnom dumpe). S tenantmi obnovujte do novej,
+  prázdnej databázy: najprv dump ako používateľ, ktorým sa DENIS pripája, potom každý `t_<id>.dump` ako administrátor
+  databázy príkazom `pg_restore --dbname=<new database>`: jeho tabuľky patria role tenanta, ktorá musí existovať (na
+  tom istom serveri existuje). Nová verzia, ktorá zlyhá skôr, než otvorí databázu, sa vráti ako predtým.
 * **Chýba `denis.previous`.** Nič sa nemení (ani databáza) a poznámka to hovorí.
 * **Kópiu na obnovu sa nedá urobiť alebo neprejde kontrolou** (nedostatok miesta, poškodená záloha, chýbajúca záloha
-  databázy, ktorej formát sa zmenil). Od verzie 4.5.2 sa kópia na obnovu každej databázy (predvolenej aj každého tenanta)
-  zapíše vedľa databázy, zosynchronizuje a skontroluje kontrolou integrity SQLite *predtým*, než sa čokoľvek zmení; ak
-  ktorákoľvek zlyhá, nič sa nezmení, program sa nevráti a poznámka databázu pomenuje.
+  databázy, ktorej formát sa zmenil). Od verzie 4.5.2 sa kópia na obnovu každej databázy (predvolenej aj každého
+  tenanta) zapíše vedľa databázy, zosynchronizuje a skontroluje kontrolou integrity SQLite *predtým*, než sa čokoľvek
+  zmení; ak ktorákoľvek zlyhá, nič sa nezmení, program sa nevráti a poznámka databázu pomenuje. Od 4.10.1 dôvod, ktorý
+  môže pominúť (nedostatok miesta, databáza, do ktorej zapisuje iný program), nie je konečný: ďalšie štarty to skúsia
+  znova, spolu päťkrát.
 
 Keď sú kópie pripravené, značka sa prepíše na „restoring“ a program sa vráti; každá databáza sa potom prepne
 jedným premenovaním (nahradená zostane vedľa nej aj so svojím logom zápisov vopred ako `...failed-<time>`;
@@ -161,7 +179,7 @@ bežiaca verzia ukáže, že jej povinné časti fungujú:
 
 | Režim | Potvrdené, keď |
 |---|---|
-| Kolektor (konzola) | konzola odpovedá na svojej adrese, databáza prijme zápis a zachytávanie nie je nefunkčné na všetkých rozhraniach. Tichá sieť je zdravá: na počet paketov sa nepozerá. |
+| Kolektor (konzola) | konzola odpovedá na požiadavku na svojej adrese (od 4.10.1; dovtedy stačil otvorený port), databáza prijme zápis a zachytávanie nie je nefunkčné na všetkých rozhraniach. Tichá sieť je zdravá: na počet paketov sa nepozerá. |
 | Záložný uzol dvojice | odpovedá health responder. |
 | Agent | prvé hlásenie bolo doručené masteru. |
 
@@ -248,7 +266,7 @@ prijme), súbor musí zodpovedať podpísanému kontrolnému súčtu, nový prog
 starý program sa ponechá a ak sa nový nespustí, predchádzajúca verzia sa vráti sama. DENIS hľadá vydanie pri pravidelnej
 kontrole (každých šesť hodín a hneď, keď nastavenie zapnete); keď je najnovším vydaním na GitHube nová vedľajšia verzia,
 prečíta zoznam vydaní na GitHube, aby našiel najnovšie vydanie bežiaceho radu (z usedenis.com je dostupné len najnovšie
-stabilné vydanie, takže keď GitHub nedostupný, opravné vydanie staršieho radu sa nájde pri najbližšej kontrole, ktorá sa
+stabilné vydanie, takže keď je GitHub nedostupný, opravné vydanie staršieho radu sa nájde pri najbližšej kontrole, ktorá sa
 na GitHub dostane).
 
 **Kedy.** Predvolene sa vhodné vydanie nainštaluje **hneď, ako sa nájde**. V časti *Kedy* môžete namiesto toho zvoliť
@@ -270,7 +288,7 @@ Aktualizácia pozastavuje vynucovanie dvoma spôsobmi, pomenovanými osobitne (4
 | Ako dlho | sekundy: tesne pred nahradením programu až do spustenia nového | minúty: od okamihu, keď inštalátor kontroluje miesto, po prepnutie, a v novej verzii od jej štartu po potvrdenie aktualizácie, **najviac asi jedenásť minút po dokončení štartu** (30 minút od štartu, ak sa štart nikdy nedokončí) |
 | Čo čaká | každý zápis na zariadenie: blokovanie, karanténa, zmena portu, jej odstránenie, vypršanie, predĺženie, *Znova zapnúť port*, test zápisu na prepínač | to, čo DENIS spúšťa sám a nie je zrušením: automatické blokovanie pravidlom alebo Autopilotom, automatické predĺženie blokovania, opätovná registrácia na Palo Alto. Od 4.6.1 aj **nové** blokovanie, karanténa alebo vypnutie portu človekom, ale len kým by návrat z aktualizácie vrátil databázu z jej kópie (stav aktualizácie hovorí `rollback_kind: restore`) |
 | Čo beží vždy | čítania | **uvoľnenie, vypršanie, *Znova zapnúť port*, predĺženie, kontrola zariadenia** a nová zmena človeka, kým by návrat len vymenil program |
-| Bežiace akcie | čaká sa na ne, najviac minútu; inak sa aktualizácia zastaví bez zmeny a krátko nato sa skúsi znova | nečaká sa na ne: len zastaví nové |
+| Bežiace akcie | čaká sa na ne, najviac minútu (nové blokovanie, karanténa alebo port vypnutý ručne medzitým čaká, uvoľnenie nie, 4.10.1); inak sa aktualizácia zastaví bez zmeny. Automatická aktualizácia to skúsi znova po 15 minútach, plánovaná o 10 minút neskôr (spolu tri pokusy); ručne spustenú spustíte znova ručne | nečaká sa na ne: len zastaví nové |
 | Čo vidíte | „DENIS inštaluje aktualizáciu a o chvíľu sa reštartuje“ (kód `updating`) | pri automatickej reakcii: „DENIS bol pred niekoľkými minútami aktualizovaný a novú verziu ešte nepotvrdil. Dovtedy sám nespúšťa reakcie. Človek to stále môže uplatniť ručne, pokiaľ by návrat z aktualizácie nevrátil databázu z jej kópie.“ (kód `update_unconfirmed`); pri novej zmene človeka, kým by návrat obnovil kópiu: „... Ak sa aktualizácia teraz vráti, DENIS vráti databázu z kópie urobenej pred aktualizáciou a na túto zmenu zabudne, hoci ju zariadenie ponechá, preto nové blokovania, karantény a vypnutia portov čakajú, kým sa aktualizácia potvrdí (najviac asi jedenásť minút). Uvoľnenia a vypršania bežia ďalej. Nič sa nezmenilo; po potvrdení to skúste znova.“ (kód `update_unconfirmed_restore`) |
 
 Pozastavenie (a) je pozastavenie z predchádzajúcich verzií; uvoľnenie, ktoré sa v tých sekundách odmietne, sa znova spustí
@@ -304,7 +322,7 @@ uplatnenie alebo schválenie človekom nie; overené čítaním kódu tohto buil
 |---|---|
 | Nainštalované | *Aktualizácia X bola nainštalovaná* (info), s verziou predtým a „installed automatically“ |
 | Zlyhalo skôr, než sa čokoľvek nahradilo (stiahnutie, podpis, test nového programu) | *Automatická aktualizácia na X zlyhala* (vysoká), s dôvodom. Nič sa nezmenilo; skúsi sa znova o deň |
-| Nová verzia sa nespustila a predchádzajúca sa vrátila | *Aktualizácia X sa nespustila a bola vrátená späť* (vysoká). Táto verzia sa automaticky už neskúša; po zistení príčiny ju nainštalujte ručne |
+| Nová verzia sa nespustila a predchádzajúca sa vrátila | *Aktualizácia X sa nespustila a bola vrátená späť* (vysoká); od 4.10.1 *Aktualizácia X nefungovala a bola vrátená späť*, keď sa spustila a bola vyhodnotená ako [zhoršená](#ako-sa-aktualizácia-potvrdzuje), aj s dôvodom. Táto verzia sa automaticky už neskúša; po zistení príčiny ju nainštalujte ručne |
 | Nová verzia sa nespustila a predchádzajúca sa nemohla vrátiť | Box aktualizácie v konzole a log hovoria prečo (pozri [Keď automatický návrat nie je možný](#keď-automatický-návrat-nie-je-možný)); nová verzia beží ďalej |
 | Vydanie označené ako bezpečnostná oprava, ktoré sa neinštaluje samo (automatické aktualizácie sú vypnuté alebo začína nový rad) | *Bezpečnostná aktualizácia X je k dispozícii* (vysoká). Aj pri bezpečnostnom vydaní bežiaceho radu, kým pruh aktualizácie ponúka novší rad |
 
@@ -340,12 +358,12 @@ a neskorší štart s inou hodnotou ju zmení. **Keď administrátor voľbu ulo�
 ostatných nastaveniach uchovávaných v databáze (`--update-channel` funguje rovnako). Bez prepínača začína nová inštalácia
 so zapnutými a existujúca sa opýta.
 
-**Dvojica uzlov (PostgreSQL).** Inštaluje vedúci uzol. Záložný nainštaluje verziu až potom, čo ju vedúci šesť hodín
-prevádzkoval (zdieľaný záznam hovorí, že ju vedúci nainštaloval a na nej naštartoval), alebo keď sa sám stane vedúcim;
-dovtedy beží so starou verziou. Počas šiestich hodín sa na dvojici začne najviac jedna automatická inštalácia,
-nech ide o akúkoľvek verziu, a štart sa zaznamená operáciou compare-and-set v zdieľanej databáze, takže oba uzly ju
-nikdy nemôžu začať naraz. Ak vedúci nainštaloval verziu ručne, záložný sa automaticky neaktualizuje: aktualizujte ho tiež
-ručne. Toto poradie pokrývajú testy; na skutočnej dvojici sa neskúšalo.
+**Dvojica uzlov (PostgreSQL).** Sám inštaluje iba vedúci uzol. Záložný, kým čaká, aktualizátor nespúšťa: zostáva na
+starej verzii, kým ho neaktualizujete ručne (`denis update` na tom počítači) alebo kým sa nestane vedúcim, keď
+prevezme verziu, ktorú druhý uzol prevádzkoval šesť hodín. Záložný aktualizujte skoro po vedúcom: verzia, ktorá
+zmenila databázu, môže staršiemu záložnému zabrániť v prevzatí. Počas šiestich hodín sa na dvojici začne najviac jedna
+automatická inštalácia, nech ide o akúkoľvek verziu, a štart sa zaznamená operáciou compare-and-set v zdieľanej
+databáze, takže oba uzly ju nikdy nemôžu začať naraz. Toto poradie pokrývajú testy; na skutočnej dvojici sa neskúšalo.
 
 **Zákazníci MSP.** Nastavenie patrí inštalácii, ako ostatné nastavenia aktualizácií (konzola zákazníka ho nemôže zmeniť).
 Agenti zákazníka sa ním riadia rovnako ako vlastní agenti inštalácie, kým administrátor zákazníka neuloží vo svojej
@@ -370,7 +388,8 @@ si prečítajte, skôr než aktualizujete produkčnú inštaláciu:
 * **Licencovanie počíta zariadenia videné za posledných 30 dní** v úrovniach DENIS 500, DENIS 5000 a DENIS 20000
   ([Licencovanie](licensing.md)).
 * **Správa MSP už nie je označená ako Experimentálny.** Pravidlá, ktoré vám pošle MSP, sú *nepovolené*, kým nezmeníte
-  nastavenie (ďalšie možnosti sú *opýtať sa* a *do skúšobnej doby*) ([Správa MSP](msp-management.md)).
+  nastavenie (ďalšie možnosti sú *opýtať sa* a *nové pravidlá prevziať hneď*; prídu vypnuté) ([Správa
+  MSP](msp-management.md)).
 * **Dodávané zoznamy sa dokážu aktualizovať samy; predvolene je to vypnuté.** Zoznamy abuse.ch používajú aktuálne
   rozhrania ThreatFox a URLhaus s vaším Auth-Key.
 * **Upozornenia a oznámenia idú cez trvalý front.** Príjemca, ktorý nebeží, reštart ani prepnutie už správu nestratí;
@@ -427,7 +446,7 @@ produkčnú inštaláciu:
 * **API tokeny si ponechávajú, čo mali.** Token vytvorený pred 4.3 si ponechá každú oblasť, ktorú dovoľuje jeho rola.
   Ak chcete, zúžte ho v *Používatelia → API tokeny*; nové tokeny sú obmedzené na oblasti, ktoré zaškrtnete, a po 90
   dňoch vypršia, ak nezvolíte inak ([API](api.md#api-tokeny-pre-skripty-a-integrácie)).
-* **Menu Sieť sa zmenilo.** *Topológia*, *Prepínače* a konektory sú teraz *Sieť → Mapa*, *Zariadenia*, *Reakcia*
+* **Menu Sieť sa zmenilo.** *Topológia*, *Prepínače* a konektory sú teraz *Sieť → Mapa*, *Sieťové prvky*, *Reakcia*
   a *Nastavenie*; staré adresy stále otvárajú správnu stránku. *Nastavenia → Sieť* je *Nastavenia → Zachytávanie* a
   *Nastavenia → Vynucovanie* je *Nastavenia → Politika reakcie*.
 * **Import CSV kontroluje prístup k lokalitám.** Každý riadok importu sa kontroluje proti lokalitám, ktoré importujúci
@@ -504,9 +523,11 @@ okne aktualizácie vedľa čísla verzie označená ako **predbežná verzia**, 
 * cestou späť je automatická záloha, ktorú DENIS robí pred každou aktualizáciou (nižšie);
 * problémy, prosím, nahláste na GitHube.
 
-**Všetko ostatné je rovnaké ako pri stabilnej aktualizácii:** podpisuje ju ten istý kľúč vydaní, bežia tie isté kontroly
-(podpis, kontrolný súčet, nový program sa opýta na verziu, overená záloha databázy, automatický návrat, ak sa nespustí)
-a odloženie, preskočenie aj plánovanie fungujú pre každú verziu.
+**Všetko ostatné je rovnaké ako pri stabilnej aktualizácii:** podpisuje ju ten istý kľúč vydaní, bežia tie isté
+kontroly (podpis, kontrolný súčet, nový program sa opýta na verziu, overená záloha databázy, automatický návrat, ak sa
+nespustí) a odloženie, preskočenie aj plánovanie fungujú pre každú verziu. Keď pred plánovaným časom vyjde novšia
+verzia, plán sa zruší a oznámenie to povie; pokus, ktorý zlyhal, lebo bežala sieťová akcia alebo neodpovedalo
+sťahovanie, sa o desať minút zopakuje, spolu tri pokusy (4.10.1).
 
 **Ako sa vyberá najnovšia verzia.** S vypnutým nastavením sa DENIS GitHubu pýta na *najnovšie* (latest) vydanie ako
 predtým a predbežná verzia sa nikdy neponúkne. So zapnutým prečíta zoznam vydaní, ignoruje koncepty a ponúkne najnovšiu
@@ -518,8 +539,7 @@ neponúkne.
 aktualizácia, **bez ohľadu na to, či je nastavenie zapnuté**: stabilné vydanie je vždy novšie než jeho kandidáti.
 Nainštalujte ho a ste späť na stabilnom kanáli. Potom, s vypnutým nastavením, sa ďalšie predbežné verzie neponúkajú.
 
-**Návrat na stabilnú verziu bez novšieho stabilného vydania.** Vypnite nastavenie (ponúkaná predbežná verzia sa ihneď
-stiahne a inštalácia naplánovaná pre ňu sa zruší). Už nainštalovaný program zostane, kým ho nenahradíte: zastavte DENIS,
+**Návrat na stabilnú verziu bez novšieho stabilného vydania.** Vypnite nastavenie (ponuka predbežnej verzie sa ihneď zruší a inštalácia naplánovaná pre ňu sa zruší). Už nainštalovaný program zostane, kým ho nenahradíte: zastavte DENIS,
 obnovte automatickú zálohu z priečinka `backups` (`denis-before-<version>-<time>.db`, urobenú tesne pred inštaláciou
 predbežnej verzie; pozri [Prevádzka](operations.md#zálohovanie-a-obnova)), vráťte predchádzajúci program (aktualizácia ho
 ponechala ako `denis.previous`, alebo preinštalujte stabilné vydanie cez `install.sh`) a spustite DENIS. Údaje zozbierané
@@ -586,7 +606,9 @@ zostáva uložený a konzola hovorí, ktorý režim sa dedí, kým nie je ulože
 inštalácii MSP: jeho agenti sa riadia voľbou inštalácie, kým administrátor zákazníka neuloží vlastný režim, ktorý potom
 vždy platí. Príkaz, ktorý agent dostane, je v každom režime rovnaký, takže mu rozumejú aj agenti 4.1.
 
-Agenti sa vždy privedú na **verziu mastera**, nikdy za ňu: aktualizujte najprv master a potom jeho agentov.
+Agenti sa vždy privedú na **verziu mastera**, nikdy za ňu: aktualizujte najprv master a potom jeho agentov. Od 4.10.1
+to platí aj vtedy, keď je GitHub nedostupný a agent použije usedenis.com: ak ten hostiteľ neponúka presne tú verziu,
+nič sa nenainštaluje a pokus sa ukáže ako neúspešný. Plánovaná inštalácia sa svojej verzie drží rovnako.
 
 **Odkiaľ agent novú verziu berie** (tá istá stránka):
 
@@ -619,7 +641,7 @@ konzola ukazuje **Potrebná ručná aktualizácia** s dôvodom:
   `AmbientCapabilities` v systemd);
 * pre platformu nie je zverejnené podpísané vydanie (napríklad Windows) alebo build nemá kľúč vydaní.
 
-Požiadavka zadaná skôr, než to agent povedal, sa stiahne jeho ďalším hlásením, nech je zdroj buildu akýkoľvek, takže
+Požiadavka zadaná skôr, než to agent povedal, sa zruší jeho ďalším hlásením, nech je zdroj buildu akýkoľvek, takže
 agent nezostane navždy ukázaný ako **vyžiadaný** (od 4.6.1; požiadavka na stiahnutie z internetu predtým zostávala,
 kým niekto nestlačil Zrušiť).
 
@@ -650,4 +672,4 @@ Vysvetlenia, ktoré sa kedysi tlačili na obrazovkách konzoly. Konzola ukazuje 
 
 * Agenti v iných sieťach sú samostatné programy. Kým tu nezvolíte režim, riadia sa automatickými bezpečnostnými aktualizáciami tohto mastera: pri zapnutých sa agent v rade verzií tohto mastera privedie na jeho verziu; pri vypnutých sa im nič nestane, kým pre agenta v časti Lokality nestlačíte Aktualizácia. Agent sa vždy privedie na verziu tohto mastera, nikdy za ňu, a pred akoukoľvek inštaláciou sám kontroluje podpis každého vydania.
 
-<!-- source-sha256: b4bb8be8b13cd990a344a310ed7884273f1ccf3007e8480d02bb0d828d305be9 -->
+<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->

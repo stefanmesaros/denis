@@ -28,6 +28,7 @@ Eine erweiterte ACL hat keinen Namen und keinen Kommentar, daher kann DENIS sein
 * Eine VM, die eine eigene ACL mit einem Gewicht von 65000 oder mehr hat, wird ebenfalls abgelehnt: Hyper-V kann sie vor der Sperr-ACL von DENIS auswerten **[verify]**. Halten Sie Ihre eigenen ACLs unter 60000.
 * Eine Sperr-ACL im Band, für die keine aktive Aktion zuständig ist, ist ein **verwaistes Objekt** (zum Beispiel nach einem verlorenen Datensatz): Der Abgleichjob listet sie auf, und ein Administrator kann sie entfernen. Der Abgleichjob listet nur Sperr-ACLs im Band auf und entfernt nur, was er aufgelistet hat, anhand seiner exakten Felder.
 * Ein Gerät, das die neue ACL mit einem anderen Gewicht speichert, als DENIS gesendet hat, wird durch das Zurücklesen erkannt: Die Aktion schlägt fehl, und DENIS entfernt die ACL anhand der Felder, die das Gerät angezeigt hat.
+* **Lassen Sie nur eine DENIS-Installation einen Hyper-V-Host verwalten.** Der Bereich und die Nummern sind in jeder Installation gleich, sodass ein zweites DENIS die ACLs des ersten als eigene verwaiste Einträge sieht.
 
 ## Wie eine VM gefunden wird
 
@@ -48,14 +49,14 @@ An einer VM, die eine Adresse von DENIS selbst, des Gateways, eines DNS- oder Ve
 
 1. **WinRM.** Aktivieren Sie WinRM auf dem Hyper-V-Host, über **HTTPS** (Port 5986). **DENIS spricht nur die WinRM-Basic-Authentifizierung**, nicht NTLM oder Kerberos: Aktivieren Sie sie auf dem Host (`Set-Item WSMan:\localhost\Service\Auth\Basic $true`). HTTP (5985) funktioniert nur, wenn der Host `AllowUnencrypted` gesondert zugelassen hat, was das Passwort bei jeder Aktion im Klartext senden würde: Tun Sie das nicht. Kerberos und NTLM sind langfristig die richtige Antwort und eine bekannte Grenze dieses Konnektors.
 2. **Ein Windows-Konto für DENIS**, das VM-Netzwerkadapter verwalten kann: ein Mitglied der Hyper-V-Administratoren oder ein enger delegiertes Konto, das VMs und ihre Netzwerkadapter lesen und deren Port-ACLs, erweiterte ACLs, VLAN-Einstellungen und Verbindungen schreiben darf (`Get-VM`, `Get-VMNetworkAdapter*`, `Add/Remove-VMNetworkAdapterAcl`, `Add/Remove-VMNetworkAdapterExtendedAcl`, `Set-VMNetworkAdapterVlan`, `Disconnect/Connect-VMNetworkAdapter`). Bei Basic-Authentifizierung muss dies ein **lokales** Konto auf dem Host sein oder ein Domänenkonto, das der Host für Basic annimmt **[verify]**.
-3. **Konnektor-Einstellungen** unter *Netzwerk → Ausstattung* → **Microsoft Hyper-V** → **Hinzufügen…**: der **WinRM-Host**, der **Port**, der **Benutzername** (zum Beispiel `Administrator`), das **Passwort**, ob **HTTPS verwendet** wird, ob das **TLS-Zertifikat geprüft** wird (ein selbstsigniertes Zertifikat des WinRM-Listeners ist der übliche Fall) und *Diese VM-Namen nie unter Quarantäne stellen*: Namen, wie Hyper-V sie anzeigt, oder VM-IDs. **Setzen Sie die VM, in der DENIS selbst läuft, und jede Router- oder Firewall-VM auf diese Liste.**
+3. **Konnektor-Einstellungen** unter *Netzwerk → Ausstattung* → **Microsoft Hyper-V** → **Hinzufügen…**: der **WinRM-Host**, der **Port**, der **Benutzername** (zum Beispiel `Administrator`), das **Passwort**, ob **HTTPS verwendet** wird, ob das **TLS-Zertifikat geprüft** wird (ein selbstsigniertes Zertifikat des WinRM-Listeners ist der übliche Fall: Fügen Sie es als PEM in *Fest hinterlegtes Zertifikat* ein und lassen Sie die Prüfung angehakt) und *Diese VM-Namen nie unter Quarantäne stellen*: Namen, wie Hyper-V sie anzeigt, oder VM-IDs. **Setzen Sie die VM, in der DENIS selbst läuft, und jede Router- oder Firewall-VM auf diese Liste.**
 4. **Quarantäne-VLAN (optional).** Bauen Sie das VLAN selbst, mit seinem DHCP-Bereich, Gateway und ACLs: Erlauben Sie, was eine VM in Quarantäne braucht (DHCP, DNS, NTP, einen Remediation-Server), und sperren Sie den Rest. DENIS legt nichts davon an. Tragen Sie seine ID (1 bis 4094) unter *Quarantäne-VLAN-ID* ein. Lassen Sie das Feld leer, um die Quarantäne auszuschalten. Der virtuelle Switch muss dieses VLAN auf seinem externen Port führen.
-5. **Datenflusssperren:** Kreuzen Sie *DENIS darf auf diesem Hyper-V-Host Sperrregeln anlegen* nur an, wenn Sie hinnehmen, dass DENIS ACLs auf Ihren VMs schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine ACL an und löscht keine. Ein Ändern braucht Ihr Passwort. Eine falsche Sperr-ACL kann Datenverkehr abschneiden.
+5. **Datenflusssperren:** Kreuzen Sie *DENIS darf auf diesem Hyper-V-Host Sperrregeln anlegen* nur an, wenn Sie hinnehmen, dass DENIS ACLs auf Ihren VMs schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine ACL an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Ein Ändern braucht Ihr Passwort. Eine falsche Sperr-ACL kann Datenverkehr abschneiden.
 
 ## Ablehnungen, die die VM und den Host schützen
 
 * Quarantäne und Trennen lehnen einen Adapter ab, der **nicht** mit einem Switch **verbunden** ist (es gibt nichts zu tun), und eine Quarantäne lehnt einen Adapter ab, der ein **Trunk** ist oder ein **privates VLAN** verwendet (er gehört zu einer VM, die mehrere Netzwerke führt), und einen, der bereits im Quarantäne-VLAN ist.
-* Ein Aufheben verschiebt nie ein VLAN oder einen Switch, den jemand anderes geändert hat: Ist der Adapter nicht in dem Zustand, in dem DENIS ihn verlassen hat (ein drittes VLAN, ein anderer Switch), fasst DENIS ihn nicht an, und das Aufheben bleibt offen. Hat ihn schon jemand zurückgesetzt, schließt das Aufheben nur den Datensatz.
+* Ein Aufheben verschiebt nie ein VLAN oder einen Switch, den jemand anderes geändert hat: Ist der Adapter nicht in dem Zustand, in dem DENIS ihn verlassen hat (ein drittes VLAN, ein anderer Switch), ist die Änderung von DENIS nicht mehr da. DENIS lässt den Adapter, wie er ist, sagt das und schließt die Aktion. Hat ihn schon jemand zurückgesetzt, schließt das Aufheben nur den Datensatz.
 * Nur eine DENIS-Aktion zur Zeit hält einen virtuellen Netzwerkadapter.
 
 ## Was verifiziert ist
@@ -92,9 +93,9 @@ Instanzen aus früheren Versionen funktionieren weiter: derselbe VM-Name als Zie
 
 Ist **Virtuelle Maschinen dieses Hosts lesen (nur lesend)** angekreuzt (bei einem neuen Konnektor angekreuzt; ein vor 4.4 angelegter Konnektor bleibt aus, bis Sie es ankreuzen), führt DENIS einen festen, nur lesenden PowerShell-Befehl über den eigenen WinRM-Kanal dieses Konnektors aus (gleicher Host, Benutzer, Passwort, HTTPS-Regel und Ausgangsrichtlinie) und zeichnet jede virtuelle Maschine unter den Host, mit dem virtuellen Switch jedes Netzwerkadapters als Port und seinem VLAN, wenn es ein einzelnes Access-VLAN ist. Der Befehl enthält kein schreibendes Cmdlet und keinen Text von einem Benutzer oder Gerät. Ein Konto, das `Get-VM` und `Get-VMNetworkAdapter` ausführen darf (die Gruppe der Hyper-V-Administratoren oder ein delegiertes Leserecht), genügt. Belegkennzeichnungen:
 
-* `documented` (geprüft am 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): die Pipeline `Get-VM | Get-VMNetworkAdapter` (die VM wird aus der Pipeline angenommen) und `ConvertTo-Json`.
-* `best guess` (die Learn-Seite listet die Ausgabeeigenschaften nicht auf; die früheren Skripte des Konnektors verlassen sich auf dieselben Namen): `VMId`, `VMName`, `Name`, `MacAddress` als 12 Hexadezimalziffern ohne Trennzeichen, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` und `VlanSetting.AccessVlanId` sowie der `State` der VM. Dass `ConvertTo-Json` für ein Element ein Objekt und kein Array schreibt: Der Befehl verpackt die Liste in ein Objekt, und der Parser nimmt beides an.
-* `verified`: noch nichts. Kein Hyper-V-Host hat diesen Befehl für DENIS beantwortet.
+* **dokumentiert** (geprüft am 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): die Pipeline `Get-VM | Get-VMNetworkAdapter` (die VM wird aus der Pipeline angenommen) und `ConvertTo-Json`.
+* **beste Vermutung** (die Learn-Seite listet die Ausgabeeigenschaften nicht auf; die früheren Skripte des Konnektors verlassen sich auf dieselben Namen): `VMId`, `VMName`, `Name`, `MacAddress` als 12 Hexadezimalziffern ohne Trennzeichen, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` und `VlanSetting.AccessVlanId` sowie der `State` der VM. Dass `ConvertTo-Json` für ein Element ein Objekt und kein Array schreibt: Der Befehl verpackt die Liste in ein Objekt, und der Parser nimmt beides an.
+* **verifiziert**: noch nichts. Kein Hyper-V-Host hat diesen Befehl für DENIS beantwortet.
 
 Grenzen und was ausgelassen wird:
 
@@ -115,8 +116,7 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 ## 4.5.0: Prüfungen und Aufhebungen
 
 * **Der Host wird** im Datensatz der Aktion festgehalten (`host`). Eine VM, die nicht mehr auf dem Host ist, ist nur dann verschwunden, wenn der
-  Konnektor noch auf diesen Host zeigt und der Host kein laufender Knoten eines Failoverclusters (`ClusSvc`) ist. Auf einem Cluster-
-  knoten kann die VM mit den ACLs oder dem VLAN von DENIS auf einen anderen Knoten gewechselt sein, daher bleibt die Prüfung *unbekannt*, und das
+  Konnektor noch auf diesen Host zeigt und der Host kein laufender Knoten eines Failoverclusters (`ClusSvc`) ist. Auf einem Clusterknoten kann die VM mit den ACLs oder dem VLAN von DENIS auf einen anderen Knoten gewechselt sein, daher bleibt die Prüfung *unbekannt*, und das
   Aufheben wird mit einem Satz abgelehnt: Heben Sie auf dem Knoten auf, auf dem sie jetzt läuft, und lösen Sie dann die Aktion von Hand.
 * **Ein Aufheben findet die VM nach ihrer ID und einer festgehaltenen Hardwareadresse.** Ein zu einer VM in Quarantäne hinzugefügter Adapter oder eine
   geänderte dynamische Adresse lässt das Aufheben nicht mehr dauerhaft fehlschlagen; das Ergebnis sagt, dass sich die Adapter geändert haben.
@@ -141,4 +141,59 @@ Aus dem Code dokumentiert; ein Laborlauf auf dem Host klärt, was `ConvertTo-Jso
 * Kann DENIS seinen eigenen Aktionsdatensatz nicht lesen, lehnen die Prüfungen „bereits gehalten“ ab, und die Liste verwaister Objekte schlägt fehl, statt
   jede DENIS-ACL als verwaist zu nennen.
 
-<!-- source-sha256: 1ad9f2880527bc1b318c1cbec6cb93e8f939eb6de0810eb09cc48823c6ca9712 -->
+## 4.10.1: verlorene Antworten, mehrere Adapter
+
+Aus dem Code dokumentiert; nicht auf einem Hyper-V-Host ausprobiert.
+
+* Eine Antwort, die in mehreren Teilen ankommt, wird Teil für Teil dekodiert. Eine Antwort, die nicht dekodiert werden
+  kann, ein Befehl, der ohne Exit-Code endet, und ein Host, der gar keine VM aufführt, sind „nicht feststellbar“, nie
+  „verschwunden“ oder „abgelehnt“.
+* Eine Sperre, die fehlschlug, nachdem der erste von mehreren Adaptern den Eintrag angenommen hatte, ist *Nicht
+  bestätigt* und kann aufgehoben werden; vorher wurde sie als abgelehnt festgehalten.
+* Ein Aufheben entfernt jeden Eintrag, den es entfernen kann, und nennt den, bei dem es nicht ging.
+* Eine Quarantäne oder Trennung, deren Adapter aus der VM entfernt wurde, kann aufgehoben werden: Es gibt nichts
+  zurückzusetzen. Solange ein anderer Adapter der VM getrennt oder im Quarantäne-VLAN ist, kann DENIS nicht
+  feststellen, ob es derselbe ist, und die Aktion bleibt für eine Person offen.
+* Die Isolierung wird Adapter für Adapter beurteilt: Ein Adapter, auf dem die Sperre gemacht wurde und der seine
+  Einträge verloren hat, ist eine Abweichung, weil die VM darüber sprechen kann. Das Aufheben nimmt die Einträge von
+  den Adaptern, die sie haben. Das braucht die Adapter-ID in der Antwort auf das Lesen der Port-ACL (beste Vermutung
+  für einen echten Host); ohne sie und bei vor 4.10.1 gemachten Aktionen wird die VM als Ganzes beurteilt.
+
+### Sperreinträge, die DENIS nicht gemacht hat (4.10.1)
+
+Eine Port-ACL hat keinen Namen und keinen Kommentar, sodass ein Eintrag von Ihnen, der allen Verkehr verbietet, genau
+wie einer von DENIS aussieht. DENIS richtet sich nach seinem eigenen Datensatz und dem Adapter und entfernt nur, was
+es als sein Eigenes nachweisen kann. Aus dem Code dokumentiert; nicht auf einem Hyper-V-Host ausprobiert.
+
+* **Vor der Sperre** liest DENIS die Einträge erneut. Hat die VM seit dem Plan einen solchen Eintrag oder einen
+  weiteren Netzwerkadapter bekommen, wird die Sperre abgelehnt und nichts geändert. Eine Datenflusssperre wird ebenso
+  abgelehnt, wenn eine ACL mit ihrem Gewicht und ihren Feldern schon da ist.
+* **Der Schritt jedes Eintrags steht im Datensatz**, auch dass er nach seiner Entfernung als verschwunden gesehen
+  wurde. Konnte der andere Eintrag nicht entfernt werden und legen Sie inzwischen einen eigenen an, lässt der nächste
+  Versuch Ihren stehen.
+* **Ein Eintrag auf einem Adapter, der nach der Sperre hinzukam**, ist Ihrer: Das Aufheben lässt ihn stehen, wartet
+  nicht auf ihn und sagt, dass die VM noch abgeschnitten sein kann.
+* **Wenn DENIS es nicht feststellen kann**, entfernt es von diesem Eintrag nichts, und die Aktion bleibt offen: Der
+  Datensatz zeigt nicht, dass DENIS ihn gesendet hat, ein Adapter führt ihn zweimal auf, oder der Adapter, auf dem die
+  Sperre gemacht wurde, ist weg und ein unbekannter hat ihn. Prüfen Sie die Port-ACLs der VM, und schließen Sie dann
+  die Aktion mit *Von Hand gelöst*.
+* Ein Fall lässt sich nicht unterscheiden: Sie entfernen den Eintrag von DENIS von Hand und legen denselben auf
+  demselben Adapter an, während die Sperre in Kraft ist. Das Aufheben entfernt ihn. Heben Sie zuerst die Aktion auf,
+  und legen Sie dann Ihren eigenen Eintrag an.
+
+### Zwei virtuelle Maschinen mit einem Namen (4.10.1)
+
+* DENIS erlaubt je virtueller Maschine nur eine Sperre mit Zugriffseinträgen zugleich, weil eine zweite deren
+  Rückgängig-Daten vermischen würde. Es unterscheidet die Maschinen jetzt nach ihrer ID. Vorher genügte der Name
+  allein, sodass eine Sperre von `WEB01` auf einem Host die Sperre einer anderen `WEB01` auf einem anderen Host
+  ablehnte.
+* Die ID wird auch hostübergreifend verglichen: Eine virtuelle Maschine, die per Live-Migration auf einen anderen Host
+  umgezogen ist, ist weiterhin dieselbe. Eine Kopie, die mit der ID des Originals importiert wurde, zählt als das
+  Original und wird abgelehnt, solange das Original gesperrt ist.
+* **Früher gemachte Aktionen.** Nichts wird umgewandelt. Jede seit 4.1 im Reaktionsdialog gemachte Aktion, und mit der
+  älteren Sperr-Schaltfläche seit 4.6.2, hat die ID schon. Eine Aktion der älteren Schaltfläche von vor 4.6.2 hat nur
+  den Namen: Sie zählt für den Host, auf dem sie gemacht wurde, und für einen anderen Konnektor nur, wenn ihr eigener
+  Konnektor nicht mehr bekannt ist (DENIS kann es dann nicht feststellen und lehnt die zweite Sperre ab). Heben Sie
+  diese Aktion auf, um weiterzumachen.
+
+<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->

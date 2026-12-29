@@ -38,7 +38,7 @@ Les modifications d’une session de gestion sont privées à cette session jusq
 * **Une installation pousse tout ce qui est déjà publié dans le paquetage**, y compris les modifications publiées d’autres administrateurs qui n’ont pas encore été installées. DENIS le montre dans chaque plan (et l’avertissement existant, selon lequel l’installation publie aussi toute autre modification de politique en attente dans le paquetage, reste).
 * Une publication et une installation peuvent chacune prendre des minutes. La limite de temps d’une action commence quand l’installation est terminée.
 
-Une levée retire le membre (et l’objet hôte), publie et installe. Une levée dont une tentative antérieure a publié mais pas installé ne fait qu’installer. Si Check Point refuse, ou si les modifications non publiées d’un autre administrateur gênent, l’action reste active et DENIS réessaie, avec des attentes croissantes, et vous en informe.
+Une levée retire le membre (et l’objet hôte), publie et installe. Une levée dont une tentative antérieure a publié mais pas installé ne fait qu’installer. DENIS n’installe que sur les passerelles que nomment les réglages du connecteur ; quand le blocage a aussi été installé sur une passerelle qui n’est plus nommée, l’action reste ouverte et nomme cette passerelle, jusqu’à ce qu’une politique sans le blocage y soit installée (4.10.1). Si Check Point refuse, ou si les modifications non publiées d’un autre administrateur gênent, l’action reste active et DENIS réessaie, avec des attentes croissantes, et vous en informe.
 
 ## Configuration sur le Check Point
 
@@ -47,7 +47,7 @@ Vérifiez ces points dans la documentation de Check Point pour votre version ava
 1. **Le groupe de blocage et votre propre règle.** Créez un **groupe** dédié aux blocages de DENIS (avec un membre de remplacement, par exemple un objet hôte pour `192.0.2.255`) et une **règle Drop** qui s’y réfère en tête de la base de règles. DENIS ne crée ni ne modifie jamais cette règle.
 2. **Quarantaine (facultatif).** Un second groupe (avec un membre de remplacement) et **vos propres règles** qui l’utilisent : autorisez ce dont un appareil en quarantaine a besoin (DHCP, DNS, NTP, le serveur de remédiation) et rejetez le reste. DENIS ne crée, ne vérifie ni ne modifie jamais ces règles. Le trafic à l’intérieur du propre sous-réseau de l’appareil ne passe pas par la passerelle et n’est pas concerné.
 3. **Blocages de flux (facultatif).** Cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles d’accès ici. C’est désactivé par défaut ; l’activer demande à nouveau votre mot de passe, comme l’activation de l’application des mesures. Nommez la **couche d’accès** (par défaut `Network`) en tête de laquelle DENIS met ses règles. Une règle dans une couche située au-dessus, ou une règle héritée d’une politique supérieure, peut encore laisser passer le trafic avant que la règle de DENIS soit examinée, et DENIS ne peut pas la voir.
-4. **Un administrateur pour DENIS** (ou une **clé API**, R81.20 et ultérieur), avec un profil d’autorisations qui peut lire et modifier les objets et la couche d’accès, publier, installer la politique sur les passerelles, et **lire les sessions des autres administrateurs** (pour la vérification ci-dessus ; savoir si un profil peut lire les sessions est **[verify]**). Utilisez un compte à part, et activez l’API de gestion (*Manage & Settings → Blades → Management API*).
+4. **Un administrateur pour DENIS** (ou une **clé d’API**, R81.20 et ultérieur), avec un profil d’autorisations qui peut lire et modifier les objets et la couche d’accès, publier, installer la politique sur les passerelles, et **lire les sessions des autres administrateurs** (pour la vérification ci-dessus ; savoir si un profil peut lire les sessions est **[verify]**). Utilisez un compte à part, et activez l’API de gestion (*Manage & Settings → Blades → Management API*).
 5. **Le paquetage de politique et les passerelles.** Nommez le paquetage de politique et les objets passerelle ou cluster visés par l’installation (au moins un).
 6. **Dans DENIS** (*Réseau → Équipements → Ajouter un connecteur → Check Point*) : **URL de base**, **mode d’authentification**, **nom d’utilisateur** (mode mot de passe), le **secret** (stocké scellé sous `nac.checkpoint.password` ou `nac.checkpoint.api_key`), le **domaine** (Multi-Domain uniquement), le **Paquetage de politique**, les **passerelles**, le **groupe de blocage**, le **groupe de quarantaine** et la **couche d’accès** facultatifs, et les adresses à ne jamais bloquer. Tant que le connecteur a des actions actives, un changement de domaine est refusé comme un changement d’URL de base : leur levée chercherait dans l’autre domaine.
 
@@ -70,7 +70,7 @@ Dans SmartConsole, retirez d’abord le membre de votre groupe, supprimez les ob
 * **Vérifié (contre un faux serveur de gestion local en TLS, dans la suite de tests) :** la séquence de requêtes et le fait qu’elle est la même pour les anciennes routes, le refus tant qu’un autre administrateur a des modifications non publiées (et quand les sessions ne peuvent pas être lues, et avec la vérification désactivée), l’abandon après tout refus avant la publication, pas d’abandon après une réponse de publication perdue, le fait qu’une règle est vérifiée en tête à l’intérieur de la session et qu’une règle qui n’y a pas atterri est abandonnée et jamais publiée, que seules des règles Drop sont construites, que la quarantaine n’envoie que des appels d’appartenance, une installation qui ne se termine jamais (non confirmé, puis réglé en redemandant sa tâche), une installation échouée, une levée qui ne fait qu’installer, la liste et le retrait des orphelins par la marque uniquement, un objet étranger sous un nom DENIS laissé tranquille, et le fait que les refus n’envoient rien.
 * **Non vérifié : tout ce qui concerne un vrai Security Management Server.** En particulier, les comportements qui sont des faits du fournisseur non prouvés (marqués **[verify]** dans le code) :
   * `login` répond `sid` et l’`uid` de session ; `X-chkp-sid` est accepté sur tous les autres appels ; la forme de connexion par clé API fonctionne sur R81.20 et ultérieur.
-  * **`show-sessions` (avec `view-published-sessions` à faux) liste les sessions ouvertes avec `user-name`, `uid` et un nombre `changes`**, et une session d’un autre administrateur avec des modifications est un travail non publié. Si votre version répond autrement, DENIS refuse jusqu’à ce que vous cochiez l’option ci-dessus.
+  * **`show-sessions` (avec `view-published-sessions` à faux) liste les sessions ouvertes avec `user-name`, `uid` et un nombre `changes`**, et une session d’un autre administrateur avec des modifications est un travail non publié. Documenté : la référence d’API de Check Point (2.0) indique `changes` (« Number of pending changes ») pour une session. Meilleure estimation : qu’un serveur l’envoie toujours ; DENIS demande les détails complets pour être sûr de l’obtenir là où il existe, et une session sans lui compte comme « illisible ». Si votre version répond autrement, DENIS refuse jusqu’à ce que vous cochiez l’option ci-dessus.
   * `add-host`, `add-service-tcp` et `add-service-udp` prennent un texte `comments` et `set-group` prend `members.add` et `members.remove` ; `delete-host` est refusé tant qu’un groupe se réfère encore à l’objet ; un **groupe vide est accepté** (DENIS n’en crée jamais : il refuse d’ajouter à un groupe vide).
   * `add-access-rule` avec `position` `top` et `action` `Drop` met la règle en premier dans la couche ; **`show-access-rulebase` montre les propres modifications non publiées de la session** et imbrique les règles dans des entrées `access-section` (DENIS les parcourt). DENIS vérifie la position en lisant lui-même la base de règles, une version qui place la règle ailleurs fait donc échouer l’action au lieu de la publier.
   * `publish` et `install-policy` répondent un `task-id`, et `show-task` indique `succeeded`, `failed`, `partially succeeded` ou `in progress`. L’API de Check Point n’a aucun appel qui lise ce qu’une passerelle applique actuellement, *appliqué* signifie donc que la tâche d’installation a réussi et que la base de données montre la modification, et non que DENIS a vu une passerelle rejeter du trafic.
@@ -113,7 +113,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : un groupe renommé et un hôte modifié
 
-Documented à partir du code. Un groupe de blocage non trouvé sous son nom alors que l’objet hôte de DENIS est toujours là est « impossible à dire » :
+Documenté à partir du code. Un groupe de blocage non trouvé sous son nom alors que l’objet hôte de DENIS est toujours là est « impossible à dire » :
 la levée ne retire rien et reste ouverte, la vérification montre qu’elle ne peut pas le dire. L’hôte de DENIS dans le groupe avec un
 commentaire ou une adresse modifié est un écart, et non une disparition ; la levée le retire du groupe.
 
@@ -121,4 +121,35 @@ Un groupe renvoyé sans sa liste de membres est une réponse que DENIS ne peut p
 route aussi : sa levée ne retire alors rien et n’est pas « levée »). Une règle drop d’un blocage de flux renommée dans SmartConsole (elle porte toujours le commentaire de DENIS et nomme les propres
 hôtes de l’action) est un écart, jamais « disparu » ; la levée la retire.
 
-<!-- source-sha256: 2765b4605a3eff947fa59d087d32815748f61bbbd9925df59ced21bb697bdfcf -->
+## 4.10.1 : une règle modifiée, et un retrait qui n’est pas installé
+
+Documenté d’après le code ; pas essayé sur un vrai Management Server.
+
+* **Une règle que DENIS a créée et qu’une personne a modifiée n’est pas supprimée.** Quand le commentaire, l’action,
+  les adresses ou le service de la règle de DENIS ont été modifiés dans SmartConsole, la levée est refusée, dit de
+  quelle règle il s’agit, et l’action reste ouverte comme écart. Vérifiez la règle, supprimez-la dans SmartConsole si
+  elle n’est pas nécessaire, publiez, et levez de nouveau l’action. Une règle seulement déplacée, désactivée ou
+  renommée est toujours retirée par la levée. Il en va de même pour une règle modifiée qui a aussi été renommée :
+  DENIS la trouve par ses propres objets hôte.
+* **Reprendre une règle modifiée.** Quand vous voulez garder la règle, choisissez *Résolu à la main…* après la levée
+  refusée et confirmez que vous la reprenez. Il faut une raison et votre mot de passe, et c’est inscrit au journal
+  d’audit. L’enregistrement se ferme comme *Modifié en dehors de DENIS* ; la règle et les objets de DENIS qu’elle
+  utilise restent, et DENIS ne les surveille plus et n’y met plus fin. Une règle encore telle que DENIS l’a posée est
+  refusée : levez-la plutôt.
+* **Un retrait qui n’est pas installé n’est pas « disparu ».** Quand DENIS a publié le retrait d’un blocage et que
+  l’installation a échoué, les passerelles appliquent encore le blocage : la vérification régulière répond «
+  impossible à dire » jusqu’à ce qu’une politique de passerelle plus récente que la dernière publication soit là.
+  Levez de nouveau l’action.
+* **Un retrait que quelqu’un d’autre a publié sans l’installer n’est pas « disparu » non plus.** DENIS compare l’heure
+  de la dernière publication (`show-last-published-session`) avec la date d’installation de la politique de chaque
+  passerelle des réglages (`show-gateways-and-servers`). Tant qu’elles ne sont pas toutes plus récentes, l’action est
+  *non confirmée* ; des dates illisibles sont « impossible à dire ». Installez la politique dans SmartConsole, ou
+  levez l’action : DENIS l’installe alors. Toute publication ultérieure compte aussi ; sur un serveur avec beaucoup de
+  publications, l’action peut donc rester ouverte jusqu’à l’installation suivante. Une publication faite pendant une
+  installation peut paraître installée (meilleure estimation : Check Point date l’installation, pas la révision qui a
+  été compilée).
+* **Une passerelle qui avait le blocage et que le Management Server ne répertorie pas** (renommée, masquée au compte de
+  DENIS ou mise hors service) est « impossible à dire » : DENIS ne sait pas si elle bloque encore. L’action reste ouverte
+  et nomme la passerelle. Vérifiez-la ; si elle ne bloque pas, marquez l’action *Résolu à la main*.
+
+<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->

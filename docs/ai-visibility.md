@@ -311,6 +311,8 @@ The ports are: 11434 (Ollama), 1234 (LM Studio), 7860 (Gradio, also text-generat
 (ComfyUI), 6333 (Qdrant), 19530 (Milvus), 5678 (n8n), 9931 (llama.cpp server). Apart from Ollama these ports are **best guess**. Ports 3000,
 8000, 8080 and 8888 are not AI ports (many other things use them): there only the page title decides, and only while
 the service probe (Settings, Capture, Certificates and web pages) is on: "Open WebUI", "ComfyUI", "vLLM" and "Jupyter" are recognised that way.
+A title counts while the probe read it at most 14 days before the device's latest port scan; an older one, or one read
+before 4.10.1 and not again since, counts for nothing until the probe reads it again.
 Jupyter is a notebook server, not an AI server: it is named the same way, but its role is "notebook server" and the
 alert says **Notebook server reachable from the internet, password: cannot tell**.
 

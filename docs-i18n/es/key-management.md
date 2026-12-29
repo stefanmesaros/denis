@@ -95,9 +95,10 @@ se tocan), más los pocos valores que la clave maestra sella ella misma. Por ord
    copias de seguridad hechas antes de la rotación solo se abren con ella. Se actualiza el valor de comprobación del par
    en la base de datos compartida.
 
-Si algo falla, `secrets.key` sigue siendo la clave antigua y las bases de datos siguen con ella o están en parte con la
-nueva; **ejecute la orden de nuevo** (no borre `secrets.key.new` ni el diario). `denis secrets status` dice cuándo hay
-una rotación sin terminar.
+Si algo falla, `secrets.key` sigue siendo la clave antigua y las bases de datos siguen con ella o están en parte con
+la nueva; **ejecute la orden de nuevo** (no borre `secrets.key.new` ni el diario). Hasta entonces, un inquilino cuya
+clave de datos ya está bajo la nueva clave maestra no se abre con la antigua, y no se cambia nada en su base de datos.
+`denis secrets status` dice cuándo hay una rotación sin terminar.
 
 Cuando ya no necesite copias de seguridad de antes de la rotación, y después de que un arranque haya demostrado que
 todo funciona:
@@ -107,6 +108,15 @@ denis secrets retire-old-key --confirm
 ```
 
 Comprueba que nada de la instalación siga necesitando la clave antigua, sobrescribe el archivo y lo borra.
+
+**Un inquilino sin su base de datos** (4.10.1). Cuando la base de datos de un inquilino registrado no está (un disco
+sin montar, un archivo apartado), `rotate-master` y `retire-old-key` lo nombran y se detienen: sus secretos quedarían
+bajo la clave antigua y se perderían con ella. Vuelva a poner la base de datos, o añada `--without-missing` cuando ese
+inquilino no tenga ninguna. Un inquilino cuya clave de datos no se abre con el `secrets.key` actual no se abre, y no
+se cambia nada en su base de datos.
+
+Con SQLite, `rotate-master`, `migrate` y `downgrade-envelope` se rechazan mientras DENIS está en marcha sobre la base
+de datos, y DENIS no arranca hasta que terminan (4.10.1).
 
 **En un par PostgreSQL** (el par es Experimental, como se indica en [Alta disponibilidad](high-availability.md)):
 
@@ -191,4 +201,4 @@ autenticación), un fallo a mitad no cambia nada, la rotación de la clave maest
 estados inseguros se rechazan antes de escribir nada. No probado: una rotación de una instalación muy grande (mejor
 estimación: segundos) ni el procedimiento del par en dos nodos reales.
 
-<!-- source-sha256: e4ef9773df1a98401fa01f6aedfe3037e169cc78c3320475f648da30090d195b -->
+<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->

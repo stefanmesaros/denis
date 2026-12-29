@@ -118,7 +118,7 @@ RustDesk or NetSupport.
 |---|---|---|---|
 | VNC (`vnc`) | the 12-byte version banner `RFB xxx.yyy` that the server sends first and the client repeats | TCP, any port | documented (RFC 6143) |
 | RDP over UDP (`rdp`, the same id as RDP over TCP) | the client's SYN datagram: four `FF` bytes, the SYN flag without ACK, two MTU values of 1132 to 1232 and the datagram padded to the smaller | UDP, any port | documented (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | the control connection request: version 2, tunnel and session 0, the message type first | UDP, any port | documented (RFC 2661) |
+| L2TP (`l2tp`) | the control connection request: version 2, tunnel and session 0, the message type first; on UDP 1701 every message (4.10.1), control and data, of version 2 and of version 3 | UDP, any port | documented (RFC 2661, RFC 3931) |
 | PPTP (`pptp`) | the control connection request or reply: 156 bytes, the magic cookie, version 1.0 | TCP, any port | documented (RFC 2637) |
 | STUN (`stun`) | the magic cookie and a length that fits the packet; over TCP also behind the two-byte length that peer-to-peer connections (ICE) put in front, which must fit the message | UDP and TCP, any port | documented (RFC 8489; RFC 4571 and RFC 6544 for the length in front) |
 | DTLS (`dtls`) | a ClientHello record of DTLS 1.0, 1.2 or 1.3 at epoch 0; also of the version `01 00` from before the standard (OpenSSL 0.9.8, Cisco AnyConnect), in one piece that fills its record | UDP, any port | documented (RFC 6347, RFC 9147; `01 00`: the source code of OpenSSL and openconnect) |
@@ -142,7 +142,7 @@ protocol": UDP 5938 that turns out to be STUN is not TeamViewer.
   transport** on port 5405: by name and port only.
 * **SSH tunnels** (`-R`, `-L`, `-D`): the request is inside the encryption; the connection is SSH.
 * **Anything inside TLS**: SSL VPNs (SSTP, AnyConnect, FortiClient SSL), and every tool reached on port 443 when its own
-  port is closed. Classic STUN without the magic cookie (RFC 3489) and L2TP version 3 are not recognised either; L2TP is
+  port is closed. Classic STUN without the magic cookie (RFC 3489) and L2TP version 3 on another port than 1701 are not recognised either; L2TP is
   almost always carried inside IPsec, where only IKE and ESP are seen.
 * **A message split over two packets**: each packet is read on its own, so a first message that arrives in two TCP
   segments is left not decided.

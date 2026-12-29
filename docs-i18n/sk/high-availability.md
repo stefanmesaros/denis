@@ -13,10 +13,33 @@ postaviť load balancer, ako dvojicu sami otestovať a čo je a nie je zaručen�
 * **Vysoká dostupnosť je experimentálna** (od 4.4 a stále v 4.7). Je otestovaná s databázovým kontajnerom, s dvoma
   procesmi na jednom stroji a v lokálnom laboratóriu porúch (klaster Patroni v Dockeri), nie na spravovanom ani
   klastrovanom PostgreSQL. Tabuľka [Kde veci stoja](#kde-veci-stoja) hovorí, čo je pokryté a čo nie.
-* Potrebuje zostavenie DENIS pre PostgreSQL. Zostavenie bez neho odmietne `--database-url`. Vlastné zostavenie netreba: hotové zostavenie pre PostgreSQL je priložené ku každému vydaniu od 4.2.1 (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): statické, podpísané ako ostatné, takže netreba nič zostavovať. `sudo bash install.sh --postgres` ho nainštaluje a aktualizuje sa na zostavenie pre PostgreSQL každého nového vydania. `denis --version` končí na `(postgresql)`, keď je to toto zostavenie.
-  Vlastné zostavenie (`cargo build --release --features postgres`) stále funguje; zostavenie zo zdrojov 4.2.1 sa nedokáže aktualizovať na platforme, ktorá nemá súbor vydania pre PostgreSQL. **Ak ste program pre PostgreSQL zostavili ručne zo 4.2.0 alebo staršej verzie, nepoužívajte tlačidlo Aktualizovať v konzole** (starý program nepozná túto variantu a vzal by štandardné zostavenie, ktoré odmietne `--database-url`): raz namiesto toho spustite `sudo bash install.sh --postgres`. Opätovné spustenie inštalátora bez `--postgres` sa zastaví so správou, keď nájde inštaláciu PostgreSQL: takú, ktorú nainštaloval s `--postgres`, program, ktorý hovorí `(postgresql)`, alebo adresu databázy v `/etc/denis/env` alebo v službe (unit, drop-in, OpenRC skript alebo `/etc/conf.d/denis`). `--standard` je výslovná cesta späť na štandardné zostavenie. Adresu databázy držte v `/etc/denis/env` (`DENIS_DATABASE_URL`, heslo v `DENIS_DATABASE_PASSWORD`): inštalátor prepíše súbor služby a zastaví sa, kým ten súbor sám pomenúva databázu. Zostavenie pre PostgreSQL pred každou aktualizáciou zálohuje databázu pomocou `pg_dump`: nainštalujte klienta PostgreSQL verzie vášho servera (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`).
+* Potrebuje zostavenie DENIS pre PostgreSQL. Zostavenie bez neho odmietne `--database-url`. Vlastné zostavenie
+  netreba: hotové zostavenie pre PostgreSQL je priložené ku každému vydaniu od 4.2.1
+  (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): statické, podpísané ako ostatné,
+  takže netreba nič zostavovať. `sudo bash install.sh --postgres` ho nainštaluje a aktualizuje sa na zostavenie pre
+  PostgreSQL každého nového vydania. `denis --version` končí na `(postgresql)`, keď je to toto zostavenie. Vlastné
+  zostavenie (`cargo build --release --features postgres`) stále funguje; zostavenie zo zdrojov 4.2.1 sa nedokáže
+  aktualizovať na platforme, ktorá nemá súbor vydania pre PostgreSQL. **Ak ste program pre PostgreSQL zostavili ručne
+  zo 4.2.0 alebo staršej verzie, nepoužívajte tlačidlo Aktualizovať v konzole** (starý program nepozná túto variantu a
+  vzal by štandardné zostavenie, ktoré odmietne `--database-url`): raz namiesto toho spustite `sudo bash install.sh
+  --postgres`. Opätovné spustenie inštalátora bez `--postgres` sa zastaví so správou, keď nájde inštaláciu PostgreSQL:
+  takú, ktorú nainštaloval s `--postgres`, program, ktorý hovorí `(postgresql)`, alebo adresu databázy v
+  `/etc/denis/env` alebo v službe (unit, drop-in, OpenRC skript alebo `/etc/conf.d/denis`). `--standard` je výslovná
+  cesta späť na štandardné zostavenie. Adresu databázy držte v `/etc/denis/env` (`DENIS_DATABASE_URL`, heslo v
+  `DENIS_DATABASE_PASSWORD`): inštalátor prepíše súbor služby a zastaví sa, kým ten súbor sám pomenúva databázu.
+  Zostavenie pre PostgreSQL pred každou aktualizáciou zálohuje databázu pomocou `pg_dump`: nainštalujte klienta
+  PostgreSQL verzie vášho servera (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install
+  postgresql-client`). `DENIS_PG_BIN_DIR` (4.10.1, premenná prostredia) pomenúva priečinok s `pg_dump` a `pg_restore`,
+  keď je nainštalovaných viac verzií alebo keď sa má dôverovať iba tomu priečinku; bez nej sa hľadajú v `PATH`.
 * `--database-url` oboch uzlov ukazuje na tú istú databázu. Heslo patrí iba do `DENIS_DATABASE_PASSWORD`, nikdy do
   URL ani na príkazový riadok.
+* **Šifrovanie k databáze.** Pridajte k adrese `?sslmode=require`: DENIS sa potom pripája iba šifrovane a iba k
+  serveru, ktorého certifikát vie overiť. Dôveruje sa verejným certifikačným autoritám; pre server s certifikátom
+  vašej vlastnej autority nastavte `DENIS_DATABASE_CA_FILE` (4.10.1) na súbor PEM tejto autority, na tom istom mieste
+  ako heslo. Potom sa dôveruje iba tejto autorite, každé spojenie cez sieť musí byť šifrované (aj pri
+  `sslmode=disable` v adrese) a `pg_dump` dostane ten istý súbor. Súbor, ktorý sa nedá prečítať alebo neobsahuje
+  certifikát, zabráni DENIS v pripojení. Bez oboch Stav varuje, keď je databáza na inom počítači. Zatiaľ nespustené
+  proti skutočnému serveru: skompilované a otestované sú časti, ktoré databázu nepotrebujú.
 * **Tenanti spolu s dvojicou sú experimentálni (4.4).** S `--database-url` žijú v databáze aj tenanti a operátori
   MSP (jedna schéma a jedna databázová rola na tenanta), takže oba uzly bežia s tými istými tenantmi. Inštalácia,
   ktorej tenanti sú ešte v súboroch SQLite, odmietne spustiť sa s `--database-url`, kým ich
@@ -55,11 +78,12 @@ stránky: [Povýšenie dvojice na 4.4](#povýšenie-dvojice-na-44).
 
 Oba uzly sa spustia a pokúsia sa získať jeden zámok v databáze pre celú inštaláciu. Ten, ktorý ho získa, sa stane
 **vedúcim**: zachytáva, deteguje, posiela notifikácie a obsluhuje konzolu aj port agentov. Druhý je **záložný**:
-obsluhuje iba `/api/health`, ktorý odpovedá HTTP `503` s `{"ok":false,"role":"standby","can_take_over":true}`, a
-port agentov (`--ingest-listen`) vôbec neotvorí. Záložný uzol, ktorého program je starší ako schéma databázy (jeden
-uzol aktualizovaný, druhý nie), odpovedá `"can_take_over":false`, nepokúša sa o zámok (po jeho získaní by databázu
+obsluhuje iba `/api/health`, ktorý odpovedá HTTP `503` s `{"ok":false,"role":"standby","can_take_over":true}`, a port
+agentov (`--ingest-listen`) vôbec neotvorí. Záložný uzol, ktorého program je starší ako schéma databázy (jeden uzol
+aktualizovaný, druhý nie), odpovedá `"can_take_over":false`, nepokúša sa o zámok (po jeho získaní by databázu
 nedokázal otvoriť) a zanechá pre vedúci uzol poznámku `ha.standby_incompatible` (hostiteľ, verzia, najnovšia schéma,
-ktorú otvorí, schéma databázy); aktualizujte ten uzol na verziu vedúceho (4.5). `/api/health` vedúceho odpovedá
+ktorú otvorí, schéma databázy); aktualizujte ten uzol na verziu vedúceho (4.5). Hovorí `"can_take_over":false` aj
+vtedy, keď niekoľkokrát po sebe nevie prečítať schému databázy (4.10.1). `/api/health` vedúceho odpovedá
 `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
 
 Čo `/api/health` hovorí o tomto uzle a čo to znamená:
@@ -151,9 +175,10 @@ certifikát, ktorému klienti pre tú adresu dôverujú.
 
 * **Databázu GeoIP** (`geoip/` v dátovom adresári). Každý uzol si sťahuje a obnovuje vlastnú kópiu.
 * **Súbory záloh.** Naplánovanú zálohu spúšťa iba vedúci a zapisuje ju na svoj disk. Záloha urobená, kým bol jeden
-  uzol vedúcim, existuje iba na tom uzle; ak sa ten stroj nenávratne stratí, záloha sa stratí s ním. Zálohy posielajte
-  mimo stroja cez `--backup-upstream` namiesto zdieľania priečinka záloh; zálohovacia úloha potrebuje priečinok pre
-  seba. Po prepnutí konzola nového vedúceho vypisuje iba zálohy na jeho disku; staršie sú na druhom uzle. Miesto na
+  uzol vedúcim, existuje iba na tom uzle; ak sa ten stroj nenávratne stratí, záloha sa stratí s ním. Zálohujte samotný
+  server PostgreSQL na iné miesto a priečinok záloh nezdieľajte; zálohovacia úloha ho potrebuje pre seba.
+  `--backup-upstream` zálohy inštalácie s PostgreSQL neposiela (MSP prijíma iba zálohy SQLite; Stav to hovorí od
+  4.10.1). Po prepnutí konzola nového vedúceho vypisuje iba zálohy na jeho disku; staršie sú na druhom uzle. Miesto na
   inom disku (`denis storage backups`, 4.10.0) sa nastavuje na každom uzle.
 * Vlastné súbory logov každého uzla a čokoľvek iné, čo sa týka iba toho procesu.
 * **Záznam volaní MCP** (4.8.0, experimentálny): asistentom AI odpovedá a súbory volaní zapisuje iba vedúci, do
@@ -376,7 +401,7 @@ dlhá a môže čakať na druhý uzol.
 Vyššie uvedené nastavenia umožnia DENIS všimnúť si mŕtvy databázový server. Opačný smer potrebuje pomoc servera:
 keď stroju DENIS vypadne napájanie alebo sa vytiahne sieťový kábel, do databázy sa žiadny TCP reset nedostane a
 server drží relácie toho stroja, a zámok vedúceho s nimi, kým sa jeho vlastné TCP nevzdá (s predvolenými
-hodnotami Linuxu asi dve hodiny; documented správanie PostgreSQL: `tcp_keepalives_idle = 0` znamená hodnotu
+hodnotami Linuxu asi dve hodiny; zdokumentované správanie PostgreSQL: `tcp_keepalives_idle = 0` znamená hodnotu
 operačného systému). Záložný uzol medzitým nemôže prevziať. Preto každá relácia DENIS hneď po pripojení nastaví aj
 serverové dvojičky rovnakých hodnôt: `tcp_keepalives_idle`, `tcp_keepalives_interval` a `tcp_keepalives_count`
 (z troch premenných keepalive vyššie), `tcp_user_timeout` (z `DENIS_PG_TCP_USER_TIMEOUT_SECS`, v milisekundách) a
@@ -395,7 +420,7 @@ otvorí znova: volanie, ktoré narazilo na mŕtve spojenie, zlyhá, spojenie sa 
 kontroluje každých 15 sekúnd. Relácia zámku vedúceho je výnimka: nikdy sa neotvára znova, pretože jej smrť je
 strata zámku.
 
-Nakoľko isté: **verified** proti PostgreSQL 16.15 v kontajneri (`SHOW` každého nastavenia na relácii zámku aj na
+Nakoľko isté: **overené** proti PostgreSQL 16.15 v kontajneri (`SHOW` každého nastavenia na relácii zámku aj na
 relácii poolu, zabitý backend poolu, ktorý sa vrátil, zabitá relácia zámku, ktorá ostala mŕtva). Údaj 25 s je
 vypočítaný z nastavení; nebol odmeraný skutočným výpadkom napájania na dvoch strojoch.
 
@@ -414,7 +439,7 @@ vypršal, `/api/health` už neodpovedá `leader`, ešte pred ukončením procesu
   `CLOCK_MONOTONIC` na macOS). Pred 4.6.2 to boli hodiny, ktoré sa zastavia, kým stroj spí, takže vedúci, ktorý
   bol uspatý a prebudený, videl svoj starý lease ako platný po zvyšok jeho troch sekúnd;
 * nástenné hodiny. Virtuálny stroj pozastavený hostiteľom nevidí, že by sa počas pozastavenia posunuli ani jedny z
-  hodín (best guess: takto KVM a VMware predkladajú čas pozastavenému hosťovi). Keď sa nástenné hodiny pri
+  hodín (najlepší odhad: takto KVM a VMware predkladajú čas pozastavenému hosťovi). Keď sa nástenné hodiny pri
   obnovení nastavia správne (synchronizácia času hypervízora, chrony alebo NTP), lease okamžite vypršal a uzol
   neposiela nič až do ďalšej dobrej kontroly. Nástenné hodiny vrátené dozadu lease nikdy nepredĺžia; posunuté
   dopredu pozastavia vonkajšie účinky uzla najviac na sekundu, do ďalšej kontroly.
@@ -465,9 +490,7 @@ aj po čakaní alebo opakovaní (pauza pre limit rýchlosti, nové prihlásenie,
 takže uzol, ktorý stratil lease, už nepošle nič, ani uvoľnenie; požiadavku, ktorá už bola odoslaná, spätne prečíta
 nový vedúci. Od 4.6.2 tá istá otázka sa pýta aj na núdzový vypínač a pozdržanie aktualizáciou pri požiadavke, ktorá
 niečo použije alebo predlžuje (nikdy pri uvoľnení). Čo každý konektor počíta ako jednu požiadavku, je v
-[Vynucovanie › Aktívne reakcie](enforcement.md#aktívne-reakcie). Dve staré cesty SNMP sa na lease pýtajú raz, na
-začiatku, nie pred každou požiadavkou: uvoľnenie akcie na porte urobenej pred cestou akcií (prečíta port a potom
-ho nastaví späť) a test zápisu switcha.
+[Vynucovanie › Aktívne reakcie](enforcement.md#aktívne-reakcie). Testy zápisu switcha sa pýtajú tiež pred každým SET (od 4.7.0).
 
 ## Ohradenie zápisov (4.4)
 
@@ -565,8 +588,10 @@ sha256sum <data directory>/secrets.key     # the same value must come out on bot
 denis secrets key-export --to /safe/place/denis-master-key.json   # a copy of the key under a passphrase, kept apart from the dump
 ```
 
-Dump bez zodpovedajúceho `secrets.key` nemôže vrátiť uložené prihlasovacie údaje a kľúč patrí oddelene od dumpu. Ak
-sú tenanti v databáze, dump pokrýva všetky schémy; jeden tenant samostatne je `pg_dump --schema=t_<id>`.
+Dump bez zodpovedajúceho `secrets.key` nemôže vrátiť uložené prihlasovacie údaje a kľúč patrí oddelene od dumpu. Ak sú
+tenanti v databáze, tento dump pokrýva všetky schémy iba vtedy, keď je prihlasovacia rola superuser. Pri obyčajnej
+prihlasovacej role pridajte `--schema=public --schema=denis_control` a každého tenanta vypíšte samostatne: `pg_dump
+--role=denis_t_<id> --schema=t_<id>` (`-` v id je v role `_`; bez `--role` sa obyčajná prihlasovacia rola odmietne).
 
 **2. Aktualizujte oba uzly** (alebo v poradí svojho postupného nasadenia, ale po presune tajomstiev prvým uzlom na
 4.4 nikdy nespúšťajte na druhom uzle 4.3). Prvé spustenie 4.4 na vedúcom uplatní schému a ako vedúci presunie
@@ -627,6 +652,9 @@ sudo systemctl start denis     # on the node that was leader first, then on the 
 Za load balancerom je zdieľaná adresa medzi dvoma zastaveniami a prvým spustením nedostupná; naplánujte to na
 pokojný čas. Agenti si ponechajú dávky a pošlú ich znova.
 
+Nespúšťajte vlastný `pg_dump` databázy, kým sa DENIS aktualizuje: aktualizácia čaká na zámky, ktoré dump drží, a dump
+môže obsahovať stav uprostred aktualizácie. Urobte ho predtým alebo potom.
+
 ## Riadiaca schéma a schémy tenantov na PostgreSQL (4.4)
 
 **Stav: experimentálne.** Tenanti na PostgreSQL ostávajú experimentálni, kým sa neodmerajú s 10, 50 a 100 tenantmi
@@ -641,14 +669,14 @@ istými tenantmi: vedúci načíta každého tenanta, uzol, ktorý preberá, ich
 ktorému schéma chýba alebo ktorého tabuľky sa nedajú aktualizovať, sa nenačíta a odpovedá 503; každý ďalší tenant
 sa spustí a log uvádza dôvod.
 
-**Ako sa tam dostať z tenantov na SQLite.** Zastavte DENIS a spustite
-`denis tenant move-to-postgres --database-url ...` (najprv pridajte `--dry-run`: číta, hlási tabuľky, riadky a
-problémy a nič nemení). Skopíruje `control.db` do riadiacej schémy a každé `tenants/<id>.db` do schémy tenanta
-(najprv vytvorenej a zmigrovanej, potom naplnenej), jedna transakcia na tabuľku, a potom každú tabuľku znova
-skontroluje: počet riadkov a kontrolný súčet nad všetkými hodnotami na oboch stranách. Tajomstvá ostávajú
-zapečatené presne tak, ako sú uložené, a žiadna hodnota sa nevypíše. Súbory SQLite sa iba čítajú. Príkaz sa po
-prerušení dá spustiť znova a pokračuje tabuľkami, ktoré nie sú hotové; tenant, ktorý už má na PostgreSQL vlastné
-dáta, sa neprepíše, pokiaľ nepridáte `--replace-target` (ktoré tie dáta zničí). `default` sa nepresúva: je to
+**Ako sa tam dostať z tenantov na SQLite.** Zastavte DENIS a spustite `denis tenant move-to-postgres --database-url
+...` (najprv pridajte `--dry-run`: číta, hlási tabuľky, riadky a problémy a nič nemení). Skopíruje `control.db` do
+riadiacej schémy a každé `tenants/<id>.db` do schémy tenanta (najprv vytvorenej a zmigrovanej, potom naplnenej), jedna
+transakcia na tabuľku, a potom každú tabuľku znova skontroluje: počet riadkov a kontrolný súčet nad všetkými hodnotami
+na oboch stranách. Tajomstvá ostávajú zapečatené presne tak, ako sú uložené, a žiadna hodnota sa nevypíše. Súbory
+SQLite sa iba čítajú. Príkaz sa po prerušení dá spustiť znova a pokračuje tabuľkami, ktoré nie sú hotové; kým
+neskončí, `denis run` toho tenanta nenačíta (`tenant_move_unfinished`, 4.10.1); tenant, ktorý už má na PostgreSQL
+vlastné dáta, sa neprepíše, pokiaľ nepridáte `--replace-target` (ktoré tie dáta zničí). `default` sa nepresúva: je to
 vlastná databáza inštalácie (`public`) a tento príkaz sa jej nedotkne.
 
 * **`control.db` ostáva zdrojom, kým sa kópia neoverí.** `denis run --database-url` sa odmietne spustiť, kým
@@ -656,20 +684,20 @@ vlastná databáza inštalácie (`public`) a tento príkaz sa jej nedotkne.
   ešte nie sú v databáze, s príkazom, ktorý treba spustiť. Po presune si súbory nejaký čas ponechajte; keď sa na
   PostgreSQL spoliehate, premenujte `control.db` (napríklad na `control.db.moved`), aby sa nemohol zameniť za živý.
 * **Návrat.** Súbory SQLite sa nikdy nezmenili: zastavte DENIS, spustite ho bez `--database-url` a beží z nich ako
-  predtým (čo sa odvtedy urobilo na PostgreSQL, v nich nie je). Ak chcete odstrániť skopírované:
-  `denis tenant delete <id> --yes --database-url ...` zruší schému a rolu jedného tenanta;
-  `DROP SCHEMA denis_control CASCADE` zruší riadiacu schému. `denis tenant move-to-postgres --replace-target` kopíruje
-  znova od začiatku.
-* **Nástroje príkazového riadka potrebujú DENIS zastavený na oboch uzloch**, keď je zadané `--database-url`
-  (`denis tenant add | delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`,
-  `denis secrets ...`): berú zámok vedúceho a zapisujú s vypnutým ohradením, ako `denis user`, a odmietajú sa, kým
-  niektorý uzol vedie. Na inštalácii SQLite sa `denis tenant suspend` dostane k bežiacemu DENIS v priebehu sekúnd;
-  na inštalácii PostgreSQL v tejto verzii potrebuje zastavenie. `denis msp` a `denis msp-link` na inštalácii
-  PostgreSQL zatiaľ nefungujú a povedia to. `denis tenant export` a `import` fungujú na tenantoch SQLite; pre
-  tenanta PostgreSQL použite `pg_dump -n t_<id>`.
-* **Čo ostáva na disku každého uzla.** Súbory tenantov na pozadí (nahrané zálohy ich agentov pod
-  `<data dir>/tenants/<id>/`) sú súbory, nie riadky: po prepnutí nový vedúci tie od starého vedúceho nemá. Použite
-  `--backup-upstream` ako pre `default`.
+  predtým (čo sa odvtedy urobilo na PostgreSQL, v nich nie je). Ak chcete odstrániť skopírované: `denis tenant delete
+  <id> --yes --leave-actions-in-force --database-url ...` zruší schému a rolu jedného tenanta (skopírované akcie
+  patria strane SQLite, ktorá ich uvoľní); `DROP SCHEMA denis_control CASCADE` zruší riadiacu schému. `denis tenant
+  move-to-postgres --replace-target` kopíruje znova od začiatku.
+* **Nástroje príkazového riadka potrebujú DENIS zastavený na oboch uzloch**, keď je zadané `--database-url` (`denis
+  tenant add | delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets ...`): berú
+  zámok vedúceho a zapisujú s vypnutým ohradením, ako `denis user`, a odmietajú sa, kým niektorý uzol vedie. Na
+  inštalácii SQLite sa `denis tenant suspend` dostane k bežiacemu DENIS v priebehu sekúnd; na inštalácii PostgreSQL v
+  tejto verzii potrebuje zastavenie. `denis msp` a `denis msp-link` na inštalácii PostgreSQL zatiaľ nefungujú a
+  povedia to. `denis tenant export` a `import` fungujú na tenantoch SQLite; pre tenanta PostgreSQL použite `pg_dump
+  --role=denis_t_<id> -n t_<id>`.
+* **Čo ostáva na disku každého uzla.** Súbory tenantov na pozadí (nahrané zálohy ich agentov pod `<data
+  dir>/tenants/<id>/`) sú súbory, nie riadky: po prepnutí nový vedúci tie od starého vedúceho nemá. Skopírujte ten
+  priečinok na iné miesto sami.
 * **Vytvorenie tenanta** (`denis tenant add <id> --name ... --database-url ...`) vytvorí jeho schému a rolu a hneď
   aj jeho tabuľky. Prihlasovacia rola bez `CREATEROLE` sa odmietne skôr, než sa čokoľvek zaregistruje, s presným
   `ALTER ROLE ... CREATEROLE`, ktoré treba raz spustiť ako superuser. Prihlasovacia rola superuser funguje a príkaz
@@ -702,18 +730,24 @@ prepnutí sa zahodia uložené príkazy spojenia.
   („permission denied“). Na PostgreSQL pred verziou 16 musí byť používateľ `NOINHERIT`
   (`ALTER ROLE denis NOINHERIT`); ak nie je, vytvorenie tenanta sa odmietne s týmto presným príkazom. Superuser
   toto všetko ignoruje: funguje to, ale tenantov od seba delí iba prepínanie programom a program to povie.
+* Rola patrí celému **serveru** PostgreSQL, nie jednej databáze. Dve databázy DENIS na jednom serveri (napríklad
+  testovacia a produkčná), ktoré majú tenanta s rovnakým id, zdieľajú jeho rolu: pri vytváraní druhého sa to povie a
+  zmazanie tenanta zruší jeho schému a rolu ponechá, kým ju druhá databáza ešte používa (4.10.1). Pre testovaciu
+  inštaláciu použite vlastný server alebo iné id tenantov.
 * Ak databázový používateľ nesmie vytvárať roly (niektoré spravované služby), vytvorenie tenanta sa odmietne s
   jasnou správou. Slabší režim, ktorý by to aj tak urobil, neexistuje.
 * Každá schéma tenanta má vlastnú kópiu dátových tabuliek, vlastnú `schema_version` a ohradenie zápisov na každej
   tabuľke. Hlavná schéma (`public`) musí byť najprv na verzii 58 alebo novšej: funkcia ohradenia, tabuľka volieb a
   poznámky záložného uzla existujú raz, tam.
-* Zálohy: záloha tenanta je `pg_dump --schema=t_acme`. Kópia, ktorú si DENIS berie pred aktualizáciou, obsahuje
-  `public`, riadiacu schému `denis_control` a každú schému tenanta `t_<id>`, ktorú vlastní jeho rola
-  `denis_t_<id>` (od 4.5; predtým iba `public`), takže jej obnova vráti celú inštaláciu. Schémy iných aplikácií v
-  tej istej databáze v nej nie sú. Odstránenie tenanta zruší jeho schému a rolu nadobro (skoršie zálohy jeho dáta
+* Zálohy: záloha tenanta je `pg_dump --role=denis_t_acme --schema=t_acme`. Kópia, ktorú si DENIS berie pred
+  aktualizáciou, obsahuje `public` a riadiacu schému `denis_control`; každá schéma tenanta `t_<id>`, ktorú vlastní
+  jeho rola `denis_t_<id>`, je samostatný archív v priečinku `<copy>.tenants` vedľa nej (4.10.1; predtým boli v
+  samotnej kópii, čo vyžaduje superusera). Archívy sa robia jeden po druhom, takže dvaja tenanti môžu byť od seba
+  niekoľko minút; každý je sám osebe konzistentný. Ako ich obnoviť: [Aktualizácie](updates.md). Schémy iných aplikácií
+  v tej istej databáze v nej nie sú. Odstránenie tenanta zruší jeho schému a rolu nadobro (skoršie zálohy jeho dáta
   stále obsahujú).
 * PgBouncer v režime transakcií s DENIS nefunguje (zámky relácie a nastavenia relácie); použite pooling relácií
   alebo priame spojenie.
 * Čísla pre veľa tenantov (10, 50, 100) neboli odmerané a žiadne sa nesľubujú.
 
-<!-- source-sha256: b748724a3331e9d303eb3e7cdf6ccedbd21c19feacd56052fb9da824d0ab51c2 -->
+<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->

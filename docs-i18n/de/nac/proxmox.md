@@ -43,10 +43,10 @@ An einer Vorlage wird nie gehandelt. An einem Gast auf der Schutzliste wird nie 
    * `VM.Config.Network`, um die Firewall-Optionen und Regeln eines Gastes und den Link einer Netzwerkschnittstelle zu ändern (die alte Isolierung braucht es ebenfalls),
    * `VM.Monitor` (Proxmox 7) oder `VM.GuestAgent.Audit` (Proxmox 8), damit DENIS den Gastagent nach Adressen fragen kann (optional; ohne sie wird ein Gast nur über die Adressen in seiner Konfiguration gefunden) **[verify]**.
    Für das Quarantäne-IP-Set und für die Prüfungen, dass die Firewall an ist, braucht das Token außerdem `Sys.Audit` auf `/` (um die Cluster-Firewall-Optionen und die IP-Sets zu lesen) und `Sys.Modify` auf `/` (um ein IP-Set zu ändern). Proxmox hat für die Cluster-Firewall kein engeres Recht **[verify]**. Verwenden Sie die Quarantäne nicht, genügt `Sys.Audit` allein. Entfernen Sie den Haken bei *Privilege Separation* oder geben Sie dem Token selbst die Rolle.
-2. **Konnektor-Einstellungen** unter *Netzwerk → Ausstattung* → **Proxmox VE** → **Hinzufügen…**: die **Basis-URL** (`https://<host>:8006`), der **Token-Benutzer** (`user@realm`, zum Beispiel `denis@pve`), die **Token-ID**, das **Token-Secret**, ob das **TLS-Zertifikat geprüft** werden soll (Proxmox liefert auf jedem Knoten ein selbstsigniertes Zertifikat, lassen Sie es also nur aus, wenn Sie es nicht ersetzt haben) und *Diese Gäste nie unter Quarantäne stellen*: `100`, `qemu/100`, `pve1/100` oder `pve1/lxc/100`. **Setzen Sie den Gast, in dem DENIS selbst läuft, auf diese Liste.**
+2. **Konnektor-Einstellungen** unter *Netzwerk → Ausstattung* → **Proxmox VE** → **Hinzufügen…**: die **Basis-URL** (`https://<host>:8006`), der **Token-Benutzer** (`user@realm`, zum Beispiel `denis@pve`), die **Token-ID**, das **Token-Secret**, ob das **TLS-Zertifikat geprüft** werden soll (lassen Sie es angekreuzt; Proxmox liefert auf jedem Knoten ein selbstsigniertes Zertifikat, fügen Sie also die CA des Clusters, `/etc/pve/pve-root-ca.pem`, in *Fest hinterlegtes Zertifikat* ein, oder entfernen Sie den Haken im Labor) und *Diese Gäste nie unter Quarantäne stellen*: `100`, `qemu/100`, `pve1/100` oder `pve1/lxc/100`. Der Knoten in einem Eintrag ist nur eine Notiz für Sie: Die Nummer ist im Cluster eindeutig, und ein Gast, der auf einen anderen Knoten umgezogen ist, bleibt geschützt. **Setzen Sie den Gast, in dem DENIS selbst läuft, auf diese Liste.**
 3. **Quarantäne-IP-Set (optional).** Legen Sie ein Cluster-IP-Set an (Datacenter, Firewall, IPSet) und **Ihre eigenen Regeln**, die es verwenden: zum Beispiel eine Sicherheitsgruppe, die erlaubt, was ein Gast in Quarantäne braucht (DHCP, DNS, NTP, einen Remediation-Server), und den Rest verwirft, in die Firewall der Gäste eingebunden, oder Datacenter-Regeln. DENIS legt diese nie an. Tragen Sie den Namen des Sets unter *Name des Quarantäne-IP-Sets* ein. Lassen Sie ihn leer, um die Quarantäne auszuschalten.
 4. **Die Firewall muss an sein.** Proxmox wendet die Firewall-Einstellungen eines Gastes nur an, wenn die Firewall für das Datacenter (Datacenter, Firewall, Options), für den Knoten und für den Gast eingeschaltet ist, und eine Netzwerkschnittstelle wird nur gefiltert, wenn bei diesem Gerät *Firewall* angekreuzt ist. Für die neuen Aktionen prüft DENIS das und lehnt ab, wenn es nicht so ist (eine Datenflusssperre braucht auch die eigene Firewall des Gastes an; DENIS schaltet dafür nie eine Firewall ein). Die alte Isolierung prüft nicht, wie bisher: Sie setzt die eigenen Optionen des Gastes und nichts sonst.
-5. **Datenflusssperren:** Kreuzen Sie *DENIS darf auf diesem Proxmox Sperrregeln anlegen* nur an, wenn Sie hinnehmen, dass DENIS Regeln in die Firewalls Ihrer Gäste schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+5. **Datenflusssperren:** Kreuzen Sie *DENIS darf auf diesem Proxmox Sperrregeln anlegen* nur an, wenn Sie hinnehmen, dass DENIS Regeln in die Firewalls Ihrer Gäste schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Wie eine Datenflusssperre platziert wird
 
@@ -70,7 +70,11 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]
 * Eine neue Regel oder Richtlinie stoppt neue Verbindungen. Der Paketfilter nimmt Pakete in den Connection-Tracking-Zuständen `ESTABLISHED` und `RELATED` vor der Richtlinie an, sodass eine bereits offene Verbindung bestehen bleiben kann. Die API hat keinen Aufruf, der die Tracking-Tabelle eines Gastes leert. Das Zurücklesen bestätigt die gespeicherte Konfiguration; `pve-firewall` kompiliert den Regelsatz nach eigenem Zeitplan neu, und kein Aufruf bestätigt, dass er nachgezogen hat.
 * Das Ändern der Firewall-Optionen oder einer Regel braucht nur `VM.Config.Network` auf dem Gast.
 
+* `GET /nodes` listet die Knoten mit ihrem `status` auf (`online`, `offline` oder `unknown`; im API-Viewer dokumentiert, nicht auf einem Cluster geprüft).
+
 ## Grenzen
+
+* Während ein Knoten des Clusters ausgefallen ist, können die Gäste darauf nicht gelesen werden. DENIS lässt sie nur dann aus, wenn der Cluster selbst den Knoten als offline meldet und genau ein lesbarer Gast die Adresse hat (seit 4.10.1); der Plan nennt den Knoten. Wenn kein lesbarer Gast die Adresse hat oder ein Gast aus einem anderen Grund nicht gelesen werden kann, lehnt er ab.
 
 * Eine Adresse je Anfrage: IPv4 und IPv6 werden beide für Host-Aktionen und Datenflüsse angenommen.
 * Datenverkehr zwischen zwei Gästen an derselben Bridge wird nur gefiltert, wenn die Firewall für beide an ist, und eine Regel auf dem einen deckt den anderen nicht ab.
@@ -90,9 +94,9 @@ Instanzen aus früheren Versionen funktionieren weiter, und für sie ändert sic
 
 Ist **Virtuelle Maschinen dieses Hosts lesen (nur lesend)** angekreuzt (bei einem neuen Konnektor angekreuzt; ein vor 4.4 angelegter Konnektor bleibt aus, bis Sie es ankreuzen), liest DENIS die virtuellen Maschinen und Container des Clusters und zeichnet jede unter den Host (Knoten), auf dem sie läuft, mit der Bridge ihrer Netzwerkschnittstelle als Port. Es werden nur `GET`-Anfragen gesendet, mit demselben Token, derselben Adresse und derselben Zertifikatseinstellung wie im Rest dieses Konnektors. Ein Token mit der Rolle PVEAuditor auf `/` (nur lesend) genügt. Belegkennzeichnungen:
 
-* `documented` (geprüft am 2026-11-02): `GET /api2/json/cluster/resources?type=vm` und seine Felder `node`, `vmid`, `name`, `status`, `type` (`qemu` oder `lxc`) und `template`, aus dem generierten API-Schema-Client gelesen (die Seite des offiziellen API-Viewers war zu groß, um sie ganz zu lesen); der Antwortumschlag `{"data": ...}` und der Header `PVEAPIToken=user@realm!tokenid=secret` (Proxmox-Wiki); die Zeile der Netzwerkschnittstelle `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` und das cloud-init `ipconfigN: ip=10.1.2.3/24` (Proxmox-Handbuch `qm.conf`).
-* `best guess` (nicht auf einem Cluster geprüft): die Container-Form `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...` und dass `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` diesem Token darauf antwortet.
-* `verified`: noch nichts. Kein Proxmox-Cluster hat diese Aufrufe für DENIS beantwortet.
+* **dokumentiert** (geprüft am 2026-11-02): `GET /api2/json/cluster/resources?type=vm` und seine Felder `node`, `vmid`, `name`, `status`, `type` (`qemu` oder `lxc`) und `template`, aus dem generierten API-Schema-Client gelesen (die Seite des offiziellen API-Viewers war zu groß, um sie ganz zu lesen); der Antwortumschlag `{"data": ...}` und der Header `PVEAPIToken=user@realm!tokenid=secret` (Proxmox-Wiki); die Zeile der Netzwerkschnittstelle `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` und das cloud-init `ipconfigN: ip=10.1.2.3/24` (Proxmox-Handbuch `qm.conf`).
+* **beste Vermutung** (nicht auf einem Cluster geprüft): die Container-Form `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...` und dass `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` diesem Token darauf antwortet.
+* **verifiziert**: noch nichts. Kein Proxmox-Cluster hat diese Aufrufe für DENIS beantwortet.
 
 Grenzen und was ausgelassen wird:
 
@@ -118,11 +122,16 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   mit einem Satz abgelehnt, der sagt warum.
 * **Ein Aufheben findet den Gast nach seiner ID und einer festgehaltenen Hardwareadresse**: Eine seitdem hinzugefügte oder neu erzeugte
   Netzwerkschnittstelle lässt das Aufheben nicht mehr dauerhaft fehlschlagen; das Ergebnis sagt das. Plan und Anwenden behalten die exakte Prüfung.
-* **Das Aufheben der Isolierung schaut zuerst.** Es setzt die alten Firewall-Optionen nur zurück, solange der Gast noch die
-  Isolierung von DENIS hat (`enable=1`, `DROP`, `DROP`). Optionen, die jemand seitdem gesetzt hat, bleiben, wie sie sind, und das Ergebnis sagt das;
-  DENIS schaltet nie eine Gast-Firewall aus, die jemand inzwischen eingeschaltet hat.
+* **Das Aufheben der Isolierung schaut zuerst.** Es setzt die alten Firewall-Optionen nur zurück, solange der Gast
+  noch die Isolierung von DENIS hat (`enable=1`, `DROP`, `DROP`). Optionen, die jemand seitdem gesetzt hat, bleiben,
+  wie sie sind, und das Ergebnis sagt das; DENIS schaltet nie eine Gast-Firewall aus, die jemand inzwischen
+  eingeschaltet hat. Seit 4.10.1 bleibt die Aktion offen, solange einige davon noch so sind, wie DENIS sie gesetzt hat
+  (unten).
 * **Eine Netzwerkschnittstelle, deren Firewall nicht angekreuzt ist** (nach einer Isolierung hinzugefügt oder geändert), lässt die Aktion mit
   einem Hinweis aktiv: Datenverkehr darüber wird nicht gefiltert.
+* **Eine Quarantäne eines Gastes, die nichts filtert** (Firewall des Gastes oder des Knotens aus oder eine
+  Netzwerkschnittstelle ohne Häkchen), wird im Plan als Warnung angezeigt. Der Eintrag wird angelegt, und die Aktion ist
+  *nicht bestätigt*, bis die Firewall an ist.
 * **Die Quarantäne per IP-Set folgt der Adresse.** Der Eintrag ist die Adresse des Gastes zum Zeitpunkt der Sperre. Zeigt
   die Konfiguration oder der Agent des Gastes, dass er diese Adresse nicht mehr hat, bleibt die Aktion mit einem Hinweis aktiv;
   der Eintrag kann nun eine andere Maschine treffen. Heben Sie sie auf und stellen Sie den Gast erneut unter Quarantäne.
@@ -140,4 +149,23 @@ Aus dem Code dokumentiert; ein Laborlauf klärt, was eine nicht gesetzte eingehe
   ausgeschaltet wurde (sie wirken wieder, sobald sie eingeschaltet wird), sind Abweichungen, nie „verschwunden“.
 * Kann DENIS seinen eigenen Aktionsdatensatz nicht lesen, lehnen die Prüfungen „bereits gehalten“ ab.
 
-<!-- source-sha256: 7c3894488c2d5453ea651114832e93b1fc0cc01a6ca6a6c2dd71c8c8549d5c30 -->
+## 4.10.1: eigene Regeln des Gastes und später geänderte Optionen
+
+Aus dem Code dokumentiert; nicht auf einem echten Cluster ausprobiert.
+
+* **Ein Gast mit eigenen aktivierten Firewall-Regeln, die Verkehr durchlassen, kann nicht isoliert werden.** Proxmox
+  wendet eine Regel vor der Richtlinie an, sodass eine `ACCEPT`-Regel oder eine Sicherheitsgruppe weiterhin Verkehr
+  durch die Isolierung ließe. Der Plan wird abgelehnt, listet die Regeln auf und ändert am Gast nichts. Schalten Sie
+  die Regeln in Proxmox aus, und planen Sie erneut.
+* **Die Prüfung fragt, ob die Sperre wirkt, nicht nur, ob die Einstellungen von DENIS da sind.** Eine Isolierung oder Datenflusssperre ist eine Abweichung, wenn die Firewall für das Rechenzentrum, den Knoten, den Gast (Datenflusssperre) oder ein Netzwerkgerät ausgeschaltet wurde (beides auch bei einer Quarantäne), und eine Isolierung auch, wenn seither eine Regel hinzukam, die Verkehr durchlässt.
+* **Jemand hat nur einige der Optionen geändert, die DENIS gesetzt hat** (*Firewall*, *Input Policy*, *Output
+  Policy*), zum Beispiel die Firewall des Gastes ausgeschaltet und die beiden `DROP`-Richtlinien stehen lassen. Das
+  Aufheben lässt sie alle, nennt die, die noch so sind, wie DENIS sie gesetzt hat, und die Aktion bleibt offen; die
+  regelmäßige Prüfung meldet es als Abweichung. Setzen Sie die Optionen in Proxmox VE so, wie Sie sie wollen, und
+  heben Sie die Aktion erneut auf: Sie schließt, sobald nichts mehr übrig ist, was DENIS gesetzt hat. Ist das, was
+  übrig ist, was Sie wollen, wählen Sie *Von Hand gelöst …* und bestätigen Sie, dass Sie es übernehmen
+  ([Durchsetzung](../enforcement.md)).
+* **Jemand hat alle geändert**: Die Optionen gehören dieser Person, das Aufheben lässt sie, sagt das und schließt, wie
+  zuvor.
+
+<!-- source-sha256: e14c9d7e0da4f018a6fdb9d4f0937bea1d986e4b1fa63021ea1a125ff2168de7 -->

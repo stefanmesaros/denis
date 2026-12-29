@@ -4,7 +4,7 @@
 
 Estado: **Experimental.** Todo lo que sigue se construyó a partir de la referencia publicada de la API de gestión de Check Point y se comprobó contra un Management Server simulado en las propias pruebas de DENIS. Nunca se ha ejecutado contra un Security Management Server real. Los comportamientos del fabricante que aún no están demostrados se enumeran más abajo, en *Verificado y no verificado*.
 
-Uso de laboratorio: el bloqueo antiguo (*Bloquear dispositivo*, el grupo de direcciones) solo se permite mientras un administrador tenga activado *Permitir conectores experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*. La cuarentena y los bloqueos de flujo son nuevos en la 4.1 y necesitan ese interruptor y además *Allow experimental enforcement actions*. Un bloqueo de flujo necesita además que esté marcado *Permitir que DENIS cree reglas de denegación en este cortafuegos* en este conector. Probar, leer y liberar siempre funcionan.
+Uso de laboratorio: el bloqueo antiguo (*Bloquear dispositivo*, el grupo de direcciones) solo se permite mientras un administrador tenga activado *Permitir conectores experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*. La cuarentena y los bloqueos de flujo son nuevos en la 4.1 y necesitan ese interruptor y además *Permitir acciones experimentales (uso de laboratorio)*. Un bloqueo de flujo necesita además que esté marcado *Permitir que DENIS cree reglas de denegación en este cortafuegos* en este conector. Probar, leer y liberar siempre funcionan.
 
 Además de los rechazos propios del conector, toda acción a través de él se rechaza para una dirección de bucle local, sin especificar, de difusión o multicast, para el propio DENIS y para la puerta de enlace, para los servidores DNS y de directorio, para cualquier cosa de *No bloquear nunca estas direcciones IP* y para la dirección que usted está usando para llegar a la consola. La liberación nunca se rechaza por estos motivos.
 
@@ -38,7 +38,7 @@ Las ediciones de una sesión de gestión son privadas de esa sesión hasta que s
 * **Una instalación envía todo lo que ya está publicado en el paquete**, incluidos los cambios publicados por otros administradores que todavía no se hayan instalado. DENIS lo muestra en cada plan (y se mantiene la advertencia existente de que la instalación también publica cualquier otro cambio de política pendiente del paquete).
 * Una publicación y una instalación pueden tardar minutos cada una. El plazo de una acción empieza cuando la instalación ha terminado.
 
-Una liberación retira el miembro (y el objeto de host), publica e instala. Una liberación cuyo intento anterior publicó pero no instaló solo instala. Si Check Point rechaza, o los cambios sin publicar de otro administrador estorban, la acción sigue activa y DENIS lo vuelve a intentar, con esperas crecientes, y se lo dice.
+Una liberación retira el miembro (y el objeto de host), publica e instala. Una liberación cuyo intento anterior publicó pero no instaló solo instala. DENIS instala solo en las puertas de enlace que nombran los ajustes del conector; cuando el bloqueo también se instaló en una puerta de enlace que ya no está nombrada, la acción sigue abierta y nombra esa puerta de enlace, hasta que se instale allí una política sin el bloqueo (4.10.1). Si Check Point rechaza, o los cambios sin publicar de otro administrador estorban, la acción sigue activa y DENIS lo vuelve a intentar, con esperas crecientes, y se lo dice.
 
 ## Configuración en el Check Point
 
@@ -70,7 +70,7 @@ En SmartConsole, retire primero el miembro de su grupo, elimine los objetos de h
 * **Verificado (contra un Management Server local simulado sobre TLS, en el conjunto de pruebas):** la secuencia de peticiones y que es la misma que en las rutas antiguas, el rechazo mientras otro administrador tiene cambios sin publicar (y cuando las sesiones no se pueden leer, y con la comprobación desactivada), el descarte tras cualquier rechazo anterior a la publicación, ningún descarte tras la respuesta perdida de una publicación, que se comprueba dentro de la sesión que una regla está arriba y que una regla que no quedó allí se descarta y nunca se publica, que solo se construyen reglas Drop, que la cuarentena solo envía llamadas de pertenencia, una instalación que nunca termina (sin confirmar, y después resuelta volviendo a preguntar por su tarea), una instalación fallida, una liberación que solo instala, la enumeración y retirada de huérfanos solo por marcador, un objeto ajeno bajo un nombre de DENIS que se deja tranquilo, y que los rechazos no envían nada.
 * **No verificado: nada en un Security Management Server real.** En particular, estos comportamientos son datos del fabricante no demostrados (marcados como **[verify]** en el código):
   * `login` responde `sid` y el `uid` de la sesión; `X-chkp-sid` se acepta en todas las demás llamadas; el inicio de sesión con clave de API funciona en R81.20 y posteriores.
-  * **`show-sessions` (con `view-published-sessions` false) enumera las sesiones abiertas con `user-name`, `uid` y un recuento `changes`**, y una sesión de otro administrador con cambios es trabajo sin publicar. Si su versión responde de otra forma, DENIS rechaza hasta que marque la opción anterior.
+  * **`show-sessions` (con `view-published-sessions` false) enumera las sesiones abiertas con `user-name`, `uid` y un recuento `changes`**, y una sesión de otro administrador con cambios es trabajo sin publicar. Documentado: la referencia de la API de Check Point (2.0) enumera `changes` («Number of pending changes») para una sesión. Mejor estimación: que un servidor siempre lo envía; DENIS pide todos los detalles para asegurarse de obtenerlo donde existe, y una sesión sin él cuenta como «no se puede leer». Si su versión responde de otra forma, DENIS rechaza hasta que marque la opción anterior.
   * `add-host`, `add-service-tcp` y `add-service-udp` aceptan un texto `comments`, y `set-group` acepta `members.add` y `members.remove`; `delete-host` se rechaza mientras un grupo todavía se refiera al objeto; un **grupo vacío se acepta** (DENIS nunca crea uno: se niega a añadir a un grupo vacío).
   * `add-access-rule` con `position` `top` y `action` `Drop` pone la regla la primera en la capa; **`show-access-rulebase` muestra las ediciones sin publicar de la propia sesión** y anida las reglas en entradas `access-section` (DENIS las recorre). DENIS comprueba la posición leyendo él mismo la base de reglas, de modo que una versión que coloque la regla en otro sitio hace que la acción falle en lugar de publicarla.
   * `publish` e `install-policy` responden un `task-id`, y `show-task` informa `succeeded`, `failed`, `partially succeeded` o `in progress`. La API de Check Point no tiene ninguna llamada que lea lo que una puerta de enlace está aplicando en este momento, así que *aplicada* significa que la tarea de instalación tuvo éxito y la base de datos muestra el cambio, no que DENIS haya visto a una puerta de enlace descartar tráfico.
@@ -89,7 +89,7 @@ En SmartConsole, retire primero el miembro de su grupo, elimine los objetos de h
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
 - **Nombre del grupo de cuarentena (opcional)**: el grupo que usted creó para la cuarentena. DENIS mete un dispositivo en él y lo vuelve a sacar, y nada más: lo que puede alcanzar el grupo lo deciden sus propias reglas en el Check Point. DENIS nunca crea una regla de permiso. Déjelo vacío para desactivar la cuarentena en este Check Point.
-- **Capa de acceso para las reglas de denegación (predeterminada Network)**: la capa de acceso de su paquete de políticas donde DENIS pone una regla de denegación arriba cuando usted bloquea un flujo. Déjelo vacío para usar Network.
+- **Capa de acceso para las reglas de denegación (por defecto Network)**: la capa de acceso de su paquete de políticas donde DENIS pone una regla de denegación arriba cuando usted bloquea un flujo. Déjelo vacío para usar Network.
 - **Permitir que DENIS cree reglas de denegación en este cortafuegos**: desactivado de forma predeterminada. Cuando está activado, DENIS puede crear una regla Drop por cada bloqueo de flujo al principio de la capa de acceso, llamada denis-... y etiquetada DENIS managed, y eliminarla de nuevo cuando la acción termina. Nunca crea una regla de permiso y nunca usa ninguna dirección que no sean los dos hosts del flujo. Una regla de denegación equivocada puede cortar tráfico: actívelo solo si lo acepta.
 - **No comprobar los cambios sin publicar de otros administradores**: desactivado de forma predeterminada. Instalar una política envía todo lo ya publicado en el paquete, y DENIS se niega a publicar e instalar mientras otro administrador tenga cambios sin publicar en una sesión abierta, o cuando no puede leer las sesiones abiertas. Márquelo solo si su versión no puede darle a DENIS esa lista y usted acepta que DENIS actúe mientras otra persona está editando.
 
@@ -121,4 +121,32 @@ Un grupo respondido sin su lista de miembros es una respuesta que DENIS no puede
 antigua: su liberación entonces no retira nada y no está «liberada»). Una regla drop de un bloqueo de flujo renombrada en SmartConsole (todavía lleva el comentario de DENIS y nombra los
 hosts propios de la acción) es una desviación, nunca algo «desaparecido»; la liberación la retira.
 
-<!-- source-sha256: 2765b4605a3eff947fa59d087d32815748f61bbbd9925df59ced21bb697bdfcf -->
+## 4.10.1: una regla editada, y una eliminación que no está instalada
+
+Documentado a partir del código; no probado en un Management Server real.
+
+* **Una regla que creó DENIS y editó una persona no se borra.** Cuando en SmartConsole se cambió el comentario, la
+  acción, las direcciones o el servicio de la regla de DENIS, la liberación se rechaza, dice qué regla es, y la acción
+  sigue abierta como desviación. Revise la regla, bórrela en SmartConsole cuando no haga falta, publique y libere la
+  acción de nuevo. Una regla que solo se movió, se desactivó o se renombró la sigue quitando la liberación. Lo mismo
+  vale para una regla editada que además se renombró: DENIS la encuentra por sus propios objetos de host.
+* **Asumir una regla editada.** Cuando quiera conservar la regla, elija *Resuelto a mano…* después de la liberación
+  rechazada y confirme que la asume. Necesita un motivo y su contraseña, y se escribe en el registro de auditoría. El
+  registro se cierra como *Cambiado fuera de DENIS*; la regla y los objetos de DENIS que usa se quedan, y DENIS ya no
+  los vigila ni los termina. Una regla que sigue como la puso DENIS se rechaza: libérela en su lugar.
+* **Una eliminación que no está instalada no está «desaparecida».** Cuando DENIS publicó la eliminación de un bloqueo
+  y la instalación falló, las puertas de enlace siguen aplicando el bloqueo: la comprobación periódica responde «no
+  determinable» hasta que haya una política de puerta de enlace más reciente que la última publicación. Libere la acción de
+  nuevo.
+* **Una eliminación que otra persona publicó y no instaló tampoco está «desaparecida».** DENIS compara la hora de la
+  última publicación (`show-last-published-session`) con la fecha de instalación de la política de cada puerta de enlace de
+  los ajustes (`show-gateways-and-servers`). Hasta que todas sean más recientes, la acción está *sin confirmar*; las
+  fechas que no se pueden leer son «no determinable». Instale la política en SmartConsole o libere la acción: DENIS la
+  instala entonces. También cuenta cualquier publicación posterior, así que en un servidor con muchas publicaciones la
+  acción puede seguir abierta hasta la siguiente instalación. Una publicación hecha durante una instalación puede
+  parecer instalada (mejor estimación: Check Point fecha la instalación, no la revisión que se compiló).
+* **Una puerta de enlace que tenía el bloqueo y que el Management Server no muestra** (renombrada, oculta a la cuenta de DENIS o
+  retirada del servicio) es «no determinable»: DENIS no sabe si todavía bloquea. La acción sigue abierta y nombra la
+  puerta de enlace. Compruébela; si no bloquea, marque la acción como *Resuelto a mano*.
+
+<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->

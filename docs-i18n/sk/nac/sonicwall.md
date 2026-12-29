@@ -6,7 +6,7 @@ Stav: **Experimentálny.** Všetko nižšie bolo postavené podľa zverejnenej d
 
 **Len SonicOS Gen7 / SonicOSX 7.x.** Každý funkčný príklad objektu adresy a skupiny adries, ktorý SonicWall zverejňuje, je označený pre firmvér 7.X. Gen6 nie je implementovaná a nepredpokladá sa, že funguje.
 
-Laboratórne použitie: staré blokovanie (*Zablokovať zariadenie*, skupina adries) je povolené len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Karanténa je nová vo verzii 4.1 a potrebuje tento prepínač a tiež *Povoliť experimentálne vynucovacie akcie*. Testovanie, čítanie a uvoľnenie fungujú vždy.
+Laboratórne použitie: staré blokovanie (*Zablokovať zariadenie*, skupina adries) je povolené len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Karanténa je nová vo verzii 4.1 a potrebuje tento prepínač a tiež *Povoliť experimentálne akcie (laboratórne použitie)*. Testovanie, čítanie a uvoľnenie fungujú vždy.
 
 Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre lokálnu slučku, nešpecifikovanú, všesmerovú alebo multicastovú adresu, pre samotný DENIS a pre bránu, pre DNS a adresárové servery, pre všetko v *Tieto IP adresy nikdy neblokovať* a pre adresu, cez ktorú sa dostávate ku konzole. Uvoľnenie sa z týchto dôvodov nikdy neodmietne.
 
@@ -20,7 +20,7 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 | Ukončiť relácie | **Nie je možné.** | Dokumentácia SonicWall neukazuje žiadne REST volanie, ktoré ukončí otvorené spojenia jednej adresy, a DENIS ho neháda. |
 | Vypnúť port | Na firewalle nie je možné. | |
 
-Na novej ceste je objekt adresy pomenovaný podľa čísla akcie, takže odstránenie je presné: DENIS odstraňuje len objekt adresy, ktorého meno nesie tag jeho vlastnej inštalácie (`denis-<tag>-`), a to podľa mena. Objekt s tagom inej inštalácie a staré objekty `denis-block-<ip>` nová cesta nikdy neruší. DENIS objektom adresy SonicOS nedáva popis (neoverené pole `comment` sa neposiela), takže značkou je meno. Text, ktorý ste napísali (dôvod), sa na SonicWall nikdy nezapisuje.
+Na novej ceste je objekt adresy pomenovaný podľa čísla akcie, takže odstránenie je presné: DENIS odstraňuje len objekt adresy, ktorého meno nesie tag jeho vlastnej inštalácie (`denis-<tag>-`), a to podľa mena. Objektu s tagom inej inštalácie a starých objektov `denis-block-<ip>` sa nová cesta nikdy nedotkne. DENIS objektom adresy SonicOS nedáva popis (neoverené pole `comment` sa neposiela), takže značkou je meno. Text, ktorý ste napísali (dôvod), sa na SonicWall nikdy nezapisuje.
 
 ## Konfiguračná relácia a commit sú súčasťou akcie
 
@@ -46,11 +46,13 @@ Skôr než sa na to spoľahnete, overte si toto v dokumentácii SonicWall pre sv
 2. **Karanténa (voliteľná).** Druhá skupina adries (so zástupným členom) a **vaše vlastné prístupové pravidlá**, ktoré ju používajú: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS tieto pravidlá nikdy nevytvára, nekontroluje ani neupravuje. Prevádzka vnútri vlastnej podsiete zariadenia neprechádza firewallom a nie je dotknutá.
 3. **Administrátorský účet pre DENIS** v skupine *SonicWall Administrators* so zapnutým API SonicOS a overovaním HTTP Basic podľa RFC 2617 (*Device | Settings | Administration*). Potrebuje čítať a meniť objekty a skupiny adries a robiť commit. Použite samostatný účet.
 4. **Zóna.** SonicOS vyžaduje, aby každý objekt adresy hostiteľa mal zónu. Použite meno existujúcej zóny; na to, ktorú prevádzku vaše zakazujúce pravidlo zachytí, to nemá vplyv.
-5. **V DENIS** (*Sieť → Zariadenia → Pridať konektor → SonicWall*): **Základná URL**, **používateľské meno**, **heslo** (ukladá sa zapečatené ako `nac.sonicwall.password`), **meno skupiny adries na blokovanie**, **zóna**, voliteľné **Názov skupiny adries karantény** a adresy, ktoré sa nikdy neblokujú.
+5. **V DENIS** (*Sieť → Sieťové prvky → Pridať konektor → SonicWall*): **Základná URL**, **používateľské meno**, **heslo** (ukladá sa zapečatené ako `nac.sonicwall.password`), **meno skupiny adries na blokovanie**, **zóna**, voliteľné **Názov skupiny adries karantény** a adresy, ktoré sa nikdy neblokujú.
 
 ## Čo DENIS zaznamenáva
 
-Riadok účtovnej knihy sa zapíše skôr, než sa čokoľvek zmení (`unconfirmed`), auditný záznam skôr, než sa konektora dotkne, a každá požiadavka, ktorá niečo mení, je krok (prevzatá relácia, vytvorený objekt, zapísaná skupina, commit, zahodenie, ukončená relácia). Uvoľnenie alebo automatický koniec odstraňuje podľa mena a robí commit; ak SonicOS odmietne, alebo prekážajú čakajúce zmeny, akcia zostáva aktívna a DENIS to skúša znova s rastúcimi prestávkami a povie vám to. Uvoľnenie akcie, ktorej odpoveď na commit sa stratila, neodmieta pre čakajúce zmeny, lebo môžu byť jej vlastné.
+Riadok účtovnej knihy sa zapíše skôr, než sa čokoľvek zmení (`unconfirmed`), auditný záznam skôr, než sa konektora dotkne, a každá požiadavka, ktorá niečo mení, je krok (prevzatá relácia, vytvorený objekt, zapísaná skupina, commit, zahodenie, ukončená relácia). Uvoľnenie alebo automatický koniec odstraňuje podľa mena a robí commit; ak SonicOS odmietne, alebo prekážajú čakajúce zmeny, akcia zostáva aktívna a DENIS to skúša znova s rastúcimi prestávkami a povie vám to. Uvoľnenie akcie, ktorej odpoveď na commit sa stratila, neodmieta pre čakajúce zmeny, lebo môžu byť jej vlastné; keď DENIS zmenu prečíta späť a nič nečaká, toto sa končí a čakajúce zmeny iného administrátora uvoľnenie zdržia ako zvyčajne (4.10.1).
+
+Keď commit uvoľnenia nedostane odpoveď, ďalšie uvoľnenie pošle commit znova, ak zoznam čakajúcich zmien menuje objekt DENIS alebo skupinu. Kým čokoľvek čaká, blokovanie, ktoré už v skupine nie je, znamená „nevie určiť“, nie „preč“, a blokovanie, ktoré v skupine stále je, sa nikdy nečíta ako odstránené. Keď DENIS čakajúce zmeny nečíta alebo nemôže, odstránenie sa počíta iba vtedy, keď bol commit, ktorý po ňom nasledoval, prijatý (4.10.1; zdokumentované podľa kódu, neskúšané na skutočnom SonicWalle).
 
 Objekty adries, ktoré nesú tag vašej inštalácie DENIS, ale nepatria žiadnej aktívnej akcii (napríklad po obnovení databázy), sú uvedené ako osirelé s tlačidlom na ich odstránenie. Odstránenie takého objektu ho vyberie z blokovacej aj karanténnej skupiny, zmaže ho a urobí commit. Objekty s tagom inej inštalácie, objekty bez tagu a staré objekty `denis-block-<ip>` sa nikdy neuvádzajú ako objekty DENIS a týmto sa nikdy neodstraňujú.
 
@@ -104,6 +106,9 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 
 Zdokumentované z kódu. Blokovacia skupina, ktorá sa nenájde pod svojím menom, kým objekt adresy DENIS tam stále je, znamená „nevie
 určiť“: uvoľnenie nič neodstráni a zostane otvorené. Pravidelná kontrola rozlišuje zmeneného člena od odstráneného: meno DENIS
-v skupine s inou adresou je odchýlka, preč je len vtedy, keď meno v skupine nie je.
+v skupine s inou adresou je odchýlka, preč je len vtedy, keď meno v skupine nie je. Od 4.10.1 to isté platí pre premenovaný objekt adresy: keď skupina
+obsahuje iný objekt s tou istou adresou, uvoľnenie nič neodstráni, tento objekt pomenuje a zostane otvorené, kým ho zo skupiny nevyberiete alebo mu
+nevrátite meno od DENIS. Dva druhy členov sa zaň nepovažujú a zostanú v skupine nedotknuté: člen, ktorý mal adresu už pred blokovaním (zapíše sa pri
+blokovaní), a každý, ktorý tam je po tom, čo DENIS svoj vlastný objekt sám odstránil. Kým je taký objekt v skupine, adresa ním zostáva blokovaná.
 
-<!-- source-sha256: 30ddc2ee5df88b8f2aa1d12ba2891800eb33f0c01be84d454b8e6068d4ed9164 -->
+<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->

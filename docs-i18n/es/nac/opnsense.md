@@ -36,8 +36,8 @@ OPNsense aplica **todos** los cambios guardados en sus reglas a la vez. Un cambi
 1. **Alias de bloqueo.** En OPNsense cree un alias de cortafuegos de tipo *Host(s)* (*Firewall → Aliases*) dedicado a los bloqueos de DENIS, y una **regla de bloqueo** que lo use (como origen o destino, según necesite), arriba en las reglas. DENIS nunca crea ni edita esta regla. El alias puede estar vacío; tiene que existir.
 2. **Alias de cuarentena (opcional).** Cree un segundo alias de tipo *Host(s)* y **sus propias reglas** para él: permita lo que necesita un dispositivo en cuarentena (DHCP, DNS, NTP, el servidor de remediación) y deniegue el resto. DENIS nunca las crea. Escriba el nombre del alias en *Nombre del alias de cuarentena (opcional)*. Déjelo vacío para desactivar la cuarentena.
 3. **Usuario de la API.** Cree un usuario para DENIS (*System → Access → Users*) y dele solo los privilegios que necesita; después cree su clave y secreto de API. Lectura y escritura: *Firewall: Alias: Edit* (entradas de alias) y, para los bloqueos de flujo, *Firewall: Rules: Edit* y *Firewall: Automation: Filter*. Lectura: *Diagnostics: Interfaces* (para leer las direcciones propias del cortafuegos) y *Diagnostics: Firewall* (estados). Aplicar el filtro necesita el privilegio *Firewall: Rules*. Permita el usuario de la API solo desde la dirección de DENIS si su OPNsense puede restringirlo.
-4. *Red → Equipos* → **OPNsense** → **Añadir…**: URL base, clave de API, secreto de API, nombre del alias de bloqueo, *No bloquear nunca estas direcciones IP* (el propio DENIS, la puerta de enlace, el OPNsense) y, opcionalmente, el alias de cuarentena.
-5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas en este OPNsense. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna regla mientras esté desactivado. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
+4. *Red → Equipos* → **OPNsense** → **Añadir…**: URL base, clave de API, secreto de API, nombre del alias de bloqueo, *No bloquear nunca estas direcciones IP* (el propio DENIS, la puerta de enlace, el OPNsense) y, opcionalmente, el alias de cuarentena. OPNsense suele tener un certificado autofirmado: deje marcado *Verificar el certificado TLS* y péguelo como PEM en *Certificado fijado*.
+5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este cortafuegos* solo si acepta que DENIS escriba reglas en este OPNsense. Está desactivado de forma predeterminada, y DENIS no creará ninguna regla mientras esté desactivado; una regla creada antes se retira igualmente al liberar su acción. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Cómo se coloca un bloqueo de flujo
 
@@ -92,4 +92,17 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 * Todo camino de escritura toma la retención del dispositivo (un cambio cada vez por OPNsense), como en FortiGate y PAN-OS. El alias
   de bloqueo es solo de DENIS: una dirección que otra persona haya añadido en él la retira la liberación de DENIS de esa misma dirección.
 
-<!-- source-sha256: f9275e6996a3e65f4666f0d27e837d354b5f31a6f1483ab7fb541432c6163541 -->
+## 4.10.1: una regla cuya descripción se editó
+
+Documentado a partir del código; no probado en un OPNsense real.
+
+* La regla de denegación de DENIS renombrada en el cortafuegos, con el texto *DENIS managed* todavía en su
+  descripción, es una desviación; la liberación la quita.
+* Cuando ese texto tampoco está, la regla mantiene la acción abierta: DENIS la conoce por el id que le dio OPNsense,
+  pero sin el texto no la borra. Una regla de bloqueo que usted mismo añadió para el mismo tráfico tiene otro id y no
+  retiene la liberación. Solo cuando DENIS nunca supo el id (se perdió la respuesta) mantiene abierta la acción
+  cualquier regla de bloqueo para el mismo tráfico que no estaba en el momento del plan. Bórrela en OPNsense, aplique
+  y libere la acción de nuevo; para conservar la regla, cierre la acción con *Resuelto a mano*. Las acciones hechas
+  antes de la 4.10.1 no tienen lista de las reglas de entonces y se juzgan como antes.
+
+<!-- source-sha256: 8af6f5722b58249ff70ab77c7756d855dd913b335760fc4e81ec80f824467ee5 -->

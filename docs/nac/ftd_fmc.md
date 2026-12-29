@@ -58,13 +58,13 @@ Dynamic object changes need none of this and are not held back by other people's
 5. **Devices to deploy to** (network group and flow modes): the FTD devices by name or ID, as FMC shows them.
 6. **Access policy** (flow blocks only): the name of the access policy DENIS writes its deny rules into.
 7. *Network → Equipment* → **Cisco Secure Firewall Management Center (FMC)** → **Add…**: base URL, user name, password, optionally the domain, the objects and groups above, the devices, the policy, *Never block these IP addresses* (DENIS itself, the gateway, the FMC, the FTD management addresses). With a self-signed FMC certificate paste the certificate into *Pinned FMC certificate* instead of switching verification off.
-8. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes access rules on this firewall. It is off by default, and DENIS will not create or delete any rule while it is off. Turning it on needs your password again and is written to the audit log. A wrong deny rule can cut off traffic.
+8. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes access rules on this firewall. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. Turning it on needs your password again and is written to the audit log. A wrong deny rule can cut off traffic.
 
 ## How a flow block is shaped
 
 The rule is `denis-<tag>-<id>`, action **BLOCK** (not block-with-reset), source one host object `denis-<tag>-<id>-src`, destination `denis-<tag>-<id>-dst`, and for a protocol the destination port literal (TCP is protocol 6, UDP 17, a single port or a range, or the whole protocol when no port is given), logged at the start of the connection. It is created in the mandatory section with *insert before rule 1*, so it stands first. DENIS then reads the rules back: only DENIS's own rules (same owner tag) may stand before it. If it did not land at the top, DENIS removes it and the action ends *failed*. After the deployment it checks the same thing again. An empty policy takes no position. The regular check of active actions reads the rules in the access policy the action wrote them into (its id is recorded), not the one the settings name today; an FMC that cannot be reached, refuses the sign-in or answers an error is *cannot tell*, never *removed* (4.6.1).
 
-Rules that the policy inherits from a parent access policy, and prefilter rules, are evaluated before the rules of this policy and can still allow the flow. DENIS cannot see them; the plan says so. FTD access rules match the addresses before translation, so a destination behind a destination NAT is matched by its public address. Connections that are already open may continue until the device re-evaluates them.
+Rules that the policy inherits from a parent access policy, and prefilter rules, are evaluated before the rules of this policy and can still allow the flow. DENIS cannot see them; the plan says so. FTD access rules match the real (untranslated) addresses, so a destination behind a static NAT is matched by its real address, not by its public one: name the real address in the block (documented by Cisco for the ASA and shown in its examples for the FTD; not verified by us on a device). Connections that are already open may continue until the device re-evaluates them.
 
 ## Tokens, domains and limits of the API
 
@@ -175,3 +175,25 @@ Documented from the code; not tried on an FMC.
   the first domain. A block made before 4.6.2 records no domain and reads "gone" only while DENIS signs in to the
   account's default domain; in another domain it is "cannot tell" with its own sentence (nothing need have changed:
   DENIS cannot tell which domain the block was made in), and a person checks on the FMC and marks the action resolved.
+
+## 4.10.1: what waits for a deployment, renamed devices and policies
+
+Documented from the code; not tried on a real FMC unless said above.
+
+* **A removal that is not deployed is not a release.** When DENIS stopped during a deployment and the deployment of the removal
+  then fails or does not finish, the action stays open, however often the release is tried. While a change of the group or the
+  access policy still waits for deployment, the regular check answers "cannot tell", never "gone".
+* **Nothing to deploy right after a change.** When the FMC lists no change to deploy although DENIS has just changed the group
+  or the policy, DENIS reads the list again a few times. If it stays empty the outcome is open (unconfirmed), not done: either
+  the list is late, or none of the devices in the settings uses that group or policy.
+* **Devices** are remembered by their id, so a device renamed on the FMC does not stop a release. When the FMC no
+  longer lists one of the action's devices, the release removes the block and deploys to the others, but the action stays
+  open and names the missing device: DENIS cannot tell whether that one still blocks. Check it, then close the action with
+  *Resolved by hand* and tick that you removed it; the audit log records that DENIS could not check the device. Actions made
+  before 4.10.1 have only the names.
+* **A renamed group or access policy** is found by its id, and DENIS's own pending change is recognised under the new name.
+* **DENIS's host renamed on the FMC** stays in the group and still blocks. DENIS finds it there by the marker in its
+  description, shows a deviation that names it, and the release takes it out of the group, deletes it and deploys. Best guess
+  (not tried on an FMC): the group lists the host under its new name.
+* **Orphans:** when the deployment of a removed object fails, the object stays in the list as "removal not deployed", and removing
+  it again repeats the deployment. Without a device list a rule, or a host that is in the group, is not removed.

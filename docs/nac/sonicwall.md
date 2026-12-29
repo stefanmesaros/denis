@@ -4,7 +4,7 @@ Status: **Experimental.** Everything below was built from SonicWall's published 
 
 **SonicOS Gen7 / SonicOSX 7.x only.** Every working address-object and address-group example SonicWall publishes is marked for 7.X firmware. Gen6 is not implemented and not assumed to work.
 
-Lab use: the old block (*Block device*, the address group) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. The quarantine is new in 4.1 and needs that switch and also *Allow experimental enforcement actions*. Testing, reading and releasing always work.
+Lab use: the old block (*Block device*, the address group) is allowed only while an administrator has switched on *Allow Experimental connectors (lab use)* under *Settings → Response policy*. The quarantine is new in 4.1 and needs that switch and also *Allow experimental actions (lab use)*. Testing, reading and releasing always work.
 
 Besides the connector's own refusals, every action through it is refused for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, for DNS and directory servers, for anything in *Never block these IP addresses*, and for the address you are using to reach the console. Release is never refused for these reasons.
 
@@ -48,7 +48,9 @@ Check these against SonicWall's documentation for your firmware version before r
 
 ## What DENIS records
 
-The ledger row is written before anything changes (`unconfirmed`), the audit entry before the connector is touched, and each request that changes something is a step (session taken over, object created, group written, commit, discard, session ended). A release or an automatic end removes by name and commits; if SonicOS refuses, or pending changes are in the way, the action stays active and DENIS tries again, with growing waits, and tells you. A release of an action whose commit answer was lost does not refuse because of pending changes, since they may be its own.
+The ledger row is written before anything changes (`unconfirmed`), the audit entry before the connector is touched, and each request that changes something is a step (session taken over, object created, group written, commit, discard, session ended). A release or an automatic end removes by name and commits; if SonicOS refuses, or pending changes are in the way, the action stays active and DENIS tries again, with growing waits, and tells you. A release of an action whose commit answer was lost does not refuse because of pending changes, since they may be its own; once DENIS has read the change back with nothing pending, that ends, and another administrator's pending changes hold the release back as usual (4.10.1).
+
+When the commit of a release gets no answer, the next release sends the commit again if the pending list names DENIS's object or the group. While anything is pending, a block that is no longer in the group is "cannot tell", not "gone", and a block still in the group is never read as removed. When DENIS does not read the pending changes or cannot, a removal counts only when the commit that followed it was accepted (4.10.1; documented from the code, not tried on a real SonicWall).
 
 Address objects that carry your DENIS install's tag but belong to no active action (for example after a database restore) are listed as orphans, with a button to remove them. Removing one takes it out of the block and quarantine groups, deletes it and commits. Objects with another install's tag, objects without a tag, and the old `denis-block-<ip>` objects are never listed as DENIS's and never removed by this.
 
@@ -102,4 +104,15 @@ The console shows a short line under each field and a short note behind its (i).
 
 Documented from the code. A block group not found under its name while DENIS's address object is still there is "cannot
 tell": the release removes nothing and stays open. The regular check tells a changed member from a removed one: DENIS's name
-in the group with another address is a deviation, gone only when the name is not in the group.
+in the group with another address is a deviation, gone only when the name is not in the group. Since 4.10.1 the same goes for a
+renamed address object: when the group holds another object with the same address, the release removes nothing, names that
+object and stays open, until you take it out of the group or give it back DENIS's name. Two kinds of member are not taken for
+it and stay in the group untouched: one that had the address before the block (noted when the block is made), and any that is there once
+DENIS has taken its own object out itself. While such an object is in the group the address stays blocked by it.
+
+## 4.10.1: commits of a release
+
+After a commit whose answer was lost, a release commits only when every change that waits on the SonicWall names DENIS's own
+object or the group. A change of somebody else holds the release back and is neither committed nor discarded. An answer about
+pending changes that DENIS cannot read is "cannot tell", never "nothing waits". With the check of pending changes switched
+off in the settings DENIS does not ask.

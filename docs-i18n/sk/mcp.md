@@ -45,7 +45,7 @@ Konzola zobrazí toto vyhlásenie a príklad polí, ktoré môže každý nástr
   upozornení a zariadení). Každé iné miesto ostáva prázdne, napríklad „Incident #12 resolved by {actor}“ alebo
   „{user} changed {changes}“; veta, ktorá nie je uvedená, neprepustí žiadne miesto (overené testami).
 
-Presný zoznam pre každý nástroj je v `docs/mcp-tools.json` (generovaný z programu, documented).
+Presný zoznam pre každý nástroj je v `docs/mcp-tools.json` (generovaný z programu, zdokumentované).
 
 ## Zapnutie a vypnutie
 
@@ -94,7 +94,7 @@ cez `--ca`. Obyčajné `http://` sa prijíma iba pre konzolu na tom istom počí
 ako jeden riadok na štandardný výstup, loguje na štandardný chybový výstup, neotvára žiadny listener a neuchováva
 žiadny stav.
 
-Pre Claude Desktop je to položka v jeho konfigurácii MCP (`claude_desktop_config.json`, `mcpServers`; documented
+Pre Claude Desktop je to položka v jeho konfigurácii MCP (`claude_desktop_config.json`, `mcpServers`; zdokumentované
 výrobcom, umiestnenie súboru sa overuje v etape 0 pred vydaním):
 
 ```json
@@ -143,12 +143,13 @@ orezaný na povolený zoznam polí. Žiadny nástroj nezapisuje, nekoná, neexpo
 
 Každá odpoveď je jedna obálka: `tool`, pevné `notice`, `as_of` (čas čítania, UTC), `item` alebo `items`, `rows`,
 `total` tam, kde ho čítanie pozná, `truncated`, `next_cursor`, `suspicious` a `console_path` (kde je záznam v
-konzole). Strana obsahuje predvolene 25 riadkov a najviac 100; výsledok má najviac 64 KiB. Strana, ktorá by prekročila
-limit, skončí na poslednom riadku, ktorý sa zmestí, a povie `truncated: true` s kurzorom na ďalšiu stranu; riadky sa
-nikdy nezahadzujú potichu. `list_alerts` stránkuje podľa času a id (`before_id` cesty, 4.9.0), takže prejde aj cez
-sekundu, ktorá obsahuje viac ako 1 000 upozornení; `truncated: true` bez kurzora ostáva pre prípad, keď čítanie
-oreže samotná cesta (zúžte otázku cez `since`, `until`, `kind` alebo `device_id`). Kurzor je viazaný na svoj
-nástroj, argumenty a token a vyprší, keď sa DENIS reštartuje alebo sa dvojica prepne („začnite znova“).
+konzole). Strana obsahuje predvolene 25 riadkov a najviac 100; výsledok má najviac 32 KiB (celá odpoveď, ktorá ho
+nesie dvakrát, 80 KiB). Strana, ktorá by prekročila limit, skončí na poslednom riadku, ktorý sa zmestí, a povie
+`truncated: true` s kurzorom na ďalšiu stranu; riadky sa nikdy nezahadzujú potichu. `list_alerts` stránkuje podľa času
+a id (`before_id` cesty, 4.9.0), takže prejde aj cez sekundu, ktorá obsahuje viac ako 1 000 upozornení; `truncated:
+true` bez kurzora ostáva pre prípad, keď čítanie oreže samotná cesta (zúžte otázku cez `since`, `until`, `kind` alebo
+`device_id`). Kurzor je viazaný na svoj nástroj, argumenty a token a vyprší, keď sa DENIS reštartuje alebo sa dvojica
+prepne („začnite znova“).
 
 ## Čo nikdy nie je dostupné
 
@@ -219,11 +220,12 @@ klienta. **Nikdy** vrátenú hodnotu, hľadaný text, adresu, kurzor, token ani 
 * **Odhaliteľná zmena iba samotného súboru**: každý riadok nesie hash riadka pred ním a každých 5 minút s volaniami
   dostane auditný záznam jeden riadok `mcp.calls` na token s hashom posledného riadka. **Nastavenia, AI, Asistenti,
   ktorí čítajú DENIS (MCP), Volania nástrojov** vypisuje súbory, ukazuje ich riadky a kontroluje súbor: `ok`,
-  `broken_at` (prvý riadok, ktorý nesedí), `no_anchor` (žiadny auditný riadok ho ešte nepomenúva) alebo
-  `cannot_tell` (zapísal ho druhý počítač dvojice s vysokou dostupnosťou). Niekto, kto môže meniť súbory aj
-  databázu, môže zmeniť oboje; posielanie auditného záznamu do SIEM drží kotvy mimo stroja. Riadky za najnovšou
-  kotvou (najviac 5 minút) sa dajú odrezať bez povšimnutia až do ďalšej.
-* **Export**: správca zákazníka môže stiahnuť súbor tak, ako je (auditované `mcp.log_exported`; keď sa tento
+  `broken_at` (prvý riadok, ktorý nesedí), `no_anchor` (žiadny auditný riadok ho ešte nepomenúva) alebo `cannot_tell`
+  (zapísal ho druhý počítač dvojice s vysokou dostupnosťou). Niekto, kto môže meniť súbory aj databázu, môže zmeniť
+  oboje; posielanie auditného záznamu do SIEM drží kotvy mimo stroja. Riadky za najnovšou kotvou (najviac 5 minút) sa
+  dajú odrezať bez povšimnutia až do ďalšej; kotvou je aj riadok, ktorý súbor uzatvára (`mcp.log_closed`, zapísaný pri
+  bežnom zastavení alebo pri ďalšom štarte po páde) (4.10.1).
+* **Exportovať**: správca zákazníka môže stiahnuť súbor tak, ako je (auditované `mcp.log_exported`; keď sa tento
   auditný riadok nedá zapísať, stiahnutie sa odmietne, `503 mcp_audit_failed`). Technik MSP môže súbory vypísať a
   skontrolovať, nie čítať ich riadky ani ich exportovať (`403 mcp_remote_never`).
 
@@ -231,7 +233,7 @@ klienta. **Nikdy** vrátenú hodnotu, hľadaný text, adresu, kurzor, token ani 
 
 * **Skrytý text môže zmiasť model.** Mená zariadení, bannery a poznámky píše ten, kto zariadenie ovláda. DENIS ich
   dáva pod `observed`, čistí ich a skrýva to, čo vyzerá ako pokyn; to znižuje šancu, že model skrytý text
-  poslúchne, neodstraňuje ju (best guess: pre tieto nástroje neodmerané).
+  poslúchne, neodstraňuje ju (najlepší odhad: pre tieto nástroje neodmerané).
 * **Iné nástroje v tom istom asistentovi** môžu poslať, čo DENIS odpovedal, inde alebo podľa toho konať. DENIS ich
   nevidí ani neobmedzí; rozhodnite, ktoré nástroje budú pri DENIS v tom istom asistentovi.
 * **Zhrnutie asistenta nie je dôkaz.** Môže byť nesprávne, staré alebo neúplné; odpovede hovoria, kedy boli
@@ -259,4 +261,4 @@ Všetko z tohto, napísané tu s dôkazmi: človek to použil s dvoma skutočný
 injekcií prešiel cez skutočného klienta a zapísalo sa, čo model urobil; bezpečnostná kontrola nenašla nič otvorené;
 jedno vydanie sa s ním zapnutým používalo.
 
-<!-- source-sha256: 709860c4c8fde91bb7d0f31fde454fa9c565ac99cd32c87bfff6ded6dc70238a -->
+<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->

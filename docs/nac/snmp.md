@@ -103,8 +103,8 @@ through another switch needs that switch added too. Traffic does not have to pas
 5. **Try it on a harmless device.** Open a test client's panel, *Respond…* → *Disable port*, duration **5 minutes**, type
    the port's name (for example `Gi1/0/5`), your reason and your password. Expect: the client loses its link;
    `show interfaces Gi1/0/5 status` says *disabled*; `show running-config interface Gi1/0/5` shows `shutdown`. After the five
-   minutes (plus about 30 seconds) the port comes back by itself. Then try **Release** before the end, and **Extend…** (the
-   new duration counts **from now**). For the quarantine: *Respond…* → move the port to the quarantine VLAN;
+   minutes (plus about 30 seconds) the port comes back by itself. Then try **Release** before the end, and **Extend…** (add
+   time to what remains, or set a new end from now). For the quarantine: *Respond…* → move the port to the quarantine VLAN;
    `show vlan id 99` lists the port; release puts it back in its VLAN exactly as it was.
 
 **If something fails**
@@ -188,7 +188,7 @@ fewer rows (this switch does).
 * **A duration** (minutes, hours, days or permanent; the default is one hour). A permanent action needs a tick. When
   the time is up DENIS puts the port back, even while port control is switched off; the expiry job waits 30 seconds longer
   than the time set and only runs on the active HA node.
-* **Extend** sets the new end **from now** (not added to the old end) and needs your password. **Release** needs no password.
+* **Extend** adds time to what remains, or sets a new end counted from now ([how](../enforcement.md#active-responses)), and needs your password. **Release** needs no password.
 * **Drift:** a port that someone changed in the meantime (`no shutdown`, another VLAN) is recorded as *removed elsewhere* and
   never changed back by DENIS. An answer that did not arrive leaves the action *not confirmed*: use **Check now**.
 * **Persistence:** the change is in the running configuration only; DENIS never saves it. A switch restart returns the port to
@@ -271,7 +271,7 @@ read regularly.
 ### Disable port (`if_admin_status`)
 
 The same refusals, the same re-read of the forwarding table and the same warnings to tick (several devices, a neighbour
-that is not a switch, nothing seen) as the old button. It is validated on the Catalyst 2960-X and was validated earlier
+that is not a switch, nothing seen) as the old button, and since 4.10.1 one for a DNS or directory server behind the port. It is validated on the Catalyst 2960-X and was validated earlier
 for the SET and the read-back on the D-Link switch (2026-10-01). Undo data: the port was **on** (DENIS never disables a
 port that is already off).
 
@@ -315,7 +315,8 @@ with its own opt-in, write test, proofs and read-back of the VLAN port lists.
 * a port **already in the quarantine VLAN**;
 * no quarantine VLAN set for the switch, or the *tested* tick missing.
 
-A warning you must tick: an **OT** device behind the port (noise profile OT), and the cases above marked as warnings.
+A warning you must tick: an **OT** device behind the port (noise profile OT), and the cases above marked as warnings. A **DNS or directory server** behind the port is such a warning too, for the
+quarantine and for *Disable port* (4.10.1, code `server_behind_port`): it goes off the network with the port.
 
 **Bounce** (off by default). The dialog can switch the port off and on once after the move (`ifAdminStatus` down, then up)
 so that the device asks for an address again, and does the same after the move back. Leave it off for a device with a
@@ -358,7 +359,7 @@ real switch.
   `eth0`, `oobm` and `mgmt-intf` are the switch's management port and refused. So is the port that holds the address DENIS
   reaches the switch at (`ipAdEntIfIndex`, IPv4 only), a routed port.
 * **One write sequence per switch at a time.** A block, a release and the standard write test of one switch wait for each
-  other (a block or a release waits up to 30 seconds, then goes on). The write test never picks a port an active action of
+  other (a block or a release waits up to 30 seconds and is then refused before anything is sent; before 4.6.1 it went on). The write test never picks a port an active action of
   DENIS is about.
 * **A second action on a port** is refused with what DENIS is doing there: disabled, moved to the quarantine VLAN, or a write
   test running.
@@ -366,8 +367,7 @@ real switch.
   covers the authentication protocol, the privacy protocol and the privacy password too. After the update to 4.5, run the
   generic write test again on an SNMPv3 switch that uses the generic control.
 
-Not changed: DENIS still does not notice a switch restart as such (the next read-back reports the change as made
-elsewhere), and does not look at whether someone saved the running configuration.
+DENIS notices a switch restart at the next read-back (see above, *A port is back after a switch restart*); it does not look at whether someone saved the running configuration.
 
 ### What is verified, and what is not
 
@@ -409,8 +409,9 @@ All of these, checked when the plan is made and again right before the write:
    your password. It is bound to the switch's address. Switching it off is one click and needs nothing more. Audited as
    `nac.generic.control`.
 2. **The generic write test passed** on this switch as it is now (below). A new address, a new write credential, or a
-   different make or model in the switch's answers make the test stale, and DENIS refuses until it passes again.
-3. **Experimental actions are allowed** (*Settings → Enforcement*, *Allow experimental actions (lab use)*), unless the
+   different make or model in the switch's answers make the test stale, and DENIS refuses until it passes again. A new
+   test that does not finish, or whose result cannot be stored, suspends the older pass as well (4.10.1).
+3. **Experimental actions are allowed** (*Settings → Response policy*, *Allow experimental actions (lab use)*), unless the
    model is in the validated table (empty today).
 4. **A person asks for it.** A rule or Autopilot never uses the generic control.
 5. **DENIS can prove the port is an access port**, from what the switch itself answers (see
@@ -498,3 +499,20 @@ one the switch never answered (an SNMPv2c agent stays silent on a wrong communit
 switch answered the SET without an error; no answer, or an answer that did not confirm the value, is "unconfirmed" with the
 SET's own sentence (documented from the code; a wrong community answered by silence is documented SNMP behaviour, best guess
 for a given switch).
+
+## 4.10.1: a bounce that did not finish
+
+Documented from the code; not tried by stopping DENIS on a real switch.
+
+A quarantine or its release may switch the port off and on. When DENIS stops, or loses its lease, between the two halves, the
+port stays off because of DENIS. This is now recognised for a release as well as for the quarantine: the action is not
+"released" while the port is off, the regular check shows it as a deviation, and the next release switches the port on. A port
+a person switched off after a finished bounce stays off, as before. When the switch does not say whether the port is on, a
+step says so; it is not recorded as "off".
+
+## 4.10.1: a DNS or directory server behind the port
+
+Switching a port off and moving it to the quarantine VLAN warn when a DNS or directory (Active Directory) server is behind the
+port: one whose type a person set, or one that only looks like it by an open port or a guessed type. You tick the warning to go
+on; automation never does. When the details of a device behind the port cannot be read, the plan refuses. A server that became
+known between the plan and the apply stops the apply, and nothing is sent to the switch.

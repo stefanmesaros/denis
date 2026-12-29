@@ -36,8 +36,8 @@ OPNsense wendet **jede** gespeicherte Änderung an seinen Regeln auf einmal an. 
 1. **Block-Alias.** Legen Sie in OPNsense einen Firewall-Alias vom Typ *Host(s)* (*Firewall → Aliases*) an, der den Sperren von DENIS gewidmet ist, und eine **Sperrregel**, die ihn verwendet (als Quelle oder Ziel, wie Sie es brauchen), weit oben in den Regeln. DENIS legt diese Regel nie an und ändert sie nie. Der Alias darf leer sein; er muss existieren.
 2. **Quarantäne-Alias (optional).** Legen Sie einen zweiten Alias vom Typ *Host(s)* und **Ihre eigenen Regeln** dafür an: Erlauben Sie, was ein Gerät in Quarantäne braucht (DHCP, DNS, NTP, den Remediation-Server), und sperren Sie den Rest. DENIS legt diese nie an. Tragen Sie den Alias-Namen unter *Name des Quarantäne-Alias* ein. Lassen Sie ihn leer, um die Quarantäne auszuschalten.
 3. **API-Benutzer.** Legen Sie einen Benutzer für DENIS an (*System → Access → Users*) und geben Sie ihm nur die Rechte, die er braucht, und erstellen Sie dann seinen API-Schlüssel und sein Secret. Lesen und Schreiben: *Firewall: Alias: Edit* (Alias-Einträge) und, für Datenflusssperren, *Firewall: Rules: Edit* und *Firewall: Automation: Filter*. Lesen: *Diagnostics: Interfaces* (um die eigenen Adressen der Firewall zu lesen) und *Diagnostics: Firewall* (States). Das Anwenden des Filters braucht das Recht *Firewall: Rules*. Erlauben Sie den API-Benutzer nur von der Adresse von DENIS aus, wenn Ihre OPNsense das einschränken kann.
-4. *Netzwerk → Ausstattung* → **OPNsense** → **Hinzufügen…**: Basis-URL, API-Schlüssel, API-Secret, Name des Block-Alias, *Diese IP-Adressen nie blockieren* (DENIS selbst, das Gateway, die OPNsense) und optional den Quarantäne-Alias.
-5. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln auf dieser OPNsense schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+4. *Netzwerk → Ausstattung* → **OPNsense** → **Hinzufügen…**: Basis-URL, API-Schlüssel, API-Secret, Name des Block-Alias, *Diese IP-Adressen nie blockieren* (DENIS selbst, das Gateway, die OPNsense) und optional den Quarantäne-Alias. OPNsense hat meist ein selbstsigniertes Zertifikat: Lassen Sie *TLS-Zertifikat prüfen* angekreuzt und fügen Sie es als PEM in *Fest hinterlegtes Zertifikat* ein.
+5. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Regeln auf dieser OPNsense schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Wie eine Datenflusssperre platziert wird
 
@@ -89,7 +89,20 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 * **Eine Sperrregel, die jemand** unter eine andere Floating-Regel **verschoben**, deaktiviert oder bearbeitet hat, lässt die Aktion mit einem Hinweis aktiv;
   das Aufheben entfernt sie. Nur verschwundene Regeln schließen die Aktion.
 * Nur die **Sperr**-Regeln von DENIS zählen als „Regeln von DENIS vor dieser“.
-* Jeder Schreibweg nimmt die Gerätesperre (eine Änderung zur Zeit je OPNsense), wie bei FortiGate und PAN-OS. Der Block-
-  Alias gehört DENIS allein: Eine Adresse, die jemand anderes darin aufgenommen hat, wird beim Aufheben derselben Adresse durch DENIS entfernt.
+* Jeder Schreibweg nimmt die Gerätesperre (eine Änderung zur Zeit je OPNsense), wie bei FortiGate und PAN-OS. Der Block-Alias gehört DENIS allein: Eine Adresse, die jemand anderes darin aufgenommen hat, wird beim Aufheben derselben Adresse durch DENIS entfernt.
 
-<!-- source-sha256: f9275e6996a3e65f4666f0d27e837d354b5f31a6f1483ab7fb541432c6163541 -->
+## 4.10.1: eine Regel, deren Beschreibung bearbeitet wurde
+
+Aus dem Code dokumentiert; nicht auf einer echten OPNsense ausprobiert.
+
+* Die auf der Firewall umbenannte Sperrregel von DENIS, deren Beschreibung noch den Text *DENIS managed* enthält, ist
+  eine Abweichung; das Aufheben entfernt sie.
+* Ist auch dieser Text weg, hält die Regel die Aktion offen: DENIS kennt sie über die ID, die OPNsense ihr gegeben
+  hat, löscht sie ohne den Text aber nicht. Eine Sperrregel, die Sie selbst für denselben Verkehr hinzugefügt haben,
+  hat eine andere ID und hält das Aufheben nicht auf. Nur wenn DENIS die ID nie erfahren hat (die Antwort ging
+  verloren), hält jede Sperrregel für denselben Verkehr, die beim Plan nicht da war, die Aktion offen. Löschen Sie sie
+  in OPNsense, wenden Sie die Änderung an, und heben Sie die Aktion erneut auf; um die Regel zu behalten, schließen
+  Sie die Aktion mit *Von Hand gelöst*. Vor 4.10.1 gemachte Aktionen haben keine Liste der damaligen Regeln und werden
+  wie zuvor beurteilt.
+
+<!-- source-sha256: 8af6f5722b58249ff70ab77c7756d855dd913b335760fc4e81ec80f824467ee5 -->

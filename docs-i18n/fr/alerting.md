@@ -107,6 +107,11 @@ base de données et envoyé depuis celle-ci ; vous pouvez donc voir où il en es
   canal donne un nouvel essai à ses messages abandonnés récents. Les réponses de Telegram sont lues de la même façon (4.5) : un
   bot bloqué, un jeton révoqué, une discussion qui n’existe pas et un canal pas encore appairé sont des refus ; le
   *retry after N* propre à Telegram est respecté.
+* **Modifier un canal e-mail :** un champ de mot de passe vide conserve le mot de passe enregistré (4.10.1 ; auparavant,
+  la console en envoyait un vide, ce qui le supprimait : si le courrier s’est arrêté après que vous avez modifié le
+  canal, saisissez de nouveau le mot de passe).
+* **Telegram** (*Réglages → Notifications*, 4.10.1) : collez le jeton d’un bot créé avec @BotFather. Le canal n’envoie
+  rien tant que son chat n’est pas appairé sous *Autopilot → Approbation par téléphone*.
 * **Récapitulatifs vers PagerDuty :** chaque récapitulatif (une tempête d’alertes, un arriéré) est son propre incident PagerDuty, et le récapitulatif
   d’un arriéré porte la gravité et le score de l’alerte la plus grave qu’il contient, pas de la première (4.5).
 * Le **Test** d’un canal PagerDuty résout l’incident d’essai juste après l’avoir ouvert ; un test vers le webhook générique
@@ -132,6 +137,13 @@ Chaque canal a un réglage **Quelles alertes** :
   n’avait jamais utilisé. Les événements courants ne sont jamais envoyés : ils sont dans la console et dans le résumé quotidien.
 * **Toute alerte à partir du score minimal** est ce qu’un canal a toujours fait. Un canal qui existait avant ce
   réglage le conserve ; la mise à niveau ne change rien à ce que reçoit un récepteur d’astreinte tant que vous ne le modifiez pas sur le canal.
+
+Un canal qui ne prend que le résumé quotidien, ou dont la politique est *Autopilot*, ne reçoit aucun message sur les
+incidents (4.10.1) : le résumé et les propres messages d’Autopilot les portent. Un canal qui ne prend que les alertes
+importantes et qui est réglé sur les incidents ne reçoit un incident que lorsqu’au moins une de ses alertes est
+importante ou que sa priorité est *agir maintenant* (4.10.1 ; auparavant, tout incident à partir du score minimal du
+canal). Un incident qui passe à *agir maintenant* plus tard est envoyé à ce moment-là, et une alerte importante qui
+rejoint un incident que le canal n’a pas reçu est envoyée seule.
 
 ## Autopilot et vos canaux
 
@@ -185,7 +197,7 @@ vers un canal.
   Règles (administrateurs) et la règle alerte de nouveau ; à son expiration, il en va de même. Elle ne couvre jamais les types ci-dessus
   qui ne sont jamais gardés discrets, les alertes de revendication d’adresse et de nouvel appareil, une alerte avec un port risqué, une adresse d’une liste de menaces ou
   un transfert volumineux, vos propres règles (elles ont leurs propres exceptions) ni une alerte industrielle de gravité élevée ; le
-  choix « tout l’appareil » ne couvre non plus aucune alerte industrielle ou de gravité élevée.
+  choix « tout l’appareil » ne couvre non plus aucune alerte industrielle ou de gravité élevée. Pour une alerte qu’elle ne peut jamais couvrir, la boîte de dialogue le dit et explique pourquoi dès son ouverture, sans formulaire (4.10.1) ; un administrateur y trouve à la place le moyen de *Rendre cette règle muette pour cet appareil…*, dont les alertes ne sont alors plus du tout enregistrées.
 * **À quelle fréquence chaque règle a donné lieu à une action** : DENIS conserve, par règle et par jour, combien d’alertes ont été levées, gardées discrètes,
   acquittées comme résolues, fausses ou attendues, fermées automatiquement ou placées dans un incident, et combien personne
   n’a examinées au bout d’une semaine. Ce sont des comptages seulement (aucune adresse), conservés 400 jours quelle que soit la durée de conservation des événements.
@@ -202,7 +214,7 @@ vers un canal.
 * La liste des alertes est ordonnée par **priorité** par défaut : d’abord les alertes d’un incident, puis les types qui ne sont jamais
   gardés discrets, puis le score le plus élevé, puis la plus récente.
 * `GET /api/quiet/counters`, `GET /api/digest` et `GET/PUT /api/noise` lisent et modifient tout cela
-  (voir la référence de l’API) ; `/metrics` a `denis_alerts_quieted_total{kind,reason}` et `denis_digest_devices`.
+  (voir la référence de l’API) ; `/metrics` a `denis_alerts_quieted_total{kind,reason}` et `denis_digest_devices` (le résumé le plus récent de chaque site, additionnés).
 
 Hors ligne, l’outil de rejeu du bruit propre au projet rejoue cette couche de politique sur un export CSV d’alertes, et un second outil
 rend un export partageable en toute sécurité. Aucun des deux ne fait partie du paquet de la version.
@@ -277,7 +289,7 @@ apparaîtra aussi.
 
 *Infrastructure* est une catégorie du centre de notifications (la cloche et ses filtres), utilisée par l’[état des ports](switches.md#état-des-ports--trafic-erreurs-et-redémarrages-expérimental-460)
 (Expérimental) : une liaison surveillée qui est tombée, un commutateur qui a redémarré, un commutateur qui ne peut pas être lu depuis ce serveur, et
-les marques *errors* et *busy* sur un port. Ce sont des **avis, pas des alertes** : ils n’ont pas de score, n’ouvrent jamais d’incident,
+les marques *errors* et *très chargé* sur un port. Ce sont des **avis, pas des alertes** : ils n’ont pas de score, n’ouvrent jamais d’incident,
 ne démarrent jamais de règle de détection, de réponse, de suggestion de blocage ou de proposition d’Autopilot, et ne changent jamais rien sur un
 commutateur. Quel avis parvient à quelle personne et à quel canal est indiqué dans le tableau sous
 [ce qui est annoncé](switches.md#état-des-ports--comment-un-commutateur-est-lu-et-ce-qui-est-annoncé-460). Comme toute catégorie, elle peut être
@@ -372,8 +384,7 @@ destinataires s’y trouvent. Un test refusé répond avec le code `outbound_loc
   ci-dessus sont plus capables et peuvent être modifiés sans redémarrage). Depuis la 4.4, il est conservé dans la base de données comme tout
   canal : les alertes survivent à un redémarrage et à une panne allant jusqu’à 24 heures, et chaque requête porte un en-tête `Idempotency-Key` et
   un en-tête `X-Denis-Event-Id` (le corps est inchangé). Comme les canaux, il est silencieux pendant le mode maintenance et
-  pour un appareil mis en sourdine. `--webhook-volatile` (ou `DENIS_WEBHOOK_VOLATILE=1`) rétablit l’ancien comportement en mémoire pour
-  une version de plus.
+  pour un appareil mis en sourdine. L’option `--webhook-volatile` (la file d’attente en mémoire de la 4.3) ne fait plus rien depuis la 4.10.1 et sera supprimée dans la prochaine version.
 * [Export SIEM (CEF/LEEF/JSON) et OpenObserve](export.md) pour les SIEM et les plateformes de journaux : il a son propre flux distinct
   des **Incidents**, à côté du regroupement par canal ci-dessus.
 * [Incidents](incidents.md) : comment les alertes liées sont regroupées au départ, et ce que signifie la priorité d’un message
@@ -435,7 +446,7 @@ cela n’est pas enregistré ; voir [DNS passif](passive-dns.md#durée-de-vie-et
 où ses connexions ont été enregistrées (`copied_alert` : l’enregistrement n’est pas envoyé par la liaison MSP) ; ou la table était pleine
 (`records_full`). Une alerte qui n’a pas encore deux minutes est `waiting`.
 
-**La limite.** Au plus 50 000 enregistrements sont conservés, chacun d’au plus 24 Ko (meilleure supposition : de 1 à 5 Ko pour la plupart). Tant qu’il y en a autant,
+**La limite.** Au plus 50 000 enregistrements sont conservés, chacun d’au plus 24 Ko (meilleure estimation : de 1 à 5 Ko pour la plupart). Tant qu’il y en a autant,
 ceux qui sont stockés restent et une nouvelle alerte n’en reçoit aucun ; la page Santé le dit et les compte. De la place se libère quand des alertes partent du fait de la
 durée de conservation. Qui peut lire un enregistrement est indiqué sous [Sécurité](security.md#noms-sur-le-réseau-confidentialité).
 
@@ -455,7 +466,7 @@ Depuis la 4.6.0, une alerte s’ouvre dans une seule mise en page, dans cet ordr
   non publique*, *une adresse publique*. La classe est déterminée dans la console à partir de l’adresse elle-même (vérifié dans
   `ui/alert-dialog.js`) ; une longue liste s’arrête après quelques entrées et dit « et N de plus ».
 * **Les conseils**, au plus trois lignes : **Si c'est réel**, **Normal si** et **Étape suivante**, une phrase écrite pour la règle.
-  Les 15 règles qui lèvent le plus souvent en ont un (une meilleure supposition quant à savoir lesquelles : aucun chiffre de terrain n’est collecté) ; pour
+  Les 15 règles qui lèvent le plus souvent en ont un (une meilleure estimation quant à savoir lesquelles : aucun chiffre de terrain n’est collecté) ; pour
   les autres, la troisième ligne est un lien, *Que faire*, vers le conseil complet de la règle, qui est conservé sous *Investiguer* pour
   chaque règle et part toujours inchangé vers l’e-mail et les autres canaux.
 * **Les éléments**, quand la règle en a (éléments de connexion, une connexion depuis Internet, contexte réseau,
@@ -500,4 +511,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Activé (recommandé) : les choses courantes, comme une nouvelle adresse d’un fournisseur qu’un appareil utilise déjà, sont enregistrées comme des événements discrets, comptées dans le résumé quotidien et jamais poussées, au lieu de devenir des alertes. Rien n’est supprimé, et les événements risqués (correspondances avec des listes de menaces, DHCP pirate, balayages de ports, écritures industrielles et autres) ne sont jamais gardés discrets. Désactivé : chaque événement est levé comme une alerte, comme avant.
 * Désactivé par défaut. Quand il est activé, une alerte faible non acquittée qui ne s’est pas reproduite (même appareil, même type, même fournisseur) pendant le nombre de jours choisi est acquittée par le système, notée comme fermée automatiquement dans son historique, et peut être annulée. Les alertes moyennes et élevées, les types risqués et les alertes d’un incident ouvert ne sont jamais fermés ainsi.
 
-<!-- source-sha256: 226330bc72a49cac8a11013ad8676f8224f0a2475c780e4fbf6b5d04092012cc -->
+<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->

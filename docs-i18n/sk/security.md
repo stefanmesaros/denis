@@ -11,11 +11,11 @@ rovnako dôležité – čo **nerobí**, aby ste ho mohli posúdiť úprimne.
 |---|---|---|
 | Zoznam zariadení a upozornenia | neoprávnené čítanie alebo zmena | prihlásenie, roly, auditný záznam, predvolene len loopback |
 | Používateľské účty | hádanie hesiel, krádež databázy, záplavy prihlásení | hashe Argon2id, zablokovanie s narastajúcim odstupom na účet aj adresu, limity na adresu, strop súbežných kontrol hesla ([podrobnosti](#limity-prihlásenia-a-zablokovanie)), žiadne predvolené prihlasovacie údaje, vynútená zmena pri prvom prihlásení |
-| Relácie | krádež, fixácia, podvrhnutie požiadaviek medzi stránkami (CSRF), cookie tossing | 256-bitové náhodné tokeny (ukladá sa len ich SHA-256), cookie HttpOnly + SameSite=Strict, za TLS cookie `__Host-` ([podrobnosti](#session-cookie-4100)), vypršanie pri nečinnosti aj absolútne, CSRF kontrola vlastnou hlavičkou pri zmenách stavu, overenie `Host` proti DNS rebinding |
+| Relácie | krádež, fixácia, podvrhnutie požiadaviek medzi stránkami (CSRF), cookie tossing | 256-bitové náhodné tokeny (ukladá sa len ich SHA-256), cookie HttpOnly + SameSite=Strict, za TLS cookie `__Host-` ([podrobnosti](#session-cookie-4100)), vypršanie pri nečinnosti aj absolútne, CSRF kontrola vlastnou hlavičkou pri zmenách stavu, overenie `Host` proti DNS rebinding, kým konzola počúva na loopbacku |
 | Kanál agentov | vydávanie sa, injekcia | jeden token na agenta viazaný na jeho id, odvolateľný, uložený ako hash, obmedzovaný pri zlyhaniach, limity veľkosti, kontrola vstupu, časové a počtové limity na hlásenie ([podrobnosti](#čo-master-prijíma-od-agenta)) |
 | Proces kolektora | škodlivé sieťové rámce | každý parser kontroluje hranice a je fuzz testovaný (ciele sú vymenované v [Vykonaných overeniach](#vykonané-overenia)), dekodéry protokolov overujú podpisy, reťazce zo siete sa sanitizujú, pamäť je všade ohraničená; pád vnútri parsera paketov sa obmedzí na daný paket, započíta sa a ukáže sa na stránke Stav |
 | Prehliadače používateľov | uložené XSS cez názvy zariadení | rozhranie stavia DOM len cez `textContent` (nikdy z HTML reťazcov), prísna Content-Security-Policy (`default-src 'self'`), escapovaný HTML/CSV výstup, neutralizované vkladanie vzorcov do CSV |
-| Čo číta asistent AI (MCP, experimentálny, predvolene vypnutý) | model navedený skrytým textom v názvoch zariadení; uniknutý token asistenta; čítanie mimo lokalít tokenu | token len s `mcp:read`, prehliadač, najviac 90 dní, inde odmietnutý; pätnásť nástrojov len na čítanie nad existujúcimi čítaniami, orezaných na zoznamy povolených polí; pozorovaný text sa vyčistí a skryje, keď vyzerá ako pokyn; každé volanie je riadok v hashom zreťazenom zázname volaní skôr, než sa odošle odpoveď ([podrobnosti](#asistenti-ai-mcp-experimentálny)) |
+| Čo číta asistent AI (MCP, experimentálny, predvolene vypnutý) | model navedený skrytým textom v názvoch zariadení; uniknutý token asistenta; čítanie mimo lokalít tokenu | token len s `mcp:read`, rola čitateľ, najviac 90 dní, inde odmietnutý; pätnásť nástrojov len na čítanie nad existujúcimi čítaniami, orezaných na zoznamy povolených polí; pozorovaný text sa vyčistí a skryje, keď vyzerá ako pokyn; každé volanie je riadok v hashom zreťazenom zázname volaní skôr, než sa odošle odpoveď ([podrobnosti](#asistenti-ai-mcp-experimentálny)) |
 | Riadky logov zo zariadení (vstup syslog, experimentálny, predvolene vypnutý) | podvrhnutý riadok z uvedenej siete (UDP nemá prihlásenie); nepriateľský text v riadku; záplava; riadok považovaný za niečo, čo videl DENIS | len uvedení odosielatelia, kontrolovaní skôr, než sa riadok parsuje alebo začne TLS handshake; k dispozícii TCP a TLS, TLS s voliteľnými klientskymi certifikátmi; riadok sa ukladá ako *nahlásený*, nikdy sa nezapisuje do zoznamu zariadení a nikdy nie je zdrojom automatickej akcie; text vyčistený, redigovaný, ohraničený a vykreslený ako text; rozpočty na odosielateľa aj celkové a ohraničený front ([podrobnosti](#vstup-syslog-experimentálny)) |
 | Hostiteľ | oprávnenia | beží bez privilégií len s `CAP_NET_RAW`/`CAP_NET_ADMIN`; nikdy nespúšťa nič prijaté zo siete |
 
@@ -36,6 +36,9 @@ nemá hlásenie o používaní: žiadny z nich nikomu nehovorí, ako ho použív
 | dátumy konca podpory | `endoflife.date` | týždenne | *Nastavenia → Dáta → Verzie softvéru* |
 | známe zneužívané zraniteľnosti | CISA, NVD, FIRST.org (EPSS) | týždenne | *Nastavenia → Dáta → Verzie softvéru* |
 | vyhľadávanie mien vonkajších adries (reverzné DNS) | resolver, ktorý nastavíte (predvolene `1.1.1.1`); dozvie sa vyhľadávanú adresu | keď zariadenie komunikuje s verejnou adresou, ktorá ešte nebola vyhľadaná, a každých 5 minút pre najpoužívanejšie verejné adresy poslednej hodiny, ktorých odpoveď v cache už nie je čerstvá (najviac 500) | *Nastavenia → Zachytávanie → Sieťová inteligencia* (vypnuté alebo vlastný resolver) |
+
+Stránka Stav sa tiež pýta vlastného resolvera tohto počítača na `example.com`, najviac raz za 5 minút, aby zistila, či
+funguje preklad mien. S `--passive-only` alebo `--no-capture` to nerobí (od 4.10.1).
 
 Šesť ďalších je **voliteľných** (opt-in), predvolene vypnutých, nie predvolene zapnutých ako päť vyššie: blokovacie zoznamy,
 proti ktorým `threat_list_match` kontroluje kontaktované adresy — **abuse.ch Feodo Tracker**, **ThreatFox** a **URLhaus**,
@@ -75,12 +78,12 @@ jediná zámerná výnimka z pravidla „nič sa nesťahuje, ak o to nepožiadat
   (napríklad kontajner Keycloak alebo bezplatný Google Cloud OAuth klient) a potvrďte úplné prihlásenie od začiatku do
   konca; pozri [Čo pri jednotnom prihlásení nebolo overené](#čo-pri-jednotnom-prihlásení-nebolo-overené). SAML
   podporované nie je.
-* Zablokovanie prihlásenia sa počíta **na účet a na zdrojovú adresu**, s limitom na celý účet za tým: presné čísla a to,
-  čo útočník môže a nemôže urobiť skutočnému vlastníkovi, pozri v [Limitoch prihlásenia a
-  zablokovaní](#limity-prihlásenia-a-zablokovanie). Za reverzným proxy **na tom istom počítači** sa adresa klienta berie z
-  poslednej položky `X-Forwarded-For` (uistite sa, že ju váš proxy nastavuje/pripája); od akéhokoľvek iného partnera sa
-  táto hlavička ignoruje. Proxy na *inom* počítači spôsobí, že všetci používatelia vyzerajú ako jedna adresa: nechajte proxy
-  lokálny.
+* Zablokovanie prihlásenia sa počíta **na účet a na zdrojovú adresu**, s limitom na celý účet za tým: presné čísla a
+  to, čo útočník môže a nemôže urobiť skutočnému vlastníkovi, pozri v [Limitoch prihlásenia a
+  zablokovaní](#limity-prihlásenia-a-zablokovanie). Za reverzným proxy uveďte proxy cez `--trusted-proxy` (aj taký,
+  ktorý je **na tom istom počítači**: `--trusted-proxy 127.0.0.1`; adresa iného počítača funguje tiež). Adresa klienta
+  sa potom berie z `X-Forwarded-For`. Bez toho vyzerajú na novej inštalácii všetci používatelia za proxy ako jedna
+  adresa; pri aktualizovanej pozri [Limity prihlásenia a zablokovanie](#limity-prihlásenia-a-zablokovanie).
 * Databáza ako celok **nie je šifrovaná v pokoji**. Súbor SQLite drží zoznam zariadení a hashe hesiel; chráňte ho
   oprávneniami súborov a šifrovaním disku. Čo je zapečatené dátovým kľúčom (`secrets.key`, mimo databázy): prihlasovacie
   údaje integrácií, tajomstvá kanálov notifikácií a poskytovateľa AI, SNMP community a heslá a tajomstvá autentifikačnej
@@ -96,14 +99,17 @@ jediná zámerná výnimka z pravidla „nič sa nesťahuje, ak o to nepožiadat
   Adresa uložená staršou verziou sa do tejto podoby presunie raz pri prvom štarte 4.8.0. Konzola aj API ukazujú adresu bez
   dotazu, ako predtým. Po návrate na 4.7.x sa zoznam, ktorého adresa mala dotaz, sťahuje bez neho: stiahnutie zlyhá a povie
   to pri zozname, jeho položky po vekovom limite zoznamu zastarajú a adresu treba zadať znova.
-* API tokeny sú dlhodobé bearer prihlasovacie údaje (len prehliadač/editor, uložené ako hash, odvolateľné, auditované).
-  Zaobchádzajte s nimi ako s heslami; nie sú viazané na adresu a nevypršiavajú. Token je viazaný na účet, ktorý ho
-  vytvoril, podľa trvalého id účtu (nie mena): funguje len kým ten účet existuje a je zapnutý, nikdy nad súčasnú rolu účtu a
-  len na lokalitách, ku ktorým účet smie pristupovať (token vytvorený administrátorom, ktorý sa neskôr stane editorom
-  obmedzeným na lokality, sa obmedzí s ním). Token, ktorý sa nedal priradiť k účtu (vytvorený pred 4.0.2 a pri povýšení
-  nespárovaný s účtom), nefunguje nikomu; zoznam tokenov ho ukazuje ako „creator unknown“ a token, ktorého tvorca bol
-  zmazaný, ako „account deleted“. Zlé tokeny sa obmedzujú (10 za minútu na adresu) a každý platný token smie urobiť 300
-  požiadaviek za minútu.
+* API tokeny sú bearer prihlasovacie údaje (len čitateľ/editor, uložené ako hash, odvolateľné, auditované).
+  Zaobchádzajte s nimi ako s heslami; nie sú viazané na adresu. Token môže mať dátum vypršania a administrátor môže
+  pre všetky nastaviť najdlhšiu platnosť; bez oboch platí, kým sa neodvolá. Token je viazaný na účet, ktorý ho
+  vytvoril, podľa trvalého id účtu (nie mena): funguje len kým ten účet existuje a je zapnutý, nikdy nad súčasnú rolu
+  účtu a len na lokalitách, ku ktorým účet smie pristupovať (token vytvorený administrátorom, ktorý sa neskôr stane
+  editorom obmedzeným na lokality, sa obmedzí s ním). Token, ktorý sa nedal priradiť k účtu (vytvorený pred 4.0.2 a
+  pri povýšení nespárovaný s účtom), nefunguje nikomu; zoznam tokenov ho ukazuje ako „creator unknown“ a token,
+  ktorého tvorca bol zmazaný, ako „account deleted“. Zlé tokeny sa obmedzujú (10 za minútu na adresu) a každý platný
+  token smie urobiť 300 požiadaviek za minútu. Od 4.10.1 sa platný token nikdy neodmietne pre zlé tokeny poslané z
+  jeho adresy a na hlavičku `Authorization`, ktorá nemá tvar tokenu DENIS, sa odpovie `401` bez toho, aby sa počítala
+  ako zlý token.
 * Ktokoľvek, kto vie čítať súbor databázy alebo na hostiteľovi spustiť `denis user …`, je v skutočnosti administrátor.
 * Agentom sa dôveruje v rámci id, na ktoré bol ich token vydaný: ukradnutý token agenta umožní útočníkovi posielať falošné
   zariadenia/toky *za tohto agenta*, kým sa neodvolá.
@@ -111,10 +117,26 @@ jediná zámerná výnimka z pravidla „nič sa nesťahuje, ak o to nepožiadat
   nespustí; a môže sa pokúsiť vyhnúť detekcii ako pri každom monitorovacom nástroji.
 * Čokoľvek, čo DENIS číta zo siete, je len také dôveryhodné ako sieť. Odhady typu zariadenia sa dajú podvrhnúť (zariadenie
   sa môže vydávať za tlačiareň).
+* **Čo pasívne čítanie nevidí.** DENIS číta kópiu prevádzky. Vidí iba to, čo doručí zrkadlový port alebo
+  rozhranie: dve zariadenia na tom istom switchi, prístupovom bode alebo virtuálnom hostiteľovi, ktoré spolu hovoria bez
+  prechodu zrkadleným portom, nevidí, a preťažené zrkadlo zahadzuje rámce bez toho, aby to niekomu povedalo. Obsah
+  šifrovaných spojení sa nečíta: DENIS pozná adresy, porty, objemy a, kde to protokol ukáže, meno, nie to, čo sa
+  poslalo. Nástroj, ktorý sa skrýva v bežnom šifrovanom spojení, meno vyhľadané cez šifrované DNS, pomalá prevádzka pod
+  limitmi pravidla a zariadenie, ktoré nikdy neprehovorí, môžu zostať nepovšimnuté. Útočník, ktorý už pozná hardvérovú
+  a IP adresu zariadenia, sa zaň môže vydávať. „Žiadne upozornenie“ teda znamená „nič sa nevidelo“, nie „nič sa
+  nestalo“: používajte DENIS popri aktualizáciách, riadení prístupu a ochrane na zariadeniach.
+
+## Ako dlho trvá relácia
+
+Relácia sa skončí po 12 hodinách bez aktivity a vždy po 7 dňoch. Otvorená konzola sa zvyčajne počíta ako aktívna, pretože
+jej zoznamy sa obnovujú samy. *Nastavenia, Bezpečnosť prihlásenia, Automatické obnovovanie sa nepočíta ako aktivita* (4.10.1, predvolene
+vypnuté) to mení: počíta sa iba to, čo človek na stránke robí, takže počítač, na ktorom niekto nechal konzolu otvorenú, sa po 12 hodinách
+odhlási. Pre obrazovku na stene to nechajte vypnuté. Konzola označuje požiadavky, ktoré posiela sama; ten, kto
+ukradol cookie relácie, by to nerobil, takže to proti tomu nechráni.
 
 ## Limity prihlásenia a zablokovanie
 
-Toto všetko je v pamäti, takže reštart počítadlá vymaže (vrátane *známych adries* nižšie).
+Počítadlá sú v pamäti, takže ich reštart vymaže. *Známe adresy* nižšie sú uložené (od 4.10.1) a reštart prežijú.
 
 | Limit | Hodnota |
 |---|---|
@@ -125,14 +147,16 @@ Toto všetko je v pamäti, takže reštart počítadlá vymaže (vrátane *znám
 | Požiadavky na začatie prihlásenia passkey z jednej adresy | 30 za minútu (600 za minútu na /64) |
 | Požiadavky na začatie jednotného prihlásenia (`/api/auth/sso/login`) jedného tenanta | 60 za minútu, potom HTTP 503 s `Retry-After`. Prihlásenia čakajúce u poskytovateľa identity sa držia na tenanta (256 na každého, spolu 1 000; tenant, ktorý zaplaví vlastnú stránku, vytláča len svoje, a keď je obsadených všetkých 1 000 miest, nový štart sa odmietne s HTTP 503 a `Retry-After`, pričom nikoho čakajúce prihlásenie sa nezahodí), takže prevádzka jedného tenanta nemôže prinútiť používateľov iného začať znova |
 | Súbežne bežiace kontroly hesla | dvojnásobok počtu jadier procesora, najmenej 2 a najviac 16. Až 256 ďalších čaká najviac 10 sekúnd; potom je odpoveď HTTP 503 s `Retry-After` |
-| Rôzne neznáme session cookies z jednej adresy (IPv6: jednej /64) | 60 za minútu, potom HTTP 429 `rate_limited`. Cookie zistená ako neplatná sa pamätá 30 sekúnd a odpovie sa na ňu 401 bez čítania databázy, takže skutočný používateľ s vypršanou reláciou dotknutý nie je |
+| Rôzne neznáme session cookies z jednej adresy (IPv6: jednej /64) | 60 za minútu, potom HTTP 429 `rate_limited`. Cookie zistená ako neplatná sa pamätá 30 sekúnd a odpovie sa na ňu 401 bez čítania databázy, takže skutočný používateľ s vypršanou reláciou dotknutý nie je. Od 4.10.1 sa platná relácia nikdy neodmietne pre neznáme cookies iných na jej adrese: nad limitom sa cookies kontrolujú po jednej a prihlasovacia stránka sa stále otvorí |
 
-* **Cudzinec nemôže vymknúť vlastníka.** Zámok po 25 pokusoch z mnohých adries odmieta len adresy, ktoré sa k účtu nikdy
-  neprihlásili. Adresa, ktorá za posledných 30 dní dokončila úplné prihlásenie (heslo a druhý krok, ak je zapnutý), je pre
-  ten účet *známa* (najviac 8 adries na účet) a celoúčtový zámok ju neodmieta; stále pre ňu platí vlastný limit 5 a jej
-  nesprávne pokusy sa stále započítavajú do 25, takže celkový počet pokusov, ktoré neznámy útočník dostane na účet,
-  nerastie. Útočník sa bez hesla známym stať nemôže. Nepokryté: prihlásenie passkeyom neoznačí adresu ako známu a vlastník,
-  ktorý sa počas útoku prihlasuje prvýkrát z novej adresy, musí počkať, kým zámok skončí.
+* **Cudzinec nemôže vymknúť vlastníka.** Zámok po 25 pokusoch z mnohých adries odmieta len adresy, ktoré sa k účtu
+  nikdy neprihlásili. Adresa, ktorá za posledných 30 dní dokončila úplné prihlásenie (heslo a druhý krok, ak je
+  zapnutý), je pre ten účet *známa* (najviac 8 adries na účet; od 4.10.1 uložené v databáze s časom posledného
+  prihlásenia a odstránené po 30 dňoch alebo spolu s účtom) a celoúčtový zámok ju neodmieta; stále pre ňu platí
+  vlastný limit 5 a jej nesprávne pokusy sa stále započítavajú do 25, takže celkový počet pokusov, ktoré neznámy
+  útočník dostane na účet, nerastie. Útočník sa bez hesla známym stať nemôže. Nepokryté: prihlásenie passkeyom
+  neoznačí adresu ako známu a vlastník, ktorý sa počas útoku prihlasuje prvýkrát z novej adresy, musí počkať, kým
+  zámok skončí.
 * Adresy IPv6 mapované na IPv4 sa počítajú ako adresa IPv4. Názvy účtov sú obmedzené na písmená, číslice a `. _ - @`,
   takže varianty zápisu jedného mena zdieľajú jedno počítadlo zablokovania.
 * Zmena hesla a potvrdenie hesla pre citlivú akciu (nastavenie autentifikačnej aplikácie, zmeny vynucovania) si zaberú
@@ -152,8 +176,7 @@ Toto všetko je v pamäti, takže reštart počítadlá vymaže (vrátane *znám
   pokusy si zaberajú miesto v počítadle ešte pred kontrolou hesla.
 * **Za proxy (4.5, 4.6.1).** `X-Forwarded-For` sa používa od adries alebo rozsahov uvedených v premennej prostredia
   `DENIS_TRUSTED_PROXIES` (oddelené čiarkou, napríklad `DENIS_TRUSTED_PROXIES=127.0.0.1,10.1.0.0/16`), alebo s
-  `denis run --trusted-proxy 10.1.0.0/16` (to isté nastavenie), a od proxy na tom istom počítači, keď je uvedené
-  čokoľvek. Od takého partnera je klientom najpravejšia položka, ktorá sama nie je dôveryhodným proxy. Bez toho každý klient
+  `denis run --trusted-proxy 10.1.0.0/16` (to isté nastavenie). Proxy na tom istom počítači sa uvádza rovnako (`127.0.0.1`); inštalácia spred 4.6.1 od neho hlavičku prijíma, len čo je uvedené akékoľvek proxy (4.10.1: novšia už nie). Od takého partnera je klientom najpravejšia položka, ktorá sama nie je dôveryhodným proxy. Bez toho každý klient
   za proxy zdieľa jeho adresu a jeden hádač vyčerpá limity na adresu pre všetkých. Uveďte len samotné proxy: čokoľvek v
   zozname môže nastaviť adresu klienta.
   * **Nič uvedené.** **Nová inštalácia** (4.6.1 alebo novšia) hlavičku ignoruje, aj od proxy na tomto počítači: inak by
@@ -162,22 +185,38 @@ Toto všetko je v pamäti, takže reštart počítadlá vymaže (vrátane *znám
     proxy na tomto počítači ako predtým. Tak či tak, kým proxy na tomto počítači hlavičku posiela a nie je uvedené, Stav to
     hovorí: uveďte ho cez `--trusted-proxy 127.0.0.1`, alebo hlavičku všade ignorujte cez `--trusted-proxy none`.
 * **Potvrdenie, že ste to vy (4.5).** Administrátor, ktorý obnovuje heslo alebo autentifikačnú aplikáciu inej osoby,
-  odstraňuje jej passkeys, zvyšuje rolu, zapína účet, maže ho alebo pripája či odpája identitu jednotného prihlásenia (od
-  4.6.2 aj ten, kto vytvára účet alebo dáva človeku väčší prístup na lokalite), je požiadaný znova o vlastné heslo, keď je
-  jeho prihlásenie staršie než 10 minút (odpoveď je HTTP 403 `step_up_required`; konzola potom heslo vyžiada a požiadavku
-  zopakuje). Správne heslo sa pre danú reláciu počíta 10 minút (v pamäti: po reštarte sa pýta znova). Odstránenie
-  vlastného passkey sa pýta rovnako. Technik MSP na konzole MSP to dokazuje čerstvým druhým faktorom relácie operátora alebo
-  heslom operátora; cez kanál správy ho nahrádza čerstvý dôkaz druhého faktora od MSP, ako pri vynucovaní.
-* **Spojenia, ktoré konzola a port agentov držia otvorené (4.6.1).** Klient, ktorý len otvára spojenia, nemôže vyčerpať
-  proces: hlavičky požiadavky musia prísť do 20 sekúnd (tým istým časovačom sa ukončí udržiavané spojenie, ktoré tak dlho
-  čaká na ďalšiu požiadavku; prehliadač otvorí nové), TLS handshake do 10 sekúnd a spojenie, na ktorom sa 15 minút v žiadnom
-  smere nič nedeje, sa zavrie. Každý listener drží najviac polovicu toho, čo smie proces otvoriť (medzi 256 a 4096;
-  `DENIS_WEB_MAX_CONNECTIONS`), a konzola najviac 256 z jednej adresy (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` =
-  žiadna taká hranica; pre proxy na tomto počítači sa nepočíta). Na porte agentov, kde môže jednu adresu zdieľať mnoho
-  lokalít, smie jedna adresa držať najviac polovicu z celku listenera (4.6.2; `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0`
-  vypne aj túto hranicu). Spojenie nad hranicou sa hneď zavrie a log to povie. Dlhé dopyty kanála MSP a sťahovania do týchto
-  časov spadajú. Overené testom na 127.0.0.1 (nečinné a napoly odoslané požiadavky sa v rámci hranice zavrú); na skutočnom
-  hardvéri pod záťažou nemerané.
+  odstraňuje jej passkeys, zvyšuje rolu, zapína účet, maže ho alebo pripája či odpája identitu jednotného prihlásenia
+  (od 4.6.2 aj ten, kto vytvára účet alebo dáva človeku väčší prístup na lokalite; od 4.10.1 aj ten, kto vytvára alebo
+  rotuje API token alebo mení nastavenia jednotného prihlásenia tak, že by sa mohol prihlásiť niekto nový), je
+  požiadaný znova o vlastné heslo, keď je jeho prihlásenie staršie než 10 minút (odpoveď je HTTP 403
+  `step_up_required`; konzola potom heslo vyžiada a požiadavku zopakuje). Správne heslo sa pre danú reláciu počíta 10
+  minút (v pamäti: po reštarte sa pýta znova). Odstránenie vlastného passkey sa pýta rovnako. Technik MSP na konzole
+  MSP to dokazuje čerstvým druhým faktorom relácie operátora alebo heslom operátora; cez kanál správy ho nahrádza
+  čerstvý dôkaz druhého faktora od MSP, ako pri vynucovaní.
+* **Spojenia, ktoré konzola a port agentov držia otvorené (4.6.1).** Počet otvorených spojení je obmedzený a spojenie,
+  ktoré o nič nežiada, sa zavrie: hlavičky požiadavky musia prísť do 20 sekúnd (HTTP/1; tým istým časovačom sa ukončí
+  udržiavané spojenie, ktoré tak dlho čaká na ďalšiu požiadavku; prehliadač otvorí nové), TLS handshake do 10 sekúnd,
+  spojenie, ktoré 90 sekúnd nenieslo žiadnu požiadavku, sa zavrie do troch minút, nech sa po ňom posiela čokoľvek iné
+  (4.10.1; aj HTTP/2), a spojenie, na ktorom sa 15 minút v žiadnom smere nič nedeje, sa zavrie aj vtedy, keď je
+  požiadavka otvorená. Jedno spojenie HTTP/2 nesie naraz najviac 64 požiadaviek. Každý listener drží najviac polovicu
+  toho, čo smie proces otvoriť (medzi 256 a 4096; `DENIS_WEB_MAX_CONNECTIONS`, kde sa `0` neprijíma a použije sa
+  predvolená hodnota), a konzola najviac 256 z jednej adresy (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` = žiadna
+  taká hranica; pre proxy na tomto počítači sa nepočíta). Na porte agentov, kde môže jednu adresu zdieľať mnoho
+  lokalít, smie jedna adresa držať najviac polovicu z celku listenera (4.6.2;
+  `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` vypne aj túto hranicu). Spojenie nad hranicou sa hneď zavrie a log to
+  povie. Dlhé dopyty kanála MSP a sťahovania do týchto časov spadajú. Overené testami na 127.0.0.1 (nečinné a napoly
+  odoslané požiadavky sa v rámci hranice zavrú, dlhý dopyt a pomalé sťahovanie sa neprerušia); na skutočnom hardvéri
+  pod záťažou nemerané. Tieto hranice držia samotný DENIS v rámci jeho pamäte a deskriptorov súborov. Nedržia vám
+  voľné miesto, kým klienti s mnohými adresami otvárajú spojenia stále znova: ku konzole a k portu agentov pustite iba
+  siete, ktoré ich potrebujú.
+* **Ako dlho smie trvať telo požiadavky (4.10.1).** Na cestách konzoly, ktoré smie volať ktokoľvek (prihlásenie, druhý
+  krok, passkey, schválenie v telefóne, cesty operátora bez relácie), má telo najviac 64 KiB (`413 payload_too_large`)
+  a musí prísť do 30 sekúnd bez prestávky dlhšej ako 15 (`408 request_timeout`). Pre prihláseného si každá cesta
+  ponecháva vlastný limit veľkosti a telo smie trvať 10 minút bez prestávky dlhšej ako 30 sekúnd. Na porte agentov
+  musí hlásenie alebo kópia pre MSP prísť do 2 minút a záloha do 15, bez prestávky dlhšej ako 30 sekúnd; inak je
+  odpoveď `503 body_timeout` s `Retry-After` a agent si údaje ponechá a pošle ich znova. Jeden agent má naraz v
+  spracovaní najviac jedno hlásenie, takže nemôže obsadiť miesta ostatných. Meria sa iba príchod tela, nie ako dlho
+  DENIS na požiadavke pracuje.
 
 ## Čo master prijíma od agenta
 
@@ -231,7 +270,7 @@ MSP aj po Odpojiť.
 
 DENIS dokáže prijímať záznamy účtovania RADIUS (RFC 2866) od vašich prepínačov, bezdrôtových controllerov alebo servera
 RADIUS, aby ukázal, kto je prihlásený na ktorom zariadení. Je to jediný prichádzajúci port UDP v DENIS a je **predvolene
-vypnutý**. Čo robí a nakoľko je každá časť istá (documented: hovorí to RFC; verified: otestované vlastnými testami DENIS na
+vypnutý**. Čo robí a nakoľko je každá časť istá (zdokumentované: hovorí to RFC; overené: otestované vlastnými testami DENIS na
 127.0.0.1 a v jednom laboratórnom behu na Cisco Catalyst 2960-X 2026-11-18, pozri
 [Účtovanie RADIUS](radius-accounting.md)):
 
@@ -242,15 +281,15 @@ vypnutý**. Čo robí a nakoľko je každá časť istá (documented: hovorí to
   inej adresy sa zahodí skôr, než sa s ním čokoľvek urobí; DENIS si ponechá len počet a posledných osem takých adries. Pri
   serveri RADIUS, ktorý záznamy preposiela, môžete uviesť aj prístupové zariadenia, za ktoré smie hovoriť.
 * **Pri pochybnosti zatvorené.** Request Authenticator paketu sa overí tajomstvom zdroja skôr, než sa prečíta jediný atribút
-  (documented: RFC 2866, časť 3). Paket, ktorý neprejde, sa zahodí bez odpovede, takže nesprávne tajomstvo zvonku vyzerá ako
+  (zdokumentované: RFC 2866, časť 3). Paket, ktorý neprejde, sa zahodí bez odpovede, takže nesprávne tajomstvo zvonku vyzerá ako
   ticho. Message-Authenticator, ak je prítomný, sa musí zhodovať tiež. Pakety, ktoré nesú heslo alebo iné atribúty, ktoré
   RFC 2866 zakazuje, sa zahadzujú.
-* **Odpovedá sa až po uložení** (documented: RFC 2866, časť 2). Ak databáza záznam nemôže prijať, neodpovie sa naň a
+* **Odpovedá sa až po uložení** (zdokumentované: RFC 2866, časť 2). Ak databáza záznam nemôže prijať, neodpovie sa naň a
   zariadenie ho pošle znova.
 * **Ohraničené.** Každý zdroj smie posielať 2 000 záznamov za sekundu (dávky do 4 000); front do databázy drží 4 096
   záznamov; všetko nad to sa zahodí a započíta a zariadenie pošle znova. Hranica žije v záznamoch uvedeného zdroja, takže
   prevádzka z neuvedených adries nevytvorí vôbec žiadny stav.
-* **Zdieľané tajomstvo** musí mať aspoň 16 znakov (documented: RFC 2865, časť 3). Ukladá sa zapečatené ako každé tajomstvo
+* **Zdieľané tajomstvo** musí mať aspoň 16 znakov (zdokumentované: RFC 2865, časť 3). Ukladá sa zapečatené ako každé tajomstvo
   konektora, už sa nikdy neukáže, nikdy sa nezapíše do riadku logu ani auditnej položky a vynecháva sa zo záloh (po obnove
   ho zadajte znova).
 * **Zapnutie** (administrátorom) znova žiada heslo, rovnako ako nová adresa načúvania, akákoľvek zmena zdrojov alebo
@@ -261,7 +300,7 @@ vypnutý**. Čo robí a nakoľko je každá časť istá (documented: hovorí to
 * **Vypnutie** heslo nevyžaduje; port sa po uložení zavrie hneď (výrazne pod sekundou).
 * **4.6.0: len hlavná inštalácia.** Hostovaní tenanti prijímač nemajú.
 
-Obmedzenia, o ktorých by ste mali vedieť (documented: RFC 2866 nemá ochranu proti opätovnému poslaniu skopírovaného paketu a
+Obmedzenia, o ktorých by ste mali vedieť (zdokumentované: RFC 2866 nemá ochranu proti opätovnému poslaniu skopírovaného paketu a
 jeho authenticator používa MD5): niekto na ceste môže záznam prehrať znova, čo môže ukázať reláciu, ktorá sa skončila, kým
 sama nezastará; nemôže prinútiť DENIS niekoho odpojiť. Niekto, kto sfalšuje uvedenú adresu, môže vyčerpať rozpočet toho
 zdroja, takže skutočné záznamy sa zahodia a posielajú znova a relácie môžu zastarať. Slabé tajomstvo sa dá offline uhádnuť z
@@ -277,16 +316,16 @@ Nastavenie a to, čo ukazuje konzola: [Účtovanie RADIUS](radius-accounting.md)
 
 Od 4.8.0 DENIS dokáže prijímať syslog od zariadení, ktoré uvediete ([Vstup syslog](syslog-input.md)). Je **predvolene
 vypnutý**: kým je vypnutý, nie je otvorený žiadny soket, nebeží žiadny časovač a nerobí sa žiadny dopyt. Porty, ktoré
-pridáva, čo útočník, ktorý vie posielať, môže a nemôže, a čo mení TLS (documented: hovorí to RFC alebo sa to prečítalo v kóde,
-ale nespustilo; verified: overené niektorým z vlastných testov DENIS na 127.0.0.1; best guess: ani jedno):
+pridáva, čo útočník, ktorý vie posielať, môže a nemôže, a čo mení TLS (zdokumentované: hovorí to RFC alebo sa to prečítalo v kóde,
+ale nespustilo; overené: overené niektorým z vlastných testov DENIS na 127.0.0.1; najlepší odhad: ani jedno):
 
 * **Nové porty, všetky si vyberáte.** Predvolene UDP 5514, TCP 5514 a TLS 6514, každý sa zapína samostatne, každý na adrese
   načúvania, ktorú ste zvolili (nikdy všade, pokiaľ to nezaškrtnete). Port, ktorý už má konzola, spojenie agentov alebo
   prijímač účtovania RADIUS, sa odmietne. Transport, ktorý nedokáže otvoriť port, sa zastaví sám a Stav povie ktorý
-  (verified).
+  (overené).
 * **Len uvedení odosielatelia.** Datagram alebo spojenie z akejkoľvek inej adresy sa zahodí skôr, než sa z neho parsuje
-  jediný oktet a pred začatím TLS handshake; DENIS si ponechá počet a posledných osem takých adries (verified).
-* **Falšovanie.** Syslog cez UDP nemá autentifikáciu (documented: RFC 5426, časť 5 a RFC 3164, časť 6): ktokoľvek, kto vie
+  jediný oktet a pred začatím TLS handshake; DENIS si ponechá počet a posledných osem takých adries (overené).
+* **Falšovanie.** Syslog cez UDP nemá autentifikáciu (zdokumentované: RFC 5426, časť 5 a RFC 3164, časť 6): ktokoľvek, kto vie
   poslať datagram z adresy v uvedenej sieti, môže napísať akýkoľvek riadok a jedinou obranou je bežné smerovanie a
   filtrovanie. Pri TCP spojenie dokazuje adresu (odosielateľ nedokončí handshake z adresy, ktorá nie je jeho), ale
   odosielateľ alebo ten, kto ho prevzal, stále hovorí, čo chce. Držte prijímač v sieti správy a uveďte len adresy, ktoré
@@ -296,31 +335,31 @@ ale nespustilo; verified: overené niektorým z vlastných testov DENIS na 127.0
   nimi (*required*: certifikát, ktorý sa reťazí k CA, ktorú ste vložili, alebo ktorého SHA-256 odtlačok ste uviedli) musí
   odosielateľ aj dokázať, že drží kľúč. Zoznam odvolaných certifikátov neexistuje: CA alebo odtlačok odstránite.
   **Riadok cez TLS je stále len nahlásený riadok:** skutočný odosielateľ sa môže mýliť alebo byť prevzatý, preto sa ukazuje
-  ako „sender proved its certificate“ a nikdy ako viac (verified).
+  ako „sender proved its certificate“ a nikdy ako viac (overené).
 * **Čo útočník, ktorý vie posielať, môže.** Zaplniť tabuľku v rámci jej hraníc (predvolene 7 dní a 500 000 riadkov; najstaršie
   riadky idú prvé, strop riadkov sa drží priebežne a kým má disk databázy málo miesta, neukladá sa žiadny riadok), vyvolať
   upozornenia dvoch pravidiel syslog (desať neúspešných prihlásení pre jedno zariadenie do 5 minút; zmena konfigurácie)
   riadkami, ktoré to tvrdia, spôsobiť, že zariadenie vyzerá, akoby malo zlyhanie prihlásenia, vyčerpať rozpočet položky
-  odosielateľa, takže sa skutočné riadky UDP zahodia, a držať otvorené TLS handshaky až 10 sekúnd, 16 naraz (verified).
+  odosielateľa, takže sa skutočné riadky UDP zahodia, a držať otvorené TLS handshaky až 10 sekúnd, 16 naraz (overené).
 * **Čo útočník, ktorý vie posielať, nemôže.** Pridať, zmeniť ani označiť zariadenie v zozname; prinútiť DENIS blokovať,
   dať do karantény, vypnúť port ani meniť akékoľvek vybavenie (reakcie pravidiel, automatické vynucovanie aj Autopilot
   nahlásené upozornenie odmietnu kódom `reported_evidence`; človek môže naďalej konať ručne); dostať riadok do logu DENIS,
   auditného riadku, AI promptu alebo notifikácie ako surový text; zapísať HTML alebo vzorec tabuľkového procesora do
   akejkoľvek obrazovky či exportu; prinútiť DENIS čítať neohraničený riadok (8 192 oktetov sa číta, 1 024 ukladá, rámec TCP
-  dlhší než 65 536 oktetov zavrie spojenie) (verified).
+  dlhší než 65 536 oktetov zavrie spojenie) (overené).
 * **Text riadku.** Vyčistí sa (riadiace a smerové znaky sa stanú viditeľnými escapmi), pred uložením sa rediguje (hodnoty po
   slovách ako `password`, `secret`, `community`, `psk`, `key`), skráti sa, nikdy sa nezapíše do vlastného logu DENIS,
   vykresľuje sa len ako text a v exporte CSV je bezpečný pre tabuľkové procesory. Príkazy zo `sudo` a príkazy zaznamenané
-  Ciscom a hodnoty FortiGate `cfgattr` sa nikdy neukladajú (verified).
+  Ciscom a hodnoty FortiGate `cfgattr` sa nikdy neukladajú (overené).
 * **Mená používateľov** sú osobné údaje. Pred API tokenmi a vzdialeným technikom MSP sú skryté vždy a pred rolami pod
   nastavením účtovania RADIUS (predvolene editori). Skôr než to zapnete, povedzte to svojim používateľom alebo zodpovednej
   osobe za ochranu údajov.
 * **Kľúče.** Súkromný kľúč nahratého certifikátu TLS je zapečatené tajomstvo ako každé tajomstvo konektora: nikdy v súbore,
-  riadku logu, auditnom riadku ani odpovedi a vynecháva sa zo záloh (po obnove ho nahrajte znova; Stav to povie) (verified).
+  riadku logu, auditnom riadku ani odpovedi a vynecháva sa zo záloh (po obnove ho nahrajte znova; Stav to povie) (overené).
 * **Rozpočty.** Každá položka odosielateľa 1 000 riadkov za sekundu (dávky do 4 000), prijímač 5 000 (20 000); UDP nad to sa
   zahodí a započíta, TCP a TLS sa spomalia. Najviac 64 spojení TCP a 64 TLS, 8 na adresu. Je to ten istý token bucket, aký
-  používa prijímač RADIUS, nie nový obmedzovač rýchlosti (verified).
-* **Jeden prijímač, na hlavnej inštalácii.** Nie pre hostovaných tenantov, nie na agentovi (verified); v dvojici načúva len
+  používa prijímač RADIUS, nie nový obmedzovač rýchlosti (overené).
+* **Jeden prijímač, na hlavnej inštalácii.** Nie pre hostovaných tenantov, nie na agentovi (overené); v dvojici načúva len
   vedúci uzol (najlepší odhad, že to stačí; na dvojici nevyskúšané).
 * **Na skutočnom zariadení neoverené.** Zatiaľ sa neprečítal žiadny riadok zo skutočného prepínača, firewallu ani hostiteľa
   (pozri tabuľku vo [Vstupe syslog](syslog-input.md#rozpoznané-vybavenie)).
@@ -329,11 +368,10 @@ ale nespustilo; verified: overené niektorým z vlastných testov DENIS na 127.0
 
 Kontrola služby prinúti server DENIS poslať ping, otvoriť spojenie TCP, položiť otázku serveru DNS alebo urobiť jednu
 požiadavku HTTP(S). Je **vypnutá, kým administrátor celej inštalácie nepridá kontrolu**, a je to jediná funkcia, ktorá podľa
-rozvrhu preveruje adresu, ktorú napísal človek. Čo posiela, kam a čo jej bráni v zneužití (verified: prečítané v kóde alebo
+rozvrhu preveruje adresu, ktorú napísal človek. Čo posiela, kam a čo jej bráni v zneužití (overené: prečítané v kóde alebo
 otestované na 127.0.0.1, nie v sieti zákazníka):
 
-* **Len to, čo vymenovali.** Ciele sú tie v uložených kontrolách; DENIS nikdy nesleduje adresu, na ktorú ukazuje stránka,
-  presmerovanie alebo odpoveď DNS iná než preklad napísaného mena, a nikdy neskenuje.
+* **Len vymenované ciele.** Každá kontrola uvádza jedného hostiteľa, port alebo server DNS. DENIS nikdy neberie cieľ z inventára, zo stránky, z presmerovania ani z odpovede DNS inej než preklad napísaného mena, a nikdy neskenuje.
 * **Stráž adresy.** Pred každým spustením, pri každej adrese, na ktorú sa názov preloží, DENIS odmietne vlastné adresy tohto
   počítača, loopback, link-local (aj s adresou metadát cloudu), ostatné adresy metadát cloudu, nešpecifikované, multicast,
   broadcast, `0.0.0.0/8` a `240.0.0.0/4`, nech je zaškrtnuté čokoľvek (`target_denied`). **Verejná** adresa potrebuje pri danej
@@ -392,7 +430,7 @@ s upozornením: retenčným obdobím údajov, so zariadením, s lokalitou alebo 
 súbor JSON vytvorený v prehliadači; jeho stiahnutie nezapíše auditnú položku, preto so súborom zaobchádzajte ako s údajmi v
 ňom.
 
-## Vynucovanie (väčšinou experimentálne)
+## Vynucovanie
 
 Vynucovanie je časť DENIS, ktorá môže meniť vašu sieť ([Vynucovanie](enforcement.md)). Je **predvolene vypnuté**. Ručná akcia
 je kliknutie prihláseného administrátora, znova s heslom, po náhľade. Existujú dve automatické úrovne, obe **experimentálne a
@@ -402,26 +440,26 @@ napísanou frázou a heslom, a obe potrebujú, aby zostali zapnuté dva nižšie
 laboratórneho prepínača ich zastaví. Automatické akcie sú vždy časovo obmedzené (najviac 7 dní, 24 hodín pre Autopilot),
 limitované za hodinu aj na zariadenie a ohlásené s odkazom na zrušenie. Pozri
 [Automatizáciu](enforcement.md#automatizácia). Každá akcia, ručná aj automatická, ide jednou cestou s **núdzovým vypínačom**,
-**hodinovým limitom**, evidenciou toho, čo DENIS zmenil, a zrušením, ktoré odstráni len to, čo vytvoril DENIS. Okrem vypnutia
-jedného portu prepínača cez SNMP, ktoré sa vyskúšalo na jednom skutočnom prepínači, je každý konektor označený ako
-*Experimentálny* (otestovaný len proti simulácii rozhrania výrobcu) a nemôže konať, kým administrátor nezapne
-**laboratórne** nastavenie; akcie nové vo 4.1 sú za druhým laboratórnym prepínačom, ktorý povýšenie nikdy nezapne. Ktorý
+**hodinovým limitom**, evidenciou toho, čo DENIS zmenil, a zrušením, ktoré odstráni len to, čo vytvoril DENIS. Overené akcie (po jednotlivých akciách, vo [Vynucovaní](enforcement.md#matica-schopností)) nemajú žiadnu značku; každá iná je označená ako *Experimentálna* (otestovaná len proti simulácii rozhrania výrobcu) a nemôže konať, kým administrátor nezapne
+**laboratórne** nastavenie; väčšina z nich je za druhým laboratórnym prepínačom, ktorý povýšenie nikdy nezapne. Ktorý
 účet smie robiť ktorú akciu, je samostatné oprávnenie na účet. Blokovanie berte ako niečo, čo najprv vyskúšate na zariadení,
 o ktoré si môžete dovoliť prísť.
 
 ## Aktualizácie a agenti
 
-Aktualizácia sa nainštaluje len vtedy, ak zoznam kontrolných súčtov vydania nesie platný podpis kľúča vydaní projektu
-zabudovaného v programe. Platí to pre každý zdroj: GitHub, náhradný hostiteľ `usedenis.com` (používa sa len keď GitHub nie
-je dostupný; vidí vašu adresu a nič iné a dá sa vypnúť) a, pre agenta, master, ktorý mu vydanie odovzdá. Master nemôže
-prinútiť agenta spustiť nepodpísaný kód: agent si vydanie overí sám vlastnou kópiou kľúča, odmietne čokoľvek, čo nie je
-striktne novšie než jeho vlastná verzia, a odmietne všetko, keď bol spustený s `--no-self-update`.
-**Automatické bezpečnostné aktualizácie sú pri novej inštalácii predvolene zapnuté** (vypnutie v *Nastavenia → Systém →
-Aktualizácie*): podpísané stabilné vydanie bežiaceho vedľajšieho radu sa nainštaluje samo presne týmito kontrolami, nikdy
-kým beží vynucovacia akcia; nová vedľajšia alebo hlavná verzia vždy čaká na administrátora. Inštalácia, ktorá existovala
-pred 4.2, ich nechá vypnuté, kým sa administrátor nerozhodne. Agenti sa riadia voľbou mastera v rámci jeho radu verzií,
-kým pre nich nie je uložený režim; inak administrátor stlačí Aktualizácia alebo zvolí automatický režim. Predbežné verzie sa
-ponúkajú len, ak sa administrátor prihlási, a nikdy sa neinštalujú automaticky. Pozri [Aktualizácie](updates.md).
+Aktualizácia sa nainštaluje len vtedy, ak zoznam kontrolných súčtov vydania nesie platný podpis jedného z dvoch kľúčov
+vydaní projektu zabudovaných v programe (hlavný kľúč, alebo záložný kľúč držaný offline pre prípad, že hlavný unikne:
+[Aktualizácie](updates.md#dva-kľúče-vydaní)). Platí to pre každý zdroj: GitHub, náhradný hostiteľ `usedenis.com`
+(používa sa len keď GitHub nie je dostupný; vidí vašu adresu a nič iné a dá sa vypnúť) a, pre agenta, master, ktorý mu
+vydanie odovzdá. Master nemôže prinútiť agenta spustiť nepodpísaný kód: agent si vydanie overí sám vlastnou kópiou
+kľúča, odmietne čokoľvek, čo nie je striktne novšie než jeho vlastná verzia, a odmietne všetko, keď bol spustený s
+`--no-self-update`. **Automatické bezpečnostné aktualizácie sú pri novej inštalácii predvolene zapnuté** (vypnutie v
+*Nastavenia → Systém → Aktualizácie*): podpísané stabilné vydanie bežiaceho vedľajšieho radu sa nainštaluje samo
+presne týmito kontrolami, nikdy kým beží vynucovacia akcia; nová vedľajšia alebo hlavná verzia vždy čaká na
+administrátora. Inštalácia, ktorá existovala pred 4.2, ich nechá vypnuté, kým sa administrátor nerozhodne. Agenti sa
+riadia voľbou mastera v rámci jeho radu verzií, kým pre nich nie je uložený režim; inak administrátor stlačí
+Aktualizácia alebo zvolí automatický režim. Predbežné verzie sa ponúkajú len, ak sa administrátor prihlási, a nikdy sa
+neinštalujú automaticky. Pozri [Aktualizácie](updates.md).
 
 ## Autopilot (experimentálny)
 
@@ -431,7 +469,7 @@ nebolo skryté.
 * **Predvolene bez vynucovania.** Zoznam vecí, ktoré môže navrhnúť, je uzavretý a nemá žiadne blokovanie, karanténu, port,
   VLAN, firewall ani akciu konektora; jeho vykonávač neimportuje žiadny vynucovací kód. Návrh na blokovanie sa preposiela s
   odkazom na revíziu blokovania v konzole, kde blokovanie potrebuje vaše heslo alebo passkey. Jedinou výnimkou je
-  samostatná, experimentálna a predvolene vypnutá voľba **Dovoliť Autopilotovi blokovať**: stojí nad automatickým
+  samostatná, experimentálna a predvolene vypnutá voľba **Nechať Autopilota blokovať**: stojí nad automatickým
   vynucovaním pravidlami, potrebuje napísanú frázu, vaše heslo, oba laboratórne prepínače, Autopilot aktívny po tieňovom
   období a brány zhody, smie dať do karantény alebo zablokovať len jedno zariadenie najviac na 24 hodín a ide cez ten istý
   orchestrátor, limity aj audit ako každá akcia. Na vynucovanie sa dostane len jeden súbor Autopilota a len cez túto bránu
@@ -534,14 +572,14 @@ Od 4.8.0 môže asistent AI čítať DENIS cez MCP ([Asistenti AI (MCP)](mcp.md)
 inštalácie ho zapne napísanou frázou a heslom. Čo nástroj vráti, ide od asistenta k jeho poskytovateľovi; sám DENIS nikam
 nič neposiela. Čo to drží (zdokumentované v kóde a pripnuté testmi):
 
-* **Jeden volajúci**: API token, ktorého zoznam rozsahov je len `mcp:read`, prehliadač, s vypršaním do 90 dní. Relácia,
+* **Jeden volajúci**: API token, ktorého zoznam rozsahov je len `mcp:read`, rola čitateľ, s vypršaním do 90 dní. Relácia,
   starý token, kanál MSP a každá trasa administrátora sa odmietajú; token sa nedostane na žiadnu inú trasu.
-* **Pätnásť nástrojov len na čítanie**, každý je jeden existujúci `GET` prehliadača spustený vnútri DENIS ako token, s jeho
+* **Pätnásť nástrojov len na čítanie**, každý je jeden existujúci `GET` pre čitateľa spustený vnútri DENIS ako token, s jeho
   lokalitami a zákazníkom; nič nezapisuje ani nekoná. Každá odpoveď sa oreže na zoznam povolených polí
   (`docs/mcp-tools.json`); tajomstvá, vlastníci, e-mailové adresy, konverzácie a texty chýb v nej nikdy nie sú.
 * **Pozorovaný text** (mená, bannery, poznámky) sa drží oddelene pod `observed`, vyčistený, redigovaný a skrytý, keď vyzerá
   ako pokyn. Znižuje to, no neodstraňuje šancu, že model bude nasledovať skrytý text.
-* **Limity**: volanie nástroja sa v okne API tokenu počíta ako 5; v procese bežia najviac 4 volania naraz; 10 sekúnd na
+* **Obmedzenia**: volanie nástroja sa v okne API tokenu počíta ako 5; v procese bežia najviac 4 volania naraz; 10 sekúnd na
   volanie; ohraničené veľkosti požiadavky aj odpovede.
 * **Záznam volaní**: každé volanie nástroja je riadok zapísaný a vyprázdnený na disk skôr, než sa pošle odpoveď (bez riadku
   nie je odpoveď), hashovo zreťazený v rámci súboru a každých 5 minút ukotvený v auditnom zázname. Odhaľuje zásah do
@@ -568,7 +606,7 @@ je dôkaz; uniknutý token číta, kým sa neodvolá alebo nevyprší.
   `token=`, `secret=`, `key=` a známe predpony kľúčov (`sk-`, `AKIA`, `ghp_`, `github_pat_`, `xox?-`) sa zmenia na
   `[redacted]`. Hashe a odtlačky zostávajú (o nich upozornenie je). Zoznam „What will be sent“ pri doplňujúcej otázke
   hovorí, koľko ich bolo nahradených.
-* **Limity.** Jedno okno na človeka pre každé tlačidlo AI: 60 volaní poskytovateľa za desať minút (Opýtať sa DENIS sa počíta
+* **Obmedzenia.** Jedno okno na človeka pre každé tlačidlo AI: 60 volaní poskytovateľa za desať minút (Opýtať sa DENIS sa počíta
   za dve), potom „too many AI requests in the last ten minutes“. Otázka Opýtať sa DENIS má najviac 500 znakov, opis pravidla
   najviac 1000. Doplňujúce otázky si ponechávajú vlastných 30 za desať minút.
 * **Jedno volanie na požiadavku.** Keď prehliadač alebo vzdialené zobrazenie MSP prestane čakať (vzdialená požiadavka sa
@@ -577,7 +615,7 @@ je dôkaz; uniknutý token číta, kým sa neodvolá alebo nevyprší.
   odpoveď. Pre požiadavku, ktorá už neexistuje, sa ďalšie volanie nezačne.
 * **Spotreba počíta každý pokus** (Nastavenia → Funkcie AI → Využitie): odpoveď, ktorú DENIS potom odmietne (neplatný JSON,
   adresa, ktorá nebola v prompte), je volanie, lebo ju poskytovateľ účtoval; pokus bez odpovede (nedosiahnuté, chybový stav)
-  sa počíta osobitne ako „failed this month“. Počty dňa bez prevádzky ukazujú 0. Autopilot vedie vlastný rozpočet volaní a
+  sa počíta osobitne ako „zlyhaných tento mesiac“. Počty dňa bez prevádzky ukazujú 0. Autopilot vedie vlastný rozpočet volaní a
   tokenov (Nastavenia → Autopilot); jeho volania v týchto číslach zatiaľ nie sú.
 * **Funkcie na pozadí používajú len predvoleného poskytovateľa** (zhrnutie Prehľadu, automatické posúdenia incidentov,
   zhrnutie reportu). S jedným pripraveným poskytovateľom je predvolený on; s viacerými sa nastavenia bez neho nedajú uložiť,
@@ -623,10 +661,11 @@ Session cookie konzoly nesie náhodný token; ukladá sa len jeho SHA-256. Je `H
   vybranom zákazníkovi aj oboma spôsobmi odhlásenia. Za TLS stará cookie `denis_operator` nie je relácia (každá relácia
   operátora sa pri povýšení raz skončí: technik sa prihlási znova) a každá odpoveď na požiadavku, ktorá ju ešte nesie, ju
   odstráni. Stránka zákazníka na zdieľanej doméne preto prihlásenie technika už nemôže nastaviť ani prepísať.
-* **Nezmenené:** cookie jednotného prihlásenia (`denis_sso`) si ponecháva názov a `Path=/api/auth/sso`: nie je to relácia,
-  ale desaťminútové viazanie jedného pokusu o prihlásenie na prehliadač, ktorý ho začal, a predpona `__Host-` by vyžadovala
-  `Path=/`, čo by ju posielalo s každou požiadavkou konzoly. Portálová cookie MSP už bola `__Host-denis_msp`. API tokeny nie
-  sú cookies a dotknuté nie sú.
+* Cookie jednotného prihlásenia (`denis_sso`) si ponecháva `Path=/api/auth/sso`: nie je to relácia, ale desaťminútové
+  viazanie jedného pokusu o prihlásenie na prehliadač, ktorý ho začal, a predpona `__Host-` by vyžadovala `Path=/`, čo
+  by ju posielalo s každou požiadavkou konzoly. Za TLS má od 4.10.1 názov `__Secure-denis_sso`, takže ju stránka na
+  nešifrovanej adrese nemôže nastaviť; prihlásenie, ktoré práve prebieha počas aktualizácie, sa začne znova. Portálová
+  cookie MSP už bola `__Host-denis_msp`. API tokeny nie sú cookies a dotknuté nie sú.
 
 ## Konzola v prehliadači (4.5)
 
@@ -643,9 +682,8 @@ vlastnými automatickými kontrolami konzoly):
   nikdy okno otvorené neskôr.
 * **Program aktualizovaný za otvorenou stránkou** (naplánovaná inštalácia, automatická bezpečnostná aktualizácia, iná karta)
   ukáže „DENIS was updated to … Reload this page to use the new version.“ Rola, oprávnenie vynucovania alebo prístup k
-  lokalite zmenené administrátorom ukážu do minúty „Your permissions changed. Reload to see what you may do.“
-* **Technik MSP, ktorého relácia v konzole zákazníka sa skončí**, vidí „Your MSP session ended. Open this customer again from
-  your MSP console.“ namiesto vlastného prihlásenia zákazníka.
+  lokalite zmenené administrátorom ukážu do minúty „Vaše oprávnenia sa zmenili. Načítajte stránku znova a uvidíte, čo smiete robiť.“
+* **Technik MSP, ktorého relácia v konzole zákazníka sa skončí**, vidí „Vaša relácia MSP skončila. Otvorte tohto zákazníka znova zo svojej konzoly MSP.“ namiesto vlastného prihlásenia zákazníka.
 * **Vaše vlastné pravidlá IT a OT** sa ukladajú nad zoznamom, aký je v tom okamihu uložený, jedno uloženie po druhom: dve
   rýchle uloženia zachovajú obe zmeny a zmena, ktorú urobil iný administrátor od načítania stránky, sa zachová. (Server
   zatiaľ pre tieto zoznamy nemá revíziu; dve uloženia v úplne rovnakom okamihu sa stále môžu navzájom prepísať.)
@@ -662,6 +700,13 @@ Jednotné prihlásenie sa priraďuje k účtu podľa issuera poskytovateľa iden
   urobená skôr ju môže obsahovať, preto to heslo zmeňte. V auditnom zázname riadky nastavení jednotného prihlásenia a AI
   spred 4.10.0 menujú adresu; pri prvom štarte z nej DENIS vyberie meno a heslo, zvyšok riadka nechá, ako bol, a zaznamená,
   koľko riadkov zmenil (`audit.addresses_cleaned`).
+* **Zmena nastavení sa pýta, kto ste (4.10.1).** Zapnutie jednotného prihlásenia, iný issuer, client ID alebo client
+  secret, ďalšia e-mailová doména alebo presun prepojení (`move_links`) dovolí prihlásiť sa niekomu, kto predtým
+  nemohol. Administrátor, ktorého prihlásenie je staršie ako 10 minút, na to zadá svoje heslo (HTTP 403
+  `step_up_required`; konzola sa opýta). Vypnutie, odobratie domény a zmena nápisu tlačidla si nežiadajú nič.
+  Administrátor, ktorý sa prihlasuje iba jednotným prihlásením, nemá aké heslo zadať: najprv sa prihláste znova
+  ([ako](#potvrdenie-jednotným-prihlásením-4101)), alebo, keď je poskytovateľ identity nedostupný, použite lokálneho
+  administrátora s heslom, prípadne niektorému heslo vytvorte na serveri príkazom `denis user reset <name>`.
 * Od 4.6.2 záloha urobená bez tajomstiev (predvolená) vynecháva tajomstvo klienta z nastavení jednotného prihlásenia, ako
   každý prihlasovací údaj integrácie: po obnove ho vyžiada oznámenie hore v Nastaveniach (*Jednotné prihlásenie*) a jednotné
   prihlásenie funguje znova po jeho zadaní.
@@ -672,7 +717,7 @@ Jednotné prihlásenie sa priraďuje k účtu podľa issuera poskytovateľa iden
   (`127.0.0.1`, `[::1]`, `localhost`); uložená adresa `http://` iného hostiteľa sa pri prihlásení odmietne, kým sa nezmení na
   `https://`.
 
-* Prvé prihlásenie novej identity vytvorí účet prehliadača pomenovaný podľa e-mailu a prepojí ho v jednom kroku databázy:
+* Prvé prihlásenie novej identity vytvorí účet s rolou čitateľ pomenovaný podľa e-mailu a prepojí ho v jednom kroku databázy:
   zlyhanie už nemôže zanechať účet bez prepojenia.
 * URL issuera napísaná s koncovou lomkou aj bez nej je jeden issuer (prepojenia uložené starším buildom s lomkou stále
   platia). Od 4.5.2 to platí aj pri prepájaní: identitu, ktorá má majiteľa pod jedným zápisom, nemožno pod druhým prepojiť s
@@ -717,18 +762,75 @@ Jednotné prihlásenie sa priraďuje k účtu podľa issuera poskytovateľa iden
   poskytovateľa je už spotrebovaný: DENIS drží overenú identitu 60 sekúnd pre ten prehliadač (cookie a tenant sa musia
   zhodovať a nastavenia jednotného prihlásenia ju stále musia dovoľovať) a obnovenie stránky prihlásenie dokončí bez nového
   pýtania sa poskytovateľa; po minúte človek začína znova.
-* Účet, ktorý sa prihlasuje jednotným prihlásením, nemá vlastné heslo. Na nastavenie autentifikačnej aplikácie alebo passkey
-  (napríklad keď to politika žiada) sa preukáže jednotným prihlásením z posledných 10 minút namiesto hesla; pole hesla môže
-  zostať prázdne.
+* Účet, ktorý sa prihlasuje jednotným prihlásením, nemá vlastné heslo. Na nastavenie autentifikačnej aplikácie alebo
+  passkey (napríklad keď to politika žiada) sa preukáže jednotným prihlásením z posledných 10 minút namiesto hesla;
+  pole hesla môže zostať prázdne. Od 4.10.1 sa počíta iba nové prihlásenie u poskytovateľa (ďalšia časť).
+* **Odobratie človeka u poskytovateľa identity neukončí jeho prístup do DENIS.** Poskytovateľ sa pýta iba pri
+  prihlásení. Vypnite účet aj v DENIS: tým sa skončia jeho relácie, passkeys aj heslo a API tokeny, ktoré
+  ten človek vytvoril, prestanú fungovať. Od 4.10.1 voľba *Účty prepojené s
+  poskytovateľom sa prihlasujú len cez jednotné prihlásenie* (Nastavenia, Jednotné prihlásenie; predvolene vypnutá)
+  odmieta passkeys a heslá prepojených účtov. Vyžaduje administrátora, ktorý prepojený nie je, pre deň, keď bude
+  poskytovateľ nedostupný, a platí aj vtedy, keď je jednotné prihlásenie vypnuté. Kým je zapnutá, posledného takého
+  administrátora nemožno prepojiť, vypnúť, znížiť mu rolu ani ho obmedziť na niektoré lokality
+  (`sso_only_needs_local_admin`). Koniec prepojenia s MSP stále vypne účet, ktorý vytvoril MSP, aj keď je to ten
+  posledný. Poškodené nastavenia (ručná úprava, čiastočne zapísaná kópia) sa rátajú ako zapnutá táto voľba, keď ju DENIS
+  v nich nevie prečítať. Ak sa nevie prihlásiť nikto, `denis user add NAME --role admin` na serveri vytvorí nového administrátora, ktorý môže
+  nastavenia znova uložiť.
+  Bez tejto voľby Stav menuje prepojené účty, ktoré majú aj passkey.
+* **Limity prihlásenia (4.10.1).** Účet má najviac tri prihlásenia čakajúce na kód a najviac 50 relácií; nové nahradí
+  najstaršie toho istého účtu, nikdy nie iného človeka. Jedna adresa môže začať 20 a jedna sieť IPv6 40 jednotných
+  prihlásení za minútu.
 * Dočasné heslo nastavené administrátorom jednotnému prihláseniu nebráni (pred prihlásením ním ho stále treba zmeniť).
 * Prihlásenie cez poskytovateľa identity nežiada autentifikačný kód (dôkazom je poskytovateľ). Politika „vyžadovať druhý
   krok“ taký účet stále pokrýva: kým nemá autentifikačnú aplikáciu alebo passkey, na každú požiadavku mimo prihlasovacích
   stránok sa odpovie „set up a second sign-in step first“ a jeho nastavenie sa dokazuje jednotným prihlásením z posledných 10
   minút (vyššie).
 * Adresu, na ktorú poskytovateľ identity pošle prehliadač späť, zostaví DENIS z požiadavky: `https://`, keď DENIS sám
-  podáva TLS alebo beží s `--secure-cookies` (za TLS proxy), inak `http://`, potom meno hostiteľa, ktoré prehliadač použil
-  (musí už prejsť `--allowed-host`), a `/api/auth/sso/callback`. Stránka nastavení ukazuje adresu tak, ako ju vidí
-  prehliadač, aby ste ju dali poskytovateľovi identity.
+  podáva TLS alebo beží s `--secure-cookies` (za TLS proxy), inak `http://`, potom meno hostiteľa, ktoré prehliadač
+  použil, a `/api/auth/sso/callback`. Stránka nastavení ukazuje adresu, aby ste ju dali poskytovateľovi identity.
+* **Pevná návratová adresa (4.10.1, voliteľné).** *Pevná návratová adresa* (Nastavenia, Jednotné prihlásenie;
+  `return_address`) je adresa tejto konzoly, napríklad `https://denis.example.com`. S ňou poskytovateľ vždy dostane
+  túto adresu, nech požiadavka prišla pod akýmkoľvek menom, a prehliadač, ktorý otvoril konzolu pod iným menom, začne
+  prihlásenie na pevnej adrese. Uložte ju, keď poskytovateľ prijíma návratové adresy voľne (zástupný znak alebo
+  predpona). Bez nej sa nič nemení. Musí to byť `https://` (obyčajné `http://` iba pre tento počítač), bez cesty;
+  čokoľvek iné sa odmietne (`sso_return_address`). Jej zmena si žiada vaše heslo rovnako ako iný issuer.
+* **Požadované údaje v tokene (claims) (4.10.1, voliteľné, predvolene vypnuté).** DENIS môže odmietnuť aj prihlásenie,
+  ktorého ID token nehovorí, že e-mailová adresa je overená (`require_email_verified`; kód `sso_email_not_verified`),
+  nemenuje váš tenant (`required_tenant`, claim `tid` v Microsoft Entra ID; `sso_wrong_tenant`) alebo nemenuje vašu
+  doménu Google Workspace (`required_hosted_domain`, claim `hd`; `sso_wrong_hosted_domain`). Platia aj pre účty, ktoré
+  už existujú, preto ich vyskúšajte v druhom prehliadači, kým ste ešte prihlásený. Odmietnutie sa zapíše do auditu ako
+  `sso.refused`. Bez nich sa `email_verified: false` odmietne a token bez tohto údaja sa prijme, ako predtým: Entra ID
+  ho neposiela (Microsoft ho dokumentuje ako voliteľný claim), preto ho tam nevyžadujte. Hosť vášho tenanta Entra
+  nesie `tid` vášho tenanta: údaj o tenante hostí nezastaví.
+
+### Potvrdenie jednotným prihlásením (4.10.1)
+
+Poskytovateľ identity si zvyčajne drží vlastnú reláciu a prehliadač pustí znova bez otázky. Do 4.10.0 také prihlásenie
+potvrdilo citlivú zmenu ako každé iné. Teraz účet prepojený s jednotným prihlásením potvrdzuje iba **novým**
+prihlásením u poskytovateľa:
+
+* Konzola ukáže *Prihlásiť sa znova*. DENIS pošle prehliadač k poskytovateľovi s `prompt=login` a `max_age=0` (`GET
+  /api/auth/sso/login?fresh=1`) a skontroluje čas prihlásenia v podpísanom ID tokene (`auth_time`): nesmie byť spred
+  tejto požiadavky, s povolenými 60 sekundami na rozdiel hodín. Požiadavka ide cez prehliadač, takže to, o čo žiadala,
+  nič nedokazuje; dokazuje iba token.
+* V novej relácii konzoly potom platí 10 minút. Drží sa v pamäti: po reštarte sa DENIS opýta znova.
+* Obyčajné jednotné prihlásenie konzolu stále otvorí. Zmenu potvrdí iba vtedy, keď jeho token ukazuje, že sa človek u
+  poskytovateľa prihlásil práve vtedy.
+* Keď token nemá `auth_time` (kód `sso_auth_time_missing`) alebo ho má starý (`sso_not_fresh`), stránka to povie,
+  nikto sa tým neprihlási, relácia, ktorú máte, zostane a do auditného záznamu pribudne `sso.confirm_refused`.
+* Heslo alebo passkey, ktoré ten istý účet tiež má, potvrdzujú ako predtým, pokiaľ nie je zapnutá voľba *Účty
+  prepojené s poskytovateľom sa prihlasujú len cez jednotné prihlásenie*: potom potvrdzuje iba nové prihlásenie u
+  poskytovateľa (aj pre Autopilot), a to aj tam, kde si konzola inak pýta heslo (jej pole vtedy hovorí *jednotné
+  prihlásenie, bez hesla*).
+* Účet, ktorý vznikol svojím prvým jednotným prihlásením, má heslo, ktoré nikto nepozná. Pri nastavení druhého kroku,
+  ktorý vyžaduje politika, nechajte heslo prázdne: namiesto neho sa počíta nové prihlásenie u poskytovateľa.
+
+**Pred aktualizáciou skontrolujte svojho poskytovateľa.** OpenID Connect vyžaduje `auth_time` v tokene, keď sa žiada
+`max_age`. Niektorí poskytovatelia to možno potrebujú pre klienta zapnúť (v Microsoft Entra ID je to voliteľný claim
+registrácie aplikácie: najlepší odhad, neskúšané). S poskytovateľom, ktorý ho nikdy neposiela, nemôže človek, ktorý má
+iba jednotné prihlásenie, potvrdiť citlivú zmenu ani nastaviť druhý krok prihlásenia, ktorý žiada politika. Ponechajte
+si lokálneho administrátora s heslom alebo niektorému heslo dajte na serveri príkazom `denis user reset <name>`.
+Testované iba s náhradným poskytovateľom, nie so skutočným. SAML nie je postavený, takže jeho `ForceAuthn` sa netýka.
 
 ### Tajomstvo klienta jednotného prihlásenia v pokoji (4.7.0)
 
@@ -776,7 +878,7 @@ podľa autorovho tvrdenia bežali na knižnici pred jej odstránením (žiadny c
   takého tokenu). Pre RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384 a EdDSA s Ed25519 je kľúčom ten s `kid` tokenu,
   určený na podpisy, typu algoritmu; musí pasovať presne jeden kľúč. Prijímajú sa kľúče RSA od približne 2048 bitov (spodná
   hranica počíta celé bajty, takže prejde aj o pár bitov menej) po 4096 bitov (do 4.8.x sa kratší kľúč neodmietal).
-* Issuer musí byť nastavený, audience musí obsahovať id klienta a nič iné, nonce musí byť z tohto prihlásenia a `exp` musí
+* Issuer musí byť ten nastavený, audience musí obsahovať id klienta a nič iné, nonce musí byť z tohto prihlásenia a `exp` musí
   byť neskôr než teraz, bez tolerancie odchýlky hodín. `iat` musí byť číslo, ale s hodinami sa neporovnáva, a `nbf` sa nečíta
   (ako predtým). `sub` musí byť prítomné, neprázdne a najviac 255 bajtov (OpenID Connect Core, časť 2; od 4.9.0).
 
@@ -812,6 +914,10 @@ sa dalo vylákať.
 * Prijíma sa: ES256 (ECDSA P-256), ktorý podporuje každý platformový autentifikátor aj bezpečnostný kľúč; atestácia sa
   nežiada a neprijíma, takže niet žiadneho certifikátu zariadenia, ktorému by sa malo dôverovať. Počítadlo, ktoré ide dozadu
   (naklonovaný kľúč), sa odmieta; autentifikátory, ktoré nepočítajú (synchronizované passkeys), sú v poriadku.
+* **Pridanie passkey** si pýta heslo a od 4.10.1 aj aktuálny kód autentifikačnej aplikácie (alebo obnovovací kód,
+  ktorý sa tým spotrebuje), keď účet aplikáciu má: passkey prihlasuje bez aplikácie, takže samotné heslo ho nepridá.
+  Kód potvrdený v tejto relácii za posledných 10 minút sa počíta. To isté platí, keď passkey vyžaduje politika a
+  človek pridáva prvý.
 * Passkey nemôže preskočiť čakajúcu zmenu hesla, nemôže prihlásiť vypnutý účet, je obmedzovaný rýchlosťou ako heslá a každá
   registrácia, odstránenie a prihlásenie je v auditnom zázname.
 * **Stratené zariadenie:** človek ho odstráni v *Passkeys*; administrátor môže odstrániť *všetky* passkeys používateľa
@@ -856,7 +962,7 @@ zadá správny prvý kód. Desať **obnovovacích kódov** sa ukáže raz.
 * **Passkeys** už sú dva faktory (zariadenie plus odtlačok alebo PIN), takže prihlásenie passkeyom žiadny kód nežiada.
 * **Citlivé akcie znova žiadajú heslo**: nastavenie, vypnutie a nové obnovovacie kódy (posledné potrebujú aj aktuálny kód).
 * **Vyžadovanie.** *Nastavenia* → **Prihlasovanie a zabezpečenie**: vyžadovať druhý krok (autentifikačnú aplikáciu *alebo*
-  passkey) od nikoho, od administrátorov alebo od všetkých. Kto ho má a nemá ho mať žiadny, je pri ďalšej požiadavke
+  passkey) od nikoho, od administrátorov alebo od všetkých. Od koho sa vyžaduje a žiadny nemá, je pri ďalšej požiadavke
   požiadaný o nastavenie a nič iné nefunguje, kým to neurobí (API tokeny dotknuté nie sú). Kým je vyžadovaný, človek si
   nemôže vypnúť jediný druhý krok. Od 4.6.2 sa človek, na ktorého sa požiadavka vzťahuje a ktorého jediným druhým krokom je
   passkey (nezapnutá autentifikačná aplikácia), prihlasuje passkeyom: na samotné heslo sa odpovie ako na nesprávne, ako pri
@@ -886,18 +992,19 @@ zadá správny prvý kód. Desať **obnovovacích kódov** sa ukáže raz.
   ďalšom štarte), fungujú tak, ako sú, takže nikto nie je vymknutý. `denis serve` a `denis demo` ich nikdy nepečatia: často
   otvárajú kópiu alebo databázu inej inštalácie s vlastným dátovým adresárom.
 * **Kópie urobené pred povýšením.** Keď živá databáza už nedrží žiadne tajomstvo v čitateľnej podobe, DENIS raz prejde
-  vlastný priečinok `backups`: naplánované a ručné zálohy dostanú rovnaké zapečatenie na mieste (ich dátum sa zachová),
-  takže tajomstvá už nedržia čitateľné. Kópie, ktoré urobil aktualizátor pred aktualizáciou (`denis-before-…`, aj tie
-  tenantov pod `backups/tenants/`), zostávajú presne tak, pretože existujú, aby tú aktualizáciu zvrátili, a staršia verzia
-  zapečatené tajomstvá nevie čítať; Stav ich menuje, kým ich neodstráni preriedenie aktualizátora (alebo vy). Keď už cestu
-  späť nepotrebujete, zmažte ich. Na zapečatenie tajomstiev v naplánovaných a ručných zálohách kedykoľvek sami spustite
-  `denis user scrub-backups` (s `--data-dir` inštalácie); vypíše, čo zmenil, a dá sa spustiť znova.
-  `denis user scrub-backups --include-update-copies` zapečatí aj kópie spred aktualizácie: urobte to, len keď sa už
-  nepotrebujete vrátiť na staršiu verziu, pretože potom návrat na takú kópiu nedokáže čítať autentifikačné aplikácie a
-  každý si ich nastaví znova. Toto nedosiahne: na kópie, ktoré ste si sami urobili inde, na zálohy zákazníkov nahraté u MSP
-  (`backups/from-agents/`, nikdy sa neotvárajú) a na PostgreSQL na write-ahead log, jeho archív WAL, staršie základné zálohy
-  a streaming repliky, ktoré môžu staré hodnoty držať aj po `VACUUM (FULL)`: po povýšení ich vymeňte (alebo chráňte ako
-  databázu).
+  vlastný priečinok `backups`: naplánované a ručné zálohy dostanú rovnaké zapečatenie na mieste (ich dátum sa
+  zachová), takže tajomstvá už nedržia čitateľné. Kópie, ktoré urobil aktualizátor pred aktualizáciou
+  (`denis-before-…`, aj tie tenantov pod `backups/tenants/`), zostávajú presne tak, pretože existujú, aby tú
+  aktualizáciu zvrátili, a staršia verzia zapečatené tajomstvá nevie čítať; Stav ich menuje, kým ich neodstráni
+  preriedenie aktualizátora (alebo vy). Keď už cestu späť nepotrebujete, zmažte ich. Na zapečatenie tajomstiev v
+  naplánovaných a ručných zálohách kedykoľvek sami spustite `denis user scrub-backups` (s `--data-dir` inštalácie);
+  vypíše, čo zmenil, a dá sa spustiť znova. `denis user scrub-backups --include-update-copies` zapečatí aj kópie spred
+  aktualizácie: urobte to, len keď sa už nepotrebujete vrátiť na staršiu verziu, pretože potom návrat na takú kópiu
+  nedokáže čítať autentifikačné aplikácie a každý si ich nastaví znova. Od 4.10.1 dostanú rovnaké zapečatenie aj
+  zálohy, ktoré si urobil sám tenant, raz pri štarte tenanta a týmto príkazom. Toto nedosiahne: na kópie, ktoré ste si
+  sami urobili inde, na zálohy zákazníkov nahraté u MSP (`backups/from-agents/`, nikdy sa neotvárajú) a na PostgreSQL
+  na write-ahead log, jeho archív WAL, staršie základné zálohy a streaming repliky, ktoré môžu staré hodnoty držať aj
+  po `VACUUM (FULL)`: po povýšení ich vymeňte (alebo chráňte ako databázu).
 * **Ak sa `secrets.key` stratí alebo nahradí.** Ako pri prihlasovacích údajoch integrácií sa potom zapečatené tajomstvo nedá
   prečítať. Jedna inštalácia sa stále spustí (pre tajomstvo autentifikátora sa štart nikdy nezastaví a tajomstvo sa nikdy
   neodstraňuje) a log a stránka Stav menujú dotknuté účty; ich kódy autentifikátora sa odmietajú: títo ľudia sa prihlásia
@@ -991,7 +1098,7 @@ tenanta, zmena `secrets.key`, kópia hlavného kľúča chránená heslovou frá
 - [ ] Spúšťať ako neprivilegovaný používateľ s capabilities (systemd unit to robí); adresár databázy `0700`.
 - [ ] Nastaviť `--public-url` a nechať ľudí pridať passkey alebo autentifikačnú aplikáciu; vyžadovať druhý krok (*Nastavenia* → *Prihlasovanie a zabezpečenie*), alebo pre administrátorov prihlásenie len passkeyom.
 - [ ] Rozhodnúť, ktoré z vyššie uvedených predvolených odchádzajúcich spojení chcete, a zvyšok vypnúť.
-- [ ] Osobitné menné účty; predvolene *prehliadač*; len pár administrátorov; prezerať auditný záznam.
+- [ ] Osobitné menné účty; predvolene *čitateľ*; len pár administrátorov; prezerať auditný záznam.
 - [ ] Meniť tokeny agentov pri zmene personálu alebo hardvéru; odvolávať tokeny vyradených agentov.
 - [ ] Ak zapnete vstup syslog: uveďte len adresy, ktoré posielajú, uprednostnite TCP alebo TLS pred UDP, držte ho v sieti správy a skontrolujte retenciu a strop riadkov.
 - [ ] Zálohovať databázu; vyskúšať obnovu.
@@ -1000,15 +1107,15 @@ tenanta, zmena `secrets.key`, kópia hlavného kľúča chránená heslovou frá
 
 ## Vykonané overenia
 
-* Jednotkové a integračné testy (780+ v celom crate) vrátane negatívnych testov: neautentifikovaný prístup na každú trasu,
+* Jednotkové a integračné testy (vyše 9 000) vrátane negatívnych testov: neautentifikovaný prístup na každú trasu,
   každá rola na každý druh trasy, príznaky relácie/cookie, zablokovanie, CSRF hlavička, rebinding, viazanie a odvolávanie
   tokenov, limity API tokenov, nepriateľské CSV/HTML, tajomstvá nikdy nevrátené žiadnym koncovým bodom nastavení.
-* Fuzz testovanie riadené pokrytím (libFuzzer) s 23 cieľmi nad parsermi nedôveryhodného vstupu: zachytené rámce a celá cesta
+* Fuzz testovanie riadené pokrytím (libFuzzer) so 42 cieľmi nad parsermi nedôveryhodného vstupu: zachytené rámce a celá cesta
   zachytávacieho vlákna pre rámec, odpovede prihlásenia passkey, kanál životného cyklu výrobcov, zrkadlové tunely (ERSPAN,
   GRE, VXLAN, Geneve), odpovede DNS, hlásenie agenta, surový výpis SNMP, dekodéry priemyselných protokolov (vrátane čítačov
   vrstvy 2 a BER a skladania IP fragmentov), nahrané súbory SCL, rozširujúce hlavičky IPv6 a správy o identite, odpovede SNMP a
-  SNMPv3, bannery zariadení, parsery odpovedí vynucovacích konektorov, kanál správy MSP a import CSV zariadení. Štrnásť z
-  nich bežalo v roku 2026 asi po päť minút (pre novšie, ako zrkadlové tunely, skladanie IP fragmentov a kanál MSP, taký beh
+  SNMPv3, bannery zariadení, parsery odpovedí vynucovacích konektorov, kanál správy MSP, zoznamy hrozieb, účtovanie RADIUS, syslog a import CSV
+  zariadení. Štrnásť z prvých 23 bežalo v roku 2026 asi po päť minút (pre ostatné, ako zrkadlové tunely, skladanie IP fragmentov a kanál MSP, taký beh
   zaznamenaný nie je) a našli dva skutočné pády v prvých ôsmich cieľoch (banner a hex reťazec SNMP odrezaný vnútri
   viacbajtového znaku), oba opravené; pre ostatné sa nezaznamenal žiadny pád. Päť minút je skúška na dym, nie záruka: dlhšie
   behy sa nerobili. Testy nepriateľských rámcov a zotavenia (asi 150 poškodených rámcov, 150 000 mutácií, poškodené alebo
@@ -1033,19 +1140,19 @@ tenanta, zmena `secrets.key`, kópia hlavného kľúča chránená heslovou frá
 
 Vysvetlenia, ktoré sa kedysi tlačili na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 
-* Umožnite ľuďom prihlasovať sa cez poskytovateľa identity (Entra ID, Okta, Google Workspace, Keycloak, čokoľvek, čo hovorí OpenID Connect) namiesto lokálneho hesla. Prvé prihlásenie identity jej automaticky vytvorí účet prehliadača podľa e-mailu; rolu mu neskôr zvýšite ako každému inému účtu. Ak e-mail už patrí inému lokálnemu účtu, prihlásenie sa odmietne, kým ich administrátor výslovne neprepojí. Lokálne účty vrátane prvého hesla administrátora fungujú popri tom ďalej.
+* Umožnite ľuďom prihlasovať sa cez poskytovateľa identity (Entra ID, Okta, Google Workspace, Keycloak, čokoľvek, čo hovorí OpenID Connect) namiesto lokálneho hesla. Prvé prihlásenie identity jej automaticky vytvorí účet s rolou čitateľ podľa e-mailu; rolu mu neskôr zvýšite ako každému inému účtu. Ak e-mail už patrí inému lokálnemu účtu, prihlásenie sa odmietne, kým ich administrátor výslovne neprepojí. Lokálne účty vrátane prvého hesla administrátora fungujú popri tom ďalej.
 * Voliteľné, s vlastným kľúčom: DENIS môže používať poskytovateľa AI, ktorého nastavíte, pre rastúcu sadu samostatne zapínateľných funkcií nižšie. Každé volanie sa účtuje vášmu vlastnému účtu u zvoleného poskytovateľa — DENIS nič z toho neprevádzkuje ani nehostuje sám. Posiela sa len kompaktný, už spracovaný kontext (vlastné zhrnutie a dôvody upozornenia, popis zariadenia) — nikdy surová prevádzka, nikdy viac, než skutočne potrebuje zapnutá funkcia.
 * Záznam rozhodnutí zaznamenáva, kto potvrdil, vyriešil alebo znova otvoril ktoré upozornenie alebo incident, kedy a prečo. Má vlastnú dobu, nezávislú od nastavenia vyššie: zostáva aj po zmazaní samotných upozornení a incidentov. 90 až 3650 dní; 1095 (3 roky) je predvolené. Zadajte 0, ak ho chcete uchovávať navždy. Obsahuje mená používateľov a poznámky, ktoré ľudia napísali, a žiadne iné osobné údaje.
 * Hrubá predstava, ako veľmi sa tieto funkcie skutočne používali — počet volaní a, keď ho vlastná odpoveď poskytovateľa uviedla, počet tokenov. Nie je to presná fakturačná informácia; na to si pozrite prehľad svojho poskytovateľa.
 * Pridáva k upozorneniam a zisteniam tlačidlo „Vysvetliť pomocou AI“: jedno zhrnutie v bežnej reči na kliknutie. Nikdy automaticky — volá sa len po kliknutí a posiela len vlastné zhrnutie, dôvody a popis zariadenia toho jedného upozornenia alebo zistenia. Od 4.6.0 prompt upozornenia nesie aj vlastný opis DENIS každej adresy, ktorú upozornenie menuje (najviac 12): vlastná adresa tohto zariadenia, súkromná (a či je vnútri siete, ktorú DENIS monitoruje), zdieľaný adresný priestor (carrier-grade NAT alebo VPN), link-local, loopback, multicast, rezervovaná alebo verejná, názov zariadenia tej istej lokality, ktoré pre ňu drží zoznam zariadení, a kto otvoril spojenia, keď to pravidlo zaznamenáva. Modelu sa povie, aby používal tieto opisy a nikdy nenazval adresu vonkajšou či verejnou, pokiaľ DENIS nehovorí, že je verejná. Tie isté riadky sú súčasťou toho, čo posiela doplňujúca otázka, aj jej zoznamu „What will be sent“.
-* Pridáva k upozorneniam tlačidlo „Ask AI for an opinion“ (pred 4.6.0 sa volalo „Assess & Explain with AI“; zdieľané s Analýzou správania zariadenia nižšie) a dodáva sekciu posúdenia: čo to znamená, triážny odhad (pravdepodobne neškodné / podozrivé / vyžaduje preskúmanie), čo by sa mohlo stať, ak sa to ignoruje, a konkrétne ďalšie kroky — plus vlastný odhad rizika od AI bežnou rečou, zobrazený popri (nikdy namiesto) vlastnej závažnosti DENIS. Od 4.6.0 dialóg upozornenia ukazuje riziko, klasifikáciu, zdôvodnenie a navrhované kontroly, a nie „čo to znamená“ a „ak sa ignoruje“ od AI (vlastné usmernenie DENIS hovorí oboje); odpoveď ich stále nesie. Len poradné; DENIS podľa neho nikdy nekoná sám. Volá sa len po kliknutí a posiela rovnaké údaje upozornenia ako funkcia vysvetlenia vyššie. Pod odpoveďou môžu editori položiť až šesť doplňujúcich otázok o tom istom upozornení (každá jedno volanie poskytovateľa, odpovede najviac 350 tokenov). Každá nesie tie isté fakty ako posúdenie plus jeho skrátenú kópiu, posledných pár otázok a odpovedí vlákna a, ak ju človek napísal, poznámku najviac 1 000 znakov pod „What I know“, poslanú ako neoverené tvrdenie, ktoré nikdy nemení závažnosť ani skóre DENIS. Zoznam „What will be sent“ to ukazuje pred každou otázkou. Konverzácia sa neukladá; uchová sa len poznámka, pri ktorej človek zaškrtne „Also keep this as a note on the alert“ (alebo ju uloží cez „Save note only“), v zázname rozhodnutí upozornenia, viditeľná každému, kto upozornenie vidí, a zapísaná do auditného záznamu dĺžkou, nikdy znením. Vlastné odpovede AI sa nikdy neukladajú. Počíta sa do čísel využitia nižšie; samostatný prepínač nemá.
+* Pridáva k upozorneniam tlačidlo „Požiadať AI o názor“ (pred 4.6.0 sa volalo „Posúdiť a vysvetliť pomocou AI“; zdieľané s Analýzou správania zariadenia nižšie) a dodáva sekciu posúdenia: čo to znamená, triážny odhad (pravdepodobne neškodné / podozrivé / vyžaduje preskúmanie), čo by sa mohlo stať, ak sa to ignoruje, a konkrétne ďalšie kroky — plus vlastný odhad rizika od AI bežnou rečou, zobrazený popri (nikdy namiesto) vlastnej závažnosti DENIS. Od 4.6.0 dialóg upozornenia ukazuje riziko, klasifikáciu, zdôvodnenie a navrhované kontroly, a nie „čo to znamená“ a „ak sa ignoruje“ od AI (vlastné usmernenie DENIS hovorí oboje); odpoveď ich stále nesie. Len poradné; DENIS podľa neho nikdy nekoná sám. Volá sa len po kliknutí a posiela rovnaké údaje upozornenia ako funkcia vysvetlenia vyššie. Pod odpoveďou môžu editori položiť až šesť doplňujúcich otázok o tom istom upozornení (každá jedno volanie poskytovateľa, odpovede najviac 350 tokenov). Každá nesie tie isté fakty ako posúdenie plus jeho skrátenú kópiu, posledných pár otázok a odpovedí vlákna a, ak ju človek napísal, poznámku najviac 1 000 znakov pod „Čo viem“, poslanú ako neoverené tvrdenie, ktoré nikdy nemení závažnosť ani skóre DENIS. Zoznam „What will be sent“ to ukazuje pred každou otázkou. Konverzácia sa neukladá; uchová sa len poznámka, pri ktorej človek zaškrtne „Uložiť to aj ako poznámku k upozorneniu“ (alebo ju uloží cez „Uložiť iba poznámku“), v zázname rozhodnutí upozornenia, viditeľná každému, kto upozornenie vidí, a zapísaná do auditného záznamu dĺžkou, nikdy znením. Vlastné odpovede AI sa nikdy neukladajú. Počíta sa do čísel využitia nižšie; samostatný prepínač nemá.
 * Pridáva pohľad AI do Súhrnu Prehľadu (prepínač **AI | Fakty**, AI vybrané ako prvé): krátky prehľad aktivity upozornení za posledný deň. Nikdy sa negeneruje otvorením ani obnovením Prehľadu — úloha na pozadí ho obnovuje sama, len keď od posledného pribudla zmysluplná nová aktivita upozornení, najviac každých pár minút.
 * Pridáva vedľa „Skenovať teraz“ tlačidlo „Opýtať sa DENIS“: panel, ktorý zostáva otvorený pri prechádzaní obrazovkami, pre päť druhov požiadaviek — opýtať sa na nedávnu aktivitu upozornení („Čo sa zmenilo za posledných 24 hodín?“), loviť cieľ v histórii prevádzky každého zariadenia („Komunikovalo niečo s 1.2.3.4?“), skočiť rovno na obrazovku alebo stránku Nastavení („Zober ma na Topológiu“, „Otvor nastavenia SSO“), položiť otázku ako na to s odpoveďou zo skutočnej dokumentácie („Ako pridám prepínač?“), alebo sa opýtať, čo vie. AI nikdy neodpovedá z faktov, ktoré si vymyslelo, nemení nastavenie ani samo nekoná — pri hľadaní len vyberá, ako hľadať, a hľadanie spustí sám DENIS; pri otázke ako na to vždy len opíše jednu skutočnú stránku dokumentácie. Volá sa len, keď položíte otázku.
-* Pridáva do pravidelných reportov (Nastavenia → Funkcie AI → Bezpečnostné reporty) sekciu „AI Security Summary“: zariadenia, nové zariadenia, aktivitu upozornení, trvajúce zistenia a akceptované riziká za obdobie reportu, bežnou rečou. Píše sa raz, keď sa report vytvorí a uloží — podľa existujúceho rozvrhu alebo „Vytvoriť teraz“ — nikdy podľa vlastného samostatného časovača a nikdy pre „Otvoriť živý report bez uloženia“ (ten odkaz zostáva okamžitý a bezplatný). Ak volanie AI zlyhá, report sa vytvorí bez zhrnutia.
-* Dodáva sekciu „Behavior change“ k tomu istému tlačidlu „Assess & Explain with AI“ pri upozorneniach, ktoré opisujú zmenu oproti ustálenému vzoru jedného zariadenia (nový cieľ, nový port, nezvyčajné hodiny, nezvyčajný objem prevádzky): čo zariadenie bežne robí v porovnaní s tým, čo sa práve zmenilo. Ponúka sa len pri týchto druhoch upozornení — DENIS už rozhodol, že zmena má význam, skôr než sa toto tlačidlo objaví. Volá sa len po kliknutí.
+* Pridáva do pravidelných reportov (Nastavenia → Funkcie AI → Bezpečnostné reporty) sekciu „AI bezpečnostný súhrn“: zariadenia, nové zariadenia, aktivitu upozornení, trvajúce zistenia a akceptované riziká za obdobie reportu, bežnou rečou. Píše sa raz, keď sa report vytvorí a uloží — podľa existujúceho rozvrhu alebo „Vytvoriť teraz“ — nikdy podľa vlastného samostatného časovača a nikdy pre „Otvoriť živý report bez uloženia“ (ten odkaz zostáva okamžitý a bezplatný). Ak volanie AI zlyhá, report sa vytvorí bez zhrnutia.
+* Dodáva sekciu „Zmena správania“ k tomu istému tlačidlu „Posúdiť a vysvetliť pomocou AI“ pri upozorneniach, ktoré opisujú zmenu oproti ustálenému vzoru jedného zariadenia (nový cieľ, nový port, nezvyčajné hodiny, nezvyčajný objem prevádzky): čo zariadenie bežne robí v porovnaní s tým, čo sa práve zmenilo. Ponúka sa len pri týchto druhoch upozornení — DENIS už rozhodol, že zmena má význam, skôr než sa toto tlačidlo objaví. Volá sa len po kliknutí.
 * Pridáva do dialógu detailu incidentu (stránka Incidenty) tlačidlo „Posúdiť dôsledky pomocou AI“: čo by sa reálne mohlo stať, ak sa tento konkrétny incident ignoruje, plus nevinné vysvetlenia a jeden fakt, ktorý by to rozhodol. Po kliknutí, pre každý incident. Vlastná priorita DENIS podľa pravidiel a text dôsledkov zostávajú v každom prípade presne také — je to dodatočný názor zobrazený popri nich, nikdy náhrada. Môže spotrebovať kredity API.
 * Má význam len so zapnutými Dôsledkami incidentov vyššie. Píše to isté posúdenie na pozadí, bez toho, aby niekto klikal, pre otvorené incidenty s prioritou Konať teraz alebo Preskúmať dnes. Najviac raz na incident pre každú zmenu a až po tom, čo 5 minút nepohltil nové upozornenia; najviac 50 volaní denne za všetky incidenty. Môže spotrebovať kredity API.
 * Hlavný prepínač: kým je vypnutý, DENIS nikdy nevolá žiadneho poskytovateľa AI pre žiadnu funkciu nižšie, nech je pod ním nastavené alebo zapnuté čokoľvek.
 * Každá je predvolene vypnutá a volá vyššie uvedeného poskytovateľa len na to, čo je uvedené nižšie — nič nebeží na pozadí, pokiaľ to jej vlastný opis nehovorí.
 
-<!-- source-sha256: b2b8c3cbadefa4a6278f467743e616ac73eb2a2b0b1e6391fd5b941e227ec486 -->
+<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->

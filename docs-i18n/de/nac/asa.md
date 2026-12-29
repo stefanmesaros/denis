@@ -4,7 +4,7 @@
 
 Status: **Experimentell.** Alles Folgende wurde aus der veröffentlichten ASA-Befehlsreferenz von Cisco gebaut und gegen eine nach Skript nachgebildete ASA in den eigenen Tests von DENIS geprüft. Es wurde nie gegen eine echte ASA ausgeführt. Die noch unbewiesenen Verhaltensweisen des Herstellers stehen unten unter *Verifiziert und nicht verifiziert*.
 
-Laborbetrieb: Jede Aktion dieses Konnektors ist nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* sowohl *Experimentelle Konnektoren erlauben (Laborbetrieb)* als auch *Experimentelle Aktionen erlauben (Laborbetrieb)* eingeschaltet hat. Dieser Konnektor ist neu in 4.1 und hat keine ältere Schaltfläche zum Blockieren. Alles läuft über den Dialog Reagieren: ein Plan, den Sie lesen, eine Bestätigung, eine Zeitbegrenzung (standardmäßig eine Stunde) und ein Aufheben, das DENIS auch selbst vornimmt, wenn die Zeit abgelaufen ist.
+Laborbetrieb: Jede Aktion dieses Konnektors ist nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* sowohl *Experimentelle Aktionen erlauben (Laborbetrieb)* als auch *Experimentelle Aktionen erlauben (Laborbetrieb)* eingeschaltet hat. Dieser Konnektor ist neu in 4.1 und hat keine ältere Schaltfläche zum Blockieren. Alles läuft über den Dialog Reagieren: ein Plan, den Sie lesen, eine Bestätigung, eine Zeitbegrenzung (standardmäßig eine Stunde) und ein Aufheben, das DENIS auch selbst vornimmt, wenn die Zeit abgelaufen ist.
 
 Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehnt für eine Loopback-, unspezifizierte, Broadcast- oder Multicast-Adresse, für DENIS selbst und für das Gateway, für DNS- und Verzeichnisserver, für alles in den *geschützten Netzwerken* des Konnektors und in *Diese IP-Adressen nie blockieren*, für die Adresse, mit der Sie die Konsole erreichen, und für jede Adresse der ASA selbst (ihre Schnittstellen, die Verwaltungsschnittstelle und die Standby-Adresse eines Failover-Paars, die DENIS jedes Mal von der ASA liest).
 
@@ -58,7 +58,9 @@ Die Prüfung ist **standardmäßig an**: DENIS führt `ssh` mit `StrictHostKeyCh
 
 ## Wie DENIS mit der ASA spricht
 
-Jeder Aufruf öffnet eine SSH-Sitzung mit dem eigenen `ssh` des Hosts (`-tt`, ein Passwortversuch, kein Agent, keine Benutzerkonfigurationsdatei, `TERM=dumb`), meldet sich an, setzt `terminal pager 0` und `terminal width 511`, erledigt seine Arbeit und schließt. Das Passwort wird dem Kindprozess nur über seine Umgebung übergeben (`sshpass -e`), nie auf der Befehlszeile. Jedes Warten hat eine Frist (25 Sekunden je Befehl, 60 Sekunden für `write memory`, 4 Minuten für eine ganze Sitzung), die Antwort eines Befehls wird bei 2 MB abgeschnitten, und eine Sitzung, die bei einer Rückfrage anhält (`[confirm]`, ein Passwort, `--More--`), wird beendet, nie beantwortet. Eine Zeile, die DENIS sendet, enthält nur Buchstaben, Ziffern und die Satzzeichen eines Namens oder einer Adresse, nie ein Fragezeichen (das eine ASA um Hilfe bittet). Namen, die eine Befehlszeile erreichen (die Gruppen, die Liste, der Kontext), sind beim Speichern der Einstellungen auf Buchstaben, Ziffern, Punkte, Bindestriche und Unterstriche beschränkt.
+DENIS startet `ssh` und `sshpass` nur aus einem Systemordner und nur, wenn das Programm und sein Ordner root gehören und niemand sonst sie beschreiben darf (seit 4.10.1). Ein in einem eigenen Ordner eines Benutzers installiertes Programm, zum Beispiel `sshpass` aus Homebrew unter macOS, wird mit diesem Grund abgelehnt.
+
+Jeder Aufruf öffnet eine SSH-Sitzung mit dem eigenen `ssh` des Hosts (`-tt`, ein Passwortversuch, kein Agent, keine Benutzerkonfigurationsdatei, `TERM=dumb`; sowohl `ssh` als auch `sshpass` müssen in einem Systemordner liegen und root gehören, daher wird `sshpass` aus Homebrew unter macOS abgelehnt, seit 4.10.1), meldet sich an, setzt `terminal pager 0` und `terminal width 511`, erledigt seine Arbeit und schließt. Das Passwort wird dem Kindprozess nur über seine Umgebung übergeben (`sshpass -e`), nie auf der Befehlszeile. Jedes Warten hat eine Frist (25 Sekunden je Befehl, 60 Sekunden für `write memory`, 4 Minuten für eine ganze Sitzung), die Antwort eines Befehls wird bei 2 MB abgeschnitten, und eine Sitzung, die bei einer Rückfrage anhält (`[confirm]`, ein Passwort, `--More--`), wird beendet, nie beantwortet. Eine Zeile, die DENIS sendet, enthält nur Buchstaben, Ziffern und die Satzzeichen eines Namens oder einer Adresse, nie ein Fragezeichen (das eine ASA um Hilfe bittet). Namen, die eine Befehlszeile erreichen (die Gruppen, die Liste, der Kontext), sind beim Speichern der Einstellungen auf Buchstaben, Ziffern, Punkte, Bindestriche und Unterstriche beschränkt.
 
 DENIS führt je ASA-Konnektor eine Sitzung zur Zeit aus, sodass zwei eigene Aktionen ihre Lese- und Schreibvorgänge nicht verschachteln.
 
@@ -99,6 +101,7 @@ Objekte und Zeilen, die die Markierung Ihrer DENIS-Installation tragen, aber zu 
 
 * Nur IPv4.
 * Eine Datenflusssperre, deren Zeilen noch oben in einer Liste stehen, die nicht mehr an eine Schnittstelle oder global gebunden ist (durch eine andere `access-group` ersetzt), stoppt nichts: Seit 4.6.2 zeigt die Prüfung dies als Abweichung, nicht in Kraft, und das Aufheben entfernt die Zeilen trotzdem. Eine nicht lesbare Bindung ist „nicht feststellbar“.
+* Eine Datenflusssperre, die ihre Bemerkung (remark) oder eine ihrer Zeilen verloren hat, ist eine Abweichung (4.10.1). Eine Liste, die leer gelesen wird, während die Objekte von DENIS noch da sind, ist „nicht feststellbar“.
 * Eine Datenflussregel stoppt neue Verbindungen, die in die Schnittstelle eintreten, an die die Liste gebunden ist. Sie stoppt keinen Datenverkehr innerhalb eines Subnetzes und trennt keine offenen Verbindungen.
 * Gerät blockieren und Quarantäne tun nichts, bis **Ihre eigene** Zugriffsregel auf die Gruppe verweist.
 * Eine ASA zur Zeit je Konnektor; ein Failover-Paar ist ein Konnektor, der auf die aktive Einheit zeigt.
@@ -130,4 +133,4 @@ noch auf der ASA ist, oder dessen Zugriffsliste leer gelesen wird, während die 
 umbenannt oder neu aufgebaut), entfernt nichts und ist nicht „aufgehoben“: Die Aktion bleibt offen (*The firewall has no group … any more*,
 *The firewall has no access list … any more*). Das Zurücklesen eines solchen Aufhebens ist „nicht feststellbar“.
 
-<!-- source-sha256: 9ff3d55473be5539591fe1db01f93af8ba472f3ed8dc0f99131e23ca500ec2ae -->
+<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->

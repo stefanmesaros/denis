@@ -79,7 +79,8 @@ On a new installation it starts with five stages: *Install*, *Open the console*,
    Omada, FortiGate, MikroTik, Proxmox, Hyper-V, a Cisco 9800 wireless controller), the **machine's own network** (always on),
    a **mirror (SPAN) port**, or **example data** (a made-up company, clearly marked). Then answer whether DENIS may ask the
    devices on this network who they are (ARP and ping every five minutes; industrial devices are never pinged). Your
-   answers are kept if you close the page.
+   answers are kept if you close the page. When you change them later, the page starts from what DENIS does now (also when
+   that was changed under Settings), and probing changes only if you change its answer (4.10.1).
 2. **Read your controller** (if you ticked it). Choose the product, make a read-only key or account as the page says, press
    *Test connection*, then *Save and read*. DENIS only reads the list of clients and devices; it changes nothing on the
    controller, and nothing can block anything from here. Products whose reading has not been checked on real equipment
@@ -107,7 +108,8 @@ On a new installation it starts with five stages: *Install*, *Open the console*,
    mirror port (both optional), and your branding (optional).
 5. **Your network, first look.** Three numbers (devices, unknown devices, devices no management tool knows), what DENIS is
    **not** seeing (for example: without a mirror port it sees which devices exist, not who they talk to), and what is on
-   and off (blocking is off, nothing is sent to us).
+   and off (whether DENIS blocks by itself, as it is set; it is off unless an administrator switched it on; nothing is sent
+   to us).
 
 ![The first look of the setup guide: the five stages, the checklist, three numbers, what DENIS is not seeing and what is on and off](img/start-first-look.png)
 
@@ -131,7 +133,7 @@ reporting), not "all good". Each person sees only the sites they may read. A swi
 [port health](switches.md#port-health-traffic-errors-and-restarts-experimental-460) (Experimental).
 
 **The weekly summary.** If you turn it on (on Start, or under *Alerting*), DENIS sends one e-mail a week with counts: new
-and unknown devices, alerts by severity, what it could not see and the next thing to do. It contains no device addresses.
+and unknown devices, alerts by severity, the incidents that are open (as on the Incidents page), what it could not see and the next thing to do. It contains no device addresses.
 The link in it opens your console and needs a sign-in. The summary is **in English only**; the console itself is
 translated. *Send one now* sends it at once; the day and time are yours to set. The routes behind it are listed in the [API](api.md#all-routes).
 
@@ -187,7 +189,7 @@ denis run --db /var/lib/denis/denis.db
 denis run --public-url https://denis.example.com   # the address people type; enables passkeys over HTTPS
 denis run --threat-list bad-ips.txt --flows        # alert on contact with known-bad addresses
 denis serve --db copy.db            # look at a database (a backup, a copy) without capturing anything
-denis backup /safe/place/denis-backup.db           # verified copy of the database, while running
+sudo -u denis denis backup /safe/place/denis-backup.db --db /var/lib/denis/denis.db   # verified copy, while running (installed server)
 denis --help                        # everything
 ```
 

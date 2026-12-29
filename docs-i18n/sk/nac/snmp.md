@@ -10,7 +10,7 @@ Stav podľa switcha:
 | **D-Link DGS-1100** (testovaný: DGS-1100-08V2, firmvér 1.00.015) | **Čiastočne testovaný.** Čítanie portov a vypnutie a zapnutie portu cez `ifAdminStatus` fungujú. Tento model odpovedá na SNMP len pre skupinu system a tabuľku rozhraní: žiadna tabuľka preposielania a žiadne LLDP, takže DENIS za ním sám nedokáže umiestniť zariadenia (umiestnite ich ručne), a nemá objekty VLAN, takže neexistuje karanténna VLAN. Je to obmedzenie modelu. |
 | Akýkoľvek iný spravovateľný switch | Čítanie cez SNMPv2c a SNMPv3 a `ifAdminStatus` sa riadia tými istými štandardnými tabuľkami a očakáva sa, že budú fungovať. Na iných značkách **netestované**. Presun VLAN na switchi, ktorý nie je Cisco IOS (`dot1qPvid`), beží len cez **[experimentálne všeobecné ovládanie SNMP](#experimentálne-všeobecné-ovládanie-snmp-ľubovoľný-switch-ktorý-nie-je-cisco-ios)** (4.3): predvolene vypnuté, po úspešnom teste zápisu. Testované len proti simulovaným switchom; **zatiaľ nie je validovaný žiadny model**. |
 
-Konfiguruje sa pre každý switch, nie cez všeobecný zoznam *Pridať konektor* (ten vznikol neskôr): *Sieť → Zariadenia → + Pridať
+Konfiguruje sa pre každý switch, nie cez všeobecný zoznam *Pridať konektor* (ten vznikol neskôr): *Sieť → Sieťové prvky → + Pridať
 switch…*. Dve akcie, ktoré menia switch, sú **Vypnúť port** a **Presunúť port do karanténnej VLAN**. Na
 stránke je rýchle nastavenie pre každý testovaný switch a potom podrobnosti, ktoré platia pre každý switch.
 
@@ -85,7 +85,7 @@ cez iný switch, potrebuje pridať aj ten switch. Prevádzka nemusí prechádza�
     name denis-quarantine
    ```
    Ručne dajte testovacie zariadenie na port v tejto VLAN a skontrolujte, že dostane adresu a dosiahne na tieto služby.
-3. **V DENIS:** *Sieť → Zariadenia → + Pridať switch…*: **Názov**, **Adresa** (`192.0.2.2` alebo `192.0.2.2:1161` pre iný
+3. **V DENIS:** *Sieť → Sieťové prvky → + Pridať switch…*: **Názov**, **Adresa** (`192.0.2.2` alebo `192.0.2.2:1161` pre iný
    port), **Verzia SNMP**.
    * *SNMPv3:* pod **Používateľ na čítanie**: **Používateľské meno** `denis-ro`, **Úroveň zabezpečenia** `authPriv`, **Autentifikačný protokol**
      *SHA-1* (obyčajné `sha` na switchi znamená SHA-1, nie SHA-256), **Autentifikačné heslo**, **Protokol súkromia (šifrovanie)**
@@ -105,8 +105,8 @@ cez iný switch, potrebuje pridať aj ten switch. Prevádzka nemusí prechádza�
 5. **Vyskúšajte na neškodnom zariadení.** Otvorte panel testovacieho klienta, *Reagovať…* → *Vypnúť port*, trvanie **5 minút**, napíšte
    názov portu (napríklad `Gi1/0/5`), svoj dôvod a heslo. Očakávajte: klient stratí linku;
    `show interfaces Gi1/0/5 status` hovorí *disabled*; `show running-config interface Gi1/0/5` ukazuje `shutdown`. Po piatich
-   minútach (plus asi 30 sekundách) sa port sám vráti. Potom vyskúšajte **Uvoľniť** pred koncom a **Predĺžiť…** (nové
-   trvanie sa počíta **od teraz**). Pre karanténu: *Reagovať…* → presuňte port do karanténnej VLAN;
+   minútach (plus asi 30 sekundách) sa port sám vráti. Potom vyskúšajte **Uvoľniť** pred koncom a **Predĺžiť…** (pridajte čas k
+   zostávajúcemu alebo nastavte nový koniec od teraz). Pre karanténu: *Reagovať…* → presuňte port do karanténnej VLAN;
    `show vlan id 99` port vypíše; uvoľnenie ho vráti do jeho VLAN presne, ako bol.
 
 **Ak niečo zlyhá**
@@ -137,7 +137,7 @@ cez iný switch, potrebuje pridať aj ten switch. Prevádzka nemusí prechádza�
   zmena je preč a doba behu je nižšia, akcia sa zavrie ako odstránená s dôvodom *zariadenie sa reštartovalo* (záznam stavov
   hovorí `device_restarted`).
 * *„Potvrdiť nové engine ID“ na riadku switcha:* SNMP engine ID switcha sa zmenilo (vymenený, resetovaný alebo niekto
-  za neho odpovedá). Skontrolujte a potom ho potvrďte v *Sieť → Zariadenia*.
+  za neho odpovedá). Skontrolujte a potom ho potvrďte v *Sieť → Sieťové prvky*.
 
 ## Rýchle nastavenie: D-Link DGS-1100
 
@@ -160,11 +160,11 @@ UDP 161.
    na čítanie aj zápis**, dlhé a náhodné; ak ich switch dokáže obmedziť na adresu servera DENIS, urobte to. (Názvy ponúk
    sa líšia medzi verziami firmvéru; použite sekciu SNMP webového rozhrania alebo manuál vášho firmvéru.) Ak môžete, použite
    VLAN na správu: SNMPv2c posiela community nešifrované.
-2. **V DENIS:** *Sieť → Zariadenia → + Pridať switch…*: **Názov**, **Adresa**, **Verzia SNMP** *SNMPv2c*, **SNMP community
+2. **V DENIS:** *Sieť → Sieťové prvky → + Pridať switch…*: **Názov**, **Adresa**, **Verzia SNMP** *SNMPv2c*, **SNMP community
    (iba na čítanie)**. **Cisco: preposielacia tabuľka pre každú VLAN** nechajte, ako je (neuplatňuje sa). Otvorte **Povoliť DENIS vypínať
    porty na tomto switchi** a zadajte **Zapisovacia SNMP community**. Uložte a stlačte **Načítať teraz**: nahlási porty a žiadne
    MAC adresy.
-3. **Nastavenia → Politika reakcie:** zaškrtnite *Správcom povoliť blokovanie zariadení z DENIS*. Ovládanie portov (Sieť → Zariadenia,
+3. **Nastavenia → Politika reakcie:** zaškrtnite *Správcom povoliť blokovanie zariadení z DENIS*. Ovládanie portov (Sieť → Sieťové prvky,
    karta portu switcha) je na tomto switchi validované. Ručné umiestnenie zariadenia je **experimentálne** a potrebuje *Povoliť experimentálne akcie (laboratórne použitie)*.
 4. **Umiestnite zariadenie ručne.** Otvorte panel zariadenia, *Miesto a reakcia* → **Umiestniť ručne…**: zvoľte switch a
    port (zoznam ukazuje obyčajné prístupové porty, ktoré majú linku), pridajte poznámku, uložte. Panel potom hovorí *umiestnené ručne*.
@@ -190,7 +190,7 @@ menej riadkov (tento switch to robí).
 * **Trvanie** (minúty, hodiny, dni alebo natrvalo; predvolené je jedna hodina). Trvalá akcia potrebuje zaškrtnutie. Keď
   čas uplynie, DENIS port vráti, aj keď je ovládanie portov vypnuté; úloha vypršania počká o 30 sekúnd dlhšie
   než nastavený čas a beží len na aktívnom uzle HA.
-* **Predĺžiť** nastaví nový koniec **od teraz** (nepridáva sa k starému koncu) a potrebuje vaše heslo. **Uvoľniť** heslo nepotrebuje.
+* **Predĺžiť** pridá čas k zostávajúcemu alebo nastaví nový koniec od teraz ([ako](../enforcement.md#aktívne-reakcie)) a potrebuje vaše heslo. **Uvoľniť** heslo nepotrebuje.
 * **Odchýlka:** port, ktorý medzitým niekto zmenil (`no shutdown`, iná VLAN), sa zaznamená ako *odstránený inde* a
   DENIS ho nikdy nezmení späť. Odpoveď, ktorá neprišla, necháva akciu *nepotvrdenú*: použite **Skontrolovať teraz**.
 * **Trvalosť:** zmena je len v bežiacej konfigurácii; DENIS ju nikdy neukladá. Reštart switcha vráti port do
@@ -203,7 +203,7 @@ menej riadkov (tento switch to robí).
    znova čítaciu na dopytovanie). Obmedzte ju prístupovým zoznamom, ktorý povoľuje len adresu servera DENIS, a ak
    switch podporuje pohľady SNMP, na zápis len `ifAdminStatus` (na switchi Cisco aj `vmVlan`,
    `1.3.6.1.4.1.9.9.68.1.2.2.1.2`, pre presun do karanténnej VLAN).
-2. *Sieť → Zariadenia* → upravte switch → otvorte „Povoliť DENIS vypínať porty na tomto switchi“ →
+2. *Sieť → Sieťové prvky* → upravte switch → otvorte „Povoliť DENIS vypínať porty na tomto switchi“ →
    zadajte používateľa na zápis a jeho heslá (SNMPv3) alebo zapisovaciu community (SNMPv2c).
 3. *Nastavenia → Politika reakcie*: zapnite „Správcom povoliť blokovanie zariadení z DENIS“.
 
@@ -251,7 +251,7 @@ ho do formulára switcha. DES a MD5 nie sú podporované.
 ## Dialóg reakcie (4.1): vypnúť port alebo ho presunúť do karanténnej VLAN
 
 Každý switch sa objavuje aj v dialógu reakcie (Reagovať, zo zariadenia, portu alebo incidentu) ako
-konektor `snmp:<switch id>`. Postavené sú dve akcie; tlačidlá portov na karte portu switcha (Sieť → Zariadenia) fungujú presne ako
+konektor `snmp:<switch id>`. Postavené sú dve akcie; tlačidlá portov na karte portu switcha (Sieť → Sieťové prvky) fungujú presne ako
 predtým a zdieľajú tie isté odmietnutia. Dialóg pridáva to, čo má každá reakcia (pozri [Vynucovanie](../enforcement.md)):
 
 * **Trvanie**: minúty, hodiny, dni alebo natrvalo. Predvolené je **jedna hodina**. Trvalá akcia nesie dodatočné
@@ -272,17 +272,17 @@ pravidelne čítať.
 
 ### Vypnúť port (`if_admin_status`)
 
-Rovnaké odmietnutia, rovnaké opätovné čítanie tabuľky preposielania a rovnaké upozornenia na zaškrtnutie (viac zariadení, sused,
-ktorý nie je switch, nič nevidené) ako pri starom tlačidle. Je validované na Catalyst 2960-X a skôr bolo validované
-pre SET a spätné čítanie na switchi D-Link (2026-10-01). Údaje na vrátenie: port bol **zapnutý** (DENIS nikdy nevypína
-port, ktorý je už vypnutý).
+Rovnaké odmietnutia, rovnaké opätovné čítanie tabuľky preposielania a rovnaké upozornenia na zaškrtnutie (viac
+zariadení, sused, ktorý nie je switch, nič nevidené) ako pri starom tlačidle, a od 4.10.1 aj jedno pre DNS alebo
+adresárový server za portom. Je validované na Catalyst 2960-X a skôr bolo validované pre SET a spätné čítanie na
+switchi D-Link (2026-10-01). Údaje na vrátenie: port bol **zapnutý** (DENIS nikdy nevypína port, ktorý je už vypnutý).
 
 ### Karanténa cez VLAN (`access_vlan`)
 
 DENIS presunie **jeden prístupový port** do karanténnej VLAN, ktorú ste vytvorili **vy**, a presunie ho späť. Nikdy nevytvára VLAN, jej
 rozsah DHCP, jej bránu ani žiadne pravidlo a nikdy neupravuje zoznam VLAN.
 
-Nastavenie pre každý switch (*Sieť → Zariadenia* → upravte switch → *Karanténa cez VLAN*):
+Nastavenie pre každý switch (*Sieť → Sieťové prvky* → upravte switch → *Karanténa cez VLAN*):
 
 1. Na switchi vytvorte VLAN (napríklad 99) a dajte jej DHCP a služby, ktoré zariadenie v karanténe potrebuje (DNS,
    NTP, váš nápravný server), plus pravidlá, ktoré na nej chcete. Nič z toho nie je vecou DENIS.
@@ -317,7 +317,9 @@ s vlastným voliteľným povolením, testom zápisu, dôkazmi a spätným číta
 * port, ktorý **už je v karanténnej VLAN**;
 * pre switch nie je nastavená karanténna VLAN alebo chýba zaškrtnutie *otestované*.
 
-Upozornenie, ktoré musíte zaškrtnúť: zariadenie **OT** za portom (profil hluku OT) a prípady vyššie označené ako upozornenia.
+Upozornenie, ktoré musíte zaškrtnúť: zariadenie **OT** za portom (profil ticha OT) a prípady vyššie označené ako
+upozornenia. Takým upozornením je aj **DNS alebo adresárový server** za portom, pri karanténe aj pri *Vypnúť port*
+(4.10.1, kód `server_behind_port`): zo siete zmizne spolu s portom.
 
 **Odraz (bounce)** (predvolene vypnutý). Dialóg môže po presune port raz vypnúť a zapnúť (`ifAdminStatus` down, potom up),
 aby si zariadenie znova vyžiadalo adresu, a to isté urobí po presune späť. Pre zariadenie so
@@ -360,7 +362,7 @@ skutočnom switchi.
   `eth0`, `oobm` a `mgmt-intf` a sú odmietnuté. Takisto port, ktorý drží adresu, na ktorej DENIS
   dosahuje switch (`ipAdEntIfIndex`, len IPv4), smerovaný port.
 * **Jedna zapisovacia postupnosť na switch naraz.** Blokovanie, uvoľnenie a štandardný test zápisu jedného switcha na seba
-  čakajú (blokovanie alebo uvoľnenie počká až 30 sekúnd a potom pokračuje). Test zápisu nikdy nevyberie port, ktorého sa týka
+  čakajú (blokovanie alebo uvoľnenie počká až 30 sekúnd a potom sa odmietne skôr, než sa čokoľvek pošle; pred 4.6.1 pokračovalo). Test zápisu nikdy nevyberie port, ktorého sa týka
   aktívna akcia DENIS.
 * **Druhá akcia na porte** je odmietnutá s tým, čo tam DENIS robí: vypnutý, presunutý do karanténnej VLAN alebo beží test
   zápisu.
@@ -368,8 +370,7 @@ skutočnom switchi.
   pokrýva aj autentifikačný protokol, protokol súkromia a heslo súkromia. Po aktualizácii na 4.5 spustite
   všeobecný test zápisu znova na switchi s SNMPv3, ktorý používa všeobecné ovládanie.
 
-Nezmenené: DENIS si stále nevšimne reštart switcha ako taký (ďalšie spätné čítanie hlási zmenu ako urobenú
-inde) a nepozerá sa na to, či niekto uložil bežiacu konfiguráciu.
+DENIS si reštart switcha všimne pri ďalšom spätnom čítaní (pozri vyššie o porte, ktorý sa po reštarte switcha vrátil); nepozerá sa na to, či niekto uložil bežiacu konfiguráciu.
 
 ### Čo je overené a čo nie
 
@@ -406,14 +407,14 @@ D-Link DGS-1100-08V2, so všetkými obvyklými ochranami.
 
 Všetko z tohto, kontrolované pri tvorbe plánu a znova tesne pred zápisom:
 
-1. **Všeobecné ovládanie je pre tento switch zapnuté.** Je **predvolene vypnuté**. *Sieť → Zariadenia* → ponuka ⋯ switcha
+1. **Všeobecné ovládanie je pre tento switch zapnuté.** Je **predvolene vypnuté**. *Sieť → Sieťové prvky* → ponuka ⋯ switcha
    → **Experimentálne všeobecné ovládanie…** → **Zapnúť…**. Dialóg pomenuje riziká; napíšete názov switcha a
    svoje heslo. Viaže sa na adresu switcha. Vypnutie je jedno kliknutie a nič viac nepotrebuje. Audituje sa ako
    `nac.generic.control`.
 2. **Všeobecný test zápisu prešiel** na tomto switchi, ako je teraz (nižšie). Nová adresa, nové zapisovacie údaje alebo
    iná značka či model v odpovediach switcha test zneplatnia a DENIS odmieta, kým znova neprejde.
-3. **Experimentálne akcie sú povolené** (*Nastavenia → Vynucovanie*, *Povoliť experimentálne akcie (laboratórne použitie)*), pokiaľ
-   model nie je v tabuľke validovaných (dnes prázdna).
+3. **Experimentálne akcie sú povolené** (*Nastavenia → Politika reakcie*, *Povoliť experimentálne akcie (laboratórne
+   použitie)*), pokiaľ model nie je v tabuľke validovaných (dnes prázdna).
 4. **Žiada o to osoba.** Pravidlo ani Autopilot všeobecné ovládanie nikdy nepoužijú.
 5. **DENIS dokáže preukázať, že port je prístupový**, z toho, čo sám switch odpovie (pozri
    [switches.md](../switches.md#akýkoľvek-spravovateľný-switch-so-štandardným-snmp-experimentálny-43)):
@@ -447,7 +448,7 @@ urobenom týmto spôsobom na modeli, ktorý nie je validovaný.
 
 ### Test zápisu (spustite ho na voľnom porte, skôr než switchu uveríte)
 
-*Sieť → Zariadenia* → ponuka ⋯ switcha → **Experimentálne všeobecné ovládanie…** → **Spustiť test zápisu…**. Potrebuje
+*Sieť → Sieťové prvky* → ponuka ⋯ switcha → **Experimentálne všeobecné ovládanie…** → **Spustiť test zápisu…**. Potrebuje
 zapnuté vynucovanie, zapnuté všeobecné ovládanie, zapisovacie údaje a nastavenú (a existujúcu) karanténnu VLAN na
 switchi.
 
@@ -498,6 +499,24 @@ proti zamknutiu seba, upozornenia na uplink a LAG na zaškrtnutie, zisťovanie o
 takého, na ktorý switch nikdy neodpovedal (agent SNMPv2c pri nesprávnej community mlčí). Od 4.6.2 test prejde len vtedy, keď
 switch na SET odpovedal bez chyby; žiadna odpoveď alebo odpoveď, ktorá hodnotu nepotvrdila, je „nepotvrdené“ s
 vlastnou vetou SET (zdokumentované z kódu; nesprávna community zodpovedaná mlčaním je zdokumentované správanie SNMP, pre
-daný switch best guess).
+daný switch najlepší odhad).
 
-<!-- source-sha256: 5525405a9f5316981ef0b52799fe65fa476f065fc802b0f8227a5b51d238fdef -->
+## 4.10.1: vypnutie a zapnutie portu, ktoré sa nedokončilo
+
+Zdokumentované podľa kódu; neskúšané zastavením DENIS na skutočnom switchi.
+
+Karanténa alebo jej uvoľnenie môže port vypnúť a zapnúť. Keď sa DENIS medzi oboma polovicami zastaví alebo príde o
+svoje vedenie (lease), port zostane vypnutý kvôli DENIS. Teraz sa to rozpozná pri uvoľnení aj pri karanténe: akcia nie
+je „uvoľnená“, kým je port vypnutý, pravidelná kontrola to ukáže ako odchýlku a ďalšie uvoľnenie port zapne. Port,
+ktorý po dokončenom vypnutí a zapnutí vypol človek, zostane vypnutý ako predtým. Keď switch nepovie, či je port
+zapnutý, hovorí to krok; nezaznamená sa ako „vypnutý“.
+
+## 4.10.1: DNS alebo adresárový server za portom
+
+Vypnutie portu a jeho presun do karanténnej VLAN varujú, keď je za portom DNS alebo adresárový server (Active
+Directory): taký, ktorému typ nastavil človek, alebo taký, ktorý tak iba vyzerá podľa otvoreného portu alebo
+odhadnutého typu. Ak chcete pokračovať, upozornenie zaškrtnete; automatizácia to nikdy neurobí. Keď sa podrobnosti
+zariadenia za portom nedajú prečítať, plán odmietne. Server, ktorý sa stal známym medzi plánom a použitím, použitie
+zastaví a switchu sa nič nepošle.
+
+<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->

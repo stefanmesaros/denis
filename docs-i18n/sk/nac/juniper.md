@@ -8,13 +8,13 @@ Laboratórne použitie: blokovanie hostiteľa (množina adries) je povolené len
 
 Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre lokálnu slučku, nešpecifikovanú, všesmerovú alebo multicastovú adresu, pre samotný DENIS a pre bránu, pre adresy na chránenom zozname tohto konektora, pre adresu v otvorenom upozornení `arp_conflict` (ak administrátor nezaškrtne políčko, že to prijíma) a pre každú adresu, ktorá patrí samotnému SRX, a to skôr, než sa čokoľvek odošle. Uvoľnenie sa z týchto dôvodov nikdy neodmietne.
 
-DENIS so SRX komunikuje cez **NETCONF cez SSH**, programom `ssh` samotného hostiteľa (a `sshpass` pre heslo alebo chránený kľúč): sám SSH neimplementuje. Na Junos neexistuje REST API, ktoré by bolo rovnako univerzálne.
+DENIS so SRX komunikuje cez **NETCONF cez SSH**, programom `ssh` samotného hostiteľa (a `sshpass` pre heslo alebo chránený kľúč): sám SSH neimplementuje. Oba programy musia byť v systémovom priečinku a oni aj ich priečinok musia patriť používateľovi root bez práva zápisu pre kohokoľvek iného (4.10.1); `sshpass` z Homebrew na macOS sa preto odmietne. Od 4.10.1 platia iba nastavenia konektora: DENIS nečíta konfiguračné súbory `ssh` hostiteľa ani používateľa služby a neponúka žiadny kľúč zo SSH agenta. Na Junos neexistuje REST API, ktoré by bolo rovnako univerzálne.
 
 ## Čo DENIS dokáže na SRX
 
 | Akcia | Čo DENIS zapíše | Čo nerobí |
 |---|---|---|
-| **Zablokovať zariadenie** (množina adries) | Jeden objekt adresy `denis-<tag>-<id>` (adresa zariadenia, `/32`) v globálnom adresári, pridaný do množiny adries, ktorú ste vytvorili na blokovanie. Potom ukončí otvorené relácie zariadenia (ako sa podarí). | Nikdy nevytvára ani neupravuje politiku, ktorá množinu používa. Adresa, ktorá už je v množine pod iným menom, je odmietnutá: DENIS nikdy nepreberá položku, ktorú nevytvoril. |
+| **Zablokovať zariadenie** (množina adries) | Jeden objekt adresy `denis-<tag>-<id>` (adresa zariadenia, `/32`) v globálnom adresári, pridaný do množiny adries, ktorú ste vytvorili na blokovanie. Potom ukončí otvorené relácie zariadenia, nech ich je koľkokoľvek. Keď to SRX odmietne alebo je preň nedosiahnuteľné, blokovanie zostáva v platnosti a dá sa uvoľniť, ale je „Nepotvrdené“ a povie prečo. | Nikdy nevytvára ani neupravuje politiku, ktorá množinu používa. Adresa, ktorá už je v množine pod iným menom, je odmietnutá: DENIS nikdy nepreberá položku, ktorú nevytvoril. |
 | **Karanténa** (karanténna množina adries) | To isté, do druhej množiny adries, ktorú ste vytvorili na karanténu. | Nikdy nevytvára povoľujúcu politiku a nikdy neupravuje vaše politiky. O tom, kam zariadenie v karanténe dosiahne, rozhodujú vaše vlastné politiky pre túto množinu (DHCP, DNS, NTP, nápravný server). DENIS ich nekontroluje. |
 | **Zablokovať tok** (zakazujúce pravidlo) | Jedna bezpečnostná politika `denis-<tag>-<id>` (`then deny`, zaznamenávaná) pre presne jeden zdroj, cieľ, protokol a port, **na prvom mieste v zozname politík dvojice zón**, cez ktorú sa dve adresy dosahujú, plus dva objekty adries jediných hostiteľov a pri porte jedna vlastná aplikácia, všetko pomenované podľa nej. Tok v oboch smeroch sú dve politiky v dvoch dvojiciach zón. | Len s prepínačom *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* pre danú inštanciu. Len zakazujúce: žiadna cesta v kóde nevytvára povoľujúcu politiku ani politiku reject. Pre adresu nikdy `any`. Nikdy globálna politika (pozri nižšie). Už otvorené relácie pokračujú, kým neskončia alebo nebudú zrušené: politika zastaví nové. |
 | **Ukončiť relácie** (zrušenie relácií) | `clear security flow session source-prefix <ip>/32` a `destination-prefix <ip>/32`, po tom, čo boli relácie adresy spočítané (najviac 2000). | Nedá sa vrátiť. Zariadenie môže hneď otvoriť nové relácie. Ak sa počet nedá prečítať alebo je nad 2000, DENIS neukončí žiadnu. |
@@ -47,8 +47,8 @@ Bezpečnostná politika patrí dvojici zón. DENIS nikdy nezapíše politiku, kt
 2. **Karanténna množina (voliteľná).** Rovnako vytvorte druhú množinu adries, znova so zástupnou adresou, a **vlastné politiky** pre ňu: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS ich nikdy nevytvára. Jej meno zadajte do *Quarantine address-set name*. Ak ho necháte prázdne, karanténa je vypnutá.
 3. **Účet.** Vytvorte pre DENIS používateľa s triedou prihlásenia, ktorá smie používať NETCONF cez SSH (`set system services netconf ssh`; DENIS používa subsystém NETCONF na porte 830, alebo na porte SSH, ak sa NETCONF poskytuje tam). Dajte mu len to, čo potrebuje: konfiguračný prístup k `security address-book`, `security policies` a `applications` (blokovanie tokov), oprávnenie `commit`, `view` na rozhrania, zóny a trasy a prevádzkové príkazy `show security flow session` a `clear security flow session`. Kľúč alebo heslo (*SSH heslo*; pri chránenom kľúči prístupová fráza). Hostiteľ, na ktorom DENIS beží, potrebuje `ssh` a pre heslo alebo chránený kľúč `sshpass`.
 4. **Kľúč hostiteľa.** Vložte kľúč hostiteľa SRX do súboru `known_hosts`, ktorý proces DENIS vie prečítať, a zadajte jeho cestu. DENIS nikdy nedôveruje neznámemu kľúču pri prvom použití. Overovanie vypnite len pri laboratórnom zariadení.
-5. *Sieť → Zariadenia* → **Juniper SRX** → **Pridať…**: adresa, port, používateľ, overovanie, tajomstvá, meno blokovacej množiny adries, *Tieto IPv4 adresy nikdy neblokovať* (samotný DENIS, brána, SRX) a voliteľne karanténna množina.
-6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto SRX zapisuje politiky. Predvolene je vypnuté a kým je vypnuté, DENIS žiadnu politiku nevytvorí ani nezmaže. Jeho zmena vyžaduje vaše heslo. Nesprávna zakazujúca politika môže odrezať prevádzku; potvrdenie commitu ju vezme späť, ak ju DENIS nevie potvrdiť.
+5. *Sieť → Sieťové prvky* → **Juniper SRX** → **Pridať…**: adresa, port, používateľ, overovanie, tajomstvá, meno blokovacej množiny adries, *Tieto IPv4 adresy nikdy neblokovať* (samotný DENIS, brána, SRX) a voliteľne karanténna množina.
+6. **Blokovanie tokov:** *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto SRX zapisuje politiky. Predvolene je vypnuté a kým je vypnuté, DENIS žiadnu politiku nevytvorí; politika, ktorú vytvoril predtým, sa pri uvoľnení jej akcie stále odstráni. Jeho zmena vyžaduje vaše heslo. Nesprávna zakazujúca politika môže odrezať prevádzku; potvrdenie commitu ju vezme späť, ak ju DENIS nevie potvrdiť.
 
 ## Čo je overené
 
@@ -109,7 +109,8 @@ Zdokumentované z kódu; na SRX nevyskúšané.
 * Pravidelná kontrola teraz rozlišuje zmeneného člena od odstráneného: meno DENIS v množine s inou adresou alebo upraveným
   popisom je odchýlka, preč je len vtedy, keď meno v množine nie je.
 * Uvoľnenie sa už neodmieta natrvalo, keď bol upravený popis objektu adresy DENIS: meno sa vyberie
-  z množiny (blokovanie), objekt sa ponechá na mieste a uvedie sa ako ponechaný.
+  z množiny (blokovanie), objekt sa ponechá na mieste a uvedie sa ako ponechaný. Od 4.10.1 to isté platí, keď tento objekt používa iná množina
+  adries alebo vaša politika: Junos by odmietol jeho zmazanie a s ním celé uvoľnenie.
 * To isté pri blokovaní toku: zakazujúca politika s menom akcie, ktorej popis bol upravený, patrí stále DENIS, keď je
   zložená len z vlastných objektov adries akcie, a uvoľnenie ju odstráni; adresa alebo aplikácia, ktorej popis
   bol upravený, sa ponechá na mieste a uvedie ako ponechaná a už nezadržiava spätné čítanie. Politika s týmto menom zložená
@@ -117,8 +118,21 @@ Zdokumentované z kódu; na SRX nevyskúšané.
 * Odpoveď, ktorá má konfiguráciu, ale vynechá jej bezpečnostnú časť (globálny adresár), o množine nič nehovorí:
   uvoľnenie nič neodstráni a zostane otvorené, kontrola ukáže, že to nevie určiť. Odpoveď, ktorá má bezpečnostnú časť,
   ale žiadny globálny adresár (jeho posledná adresa bola na SRX zmazaná), nedrží nič od DENIS: uvoľnenie nemá čo
-  odstrániť a je uvoľnené (4.6.2; best guess pre to, čo Junos vtedy odpovie, treba prečítať na laboratórnom SRX).
+  odstrániť a je uvoľnené (4.6.2; najlepší odhad pre to, čo Junos vtedy odpovie, treba prečítať na laboratórnom SRX).
 * Uvoľnenie riadka starej cesty (vytvoreného pred cestou akcií) sa potvrdí len z odpovede, ktorá obsahuje adresár,
   a množina, ktorá sa nenájde, kým jej objekt adresy `denis-block-...` tam stále je, znamená „nevie určiť“, nikdy uvoľnené.
 
-<!-- source-sha256: e8181e48bb814518843d07c0323b9e1991de5f6b21512a26c95d9fdcb1c67391 -->
+## 4.10.1: zmenená politika toku
+
+* **Politika toku presunutá pod inú, deaktivovaná alebo upravená, alebo zmazaný jeden z dvoch smerov, je odchýlka:**
+  akcia zostane otvorená s oznámením. Ako preč sa zavrie iba vtedy, keď v bežiacej konfigurácii už nie je ani jedna z
+  politík. Odpoveď bez časti security znamená „nevie určiť“.
+* **Deaktivovaná časť konfigurácie neplatí.** Keď sa politika, adresa alebo množina adries DENIS na SRX deaktivovala,
+  pravidelná kontrola ukáže odchýlku a nové blokovanie do deaktivovanej množiny sa odmietne. Uvoľnenie stále odstráni,
+  čo tam je. To, že Junos takú časť vo svojej odpovedi označí, je zdokumentované, nie overené na skutočnom SRX.
+* **Premenovaný objekt sa nájde podľa značky DENIS.** Keď sa adresa alebo politika, ktorú vytvoril DENIS, premenovala,
+  kontrola ukáže odchýlku a uvoľnenie ju odstráni pod menom, ktoré má teraz.
+* **Kontrola počas času na potvrdenie nič nepotvrdzuje.** Keď DENIS nevie, či jeho potvrdzujúci commit dorazil, SRX
+  môže zmenu ešte vziať späť; kým ten čas neuplynie, kontrola odpovedá „nevie určiť“.
+
+<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->

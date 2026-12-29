@@ -234,7 +234,7 @@ code and the release notes:
 * **Rules follow-ups:** an advanced JSON drawer, what-if for a score change, server refusals translated through error codes, a
   persistent first_seen.
 * **The quick-start time claim** ("about ten minutes") stays out until three outside testers have timed it; container timing.
-* **Notifications:** `--webhook-volatile` and the warning `W_NOTIFY_DROPPED` are removed in 4.5.
+* **Notifications:** `--webhook-volatile` does nothing since 4.10.1 and is removed in the release after it.
 * **AWS:** VPC Traffic Mirroring (VXLAN) was never verified on a real mirror, and there is no AWS inventory read mode.
 
 ## 4.4.1 (delivered)
@@ -289,11 +289,11 @@ Review releases after independent reviews of 4.4.0 and 4.5.x. 4.5.1: first revie
 
 ## Base of 4.6.0 (was planned as 4.5.4; from the independent pre-sale review of 2026-11-14; 4.5.3 took its PS-02, PS-04, PS-05, PS-07 and PS-08)
 
-Documented by reading the code; the first two are to be closed before remote branches are sold in the ordinary way.
+All three are built (4.5.4 work, released with 4.6.0; the backup in 4.6.x).
 
-* **PS-01, a confirmed batch can be processed only in part (remote agents). Built in 4.5.4.** The master used to store the batch number first and process flows, DNS and alerts in later steps; a crash in between let the repeated batch be acknowledged as a duplicate, so the agent deleted it and those observations were lost. Now the master keeps a ledger row per received batch (how far it got, not the batch itself): a repeated batch is continued behind the last step that was started, no step is applied twice, and the step that was started when the master stopped is left out and shown. Interrupted, refused, set-aside and never-arrived batches are listed per site with their time span and reason on the Sites page, in Health and as a notice. Tested with a failure injected at every step and with a second ingest over the same database; not tested by killing a real process. The detector's own counts stay in memory until its next save, as for the local capture.
-* **PS-03, restarting an offline branch can stop local collection.** A registered agent needs a successful ping of the master before it opens its database and starts the collector. Fix: tell "master unreachable" from "invalid configuration or revoked credential"; on a temporary outage collect and keep a bounded disk queue (age and number of dropped records shown); the operator sees the gap after reconnecting. The in-memory channel between the collector and the reporter is to be bounded.
-* **PS-06, a local backup holds the writer lock while it copies.** `VACUUM INTO` runs under the same write gate as normal operations, so writes queue behind a long backup. Measure first (p95 of writes and console requests, oldest queued item, capture drops, restore time at the largest supported working set); if it shows stalls, copy online in steps over a separate connection or change the backup schedule. Also test a full disk in the middle of a copy and that the last good backup survives.
+* **PS-01, reports of remote agents.** The master keeps a ledger row per received batch, so a repeated batch is continued where it stopped and no step is applied twice; interrupted, refused, set-aside and never-arrived batches are listed per site on the Sites page, in Health and as a notice.
+* **PS-03, a branch without its master.** An agent starts and keeps collecting while the master cannot be reached, with its reports in a bounded queue on disk; the gap is shown after reconnecting.
+* **PS-06, local backups** do not hold up the console's writes.
 * **Not sales conditions (independent review, 2026-11-14):** PostgreSQL and high availability are not important for the target audience; their open items stay under "Not done in 4.4.0" and 4.5.0 above.
 
 ## 4.6.0 (delivered 2026-11-20; owner decisions of 2026-11-15 and 2026-11-16; there is no 4.5.4)
@@ -341,8 +341,8 @@ What did not fit into 4.6.1 (owner decision 2026-11-21), widened by the owner on
 
 Not done in 4.6.2, moved on:
 
-* Moved on (see 4.7.0 and Future releases): step-up for uploading an entry file to a threat list; the hardening items that need a design, a console change or equipment; the relay address check against the paired MSP; the larger structure work from the 4.6.0 audits; lab runs and the measurements on real equipment (port health on a real switch, MikroTik and UniFi configuration changes, 802.1X Disconnect and EAP sign-ins).
-* Still open, not yet given a release: the leftovers of the 4.6.0 code review (port health details of net-snmp agents and stacks, identity linking after one unreadable address-conflict alert, the Check Point leftover-session check, the delay of a dependent service check); pinning the release images, the compiler and third-party actions by digest, and removing the capture permission from the release workflow's tests; the dependency watch with an owner and deadlines; release key protection in the GitHub settings (needs the owner).
+* Moved on (see 4.7.0 and Future releases): a few smaller items; the larger structure work from the 4.6.0 audits; lab runs and the measurements on real equipment (port health on a real switch, MikroTik and UniFi configuration changes, 802.1X Disconnect and EAP sign-ins).
+* Review leftovers and hardening of the build: tracked privately, like every open review finding (see "Review findings still open").
 * Sealing the single sign-on secret at rest, with a raised reader floor: delivered in 4.7.0.
 
 ## 4.7.0 (delivered; the release notes are in CHANGELOG.md)
@@ -573,8 +573,9 @@ then built in small packages.
 
 ## Future releases
 
-Nothing here has a version number or a date. Roughly in this order:
+Nothing here has a version number or a date, except where one is named. Roughly in this order:
 
+* **Signed backups (4.11).** A backup carries a signature, so a restore refuses a file that was changed after it was made.
 * **Translations of the documentation and the release notes.** The console is available in English, German, French, Spanish and Slovak. The website (usedenis.com) is now available in German, French, Spanish and Slovak for the main pages, the guides and the solution pages; the legal pages and the individual comparison pages are English only, and the German, French and Spanish texts have not been reviewed by a native speaker. Still open: the documentation pages and the customer part of the release notes, with the same wording rules (evidence words, only "Experimental" as a label). Needs a decision on how the translations are kept in step with the English text (a check in `tools/` that flags a page whose English changed since its translation).
 * **A buffer for short bursts on a dedicated NVMe disk (Experimental, switched on by choice).** The sensor receives the full
   rate while the analysis keeps up with a lower one; when the analysis falls behind, frames go in order into short
@@ -603,6 +604,9 @@ Nothing here has a version number or a date. Roughly in this order:
 * **Further connectors and profiles** of equipment vendors.
 * **Configuration backup of equipment** (what changed, not only that something changed), and **IPAM** (assigning and
   reserving addresses; 4.10.0 only shows which addresses of a monitored network a device was seen with).
+* **A link to Oxidized** (the open-source configuration backup program) for those who already run it: DENIS reads from
+  its API when a device's configuration was last fetched and that it changed, and says so next to the device. The
+  configuration itself, which holds passwords and keys, stays in Oxidized; DENIS does not read or store it.
 * **Full 802.1X access control through your own RADIUS server.** DENIS does not become a RADIUS server: it reads and
   steers the one you run (FreeRADIUS, Microsoft NPS, Cisco ISE and similar). Read: authentication and accounting records
   attach an identity (user or certificate) to each device, also for devices with a random hardware address on Wi-Fi.

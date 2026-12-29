@@ -31,7 +31,7 @@ ce qui est disponible aujourd’hui. La configuration de chaque type d’apparei
   existent à titre **Expérimental** : désactivées par défaut, elles exigent d’abord un test d’écriture et n’ont été testées que contre des commutateurs simulés
   ([détails](switches.md#tout-commutateur-administrable-avec-snmp-standard-expérimental-43)).
 * **Le blocage, la quarantaine et la fin des sessions par les connecteurs** (pare-feu, UniFi, Meraki, AWS, Azure, NSX-T,
-  Hyper-V, Proxmox, RADIUS Disconnect), chacun avec le bouton **Bloquer** propre au connecteur sous *Réglages → Politique de réponse*.
+  Hyper-V, Proxmox, RADIUS Disconnect), par le chemin général ci-dessous.
   Certaines actions d’UniFi, FortiGate, Palo Alto et MikroTik sont validées sur des appareils réels (le tableau ci-dessous dit lesquelles) ;
   les autres connecteurs sont Expérimentaux.
 * **Le chemin général** avec plans, durées, expiration, autorisations par action, registre et API
@@ -48,21 +48,23 @@ ce qui est disponible aujourd’hui. La configuration de chaque type d’apparei
 | Cisco Catalyst 2960-X (WS-C2960X-48TS-L, IOS 15.2(7)E4), SNMPv2c et SNMPv3 | lecture, désactivation d’un port, VLAN de quarantaine, levée, prolongation, refus sur une liaison montante (depuis la 4.2, un avertissement à cocher à la main, pas encore essayé sur le commutateur), placement par LLDP | **Validé** ([configuration](nac/snmp.md#configuration-rapide--cisco-catalyst-2960-x)) |
 | D-Link DGS-1100-08V2 (micrologiciel 1.00.015), SNMPv2c | lecture, coupure et remise en service d’un port ; pas de table de transfert, pas de LLDP, pas de VLAN par SNMP (une limite du modèle, les appareils sont placés à la main) | **Testé en partie** : la coupure et la remise en service d’un port fonctionnent ; le placement à la main est expérimental ([configuration](nac/snmp.md#configuration-rapide--d-link-dgs-1100)) |
 | Fortinet FortiGate 40F (FortiOS 7.2.3) | blocage d’un appareil (groupe d’adresses, levé à la main en 3 s), blocage d’un flux (effet et levée immédiats), expiration, prolongation, Terminer les sessions (une session SSH ouverte coupée en 1 à 2 s), quarantaine par le groupe d’adresses (en place immédiatement, accès web bloqué, levée après 5 minutes avec retour du trafic en moins de 1 s), nettoyage | **Validé** pour ces actions ; non testé : IPv6, haute disponibilité, mode VDOM ([configuration](nac/fortigate.md#configuration-rapide-environ-10-minutes)) |
-| MikroTik E50UG (RouterOS 7.21.4) | blocage d’un flux, quarantaine par adresse, levée, expiration, prolongation ; blocage d’un appareil (appliqué, mais DENIS signalait sa relecture comme échouée avant la 4.2) | **Validé** pour le blocage d’un flux et la quarantaine par adresse ; non testé : blocage d’un appareil (la correction de relecture de la 4.2), désactivation d’un port, suppression de connexions ([configuration](nac/mikrotik.md#configuration-rapide-environ-10-minutes)) |
-| Palo Alto PA-220 (PAN-OS 10.1.14-h9) | test de connexion, blocage d’un appareil par le groupe d’adresses dynamique (sans commit, effectif en moins de 10 s, levé en 8 s), blocage d’un flux avec la règle de refus statique et un commit (levée anticipée d’environ 2,5 minutes), expiration automatique, prolongation, Terminer les sessions (une session SSH ouverte interrompue, Terminé en 3 s), quarantaine par le groupe dynamique (entrée et sortie en environ 10 s), l’étiquette survivant à un redémarrage du pare-feu avec un blocage actif | **Validé** pour ces actions ; non testé : blocage par le groupe d’adresses statique, quarantaine par le groupe statique, réenregistrement d’une étiquette perdue, haute disponibilité, IPv6 ([configuration](nac/paloalto.md)) |
+| MikroTik E50UG (RouterOS 7.21.4) | blocage d’un appareil, blocage d’un flux, quarantaine par adresse, suppression de connexions (avec ses prérequis), levée, expiration, prolongation ; avec un hAP ax lite derrière lui : blocage et déconnexion d’un client Wi-Fi par CAPsMAN | **Validé** pour ces actions ; non testé : désactivation d’un port, IPv6 ([configuration](nac/mikrotik.md#configuration-rapide-environ-10-minutes)) |
+| Palo Alto PA-220 (PAN-OS 10.1.14-h9) | test de connexion, blocage d’un appareil par le groupe d’adresses dynamique (sans commit, effectif en moins de 10 s, levé en 8 s), blocage d’un flux avec la règle de refus statique et un commit (levée avant l’échéance en 2,5 minutes environ), expiration automatique, prolongation, Terminer les sessions (une session SSH ouverte interrompue, Terminé en 3 s), quarantaine par le groupe dynamique (entrée et sortie en environ 10 s), l’étiquette survivant à un redémarrage du pare-feu avec un blocage actif | **Validé** pour ces actions ; non testé : blocage par le groupe d’adresses statique, quarantaine par le groupe statique, réenregistrement d’une étiquette perdue, haute disponibilité, IPv6 ([configuration](nac/paloalto.md)) |
 | Ubiquiti UniFi Cloud Gateway Ultra (UniFi OS 5.1.33, Network 10.6.106), clé API | blocage d’un appareil (politique de pare-feu), blocage d’un flux, levée à la main, anticipée et à l’expiration ; avec un point d’accès nanoHD dans le laboratoire du propriétaire, le 29 octobre 2026, pour les **clients sans fil uniquement** : blocage par MAC du client (le téléphone ne pouvait pas se reconnecter ; levé à la main ; expiration automatique après 5 minutes) et déconnexion du client sans fil | **Validé** pour ces actions ; non validé : le blocage par MAC d’un client filaire, les actions de port ([configuration](nac/unifi.md)) |
 | Cisco Catalyst C9300-24UX (IOS XE 17.15.1, SNMPv2c) et C9200CX-12P-2X2G (IOS XE 26.02.1, SNMPv3), bac à sable Cisco DevNet, 29 octobre 2026 | lecture, test d’écriture, désactivation d’un port et levée, VLAN de quarantaine et levée, chacun confirmé en relisant le commutateur ; aucun client n’était branché sur le port de test | **Vérifié dans le bac à sable** (les mêmes méthodes sont Validées sur le 2960-X) ; non testé : trafic client, piles, refus de LAG et de trunk, LLDP |
 | Cisco FTD 7.0.1-84 via FDM, bac à sable Cisco DevNet, 29 octobre 2026 (virtuel) | test de connexion, blocage d’un appareil par le groupe réseau avec son déploiement, levée, nettoyage | **Vérifié dans le bac à sable**, appareil virtuel, pas du matériel réel ; toutes les autres actions FDM sont Expérimentales ([configuration](nac/ftd_fdm.md)) |
 | Cisco Secure Firewall Management Center 7.7.12 via FMC, bac à sable Cisco DevNet, 29 octobre 2026 (virtuel) | connexion, listes, objets dynamiques, blocage d’un appareil par l’objet dynamique et levée (voir la page du connecteur) | **Vérifié dans le bac à sable**, appareil virtuel, pas du matériel réel ; toutes les autres actions FMC sont Expérimentales ([configuration](nac/ftd_fmc.md)) |
+| Amazon Web Services, compte de laboratoire (eu-central-1), 3 novembre 2026 | blocage d’un serveur par le groupe d’isolement, quarantaine par échange de ses groupes de sécurité, levée à l’expiration, refus d’une adresse sans serveur et des serveurs et réseaux protégés | **Validé** pour ces actions, dans un laboratoire cloud ([configuration](nac/aws.md)) |
+| Contrôleur TP-Link Omada 5.15.24.19 avec un ER605 et un EAP110 | lecture, et le blocage de client propre au contrôleur ; **le blocage et la levée par DENIS n’ont pas encore été essayés** | Le blocage de client n’exige aucun réglage de laboratoire ; ce qui a été essayé est sur [sa page](nac/omada.md) |
 
-Tous les autres connecteurs de la matrice ci-dessous sont Expérimentaux.
+La matrice ci-dessous dit, action par action, ce qui est *Construit* et ce qui est *Expérimental*.
 
 **La validation se fait action par action** (4.2). Une action validée sur du matériel réel ne porte aucune marque *Expérimental* et n’exige ni
 *Autoriser les connecteurs expérimentaux (usage en laboratoire)* ni *Autoriser les actions expérimentales (usage en laboratoire)*, par
-décision du propriétaire. Les autres actions du même connecteur gardent la marque et les réglages de laboratoire : sur UniFi, le blocage de client
-par MAC, la déconnexion Wi-Fi et les actions de port ; FortiGate n’en a plus aucune ; sur Palo Alto, le
-blocage par le groupe d’adresses statique et le groupe de quarantaine statique ; sur MikroTik, le blocage d’appareil, la désactivation d’un
-port et la suppression de connexions. La marque *Expérimental* apparaît dans la fenêtre Réagir sous forme de pastille dans le titre, dans la valeur *Via* et sur la méthode qui est
+décision du propriétaire. Les autres actions du même connecteur gardent la marque et les réglages de laboratoire : sur UniFi, le blocage par MAC d’un client
+qui n’est pas sans fil et les actions de port ; FortiGate n’en a plus aucune ; sur Palo Alto, le
+blocage par le groupe d’adresses statique, le groupe de quarantaine statique et le blocage de domaine ; sur MikroTik, la désactivation d’un
+port et le blocage de domaine. La marque *Expérimental* apparaît dans la fenêtre Réagir sous forme de pastille dans le titre, dans la valeur *Via* et sur la méthode qui est
 Expérimentale dans la liste *Via*, et seulement là où elle s’applique.
 
 ## Matrice des capacités
@@ -76,9 +78,8 @@ Expérimentale dans la liste *Via*, et seulement là où elle s’applique.
   indisponible et jamais simulé.
 
 Chaque cellule nomme aussi la méthode, le nom que DENIS donne à la façon dont l’action est faite. Là où un connecteur a deux méthodes pour une même action
-(par exemple la quarantaine MikroTik, Meraki et Palo Alto), les deux sont listées avec leur propre état. « Construit » et « Expérimental » signifient que le code existe. Un
-connecteur qui a été déplacé sur le chemin plan et application (voir *Ce qui est disponible aujourd’hui*) propose ses actions Expérimentales
-par ce chemin ; pour les autres, l’action existante d’un fournisseur est accessible par le bouton Bloquer propre au connecteur.
+(par exemple la quarantaine MikroTik, Meraki et Palo Alto), les deux sont listées avec leur propre état. « Construit » et « Expérimental » signifient que le code existe ; chaque
+connecteur propose ses actions par le chemin plan et application (voir *Ce qui est disponible aujourd’hui*).
 
 <!-- matrix:begin -->
 
@@ -150,11 +151,11 @@ orphelins.
 
 | Connecteur | Comment (méthode) | Preuve |
 |---|---|---|
-| FortiGate | `fqdn_group` : un objet d’adresse de type `fqdn` (et, avec « et en dessous », un objet `wildcard-fqdn` `*.name`) dans un groupe d’adresses que **vous** avez créé et que vous utilisez comme destination de votre propre politique de refus. Exige le réglage *groupe d’adresses de blocage de domaines*. | documented (types d’adresse FortiOS) ; non vérifié |
-| Palo Alto PAN-OS | `url_category` : une catégorie d’URL personnalisée `denis-<tag>-<id>` et, en tête, une règle de sécurité de refus qui l’utilise, puis un commit (les mêmes règles de commit limité que pour le blocage de flux ; exige *Autoriser DENIS à créer des règles de refus*). | best guess (entrées d’une catégorie d’URL personnalisée et `*.` pour les sous-domaines) ; non vérifié |
-| MikroTik RouterOS | `dns_static` : une entrée DNS statique (`type=FWD`, `match-subdomain`, `address-list` = la liste de noms propre à DENIS `<block list>-names`) pour que les adresses que le routeur apprend pour le nom aillent dans cette liste ; la chaîne de DENIS du même nom rejette le trafic **vers** elles, sauf vers les adresses privées, internes et protégées et les résolveurs DNS. Exige *Autoriser DENIS à créer des règles de refus*. | best guess (`address-list` sur une entrée DNS statique) ; non vérifié |
-| UniFi | **Non proposé.** La console a une correspondance par domaine dans les politiques de pare-feu, mais DENIS n’a trouvé aucune documentation de ce champ dans l’interface qu’il utilise ; les noms des champs seraient une best guess. | documented que la console le peut ; l’interface n’est pas documentée |
-| TP-Link Omada | **Non proposé.** Le filtrage d’URL est un réglage du contrôleur ; DENIS n’a trouvé aucun appel d’interface documenté qui crée une telle règle. | best guess qu’aucun n’est documenté |
+| FortiGate | `fqdn_group` : un objet d’adresse de type `fqdn` (et, avec « et en dessous », un objet `wildcard-fqdn` `*.name`) dans un groupe d’adresses que **vous** avez créé et que vous utilisez comme destination de votre propre politique de refus. Exige le réglage *groupe d’adresses de blocage de domaines*. | documenté (types d’adresse FortiOS) ; non vérifié |
+| Palo Alto PAN-OS | `url_category` : une catégorie d’URL personnalisée `denis-<tag>-<id>` et, en tête, une règle de sécurité de refus qui l’utilise, puis un commit (les mêmes règles de commit limité que pour le blocage de flux ; exige *Autoriser DENIS à créer des règles de refus*). | meilleure estimation (entrées d’une catégorie d’URL personnalisée et `*.` pour les sous-domaines) ; non vérifié |
+| MikroTik RouterOS | `dns_static` : une entrée DNS statique (`type=FWD`, `match-subdomain`, `address-list` = la liste de noms propre à DENIS `<block list>-names`) pour que les adresses que le routeur apprend pour le nom aillent dans cette liste ; la chaîne de DENIS du même nom rejette le trafic **vers** elles, sauf vers les adresses privées, internes et protégées et les résolveurs DNS. Exige *Autoriser DENIS à créer des règles de refus*. | meilleure estimation (`address-list` sur une entrée DNS statique) ; non vérifié |
+| UniFi | **Non proposé.** La console a une correspondance par domaine dans les politiques de pare-feu, mais DENIS n’a trouvé aucune documentation de ce champ dans l’interface qu’il utilise ; les noms des champs seraient une meilleure estimation. | documenté que la console le peut ; l’interface n’est pas documentée |
+| TP-Link Omada | **Non proposé.** Le filtrage d’URL est un réglage du contrôleur ; DENIS n’a trouvé aucun appel d’interface documenté qui crée une telle règle. | meilleure estimation qu’aucun n’est documenté |
 | Tous les autres connecteurs | Non proposé (OPNsense, Check Point, Juniper, SonicWall, WatchGuard, ASA, FTD : *non construit* ; commutateurs, clouds, hyperviseurs, RADIUS : pas de notion de nom à cette couche). | |
 
 **FortiGate et MikroTik bloquent un nom par ses adresses.** Tous deux transforment le nom en adresses vers lesquelles il se résout : le plan résout
@@ -189,7 +190,7 @@ au plus 50 à la fois (une liste empoisonnée ne peut pas inonder la file). Il n
 mot de passe. Une liste réglée sur *Blocage automatique* (**Expérimental, désactivé par défaut**) applique un blocage de nom d’elle-même uniquement tant que *l’application
 automatique* est activée avec les deux interrupteurs de laboratoire, uniquement sur un connecteur qui propose le blocage de nom, pour au plus la durée automatique, dans
 la limite horaire des actions automatiques, une fois par nom et par jour, et jamais quand le plan a un avertissement ou un refus (donc jamais le repli par
-adresses). Chaque blocage automatique est audité (`nac.automation.lists.run`) et annoncé avec un lien d’annulation.
+adresses). Depuis la 4.10.1, un plan avertit quand **5 appareils ou plus ont utilisé le nom ces 7 derniers jours**, l’automatisation laisse donc un tel nom à une personne : il peut s’agir d’un nom avec lequel votre réseau travaille, ou la liste peut avoir été altérée. DENIS compte les appareils d’après le [DNS passif](passive-dns.md) ; tant qu’il est désactivé, ou n’a encore rien collecté, DENIS ne peut pas le dire, et l’automatisation laisse chaque nom à une personne (une personne le lit comme une remarque du plan). Chaque blocage automatique est audité (`nac.automation.lists.run`) et annoncé avec un lien d’annulation.
 
 ## Réglages des blocages de flux sur un connecteur
 
@@ -210,6 +211,8 @@ Les plus courants :
 
 | Code | Ce que cela signifie et quoi faire |
 |---|---|
+| `enforcement_unreadable` | DENIS n’a pas pu lire si l’application des mesures est activée, il ne bloque donc rien. Réessayez ; si cela se répète, vérifiez la base de données. |
+| `connectors_unreadable` | DENIS n’a pas pu lire les réglages de ses connecteurs, il n’a donc rien modifié. Réessayez ; si cela se répète, vérifiez la base de données. |
 | `enforcement_off` | L’interrupteur d’urgence est désactivé. Un administrateur l’active sous *Réglages → Politique de réponse*. |
 | `needs_lab` | Il manque un interrupteur de laboratoire. Le texte nomme lequel. |
 | `needs_config` | Le connecteur a d’abord besoin d’un réglage, par exemple le groupe ou le VLAN de quarantaine. Définissez-le dans les réglages du connecteur. |
@@ -222,7 +225,9 @@ Les plus courants :
 | `reason`, `duration` | Le motif doit faire de 3 à 200 caractères. La durée doit être de 5 minutes à 365 jours, en minutes entières, ou permanente. |
 | `target_kind`, `target` | L’action ne convient pas à la cible (un appareil, un flux ou un port), ou la requête ne nomme aucune adresse utilisable. |
 | `target_pair` | L’adresse et l’adresse matérielle de la cible ne vont pas ensemble. Depuis la 4.2.1, le texte dit de quel cas il s’agit : l’adresse n’est pas une que l’appareil a maintenant (le texte nomme son adresse actuelle ; choisissez l’appareil dans l’inventaire), une autre adresse matérielle a été vue avec l’adresse après celle-ci (le texte la nomme), l’appareil choisi n’a plus cette adresse matérielle, ou DENIS n’a pas pu lire l’inventaire. Une ancienne ligne d’un autre appareil, ou une adresse que l’appareil détenait avant de se déplacer, ne fait plus refuser. |
-| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | La cible est votre propre adresse (pour un port de commutateur : l’appareil que vous utilisez se trouve derrière), ou DENIS lui-même, la passerelle (aussi celle qu’une personne a confirmée), ou un serveur DNS ou d’annuaire. Cela ne change jamais. |
+| `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | La cible est votre propre adresse (pour un port de commutateur : l’appareil que vous utilisez se trouve derrière), ou DENIS lui-même, la passerelle (aussi celle qu’une personne a confirmée), ou un serveur DNS ou d’annuaire : un appareil dont une personne a défini ainsi le type. Cela ne change jamais. Pour AWS et Azure, `protected_infra` refuse aussi un serveur qui n’en a que l’air (voir `protected_infra_unconfirmed`), car ces actions ne posent pas cette question. |
+| `protected_infra_unconfirmed` (un avertissement à cocher) | L’appareil n’a l’air d’un serveur DNS ou d’annuaire que par un port ouvert (53, 88 avec 389, 636, 3268, 3269) ou par le type que DENIS a deviné (4.10.1 ; avant, c’était refusé). N’importe quel appareil peut ouvrir un tel port, un administrateur peut donc continuer après avoir vérifié que le réseau n’en dépend pas : bloquer un vrai serveur met hors service la résolution de noms ou la connexion. L’automatisation n’agit jamais dans ce cas. Donnez à vos vrais serveurs le type *DNS server* ou *Domain controller* et DENIS les refuse toujours. |
+| `server_behind_port` (un avertissement à cocher) | Un serveur DNS ou d’annuaire est derrière le port de commutateur que vous voulez couper ou déplacer avec SNMP : un serveur dont une personne a défini le type, ou un appareil qui en a l’air par un port ouvert ou un type deviné (4.10.1 ; avant, le plan ne le mentionnait pas). Chaque enregistrement de l’appareil compte. L’automatisation n’agit jamais dans ce cas. Quand le serveur n’est devenu connu qu’après le plan, l’application est refusée et un nouveau plan montre l’avertissement. Les actions de port d’un contrôleur gardent leur propre réponse pour un serveur dont une personne a défini le type : elles le refusent (`protected_infra`). |
 | `protected_net` | L’adresse est dans un réseau que ce connecteur est réglé pour ne jamais bloquer (son réglage *réseaux protégés*). Vous pouvez changer ce réglage. Quand l’appareil est nommé par son adresse matérielle (une quarantaine depuis la page de l’appareil), le texte nomme l’adresse qui a correspondu et quand elle a été vue pour la dernière fois : son adresse la plus récente, ou une vue dans la journée de sa dernière observation (sept jours pour IPv6). |
 | `protected_net_earlier` (un avertissement à cocher) | L’appareil, nommé par son adresse matérielle, a été dans un réseau protégé plus tôt et a été vu depuis à une autre adresse, aujourd’hui, dans un réseau que le connecteur route (quand ses *réseaux routés* sont définis). L’avertissement nomme les deux adresses et leurs heures ; ne le cochez que si l’appareil n’utilise plus l’ancienne. Sans cette observation récente, l’action est refusée. |
 | `protected_earlier` (un avertissement à cocher) | DENIS lui-même, une passerelle ou un serveur DNS ou d’annuaire a été vu avec l’adresse seulement plus d’un jour avant sa propre observation la plus récente, et un autre appareil du même site a été vu avec elle depuis (4.2.1). Cochez-le après avoir vérifié que l’appareil protégé n’utilise plus l’adresse. L’automatisation n’agit jamais dessus. |
@@ -235,12 +240,17 @@ Les plus courants :
 | `denis_path` | Un port de commutateur vers un autre commutateur que DENIS lit, ou vers la racine de l’arbre couvrant (spanning tree), où DENIS ne peut pas montrer que son propre chemin vers le commutateur passe par un autre port (sa propre adresse matérielle, ou celle de la passerelle quand DENIS est dans un autre réseau, apprise sur un autre port de ce commutateur). Refusé, et non un avertissement (4.2). Voir [Commutateurs](switches.md#ce-que-denis-refuse-quoi-que-vous-confirmiez). |
 | `snapshot_truncated`, `unreadable` | La table de transfert du commutateur n’a été lue qu’en partie, ou une liste avec laquelle DENIS juge le port n’a pas pu être lue. Relisez le commutateur ; consultez *Santé* si cela persiste. |
 | `multiple_ports`, `arp_conflict`, `already_down`, `already_disabled`, `no_fdb`, `fdb_unmapped` et les autres codes de commutateur | Depuis la 4.2, chaque refus de commutateur a son propre code (avant, ils arrivaient sous un seul `observe`). Le texte dit quoi faire. |
-| `uplink`, `switch_behind`, `trunk`, `trunk_port`, `lag_member`, `cdp_neighbour`, `class_unknown`, `behind_port` (avertissements à cocher) | Un port de commutateur qui n’est pas un simple port d’accès : une liaison montante vers un autre commutateur que DENIS lit, un trunk, un membre d’agrégation, un voisin CDP, un port Cisco de sorte inconnue, ou un équipement appris derrière lui. Depuis la 4.2, ils ne sont plus refusés : un administrateur peut couper un tel port **à la main seulement**, après avoir coché chaque avertissement dans le plan et de nouveau à l’application, avec le motif, le mot de passe et le nom du port tapé. Chaque avertissement dit ce qu’il y a derrière le port et ce qu’il coupe. DENIS ne propose jamais un tel port, et l’automatisation et Autopilot n’agissent jamais dessus. Voir [Commutateurs](switches.md#les-ports-qui-ne-sont-pas-de-simples-ports-daccès--à-la-main-seulement-avec-des-avertissements-à-cocher). |
+| `uplink`, `switch_behind`, `trunk`, `trunk_port`, `lag_member`, `cdp_neighbour`, `class_unknown`, `behind_port` (avertissements à cocher) | Un port de commutateur qui n’est pas un simple port d’accès : une liaison montante vers un autre commutateur que DENIS lit, un trunk, un membre d’agrégation, un voisin CDP, un port Cisco de sorte inconnue, ou un équipement appris derrière lui. Depuis la 4.2, ils ne sont plus refusés : un administrateur peut couper un tel port **à la main uniquement**, après avoir coché chaque avertissement dans le plan et de nouveau à l’application, avec le motif, le mot de passe et le nom du port tapé. Chaque avertissement dit ce qu’il y a derrière le port et ce qu’il coupe. DENIS ne propose jamais un tel port, et l’automatisation et Autopilot n’agissent jamais dessus. Voir [Commutateurs](switches.md#les-ports-qui-ne-sont-pas-de-simples-ports-daccès--à-la-main-seulement-avec-des-avertissements-à-cocher). |
 | `conflict` | Une autre action de DENIS est déjà active sur cette cible. Levez-la ou prolongez-la. Depuis la 4.5, un commutateur nommé par son adresse matérielle est une seule cible, quelle que soit la façon dont l’adresse est écrite, et un client bloqué par son adresse matérielle (UniFi, Meraki, Omada, Wi-Fi MikroTik) est une seule cible, que l’action ait été planifiée à partir de son adresse ou de son adresse matérielle. |
 | `max_rules` | Le connecteur détient déjà le nombre maximal de règles DENIS permis (50 par défaut). |
 | `cap_reached` | La limite horaire est épuisée. Attendez, ou augmentez-la sous *Réglages → Politique de réponse*. |
 | `same_subnet`, `no_endpoint_here` | Refus de flux, expliqués sous *Bloquer une connexion*. |
 | `no_effect`, `effect`, `observe` | Le connecteur n’a pas pu dire ce qu’il modifierait ou avec quoi il annulerait, DENIS n’agira donc pas. |
+
+Chaque endroit qui demande « est-ce un appareil protégé » le demande pour l’appareil entier (4.10.1) : pour toutes les
+lignes que DENIS a pour son adresse matérielle, sur chaque site, et pour les autres interfaces qui lui sont liées. Une
+seule ligne qui dit passerelle, DENIS lui-même, ne pas toucher ou industriel les protège toutes, pour un appareil,
+pour le port où il se trouve et pour chaque connecteur.
 
 Autres situations :
 
@@ -257,15 +267,20 @@ Autres situations :
   Juniper SRX et SonicWall (un groupe ou un ensemble d’adresses introuvable sous son nom alors que l’objet de DENIS est là), FMC (un groupe ou
   un objet dynamique est cherché par son nom puis par l’identifiant que l’action a enregistré, un renommage dans FMC est donc suivi ; un introuvable
   sous les deux est « impossible à dire ») et MikroTik (une lecture de table à laquelle on répond par autre chose qu’une liste). Une réponse de FMC
-  illisible, ou une correspondance dont DENIS ne peut pas lire l’adresse, n’est jamais « aucune correspondance » (documented à partir du code).
+  illisible, ou une correspondance dont DENIS ne peut pas lire l’adresse, n’est jamais « aucune correspondance » (documenté à partir du code).
 * **Présent mais modifié est un écart (4.6.2).** Un objet encore en vigueur mais modifié sur l’appareil garde l’action
   ouverte comme un écart ; il n’est jamais lu comme disparu, et la deuxième lecture ne clôt pas l’action : l’objet de DENIS toujours dans le
   groupe de blocage avec une autre adresse ou une description ou un commentaire modifié (Check Point, Juniper SRX, SonicWall, FDM, FMC), une
   entrée de liste ou une règle de flux MikroTik dont le commentaire ne porte plus la marque de DENIS, une entrée de liste MikroTik désactivée, et une
   règle drop MikroTik restreinte par un autre critère (une interface, un port). Une entrée ou une règle MikroTik qui a perdu la marque n’est pas
   retirée par la levée, qui le dit et reste ouverte : vérifiez-la sur le routeur. Sur le Juniper SRX, la levée retire de l’ensemble d’adresses un objet
-  dont la description a été effacée et laisse l’objet (listé comme laissé derrière) ; avant la 4.6.2, cette levée
+  dont la description a été modifiée et laisse l’objet (listé comme laissé derrière) ; avant la 4.6.2, cette levée
   était définitivement refusée.
+* **Une règle rétrécie est un écart (4.10.1).** Une règle de DENIS que quelqu’un a inversée, mise sur un horaire ou
+  limitée à des utilisateurs, des services ou des lieux ne bloque plus ce que dit l’action, elle est donc montrée
+  comme un écart (OPNsense, FortiGate, Palo Alto, Check Point, FDM ; FMC, UniFi et WatchGuard le faisaient déjà). Non
+  comparé : le contenu des objets d’adresse dans un groupe à vous. Testé avec des réponses simulées, pas sur les
+  appareils.
 * **Les contrôleurs et les clouds lisent de la même façon (4.6.2).** Une levée qui ne trouve pas ce qu’elle doit annuler est « impossible à dire » sur
   ces sortes aussi : un contrôleur TP-Link Omada ou le Meraki Dashboard qui ne connaît plus le client (Meraki est aussi interrogé dans
   le réseau où le blocage a été fait, et non dans le réglage actuel), une réponse AWS qui ne liste pas une interface enregistrée (seul
@@ -275,7 +290,7 @@ Autres situations :
   vide : la liste d’ACL de port Hyper-V (lue avec ses deux champs en texte), les ensembles d’IP Proxmox, les listes du contrôleur Cisco 9800
   et les agrégations de liens Meraki (le port est alors refusé). Un blocage Meraki d’un client dont DENIS ne peut pas réécrire
   la politique telle quelle (une politique par SSID) est refusé au plan. Une option d’invité Proxmox qui n’était pas définie avant l’isolement est
-  remise comme non définie, jamais comme ACCEPT. Documented à partir du code ; les points Hyper-V et Proxmox attendent un passage en laboratoire.
+  remise comme non définie, jamais comme ACCEPT. Documenté à partir du code ; les points Hyper-V et Proxmox attendent un passage en laboratoire.
 * **WatchGuard lit toute sa liste (4.7.0, Expérimental).** Le connecteur WatchGuard lit la liste Blocked Sites page par
   page jusqu’à la fin, et ne dit qu’une adresse n’y figure pas que lorsque toutes les pages ont été lues et que toutes les autres entrées concernent manifestement
   autre chose ; un indicateur de pagination absent ou erroné, une entrée sans son identifiant, son appareil, son adresse ou sa description, ou plus de pages que
@@ -283,8 +298,13 @@ Autres situations :
   la marque de l’action, où qu’elle soit dans la liste (par la liste, ou l’entrée lue par son identifiant enregistré) ; quand elle ne peut pas
   le dire, elle ne retire rien, l’action reste ouverte et la levée dit quoi faire. Une levée est confirmée par un déploiement
   terminé qui a commencé après l’heure propre à WatchGuard Cloud de sa réponse à la suppression, quand il en a donné une, et dit à partir
-  de quand un déploiement compte. Voir [WatchGuard Firebox](nac/watchguard.md). Documented à partir du code et de la documentation
+  de quand un déploiement compte. Voir [WatchGuard Firebox](nac/watchguard.md). Documenté à partir du code et de la documentation
   du fournisseur ; non exécuté contre un compte réel.
+* **Seule une modification vraiment disparue ferme une action (4.10.1).** Chaque capacité dit exactement ce qu’il y a
+  sur l’appareil : en vigueur, modifiée sur place, configurée mais pas déployée, ou disparue. Une réponse qui dit
+  seulement « pas telle que DENIS l’a définie » est « impossible à dire » et garde l’action ouverte. « Pas là » seul
+  ne veut dire « disparu » que lorsque la modification est une seule valeur sur l’appareil (un client est bloqué ou
+  non, un port est en marche ou coupé).
 * **La moitié d’un blocage est un écart (4.6.2).** Un blocage fait de plusieurs parties dont certaines sont encore là est un écart,
   jamais « disparu » : un blocage de flux Azure avec une règle manquante, modifiée ou devancée par une règle d’autorisation, la moitié d’un isolement
   ou d’un blocage de flux Hyper-V, un blocage de flux Proxmox avec une règle manquante ou repoussée plus bas, et un isolement Proxmox avec une politique DROP restante
@@ -312,15 +332,23 @@ Autres situations :
   (`still_present`) ; en service, l’enregistrement est fermé comme vérifié ; DENIS ne peut pas le lire, seule votre case cochée le ferme, « sur votre parole ». Il
   n’écrit rien sur le commutateur. Le journal des états donne la raison `resolved_by_hand` ; une levée par DENIS lui-même est
   `legacy_port_release` (avant la 4.7.0, elle affichait aussi `resolved_by_hand`).
-* **`rollback_failed`.** DENIS n’a pas pu l’annuler, et c’est toujours en vigueur. DENIS réessaie de lui-même ; vous pouvez réessayer maintenant ou,
-  si vous l’avez retiré vous-même sur l’appareil, le marquer comme résolu à la main (le mot de passe est nécessaire). Regardez l’appareil et les étapes de
-  l’action avant de faire l’un ou l’autre. *Résolu à la main* lit d’abord l’appareil et est refusé (`still_present`) tant que
-  quelque chose de la modification de DENIS est encore là : en vigueur, modifié par quelqu’un (un écart), configuré et pas encore déployé, ou une
-  étiquette PAN-OS encore enregistrée alors que le groupe ne liste pas l’adresse (4.7.0 ; avant, une modification changée ou non déployée recevait la
-  réponse *impossible à dire* et la case cochée fermait l’enregistrement). Levez-le plutôt : la levée le retire et le relit. Un retrait qui attend parce que quelqu’un d’autre a des modifications en attente sur l’appareil (PAN-OS
-  sans commits limités, Check Point, FDM, groupes réseau FMC, Juniper, SonicWall : le commit ou le déploiement dont DENIS a besoin
-  publierait leur travail) le dit (*Le retrait attend : …*, code `held_by_pending` dans la vérification de la ligne) et est retenté
-  toutes les 5 minutes au lieu du recul croissant ; le plan d’une telle action le dit à l’avance.
+* **`rollback_failed`.** DENIS n’a pas pu l’annuler, et c’est toujours en vigueur. DENIS réessaie de lui-même ; vous
+  pouvez réessayer maintenant ou, si vous l’avez retiré vous-même sur l’appareil, le marquer comme résolu à la main
+  (le mot de passe est nécessaire). Regardez l’appareil et les étapes de l’action avant de faire l’un ou l’autre.
+  *Résolu à la main* lit d’abord l’appareil et est refusé (`still_present`) tant que quelque chose de la modification
+  de DENIS est encore là : en vigueur, modifié par quelqu’un (un écart), configuré et pas encore déployé, ou une
+  étiquette PAN-OS encore enregistrée alors que le groupe ne liste pas l’adresse (4.7.0 ; avant, une modification
+  changée ou non déployée recevait la réponse *impossible à dire* et la case cochée fermait l’enregistrement).
+  Levez-le plutôt : la levée le retire et le relit. Depuis la 4.10.1, un cas a une issue : quand quelqu’un a modifié
+  ce que DENIS a créé et que la levée le laisse donc en place (une règle Check Point, certaines options du pare-feu
+  d’un invité Proxmox), la requête répond `edited_on_device`, et vous pouvez confirmer que vous le reprenez.
+  L’enregistrement se ferme alors comme *Modifié en dehors de DENIS* (raison `taken_over` dans le journal des états,
+  une entrée d’audit propre) ; rien n’est envoyé à l’appareil, et DENIS ne surveille plus ce qui y reste et n’y met
+  plus fin. Un retrait qui attend parce que quelqu’un d’autre a des modifications en attente sur l’appareil (PAN-OS
+  sans commits limités, Check Point, FDM, groupes réseau FMC, Juniper, SonicWall : le commit ou le déploiement dont
+  DENIS a besoin publierait leur travail) le dit (*Le retrait attend : …*, code `held_by_pending` dans la vérification
+  de la ligne) et est retenté toutes les 5 minutes au lieu du recul croissant ; le plan d’une telle action le dit à
+  l’avance.
 * **`restored_elsewhere` après un redémarrage.** Un commutateur redémarré depuis l’action a perdu la modification de DENIS (elle n’est que dans la
   configuration en cours). Quand la durée de fonctionnement du commutateur est plus courte qu’à l’application, la ligne le dit et le journal des états
   porte la raison `device_restarted` au lieu de `drift`.
@@ -334,15 +362,19 @@ Autres situations :
 * **Une requête répétée.** Une requête envoyée deux fois renvoie la première réponse avec `"replayed": true` et ne touche pas
   l’appareil une seconde fois. Une application refusée avant toute écriture (une case manquante, un motif trop court, la limite
   horaire) ne consomme pas son plan : la renvoyer répond le même refus, ou passe une fois la cause disparue (4.5).
-* **DENIS arrêté au milieu (une mise à jour, un redémarrage, un bail HA perdu)** (4.5). Une action conserve l’échéance qu’elle devait
-  avoir dès le moment où elle est écrite, une action interrompue se termine donc quand même à temps (au pire en retard, et c’est dit). Une
-  action *Démarrage* ou *En cours de retrait* qui ne bouge pas pendant deux minutes dit que cela prend plus de temps que d’habitude et quand
-  DENIS la regardera de nouveau (`stalled_until` dans l’API) : dix minutes après son arrêt quand un autre démarrage de DENIS l’a laissée, 45
-  minutes quand celui-ci peut encore y travailler (un commit ou un déploiement de pare-feu peut prendre autant). Une application interrompue qui avait fait
-  certaines de ses étapes devient *Partiellement fait*, est levée à son échéance et peut l’être maintenant ; une qui n’avait rien fait devient
-  *Échec*. *Résolu à la main* sur une action *Partiellement fait* n’est accepté que sur votre parole (la case), parce que la lecture de l’appareil
-  ne peut pas montrer la partie faite. Une action *Terminer les sessions* interrompue, ou non confirmée, quitte d’elle-même la liste active
-  (elle n’a rien à annuler).
+* **DENIS arrêté au milieu (une mise à jour, un redémarrage, un bail HA perdu)** (4.5). Une action conserve l’échéance
+  qu’elle devait avoir dès le moment où elle est écrite, une action interrompue se termine donc quand même à temps (au
+  pire en retard, et c’est dit). Une action *Démarrage* ou *En cours de retrait* qui ne bouge pas pendant deux minutes
+  dit que cela prend plus de temps que d’habitude et quand DENIS la regardera de nouveau (`stalled_until` dans l’API)
+  : dix minutes après son arrêt quand un autre démarrage de DENIS l’a laissée, 45 minutes quand celui-ci peut encore y
+  travailler (un commit ou un déploiement de pare-feu peut prendre autant). Quand l’heure écrite sur l’action est dans le futur (une horloge qui avançait), les dix minutes comptent à partir du moment où ce DENIS a examiné pour la première fois une telle action, et sur une paire HA pas avant que ce nœud soit devenu le leader (4.10.1). Une application interrompue qui avait fait
+  certaines de ses étapes devient *Partiellement fait*, est levée à son échéance et peut l’être maintenant ; une sans
+  étape enregistrée devient *Non confirmé*, garde son échéance et ne devient *Échec* que lorsqu’une deuxième lecture,
+  lors d’une vérification ultérieure, ne trouve pas non plus la modification (4.10.1 : un appareil lent peut encore
+  l’avoir faite ; une étiquette Palo Alto est fermée dès la première). *Résolu à la main* sur une action
+  *Partiellement fait* n’est accepté que sur votre parole (la case), parce que la lecture de l’appareil ne peut pas
+  montrer la partie faite. Une action *Terminer les sessions* interrompue, ou non confirmée, quitte d’elle-même la
+  liste active (elle n’a rien à annuler).
 * **Pendant une mise à jour** (4.6.0). Chaque modification que DENIS fait sur un appareil passe par un même portillon. Pendant que DENIS remplace son
   programme (quelques secondes), toute application, levée, prolongation, suppression d’un objet resté, test d’écriture et remise en service de port est refusée
   avec `updating` et rien n’est envoyé : réessayez une minute plus tard ; la tâche d’expiration et les vérifications horaires réessaient
@@ -382,8 +414,16 @@ Autres situations :
   modification de DENIS est configurée sur l’appareil mais pas encore en vigueur, ou toujours là mais affaiblie (plus en premier, désactivée,
   modifiée). L’action reste alors active (*Non confirmé*, ou en vigueur avec la différence énoncée) et n’est jamais clôturée comme
   *Modifié en dehors de DENIS*.
-* **La dernière personne qui peut lever.** Désactiver, rétrograder ou supprimer le dernier administrateur qui peut lever des actions d’un
-  type encore actif est refusé, comme le retrait de l’autorisation (`nac_last_holder`, `409`) (4.5).
+* **Un chemin vers un compte qui peut plus** (4.10.1). Personne ne donne des autorisations qu’il n’a pas, et personne
+  ne prend non plus le contrôle d’un compte qui les a : en refaire un administrateur activé, réinitialiser son mot de
+  passe ou y lier une identité d’authentification unique demande un appelant qui a chaque autorisation enregistrée
+  pour ce compte (`nac_holder_protected`, `403`). Sinon, retirez d’abord les autorisations (inscrit à l’audit), ou
+  utilisez `denis user reset` et `denis user enable` sur le serveur.
+* **La dernière personne qui peut lever.** Désactiver, rétrograder ou supprimer le dernier administrateur qui peut
+  lever des actions d’un type encore actif est refusé, comme le retrait de l’autorisation (`nac_last_holder`, `409`)
+  (4.5). Un administrateur limité à certains sites ne compte que pour les actions qu’il peut lever (équipement lié à
+  un site qu’il peut modifier), et limiter un compte à certains sites est refusé de la même façon (4.10.1). Supprimer
+  une telle limite est toujours possible.
 
 Une aide plus générale se trouve sur la page [Dépannage](troubleshooting.md).
 
@@ -458,6 +498,18 @@ le même chemin, avec la règle comme auteur :
   pare-feu, points d’accès, serveurs). Les garde-fous qui s’appliquent à tous s’appliquent aussi ici : les ports de gestion, le port derrière lequel se trouvent DENIS ou
   la passerelle, et les adresses de vos listes « ne jamais bloquer ». Une liaison montante, un trunk ou un autre port qui n’est pas un
   simple port d’accès porte toujours un avertissement, l’automatisation n’agit donc jamais dessus (une personne le peut, à la main).
+* **Pas sur un appareil que quelqu’un d’autre vient de déplacer sous la règle** (4.10.1). Les étiquettes, le type, la
+  zone, le niveau Purdue et le profil de discrétion d’un appareil décident des règles qui s’y appliquent, et un éditeur ou
+  un jeton d’API peut les modifier. DENIS enregistre qui a modifié en dernier l’un de ces champs. Quand c’était
+  quelqu’un d’autre qu’un administrateur complet (un éditeur, un administrateur limité à certains sites, un jeton
+  d’API, un lien d’appareil prévu, une approbation par téléphone, un client relayé), l’automatisation laisse
+  l’appareil à une personne pendant 24 heures et jusqu’à ce que la règle soit marquée de nouveau après la modification
+  (code `placement_changed`, aux mêmes endroits que les codes ci-dessus). Pour marquer de nouveau une règle,
+  ouvrez-la, tapez votre mot de passe sous *Réagir automatiquement* et enregistrez sans modification : l’essai et
+  l’état en service restent. Pour le blocage par Autopilot, désactivez-le puis réactivez-le. Le marquage confirme
+  chaque appareil modifié jusque-là, regardez-les donc d’abord (l’historique d’un appareil dit qui a modifié quoi).
+  L’action propre d’une personne n’est pas retenue, et un appareil modifié pour la dernière fois avant la 4.10.1 ne
+  l’est pas non plus.
 * **Vérifié à chaque fois.** L’administrateur qui a activé l’automatisation doit toujours exister, être toujours un administrateur
   actif sans limite de site et détenir toujours l’autorisation. Sinon, l’automatisation s’arrête d’elle-même, le dit sur tous les
   canaux de notification et écrit `nac.automation.suspended` dans le journal d’audit. Une lecture de base de données qui échoue pendant cette
@@ -508,9 +560,11 @@ sont aussi enregistrés avec leur valeur précédente. Avec l’option des règl
 
 ## Appareils « Ne pas toucher »
 
-DENIS n’agit jamais sur certains appareils, quoi que vous demandiez : sa propre adresse, la passerelle, un serveur DNS ou d’annuaire, et les commutateurs qu’il lit. Chaque connecteur a aussi ses propres listes « ne jamais bloquer » (adresses, réseaux, adresses matérielles, noms de machines virtuelles). Elles restent exactement telles quelles.
+DENIS n’agit jamais sur certains appareils, quoi que vous demandiez : sa propre adresse, la passerelle, un serveur DNS ou d’annuaire (d’après le type que vous lui avez donné), et les commutateurs qu’il lit. Chaque connecteur a aussi ses propres listes « ne jamais bloquer » (adresses, réseaux, adresses matérielles, noms de machines virtuelles). Elles restent exactement telles quelles.
 
 En plus de celles-ci, il existe une liste unique pour toute l’installation, la **liste « Ne pas toucher »**, dans la section *Appareils « Ne pas toucher »* de **Réseau → Disponibilité** : les appareils sur lesquels DENIS n’agit jamais. Un appareil qui y figure est refusé par chaque connecteur et par chaque action sur un port de commutateur (« ne touchez jamais à mon automate de sécurité », dit une seule fois). Une entrée est un appareil du registre, une adresse IP, une adresse MAC ou un réseau. Le même écran affiche aussi, en lecture seule, les règles intégrées de DENIS et les listes des connecteurs, la réponse à « cet appareil est-il protégé, et pourquoi ? » est donc au même endroit.
+
+Une action sur un port de commutateur demande aussi quels appareils sont **derrière le port**. Là où l’équipement les nomme (ports UniFi, Meraki et MikroTik, carte réseau d’un invité Proxmox ou d’une machine Hyper-V), DENIS refuse le port quand l’un d’eux est sur la liste « Ne pas toucher », est DENIS, la passerelle ou de l’infrastructure, est sur la liste « ne jamais bloquer » propre au connecteur, ou est l’appareil depuis lequel vous êtes connecté. Le plan nomme les appareils qui seront coupés. Ils sont relus juste avant l’écriture, un appareil mis sur la liste ou branché après le plan est donc vu aussi ; une liste illisible refuse le port. Quand l’équipement ne nomme aucun appareil, ou plus de 100, le plan a un avertissement que vous cochez, et l’automatisation laisse le port à une personne. Une levée n’est jamais retenue par cela.
 
 Une entrée d’appareil suit l’appareil : quand deux copies d’un même appareil sont fusionnées (la copie d’un site joint dans la copie locale) ou qu’une adresse matérielle scindée est reconstituée, l’entrée nomme alors l’appareil qui reste, comme le font les exceptions de règles et les surveillances. Depuis la 4.6.2, il en va de même pour un membre de zone et pour les sujets, les sujets exceptés et les pairs d’une liste d’autorisation qui désignent l’appareil (chaque changement avec sa propre ligne d’historique), ainsi que pour les relevés de période d’essai d’une règle et un plan préparé. Cela se fait à partir de l’enregistrement de fusion, cela a donc aussi lieu après un redémarrage entre-temps.
 
@@ -613,19 +667,22 @@ interface filaire et une interface Wi-Fi a deux adresses matérielles, donc deux
 sous ce que l’action ne couvre pas. Quand vous réagissez à un appareil, l’action prend son adresse actuelle la plus
 récente dans un réseau que le pare-feu route, sinon son adresse IPv4 actuelle la plus récente ; le plan montre l’adresse sur laquelle elle
 agit. Le plan juge le chemin sur toutes les adresses actuelles de l’appareil, pas seulement sur celle-là : un pare-feu qui ne route qu’une
-plus ancienne n’est pas sur le chemin, et le plan vous demande de cocher son avertissement. Quand la liste des appareils ne peut pas être lue, DENIS
+plus ancienne n’est pas sur le chemin, et le plan vous demande de cocher son avertissement. Tant qu’un appareil utilise deux adresses IPv4 à la fois (vues à moins de deux minutes l’une de l’autre), tout pare-feu qui n’en route qu’une porte cet avertissement, quelle que soit l’adresse vue en dernier (4.10.1), si bien que l’automatisation n’agit pas alors. Quand la liste des appareils ne peut pas être lue, DENIS
 ne se rabat pas sur une ligne : le chemin n’est pas connu.
 
-Les refus pour DENIS lui-même, la passerelle et les serveurs DNS ou d’annuaire regardent toujours toute adresse qu’un tel appareil
-a jamais eue. Une adresse avec laquelle il a été vu seulement plus d’un jour avant sa propre observation la plus récente, et avec laquelle un autre appareil du
-même site a été vu depuis, ne fait plus refuser : le plan porte à la place l’avertissement `protected_earlier`,
-qu’une personne coche après avoir vérifié que l’appareil protégé ne l’utilise plus ; l’automatisation n’agit jamais dessus. Une
-adresse IPv6 lien-local (`fe80::`) ne perd jamais sa protection de cette façon. Une adresse de passerelle que DENIS a trouvée (manuelle,
-sûre ou probable) fait toujours refuser, quel que soit le dernier appareil vu avec elle, quand quelque chose d’autre que les réponses DHCP la montre (une
-personne l’a confirmée, l’hôte de capture route par elle, elle transporte du trafic internet, ou un commutateur interrogé y
-route). Une adresse que seules les réponses DHCP nomment comme routeur (dans les deux dernières semaines) porte à la place l’avertissement
-`protected_dhcp_router` : une personne le coche après avoir vérifié que ce n’est pas la passerelle ; l’automatisation n’agit jamais
-dessus. Quand les données de passerelle ne peuvent pas être lues, l’action est refusée (4.2.2).
+Les refus pour DENIS lui-même, la passerelle et les serveurs DNS ou d’annuaire (depuis la 4.10.1 un avertissement
+quand seul un port ouvert ou un type deviné le dit) regardent toujours toute adresse qu’un tel appareil a jamais eue.
+Une adresse avec laquelle il a été vu seulement plus d’un jour avant sa propre observation la plus récente, et avec
+laquelle un autre appareil du même site a été vu depuis, ne fait plus refuser : le plan porte à la place
+l’avertissement `protected_earlier`, qu’une personne coche après avoir vérifié que l’appareil protégé ne l’utilise
+plus ; l’automatisation n’agit jamais dessus. Une adresse IPv6 lien-local (`fe80::`) ne perd jamais sa protection de
+cette façon. Une adresse de passerelle que DENIS a trouvée (manuelle, sûre ou probable) fait toujours refuser, quel
+que soit le dernier appareil vu avec elle, quand quelque chose d’autre que les réponses DHCP la montre (une personne
+l’a confirmée, l’hôte de capture route par elle, elle transporte du trafic internet, ou un commutateur interrogé y
+route). Une adresse que seules les réponses DHCP nomment comme routeur (dans les deux dernières semaines) porte à la
+place l’avertissement `protected_dhcp_router` : une personne le coche après avoir vérifié que ce n’est pas la
+passerelle ; l’automatisation n’agit jamais dessus. Quand les données de passerelle ne peuvent pas être lues, l’action
+est refusée (4.2.2).
 
 **L’appareil du connecteur lui-même (4.2.1).** Un connecteur n’agit jamais sur l’appareil qu’il gère : l’adresse qu’il est réglé pour
 atteindre, toute adresse que son appareil liste de lui-même par une connexion authentifiée, toute adresse matérielle de l’appareil,
@@ -724,6 +781,10 @@ mise à jour soit confirmée. C’est une nouvelle écriture de l’action, elle
 connecteur est en pause, ou que les interrupteurs de laboratoire dont l’action a besoin sont désactivés, rien n’est remis ; l’action en enregistre la raison
 (`repair_held` dans sa vérification) et l’avis de dérive dit que DENIS ne l’a pas modifié. Une levée fonctionne toujours.
 
+**Prolonger interroge de nouveau les protections (4.10.1).** Une prolongation est refusée (`409 not_extendable`) tant
+que le connecteur est en pause, et quand l’appareil est devenu entre-temps un de ceux que DENIS ne bloque jamais (« Ne
+pas toucher », la passerelle, DENIS lui-même). Une levée fonctionne toujours.
+
 **Prolonger lit d’abord l’appareil.** Avant de déplacer la fin, DENIS relit le blocage sur l’équipement (sauf là où le
 connecteur renouvelle la fin sur l’appareil lui-même, comme le fait Palo Alto pour une étiquette temporaire). En vigueur, ou modifié mais toujours là : la
 prolongation continue. Plus sur l’appareil (retiré à la main, par exemple), ou configuré mais pas encore en vigueur : la prolongation est refusée, la
@@ -779,11 +840,11 @@ mieux, comme mettre fin aux connexions ouvertes, comprise). La réponse dit pour
 s’est donc arrêté avant l’étape suivante »). Une levée, une expiration, la suppression d’un orphelin et l’annulation d’une étape échouée ne sont jamais arrêtées par
 l’interrupteur d’urgence, la limite horaire ou les interrupteurs de laboratoire (une levée est toujours possible) ; elles ne s’arrêtent que quand le bail est perdu, parce qu’un nœud
 qui n’est pas le leader ne doit pas écrire. Sur un commutateur SNMP, le rebond d’une quarantaine (le port coupé puis rallumé) demande son
-« coupé » comme une application, et son « rallumé » comme une levée : l’interrupteur d’urgence actionné entre les deux ne laisse jamais le port coupé. Documented et
+« coupé » comme une application, et son « rallumé » comme une levée : l’interrupteur d’urgence actionné entre les deux ne laisse jamais le port coupé. Documenté et
 vérifié par des tests contre des appareils simulés (le scénario 4 du dispositif d’application et l’appareil de substitution de chaque connecteur) ; pas encore exécuté sur
 du matériel réel.
 
-Ce que chaque connecteur compte comme une requête, par connecteur (documented à partir du code, 4.6.2) :
+Ce que chaque connecteur compte comme une requête, par connecteur (documenté à partir du code, 4.6.2) :
 
 | Connecteur | Une requête qui prend un ticket | Ce qui arrive quand le portillon l’arrête entre des étapes |
 |---|---|---|
@@ -807,10 +868,10 @@ du test l’arrête avant son SET suivant, rien de plus n’est écrit, et la r�
 « sautée » ; le test d’écriture générique dit « sautée » pour l’étape qu’il n’a pas écrite et ferme l’enregistrement de cette étape). Le SET qui remet
 ce qu’un test d’écriture a modifié un instant auparavant (le « rallumé » du rebond du test générique, le VLAN remis) et la restauration du port ne demandent que le
 bail : l’interrupteur d’urgence ne les arrête jamais (une levée est toujours possible). Un nœud qui a perdu le bail n’envoie rien et laisse l’enregistrement tel
-qu’il était. Documented et vérifié par des tests contre un commutateur simulé sur la boucle locale ; pas encore exécuté sur du matériel réel.
+qu’il était. Documenté et vérifié par des tests contre un commutateur simulé sur la boucle locale ; pas encore exécuté sur du matériel réel.
 
 Depuis la 4.6.0, les neuf connecteurs qui demandent le bail au dernier moment ne peuvent pas envoyer de modification d’une autre façon (depuis la 4.6.2, tous les connecteurs) : une requête qui modifie quelque chose a besoin d’un ticket que seul le
-permis du portillon pour cette action délivre, et une requête qui arrive sans en avoir un est refusée avant tout envoi (documented ; vérifié par des
+permis du portillon pour cette action délivre, et une requête qui arrive sans en avoir un est refusée avant tout envoi (documenté ; vérifié par des
 analyses du code source et par des tests contre des appareils simulés, pas sur du matériel réel). Deux écritures ont été trouvées de cette façon et passent maintenant par le portillon :
 la vérification horaire de Palo Alto mettait fin aux sessions ouvertes d’un blocage par étiquette non confirmé sans demander les suspensions pour mise à jour, le bail ni l’interrupteur
 d’urgence (elle demande maintenant les trois ; tant que l’un refuse, les sessions ne sont pas terminées et la ligne est confirmée comme avant la 4.6.0, parce que le
@@ -825,8 +886,18 @@ moins de 10 secondes après le précédent (20 secondes après un démarrage), u
 elle fait un passage complet au moins toutes les 30 secondes, une fin écrite par un autre nœud ou un réveil perdu est donc aussi traité
 au plus 30 secondes après l’échéance de l’action. Un retrait échoué ou refusé est retenté selon son propre calendrier (une
 minute, cinq minutes, un quart d’heure, puis toutes les heures) ; une action qu’un passage n’a pas pu prendre (une prolongation encore ouverte)
-est proposée de nouveau 10 secondes plus tard. Le premier passage après un démarrage attend 20 secondes, comme avant. Documented et vérifié par
+est proposée de nouveau 10 secondes plus tard. Le premier passage après un démarrage attend 20 secondes, comme avant. Documenté et vérifié par
 des tests avec une horloge de test (`nac_jobs_tests`) ; non mesuré sur du matériel réel.
+
+**Un appareil lent ne retient pas les autres (4.10.1).** La tâche d’expiration lève sur jusqu’à quatre appareils en
+même temps ; les levées sur un même appareil restent l’une après l’autre. Pendant qu’elle attend un appareil lent (un
+déploiement sur un pare-feu Cisco prend des minutes), elle relit le registre toutes les 10 secondes et lève ce qui est
+arrivé à échéance sur les autres appareils. La vérification horaire laisse un appareil qui n’a rien dit pendant une
+minute jusqu’à son passage suivant et continue avec les autres. Après le redémarrage d’un pare-feu Palo Alto qui a
+perdu ses étiquettes, DENIS marque d’abord chaque blocage touché comme non confirmé, puis enregistre de nouveau les
+étiquettes, pendant au plus deux minutes par passage ; le passage suivant continue. Limites : plus de quatre appareils
+qui ne répondent pas en même temps font encore attendre les autres, et plusieurs levées sur un même Cisco FTD sont
+déployées l’une après l’autre.
 
 **Les tâches parcourent tout l’ensemble d’un tic à l’autre (4.5.3, quatrième revue).** Un passage de la tâche d’expiration lit au plus 40 pages de 50 lignes. Un passage qui s’arrête
 là conserve sa place (`nac.expiry_cursor`, un réglage du magasin, il survit donc à un redémarrage et à un basculement) ; le passage suivant continue derrière elle, et quand il
@@ -904,7 +975,7 @@ commutateur (par exemple l’*Activer* du même enregistrement est en cours), ri
 réessayez dans un instant. L’enregistrement de la fermeture (son entrée dans le journal des états, et l’entrée d’audit) dit si DENIS a lu le
 port (`device_checked: true`) ou si la fermeture s’est faite sur votre parole (`device_checked: false`).
 
-*Limite connue (best guess d’après le code, non essayée sur un commutateur).* Un enregistrement écrit par la 4.0.x ne contient pas l’adresse du commutateur, seulement
+*Limite connue (meilleure estimation d’après le code, non essayée sur un commutateur).* Un enregistrement écrit par la 4.0.x ne contient pas l’adresse du commutateur, seulement
 son identifiant, DENIS ne peut donc pas dire que l’identifiant désigne maintenant un autre appareil. Si une entrée de commutateur a gardé son identifiant mais a reçu un autre
 appareil, et qu’un port de même nom au même index y est en service, *Résolu à la main* ferme l’ancien enregistrement comme
 vérifié (`device_checked: true`), et *Activer* mettrait ce port en service. Les enregistrements à partir de la 4.1.0 contiennent l’adresse et sont
@@ -939,9 +1010,9 @@ l’historique des états de l’action (`unlisted_move`, raison `unlisted`) et 
 | `pending` | Démarrage | oui | warn | `pending` | rien | `disabled`, `unconfirmed`, `partial`, `failed`, `completed` |
 | `disabled` | En vigueur | oui | neutral | `enforced` | `check`, `release`, `extend`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `unconfirmed` | Non confirmé | oui | warn | `unconfirmed` | `check`, `release`, `extend`, `resolve_by_hand` | `disabled`, `partial`, `rolling_back`, `restored`, `restored_elsewhere`, `failed`, `completed` |
-| `partial` | Partiellement fait | oui | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored` |
+| `partial` | Partiellement fait | oui | warn | `partial` | `check`, `release`, `resolve_by_hand` | `unconfirmed`, `rolling_back`, `restored`, `restored_elsewhere` |
 | `rolling_back` | En cours de retrait | oui | warn | `rolling_back` | rien | `disabled`, `unconfirmed`, `partial`, `rolling_back`, `rollback_failed`, `restored`, `completed` |
-| `rollback_failed` | Retrait échoué | oui | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored` |
+| `rollback_failed` | Retrait échoué | oui | bad | `rollback_failed` | `release`, `retry`, `resolve_by_hand` | `rolling_back`, `restored`, `restored_elsewhere` |
 | `restored` | Levée | non (historique) | ok | `restored` | rien | rien |
 | `restored_elsewhere` | Modifié en dehors de DENIS | non (historique) | neutral | `restored` | rien | rien |
 | `failed` | Échec | non (historique) | bad | `failed` | rien | `unconfirmed` |
@@ -965,7 +1036,7 @@ de courant peut donc en perdre les derniers instants. PostgreSQL synchronise cha
 **Expérimental** : il n’a été testé que contre des connecteurs simulés, pas sur du matériel réel. L’API est dans
 [API : actions des règles](api.md#actions-des-règles).
 
-Chaque règle de votre choix (une règle IT ou une règle OT de la page Règles) ainsi que chaque politique de zone et liste d’autorisation ont un
+Chacune de vos propres règles (une règle IT ou une règle OT de la page Règles) ainsi que chaque politique de zone et liste d’autorisation ont un
 réglage, **Quand cette règle correspond**, avec trois choix. Il apparaît une fois la règle enregistrée.
 
 * **Seulement me prévenir** (par défaut). Vous recevez une alerte. DENIS ne change rien sur votre réseau.
@@ -1016,7 +1087,7 @@ réponse, pour combien de temps (1 heure sauf si la règle dit autrement) et par
    d’un seul site : un appareil connu sur deux sites n’est listé que par un connecteur rattaché au bon site. La carte dit comment le contrôleur le voit (en Wi-Fi sur un point d’accès, ou en filaire derrière un commutateur). C’est un élément de preuve, pas la preuve que le trafic s’arrête : le résultat de l’action est la relecture propre au contrôleur. Un connecteur qui ne
    liste pas l’appareil n’est jamais choisi pour vous ; vous pouvez quand même le choisir en examinant la réponse, avec son avertissement ;
 3. un pare-feu *configuré pour router ce réseau (non vérifié)* ;
-4. pour une quarantaine, *le port de commutateur sur lequel se trouve l’appareil*, seulement quand DENIS connaît ce port avec certitude et que rien d’autre
+4. pour une quarantaine, *le port du switch où se trouve l’appareil*, seulement quand DENIS connaît ce port avec certitude et que rien d’autre
    ne se trouve derrière lui.
 
 Quand DENIS ne peut pas dire quel pare-feu est sur le chemin de l’appareil, la réponse est quand même préparée et vous choisissez le
@@ -1060,6 +1131,14 @@ de règle le permet.
   90 jours ensuite, pour comparer.
 * **Deux correspondances.** Une règle IT n’agit d’elle-même qu’après 2 correspondances espacées d’au moins 10 minutes. Un blocage de connexion exige aussi
   que l’administrateur qui a activé l’automatisation détienne l’autorisation de bloquer des connexions.
+* **Seulement ce que l’appareil a ouvert lui-même.** Une connexion avec une adresse extérieure est enregistrée sous
+  l’appareil local, peu importe qui l’a ouverte. Une politique de zone, une règle IT et Autopilot sur une suggestion
+  de blocage n’agissent donc d’eux-mêmes que lorsque DENIS a vu les poignées de main TCP et que l’appareil a ouvert
+  assez des connexions à l’origine de la réponse : autant qu’il en faut pour une suggestion de blocage (3 par défaut)
+  pour une politique de zone, 2 correspondances à au moins 10 minutes d’intervalle pour une règle IT. Quand l’autre
+  côté les a ouvertes, quand DENIS n’a pas vu le début (une connexion ouverte depuis longtemps, un agent plus ancien),
+  ou pour UDP et les autres protocoles sans poignée de main, la réponse reste préparée et vous attend (code
+  `opener_not_confirmed`).
 * **Connexions d’une règle IT.** Les enregistrements de flux de DENIS ne gardent aucun sens (le port est le plus petit des deux), un
   blocage de connexion préparé par une règle IT dit donc que le sens est la supposition de DENIS. Le plan en avertit, un tel blocage
   vous attend donc toujours ; bloquez plutôt l’appareil si cela doit se faire tout seul. Une connexion vers une adresse IPv6 est
@@ -1142,7 +1221,7 @@ Les anciennes adresses continuent de fonctionner : `#topology` ouvre *Réseau �
 Les champs que partagent tous les connecteurs de pare-feu. La console affiche une courte ligne sous chaque champ et une courte note derrière son (i) ; l’explication complète est ici. Les champs propres à un seul connecteur sont expliqués sur la page de ce connecteur.
 
 - **Au maximum ce nombre de règles de refus de DENIS** : DENIS refuse un nouveau blocage de flux quand il gère déjà ce nombre de règles de refus sur ce connecteur (50 par défaut, de 1 à 1000). La levée d’un blocage libère une place.
-- **Réseaux entre lesquels ce pare-feu route (CIDR, p. ex. 10.0.0.0/24)** : facultatif. Quand il est renseigné, DENIS avertit avant de bloquer un flux dont un appareil n’est dans aucun de ces réseaux, parce que le trafic pourrait ne jamais passer par ce pare-feu. Laissez vide si vous n’êtes pas sûr : DENIS ne dit alors rien sur le chemin.
+- **Réseaux entre lesquels ce pare-feu route (CIDR, p. ex. 10.0.0.0/24)** : facultatif. Quand il est renseigné, DENIS avertit avant de bloquer un flux dont un appareil n’est dans aucun de ces réseaux, parce que le trafic pourrait ne jamais passer par ce pare-feu. Vide signifie que DENIS ne peut pas dire si le pare-feu est sur le chemin : ses actions sont alors listées sous *Autres équipements*, jamais recommandées et jamais utilisées par l’automatisation.
 
 ## Les pages des connecteurs
 
@@ -1155,4 +1234,4 @@ Les champs que partagent tous les connecteurs de pare-feu. La console affiche un
 du laboratoire du propriétaire, se trouve dans [Validation de l’application des mesures](nac/validation.md). La vue d’ensemble des connecteurs est dans
 [Zones et politiques](segmentation.md#connecteurs-dapplication) ; l’API des actions est dans [API](api.md).
 
-<!-- source-sha256: dcb3345e79031de80c21bc15da9dc8e3121963851a5a9bfd839ebb0505be9e37 -->
+<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->

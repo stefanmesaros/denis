@@ -49,16 +49,16 @@ Ein Disconnect hat kein Rückgängig und hinterlässt keinen Zustand auf dem Ger
 | `protected_connector` | Ihre Hardwareadresse, ihr Benutzername, ihre Adresse oder Sitzungsnummer steht auf der Liste der nie zu trennenden Ziele des Konnektors. |
 | `session_needed`, `session_value`, `session_unreadable` | Die Anfrage nennt keine Sitzung oder bringt einen eingetippten Wert mit; oder DENIS konnte seine eigenen Datensätze nicht lesen. |
 
-Die gemeinsamen Schutzprüfungen von DENIS (das Gateway, DENIS selbst, die Liste „Hände weg“ und so weiter) gelten wie für jede Aktion.
+Die gemeinsamen Schutzprüfungen von DENIS (das Gateway, DENIS selbst, die Hands-off-Liste und so weiter) gelten wie für jede Aktion.
 
 **Was gesendet wird.** Acct-Session-Id und Calling-Station-Id genau so, wie das Zugangsgerät sie geschrieben hat, NAS-IP-Address, wenn der Datensatz eine IPv4-Adresse hat, Event-Timestamp und ein signierter Message-Authenticator. Zwei Kästchen in den Einstellungen des Konnektors, beide standardmäßig aus, fügen die Cisco-*audit-session-id* und den User-Name hinzu. Das Zugangsgerät muss eine Sitzung finden, die zu allen passt (dokumentiert: RFC 5176 Abschnitt 3). Der Plan listet die Attribute auf; er sagt, dass ein User-Name gesendet wird, nie welcher.
 
 **Eine Bestätigung ist kein Beweis.** Nach einem Disconnect-ACK schaut DENIS bis zu 10 Sekunden nach einem der folgenden, und nur sie machen die Aktion **abgeschlossen**:
 
-* der eigene Stop-Datensatz des Zugangsgeräts zu dieser Sitzung, zum Zeitpunkt der Anfrage oder danach (5 Sekunden Uhrenabweichung sind erlaubt);
+* der eigene Stop-Datensatz des Zugangsgeräts zu dieser Sitzung, zum Zeitpunkt der Anfrage oder danach (5 Sekunden Uhrenabweichung sind erlaubt; bis zu 5 Minuten, wenn DENIS den Datensatz nach der Anfrage erhalten hat);
 * ein Start-Datensatz einer neuen Sitzung derselben Hardwareadresse auf demselben Zugangsgerät nach der Anfrage.
 
-Sonst ist die Aktion **nicht bestätigt**: „Das Zugangsgerät hat die Anfrage bestätigt, das Ende der Sitzung aber noch nicht gemeldet.“ Kommt der Datensatz später an, wird die Aktion von selbst abgeschlossen. Meldet das Zugangsgerät die Sitzung weiter, sagt die Aktion das. Nach 10 Minuten ohne Beweis wird der Datensatz als nie bestätigt geschlossen. Ein Disconnect-NAK ist **fehlgeschlagen**, Schweigen oder eine nicht echte Antwort ist **nicht bestätigt**; Wiederholungen und Antworten sind dieselben wie unten. Eine Sitzung, die nur still wurde, ein Zugangsgerät, das neu gestartet ist, oder eine Sitzung, die DENIS selbst als abgelaufen geschlossen hat, beweisen nichts. Geht die Uhr des Zugangsgeräts mehr als 5 Sekunden nach, zählt ein echter Stop nicht als Beweis, und die Aktion bleibt nicht bestätigt: Lassen Sie NTP eingeschaltet.
+Sonst ist die Aktion **nicht bestätigt**: „Das Zugangsgerät hat die Anfrage bestätigt, das Ende der Sitzung aber noch nicht gemeldet.“ Kommt der Datensatz später an, wird die Aktion von selbst abgeschlossen. Meldet das Zugangsgerät die Sitzung weiter, sagt die Aktion das. Nach 10 Minuten ohne Beweis wird der Datensatz als nie bestätigt geschlossen. Ein Disconnect-NAK ist **fehlgeschlagen**, Schweigen oder eine nicht echte Antwort ist **nicht bestätigt**; Wiederholungen und Antworten sind dieselben wie unten. Eine Sitzung, die nur still wurde, ein Zugangsgerät, das neu gestartet ist, oder eine Sitzung, die DENIS selbst als abgelaufen geschlossen hat, beweisen nichts. Geht die Uhr des Zugangsgeräts mehr als 5 Sekunden nach, zählt eine neue Anmeldung allein nicht als Beweis, und die Aktion kann nicht bestätigt bleiben: Lassen Sie NTP eingeschaltet.
 
 **Ein Aufheben sendet nichts** und schließt den Datensatz; die Anmeldung kann dann erneut versucht werden.
 
@@ -75,7 +75,7 @@ Sonst ist die Aktion **nicht bestätigt**: „Das Zugangsgerät hat die Anfrage 
 | `user_name` | User-Name (1) | **Sie tippen ihn ein** (DENIS kennt keinen Benutzernamen für ein Gerät) |
 | `acct_session_id` | Acct-Session-Id (44) | **Sie tippen sie ein** (DENIS kennt keine Accounting-Sitzung) |
 
-* Ein eingetippter Wert ist `params.value` der Aktion (API) und wird genau wie eingetippt gesendet. Ohne ihn werden `user_name` und `acct_session_id` **mit Begründung abgelehnt**, und nichts wird gesendet. Für diese beiden Attribute nimmt die eigene Schaltfläche *Blockieren* des Konnektors (der alte Weg) den Wert als Ziel. Für `calling_station_id` und `framed_ip_address` braucht eine Aktion von einem Gerät aus keinen eingetippten Wert.
+* Ein eingetippter Wert ist `params.value` der Aktion (API) und wird genau wie eingetippt gesendet. Ohne ihn werden `user_name` und `acct_session_id` **mit Begründung abgelehnt**, und nichts wird gesendet. Für `calling_station_id` und `framed_ip_address` braucht eine Aktion von einem Gerät aus keinen eingetippten Wert.
 * Jedes Paket trägt außerdem **NAS-IP-Address** (nur wenn der Konnektor eine festlegt) und einen mit dem gemeinsamen Geheimnis signierten **Message-Authenticator**. Sonst nichts.
 * Der **Plan** listet genau das auf: den Disconnect-Request, die Adresse und den Port des Zugangsgeräts, das Attribut und seinen Wert, die NAS-IP-Address, die Zahl der Versuche und die Wartezeit, und dass nichts rückgängig zu machen bleibt. Das gemeinsame Geheimnis wird nie angezeigt.
 * Ein Zugangsgerät, das keine Sitzung mit diesem Wert hält, antwortet mit einem Disconnect-NAK (`Session Context Not Found`, 503): Die Aktion **schlägt** dann mit dieser Ursache **fehl**, und nichts hat sich geändert.
@@ -93,12 +93,12 @@ Ein UDP-Versand, dann höchstens **5** weitere Versuche desselben Pakets (dersel
 * Gar nichts wird gesendet, wenn der Plan abgelehnt wird, wenn ein Laborschalter aus ist oder wenn der Sitzungswert fehlt.
 
 **Jede Kopie fragt zuerst das Gatter (4.6.0).** Das erste Paket und jede Neuübertragung gehen nur mit einem Ticket der
-Erlaubnis des Gatters für diese Aktion hinaus, und das Ticket fragt unmittelbar vor der Kopie erneut, ob dieses DENIS noch
-dasjenige ist, das handeln darf (die Hochverfügbarkeits-Lease). Ist es das nicht, wird nichts gesendet: Vor der ersten Kopie schlägt die Aktion
-mit „DENIS sent nothing to the device“ fehl; zwischen zwei Kopien hört sie auf und ist **nicht bestätigt**, weil die erste Kopie
-die Sitzung beendet haben könnte. Die alten Wege (die „Sperre“ von vor 4.1) laufen durch dieselbe Funktion und fragen daher dasselbe. Das
-ändert sonst nichts: dasselbe Paket, dieselben Versuche, dieselben Antworten (dokumentiert; durch Tests gegen das
-simulierte Zugangsgerät und durch Quelltextprüfungen geprüft, nicht auf echten Geräten).
+Erlaubnis des Gatters für diese Aktion hinaus, und das Ticket fragt unmittelbar vor der Kopie erneut, ob dieses DENIS
+noch dasjenige ist, das handeln darf (die Hochverfügbarkeits-Lease). Ist es das nicht, wird nichts gesendet: Vor der
+ersten Kopie schlägt die Aktion mit „DENIS sent nothing to the device“ fehl; zwischen zwei Kopien hört sie auf und ist
+**nicht bestätigt**, weil die erste Kopie die Sitzung beendet haben könnte. Das ändert sonst nichts: dasselbe Paket,
+dieselben Versuche, dieselben Antworten (dokumentiert; durch Tests gegen das simulierte Zugangsgerät und durch
+Quelltextprüfungen geprüft, nicht auf echten Geräten).
 
 ## Einrichtung
 
@@ -112,7 +112,7 @@ Ein Disconnect legt kein Objekt auf dem Zugangsgerät an, es gibt also nichts au
 
 ## Was verifiziert ist
 
-Nur gegen das nachgebildete Zugangsgerät in `src/nac_radius_coa/orch_tests.rs` (und die Authenticator-Tests in `src/nac_radius_coa.rs`, die das HMAC-MD5 aus RFC 2202 und einen von Hand abgeleiteten Request und Response Authenticator prüfen): Die alten Wege senden Byte für Byte dasselbe Paket und schreiben dieselbe Journalzeile wie der Code von vor 4.1, und das alte Entsperren sendet nichts; die Calling-Station-Id in jedem Format, die Framed-IP-Address, eingetippter User-Name und eingetippte Acct-Session-Id; die Ablehnung, wenn DENIS keinen Wert für das Attribut hat, bei einem Gerät ohne MAC oder ohne IPv4-Adresse und bei einem geschützten Wert; die Aussage des Plans dazu, was gesendet wird; NAK mit seiner Ursache, Schweigen nach den begrenzten identischen Versuchen, ein verlorenes erstes Paket wiederholt, eine Antwort mit dem falschen Geheimnis; ein Aufheben, das nichts sendet; das Geheimnis in keiner Zeile, keinem Schritt und keinem Audit-Eintrag; die Labor-Ablehnungen, die null Pakete senden; jede nicht unterstützte Aktion mit null Paketen abgelehnt; immer nur Disconnect-Requests gebaut. **Auf keinem echten Zugangsgerät verifiziert.**
+Nur gegen das nachgebildete Zugangsgerät in `src/nac_radius_coa/orch_tests.rs` (und die Authenticator-Tests in `src/nac_radius_coa.rs`, die das HMAC-MD5 aus RFC 2202 und einen von Hand abgeleiteten Request und Response Authenticator prüfen): die Calling-Station-Id in jedem Format, die Framed-IP-Address, eingetippter User-Name und eingetippte Acct-Session-Id; die Ablehnung, wenn DENIS keinen Wert für das Attribut hat, bei einem Gerät ohne MAC oder ohne IPv4-Adresse und bei einem geschützten Wert; die Aussage des Plans dazu, was gesendet wird; NAK mit seiner Ursache, Schweigen nach den begrenzten identischen Versuchen, ein verlorenes erstes Paket wiederholt, eine Antwort mit dem falschen Geheimnis; ein Aufheben, das nichts sendet; das Geheimnis in keiner Zeile, keinem Schritt und keinem Audit-Eintrag; die Labor-Ablehnungen, die null Pakete senden; jede nicht unterstützte Aktion mit null Paketen abgelehnt; immer nur Disconnect-Requests gebaut. **Auf keinem echten Zugangsgerät verifiziert.**
 
 *Diese Netzwerkanmeldung beenden* (`src/nac_radius_coa/session_tests.rs`, `src/radius/target_tests.rs`, `src/radius/confirm_tests.rs`): das Paket Byte für Byte gegen eine außerhalb von DENIS berechnete Referenz, jede Ablehnung mit null Paketen, eine Sitzung, die sich zwischen Plan und Anwenden ändert, jede Antwort mit und ohne den Accounting-Datensatz, der späte Datensatz, die verlorene Hochverfügbarkeits-Lease, das Aufheben und dass der Benutzername nur im Audit-Protokoll steht. **Auf keinem echten Zugangsgerät verifiziert**: ob es diese Attribute zusammen annimmt, ob es nach einem Disconnect den Stop-Datensatz sendet und mit welcher Ursache.
 
@@ -128,7 +128,7 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (mit **[verify]** marki
 * Vorübergehend: Es beendet eine Sitzung; das Gerät kann sich sofort wieder anmelden.
 * Ein Zugangsgerät je Konnektor-Instanz.
 * Eine MAC-Adresse in einem Format, das das Zugangsgerät nicht erkennt, benennt keine Sitzung; das NAK sagt das.
-* Für einen Cisco-Catalyst-9800-WLAN-Controller ist dies auch der Weg, einen Client dauerhaft draußen zu halten (der [Catalyst-9800-Konnektor](../nac/ciscowlc.md) beendet nur eine Sitzung und schreibt keine Sperre).
+* Um einen Client dauerhaft draußen zu halten, lehnen Sie ihn in der Richtlinie Ihres RADIUS-Servers ab; das gilt auch für einen Cisco-Catalyst-9800-WLAN-Controller (der [Catalyst-9800-Konnektor](../nac/ciscowlc.md) beendet ebenfalls nur eine Sitzung und schreibt keine Sperre).
 
 ## Zugangsdaten
 
@@ -143,5 +143,6 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 - **Mein Zugangsgerät signiert seine Antworten nicht mehr**: Sobald Ihr Switch oder Access Point eine Antwort signiert hat, erwartet DENIS, dass jede spätere Antwort signiert ist, und behandelt eine unsignierte als gefälscht. Kreuzen Sie dies nur an, wenn das Gerät wirklich aufgehört hat zu signieren (neue Firmware, ein anderes Gerät an derselben Adresse): Unsignierte Antworten werden wieder angenommen, bis es eine signiert: Die erste signierte Antwort danach entfernt den Haken wieder (im Audit als `nac.radius.signing_resumed` erfasst). Den Konnektor auf ein anderes Zugangsgerät zu richten oder ihn zu entfernen, vergisst, dass das alte signiert hat.
 - **Auch die Cisco Audit-Session-ID senden**: Nur für *Diese Netzwerkanmeldung beenden*. Kreuzen Sie es an, wenn ein Cisco-Zugangsgerät antwortet, dass es die Sitzung nicht findet (Error-Cause 503). DENIS fügt dann die `audit-session-id` hinzu, mit der die Anmeldung gemeldet wurde, wenn es eine gab.
 - **Auch den Benutzernamen senden**: Nur für *Diese Netzwerkanmeldung beenden*. Kreuzen Sie es an, wenn Ihr Zugangsgerät den User-Name in einem Disconnect-Request haben will. DENIS fügt den Namen hinzu, mit dem die Anmeldung gemeldet wurde; ein Name, der länger ist, als DENIS vollständig behält, führt stattdessen zur Ablehnung der Aktion.
+- **Auch die Uhrzeit senden (Event-Timestamp)** (seit 4.10.1): standardmäßig aus. DENIS setzt dann die Zeit auch in die gewöhnliche Disconnect-Request, damit jemand, der eine aufgezeichnet hat, sie nicht später erneut senden kann; das hilft nur, wenn das Zugangsgerät die Zeit prüft (RFC 5176, Abschnitt 6.3). Ein Gerät mit falscher Uhr ignoriert dann jede Anfrage ohne Antwort (die Aktion bleibt *unbestätigt*), stellen Sie dort also NTP ein und versuchen Sie es zuerst mit einem Gerät. *Diese Netzwerkanmeldung beenden* sendet die Zeit immer.
 
-<!-- source-sha256: 1a3e6b8512d66c2c5fdc5ce14e01a3c1de884c2d6dab5d39084b31fcbbd13b53 -->
+<!-- source-sha256: 9def2964211e316d072d426de6c992707cf4b50c1208b6fc8c196f6b41ef1cf9 -->

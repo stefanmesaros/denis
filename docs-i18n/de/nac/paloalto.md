@@ -2,9 +2,9 @@
 
 *Hinweis: Dies ist eine maschinelle Übersetzung, die nicht von einem Muttersprachler geprüft wurde. Maßgeblich ist die [englische Seite](../../../docs/nac/paloalto.md).*
 
-Status: **Verifiziert auf Palo Alto PA-220, PAN-OS 10.1.14-h9: Gerät blockieren über die dynamische Gruppe, Aufheben, automatischer Ablauf, Verlängern, Sitzungen beenden, Quarantäne über die dynamische Gruppe (hinein und heraus in etwa 10 s), das Überleben des Tags bei einem Neustart der Firewall mit aktiver Sperre, einen Datenfluss sperren über die statische Regel und einen Commit (langsam: Minuten); nicht getestet: das erneute Registrieren eines verlorenen Tags auf der Hardware, HA, IPv6, die Sperre über die statische Adressgruppe und die statische Quarantänegruppe.** Eine Sperre über die dynamische Gruppe zählt erst als wirksam, wenn die Gruppe auf der Firewall die Adresse aufführt (`show object dynamic-address-group`); DENIS wartet darauf insgesamt bis zu 20 Sekunden, beendet danach die offenen Sitzungen und zeigt die Aktion als nicht bestätigt, wenn die Gruppe die Adresse nie aufführt (das Tag bleibt). Eine Firewall, die dieses Lesen ablehnt, wird nicht erneut gefragt: Die Aktion ist nicht bestätigt, mit dem Text „DENIS could not read the group membership from this firewall“, und die stündliche Prüfung lässt nur die Zeilen dieser Gruppe so, wie sie sind. Die Antwort der XML-API auf dieses Lesen wurde auf dem PA-220 erfasst (leer ohne Sperre, die gesperrte Adresse während einer aufgeführt), und die Tests von DENIS verwenden diese Antworten; die Sperre mit der Wartezeit aus 4.2.1 wurde noch nicht durchgängig auf der Hardware ausgeführt. Sitzungen beenden wurde getestet: Eine offene SSH-Sitzung wurde getrennt, und DENIS meldete Done in 3 Sekunden. Auf der Werkbank gemessen (2026-10-20): *Verbindung testen* fand den Match der dynamischen Gruppe, die Sperrregel an erster Stelle und die User-ID-API als erlaubt; *Gerät blockieren* über die dynamische Gruppe wirkte innerhalb von 10 Sekunden (ein API-Tag, kein Commit), und sein Aufheben dauerte 8 Sekunden; *Eine Verbindung sperren* über die statische Sperrregel mit Commit funktionierte, und ihr vorzeitiges Aufheben dauerte etwa 2,5 Minuten (der Commit). Die verifizierten Aktionen tragen kein *Experimentell*-Kennzeichen und brauchen keine der beiden Laboreinstellungen (4.2). Alles Weitere unten wurde aus der veröffentlichten XML-API-Dokumentation von PAN-OS gebaut und gegen eine nachgebildete Firewall in den eigenen Tests von DENIS geprüft und bleibt *Experimentell*. Die Antworten der User-ID-API, die die nachgebildete Firewall gibt, wurden von demselben PA-220 übernommen. Die Menünamen unten können sich zwischen PAN-OS-Versionen leicht unterscheiden; Ihr erster Test, wie beschrieben, wird es zeigen.
+Status: **Verifiziert auf Palo Alto PA-220, PAN-OS 10.1.14-h9: Gerät blockieren über die dynamische Gruppe, Aufheben, automatischer Ablauf, Verlängern, Sitzungen beenden, Quarantäne über die dynamische Gruppe (hinein und heraus in etwa 10 s), das Überleben des Tags bei einem Neustart der Firewall mit aktiver Sperre, einen Datenfluss sperren über die statische Regel und einen Commit (langsam: Minuten); nicht getestet: das erneute Registrieren eines verlorenen Tags auf der Hardware, HA, IPv6, die Sperre über die statische Adressgruppe und die statische Quarantänegruppe.** Eine Sperre über die dynamische Gruppe zählt erst als wirksam, wenn die Gruppe auf der Firewall die Adresse aufführt (`show object dynamic-address-group`); DENIS wartet darauf insgesamt bis zu 20 Sekunden, beendet danach die offenen Sitzungen und zeigt die Aktion als nicht bestätigt, wenn die Gruppe die Adresse nie aufführt (das Tag bleibt). Eine Firewall, die dieses Lesen ablehnt, wird nicht erneut gefragt: Die Aktion ist nicht bestätigt, mit dem Text „DENIS could not read the group membership from this firewall“, und die stündliche Prüfung lässt nur die Zeilen dieser Gruppe so, wie sie sind. Die Antwort der XML-API auf dieses Lesen wurde auf dem PA-220 erfasst (leer ohne Sperre, die gesperrte Adresse während einer aufgeführt), und die Tests von DENIS verwenden diese Antworten; die Sperre mit der Wartezeit aus 4.2.1 wurde noch nicht durchgängig auf der Hardware ausgeführt. Sitzungen beenden wurde getestet: Eine offene SSH-Sitzung wurde getrennt, und DENIS meldete Done in 3 Sekunden. Auf der Werkbank gemessen (2026-10-20): *Verbindung testen* fand den Match der dynamischen Gruppe, die Sperrregel an erster Stelle und die User-ID-API als erlaubt; *Gerät blockieren* über die dynamische Gruppe wirkte innerhalb von 10 Sekunden (ein API-Tag, kein Commit), und sein Aufheben dauerte 8 Sekunden; *Verbindung sperren* über die statische Sperrregel mit Commit funktionierte, und ihr vorzeitiges Aufheben dauerte etwa 2,5 Minuten (der Commit). Die verifizierten Aktionen tragen kein *Experimentell*-Kennzeichen und brauchen keine der beiden Laboreinstellungen (4.2). Alles Weitere unten wurde aus der veröffentlichten XML-API-Dokumentation von PAN-OS gebaut und gegen eine nachgebildete Firewall in den eigenen Tests von DENIS geprüft und bleibt *Experimentell*. Die Antworten der User-ID-API, die die nachgebildete Firewall gibt, wurden von demselben PA-220 übernommen. Die Menünamen unten können sich zwischen PAN-OS-Versionen leicht unterscheiden; Ihr erster Test, wie beschrieben, wird es zeigen.
 
-Laborbetrieb: *Gerät blockieren* über die dynamische Adressgruppe und *Eine Verbindung sperren* sind auf echter Ausrüstung validiert und brauchen keine Laboreinstellung. Die Host-Sperre über die statische Adressgruppe ist nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* *Experimentelle Konnektoren erlauben (Laborbetrieb)* eingeschaltet hat. Die anderen Aktionen (Quarantäne über die statische Gruppe) brauchen zusätzlich *Experimentelle Aktionen erlauben (Laborbetrieb)*. Das Aufheben einer Aktion und das Entfernen dessen, was DENIS angelegt hat, funktionieren immer.
+Laborbetrieb: *Gerät blockieren* über die dynamische Adressgruppe und *Verbindung sperren* sind auf echter Ausrüstung validiert und brauchen keine Laboreinstellung. Die Host-Sperre über die statische Adressgruppe ist nur erlaubt, solange ein Administrator unter *Einstellungen → Reaktionsrichtlinie* *Experimentelle Konnektoren erlauben (Laborbetrieb)* eingeschaltet hat. Die anderen Aktionen (Quarantäne über die statische Gruppe) brauchen zusätzlich *Experimentelle Aktionen erlauben (Laborbetrieb)*. Das Aufheben einer Aktion und das Entfernen dessen, was DENIS angelegt hat, funktionieren immer.
 
 ## Schnelleinrichtung ohne Commits (empfohlen, 4.2)
 
@@ -52,15 +52,13 @@ Firewall ansehen, und DENIS übernimmt es nie.
 5. *Device → Admin Roles → Add* `denis-api-dag`: XML API **User-ID Agent** (Tags registrieren und entfernen), **Operational
    Requests** (die Liste der registrierten Adressen, Sitzungen beenden, Modell und Laufzeit der Firewall) und **Configuration**
    (DENIS liest die Gruppe und die Sicherheitsregeln; für diese Methoden schreibt es keine Konfiguration). Fügen Sie **Commit** nur hinzu, wenn Sie
-   auch die statische Gruppe oder Datenflusssperren verwenden. Web UI und REST API aus, Command Line None. *Device → Administrators*: das DENIS-
-   Konto mit dieser Rolle. Ob *User-ID Agent* allein für das Schreiben der Tags genügt, wurde noch nicht geprüft.
+   auch die statische Gruppe oder Datenflusssperren verwenden. Web UI und REST API aus, Command Line None. *Device → Administrators*: das DENIS-Konto mit dieser Rolle. Ob *User-ID Agent* allein für das Schreiben der Tags genügt, wurde noch nicht geprüft.
 6. **Einmal committen.** Dies ist der einzige Commit, den die Methode braucht.
 7. In DENIS (*Netzwerk → Ausstattung → + Connector hinzufügen… → Palo Alto Networks PAN-OS*): **Name der dynamischen Block-Adressgruppe (ohne Commit, empfohlen)**
    `DENIS-DYN-BLOCK`; lassen Sie **Sperr-Tag (von DENIS)** leer und speichern Sie: DENIS trägt `denis-blocked-<id>` ein. Verwenden Sie diesen Namen in den Schritten 1 und 2.
    Optional das Quarantänepaar. Der statische **Name der Block-Adressgruppe (statisch, mit Commit)** ist jetzt optional. Drücken Sie **Verbindung testen**: Es
    muss sagen, dass die dynamische Gruppe mit dem richtigen Match gefunden wurde, dass die Sperrregel an erster Stelle steht und dass die User-ID-API
-   erlaubt ist. Um Letzteres nachzuweisen, registriert es das eigene Prüf-Tag `denis-probe-<id>` von DENIS für `192.0.2.255` (eine Dokumentations-
-   adresse, die nie geroutet wird und auf keine Gruppe passt) und entfernt es wieder; sonst wird nichts geschrieben. Das funktioniert auch bei
+   erlaubt ist. Um Letzteres nachzuweisen, registriert es das eigene Prüf-Tag `denis-probe-<id>` von DENIS für `192.0.2.255` (eine Dokumentationsadresse, die nie geroutet wird und auf keine Gruppe passt) und entfernt es wieder; sonst wird nichts geschrieben. Das funktioniert auch bei
    ausgeschalteter Durchsetzung, sodass Sie testen können, bevor Sie sie einschalten; es wird nicht getan, während DENIS ein Update installiert
    oder auf einem Clusterknoten, der nicht der Leader ist, und der Test sagt dann, dass die User-ID-Berechtigung jetzt nicht getestet wurde.
 8. CLI-Prüfung danach: `show object registered-ip all` listet nichts von DENIS auf. Nach einer Sperre listet es die Adresse mit
@@ -87,9 +85,8 @@ Aufrufe lassen sich sicher wiederholen). Ein Aufheben, eine Prüfung und eine er
 (ihr Datensatz sagt, in welchem), und jedes Lesen der registrierten Adressen nennt dieses vsys.
 
 **Neustarts.** Über die User-ID-API registrierte Tags sind Laufzeitdaten, keine Konfiguration. Auf einem PA-220 mit PAN-OS
-10.1.14-h9 war ein registriertes Tag nach einem Commit und nach einem vollständigen Neustart noch da; andere Modelle und Versionen, ein HA-
-Failover und ein Neustart der Dataplane sind nicht getestet. DENIS prüft die Firewall daher regelmäßig und nach jedem Neustart, den es
-sieht. Fehlt das Tag einer Sperre, zeigt DENIS die Aktion als unbestätigt und registriert das Tag erneut, wenn Ihre Einstellungen
+10.1.14-h9 war ein registriertes Tag nach einem Commit und nach einem vollständigen Neustart noch da; andere Modelle und Versionen, ein HA-Failover und ein Neustart der Dataplane sind nicht getestet. DENIS prüft die Firewall daher regelmäßig und nach jedem Neustart, den es
+sieht. Fehlt das Tag einer Sperre, zeigt DENIS die Aktion als unbestätigt und registriert das Tag nach einem Neustart erneut, wenn Ihre Einstellungen
 das erlauben.
 
 **Grenzen.** Die registrierten Adressen einer Firewall werden von jeder Quelle geteilt (VM-Überwachung, Panorama, andere
@@ -121,9 +118,7 @@ Methode, mit der die Aktion gemacht wurde.
 Minute und sofort, wenn die Laufzeit der Firewall einen Neustart zeigt, liest DENIS die registrierten Adressen der Firewall für seine
 Tags und prüft die Einrichtung der Gruppe erneut. Alles da: Die Aktion zeigt, wann sie zuletzt verifiziert wurde. Ein fehlendes Tag oder eine
 geänderte Gruppe oder Sperrregel: Die Aktion wird sofort als *unconfirmed* angezeigt, ins Audit-Protokoll geschrieben und gemeldet. Mit
-*Ein Tag erneut registrieren, wenn die Firewall es verloren hat* (standardmäßig an) registriert DENIS dann ein fehlendes Tag erneut, höchstens drei-
-mal je Aktion und Stunde, nur solange jede Schutzprüfung einer neuen Sperre das Gerät noch zulässt (Notschalter, Labor-
-schalter, geschützte Adressen, Hände weg), und nur ein Zurücklesen, das das Tag zeigt, macht die Aktion wieder enforced. Es
+*Ein Tag erneut registrieren, wenn die Firewall es verloren hat* (standardmäßig an) registriert DENIS dann ein Tag, das mit einem Neustart der Firewall verloren ging, erneut, höchstens dreimal je Aktion und Stunde, nur solange jede Schutzprüfung einer neuen Sperre das Gerät noch zulässt (Notschalter, Laborschalter, geschützte Adressen, Hands off), und nur ein Zurücklesen, das das Tag zeigt, macht die Aktion wieder enforced. Es
 zählt nicht gegen die Stundenbegrenzung (es ist dieselbe Aktion). Seit 4.6.0 wartet es außerdem, während DENIS ein Update installiert
 und bis die neue Version bestätigt ist (ein paar Minuten): Die Aktion bleibt mit diesem Grund *unconfirmed*, und die nächste
 Prüfung nach der Bestätigung registriert das Tag. Der Durchsetzungsschalter und die Führungsrolle dieses Knotens werden direkt vor der
@@ -135,6 +130,11 @@ zeigt, dass DENIS nicht verifizieren konnte, mit der Zeit seines letzten Nachwei
 erneut: Eine inzwischen aufgehobene, abgelaufene oder geänderte wird nicht erneut registriert. Ein unverändertes Ergebnis wird höchstens
 alle zehn Minuten in die Aktion geschrieben, und eine übersprungene erneute Registrierung wird ins Audit-Protokoll geschrieben, wenn ihr Grund neu ist, sonst
 höchstens stündlich.
+
+**Um eine Sperre zu beenden, heben Sie sie in DENIS auf.** DENIS registriert ein fehlendes Tag nur dann erneut, wenn die Firewall neu gestartet ist,
+nachdem DENIS das Tag dort zuletzt gesehen hat. Ohne Neustart, oder wenn DENIS nicht lesen kann, wie lange die Firewall läuft, kann jemand das
+Tag absichtlich abgemeldet haben: DENIS lässt es so, zeigt die Aktion mit diesem Grund als *unconfirmed* und benachrichtigt Sie (4.10.1; davor
+registrierte es das Tag in beiden Fällen erneut). Heben Sie die Aktion auf oder planen Sie die Sperre neu.
 
 **Das eigene Zeitlimit der Firewall (4.3, Zustimmung nötig, Experimentell).** Ein ohne Zeitlimit registriertes Tag bleibt, bis es
 entfernt wird („never expire“ in `show object registered-ip`): Läuft DENIS nicht, wenn eine Sperre endet, bleibt die Sperre, bis
@@ -160,7 +160,7 @@ wenn DENIS es nicht konnte. Einzelheiten:
   vor der Registrierungsanfrage prüft DENIS, dass der Eintrag noch die offene Verlängerung dieser Aktion und der Claim unverändert ist; wurde
   ein Eintrag erledigt oder ersetzt (ein zweiter Knoten, eine neue Verlängerung) oder hat ein Aufheben die Aktion beansprucht, wird nichts gesendet. Eine Anfrage,
   die schon unterwegs ist, lässt sich nicht zurückziehen: Die Antwort sagt dann, dass die Firewall das neue Zeitlimit angenommen hat, während die Aktion
-  weiterging, DENIS behält das frühere Ende und gibt die Adresse dann frei. Die nachgebildete Firewall hält in den Tests dafür eine Anfrage zwischen „angewendet“
+  weiterging, DENIS behält das frühere Ende und hebt die Sperre der Adresse dann auf. Die nachgebildete Firewall hält in den Tests dafür eine Anfrage zwischen „angewendet“
   und „beantwortet“; auf der Hardware wurde das nicht ausgeführt.
 * Eine erneute Registrierung eines verlorenen Tags (die minütliche Prüfung) trägt ein Zeitlimit für die verbleibende Zeit, nach denselben Regeln.
 * Ein Ablauf, der das Tag schon verschwunden findet (das Zeitlimit hat ausgelöst, ein Neustart), ist ein normales Aufheben: Nichts ist zu entfernen,
@@ -175,8 +175,7 @@ wenn DENIS es nicht konnte. Einzelheiten:
 
 **Die echte Zeit bis zur Sperre messen.** Die Zeit, die zählt, reicht vom Klick auf *Anwenden* bis zum Stoppen des Datenverkehrs des Geräts,
 nicht bis zur Antwort der API. DENIS hält den Moment, in dem die Anwenden-Anfrage ankam, als ersten Schritt der Aktion fest („apply received“, in
-Server-Millisekunden). Führen Sie `denis nac probe-listen --listen 0.0.0.0:8099 --log probe.tsv` auf dem DENIS-Server aus, während der Test-
-client mehrmals pro Sekunde `http://<denis>:8099/probe?seq=<n>` aufruft (eine kleine `curl`-Schleife mit einer Pause von 0,2 Sekunden oder eine
+Server-Millisekunden). Führen Sie `denis nac probe-listen --listen 0.0.0.0:8099 --log probe.tsv` auf dem DENIS-Server aus, während der Testclient mehrmals pro Sekunde `http://<denis>:8099/probe?seq=<n>` aufruft (eine kleine `curl`-Schleife mit einer Pause von 0,2 Sekunden oder eine
 `curl.exe`-Schleife unter Windows): Jede Zeile von `probe.tsv` ist `server_ms`, die Quelladresse und die Folgenummer, auf derselben
 Uhr. Die Zeit bis zur Sperre ist die letzte Probe-Anfrage minus „apply received“; die Zeit bis zum Datenfluss nach einem Aufheben ist die
 erste Probe-Anfrage nach dem Beginn des Aufhebens. `denis nac selftest` misst dasselbe ab dem Beginn seines eigenen Anwendens
@@ -195,36 +194,37 @@ Commit veröffentlicht die ausstehenden Änderungen *aller*, daher committet DEN
 *Commit-Geltungsbereich*, Schritt 3).
 
 1. **Von Hand angelegte Objekte und die Sperrregel** (einmalig; DENIS legt diese nie an). In der Weboberfläche:
-   * *Objects → Addresses*: `denis-placeholder`, Typ IP Netmask, `192.0.2.255/32` (eine nie geroutete Dokumentations-
-     adresse). Eine statische Gruppe braucht mindestens ein Mitglied.
+   * *Objects → Addresses*: `denis-placeholder`, Typ IP Netmask, `192.0.2.255/32` (eine nie geroutete Dokumentationsadresse). Eine statische Gruppe braucht mindestens ein Mitglied.
    * *Objects → Address Groups*: `DENIS-BLOCK`, Typ **Static**, Mitglied `denis-placeholder`. DENIS lehnt eine dynamische Gruppe
      oder eine Gruppe ohne statisches Mitglied ab.
    * *Policies → Security*, an der **Spitze**: `DENIS-BLOCK-deny`, Quellzone Ihre interne Zone, Quelladresse `DENIS-BLOCK`,
-     Zielzone any, Zieladresse any, Anwendung any, Dienst any, Aktion **Drop** (oder Deny), Protokoll am Sitzungs-
-     ende. Unter Ihren eigenen Regeln, die Datenverkehr erlauben, täte diese Regel nichts, daher muss sie an erster Stelle stehen.
+     Zielzone any, Zieladresse any, Anwendung any, Dienst any, Aktion **Drop** (oder Deny), Protokoll am Sitzungsende. Unter Ihren eigenen Regeln, die Datenverkehr erlauben, täte diese Regel nichts, daher muss sie an erster Stelle stehen.
    * Committen.
 2. **Das API-Konto.** *Device → Admin Roles → Add* `denis-api-role`: Unter *XML API* **Configuration**, **Operational
    Requests** und **Commit** aktivieren; **Commit for other admins**, Report, Log, Import und Export aus lassen; *Web UI* ganz aus; *Command
    Line* None; *REST API* ganz aus. *Device → Administrators → Add* `denis-api`: *Role Based*, Profil `denis-api-role`, ein langes
    zufälliges Passwort. Fügen Sie in *Device → Setup → Interfaces → Management* (oder der verwendeten Schnittstelle) den DENIS-Server zu
    *Permitted IP Addresses* hinzu; die Liste gilt für jeden Administrator, behalten Sie also Ihre eigenen Adressen darin. Committen.
-3. **Der API-Schlüssel.** Erstellen Sie ihn mit einem POST, damit das Passwort nicht in einer URL oder in Ihrer Shell-Historie steht:
+3. **Der API-Schlüssel.** Erstellen Sie ihn mit einem POST, der das Passwort von der Standardeingabe liest, damit es weder in einer URL noch in Ihrer Shell-Historie
+   noch in der Liste der laufenden Programme steht. `fw.pem` ist das Zertifikat der Verwaltungsschnittstelle der Firewall oder der CA, die es
+   signiert hat (exportieren Sie es unter *Device → Certificate Management → Certificates*):
    ```
    read -rs PW
-   curl -sk -X POST 'https://<firewall address>/api/?type=keygen' \
-        --data-urlencode 'user=denis-api' --data-urlencode "password=$PW"
+   printf '%s' "$PW" | curl -s --cacert fw.pem -X POST 'https://<firewall address>/api/?type=keygen' \
+        --data-urlencode 'user=denis-api' --data-urlencode 'password@-'
    unset PW
    ```
    Die Antwort trägt `<key>...</key>`. Fügen Sie ihn direkt in DENIS ein (Schritt 4); bewahren Sie ihn nirgendwo sonst auf. DENIS sendet ihn im
-   Header `X-PAN-KEY` und verwendet nur die XML-API. (`-k` überspringt die Zertifikatsprüfung für diesen einen Aufruf; verwenden Sie das
-   Zertifikat der Firewall, wenn Sie eines haben.)
+   Header `X-PAN-KEY` und verwendet nur die XML-API. (Überspringen Sie die Zertifikatsprüfung nicht
+   mit `-k`: Das Passwort ginge an jeden, der antwortet.)
 4. **In DENIS:** *Netzwerk → Ausstattung → + Connector hinzufügen…* → *Palo Alto Networks PAN-OS*: **Basis-URL**
-   `https://<firewall address>`, **vsys** (`vsys1`, sofern Sie kein anderes verwenden), **Name der Block-Adressgruppe (statisch, mit Commit)** `DENIS-BLOCK`, **API-
-   Schlüssel**, **Diese IP-Adressen nie blockieren** (die eigenen Adressen der Firewall, das Gateway und DENIS), **Commits auf diesen
-   Administrator beschränken (optional)** `denis-api` (immer setzen; eine Datenflusssperre weigert sich ohne ihn zu laufen), **Name der Quarantäne-Adress-
-   gruppe (optional)** (leer, wenn Sie diese Gruppe nicht gebaut haben) und **TLS-Zertifikat prüfen** (machen Sie das Zertifikat
-   vertrauenswürdig; entfernen Sie den Haken nur im Labor). Drücken Sie **Verbindung testen**: Es liest und schreibt nichts, und *Commit → Preview Changes*
-   muss leer bleiben.
+   `https://<firewall address>`, **vsys** (`vsys1`, sofern Sie kein anderes verwenden), **Name der
+Block-Adressgruppe** `DENIS-BLOCK`, **API-Schlüssel**, **Diese IP-Adressen nie blockieren** (die eigenen
+   Adressen der Firewall, das Gateway und DENIS), **Commits auf diesen Administrator beschränken (optional)**
+   `denis-api` (immer setzen; eine Datenflusssperre weigert sich ohne ihn zu laufen), **Name der Quarantäne-Adressgruppe (optional)** (leer, wenn Sie diese Gruppe nicht gebaut haben) und **TLS-Zertifikat prüfen** (machen Sie das
+   Zertifikat vertrauenswürdig, oder fügen Sie ein selbstsigniertes als PEM in **Fest hinterlegtes Zertifikat** ein;
+   entfernen Sie den Haken nur im Labor). Drücken Sie **Verbindung testen**: Es liest nur und schreibt nichts, und *Commit
+   → Preview Changes* muss leer bleiben.
 5. **Einstellungen → Reaktionsrichtlinie:** Kreuzen Sie *Administratoren erlauben, Geräte aus DENIS zu blockieren* an. Die Sperre über die statische
    Adressgruppe (der erste Test dieses Schritts) braucht außerdem *Experimentelle Konnektoren erlauben (Laborbetrieb)*;
    die Quarantäne über die statische Gruppe zusätzlich *Experimentelle Aktionen erlauben (Laborbetrieb)*. Die Datenflusssperre, das Beenden
@@ -240,7 +240,7 @@ Commit veröffentlicht die ausstehenden Änderungen *aller*, daher committet DEN
 und entfernen es, jeweils mit Commit; die Aktion zählt erst als enforced, wenn DENIS die **laufende** Konfiguration zurückgelesen und
 die Änderung gefunden hat. *Datenfluss sperren* schreibt eine Sperr-Sicherheitsregel oben in die Regelbasis (und ihre Adress- und Dienstobjekte) mit
 einem Teil-Commit von `denis-api`. *Sitzungen beenden* führt `clear session` für die Adresse aus und ändert keine Konfiguration. **Verlängern**
-setzt das neue Ende ab jetzt, nicht zum alten Ende addiert, und braucht Ihr Passwort. Ein Commit, der noch läuft, wenn DENIS aufhört
+verlängert die Restzeit oder setzt ein neues Ende ab jetzt ([wie](../enforcement.md#aktive-reaktionen)) und braucht Ihr Passwort. Ein Commit, der noch läuft, wenn DENIS aufhört
 zu warten, lässt die Aktion *unconfirmed*; **Jetzt prüfen** oder ein Aufheben klärt es. Antwortet die Firewall auf einen Commit mit
 „nothing to commit“, liest DENIS die laufende Konfiguration erneut, bevor es die Änderung veröffentlicht nennt (4.6.1): Zeigt die laufende
 Konfiguration die Änderung von DENIS nicht (zum Beispiel ein Teil-Commit für einen Administrator, unter dem die Änderung nicht
@@ -254,8 +254,7 @@ bleibt offen; kann es die laufende Konfiguration nicht lesen, ist die Aktion *un
 * *Fehler bei Authentifizierung oder Berechtigung:* Der API-Schlüssel gehört zum Konto in *Commits auf diesen Administrator beschränken*; die
   Rolle braucht XML API Configuration, Operational Requests und Commit; der DENIS-Server muss in den erlaubten IP-Adressen sein.
 * *„The group has no static member“:* Der Platzhalter fehlt, oder die Gruppe ist dynamisch.
-* *Die Sperre ist in DENIS wirksam, aber der Datenverkehr fließt noch:* `DENIS-BLOCK-deny` steht nicht an erster Stelle in der Regelbasis, oder eine Panorama-
-  Pre-Regel erlaubt den Datenverkehr (DENIS kann die Regeln von Panorama nicht sehen), oder „rematch all sessions on config policy change“ ist aus,
+* *Die Sperre ist in DENIS wirksam, aber der Datenverkehr fließt noch:* `DENIS-BLOCK-deny` steht nicht an erster Stelle in der Regelbasis, oder eine Panorama-Pre-Regel erlaubt den Datenverkehr (DENIS kann die Regeln von Panorama nicht sehen), oder „rematch all sessions on config policy change“ ist aus,
   sodass offene Sitzungen weiterlaufen, bis sie enden (verwenden Sie **Sitzungen beenden**).
 * *Ein hängender oder fehlgeschlagener Commit:* *Monitor → Tasks* zeigt den Job. DENIS zieht seine eigenen Candidate-Bearbeitungen zurück, wenn ein Commit fehlschlägt.
 
@@ -275,13 +274,13 @@ Jedes Objekt, das DENIS anlegt, trägt `DENIS managed; owner <tag>; action <id>;
 
 ## Domain sperren (4.5, Experimentell)
 
-Belegkennzeichnungen für diesen Abschnitt: **documented** (in den veröffentlichten Seiten des Herstellers), **best guess** (aus dem Produkt oder dem Code anderer, nicht in einer veröffentlichten Seite geprüft), **verified** (auf echter Ausrüstung ausprobiert, mit Datum). **Nichts in diesem Abschnitt ist verifiziert**; er wurde nur gegen das nachgebildete Gerät von DENIS gebaut und ausprobiert, daher ist die Aktion Experimentell und braucht beide Laborschalter.
+Belegkennzeichnungen für diesen Abschnitt: **dokumentiert** (in den veröffentlichten Seiten des Herstellers), **beste Vermutung** (aus dem Produkt oder dem Code anderer, nicht in einer veröffentlichten Seite geprüft), **verifiziert** (auf echter Ausrüstung ausprobiert, mit Datum). **Nichts in diesem Abschnitt ist verifiziert**; er wurde nur gegen das nachgebildete Gerät von DENIS gebaut und ausprobiert, daher ist die Aktion Experimentell und braucht beide Laborschalter.
 
-**Was DENIS schreibt** (Methode `url_category`): eine **benutzerdefinierte URL-Kategorie** `denis-<tag>-<id>` vom Typ URL List mit dem Eintrag `name/` (und bei *und darunter* auch `*.name/`) oder, für eine einfache HTTP-Adresse mit Pfad, `name/path` und `name/path/*` (best guess, aus den Regeln für URL-Kategoriemuster von PAN-OS, nicht auf einer Firewall geprüft: Ein Eintrag ohne das abschließende `/` trifft auch längere Namen wie `name.au`, und `*.name` ist die Art, wie PAN-OS die Namen darunter schreibt; eine Webadresse mit einer Abfrage oder mit `*` oder `^` im Pfad wird abgelehnt, weil PAN-OS diese Zeichen als Muster liest), deren Beschreibung `DENIS managed; owner <tag>; ...` trägt, und eine **Sperr-Sicherheitsregel** `denis-<tag>-<id>` (Zone any zu Zone any, beliebige Quelle und beliebiges Ziel, diese Kategorie, Aktion deny, Protokoll am Sitzungsende), an die **Spitze** der Regelbasis verschoben und dort geprüft, dann ein Commit. Das Aufheben löscht die Regel und die Kategorie und committet. Braucht *DENIS erlauben, Sperrregeln zu erstellen* und den **auf einen Administrator beschränkten Commit**, genau wie die Datenflusssperre, und folgt denselben Regeln für Commit und Rückgängig (DENIS macht seine eigenen Candidate-Bearbeitungen rückgängig, wenn ein Schritt fehlschlägt).
+**Was DENIS schreibt** (Methode `url_category`): eine **benutzerdefinierte URL-Kategorie** `denis-<tag>-<id>` vom Typ URL List mit dem Eintrag `name/` (und bei *und darunter* auch `*.name/`) oder, für eine einfache HTTP-Adresse mit Pfad, `name/path` und `name/path/*` (beste Vermutung, aus den Regeln für URL-Kategoriemuster von PAN-OS, nicht auf einer Firewall geprüft: Ein Eintrag ohne das abschließende `/` trifft auch längere Namen wie `name.au`, und `*.name` ist die Art, wie PAN-OS die Namen darunter schreibt; eine Webadresse mit einer Abfrage oder mit `*` oder `^` im Pfad wird abgelehnt, weil PAN-OS diese Zeichen als Muster liest), deren Beschreibung `DENIS managed; owner <tag>; ...` trägt, und eine **Sperr-Sicherheitsregel** `denis-<tag>-<id>` (Zone any zu Zone any, beliebige Quelle und beliebiges Ziel, diese Kategorie, Aktion deny, Protokoll am Sitzungsende), an die **Spitze** der Regelbasis verschoben und dort geprüft, dann ein Commit. Das Aufheben löscht die Regel und die Kategorie und committet. Braucht *DENIS erlauben, Sperrregeln zu erstellen* und den **auf einen Administrator beschränkten Commit**, genau wie die Datenflusssperre, und folgt denselben Regeln für Commit und Rückgängig (DENIS macht seine eigenen Candidate-Bearbeitungen rückgängig, wenn ein Schritt fehlschlägt).
 
-**Was sie tut:** Alle Geräte hinter dieser Firewall werden daran gehindert, den Namen zu erreichen. Eine einfache HTTP-Adresse mit Pfad (`http://example.com/a/b`) wird zu den Einträgen `example.com/a/b` und `example.com/a/b/*` (best guess); ein HTTPS-Pfad wird nie gesperrt.
+**Was sie tut:** Alle Geräte hinter dieser Firewall werden daran gehindert, den Namen zu erreichen. Eine einfache HTTP-Adresse mit Pfad (`http://example.com/a/b`) wird zu den Einträgen `example.com/a/b` und `example.com/a/b/*` (beste Vermutung); ein HTTPS-Pfad wird nie gesperrt.
 
-**Was sie nicht tut:** PAN-OS sieht den Namen im HTTP-Host-Header oder im TLS-Servernamen; ein verschlüsselter Servername (ECH) oder eine Verbindung über die Adresse wird nicht getroffen. Panorama-Pre-Regeln werden zuerst ausgewertet. **Unbekannt:** ob eine benutzerdefinierte URL-Kategorie in einer Sicherheitsregel eine URL-Filtering-Lizenz auf der Firewall braucht (best guess: nein, auf einem Gerät zu bestätigen). Braucht einen Commit, also Minuten auf einer kleinen Firewall.
+**Was sie nicht tut:** PAN-OS sieht den Namen im HTTP-Host-Header oder im TLS-Servernamen; ein verschlüsselter Servername (ECH) oder eine Verbindung über die Adresse wird nicht getroffen. Panorama-Pre-Regeln werden zuerst ausgewertet. **Unbekannt:** ob eine benutzerdefinierte URL-Kategorie in einer Sicherheitsregel eine URL-Filtering-Lizenz auf der Firewall braucht (beste Vermutung: nein, auf einem Gerät zu bestätigen). Braucht einen Commit, also Minuten auf einer kleinen Firewall.
 
 **Was wir ausprobiert haben:** die nachgebildete Firewall in den Tests von DENIS (Anlegen, Zurücklesen aus der laufenden Konfiguration, Aufheben, Entfernen verwaister Objekte, eine fremde Kategorie oder Regel unter dem Namen abgelehnt). Nichts auf einem echten PAN-OS.
 
@@ -290,7 +289,7 @@ Belegkennzeichnungen für diesen Abschnitt: **documented** (in den veröffentlic
 Eine über die XML-API gemachte Änderung landet in der *Candidate*-Konfiguration und tut nichts, bis ein Commit sie veröffentlicht. Ein einfacher Commit veröffentlicht **alles, was aussteht, einschließlich der unfertigen Bearbeitungen anderer Administratoren.** DENIS behandelt den Commit daher als den wichtigsten Teil jeder Aktion:
 
 * **Beschränken Sie den Commit.** Tragen Sie unter *Commits auf diesen Administrator beschränken* das PAN-OS-Konto ein, zu dem der API-Schlüssel von DENIS gehört. Jeder Commit, den DENIS macht, ist dann ein Teil-Commit der eigenen Änderungen dieses Kontos. Eine Datenflusssperre (sie schreibt eine Regel) **weigert sich, ohne ihn zu laufen**.
-* **Ohne den Geltungsbereich** funktionieren Gerät blockieren und Quarantäne weiterhin, der Plan sagt, dass ein vollständiger Commit alles Ausstehende veröffentlicht, und DENIS **lehnt ab**, wenn es sehen kann, dass bei einem anderen Administrator Änderungen warten (`show config list changes`, **[verify]**). Ihre eigenen früheren unfertigen DENIS-Bearbeitungen würden sich auf dieselbe Weise zeigen.
+* **Ohne den Geltungsbereich** funktionieren Gerät blockieren und Quarantäne weiterhin, der Plan sagt, dass ein vollständiger Commit alles Ausstehende veröffentlicht, und DENIS **lehnt ab**, wenn es sehen kann, dass bei einem anderen Administrator Änderungen warten (`show config list changes`, **[verify]**). Bearbeitungen des eigenen Kontos von DENIS, die ein früherer Commit nicht veröffentlicht hat, zeigen sich auf dieselbe Weise und halten neue Sperren auf. Sie halten das Aufheben der Aktion, die sie hinterlassen hat, nicht auf (4.10.1): DENIS hält das Konto fest, unter dem seine Bearbeitungen aufgeführt waren, und macht weiter, wenn nur dieses Konto aufgeführt ist und die aufgeführten Änderungen die Objekte dieser Aktion betreffen (soweit die Firewall sie nennt; beste Vermutung, nicht auf einer Firewall geprüft). Nennt die Firewall sie nicht, geht das Aufheben nur nach einem Commit weiter, dessen Antwort verloren ging. Nennen Sie das Konto in den Einstellungen, stellt sich die Frage nicht.
 * **DENIS wartet auf den Commit-Job** (bis zu drei Minuten, alle zwei Sekunden abfragend und nie über zehn Minuten ab dem Start des Laufs der Aktion hinaus, wie lange die Antwortzeiten der Firewall auch sind) und hält in den Schritten der Aktion fest, wie lange es dauerte. Ein Commit dauert auf einer echten Firewall Sekunden bis mehrere Minuten.
 * **Ein Commit wird nie angenommen.** Die Aktion ist nur dann *enforced*, wenn DENIS die **laufende** Konfiguration zurückgelesen und die Änderung darin gefunden hat. Ein Commit, der beim Ende des Wartens noch läuft oder dessen Antwort verloren ging, lässt die Aktion *unconfirmed* (die Zeile bleibt aktiv, und eine spätere Prüfung oder ein Aufheben klärt es).
 * **Ein Commit, den die Firewall ablehnt oder dessen Job mit etwas anderem als OK endet, veröffentlicht nichts.** DENIS zieht dann seine eigenen Candidate-Objekte zurück, sodass nichts davon übrig bleibt, das der Commit eines anderen veröffentlichen könnte. Die Aktion endet *failed*; wird selbst das Zurückziehen abgelehnt, endet sie *partial* und bleibt aufhebbar.
@@ -305,7 +304,7 @@ Eine über die XML-API gemachte Änderung landet in der *Candidate*-Konfiguratio
 3. **API-Konto.** Legen Sie einen Administrator für DENIS an (eine rollenbasierte oder benutzerdefinierte Admin-Rolle) und erzeugen Sie seinen **API-Schlüssel**. Die Rolle braucht die XML-API für *Configuration* (die Objekte und für Datenflusssperren die Sicherheitsregelbasis lesen und schreiben), *Commit* (und *Commit for other admins* ist **nicht** nötig) und *Operational Requests* (Jobstatus, Sitzungen löschen, `show config list changes`). Beschränken Sie den Verwaltungszugriff des Kontos auf den DENIS-Rechner.
 4. **vsys.** Nennen Sie das vsys, das die Gruppen enthält (PAN-OS hat immer mindestens `vsys1`).
 5. *Netzwerk → Ausstattung* → **Palo Alto Networks PAN-OS** → **Hinzufügen…**: Basis-URL, vsys, Name der Sperrgruppe, API-Schlüssel, *Diese IP-Adressen nie blockieren* (DENIS selbst, das Gateway, die Firewall), *Commits auf diesen Administrator beschränken* (das Konto des API-Schlüssels) und optional die Quarantänegruppe.
-6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Sicherheitsregeln auf dieser Firewall schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an und löscht keine. Das Einschalten braucht erneut Ihr Passwort und wird ins Audit-Protokoll geschrieben. Eine falsche Sperrregel kann Datenverkehr abschneiden.
+6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Sicherheitsregeln auf dieser Firewall schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Regel an; eine vorher angelegte wird beim Aufheben ihrer Aktion trotzdem entfernt. Das Einschalten braucht erneut Ihr Passwort und wird ins Audit-Protokoll geschrieben. Eine falsche Sperrregel kann Datenverkehr abschneiden.
 
 ## Wie eine Datenflusssperre aussieht
 
@@ -317,7 +316,7 @@ Nach dem Anlegen der Regel verschiebt DENIS sie an die Spitze der Regelbasis und
 
 **Auf einem echten PA-220 (PAN-OS 10.1.14-h9), 2026-10-20:** *Verbindung testen* (der Match der dynamischen Gruppe, die Sperrregel an erster Stelle,
 die User-ID-API erlaubt); *Gerät blockieren* über die dynamische Gruppe wirksam innerhalb von 10 Sekunden, ohne Commit, aufgehoben
-in 8 Sekunden; *Eine Verbindung sperren* über die statische Sperrregel mit Commit, vorzeitig aufgehoben nach etwa 2,5 Minuten (der
+in 8 Sekunden; *Verbindung sperren* über die statische Sperrregel mit Commit, vorzeitig aufgehoben nach etwa 2,5 Minuten (der
 Commit). **Nicht auf der Firewall getestet:** die Sperre über die statische Adressgruppe, die Quarantäne über die statische Gruppe,
 das erneute Registrieren eines verlorenen Tags auf der Hardware, HA, IPv6. In den eigenen Tests von DENIS, gegen eine nachgebildete Firewall: Anlegen, Finden nach Name, Verschieben und Löschen der Regel, der Adressobjekte und des Dienstes; das Verschieben in die Quarantäne und Wiederherstellen; Beenden von Sitzungen; der Teil- und der vollständige Commit und was jeder veröffentlicht; ein langsamer Commit, ein fehlschlagender Commit, ein von der Firewall abgelehnter Commit, ein noch laufender oder dessen Antwort verloren ging (die Aktion ist *unconfirmed* und lässt sich noch aufheben); ein abgelehnter Schritt nach früheren Schritten (kompensiert, nichts zurückgelassen, oder *partial* und noch aufhebbar); die Ablehnungen wegen fehlender Zustimmung, Commit-Geltungsbereich und Laborschalter; verwaiste Objekte, nach Eigentümer-Tag gefunden und nur entfernt, wenn sie ihn tragen.
 
@@ -338,8 +337,7 @@ der Verbindungstest mit seinem Prüf-Tag, verwaiste Objekte aus beendeten Aktion
 Noch **[verify]** für die dynamische Gruppe: die durchgängige Zeit vom Klick bis zum gesperrten Datenverkehr, ob offene Sitzungen
 ohne `clear session` getrennt werden, das Blättern von `show object registered-ip` (`limit`, `start-point`; DENIS weicht auf ein
 nicht geblättertes Lesen aus), die XML-Form von `show object registered-ip all option count` (DENIS weicht auf das Zählen der Liste aus), die
-Rolle mit geringsten Rechten (*User-ID Agent* allein für das Schreiben der Tags), ob der Match der Gruppe das Tag-Objekt braucht, IPv6-
-Adressen, ein Neustart der Dataplane, ein HA-Failover, andere Modelle und Versionen.
+Rolle mit geringsten Rechten (*User-ID Agent* allein für das Schreiben der Tags), ob der Match der Gruppe das Tag-Objekt braucht, IPv6-Adressen, ein Neustart der Dataplane, ein HA-Failover, andere Modelle und Versionen.
 
 Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]** markiert):
 
@@ -347,7 +345,7 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]
 * Eine Sicherheitsregel mit `any` als Quell- und Zielzone wird angenommen und trifft den Datenfluss, in welchen Zonen die beiden Hosts auch sind.
 * `get` und `show` auf ein nicht existierendes Objekt antworten mit Erfolg und leerem Ergebnis oder mit einem Fehler, der sagt, dass das Objekt nicht existiert. DENIS liest beides als „nicht da“ und jeden anderen Fehler als „nicht feststellbar“ (nie als „nicht vorhanden“).
 * Eine statische Adressgruppe braucht mindestens ein Mitglied, und `set` am Knoten `static` der Gruppe fügt ein Mitglied hinzu, ohne die anderen zu ersetzen. DENIS entfernt seinen eigenen Eintrag nicht, wenn er das einzige Mitglied ist, und sagt Ihnen, dass Sie einen Platzhalter hinzufügen sollen.
-* `show config list changes` listet die ausstehenden Änderungen mit dem Administrator auf, der jede gemacht hat. Kann seine Antwort nicht gelesen werden, führt DENIS nur die Notiz über den vollständigen Commit mit.
+* `show config list changes` listet die ausstehenden Änderungen mit dem Administrator auf, der jede gemacht hat. Kann seine Antwort nicht gelesen werden, kann DENIS nicht feststellen, wessen Änderungen ein Commit veröffentlichen würde: Es lehnt die Aktion ab, bevor es etwas schreibt.
 * Ein Commit-Job endet mit dem Ergebnis `OK`; jedes andere Ergebnis bedeutet, dass nichts veröffentlicht wurde.
 * Ein Teil-Commit eines Administrators veröffentlicht nur die Änderungen dieses Administrators, auch wenn das Objekte sind, auf die die Regel verweist.
 * `clear session all filter source <ip>` und `... filter destination <ip>` beenden die Sitzungen dieser Adresse. PAN-OS kann mit einem Fehler antworten, wenn keine Sitzung passt. DENIS meldet die Aktion dann als fehlgeschlagen (nichts geändert) statt als abgeschlossen.
@@ -396,7 +394,7 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 - **Name der Block-Adressgruppe (statisch, mit Commit)**: Optional, wenn die dynamische Gruppe gesetzt ist. Die statische Adressgruppe, der DENIS ein Gerät hinzufügt, gefolgt von einem Commit, der Minuten dauern kann. Sie ist der Ausweichweg, den Sie ausdrücklich wählen.
 - **Name der dynamischen Quarantäne-Adressgruppe (optional, ohne Commit)**: Die dynamische Adressgruppe, die Sie für die Quarantäne angelegt haben, mit genau einem Match: dem Quarantäne-Tag von DENIS unten. DENIS registriert das Tag für ein Gerät in Quarantäne und entfernt es, wenn die Aktion endet, ohne Commit. Was die Gruppe erreichen darf, entscheiden Ihre eigenen Sicherheitsregeln. DENIS legt nie eine Erlaubnisregel an. Leer lassen, um dies auszuschalten.
 - **Quarantäne-Tag (von DENIS)**: Leer lassen: DENIS trägt beim Speichern denis-quarantine- und den sechsstelligen Tag dieser Installation ein. Geben Sie den gespeicherten Namen in einfachen Anführungszeichen als Match der dynamischen Quarantänegruppe in PAN-OS ein.
-- **Ein Tag erneut registrieren, wenn die Firewall es verloren hat**: Standardmäßig an. DENIS liest die registrierten Adressen der Firewall jede Minute und direkt, nachdem es einen Neustart sieht. Fehlt das Tag einer aktiven Sperre oder Quarantäne, wird die Aktion sofort als unbestätigt angezeigt, und wenn dies an ist, registriert DENIS das Tag erneut, höchstens dreimal je Aktion und Stunde, nur solange jede Schutzprüfung das Gerät noch zulässt, und schreibt es ins Audit-Protokoll. Aus: DENIS zeigt die Aktion nur als unbestätigt und benachrichtigt Sie.
+- **Ein Tag erneut registrieren, wenn die Firewall es verloren hat**: Standardmäßig an. DENIS liest die registrierten Adressen der Firewall jede Minute und direkt, nachdem es einen Neustart sieht. Fehlt das Tag einer aktiven Sperre oder Quarantäne, wird die Aktion sofort als unbestätigt angezeigt, und wenn dies an ist, registriert DENIS das Tag nach einem Neustart der Firewall erneut, höchstens dreimal je Aktion und Stunde, nur solange jede Schutzprüfung das Gerät noch zulässt, und schreibt es ins Audit-Protokoll. Aus: DENIS zeigt die Aktion nur als unbestätigt und benachrichtigt Sie, wie immer, wenn das Tag ohne Neustart verschwand.
 - **Höchstens so viele registrierte Adressen**: DENIS lehnt eine neue Sperre oder Quarantäne über eine dynamische Gruppe ab, wenn es auf dieser Firewall bereits so viele registrierte Adressen hält (Standard 200, von 1 bis 1000). Die eigene Grenze der Firewall wird mit jeder anderen Quelle geteilt (ein PA-220 fasst 1000); DENIS lehnt auch ab, wenn die Firewall bei 95 Prozent davon ist.
 - **Die Firewall ein zeitlich begrenztes Tag selbst entfernen lassen (experimentell)** (4.3): Standardmäßig aus. Ist es an, registriert eine Sperre oder Quarantäne über eine dynamische Gruppe, die ein Ende hat, das Tag von DENIS mit dem eigenen Zeitlimit der Firewall, dem Ende plus 15 Minuten, sodass die Firewall das Tag selbst entfernt, wenn DENIS am Ende nicht läuft. DENIS hebt die Aktion weiterhin zu ihrem Ende auf. Verlängern erneuert zuerst das Zeitlimit und wird abgelehnt (das Ende bleibt), wenn es das nicht kann. Eine dauerhafte Aktion oder eine länger als 30 Tage erhält kein Zeitlimit. Experimentell: Das Zeitlimit selbst wurde auf einem PA-220 mit PAN-OS 10.1.14-h9 als funktionierend gesehen, die Nutzung durch DENIS wurde noch nicht auf einer Firewall ausgeführt (siehe „Das eigene Zeitlimit der Firewall“).
 
@@ -404,8 +402,14 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 
 ## 4.5.0: Prüfungen, die dynamische Gruppe und Commits
 
-* **Das vsys wird** für jede Methode festgehalten (vorher: nur für die dynamischen Gruppen); Aufhebungen und Zurücklesen gehen an das
-  vsys, in dem die Aktion gemacht wurde. Eine vor 4.5.0 gemachte Aktion verwendet die heutige Einstellung.
+* **Das vsys wird** für jede Methode festgehalten (vorher: nur für die dynamischen Gruppen); Aufhebungen und
+  Zurücklesen gehen an das vsys, in dem die Aktion gemacht wurde. Eine vor 4.5.0 gemachte Aktion verwendet die heutige
+  Einstellung. Seit 4.10.1 sieht die Suche nach übrig gebliebenen Objekten beendeter Aktionen in das vsys und die Gruppen der
+  heutigen Einstellungen und in die, die die Datensätze von DENIS für diesen Konnektor nennen (gegen eine simulierte Firewall getestet);
+  ein vsys, das kein Datensatz nennt, prüfen Sie selbst auf Objekte namens `denis-...`.
+* **Mehrere vsys sind nicht auf Geräten geprüft.** Der Befehl, der die offenen Sitzungen einer gesperrten Adresse beendet, nennt kein vsys. Auf
+  einer Firewall mit mehreren vsys, die dieselben privaten Adressen verwenden, kann er auch Sitzungen dieser Adresse in einem anderen vsys
+  beenden (beste Vermutung: auf einer solchen Firewall nicht ausprobiert). Dort können sie neu geöffnet werden; die Sperre selbst bleibt in ihrem eigenen vsys.
 * **Ein zurückkommendes Tag.** Findet der Abgleichjob das Tag von DENIS wieder, direkt bevor er es registrieren würde
   (ein Neustart füllt die Tabelle neu, ein HA-Partner synchronisiert), wird es als die eigene Registrierung von DENIS genommen: nicht zweimal registriert,
   vom nächsten Durchlauf bestätigt und vom Aufheben entfernt. Es wird nur dann als das eines anderen (`lost_to_other`) markiert, wenn
@@ -422,4 +426,14 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   statt als „nichts wurde geändert“ zu schließen (beste Vermutung zum Zeitablauf; die Prüfung liest die laufende Konfiguration).
 * Kann die Firewall nicht erreicht werden, um zu fragen, wer ausstehende Änderungen hat, nennt die Ablehnung jetzt den Transportfehler.
 
-<!-- source-sha256: 026d67f6920770d502c50cb1e3a9050ec81082908675c94659faa0d5788f1cad -->
+## 4.10.1: was als verschwunden zählt
+
+* **Adressgruppe (statisch):** Das Objekt von DENIS in der laufenden Gruppe mit einer anderen Adresse ist eine
+  Abweichung; eines, das nur in der Candidate-Konfiguration steht, ist „noch nicht committet“; nur ein Objekt, das in
+  keiner von beiden steht, schließt die Aktion.
+* **Dynamische Gruppe:** Ein Tag, das noch registriert ist, während die Gruppe die Adresse nicht aufführt oder die
+  Sperrregel nicht mehr sperrt, ist eine Abweichung. Nur ein Tag, das nicht mehr registriert ist, zählt als verloren.
+* **Sperren von Datenflüssen und Webadressen:** Fehlt eine von mehreren Regeln in der laufenden Konfiguration, ist das
+  eine Abweichung.
+
+<!-- source-sha256: 61b442ccaed91b0028c0663e7567300c594b2c842a12f7c7dd736adb2adb638f -->

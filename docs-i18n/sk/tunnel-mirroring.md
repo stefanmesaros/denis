@@ -160,19 +160,26 @@ Voliteľné zoznamy povolených:
 - `--erspan-session <ID>` (opakovateľné, 0-1023): analyzujú sa iba zrkadlové relácie s týmito id relácií ERSPAN.
   Všetko ostatné sa zahodí a spočíta ako `filtered`.
 - `--tunnel-vni <VNI>` (opakovateľné, 0-16777215): to isté pre sieťové identifikátory VXLAN a Geneve.
-- `--tunnel-source <IP or CIDR>` (opakovateľné): analyzujú sa iba tunelové pakety, ktorých vonkajšia zdrojová adresa
-  je v zozname (pôvodná adresa ERSPAN switcha, cloudové rozhranie); ostatné sa zahodia a spočítajú ako `source`.
+- `--tunnel-source <IP or CIDR>` (opakovateľné): rozbaľujú sa iba tunelové pakety, ktorých vonkajšia zdrojová adresa
+  je v zozname (pôvodná adresa ERSPAN switcha, cloudové rozhranie); paket z iného zdroja sa spočíta ako `source` a
+  analyzuje ako obyčajný paket, ktorým je, takže sa ukáže ako spojenie zariadenia, ktoré ho poslalo (od 4.10.1;
+  predtým sa preskočil).
+- `--tunnel-dest <IP or CIDR>` (opakovateľné, od 4.10.1): rozbaľujú sa iba tunelové pakety poslané na adresu v
+  zozname, zvyčajne na vlastnú adresu kolektora; pakety na iné adresy sú obyčajná prevádzka. Nastavte ho, keď DENIS
+  vidí aj tunely iných, napríklad na zrkadlovom porte.
 
-**Tunel sa neautentifikuje.** Ktokoľvek, kto vie poslať GRE alebo VXLAN paket na adresu kolektora, môže vložiť rámce,
-ktoré DENIS analyzuje ako zrkadlenú prevádzku: vymyslené zariadenie, falošnú ARP odpoveď alebo DHCP odpoveď. Miestny
-zrkadlový port má rovnakú dôveru iba voči tým, ktorí sa vedia zapojiť do sledovanej siete. Nastavte
-`--tunnel-source` na adresu odosielateľa a obmedzte aj firewallom, kto sa ku kolektoru dostane (a v cloude
-bezpečnostnou skupinou alebo network security group, ktorá povoľuje UDP 4789 iba zo zdroja zrkadla).
+**Tunel sa neautentifikuje.** Bez týchto zoznamov DENIS rozbalí každý GRE alebo VXLAN paket zapnutých druhov, ktorý
+jeho zachytávanie vidí, nech je poslaný na akúkoľvek adresu, nielen pakety na adresu kolektora. Kto dokáže dostať taký paket tam, kde ho zachytávanie vidí, môže vložiť rámce, ktoré DENIS analyzuje ako zrkadlenú prevádzku: vymyslené zariadenie,
+falošnú ARP odpoveď alebo DHCP odpoveď. Stav vám to pripomína, kým je tunel zapnutý a `--tunnel-source` nie je
+nastavený. Miestny zrkadlový port má rovnakú dôveru iba voči tým, ktorí sa vedia zapojiť do sledovanej siete. Nastavte
+`--tunnel-source` na adresu odosielateľa (adresu môže sfalšovať zariadenie v tej istej sieti, preto nastavte aj
+`--tunnel-dest`) a obmedzte aj firewallom, kto sa ku kolektoru dostane (a v cloude bezpečnostnou skupinou alebo
+network security group, ktorá povoľuje UDP 4789 iba zo zdroja zrkadla).
 
 Pri `run` **Nastavenia > Zachytávanie > Sieťové rozhranie > Rozšírené > Zrkadlové tunely (ERSPAN, VXLAN)** zapína a
 vypína tie isté štyri druhy. Uložená voľba vyhráva nad príkazovým riadkom (aj uložené „žiadne“); uplatní sa po
 reštarte DENIS, rovnako ako voľba rozhrania, pretože filter jadra sa zostavuje pri otvorení zachytávania. Zoznamy
-povolených relácií, VNI a zdrojov sú iba na príkazovom riadku.
+povolených relácií, VNI, zdrojov a cieľov sú iba na príkazovom riadku.
 
 Na vonkajšie pakety IPv6 sa pozerá iba s `--ipv6`. Tunel sa dekóduje na každom zachytávacom rozhraní (hlavnom aj na
 každom `--mirror-iface`); aby sa zrkadlená prevádzka účtovala ako toky alebo dekódovala ako priemyselné protokoly,
@@ -207,8 +214,10 @@ Všetko ostatné na týchto protokoloch sa počíta ako zahodené, nikdy sa neod
   wiki Wiresharku; rozloženie polí nie je zdokumentované nikde, kde by to DENIS mohol overiť, takže sa porovnáva iba
   táto predpona.)
 - **Hranice**: zrkadlený rámec musí mať najmenej 14 a najviac 9 216 bajtov (`inner_size`); každé pole dĺžky sa
-  kontroluje proti paketu a proti dĺžke na linke, ktorú zachytávanie hlási („klamúca“ dĺžka je `malformed`);
-  vonkajší paket, ktorý je IP **fragment**, sa neskladá (`fragment`); na paket sa nič nealokuje.
+  kontroluje proti paketu a proti dĺžke na linke, ktorú zachytávanie hlási („klamúca“ dĺžka je `malformed`); vonkajší
+  paket, ktorý je IP **fragment**, sa neskladá (`fragment`; neskoršie fragmenty datagramu nehovoria, čo nesú, takže
+  pri zapnutom tuneli sa preskočí každý neskorší fragment GRE alebo UDP okrem tých, ktoré idú z adries alebo na adresy
+  mimo zoznamov vyššie); na paket sa nič nealokuje.
 
 ### Počítadlá, Stav a metriky
 
@@ -217,13 +226,13 @@ Všetko ostatné na týchto protokoloch sa počíta ako zahodené, nikdy sa neod
 | Metrika | Význam |
 | --- | --- |
 | `denis_tunnel_frames_total{kind}` | zrkadlené rámce rozbalené a analyzované; `kind` je `erspan2`, `erspan3`, `gre`, `vxlan`, `geneve` |
-| `denis_tunnel_dropped_total{reason}` | preskočené tunelové pakety: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`, `source` |
+| `denis_tunnel_dropped_total{reason}` | preskočené tunelové pakety: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`; a `source`, ktorý sa tu počíta, ale analyzuje sa ako obyčajný paket |
 | `denis_tunnel_session_frames{kind,session}` | rámce na id relácie ERSPAN alebo VNI VXLAN/Geneve od spustenia (sleduje sa najviac 1 024 relácií; ďalšie sa neuvádzajú) |
 | `denis_tunnel_seen_while_off_total{kind}` | pakety ERSPAN alebo VXLAN, ktoré prišli, kým bol ten dekodér vypnutý |
 
-Stránka Stav to povie, keď tunelová prevádzka dôjde ku kolektoru, kým je vypnutá („GRE/ERSPAN traffic is reaching
-this collector, but decoding of it is switched off ... --tunnel-mirror erspan“), a keď stály podiel tunelových
-paketov prichádza fragmentovaný (pozri MTU nižšie).
+Stránka Stav to povie, keď tunelová prevádzka dôjde ku kolektoru, kým je vypnutá („GRE/ERSPAN traffic is reaching this
+collector, but decoding of it is switched off ... --tunnel-mirror erspan“), keď stály podiel tunelových paketov
+prichádza fragmentovaný (pozri MTU nižšie), a keď sa rozbaľujú tunely od ktoréhokoľvek odosielateľa.
 
 `denis replay capture.pcap` dekóduje každý druh tunela nájdený v súbore zachytávania a vypíše riadok „mirror
 tunnels: N mirrored frames decoded, M tunnel packets skipped (...)“. Záznam urobený cez
@@ -394,4 +403,4 @@ za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v nej vedie sem.
 
 * Zrkadlové rozhrania sú voliteľné a iba na zachytávanie: nikdy sa nesondujú a nikdy sa nepoužívajú na objavovanie. Jedno použite na zrkadlovom alebo SPAN porte switcha, aby ste videli prevádzku medzi inými zariadeniami. Ukladá sa tlačidlom Uložiť vyššie.
 
-<!-- source-sha256: 1af717212ad360777dc1bdcbb87fb818decd36c4eb0da8659a65a1ff73d78d8e -->
+<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->

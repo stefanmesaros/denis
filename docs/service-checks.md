@@ -36,7 +36,7 @@ A check is always in one of the four states described in [What the four states m
 | The service answered as expected | Healthy | |
 | It answered, but slower than "slow above", with a status you did not expect, without the text you asked for, with a certificate that ended, is about to end or is not trusted, or with a DNS answer that lacks the value you expected | Degraded | it answered this server, and something about the answer is wrong |
 | Nothing answered: no echo reply, the connection timed out or was refused, no HTTP status line, no DNS answer, or the name does not exist | Not reachable from this server | a question left this server and nothing came back. It never says "down" or "offline" |
-| This server could not ask: no permission to send a ping, its own resolver failed, the main network interface is in a failure state, the local network stack refused to send, or the target address is not allowed | Not known | no question left, or DENIS knows its own side is at fault, so it says nothing about the service |
+| This server could not ask: no permission to send a ping, its own resolver failed, the main network interface has no link or is missing, the local network stack refused to send, or the target address is not allowed | Not known | no question left, or DENIS knows its own side is at fault, so it says nothing about the service |
 
 **"Not reachable from this server" and "This server cannot check right now" are two different things** (verified).
 The first means a question was sent and nothing came back. The second means no question was sent, or this server knows
@@ -44,8 +44,10 @@ its own side is at fault; the state is then *Not known* and DENIS raises **one**
 checks right now", instead of one per check. DENIS decides this only from positive evidence of a local fault (an error
 of this server's network stack, the state of its main interface, its own resolver). It does not guess "everything
 failed at once, so it must be this server": that is exactly what a real outage of the target network looks like.
-Only a fault of this server as a whole (its main interface in a failure state, its own resolver failing) raises that
-one notice. A fault of the way to one target (no route to that address, for example an IPv6 target on a server without
+Only a fault of this server as a whole (its main interface without a link or missing, its own resolver failing) raises
+that one notice. The resolver counts as failing when it failed for two different names with no answer for any name in
+between; one name alone may be that domain's own servers and makes only its check *Not known* (4.10.1). A capture that
+fails is a matter for Health, not for the checks: they still ask. A fault of the way to one target (no route to that address, for example an IPv6 target on a server without
 IPv6, or a send the network stack refused) makes only that check *Not known*, with its reason, so that one such check
 does not open and close the notice for every other one.
 
@@ -148,6 +150,11 @@ that need it. A check may therefore name **one** parent: another check of the sa
 
 * A dependant that fails **while its parent is failing** raises no notice of its own. It still moves through its own
   states, so its history is true, and the console shows "Affected by *parent*" beside it.
+* A parent that **answered**, only slowly or with a certificate that ends, has ended or is not trusted, is not a cause:
+  its dependants raise their own notices (4.10.1). A parent with a wrong HTTP status or text, a wrong DNS answer or a
+  failed TLS handshake can be the cause, and holds its dependants like one that does not answer.
+* A dependant that fails while its parent does **not** waits for the parent's next answer. DENIS runs a parent check at
+  once for that, whatever its interval (4.10.1).
 * The parent's notice and its item in the console say how many checks are affected.
 * A dependant that keeps failing **after** its parent recovered raises its own notice then.
 * DENIS never discovers dependencies: only what you declared is used. Two checks that fail for a shared cause nobody
@@ -177,6 +184,9 @@ the form with that kind. The form refuses values outside the limits before it se
 * **A history chart** per check: 24 hours, 7, 30 and 90 days, and a year, at most 300 buckets. Colour and word both
   carry the state. Short ranges are drawn from the raw runs and longer ones from hourly figures; the answer says which
   (`source`) and from when data exists (`kept_from`).
+* **A service that was slow and then stops answering** (4.10.1): when a milder condition is already announced
+  (*Degraded*, a certificate) and two runs in a row get no answer, `check_not_reachable` is raised and the milder notice
+  closes. Behind a parent that fails too it waits like any other dependant.
 * **Notices** (category *services*): `check_not_reachable` (high), `check_degraded` (warn), `check_cert_expiring` (warn,
   for editors and administrators), `check_recovered` (info, to the same readers as the notice it closes; none when no
   notice was open), `checks_vantage_cannot_check` and `checks_vantage_can_check`.

@@ -10,7 +10,7 @@ En plus des refus propres au connecteur, toute action passant par lui est refus�
 
 ## Ce qu’est vraiment l’ancien « blocage »
 
-Avant la 4.1, le blocage de ce connecteur déplaçait chaque interface réseau d’une VM dans un seul groupe de sécurité réseau (NSG) que vous aviez créé pour la quarantaine. C’était toujours une **quarantaine de la machine**, et non le blocage d’une adresse, et DENIS l’appelle désormais ainsi (*Quarantaine*, méthode `nsg_swap`). Les anciens boutons *Bloquer…* et *Débloquer* font toujours exactement cela, par nom de VM, et les anciens enregistrements continuent de fonctionner. Depuis la 4.5.0, les anciennes routes refusent un nom de VM que la liste des appareils de DENIS ne connaît pas (par l’importation cloud Azure ou un nom d’hôte) : sans elle, DENIS ne peut pas vérifier que la VM n’est pas DENIS lui-même, la passerelle ou un appareil protégé. Lancez d’abord l’importation cloud de l’abonnement.
+Avant la 4.1, le blocage de ce connecteur déplaçait chaque interface réseau d’une VM dans un seul groupe de sécurité réseau (NSG) que vous aviez créé pour la quarantaine. C’était toujours une **quarantaine de la machine**, et non le blocage d’une adresse, et DENIS l’appelle désormais ainsi (*Quarantaine*, méthode `nsg_swap`). Les anciennes routes ont disparu (*Bloquer…* depuis la 4.7.0, *Débloquer…* depuis la 4.9.0). Une action refuse un nom de VM que la liste des appareils de DENIS ne connaît pas (par l’importation cloud Azure ou un nom d’hôte) : sans elle, DENIS ne peut pas vérifier que la VM n’est pas DENIS lui-même, la passerelle ou un appareil protégé. Lancez d’abord l’importation cloud de l’abonnement.
 
 ## Ce que DENIS peut faire sur Azure
 
@@ -31,7 +31,7 @@ Pourquoi une règle entrante et une sortante : DENIS ne peut pas savoir si votre
 3. **NSG de quarantaine** et, si vous voulez le blocage d’hôte, un **NSG d’isolement** : créez-les et donnez à DENIS leurs identifiants de ressource complets. DENIS ne crée ni ne modifie jamais leurs règles.
 4. **NSG pour les règles de refus de DENIS (uniquement pour les blocages de flux).** Créez un NSG destiné aux règles de DENIS, **attachez-le** aux interfaces réseau ou aux sous-réseaux des machines qu’il doit protéger, et donnez à DENIS son identifiant de ressource complet. DENIS y utilise une bande de 100 numéros de priorité (par défaut à partir de 100, configurable de 100 à 3997 comme *Premier numéro de priorité des règles de DENIS* dans les réglages du connecteur) : les plus petits numéros libres de la bande. **DENIS refuse quand une de vos règles qui autorise du trafic a un numéro plus petit** que celui qu’il utiliserait, parce que cette règle pourrait encore laisser passer le trafic. Mettez vos propres règles d’autorisation à des numéros plus élevés (une valeur par défaut de 300 et plus convient).
 5. Remplissez le connecteur : *ID du locataire*, *ID client*, *secret client* (secret), *ID de l’abonnement*, *Groupe de ressources*, *NSG de quarantaine*, éventuellement *NSG d’isolement* et *NSG pour les règles de refus de DENIS*, et les noms de VM à ne jamais bloquer.
-6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles dans ce NSG. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. Il faut l’identifiant de NSG ci-dessus. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
+6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles dans ce NSG. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. Il faut l’identifiant de NSG ci-dessus. Le modifier demande votre mot de passe. Une mauvaise règle de refus peut couper du trafic.
 
 ## Autorisations minimales
 
@@ -49,7 +49,7 @@ Les anciennes routes prennent un nom de VM. Les nouvelles actions prennent l’*
 
 ## Les marques sur les interfaces réseau
 
-Chaque interface que DENIS modifie par les nouvelles actions reçoit quatre étiquettes : `denis-owner` (l’étiquette de propriétaire de cette installation), `denis-action` (l’identifiant d’action), `denis-prior-nsg` (le NSG qu’elle avait, ou `none`) et `denis-nsg` (le NSG que DENIS y a mis). Vos propres étiquettes sont conservées. Elles se retirent d’elles-mêmes quand l’action se termine. Les étiquettes rendent un échange visible dans le portail et permettent à DENIS de trouver un échange dont l’enregistrement a été perdu (un orphelin, listé sous *Santé* et retiré à cet endroit) : un orphelin n’est remis dans son groupe précédent que tant qu’il porte encore le groupe que DENIS y avait mis. Les règles de NSG ne peuvent pas porter d’étiquettes, une règle porte donc `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` dans sa description (au plus 140 caractères) et le nom `denis-<tag>-<id>`. Le texte que vous avez tapé comme motif n’est jamais envoyé à Azure. DENIS ne supprime que les règles qui portent sa propre marque de propriétaire. Une règle au nom de style DENIS qui ne la porte pas n’est jamais touchée, et l’action est refusée.
+Chaque interface que DENIS modifie par les nouvelles actions reçoit quatre étiquettes : `denis-owner` (l’étiquette de propriétaire de cette installation), `denis-action` (l’identifiant d’action), `denis-prior-nsg` (le NSG qu’elle avait, ou `none`) et `denis-nsg` (le NSG que DENIS y a mis). Vos propres étiquettes sont conservées. Elles se retirent d’elles-mêmes quand l’action se termine. Les étiquettes rendent un échange visible dans le portail et permettent à DENIS de trouver un échange dont l’action est terminée ou dont l’enregistrement a été perdu (un orphelin, listé sous *Santé*). DENIS ne remet un orphelin qu’à partir de son propre enregistrement de l’action, et seulement tant qu’il porte encore le groupe que DENIS y avait mis. Si l’enregistrement est perdu, DENIS refuse et montre ce que dit l’étiquette `denis-prior-nsg` : vérifiez-la et remettez le groupe vous-même, car quiconque peut écrire des étiquettes peut la modifier. Les règles de NSG ne peuvent pas porter d’étiquettes, une règle porte donc `DENIS managed; owner <tag>; action <id>; by <login>; expires <time or never>` dans sa description (au plus 140 caractères) et le nom `denis-<tag>-<id>`. Le texte que vous avez tapé comme motif n’est jamais envoyé à Azure. DENIS ne supprime que les règles qui portent sa propre marque de propriétaire. Une règle au nom de style DENIS qui ne la porte pas n’est jamais touchée, et l’action est refusée.
 
 **Une restauration n’écrase jamais la modification de quelqu’un d’autre.** Quand une action se termine, DENIS ne remet une interface que tant qu’elle porte encore le NSG que DENIS y avait mis. Si un administrateur l’a pointée ailleurs entre-temps, DENIS la laisse telle quelle, retire seulement ses propres étiquettes et le note dans les étapes de l’action.
 
@@ -113,7 +113,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 * **Avant un échange, DENIS demande à Azure** si le principal de service peut attacher chaque NSG qu’il retire (et celui qu’il
   pose) : `Microsoft.Network/networkSecurityGroups/join/action`, lu sur
   `{nsg}/providers/Microsoft.Authorization/permissions`. Quand Azure dit non, le plan est refusé et rien n’est modifié
-  (« DENIS pourrait isoler cette VM mais pas la remettre ») ; une liste d’autorisations que DENIS ne peut pas lire ne change rien (best guess :
+  (« DENIS pourrait isoler cette VM mais pas la remettre ») ; une liste d’autorisations que DENIS ne peut pas lire ne change rien (meilleure estimation :
   la forme de cette réponse est documentée, pas essayée sur un vrai locataire).
 * **L’état en vigueur concerne le NSG.** Une interface réseau qui porte le NSG de DENIS mais qui est `Failed` ou encore `Updating` dans
   Azure garde l’action active avec un avis qui nomme son état ; elle n’est plus enregistrée comme retirée. Certaines
@@ -127,7 +127,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : blocages de flux, autres annuaires et réponses d’état
 
-Documented à partir du code ; non essayé sur Azure.
+Documenté à partir du code ; non essayé sur Azure.
 
 * Un blocage de flux dont une règle est manquante, modifiée, inachevée ou devancée par une règle d’autorisation, alors qu’une autre de ses règles est
   toujours là, est un écart, jamais « disparu ». La levée retire quand même ce qui reste.
@@ -137,4 +137,21 @@ Documented à partir du code ; non essayé sur Azure.
   inconnue.
 * Les anciennes routes écrivent une interface avec son `etag`, une modification faite depuis que DENIS l’a lue est donc refusée, et non écrasée.
 
-<!-- source-sha256: fd0f69f229cc847e48a38115089ef1272565ea8fcb67dad4d86df0d3554b5c46 -->
+## 4.10.1 : écritures acceptées et levées
+
+Documenté d’après le code ; pas essayé sur Azure.
+
+* Une écriture qu’Azure a acceptée (`202`) et qui finit en *Échec* ou *Canceled*, ou dont l’état ne peut pas être
+  demandé, est « non connue », jamais « refusée, rien n’a été modifié » : Azure peut laisser l’interface sur le
+  nouveau NSG. L’action reste ouverte et peut être levée.
+* Une levée essaie chaque interface de la machine. Une interface qui ne peut pas être remise garde l’action ouverte et
+  est nommée ; les autres sont remises.
+* Quand le NSG qu’avait une interface avant la quarantaine a été supprimé entre-temps, la levée le dit et ne modifie
+  rien sur cette interface : mettez-y un autre NSG dans Azure, puis levez de nouveau.
+* **Levée sans NSG.** Après un tel refus, l’action propose *Lever sans NSG…*. Cela demande une case cochée et votre
+  mot de passe, est inscrit au journal d’audit, et retire le groupe de DENIS de cette interface sans en mettre un
+  autre. Seul le NSG du sous-réseau, s’il y en a un, filtre alors la machine, et elle peut être ouverte à Internet.
+  DENIS ne le fait que pour une interface dont Azure dit que le NSG antérieur est supprimé, seulement pour l’unique
+  levée que la personne a demandée, et jamais quand le délai expire, sur *Réessayer maintenant* ou en automatisation.
+
+<!-- source-sha256: 966d560176861ea3785605992c49bbfa66818fe33e376f239b8c22844ee0f305 -->

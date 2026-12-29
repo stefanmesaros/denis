@@ -14,10 +14,36 @@ versión corta está en [Despliegue › PostgreSQL y un segundo nodo](deployment
   contenedor, con dos procesos en una misma máquina y en un laboratorio de fallos local (un clúster Patroni en Docker), no
   en PostgreSQL gestionado ni en clúster. La tabla [En qué punto estamos](#en-qué-punto-estamos) dice qué está cubierto y
   qué no.
-* Necesita la compilación de DENIS para PostgreSQL. Una compilación sin ella rechaza `--database-url`. No hace falta compilarla usted: desde la 4.2.1 cada versión lleva adjunta una compilación PostgreSQL lista (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): estática, firmada como las demás, así que no hay que compilar nada. `sudo bash install.sh --postgres` la instala, y se actualiza a sí misma a la compilación PostgreSQL de cada nueva versión. `denis --version` termina en `(postgresql)` cuando es esa compilación.
-  Compilarla usted (`cargo build --release --features postgres`) sigue funcionando; una compilación hecha del código de la 4.2.1 no puede actualizarse sola en una plataforma que no tenga archivo de versión para PostgreSQL. **Si compiló a mano el programa PostgreSQL desde la 4.2.0 o anterior, no use el botón de actualizar de la consola** (el programa antiguo no conoce la variante y tomaría la compilación estándar, que rechaza `--database-url`): ejecute en su lugar `sudo bash install.sh --postgres` una vez. Volver a ejecutar el instalador sin `--postgres` se detiene con un mensaje cuando encuentra una instalación PostgreSQL: una que instaló con `--postgres`, un programa que dice `(postgresql)`, o una dirección de base de datos en `/etc/denis/env` o en el servicio (unidad, fragmento adicional, script de OpenRC o `/etc/conf.d/denis`). `--standard` es la forma explícita de volver a la compilación estándar. Guarde la dirección de la base de datos en `/etc/denis/env` (`DENIS_DATABASE_URL`, la contraseña en `DENIS_DATABASE_PASSWORD`): el instalador reescribe el archivo del servicio, y se detiene mientras ese archivo nombre él mismo la base de datos. La compilación PostgreSQL hace copia de la base de datos con `pg_dump` antes de cada actualización: instale el cliente de PostgreSQL de la versión de su servidor (Alpine: `apk add postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`).
+* Necesita la compilación de DENIS para PostgreSQL. Una compilación sin ella rechaza `--database-url`. No hace falta
+  compilarla usted: desde la 4.2.1 cada versión lleva adjunta una compilación PostgreSQL lista
+  (`denis-pg-x86_64-unknown-linux-musl`, `denis-pg-aarch64-unknown-linux-musl`): estática, firmada como las demás, así
+  que no hay que compilar nada. `sudo bash install.sh --postgres` la instala, y se actualiza a sí misma a la
+  compilación PostgreSQL de cada nueva versión. `denis --version` termina en `(postgresql)` cuando es esa compilación.
+  Compilarla usted (`cargo build --release --features postgres`) sigue funcionando; una compilación hecha del código
+  de la 4.2.1 no puede actualizarse sola en una plataforma que no tenga archivo de versión para PostgreSQL. **Si
+  compiló a mano el programa PostgreSQL desde la 4.2.0 o anterior, no use el botón de actualizar de la consola** (el
+  programa antiguo no conoce la variante y tomaría la compilación estándar, que rechaza `--database-url`): ejecute en
+  su lugar `sudo bash install.sh --postgres` una vez. Volver a ejecutar el instalador sin `--postgres` se detiene con
+  un mensaje cuando encuentra una instalación PostgreSQL: una que instaló con `--postgres`, un programa que dice
+  `(postgresql)`, o una dirección de base de datos en `/etc/denis/env` o en el servicio (unidad, fragmento adicional,
+  script de OpenRC o `/etc/conf.d/denis`). `--standard` es la forma explícita de volver a la compilación estándar.
+  Guarde la dirección de la base de datos en `/etc/denis/env` (`DENIS_DATABASE_URL`, la contraseña en
+  `DENIS_DATABASE_PASSWORD`): el instalador reescribe el archivo del servicio, y se detiene mientras ese archivo
+  nombre él mismo la base de datos. La compilación PostgreSQL hace copia de la base de datos con `pg_dump` antes de
+  cada actualización: instale el cliente de PostgreSQL de la versión de su servidor (Alpine: `apk add
+  postgresql-client`; Debian/Ubuntu: `apt install postgresql-client`). `DENIS_PG_BIN_DIR` (4.10.1, una variable de
+  entorno) indica la carpeta que contiene `pg_dump` y `pg_restore` cuando hay varias versiones instaladas, o cuando
+  solo se debe confiar en esa carpeta; sin ella se buscan en el `PATH`.
 * El `--database-url` de ambos nodos apunta a la misma base de datos. La contraseña va solo en `DENIS_DATABASE_PASSWORD`,
   nunca en la URL ni en la línea de órdenes.
+* **Cifrado hacia la base de datos.** Añada `?sslmode=require` a la dirección: DENIS se conecta entonces solo cifrado
+  y solo a un servidor cuyo certificado puede verificar. Se confía en las autoridades de certificación públicas; para
+  un servidor con un certificado de su propia autoridad, ponga en `DENIS_DATABASE_CA_FILE` (4.10.1) el archivo PEM de
+  esa autoridad, en el mismo sitio que la contraseña. Esa autoridad es entonces la única en la que se confía, toda
+  conexión por la red debe ir cifrada (también con `sslmode=disable` en la dirección) y `pg_dump` recibe el mismo
+  archivo. Un archivo que no se puede leer, o que no contiene ningún certificado, impide que DENIS se conecte. Sin
+  ninguna de las dos cosas, Estado avisa cuando la base de datos está en otro equipo. Aún no se ha ejecutado con un
+  servidor real: compilado, y probadas las partes que no necesitan base de datos.
 * **Los inquilinos junto con un par son Experimentales (4.4).** Con `--database-url` los inquilinos y los operadores del
   MSP viven también en la base de datos (un esquema y un rol de base de datos por inquilino), así que los dos nodos
   ejecutan los mismos inquilinos. Una instalación cuyos inquilinos todavía están en archivos SQLite se niega a arrancar
@@ -41,7 +67,7 @@ versión corta está en [Despliegue › PostgreSQL y un segundo nodo](deployment
 
 | Parte | Estado | Pruebas y lo que falta |
 |---|---|---|
-| Un nodo sobre PostgreSQL | Opcional; la base de datos estándar sigue siendo SQLite | Almacén completo, probado en PostgreSQL 16. Para una sede SQLite es más rápido; PostgreSQL se elige para un par |
+| Un nodo sobre PostgreSQL | Opcional; la base de datos estándar sigue siendo SQLite | Almacén completo, probado en PostgreSQL 16. Para un sitio SQLite es más rápido; PostgreSQL se elige para un par |
 | Par con líder y nodo en espera | **Experimental** | `kill -9`, una sesión de bloqueo detenida, una conmutación planificada de la base de datos y una promoción probados en una máquina y en el laboratorio. No ejecutado en un servicio gestionado; sin prueba de resistencia de muchas horas |
 | Barrera de escritura (esquema V58) | **Experimental** | Probada en contenedores y en el laboratorio (escenarios `s5_fence`, `s5b_paused_leader`). No ejecutada en un servicio gestionado ni tras un corte de corriente real |
 | El líder antiguo se rinde en un enlace medio abierto | Corregido, **por confirmar en el laboratorio** | Corregido después de la ejecución del laboratorio y comprobado con una prueba de dos procesos; los escenarios `s3b_half_open` y `s3c_cut_after_takeover` del laboratorio no se han vuelto a ejecutar |
@@ -57,14 +83,16 @@ secretos, las órdenes que lo deshacen) está en una sola sección de la página
 
 ## Cómo funciona el par
 
-Los dos nodos arrancan e intentan tomar un único bloqueo de toda la instalación en la base de datos. El que lo consigue se
-convierte en el **líder**: captura, detecta, envía notificaciones y sirve la consola y el puerto de los agentes. El otro
-está **en espera**: solo sirve `/api/health`, que responde HTTP `503` con
-`{"ok":false,"role":"standby","can_take_over":true}`, y no abre en absoluto el puerto de los agentes (`--ingest-listen`).
-Un nodo en espera cuyo programa es más antiguo que el esquema de la base de datos (un nodo actualizado y el otro no)
-responde `"can_take_over":false`, no intenta tomar el bloqueo (no podría abrir la base de datos después de ganarlo) y deja
-una nota `ha.standby_incompatible` (equipo, versión, el esquema más nuevo que abre, el esquema de la base de datos) para el
-líder; actualice ese nodo a la versión del líder (4.5). El `/api/health` del líder responde `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
+Los dos nodos arrancan e intentan tomar un único bloqueo de toda la instalación en la base de datos. El que lo
+consigue se convierte en el **líder**: captura, detecta, envía notificaciones y sirve la consola y el puerto de los
+agentes. El otro está **en espera**: solo sirve `/api/health`, que responde HTTP `503` con
+`{"ok":false,"role":"standby","can_take_over":true}`, y no abre en absoluto el puerto de los agentes
+(`--ingest-listen`). Un nodo en espera cuyo programa es más antiguo que el esquema de la base de datos (un nodo
+actualizado y el otro no) responde `"can_take_over":false`, no intenta tomar el bloqueo (no podría abrir la base de
+datos después de ganarlo) y deja una nota `ha.standby_incompatible` (equipo, versión, el esquema más nuevo que abre,
+el esquema de la base de datos) para el líder; actualice ese nodo a la versión del líder (4.5). También dice
+`"can_take_over":false` mientras no puede leer el esquema de la base de datos varias veces seguidas (4.10.1). El
+`/api/health` del líder responde `{"ok":true,"role":"leader","ha":{"mode":"leader","may_act":true}}`.
 
 Qué dice `/api/health` sobre este nodo y qué significa:
 
@@ -158,12 +186,13 @@ certificado en el que los clientes confíen para esa dirección.
 ## Qué no hace falta compartir
 
 * **La base de datos GeoIP** (`geoip/` en el directorio de datos). Cada nodo descarga y actualiza su propia copia.
-* **Los archivos de copia de seguridad.** Solo el líder ejecuta la copia programada, y escribe en su propio disco. Una copia
-  hecha mientras un nodo era líder solo existe en ese nodo; si esa máquina se pierde para siempre, la copia se va con ella.
-  Envíe las copias fuera de la máquina con `--backup-upstream` en lugar de compartir la carpeta de copias; el trabajo de
-  copia necesita la carpeta para él solo. Tras una conmutación, la consola del nuevo líder solo lista las copias de su
-  propio disco; las antiguas están en el otro nodo. Un lugar en otro disco (`denis storage backups`, 4.10.0) se fija en cada
-  nodo.
+* **Los archivos de copia de seguridad.** Solo el líder ejecuta la copia programada, y escribe en su propio disco. Una
+  copia hecha mientras un nodo era líder solo existe en ese nodo; si esa máquina se pierde para siempre, la copia se
+  va con ella. Haga copia del propio servidor PostgreSQL en otro lugar y no comparta la carpeta de copias; el trabajo
+  de copia la necesita para él solo. `--backup-upstream` no envía las copias de una instalación PostgreSQL (el MSP
+  solo admite copias de SQLite; Estado lo dice desde la 4.10.1). Tras una conmutación, la consola del nuevo líder solo
+  lista las copias de su propio disco; las antiguas están en el otro nodo. Un lugar en otro disco (`denis storage
+  backups`, 4.10.0) se fija en cada nodo.
 * Los archivos de registro propios de cada nodo y cualquier otra cosa que sea solo de ese proceso.
 * **El registro de llamadas MCP** (4.8.0, Experimental): solo el líder responde a los asistentes de IA y escribe los
   archivos de llamadas, en su propio directorio de datos; las anclas están en el registro de auditoría compartido y nombran
@@ -493,9 +522,7 @@ peticiones, un nuevo inicio de sesión, la espera entre dos tareas del fabricant
 no envía nada más, liberaciones incluidas; una petición que ya se había enviado la relee el nuevo líder. Desde la 4.6.2 la
 misma pregunta consulta además el interruptor de corte y la retención de actualizaciones para una petición que aplica o
 amplía (nunca para una liberación). Qué cuenta cada conector como una petición está en
-[Medidas de aplicación › Respuestas activas](enforcement.md#respuestas-activas). Dos caminos SNMP antiguos preguntan por la
-concesión una sola vez, al empezar, y no antes de cada petición: la liberación de una acción sobre un puerto hecha antes del
-camino de acciones (lee el puerto y después lo restablece) y la prueba de escritura de un switch.
+[Medidas de aplicación › Respuestas activas](enforcement.md#respuestas-activas). Las pruebas de escritura de un switch también preguntan antes de cada SET (desde la 4.7.0).
 
 ## La barrera de escritura (4.4)
 
@@ -595,9 +622,11 @@ sha256sum <data directory>/secrets.key     # the same value must come out on bot
 denis secrets key-export --to /safe/place/denis-master-key.json   # a copy of the key under a passphrase, kept apart from the dump
 ```
 
-Un volcado sin el `secrets.key` correspondiente no puede devolver las credenciales guardadas, y la clave debe guardarse
-aparte del volcado. Si los inquilinos viven en la base de datos, el volcado cubre todos los esquemas; un solo inquilino es
-`pg_dump --schema=t_<id>`.
+Un volcado sin el `secrets.key` correspondiente no puede devolver las credenciales guardadas, y la clave debe
+guardarse aparte del volcado. Si los inquilinos viven en la base de datos, este volcado solo cubre todos los esquemas
+cuando el rol de inicio de sesión es superusuario. Con un rol de inicio de sesión normal, añada `--schema=public
+--schema=denis_control` y vuelque cada inquilino por separado: `pg_dump --role=denis_t_<id> --schema=t_<id>` (`-` en
+el id es `_` en el rol; sin `--role`, un rol de inicio de sesión normal se rechaza).
 
 **2. Actualice los dos nodos** (o siga su propio orden escalonado, pero no ejecute nunca la 4.3 en el segundo nodo una vez
 que el primer nodo en la 4.4 haya trasladado los secretos). El primer arranque de la 4.4 en el líder aplica el esquema y,
@@ -659,6 +688,9 @@ sudo systemctl start denis     # on the node that was leader first, then on the 
 Detrás de un balanceador de carga, la dirección compartida está caída el tiempo que va de las dos paradas al primer arranque;
 planifíquelo para un momento tranquilo. Los agentes conservan sus lotes y los vuelven a enviar.
 
+No ejecute su propio `pg_dump` de la base de datos mientras DENIS se actualiza: la actualización espera a los bloqueos
+que mantiene el volcado, y el volcado puede contener el estado de media actualización. Hágalo antes o después.
+
 ## El esquema de control y los esquemas de inquilinos en PostgreSQL (4.4)
 
 **Estado: Experimental.** Los inquilinos sobre PostgreSQL siguen siendo Experimentales hasta que se hayan medido con 10, 50 y
@@ -673,35 +705,37 @@ nodos de un par ejecutan entonces los mismos inquilinos: el líder carga cada in
 de los mismos esquemas. Un inquilino cuyo esquema falte o cuyas tablas no se puedan poner al día no se carga y responde 503;
 todos los demás inquilinos arrancan, y el registro nombra el motivo.
 
-**Cómo llegar desde inquilinos en SQLite.** Detenga DENIS y ejecute después `denis tenant move-to-postgres --database-url ...`
-(añada primero `--dry-run`: lee, informa de tablas, filas y problemas, y no cambia nada). Copia `control.db` en el esquema de
-control y cada `tenants/<id>.db` en el esquema del inquilino (primero creado y migrado, después rellenado), una transacción
-por tabla, y vuelve a comprobar cada tabla: recuento de filas y una suma de comprobación de todos sus valores en los dos
-lados. Los secretos se quedan sellados exactamente como están guardados y no se imprime ningún valor. Los archivos SQLite solo
-se leen. La orden se puede volver a ejecutar tras una interrupción y continúa con las tablas sin terminar; un inquilino que ya
-tenga datos propios en PostgreSQL no se sobrescribe salvo que añada `--replace-target` (que destruye esos datos). `default` no
-se traslada: es la base de datos propia de la instalación (`public`) y esta orden no la toca.
+**Cómo llegar desde inquilinos en SQLite.** Detenga DENIS y ejecute después `denis tenant move-to-postgres
+--database-url ...` (añada primero `--dry-run`: lee, informa de tablas, filas y problemas, y no cambia nada). Copia
+`control.db` en el esquema de control y cada `tenants/<id>.db` en el esquema del inquilino (primero creado y migrado,
+después rellenado), una transacción por tabla, y vuelve a comprobar cada tabla: recuento de filas y una suma de
+comprobación de todos sus valores en los dos lados. Los secretos se quedan sellados exactamente como están guardados y
+no se imprime ningún valor. Los archivos SQLite solo se leen. La orden se puede volver a ejecutar tras una
+interrupción y continúa con las tablas sin terminar; hasta que termina, `denis run` no carga ese inquilino
+(`tenant_move_unfinished`, 4.10.1); un inquilino que ya tenga datos propios en PostgreSQL no se sobrescribe salvo que
+añada `--replace-target` (que destruye esos datos). `default` no se traslada: es la base de datos propia de la
+instalación (`public`) y esta orden no la toca.
 
 * **`control.db` sigue siendo la fuente hasta que la copia esté verificada.** `denis run --database-url` se niega a arrancar
   mientras un `control.db` del directorio de datos contenga inquilinos, cuentas de operador, clientes remotos o claves de MSP
   que todavía no estén en la base de datos, e indica la orden que hay que ejecutar. Tras el traslado, conserve los archivos un
   tiempo; una vez que dependa de PostgreSQL, cambie el nombre de `control.db` (por ejemplo, `control.db.moved`) para que no se
   confunda con el vigente.
-* **Vuelta atrás.** Los archivos SQLite nunca se cambiaron: detenga DENIS, arránquelo sin `--database-url` y funcionará con
-  ellos como antes (lo que se haya hecho después en PostgreSQL no está en ellos). Para eliminar lo copiado:
-  `denis tenant delete <id> --yes --database-url ...` elimina el esquema y el rol de un inquilino;
-  `DROP SCHEMA denis_control CASCADE` elimina el esquema de control. `denis tenant move-to-postgres --replace-target` copia de
-  nuevo desde cero.
-* **Las herramientas de línea de órdenes necesitan DENIS detenido en los dos nodos** cuando se da `--database-url` (`denis
-  tenant add | delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets ...`): toman el
-  bloqueo de líder y escriben con la barrera de líder desactivada, como hace `denis user`, y se rechazan mientras lidera un
-  nodo. En una instalación SQLite, `denis tenant suspend` llega a un DENIS en marcha en pocos segundos; en una instalación
-  PostgreSQL necesita la parada en esta versión. `denis msp` y `denis msp-link` todavía no funcionan en una instalación
-  PostgreSQL y lo dicen. `denis tenant export` e `import` funcionan con inquilinos SQLite; para un inquilino en PostgreSQL use
-  `pg_dump -n t_<id>`.
-* **Qué se queda en el disco de cada nodo.** Los archivos de fondo de los inquilinos (las copias de seguridad que suben sus
-  agentes, en `<data dir>/tenants/<id>/`) son archivos, no filas: tras una conmutación, el nuevo líder no tiene los del líder
-  antiguo. Use `--backup-upstream` como para `default`.
+* **Vuelta atrás.** Los archivos SQLite nunca se cambiaron: detenga DENIS, arránquelo sin `--database-url` y
+  funcionará con ellos como antes (lo que se haya hecho después en PostgreSQL no está en ellos). Para eliminar lo
+  copiado: `denis tenant delete <id> --yes --leave-actions-in-force --database-url ...` elimina el esquema y el rol de
+  un inquilino (las acciones copiadas pertenecen al lado SQLite, que las libera); `DROP SCHEMA denis_control CASCADE`
+  elimina el esquema de control. `denis tenant move-to-postgres --replace-target` copia de nuevo desde cero.
+* **Las herramientas de línea de órdenes necesitan DENIS detenido en los dos nodos** cuando se da `--database-url`
+  (`denis tenant add | delete | list | suspend | resume | limit | set-hosts`, `denis operator ...`, `denis secrets
+  ...`): toman el bloqueo de líder y escriben con la barrera de líder desactivada, como hace `denis user`, y se
+  rechazan mientras lidera un nodo. En una instalación SQLite, `denis tenant suspend` llega a un DENIS en marcha en
+  pocos segundos; en una instalación PostgreSQL necesita la parada en esta versión. `denis msp` y `denis msp-link`
+  todavía no funcionan en una instalación PostgreSQL y lo dicen. `denis tenant export` e `import` funcionan con
+  inquilinos SQLite; para un inquilino en PostgreSQL use `pg_dump --role=denis_t_<id> -n t_<id>`.
+* **Qué se queda en el disco de cada nodo.** Los archivos de fondo de los inquilinos (las copias de seguridad que
+  suben sus agentes, en `<data dir>/tenants/<id>/`) son archivos, no filas: tras una conmutación, el nuevo líder no
+  tiene los del líder antiguo. Copie usted mismo esa carpeta a otro lugar.
 * **Crear un inquilino** (`denis tenant add <id> --name ... --database-url ...`) crea su esquema y su rol y crea sus tablas de
   inmediato. Un rol de inicio de sesión sin `CREATEROLE` se rechaza antes de registrar nada, con la orden exacta
   `ALTER ROLE ... CREATEROLE` que hay que ejecutar una vez como superusuario. Un rol de inicio de sesión superusuario
@@ -737,18 +771,24 @@ error y nunca recae en la tabla de otro inquilino, y las sentencias en caché de
   `NOINHERIT` (`ALTER ROLE denis NOINHERIT`); si no lo es, crear un inquilino se rechaza con esa orden exacta. Un superusuario
   ignora todo esto: funciona, pero los inquilinos se mantienen separados solo por el cambio que hace el programa, y el
   programa lo dice.
+* Un rol pertenece a todo el **servidor** PostgreSQL, no a una base de datos. Dos bases de datos de DENIS en un mismo
+  servidor (una de pruebas y una de producción, por ejemplo) que tienen un inquilino con el mismo id comparten su rol:
+  al crear el segundo se dice, y eliminar un inquilino borra su esquema y conserva el rol mientras la otra base de
+  datos lo siga usando (4.10.1). Use un servidor propio para una instalación de pruebas, u otros id de inquilino.
 * Si el usuario de base de datos no puede crear roles (algunos servicios gestionados), crear un inquilino se rechaza con un
   mensaje claro. No hay un modo más débil que lo haga de todas formas.
 * Cada esquema de inquilino tiene su propia copia de las tablas de datos y su propio `schema_version`, y la barrera de
   escritura en cada tabla. El esquema principal (`public`) debe estar antes en la versión de esquema 58 o posterior: la
   función de la barrera, la tabla de elección y las notas del nodo en espera existen una sola vez, allí.
-* Copias de seguridad: la copia de un inquilino es un `pg_dump --schema=t_acme`. La copia que DENIS hace antes de una
-  actualización contiene `public`, el esquema de control `denis_control` y cada esquema de inquilino `t_<id>` propiedad de su
-  rol `denis_t_<id>` (desde la 4.5; antes, solo `public`), así que restaurarla devuelve la instalación entera. Los esquemas de
-  otra aplicación en la misma base de datos no están en ella. Quitar un inquilino elimina su esquema y su rol para siempre
-  (las copias hechas antes conservan sus datos).
+* Copias de seguridad: la copia de un inquilino es un `pg_dump --role=denis_t_acme --schema=t_acme`. La copia que
+  DENIS hace antes de una actualización contiene `public` y el esquema de control `denis_control`; cada esquema de
+  inquilino `t_<id>` propiedad de su rol `denis_t_<id>` es un archivo propio en la carpeta `<copy>.tenants` junto a
+  ella (4.10.1; antes estaban en la propia copia, lo que necesita un superusuario). Los archivos se hacen uno tras
+  otro, así que entre dos inquilinos puede haber unos minutos de diferencia; cada uno es coherente en sí mismo. Cómo
+  restaurarlos: [Actualizaciones](updates.md). Los esquemas de otra aplicación en la misma base de datos no están en
+  ella. Quitar un inquilino elimina su esquema y su rol para siempre (las copias hechas antes conservan sus datos).
 * PgBouncer en modo transacción no funciona con DENIS (bloqueos de sesión y ajustes de sesión); use agrupación por sesión o
   una conexión directa.
 * Las cifras para muchos inquilinos (10, 50, 100) no se han medido y no se promete ninguna.
 
-<!-- source-sha256: b748724a3331e9d303eb3e7cdf6ccedbd21c19feacd56052fb9da824d0ab51c2 -->
+<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->

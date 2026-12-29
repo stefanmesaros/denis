@@ -109,7 +109,7 @@ the placeholder is missing from `DENIS-BLOCK` (FortiOS does not keep an empty ad
   marker in its comment), adds it to `DENIS-BLOCK`, ends the device's open sessions, and reads the group back. The deny
   policy you made then drops the traffic. **Release** (or the end of the time) removes the object from the group and deletes
   it, and reads the group back. Nothing else on the FortiGate is touched.
-* **Extend** sets the new end **from now**, not on top of the old end; it needs your password. The expiry job waits about 30
+* **Extend** adds time to what remains, or sets a new end counted from now ([how](../enforcement.md#active-responses)); it needs your password. The expiry job waits about 30
   seconds past the end, then releases.
 * **Block flow** (needs *Allow DENIS to create deny rules on this firewall*) creates a deny policy `denis-<tag>-<id>` for one
   source, destination, protocol and port at the top of the table, reads the table back to check its position, and removes it
@@ -160,7 +160,7 @@ Evidence labels for this section: **documented** (in the vendor's published page
 3. **API user.** Create it as in the quick setup above (*System → Administrators → REST API Admin*, or the CLI commands there): an administrator profile with *System* read-write (needed for ending sessions on FortiOS 7.2.3), *Firewall* policy, address and service read-write, *Network* read, everything else *None*, and trusted hosts limited to the DENIS machine. Generate its token.
 4. **VDOM.** If VDOMs are enabled, name the one that holds the groups; leave empty otherwise.
 5. *Network → Equipment* → **+ Add a connector…** → **Fortinet FortiGate (address group)**: Base URL, VDOM, Block address group name, API token, *Never block these IP addresses* (DENIS itself, the gateway, the FortiGate), and optionally the Quarantine address group name.
-6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes policies on this FortiGate. It is off by default, and DENIS will not create or delete any policy while it is off. A wrong deny rule can cut off traffic.
+6. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes policies on this FortiGate. It is off by default, and DENIS will not create any policy while it is off; a policy it made before is still removed when its action is released. A wrong deny rule can cut off traffic.
 
 ## Quarantine policies example
 
@@ -299,3 +299,15 @@ The console shows a short line under each field and a short note behind its (i).
   ("DENIS's policy ... is still on the FortiGate, but no longer on top ..."); the release removes it. Only a policy that
   is gone closes the action.
 * A flow release that cannot delete or read its service or address objects lists them as left behind at once.
+
+## 4.10.1: changed objects
+
+* **DENIS's object still in the group with another address or type, or one of the two objects of a name block taken out, is
+  a deviation:** the action stays open with a notice. Only a group that holds none of the action's objects closes it.
+* A flow block that lost one of its two policies is a deviation as well, not "cannot tell". So is one whose address objects or
+  service no longer hold the two addresses and the port.
+* **A copy is left alone.** A copy of DENIS's policy under another name is not deleted while DENIS's own is there, or after
+  the release has deleted it. Only when DENIS's name is missing is the other one taken for the renamed policy.
+* **A renamed object is found by DENIS's marker.** When the policy or the address object DENIS made was renamed on the
+  FortiGate, the regular check shows a deviation and the release removes it under the name it has now. That FortiOS shows the
+  new name in the group is documented, not verified.

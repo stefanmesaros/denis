@@ -118,10 +118,10 @@ a device you know is coming. MAC address is optional:
 * Without one, DENIS gives it a private placeholder address (`02:54:42:…`); you can create a new record with
   the real MAC later.
 
-Manually created assets are marked **manual**; an *admin* can delete them. Since 4.5 an *admin* can also delete a
-discovered device that nothing refers to (no rule, exception or watch names it, it is not on the hands-off list or
-part of a device with several interfaces, and no enforcement action, alert or event is about it); seen again, it comes
-back as a new device. A discovered device something refers to is refused (`409`, the answer says what): set its status
+Manually created assets are marked **manual**. An *admin* can delete a device, created by hand or discovered, that
+nothing refers to (no rule, exception, watch, zone or segmentation policy names it, it is not confirmed as a gateway,
+on the hands-off list or part of a device with several interfaces, and no enforcement action, alert or event is about
+it); a discovered device seen again comes back as a new device. A device something refers to is refused (`409`, the answer says what): set its status
 to `retired` instead. The device window offers **Delete** (under **More**) to an administrator for every device but DENIS's own, and shows
 that reason in the dialog when the delete is refused. The delete also removes the device from the running discovery's memory, so its next save does
 not stumble over the missing row.
@@ -217,7 +217,8 @@ the devices of the same site, never across sites:
   value (`mac_conflict`), an expected IP address held by exactly one device now (`ip`), an expected host name (the full name,
   else the first label when it is unique on both sides, `hostname`), a serial number that is not a placeholder and equals the
   device's (`serial`), an asset tag equal to the device's (`asset_tag`). The suggestion keeps the plan's value, the device's
-  value, where the device's value came from (observed, announced by the device, or typed) and when. A record has at most 10
+  value, where the device's value came from (observed, announced by the device, or typed) and when, and every value of the
+  plan that the device contradicts (4.10.1, for each of these reasons). A record has at most 10
   open suggestions.
 * A hardware address that is locally administered (it includes the placeholder `02:54:42:...` of a device added without
   one), or that an administrator marked as used by more than one device, is never evidence. A serial number that is a
@@ -265,7 +266,7 @@ again by every import: it needs a decision, and you can choose "create anyway" f
 lines for one record, or a serial number or tag that two records of the site share, also need a decision (give the `uid`).
 A `uid` that DENIS does not know, or that belongs to a site you may not change, is an error, with the same answer for both.
 The site column takes `local`, a site name or a site id; an empty site cell means the local site (a line with a `uid` keeps the record's site), so someone who may not read the local site must fill it in. You import only into sites you may change; a line that changes nothing in a site you may only read is simply *unchanged*. At most 5,000 lines (and 64 cells a line, 5 MiB) per
-file and 25,000 planned devices per tenant; the line number is the row of the file with the header as row 1, empty rows not counted, so with blank rows it can differ from the number a spreadsheet shows. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or
+file and 25,000 planned devices per tenant; the line number is the row a spreadsheet shows (empty rows count). Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or
 `@`) are exported with a leading apostrophe, which the import takes off again. An import is audited as one row `planned.import`
 with counts and digests, never the content, and wakes the matching. Records made this way have the origin `csv`. The
 existing **Import CSV** of devices (it needs a `mac` column) is unchanged.
@@ -292,13 +293,16 @@ removed the device from the register. Check an address before you give it to a d
 * no device was seen in the network in this time, so DENIS probably does not hear it;
 * the record is younger than the days you chose: DENIS, or the monitoring of this network, started later, or its oldest devices were
   removed. The start is the earliest sighting still kept in this network, so it can only be too late, never too early;
+* DENIS was switched off, or heard no packet at all, for more than 24 hours of this time (this installation's own networks; of the
+  last 90 days at most);
 * a capture interface is not working, the agent does not report, or no device of the whole site was seen for 24 hours;
 * a device in the network used more than about 20 addresses in this time: DENIS keeps the latest 20 of each device;
 * the site holds nearly as many devices as DENIS keeps (45,000 of 50,000);
 * IPv6: a network has too many addresses to count, so only the ones that were seen are listed.
 
 A network that DENIS sees only through mirrored traffic is marked as such: behind a router DENIS sees the router's hardware address
-and may miss the devices. What DENIS cannot notice here: days on which it was switched off in the middle of the period.
+and may miss the devices. What DENIS cannot notice here: days in
+the middle of the period on which an agent did not run.
 
 **The numbers.** *Addresses* is what devices can have in the network (IPv4 without the network and the broadcast address). It is the sum
 of *Seen* and *Without a record*. Two devices seen with one address count as one address; both are listed, the newest first. Networks that

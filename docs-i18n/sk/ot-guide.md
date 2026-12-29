@@ -44,7 +44,7 @@ znova zapnúť.“ s jedným tlačidlom. DENIS ho sám nikdy nevypne: urobí to 
 karte, alebo *Skryť na 30 dní* v Stave) sa zapamätá a návrh sa 30 dní nevráti. Tých 7 dní počíta iba čas
 zachytávania: stroj, ktorý bol vypnutý, ani skok hodín tichý týždeň nevytvorí a počítanie začína od nuly, keď sa
 vidí priemyselná konverzácia alebo priemyselné zariadenie, alebo keď sa dekódovanie znova zapne. MQTT, CoAP a TLS,
-ktoré nie je identifikované ako priemyselné, sa tu ako priemyselné nepočítajú (documented:
+ktoré nie je identifikované ako priemyselné, sa tu ako priemyselné nepočítajú (zdokumentované:
 `src/industrial_quiet.rs`).
 
 Dekodéry stoja na prevádzke, ktorá nie je priemyselná, málo: skôr než dekodér beží, predbežná kontrola portov a
@@ -103,7 +103,7 @@ Dekódované pasívne (nikdy sa nič neposiela):
 | PROFINET IO | UDP 34964 (správa spojení), linková vrstva (DCP Set) | pripájanie riadiacej jednotky k IO zariadeniu, čítanie/zápis záznamov, **DCP nastavenie názvu stanice / IP adresy**, **DCP obnovenie z výroby** | objednávacie číslo, sériové číslo a firmvér (údaje I&M; overené iba na ručne zostavených rámcoch: verejný záznam ukazuje čítanie záznamu, nie jeho odpoveď) |
 | CODESYS V2 / V3 | TCP 1200, 2455, 11740, UDP 1740–1743 | **iba identifikované**: rozpozná sa runtime a zobrazí cesta, nič sa nečíta, nezapisuje ani neriadi v zmysle príkazu | – |
 | IEC 60870-5-104 | 2404 | príkazy (typy 45–64), synchronizácia času, reset | – |
-| Omron FINS | 9600 | čítanie/zápis pamäte/oblasti parametrov/programu, **zápis/vymazanie oblasti programu** (riadiaci príkaz od 4.3), **run/stop** | – |
+| Omron FINS (iba UDP) | 9600 | čítanie/zápis pamäte/oblasti parametrov/programu, **zápis/vymazanie oblasti programu** (riadiaci príkaz od 4.3), **vynútené nastavenie/zrušenie (forced set/reset)** (od 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | iba protokol a relácia (pozri nižšie) | – |
 | MQTT | 1883 | PUBLISH (zápis), SUBSCRIBE (čítanie) | – |
 | CoAP | 5683 | GET (čítanie), POST/PUT/DELETE (zápis) | – |
@@ -201,14 +201,14 @@ switchi nikdy nič nezmenia.
 | Pravidlo | Kedy | Skóre |
 |---|---|---|
 | `ot_new_conversation` | objaví sa cesta klient/server/protokol, ktorá počas učiacej doby neexistovala | 50; +20 zápisy; +25 riadiace príkazy; +10 cieľom je riadiaca jednotka; +10 sám klient je nový (<1 h); −15 iba nadviazanie relácie |
-| `ot_control_command` | DENIS **vidí** STOP/START, nahratie programu, reštart alebo príkaz operate (nie každý príkaz sa dá vidieť: prečítajte si *Obmedzenia, ktoré treba poznať*; stop a stiahnutie S7comm-plus sa nikdy nehlásia). Učením sa nikdy nepotláča | 85 prvýkrát, keď to tento zdroj urobí tomuto cieľu; 45, ak to už urobil; 60 počas učenia; +10 pri priemyselných cieľoch. Opakovania sa držia 10 minút |
+| `ot_control_command` | DENIS **vidí** STOP/START, nahratie programu, reštart alebo príkaz operate (nie každý príkaz sa dá vidieť: prečítajte si *Obmedzenia, ktoré treba poznať*; stop a stiahnutie S7comm-plus sa nikdy nehlásia). Zostavenie spojenia CIP (Forward Open), ktoré robí každý operátorský panel, nie je príkaz (od 4.10.1; starší agent ho ako príkaz hlási, kým sa neaktualizuje). Učením sa nikdy nepotláča | 85 prvýkrát, keď to tento zdroj urobí tomuto cieľu; 45, ak to už urobil; 60 počas učenia; +10 pri priemyselných cieľoch. Opakovania sa držia 10 minút |
 | `ot_goose_conflict` | ten istý **riadiaci blok GOOSE** (`gocbRef`) publikujú dve rôzne zdrojové MAC adresy: sfalšovaný alebo zdvojený publikátor. Kópie PRP (jedna adresa) sa nepočítajú; bloky, ktoré obe adresy publikovali počas učenia, sú bežná prevádzka | 60; +15 vymyslená (lokálne spravovaná) adresa; +10 rôzni výrobcovia; +10 novší publikátor je nový (<1 h). Raz za 6 h na zariadenie, zaradené pod novšieho publikátora; confRev a príznak simulácie sú iba dôkazy |
 | `ot_internet_exposure` | prevádzka priemyselného protokolu medzi zariadením a adresou **mimo miestnej siete** (od 4.3 aj Unitronics PCOM 20256, Red Lion 789, Niagara Fox TLS 4911, MELSEC 5006 cez TCP a EtherNet/IP I/O 2222 cez UDP) | 90, bez učiacej doby; raz za 6 h na zariadenie |
 | `ot_new_function` | **naučená** cesta (klient, riadiaca jednotka, protokol) použije **funkciu, ktorú nikdy nepoužila**: zápis viacerých registrov Modbus na ceste, ktorá iba čítala, nová služba CIP. Posudzuje sa, až keď lokalita aj cesta sú každá aspoň jednu učiacu dobu staré; riadiace príkazy a stiahnutia majú vlastné pravidlá | 30; +25, keď to isté okno nieslo zápisy alebo riadiace príkazy. Raz na cestu za hodinu |
 | `ot_program_upload` | klient **kopíruje program von** z riadiacej jednotky (upload S7comm, upload domény MMS). Nikdy stíšené | 70 prvýkrát, keď to tento klient urobí tejto jednotke; 45, ak to už urobil, alebo počas učenia. Raz na dvojicu za hodinu |
 | `ot_concurrent_masters` | **dvaja klienti zapisujú do jedného priemyselného zariadenia do 10 minút**, z toho jeden nie je zavedený zapisovateľ (cesta, ktorá zapisovala už predtým a je aspoň jednu učiacu dobu stará). Nikdy stíšené | 65; +15 s riadiacimi príkazmi. Redundantná dvojica zavedených zapisovateľov nikdy neupozorní. Raz na zariadenie a dvojicu za 6 h |
 | `ot_identity_changed` | **vlastná identifikačná odpoveď** zariadenia (EtherNet/IP ListIdentity, MMS Identify, PROFINET I&M0, Modbus 43/14) teraz dáva inú **revíziu firmvéru**, **sériové číslo**, produkt alebo výrobcu. Nikdy stíšené | 65 nová revízia; 75 iné sériové číslo/produkt/výrobca; +10 viac polí. Raz na zariadenie a pole za deň; nie počas učenia |
-| `ot_recon` | zariadenie **sa priemyselných zariadení pýta, kto sú** (Modbus 43/17, ListIdentity, Who-Is/Who-Has, MMS Identify, objavovanie OPC UA, čítanie S7 SZL): päť a viac do desiatich minút, alebo prvýkrát vôbec. Objavovatelia z učiacej doby sa naučia s obvyklou veľkosťou prechodu | 65 prechod; +10 začatý v poslednej hodine; 45 prvá požiadavka. Raz na zariadenie za hodinu |
+| `ot_recon` | zariadenie **sa priemyselných zariadení pýta, kto sú** (Modbus 43/17, ListIdentity, Who-Is/Who-Has, MMS Identify, objavovanie OPC UA, čítanie S7 SZL): päť a viac do desiatich minút, alebo prvýkrát vôbec. Objavovatelia z učiacej doby sa naučia s obvyklou veľkosťou prechodu, najviac 256 zariadení za desať minút (4.10.1; predtým 16): zariadenie, ktoré sa bežne pýta viac než toľkých, upozornenie na prechod nevyvolá | 65 prechod; +10 začatý v poslednej hodine; 45 prvá požiadavka. Raz na zariadenie za hodinu |
 | `ot_cross_cell` | **zápis alebo riadiaci príkaz medzi dvoma bunkami** registra („Zóna / bunka“), pričom o dvojici nerozhoduje žiadna politika zón. Cesta, ktorá zapisovala celú učiacu dobu, je naučená | 55; +15 riadenie. Raz na dvojicu za 6 h |
 | `ot_new_protocol` | priemyselné zariadenie **obsluhuje alebo hovorí protokolom, ktorým nikdy nehovorilo**: nový priemyselný protokol alebo IT služba (SSH, Telnet, web, SMB, RDP, VNC, ...) videná v premávke východ–západ. Učí sa na zariadenie počas učiacej doby | 50; +15 obsluhovanie služby vzdialenej správy. Raz na zariadenie a protokol |
 | `ot_remote_access_path` | **RDP, VNC, TeamViewer, AnyDesk alebo RustDesk do riadiacej bunky**: z úrovne Purdue 4+ na úroveň 2 a nižšie (východ–západ), alebo z internetu na úroveň 2 a nižšie alebo na priemyselné zariadenie bez úrovne | 70; 80 z internetu. Raz na cieľ, zdroj a port za 6 h |
@@ -295,7 +295,7 @@ cieľ skóre 45 namiesto 85 a drží sa 10 minút; ak je to u vás rutina, zní�
 | Protokol | jeden protokol (Modbus, Siemens S7, S7comm-plus, EtherNet/IP, DNP3, BACnet, OPC UA, IEC 104, IEC 61850 MMS / GOOSE / Sampled Values, PROFINET IO / DCP, CODESYS, alebo *ľubovoľný TLS* a zabezpečené varianty) alebo ľubovoľný. |
 | Čo | **akákoľvek komunikácia** (aj šifrovaná: pozri nižšie), **ľubovoľný riadiaci príkaz** (stop, štart, nahratie, reštart, operate), **ľubovoľný zápis** (registre, cievky, tagy, nastavené hodnoty) a/alebo **funkcie, ktorých názov obsahuje** slová, ktoré napíšete (`PLC stop`, `write single register`, `0x29`, `restart`). Stačí, keď zodpovedá ktorékoľvek. Formulár ponúka funkcie skutočne videné vo vašej sieti. |
 | Ciele | iba keď je prijímajúce zariadenie jedno z týchto: zariadenia, typy zariadení, značky, siete (adresa, ktorú má teraz, IPv4 alebo IPv6), úroveň Purdue, hodnota „Zóna / bunka“ v registri alebo lokalita. Prázdne = ľubovoľné zariadenie. |
-| Povolení odosielatelia | nikdy pre týchto odosielateľov (rovnaké voľby ako Ciele): napríklad vaša **inžinierska pracovná stanica**. |
+| Povolení odosielatelia | nikdy pre týchto odosielateľov (rovnaké voľby ako Ciele): napríklad vaša **inžinierska stanica**. |
 | Skóre / odstup | skóre, ktoré upozornenie dostane (1-100; vyvolá sa aj pod globálnym minimom, lebo ste o to požiadali), a najviac jedno upozornenie na odosielateľa, cieľ a protokol za toľkoto minút. |
 
 Začnite z hotového („Siemens S7: zastavenie CPU“, „Modbus: ľubovoľný zápis“, „DNP3: reštart“, „BACnet:
@@ -368,9 +368,11 @@ OT).
 ## Vyskúšanie bez závodu
 
 * **`denis replay capture.pcap`** prevedie ľubovoľný ethernetový záznam paketov rovnakými dekodérmi, inventárom a
-  pravidlami, aké používa živý kolektor, a vypíše zariadenia, konverzácie (s použitými funkciami) a upozornenia.
-  Nič sa neukladá. `--subnet` zužuje, čo sa počíta ako miestne; `--learning-secs` nastavuje, ako dlho sa nové cesty
-  prijímajú potichu (predvolene 0, takže každá nová cesta upozorní).
+  pravidlami pre priemyselné konverzácie, aké používa živý kolektor, a vypíše zariadenia, konverzácie (s použitými
+  funkciami) a upozornenia. Pravidlá pre inú prevádzku (spojenia do internetu, skeny) sa na súbor nepoužijú, takže
+  prázdny zoznam upozornení o tej prevádzke nič nehovorí. Odrezaný alebo poškodený súbor sa prečíta až po to miesto a
+  výstup to povie. Nič sa neukladá. `--subnet` zužuje, čo sa počíta ako miestne; `--learning-secs` nastavuje, ako dlho
+  sa nové cesty prijímajú potichu (predvolene 0, takže každá nová cesta upozorní).
 * **Kontrola vzoriek** (skript vlastnej testovacej sady projektu, nie je súčasťou vydaného balíka) stiahne skutočné
   záznamy z verejných zbierok [ICS-pcap](https://github.com/automayt/ICS-pcap) a ITI ICS-Security-Tools (Modbus,
   Siemens S7 a S7comm-plus, IEC 61850 MMS a GOOSE, PROFINET, IEC 104, BACnet, zmena firmvéru EtherNet/IP…) a
@@ -386,13 +388,13 @@ OT).
 
 ## Obmedzenia, ktoré treba poznať
 
-* Dekódovanie je **zámerne plytké**: stačí na to, aby povedalo *aký protokol, kto je server, je to čítanie, zápis
-  alebo zmena stavu*. Jednotlivé tagy/registre nedekóduje, takže nevie povedať, *ktorá* hodnota sa zapísala.
+* Dekódovanie je **zámerne plytké**: stačí na to, aby povedalo *aký protokol, kto je server, je to čítanie, zápis alebo zmena stavu*, a pri Modbuse, ktorých registrov sa zápis týka. Tagy ani hodnoty nedekóduje, takže nevie
+  povedať, *čo* sa zapísalo.
 * **Chýbajúce upozornenie nie je dôkaz, že sa príkaz neposlal.** DENIS dekóduje **po TCP segmentoch**, s malou,
   ohraničenou pomocou pre správy, ktoré sa do jedného segmentu nezmestia; prúdy TCP **neskladá**. Čo presne je
   pokryté:
   * **Viac správ v jednom segmente** (Modbus/TCP, S7comm a ostatné protokoly ISO-on-TCP, EtherNet/IP, DNP3, IEC 104,
-    OPC UA, MQTT): prečíta sa každá úplná správa, najviac 16 na segment, a segment sa hlási ako najsilnejšia správa v
+    OPC UA, MQTT): prečíta sa každá úplná správa, najviac 4 096 na segment, a segment sa hlási ako najsilnejšia správa v
     ňom (riadenie, potom zápis, potom čítanie). Neškodná správa pred príkazom ho neskryje.
   * **Jedna správa rozdelená cez dva a viac segmentov**: drží sa jedna neúplná správa na smer spojenia (najviac 4 KB,
     najviac 30 s, v najviac 1 024 spojeniach, vyhadzuje sa najdlhšie nepoužité) a dokončí ju **ďalší segment v
@@ -415,26 +417,25 @@ OT).
     nesú presne jednu správu na datagram a číta sa iba tá.
   * **Správa rozrezaná IP fragmentáciou** (od 4.1.2) sa poskladá, IPv4 aj IPv6, v ľubovoľnom poradí fragmentov, keď
     datagram ide na priemyselný port alebo z neho prichádza (porty v tabuľke vyššie); ostatná prevádzka sa nikdy
-    neskladá a nefragmentované pakety idú rovnakou cestou ako predtým. Tvrdé limity na zachytávacie vlákno: najviac
-    64 datagramov skladaných naraz a 16 na zdrojovú adresu (nad to sa zahodí najstarší), 1 MB bufferov spolu a 256 KB
-    na zdrojovú IP adresu (od 4.1.3; zdroj nad svojím podielom vytlačí najprv vlastné najstaršie datagramy),
-    64 fragmentov a 65 535 bajtov na datagram a 5 sekúnd od prvého fragmentu po posledný. **Fragmenty, ktoré
-    prepisujú už prijaté bajty inými bajtmi** (úniky overlap a teardrop), alebo dva rôzne konce jedného datagramu
-    zahodia celý datagram a jeho zvyšné fragmenty sa ignorujú: DENIS nikdy neháda, ktorej kópii zariadenie
-    uverí. Presné opakovanie fragmentu sa prijíma. **Drobné fragmenty** sa odmietajú: prvý fragment bez celej
-    hlavičky TCP alebo UDP, alebo fragment iný než posledný s menej než 48 bajtmi. Keď dôjde miesto, datagramy,
-    ktorých prvý fragment neprišiel, idú pred priemyselným, a iná prevádzka priemyselný nikdy nevytlačí. Od 4.1.3:
-    zložený datagram **UDP** sa číta iba po dĺžku v poli UDP, ako ho číta prijímajúce zariadenie (bajty za ňou sa
-    ignorujú; dĺžka UDP pod 8 alebo za datagramom ho zahodí, `malformed`). **Kontrolný súčet** TCP alebo UDP
-    zloženého datagramu sa kontroluje cez pseudohlavičku IPv4 alebo IPv6; nesprávny dekódovanie **nezastaví**
-    (zariadenie, ktorého stack súčty neoveruje, taký príkaz vykoná), počíta sa
-    (`denis_ot_checksum_mismatch_total{reassembled="true"}`) a zobrazí v upozornení Stavu. **Ten istý datagram videný
-    dvakrát** (rovnaké adresy, protokol, IP identifikácia a bajty do 5 sekúnd) pod inou zdrojovou MAC, ako ho
-    doručí zrkadlo, ktoré vidí obe strany smerovača, sa dekóduje raz (`denis_ot_fragments_duplicate_total`); presné
-    opakovanie pod rovnakou zdrojovou MAC sa dekóduje znova. Počítadlá sú na `/metrics`
-    (`denis_ot_fragments_reassembled_total`,
-    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed"}`) a počítajú iba
-    datagramy, ktorých porty sú priemyselné; Stav varuje pri prvom prekrývajúcom sa, drobnom, priveľkom alebo
+    neskladá a nefragmentované pakety idú rovnakou cestou ako predtým. Tvrdé limity na zachytávacie vlákno: najviac 64
+    datagramov skladaných naraz a 16 na zdrojovú adresu (nad to sa zahodí najstarší), 1 MB bufferov spolu a 256 KB na
+    zdrojovú IP adresu (od 4.1.3; zdroj nad svojím podielom vytlačí najprv vlastné najstaršie datagramy), 64
+    fragmentov a 65 535 bajtov na datagram a 5 sekúnd od prvého fragmentu po posledný. **Fragmenty, ktoré prepisujú už
+    prijaté bajty inými bajtmi** (úniky overlap a teardrop), alebo dva rôzne konce jedného datagramu zahodia celý
+    datagram a jeho zvyšné fragmenty sa ignorujú: DENIS nikdy neháda, ktorej kópii zariadenie uverí. Presné opakovanie
+    fragmentu sa prijíma. **Drobné fragmenty** sa odmietajú: prvý fragment bez celej hlavičky TCP alebo UDP, alebo
+    fragment iný než posledný s menej než 48 bajtmi. Keď dôjde miesto, datagramy, ktorých prvý fragment neprišiel, idú
+    pred priemyselným, a iná prevádzka priemyselný nikdy nevytlačí. Od 4.1.3: zložený datagram **UDP** sa číta iba po
+    dĺžku v poli UDP, ako ho číta prijímajúce zariadenie (bajty za ňou sa ignorujú; dĺžka UDP pod 8 alebo za
+    datagramom ho zahodí, `malformed`). **Kontrolný súčet** TCP alebo UDP zloženého datagramu sa kontroluje cez
+    pseudohlavičku IPv4 alebo IPv6; nesprávny dekódovanie **nezastaví** (zariadenie, ktorého stack súčty neoveruje,
+    taký príkaz vykoná), počíta sa (`denis_ot_checksum_mismatch_total{reassembled="true"}`) a zobrazí v upozornení
+    Stavu. **Ten istý datagram videný dvakrát** (rovnaké adresy, protokol, IP identifikácia a bajty do 5 sekúnd) pod
+    inou zdrojovou MAC, ako ho doručí zrkadlo, ktoré vidí obe strany smerovača, sa dekóduje raz
+    (`denis_ot_fragments_duplicate_total`); presné opakovanie pod rovnakou zdrojovou MAC sa dekóduje znova. Počítadlá
+    sú na `/metrics` (`denis_ot_fragments_reassembled_total`,
+    `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed|truncated"}`) a počítajú
+    iba datagramy, ktorých porty sú priemyselné; Stav varuje pri prvom prekrývajúcom sa, drobnom, priveľkom alebo
     vytlačenom datagrame, pri prvom s nesprávnym kontrolným súčtom alebo po sto neúplných. Známe obmedzenia: podiel
     pamäte je na zdrojovú IP adresu, takže odosielateľ s mnohými miestnymi adresami dostane veľa podielov, a za
     limitom 1 MB sa vytlačí najstarší otvorený datagram ktoréhokoľvek zdroja (počíta sa `limit` a varuje sa); kópia
@@ -548,4 +549,4 @@ rozšírenia výrobcu. Tieto časti súboru sa iba skontrolujú na správnu form
   nástroj, sa oplatí nahlásiť. Poznámky, ktoré DENIS o súbore vypíše (duplikáty, adresa, ktorá nie je adresa, adresa
   pre riadiaci blok, ktorý IED nemá), sa zobrazujú pod importom.
 
-<!-- source-sha256: c3f67b9483fa8cca1ae4609b0691bead586b0db360795728d8a64b39e83aca38 -->
+<!-- source-sha256: d8848801b0cf6ab39da0ae822c451ae8761dd9abdeb31948c1213b396fdaf319 -->

@@ -100,18 +100,20 @@ les *cibles* et les *expéditeurs autorisés* d’une règle OT ; jamais une exc
 et signifie exactement ce que la zone signifie : les appareils qui y sont résolus (la première zone correspondante par position, un
 épinglage d’appareil d’abord). À savoir avant de l’utiliser :
 
-* **La règle suit la zone.** Modifier la zone, modifier une autre zone qui lui prend des appareils (la première zone correspondante
-  l’emporte), ou déplacer un appareil (étiquette, champ du registre, niveau Purdue, adresse) change les appareils que la règle couvre, sans
-  aucune modification de la règle. Les attributs propres à l’appareil
-  sont lus au moment de la correspondance, comme pour tout autre sujet de règle ; les définitions de zones sont celles que le moteur de
-  segmentation a compilées à son dernier rechargement (quelques secondes après la modification d’une zone). Le détecteur en direct reconstruit aussi ses zones une fois par
-  minute, un appareil dont l’étiquette, le type ou l’adresse a changé, ou un nouvel appareil dans le réseau d’une zone, est donc jugé dans sa nouvelle
-  zone en moins d’une minute ; un rechargement qui échoue (la base de données a été brièvement indisponible) est retenté 5 secondes plus tard.
+* **La règle suit la zone.** Modifier la zone, modifier une autre zone qui lui prend des appareils (la première zone
+  correspondante l’emporte), ou déplacer un appareil (étiquette, champ du registre, niveau Purdue, adresse) change les
+  appareils que la règle couvre, sans aucune modification de la règle. Les attributs propres à l’appareil sont lus au
+  moment de la correspondance, comme pour tout autre sujet de règle ; les définitions de zones sont celles que le
+  moteur de segmentation a compilées à son dernier rechargement (quelques secondes après la modification d’une zone).
+  Le détecteur en direct reconstruit aussi ses zones une fois par minute, un appareil dont l’étiquette, le type ou
+  l’adresse a changé, ou un nouvel appareil dans le réseau d’une zone, est donc jugé dans sa nouvelle zone en moins
+  d’une minute (jusque-là, ce que fait un nouvel appareil n’est jugé par aucune politique) ; un rechargement qui
+  échoue (la base de données a été brièvement indisponible) est retenté 5 secondes plus tard.
 * **Les placements observés comptent.** Un appareil qui n’est dans une zone que par son adresse (`cidr`) ou par un type détecté est
   couvert comme les autres ; l’aperçu indique combien ne sont dans la zone que de cette façon, puisqu’un appareil peut changer ces éléments
   lui-même.
 * **Les règles IT ne voient que le trafic extérieur.** Une zone dans une règle IT signifie le trafic de ces appareils vers des adresses
-  hors des réseaux que DENIS surveille. La carte, le formulaire et la liste des Politiques sont étiquetés *trafic extérieur seulement*.
+  hors des réseaux que DENIS surveille. La carte, le formulaire et la liste des Politiques sont étiquetés *trafic extérieur uniquement*.
   Les règles OT voient les conversations industrielles décodées entre appareils, est-ouest compris.
 * **Une zone manquante suspend la règle.** Une règle qui nomme une zone qui n’existe pas (supprimée, aucune zone compilée
   encore, ou introuvable après une importation) ne correspond à rien et est affichée comme suspendue sur la page Règles ; elle n’est jamais
@@ -132,10 +134,13 @@ et signifie exactement ce que la zone signifie : les appareils qui y sont résol
   ou *cibles* ne nomme que des zones ne correspond alors à rien, mais une zone dans une liste *jamais pour* ou *expéditeurs autorisés* n’exclut
   personne, cette règle alerterait donc sur davantage. Retirez les sujets de zone avant de rétrograder.
 
-Une `zone_rule` ou une `allow_list` a un **mode** : `alert` (la valeur par défaut une fois enregistrée à la main) ou `record`.
-En mode `record`, les mêmes violations sont enregistrées avec la gravité `info` — visibles dans Événements et dans
-le compte de violations propre à la politique — et ne sont jamais levées en alerte ni envoyées ailleurs. C’est ainsi qu’on essaie une
-politique avant qu’elle puisse déranger quelqu’un.
+Une `zone_rule` ou une `allow_list` a un **mode** : `alert` (la valeur par défaut une fois enregistrée à la main) ou
+`record`. En mode `record`, les mêmes violations sont enregistrées avec la gravité `info` — visibles dans Événements
+et dans le compte de violations propre à la politique — et ne sont jamais levées en alerte ni envoyées ailleurs. C’est
+ainsi qu’on essaie une politique avant qu’elle puisse déranger quelqu’un. Une politique en mode `record` ne passe
+jamais devant une autre (4.10.1) : quand la même connexion enfreint aussi une politique en mode `alert` ou une valeur
+par défaut de frontière, celle-ci lève son alerte, et ce qui est seulement enregistré n’épuise pas les alertes du
+client pour l’heure.
 
 Limites (relevant celles que vos règles avaient avant, sans les retirer) : 500 `it_watch`, 500 `ot_watch`,
 1000 `zone_rule`, 500 `allow_list` (chacune jusqu’à 200 entrées), 64 zones.
@@ -190,10 +195,10 @@ peut être désactivée sur la page Règles si elle devient redondante pour un s
 
 * **Juger le trafic, lever des alertes et résoudre l’appartenance aux zones sont automatiques** — ce sont des
   observations, le même niveau d’exigence que DENIS applique partout ailleurs.
-* **Créer, modifier, réordonner, supprimer ou restaurer une zone ou une politique revient toujours à un
-  administrateur**, par la console, avec un aperçu du changement avant enregistrement et une version
-  ensuite (`revision`, 409 sur une modification périmée, historique et restauration). Aucune nouvelle confirmation par mot de passe —
-  cela change ce que DENIS *dit*, pas le réseau, le même niveau d’exigence que `PUT /api/rules`.
+* **Créer, modifier, supprimer ou restaurer une zone ou une politique revient toujours à un administrateur**, par la
+  console, avec un aperçu du changement avant enregistrement et une version ensuite (`revision`, 409 sur une
+  modification périmée, historique et restauration). Aucune nouvelle confirmation par mot de passe — cela change ce
+  que DENIS *dit*, pas le réseau, le même niveau d’exigence que `PUT /api/rules`.
 * **DENIS n’apprend jamais une politique de lui-même.** Rien ne fait passer de lui-même un trafic observé à « autorisé » ;
   seul l’enregistrement d’une personne crée ou élargit une politique.
 * **Par défaut, rien ici ne bloque ni ne change quoi que ce soit sur le réseau.** Aucune zone, politique ou violation
@@ -220,7 +225,7 @@ peut être désactivée sur la page Règles si elle devient redondante pour un s
   sous le réglage `nac_prompts`, et `GET /api/nac/prompts` montre les valeurs en vigueur. Le réglage de la 4.1 « Proposer de bloquer
   les appareils qui enfreignent ceci » (`offer_block`) est lu comme « préparer ».
 
-  *Verified par rapport à non vérifié :* le comptage, les garde-fous, le choix du connecteur et le stockage sont couverts par des tests avec
+  *Vérifié par rapport à non vérifié :* le comptage, les garde-fous, le choix du connecteur et le stockage sont couverts par des tests avec
   des violations construites à la main et des connecteurs simulés et s’exécutent sur SQLite et PostgreSQL ; rien n’a encore été vu sur un réseau
   réel.
 
@@ -228,15 +233,15 @@ peut être désactivée sur la page Règles si elle devient redondante pour un s
 
 La vue par défaut de l’onglet Zones : une tâche de fond de 5 minutes parcourt `edges`, juge chaque ligne avec le
 même `segmentation::judge` que le détecteur en direct, et groupe le résultat par paire de zones. Une cellule affiche
-*violation* (rouge), *non examiné* (ambre), *autorisé* ou *refusé, rien vu* (vert — la seconde est
+*violation* (rouge), *non examiné* (ambre), *autorisé* ou *refusé, rien observé* (vert — la seconde est
 la cellule qui sert de preuve de conformité : une règle de refus ou un défaut de frontière couvre la paire et rien n’est passé dans
-la fenêtre choisie), *rien vu* (vide — ni règle ni trafic), ou **non couvert** (gris hachuré).
+la fenêtre choisie), *rien observé* (vide — ni règle ni trafic), ou **non couvert** (gris hachuré).
 
 **Non couvert est le seul état à lire attentivement.** Le trafic local ↔ local autre que les protocoles
 industriels décodés n’est visible que là où la comptabilisation est-ouest est activée (Réglages → Interfaces
 de capture ; désactivée par défaut). Une paire de zones d’un même site dont la seule preuve possible est le trafic est-ouest,
-et dont le site ne l’a pas activée, affiche *non couvert* — jamais *rien vu* et jamais *refusé,
-rien vu* — parce que DENIS n’a réellement aucune preuve dans un sens ou dans l’autre. L’en-tête de la matrice le dit en
+et dont le site ne l’a pas activée, affiche *non couvert* — jamais *rien observé* et jamais *refusé, rien
+observé* — parce que DENIS n’a réellement aucune preuve dans un sens ou dans l’autre. L’en-tête de la matrice le dit en
 mots simples dès qu’un site n’est pas couvert. Une paire entre zones qui ne pourrait jamais être observée par une
 paire d’appareils d’un même site (aucun site n’a de membres dans les deux zones) n’est pas soumise à cette condition : elle
 affiche son état ordinaire, puisqu’il n’y avait jamais rien à cacher.
@@ -301,13 +306,15 @@ décision d’un administrateur, prise pour un appareil à la fois.
   listé, sans le bouton. Un blocage fait par l’ancienne requête *Bloquer…* d’un connecteur (jusqu’à la 4.6) n’est plus levé par
   DENIS depuis la 4.9.0 (l’ancien *Débloquer…* répond `410 retired`) : levez-le sur l’appareil, puis fermez l’enregistrement avec
   *Résolu à la main…* ([Application des mesures](enforcement.md)).
-* **Les connecteurs.** Les vingt sortes présentes dans le code sont toutes raccordées : ports de commutateur par SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD via FDM et via FMC,
-  SonicWall, WatchGuard, OPNsense, MikroTik RouterOS (une liste d’adresses et deux règles drop de transfert par l’API REST ; testé seulement
-  sur simulateur, voir `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox et RADIUS Disconnect. Chacun a une
-  page de configuration dans `docs/nac/` (nommée sous les *Notes de configuration* du connecteur). Les pare-feu bloquent une adresse en modifiant un groupe ou une liste qui vous
-  appartient ; UniFi et Meraki bloquent une MAC ; AWS, Azure, Hyper-V et Proxmox déplacent une machine virtuelle dans un groupe ou un pare-feu de quarantaine ; RADIUS met fin à une
-  session. Hormis le contrôle des ports par SNMP, qui a été essayé sur un seul commutateur réel, chacun est étiqueté *Expérimental* (testé
-  seulement sur simulateur) et exige l’interrupteur de laboratoire avant de pouvoir bloquer ; voir [Application des mesures](enforcement.md).
+* **Les connecteurs.** Les vingt-deux sortes présentes dans le code sont toutes raccordées : ports de commutateur par
+  SNMP, FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD via FDM et via FMC, SonicWall,
+  WatchGuard, OPNsense, MikroTik RouterOS (une liste d’adresses et deux règles drop de transfert par l’API REST), NSX-T, UniFi, TP-Link Omada, Meraki, Cisco Catalyst
+  9800, AWS, Azure, Hyper-V, Proxmox et RADIUS Disconnect. Chacun a une page de configuration dans `docs/nac/` (nommée
+  sous les *Notes de configuration* du connecteur). Les pare-feu bloquent une adresse en modifiant un groupe ou une
+  liste qui vous appartient ; UniFi, Omada et Meraki bloquent une MAC ; AWS, Azure, Hyper-V et Proxmox déplacent une
+  machine virtuelle dans un groupe ou un pare-feu de quarantaine ; RADIUS et le Catalyst 9800 mettent fin à une
+  session. Quelles actions sont étiquetées *Expérimental* et exigent les interrupteurs de laboratoire, et lesquelles s’en
+  passent, est indiqué action par action dans la [matrice des capacités](enforcement.md#matrice-des-capacités).
 * **Listes de protection.** Chaque connecteur a sa propre liste *Ne jamais bloquer ces ...* (adresses, MAC, noms de machines virtuelles, identifiants d’instance,
   invités ou cibles). Mettez-y DENIS lui-même, la passerelle et vos hôtes de gestion ; pour Hyper-V et Proxmox, elle doit nommer
   la machine virtuelle ou l’invité dans lequel DENIS s’exécute.
@@ -323,14 +330,14 @@ décision d’un administrateur, prise pour un appareil à la fois.
   DENIS ne peut pas lire ses alertes ou ses appareils, le blocage est refusé sans case. Le fait de cocher est enregistré dans le journal d’audit. Les cibles de machine virtuelle et
   d’instance ne sont pas des adresses, seule leur liste de protection s’applique donc.
 
-**Connecteurs expérimentaux.** La console marque un connecteur *Expérimental* à côté de son nom ; ce qui a été vérifié, où et quand, se trouve dans
-[Validation](nac/validation.md). **Interrupteur de laboratoire :** tant que *Autoriser les connecteurs expérimentaux (usage en laboratoire)* (Réglages →
-Application, administrateurs seulement, audité) est désactivé, ce qui est la valeur par défaut d’une nouvelle installation, DENIS refuse de bloquer
-par un tel connecteur, dans l’aperçu et de nouveau à l’application ; le test, la lecture et la levée fonctionnent toujours. Une installation
+**Actions expérimentales.** La console marque une action *Expérimental* là où elle l’est ; ce qui a été vérifié, où et quand, se trouve dans
+[Validation](nac/validation.md). **Interrupteurs de laboratoire :** tant que *Autoriser les connecteurs expérimentaux (usage en laboratoire)* et *Autoriser les actions
+expérimentales (usage en laboratoire)* (Réglages → Politique de réponse, administrateurs seulement, audité) sont désactivés, ce qui est la valeur par défaut d’une nouvelle
+installation, DENIS refuse une action expérimentale, dans l’aperçu et de nouveau à l’application ; le test, la lecture et la levée fonctionnent toujours. **Une
+action qui n’est pas expérimentale ne consulte pas ces interrupteurs :** celui qui arrête tout nouveau blocage est *Autoriser les administrateurs à bloquer des appareils depuis DENIS*. Une installation
 qui avait déjà un connecteur lors de sa mise à niveau voit l’interrupteur activé une fois, avec un avis dans la console et une
-entrée d’audit (`nac.lab.auto_enabled`), rien ne cesse donc de fonctionner en silence ; un administrateur peut le désactiver. Les sortes
-validées sur du matériel réel sont listées dans une seule table, `VALIDATED_ON_HARDWARE` dans `src/nac_registry.rs` (aujourd’hui : SNMP). Traitez le premier blocage sur chacun comme un essai sur un appareil que vous pouvez vous permettre de perdre, et levez-le pour vérifier le
-chemin du retour. Le contrôle des ports par SNMP a été essayé sur un seul commutateur réel ([Commutateurs](switches.md#ce-qui-est-vérifié-et-ce-qui-ne-lest-pas)).
+entrée d’audit (`nac.lab.auto_enabled`), rien ne cesse donc de fonctionner en silence ; un administrateur peut le désactiver. Traitez le premier blocage par chaque connecteur comme un essai sur un appareil que vous pouvez vous permettre de perdre, et levez-le pour vérifier le
+chemin du retour.
 
 Pour le modèle de sécurité, les cinq actions, la quarantaine, les durées, les autorisations et le tableau de ce que chaque connecteur peut faire,
 voir [Application des mesures](enforcement.md).
@@ -350,4 +357,4 @@ Les zones et les politiques ne bloquent rien d’elles-mêmes. Elles alimentent 
   lui-même, la passerelle, les appareils industriels (OT) ou l’infrastructure réseau, et chaque action automatique est limitée dans le temps
   et auditée. Voir [Application des mesures, automatisation](enforcement.md#automatisation).
 
-<!-- source-sha256: e992a18741f2f0f704feaaad6e55e92c2c0f182c3cbb2fc9f65ef7bb08966a7e -->
+<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->

@@ -84,23 +84,32 @@ správu**.
   **LEEF** (vlastný formát IBM QRadar) alebo obyčajný **JSON** (jeden objekt na správu, pre čokoľvek iné: vlastný
   kolektor, …). Všetky tri majú rovnakú obálku syslog RFC 5424; líši sa iba telo. Pre Elasticsearch/OpenSearch
   použite namiesto smerovania JSON cez syslog kolektor transport **Elasticsearch (Bulk API)** nižšie.
-* **Transport**: **UDP** (jeden datagram na správu, pošli a zabudni), **TCP** (správy oddelené novým riadkom, po
+* **Prenos**: **UDP** (jeden datagram na správu, pošli a zabudni), **TCP** (správy oddelené novým riadkom, po
   zlyhaní sa opakujú, takže nahromadené správy prídu v poradí) alebo **TLS** (TCP zabalené v šifrovaní, obvyklá voľba
-  pri prechode cez čokoľvek iné ako dôveryhodnú LAN alebo VPN). Certifikátu kolektora podpísanému sebou samým sa dá
-  dôverovať bez overenia (výslovná voľba v nastaveniach), keď niet verejnej CA, proti ktorej by sa dal overiť.
+  pri prechode cez čokoľvek iné ako dôveryhodnú LAN alebo VPN). DENIS overuje
+  certifikát kolektora proti svojmu vstavanému zoznamu verejných autorít, nie proti zoznamu operačného systému.
+  Pre kolektor s certifikátom od **vlastnej autority** alebo s certifikátom podpísaným sebou samým vložte ten certifikát (PEM) do
+  nastavení (4.10.1): potom sa dôveruje iba jemu a meno v certifikáte sa stále overuje. Neoverovať vôbec je
+  posledná možnosť, výslovná voľba. Obe platia iba pre syslog cez TLS: certifikát Elasticsearchu sa overuje vždy.
+* **Posielať dĺžku pred každou správou** (4.10.1, TCP a TLS): octet counting, rámcovanie, ktoré cez TLS žiada
+  RFC 5425. Predvolene vypnuté, takže existujúci kolektor dostáva to, čo predtým. Zapnite ho pre kolektor, ktorý cez TLS
+  odmieta správy ukončené novým riadkom, napríklad pre [vstup syslogu](syslog-input.md) iného DENIS.
 * **Streamy**, každý samostatne zapnutý alebo vypnutý:
   * **Udalosti a upozornenia** — všetko, čo detektor vyvolal (rovnako, ako posielalo každé vydanie DENIS pred týmto);
     udalosti úrovne `info` sa preskakujú ako šum pre SIEM.
   * **Zistenia** — trvalé slabiny (softvér po ukončení podpory, známe zneužívané zraniteľnosti, rizikové otvorené
     porty, …). Nemajú prirodzené poradie, preto sa každé pošle raz, pri prvom zistení, a znova, ak zmizne a neskôr sa
-    vráti.
-  * **Auditný záznam** — kto čo v konzole zmenil.
+    vráti. Od 4.10.1 sú to otvorené zistenia stránky Zistenia (pozerá sa na ne každých päť minút): riziko, ktoré
+    niekto prijal, sa neposiela a zistenia o pokrytí kontrolami áno. Jednotlivé riadky importovaného skenera
+    zraniteľností sa neposielajú.
+  * **Auditný záznam** — kto čo v konzole zmenil. Od 4.10.1 má každý záznam aj pole `detail`: podrobnosti zmeny ako
+    text JSON, najviac 1 024 znakov. Môžu menovať ľudí, zariadenia a adresy, nikdy nie heslo ani kľúč.
   * **Incidenty** — jeden záznam na [incident](incidents.md), ktorý bol otvorený, eskalovaný, potvrdený, vyriešený
     alebo znova otvorený, každý s jeho `status` po zmene (a pri vyriešení s jeho `disposition`); nikdy sa neopakuje za
     každé upozornenie, ktoré už bolo poslané vyššie cez **Udalosti a upozornenia**. Od 4.4 tento stream ide cez rovnakú
     doručovaciu frontu ako notifikačné kanály ([Upozorňovanie](alerting.md#čo-sa-stalo-so-správou)): SIEM, ktorý je
     chvíľu nedostupný, dostane záznamy po návrate (až 24 hodín), a záznam, ktorý sa nedá poslať, je uvedený v
-    *Nastavenia → Notifikácie → Doručenia*. Doručenie je aspoň raz: po páde medzi odoslaním a jeho zaznamenaním môže
+    *Nastavenia → Oznámenia → Doručenia*. Doručenie je aspoň raz: po páde medzi odoslaním a jeho zaznamenaním môže
     záznam prísť dvakrát, preto duplicity odstraňujte podľa `incidentId` spolu s akciou a časom.
 
 Správa CEF vyzerá takto (LEEF a JSON nesú rovnaké polia vo vlastnom formáte):
@@ -117,7 +126,7 @@ Správa CEF vyzerá takto (LEEF a JSON nesú rovnaké polia vo vlastnom formáte
 * **O čo sa upozornenie opiera (4.10.0):** upozornenie `remote_access_tool`, `vpn_tunnel_start` alebo
   `ot_remote_access_path` nesie `basis=<value>` (JSON: `"basis"`; ECS: `labels.basis`) s jednou z hodnôt `content`,
   `content_best_guess`, `name`, `protocol_number` alebo `port`. `port` je odhad: videlo sa iba číslo portu.
-  `content_best_guess` je zhoda so signatúrou, ktorá je best guess a zatiaľ nie je overená na skutočnej prevádzke.
+  `content_best_guess` je zhoda so signatúrou, ktorá je najlepší odhad a zatiaľ nie je overená na skutočnej prevádzke.
   Rovnaké slová sú v zhrnutí, napríklad „(odhad z portu, obsah nevidený)“. Upozornenie napísané pred 4.10.0 `basis`
   nemá. `basis` nie je pole slovníka CEF; SIEM, ktorý CEF spracúva prísne, ho ponechá ako rozšírenie. Ostatné druhy
   upozornení ho nenesú.
@@ -127,13 +136,14 @@ Správa CEF vyzerá takto (LEEF a JSON nesú rovnaké polia vo vlastnom formáte
   `update=raised` (JSON: `"update": "raised"`; ECS: `labels.update`). Nahraďte svoju kópiu záznamom, ktorý nesie
   toto označenie. Upozornenie zvýšené pred odoslaním odíde raz, už zvýšené, bez označenia (overené testami v rámci
   procesu s UDP prijímačom). Aktualizačné záznamy idú za streamom udalostí: posielajú sa iba, kým je zapnutý.
+* LEEF nesie vetu záznamu ako `summary` a formát svojho času pomenúva ako `devTimeFormat` (4.10.1).
 * Text zo siete (mená zariadení, názvy hostiteľov) sa escapuje, takže nemôže sfalšovať pole CEF/LEEF ani ďalší
   záznam, v žiadnom z troch formátov.
 * Stav sa zobrazuje v hlavičke (`syslog ok …` / `FAILING`). Od 4.5 cieľ, ktorý zlyháva, zobrazuje `FAILING` s chybou
   (odmietnuté spojenie, expirovaný certifikát) a ponechá čas posledného úspechu; predtým riadok stále hovoril `ok` s
   čoraz starším časom. Počet odoslaných záznamov je od spustenia DENIS.
 * Pri prvom zapnutí exportu každý stream začína od začiatku uloženého: pošle sa celá história udalostí a auditný
-  záznam, až 20 000 záznamov každých 15 sekúnd (documented; voľba „začať odteraz“ sa neponúka).
+  záznam, až 20 000 záznamov každých 15 sekúnd (zdokumentované; voľba „začať odteraz“ sa neponúka).
 * Nastavenia uložené starším vydaním, ktoré novšie už neprijíma (sprísnené pravidlo), ponechajú export bežať ako
   nakonfigurovaný: stránka nastavení menuje, čo je zle (`invalid` v `GET /api/siem`), a riadok v hlavičke zobrazuje
   `FAILING` s textom *Uložené nastavenia exportu SIEM už nie sú platné*, kým sa neopravia a neuložia. Pred 4.5 takéto
@@ -166,7 +176,7 @@ tento transport prijíma.
 * **Elastic URL**: celá základná adresa, napr. `https://es.example.com:9200`. Musí byť `https://` (alebo loopback
   adresa na miestne testovanie). Meno používateľa a heslo v URL (`https://user:pass@…`) sa od 4.5 odmietajú: ukladali
   by sa a zobrazovali v čistom tvare; použite API kľúč. Skôr uložené sa nikdy neukáže späť.
-* **Index alebo dátový stream**: kam sa dokumenty zapisujú, napr. `denis-events`.
+* **Index alebo dátový tok**: kam sa dokumenty zapisujú, napr. `denis-events`.
 * **API kľúč** (voliteľný): posiela sa ako `Authorization: ApiKey <key>`. Ako každé iné tajomstvo v DENIS ho konzola
   nikdy neukáže späť; opätovné uloženie formulára bez jeho prepísania ponechá už uložený a výslovne prázdne pole ho
   vymaže. Od 4.5 sa ukladá zapečatený vo vlastnom riadku (`siem.api_key`) ako ostatné tajomstvá integrácií, takže nie
@@ -184,9 +194,14 @@ ECS pre voľné rozšírené údaje namiesto vymýšľania nových skupín polí
 {"@timestamp":"2026-09-20T21:42:48Z","ecs":{"version":"8.11"},"event":{"kind":"event","category":["network"],"action":"arp_conflict","reason":"192.0.2.10 claimed by two devices","severity":3,"risk_score":85},"message":"192.0.2.10 claimed by two devices","source":{"ip":"192.0.2.130","mac":"02:00:5e:10:00:01"},"host":{"name":"Laptop-42"},"observer":{"product":"DENIS","vendor":"DENIS","type":"network-monitor","version":"2.9.0","hostname":"denis-host"},"labels":{"eventId":"7"}}
 ```
 
-Vlastné chyby Elasticsearch pre jednotlivé dokumenty v hromadnej požiadavke (chybný alebo odmietnutý jeden dokument
-v inak úspešnej odpovedi 200) sa nekontrolujú: zlý dokument nesmie spôsobiť večné opakovanie celého exportu; ak sa
-zdá, že dokumenty chýbajú, hoci exportér hlási `ok`, pozrite sa do logov Elasticsearch.
+Odpoveď Bulk API sa číta pre každý dokument (4.10.1; predtým sa požiadavka s odpoveďou 200 počítala ako doručená, nech
+sa s jej dokumentmi stalo čokoľvek). Dokument, ktorý Elasticsearch odmietne pre neho samotného (400, napríklad pole,
+ktoré nesedí s mapovaním indexu), sa preskočí, zapíše sa s dôvodom do logu DENIS a započíta sa v riadku stavu exportu
+(`refused` v API). Keď sa niektoré dokumenty neprijali z iného dôvodu (429 preťaženie, 401, 403, 5xx), keď bol
+odmietnutý každý dokument, alebo keď odpoveď nie je odpoveďou Bulk API, export sa ukáže ako zlyhávajúci a nič sa
+nepreskočí: dokumenty sa pošlú znova. Každý má id vytvorené z vlastného obsahu (`create` s `_id`), takže ten, ktorý už
+dorazil, sa v indexe neuloží dvakrát. V data streame to platí v rámci jeho aktuálneho podkladového indexu. API kľúč
+potrebuje pre index oprávnenie `create_doc`.
 
 ## Podrobnosti z konzoly
 
@@ -194,4 +209,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 
 * Report je snímka vašej siete v jednom okamihu: zariadenia, zistenia, prijaté riziká, upozornenia, trendy, prehľad súladu a od 4.8.0 sekcia o používaní AI (pozri [Viditeľnosť AI](ai-visibility.md#v-uloženom-reporte)). Reporty sa uchovávajú tu na serveri DENIS, takže môžete otvoriť, stiahnuť alebo vytlačiť ten z minulého mesiaca znova, pre audítora alebo zákazníka.
 
-<!-- source-sha256: cb8c1d1f9bf506d91b9ab9e979ac322025ba4cebf75f5450e50d3ce28848c829 -->
+<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->

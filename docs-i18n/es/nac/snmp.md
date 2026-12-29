@@ -89,11 +89,11 @@ a través de otro switch necesita que ese switch se añada también. El tráfico
    puerto), **Versión de SNMP**.
    * *SNMPv3:* en **Usuario de lectura (para cada consulta)**: **Nombre de usuario** `denis-ro`, **Nivel de seguridad** `authPriv`, **Protocolo de autenticación**
      *SHA-1* (un `sha` a secas en el switch significa SHA-1, no SHA-256), **Contraseña de autenticación**, **Protocolo de privacidad (cifrado)**
-     *AES-128*, **Contraseña de privacidad**. Abra **Permitir que DENIS desactive puertos en este conmutador** e introduzca el **Usuario de escritura (solo control de puertos)**
+     *AES-128*, **Contraseña de privacidad**. Abra **Permitir que DENIS desactive puertos en este switch** e introduzca el **Usuario de escritura (solo control de puertos)**
      `denis-rw` con el mismo nivel y protocolos y sus contraseñas.
-   * *SNMPv2c:* **Comunidad SNMP (solo lectura)**; abra **Permitir que DENIS desactive puertos en este conmutador** e introduzca la
+   * *SNMPv2c:* **Comunidad SNMP (solo lectura)**; abra **Permitir que DENIS desactive puertos en este switch** e introduzca la
      **Comunidad SNMP de escritura**.
-   * Deje **Cisco: tabla de reenvío por VLAN** en *Automático*. Deje marcado **Leer este conmutador con regularidad** (el control de puertos
+   * Deje **Cisco: tabla de reenvío por VLAN** en *Automático*. Deje marcado **Leer este switch con regularidad** (el control de puertos
      necesita que se lea el switch; de otro modo DENIS no podría darse cuenta de que un puerto vuelve).
    * Para la cuarentena: abra **Cuarentena por VLAN**, escriba la **VLAN de cuarentena** (`99`) y marque **He probado
      esta VLAN** solo después de que el paso 2 haya funcionado. Sin la marca, el switch no ofrece cuarentena.
@@ -105,8 +105,8 @@ a través de otro switch necesita que ese switch se añada también. El tráfico
 5. **Pruébelo en un dispositivo inofensivo.** Abra el panel de un cliente de prueba, *Responder…* → *Desactivar puerto*, duración **5 minutos**, escriba
    el nombre del puerto (por ejemplo `Gi1/0/5`), su motivo y su contraseña. Se espera: el cliente pierde el enlace;
    `show interfaces Gi1/0/5 status` dice *disabled*; `show running-config interface Gi1/0/5` muestra `shutdown`. Tras los cinco
-   minutos (más unos 30 segundos) el puerto vuelve solo. Después pruebe **Liberar** antes del final, y **Ampliar…** (la
-   nueva duración cuenta **a partir de ahora**). Para la cuarentena: *Responder…* → mover el puerto a la VLAN de cuarentena;
+   minutos (más unos 30 segundos) el puerto vuelve solo. Después pruebe **Liberar** antes del final, y **Ampliar…** (añada
+   tiempo a lo que queda, o fije un nuevo final a partir de ahora). Para la cuarentena: *Responder…* → mover el puerto a la VLAN de cuarentena;
    `show vlan id 99` enumera el puerto; la liberación lo devuelve a su VLAN exactamente como estaba.
 
 **Si algo falla**
@@ -150,7 +150,7 @@ pero no se han probado. Esta serie no tiene SNMPv3.
   `ifAdminStatus`. Se probó con la comunidad de escritura: se aceptó el SET y se releyó, y el puerto volvió con
   un SET de nuevo a encendido. Un SET con la comunidad de **lectura** no obtiene ninguna respuesta (silencio, no un error) y no cambia nada.
 * No da **ninguna tabla de reenvío, ni LLDP, ni objetos de VLAN**, así que DENIS **no puede ver qué dispositivo está en qué puerto**. Un
-  plan desde el panel de un dispositivo se rechaza con «no forwarding table» hasta que usted ubique el dispositivo en un puerto a mano
+  plan desde el panel de un dispositivo se rechaza con «sin tabla de reenvío» hasta que usted ubique el dispositivo en un puerto a mano
   (más abajo). En este switch **no hay VLAN de cuarentena**.
 
 **Qué debe estar en el camino.** El dispositivo debe estar enchufado a este switch, y DENIS debe llegar a la dirección del switch por
@@ -162,7 +162,7 @@ UDP 161.
    VLAN de gestión si puede: SNMPv2c envía las comunidades sin cifrar.
 2. **En DENIS:** *Red → Equipos → + Añadir un switch…*: **Nombre**, **Dirección**, **Versión de SNMP** *SNMPv2c*, **Comunidad SNMP
    (solo lectura)**. Deje **Cisco: tabla de reenvío por VLAN** como está (no se aplica). Abra **Permitir que DENIS desactive
-   puertos en este conmutador** e introduzca la **Comunidad SNMP de escritura**. Guarde y pulse **Leer ahora**: informa los puertos y ninguna
+   puertos en este switch** e introduzca la **Comunidad SNMP de escritura**. Guarde y pulse **Leer ahora**: informa los puertos y ninguna
    dirección MAC.
 3. **Ajustes → Política de respuesta:** marque *Permitir que los administradores bloqueen dispositivos desde DENIS*. El control de puertos (Red → Equipos, la
    tarjeta de puertos del switch) está validado en este switch. Ubicar un dispositivo a mano es **experimental** y necesita *Permitir
@@ -175,7 +175,7 @@ UDP 161.
    marcar («DENIS cannot verify what is on this port»); escriba el nombre del puerto (`port3`), su motivo y contraseña. El
    cliente pierde el enlace y lo recupera al final, o con **Liberar**.
 
-**Si algo falla:** «no forwarding table» significa que el dispositivo no está ubicado; «learned on more than one port» y similares
+**Si algo falla:** «sin tabla de reenvío» significa que el dispositivo no está ubicado; «learned on more than one port» y similares
 no se aplican aquí. Una ubicación se rechaza cuando el puerto no tiene enlace, cuando es un enlace ascendente o tiene un vecino, o cuando
 otro switch que DENIS lee dice que el dispositivo está en otro sitio. Si un switch responde a una petición más grande con `tooBig`, DENIS pide
 menos filas (este switch lo hace).
@@ -191,7 +191,7 @@ menos filas (este switch lo hace).
 * **Una duración** (minutos, horas, días o permanente; el valor predeterminado es una hora). Una acción permanente necesita una marca. Cuando
   se acaba el tiempo, DENIS vuelve a poner el puerto, aunque el control de puertos esté apagado; el trabajo de caducidad espera 30 segundos más
   que el tiempo fijado y solo se ejecuta en el nodo HA activo.
-* **Ampliar** fija el nuevo final **a partir de ahora** (no sumado al final antiguo) y necesita su contraseña. **Liberar** no necesita contraseña.
+* **Ampliar** añade tiempo a lo que queda o fija un nuevo final a partir de ahora ([cómo](../enforcement.md#respuestas-activas)) y necesita su contraseña. **Liberar** no necesita contraseña.
 * **Desviaciones:** un puerto que alguien haya cambiado entretanto (`no shutdown`, otra VLAN) se registra como *eliminado en otro sitio* y
   DENIS nunca lo vuelve a cambiar. Una respuesta que no llegó deja la acción *sin confirmar*: use **Comprobar ahora**.
 * **Persistencia:** el cambio está solo en la configuración en ejecución; DENIS nunca la guarda. Un reinicio del switch devuelve el puerto a
@@ -204,7 +204,7 @@ menos filas (este switch lo hace).
    reutilice la de solo lectura para las consultas). Restrínjala a una lista de acceso que permita solo la dirección del servidor de DENIS y, si
    el switch admite vistas SNMP, a escribir solo `ifAdminStatus` (en un switch Cisco también `vmVlan`,
    `1.3.6.1.4.1.9.9.68.1.2.2.1.2`, para el traslado a la VLAN de cuarentena).
-2. *Red → Equipos* → edite el switch → abra «Permitir que DENIS desactive puertos en este conmutador» →
+2. *Red → Equipos* → edite el switch → abra «Permitir que DENIS desactive puertos en este switch» →
    introduzca el usuario de escritura y sus contraseñas (SNMPv3) o la comunidad de escritura (SNMPv2c).
 3. *Ajustes → Política de respuesta*: active «Permitir que los administradores bloqueen dispositivos desde DENIS».
 
@@ -273,10 +273,11 @@ leerse con regularidad.
 
 ### Desactivar puerto (`if_admin_status`)
 
-Los mismos rechazos, la misma relectura de la tabla de reenvío y las mismas advertencias que marcar (varios dispositivos, un vecino
-que no es un switch, nada visto) que el botón antiguo. Está validado en el Catalyst 2960-X y antes se validó
-para el SET y la relectura en el switch D-Link (2026-10-01). Datos de deshacer: el puerto estaba **encendido** (DENIS nunca desactiva un
-puerto que ya está apagado).
+Los mismos rechazos, la misma relectura de la tabla de reenvío y las mismas advertencias que marcar (varios
+dispositivos, un vecino que no es un switch, nada visto) que el botón antiguo, y desde la 4.10.1 una por un servidor
+DNS o de directorio detrás del puerto. Está validado en el Catalyst 2960-X y antes se validó para el SET y la
+relectura en el switch D-Link (2026-10-01). Datos de deshacer: el puerto estaba **encendido** (DENIS nunca desactiva
+un puerto que ya está apagado).
 
 ### Cuarentena por VLAN (`access_vlan`)
 
@@ -318,7 +319,9 @@ con su propia activación expresa, prueba de escritura, comprobaciones y relectu
 * un puerto **ya en la VLAN de cuarentena**;
 * sin VLAN de cuarentena configurada para el switch, o sin la marca de *probada*.
 
-Una advertencia que debe marcar: un dispositivo **OT** detrás del puerto (perfil de ruido OT), y los casos de arriba marcados como advertencias.
+Una advertencia que debe marcar: un dispositivo **OT** detrás del puerto (perfil de silencio OT), y los casos de arriba
+marcados como advertencias. También es una advertencia así un **servidor DNS o de directorio** detrás del puerto, para
+la cuarentena y para *Desactivar puerto* (4.10.1, código `server_behind_port`): sale de la red con el puerto.
 
 **Rebote** (desactivado de forma predeterminada). El diálogo puede apagar y encender el puerto una vez tras el traslado (`ifAdminStatus` down y luego up)
 para que el dispositivo pida de nuevo una dirección, y hace lo mismo tras el traslado de vuelta. Déjelo apagado para un dispositivo con una
@@ -361,7 +364,7 @@ switch real.
   `eth0`, `oobm` y `mgmt-intf` son el puerto de gestión del switch y se rechazan. También el puerto que tiene la dirección por la que DENIS
   llega al switch (`ipAdEntIfIndex`, solo IPv4), un puerto enrutado.
 * **Una sola secuencia de escritura por switch cada vez.** Un bloqueo, una liberación y la prueba de escritura estándar de un switch se esperan
-  unos a otros (un bloqueo o una liberación espera hasta 30 segundos y después sigue). La prueba de escritura nunca elige un puerto sobre el que haya una
+  unos a otros (un bloqueo o una liberación espera hasta 30 segundos y después se rechaza antes de enviar nada; antes de la 4.6.1 seguía). La prueba de escritura nunca elige un puerto sobre el que haya una
   acción activa de DENIS.
 * **Una segunda acción sobre un puerto** se rechaza con lo que DENIS está haciendo ahí: desactivado, movido a la VLAN de cuarentena, o una prueba
   de escritura en curso.
@@ -369,8 +372,7 @@ switch real.
   también el protocolo de autenticación, el protocolo de privacidad y la contraseña de privacidad. Tras actualizar a la 4.5, vuelva a ejecutar la
   prueba de escritura genérica en un switch SNMPv3 que use el control genérico.
 
-Sin cambios: DENIS sigue sin darse cuenta de un reinicio del switch como tal (la siguiente relectura informa el cambio como hecho en
-otro sitio), y no mira si alguien guardó la configuración en ejecución.
+DENIS se da cuenta de un reinicio del switch en la siguiente relectura (vea arriba, sobre el puerto que vuelve tras un reinicio del switch); no mira si alguien guardó la configuración en ejecución.
 
 ### Qué está verificado y qué no
 
@@ -413,8 +415,8 @@ Todo esto, comprobado cuando se hace el plan y de nuevo justo antes de la escrit
    `nac.generic.control`.
 2. **La prueba de escritura genérica se ha superado** en este switch tal como está ahora (más abajo). Una dirección nueva, una credencial de escritura nueva o una
    marca o modelo distintos en las respuestas del switch dejan la prueba obsoleta, y DENIS rechaza hasta que vuelva a superarse.
-3. **Se permiten las acciones experimentales** (*Ajustes → Aplicación*, *Permitir acciones experimentales (uso de laboratorio)*), salvo que el
-   modelo esté en la tabla de validados (hoy vacía).
+3. **Se permiten las acciones experimentales** (*Ajustes → Política de respuesta*, *Permitir acciones experimentales
+   (uso de laboratorio)*), salvo que el modelo esté en la tabla de validados (hoy vacía).
 4. **Lo pide una persona.** Una regla o Autopilot nunca usan el control genérico.
 5. **DENIS puede demostrar que el puerto es un puerto de acceso**, a partir de lo que responde el propio switch (vea
    [switches.md](../switches.md#cualquier-switch-gestionado-con-snmp-estándar-experimental-43)):
@@ -502,4 +504,23 @@ switch respondió el SET sin error; ninguna respuesta, o una respuesta que no co
 propia frase del SET (documentado a partir del código; que una comunidad errónea se responda con silencio es un comportamiento documentado de SNMP, mejor estimación
 para un switch concreto).
 
-<!-- source-sha256: 5525405a9f5316981ef0b52799fe65fa476f065fc802b0f8227a5b51d238fdef -->
+## 4.10.1: un apagado y encendido del puerto que no terminó
+
+Documentado a partir del código; no probado deteniendo DENIS con un switch real.
+
+Una cuarentena o su liberación puede apagar y encender el puerto. Cuando DENIS se detiene, o pierde su concesión,
+entre las dos mitades, el puerto queda apagado por culpa de DENIS. Ahora esto se reconoce en una liberación igual que
+en la cuarentena: la acción no está «liberada» mientras el puerto está apagado, la comprobación periódica lo muestra
+como desviación, y la siguiente liberación enciende el puerto. Un puerto que apagó una persona después de un apagado y
+encendido completos sigue apagado, como antes. Cuando el switch no dice si el puerto está encendido, un paso lo dice;
+no se registra como «apagado».
+
+## 4.10.1: un servidor DNS o de directorio detrás del puerto
+
+Apagar un puerto y moverlo a la VLAN de cuarentena advierten cuando hay un servidor DNS o de directorio (Active
+Directory) detrás del puerto: uno cuyo tipo puso una persona, o uno que solo lo parece por un puerto abierto o un tipo
+deducido. Para seguir, marque la advertencia; la automatización nunca lo hace. Cuando no se pueden leer los detalles
+de un dispositivo detrás del puerto, el plan rechaza. Un servidor que se conoció entre el plan y la aplicación detiene
+la aplicación, y no se envía nada al switch.
+
+<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->

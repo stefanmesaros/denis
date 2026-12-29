@@ -3,12 +3,11 @@
 *Traducción automática, no revisada por un hablante nativo; prevalece la [página en inglés](../../docs/threat-lists.md).*
 
 Las listas de amenazas son listas de direcciones, redes, nombres de dominio y direcciones web que usted mismo añade, junto a
-las fuentes de *Ajustes → Datos de software → Fuentes de listas de amenazas*, leídas de un archivo que pega o sube, de una
+las fuentes de *Ajustes → Datos → Fuentes de listas de amenazas*, leídas de un archivo que pega o sube, de una
 dirección web, de un servidor TAXII 2.1 o de un feed MISP. DENIS no trae ninguna lista y no descarga nada de una lista que
 usted no haya creado. Las listas que añada son responsabilidad suya. Esta página describe lo que existe en esta versión: las
 listas, sus límites y su API de ajustes, la pantalla donde se gestionan, los formatos y las reglas de descarga, las reglas de
-detección que las usan y lo que cuesta. Bloquear a partir de una lista llega en un paso posterior; la pantalla ya guarda la
-elección de la acción.
+detección que las usan, el bloqueo a partir de una lista y lo que cuesta.
 
 ## Listas, límites y la API de ajustes
 
@@ -95,12 +94,12 @@ descargó por última vez, el último error, cuántas entradas de cada tipo cont
 
 La API da a cada lista un `state` con un `reason` y unas `next_actions` (4.5): `all_off` (el interruptor global está apagado;
 siguiente acción `enable_lists`), `off` (`enable`), `fetching`, `problem` (`refresh` o `send_entries`, y `edit`),
-`waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `stale` y `working`. `rule_off` se dice en lugar
+`waiting_first_fetch` (`refresh`), `no_entries` (`send_entries`), `rule_off`, `rule_unknown` (4.10.1), `stale` y `working`. `rule_off` se dice en lugar
 de `working` cuando no se ejecuta ninguna regla de detección que use los tipos de entrada de la lista: motivo
 `rule_not_switched_on` para una regla que es nueva en esta versión y que nadie ha activado todavía (en una actualización las
 tres reglas de listas llegan desactivadas), `rule_switched_off` para una desactivada; siguiente acción `open_rules`. Basta con
-que se ejecute una regla (una lista de nombres y direcciones con la regla de direcciones activada no está en `rule_off`).
-`stale` se dice en lugar de `working` para una lista descargada cuya última descarga correcta tiene más de tres intervalos y
+que se ejecute una regla (una lista de nombres y direcciones con la regla de direcciones activada no está en `rule_off`). `rule_unknown` (motivo `rules_unreadable`) se dice ahí cuando no se pudieron leer los ajustes
+de las reglas, así que DENIS no puede saber si alguna regla usa la lista. `stale` se dice en lugar de `working` para una lista descargada cuya última descarga correcta tiene más de tres intervalos y
 una hora (motivo `no_recent_success`, siguiente acción `refresh`); una lista pegada o subida nunca está obsoleta.
 
 **Límites** (puede bajar el total, no puede subir ninguno): 100 listas; 500 000 entradas en una lista; 2 000 000 de entradas en
@@ -189,16 +188,14 @@ son problema.
 
 ### Texto sin formato
 
-Una entrada por línea. Se admiten: una dirección IPv4 o IPv6, una red en notación CIDR (`203.0.113.0/24`), un nombre DNS, una
-URL con esquema (`http`, `https`, `ftp`) o sin él (`bad.example/path`), `address:port` y `name:port` (se descarta el puerto),
+Una entrada por línea. Se admiten: una dirección IPv4 o IPv6, una red en notación CIDR (`203.0.113.0/24`), un nombre DNS, una URL con esquema (`http`, `https`) o sin él (`bad.example/path`, leída como `http`), `address:port` y `name:port` (se descarta el puerto),
 `*.example.com` y `.example.com` (el nombre y todo lo que hay debajo), y líneas de archivo hosts (`0.0.0.0 bad.example`, se toma
 cada nombre después de la dirección; `localhost` y similares se saltan). Las formas desarmadas se leen como la real:
 `hxxp://`, `hxxps://`, `evil[.]example`, `evil(.)example`, `evil[dot]example`, `[:]`, `[://]`.
 
 Las líneas de comentario empiezan por `#`, `;` o `//`; un ` # note` o ` ; note` después de una entrada se corta. De una línea
 corriente solo se usa el primer elemento. Se saltan y se cuentan: las líneas demasiado largas o que no sean UTF-8, los nombres
-de una sola palabra (`localhost`, hashes), las direcciones no válidas (`999.1.1.1`) y otros esquemas de URL (`javascript:`,
-`file:`).
+de una sola palabra (`localhost`, hashes), las direcciones no válidas (`999.1.1.1`) y otros esquemas de URL (`ftp:`, `javascript:`, `file:`).
 
 ### CSV y otros textos delimitados
 
@@ -294,7 +291,7 @@ credencial sellada una vez por lista.
 
 ## Usar la pantalla
 
-*Ajustes → Datos de software → Fuentes de listas de amenazas*, debajo de las fuentes integradas (abuse.ch, Spamhaus, Tor), el
+*Ajustes → Datos → Fuentes de listas de amenazas*, debajo de las fuentes integradas (abuse.ch, Spamhaus, Tor), el
 grupo **Sus propias listas**. Solo administradores; un editor o un lector ven en su lugar una nota breve.
 
 **La parte superior.** *Usar mis propias listas* es el interruptor de todas sus listas (apagado: no se compara ni se descarga
@@ -354,9 +351,10 @@ un bloqueo de una lista».
 
 ## Qué hace un bloqueo de una lista (4.5, Experimental)
 
-Una lista cuya acción es *Alertar y preparar un bloqueo* convierte cada entrada coincidente en **un bloqueo preparado** en
-*Esperando su aprobación* (Responder; como máximo 50 en espera; se cierran tras los días habituales sin aprobación). Nunca se
-ejecuta por sí solo: usted lo abre, lee el plan y da su contraseña.
+Una lista cuya acción es *Alertar y preparar un bloqueo* convierte cada entrada coincidente en **un bloqueo
+preparado** en *Esperando su aprobación* (Responder; como máximo 50 en espera, y desde la 4.10.1 como máximo 10 para
+un mismo dispositivo; se cierran tras los días habituales sin aprobación). Nunca se ejecuta por sí solo: usted lo
+abre, lee el plan y da su contraseña.
 
 * Un **nombre** listado: *Bloquear dominio* en el cortafuegos o router que pueda bloquear por nombre (FortiGate, Palo Alto,
   MikroTik; UniFi y Omada no pueden, vea [Medidas de aplicación](enforcement.md)). Es un bloqueo **para toda la red**: todos los
@@ -371,11 +369,15 @@ ejecuta por sí solo: usted lo abre, lee el plan y da su contraseña.
 * DENIS nunca prepara un bloqueo de un nombre que protege (sus propios puntos de conexión, los resolutores públicos, el nombre
   propio del conector, sus nombres protegidos).
 
-Una lista puesta en *Bloqueo automático* aplica por sí sola un bloqueo de **nombre**, **Experimental y desactivado de forma
-predeterminada**: solo mientras la aplicación automática de medidas está activada con los dos interruptores de laboratorio, en un
-equipo que ofrezca el bloqueo por nombre, durante un tiempo limitado, dentro del límite por hora de acciones automáticas, como
-máximo una vez por nombre y día, y nunca cuando el plan tiene una advertencia o un rechazo (por tanto, nunca el recurso a las
-direcciones). Cada uno se audita (`nac.automation.lists.run`) y se anuncia con un enlace para deshacer.
+Una lista puesta en *Bloqueo automático* aplica por sí sola un bloqueo de **nombre**, **Experimental y desactivado de
+forma predeterminada**: solo mientras la aplicación automática de medidas está activada con los dos interruptores de
+laboratorio, en un equipo que ofrezca el bloqueo por nombre, durante un tiempo limitado, dentro del límite por hora de
+acciones automáticas, como máximo una vez por nombre y día, y nunca cuando el plan tiene una advertencia o un rechazo
+(por tanto, nunca el recurso a las direcciones). Cada uno se audita (`nac.automation.lists.run`) y se anuncia con un
+enlace para deshacer. Un motivo que puede pasar (el cortafuegos no responde, el límite por hora está agotado) se
+vuelve a intentar hasta cinco veces, cada vez tras una espera más larga (4.10.1). Cuando DENIS desiste, escribe
+`nac.automation.lists.skipped` en el registro de auditoría y envía un mensaje, y el bloqueo preparado queda para una
+persona.
 
 ## Descarga segura
 
@@ -428,12 +430,15 @@ lista registra un error breve, por ejemplo `fetch: server answered HTTP 503`, `f
 `limit: ...`. El error nunca contiene la dirección, una cadena de consulta ni la credencial. La lista muestra cuándo funcionó por
 última vez (`last_ok_at`), el último error y cuándo le vuelve a tocar (`next_fetch_at`).
 
-**Orígenes sin cambios.** La siguiente descarga de un solo archivo pregunta «¿ha cambiado desde este `ETag` / `Last-Modified`?». Si
-la respuesta es «no», las entradas se quedan y, como siguen listadas, cuentan como vistas de nuevo, así que un feed que no cambia
-nunca envejece. Una lista TAXII pide solo lo añadido después del cursor de su última descarga completa; un feed MISP lee solo los
-eventos cambiados desde su última descarga completa. Estas descargas incrementales **añaden**: una entrada que el origen haya
-quitado desde entonces sale de la lista por el límite de antigüedad, no de inmediato. (Fije un límite de antigüedad en esas
-listas.)
+**Orígenes sin cambios.** La siguiente descarga de un solo archivo pregunta «¿ha cambiado desde este `ETag` /
+`Last-Modified`?». Si la respuesta es «no», las entradas se quedan y, como siguen listadas, cuentan como vistas de
+nuevo, así que un feed que no cambia nunca envejece. Una lista TAXII pide solo lo añadido después del cursor de su
+última descarga completa; un feed MISP lee solo los eventos cambiados desde su última descarga completa. Estas
+descargas incrementales **añaden**: una entrada que el origen marca como retirada (STIX `revoked`, MISP `deleted`)
+sale de la lista con la siguiente descarga (desde la 4.10.1); una que el origen quitó sin decir nada sale por su
+propio `valid_until` o, cuando no tiene, por el límite de antigüedad. (Fije un límite de antigüedad en esas listas.)
+Desde la 4.10.1 DENIS lee un origen así desde el principio tres veces dentro del límite de antigüedad, de modo que una
+entrada que el origen sigue listando no envejece; de un feed MISP son los 1000 eventos más recientes.
 
 **El punto desde el que continuar.** El cursor que envía un origen (la fecha `X-TAXII-Date-Added-Last` de TAXII, la hora del evento
 MISP más reciente) se comprueba antes de conservarlo: debe ser una hora válida (para TAXII `YYYY-MM-DDTHH:MM:SS[.fraction]Z`), no
@@ -502,10 +507,8 @@ dispositivo y la evidencia. Los detalles, las puntuaciones y los falsos positivo
   de una pasada que ha alcanzado el límite por hora, no gastan esos intentos.
 * **Por cliente.** Las reglas leen las listas de su propia instalación (en un servidor con inquilinos, de su propio inquilino) y
   ninguna otra.
-* **Para la captura de nombres de servidor y peticiones HTTP sin cifrar** (un paso posterior), el comparador ya tiene su punto de
-  entrada, `Detector::list_names`, que recibe un lote de valores `Sighting` (`threat_lists::sighting`): el nombre, cómo se vio
-  (`lookup`, `tls_name`, `http`), el cliente, la dirección del servidor y, para HTTP, el destino de la petición. El lado de la captura
-  los construye y lo llama; ninguna regla cambia.
+* **Los nombres de servidor y las peticiones HTTP sin cifrar** se juzgan también donde su captura está activada: vea
+  [Leer nombres de servidor y direcciones web](#leer-nombres-de-servidor-y-direcciones-web-opcional).
 
 ### Usar una lista en sus propias reglas
 
@@ -531,8 +534,7 @@ instalación), actualizarla y eliminarla, pero no cambiar su origen. El MSP pued
 ### La pista de flujo a nombre
 
 Un flujo solo lleva direcciones, así que un flujo nunca puede coincidir con un nombre. Para ayudar a leer una alerta, DENIS guarda en
-memoria, por dispositivo, las direcciones con las que le respondieron por DNS, y para qué nombres, durante diez minutos (el DNS pasivo
-no registra el tiempo de vida propio de la respuesta, así que se suponen cinco minutos más cinco de gracia). Está acotado: como máximo
+memoria, por dispositivo, las direcciones con las que le respondieron por DNS, y para qué nombres, durante diez minutos (cinco minutos más cinco de gracia; el tiempo de vida propio de la respuesta no se usa aquí). Está acotado: como máximo
 128 direcciones por dispositivo y 50 000 en total (un mapa lleno rechaza entradas nuevas y las cuenta), no se escribe nada en la base
 de datos y un reinicio lo vacía.
 
@@ -619,8 +621,8 @@ igual más tarde:
 * **Conexión**: el dispositivo y su dirección, la dirección remota, el puerto de servicio y el protocolo, los bytes enviados y recibidos en
   esa ventana de 10 segundos (como los ve el dispositivo), el total de paquetes (las dos direcciones juntas), la ventana y el agente (o la
   captura propia de este servidor) que la vio. No se registra en esta versión, y así se dice: el puerto de origen, los paquetes por
-  dirección, el primer y el último paquete dentro de la ventana, si se completó un establecimiento de conexión TCP, la interfaz de captura,
-  el TTL de DNS y la cadena CNAME.
+  dirección, el primer y el último paquete dentro de la ventana, si se completó un establecimiento de conexión TCP y la interfaz de captura.
+  (El tiempo de vida de DNS y la cadena CNAME se registran desde la 4.10.0 con el propio nombre, vea [DNS pasivo](passive-dns.md#tiempo-de-vida-y-cadena-cname).)
 * **Dominio o servicio**: cada nombre con su fuente. *SNI TLS observado* y *Host HTTP observado* son nombres que la captura de nombres leyó
   en una conexión de este dispositivo a esta dirección. *Correlacionado por DNS (inferido)* es un nombre para el que a este dispositivo le
   dieron la dirección mediante DNS pasivo: una inferencia, nunca «el dispositivo visitó este sitio»; cuando varios nombres apuntan a la
@@ -727,4 +729,4 @@ en el sitio de referencia de 1000 dispositivos, con una lista de 50 000 nombres 
   supera cuatro veces su presupuesto en tres de seis ventanas. La asignación del mapa de pistas se suma al techo del estado de las reglas
   nuevas (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: 253d5eb1a72bccda953f65fc7f33df48cdf0a598d7b773e515591df0b18ab9d7 -->
+<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->

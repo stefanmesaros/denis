@@ -42,7 +42,7 @@ describe en [Exportación y SIEM](export.md).
   3164 no tienen año ni zona (documentado) y los relojes de los equipos se desvían. Toda ventana y todo «cuándo» es la
   hora en que DENIS recibió la línea (verificado).
 * **Solo la instalación principal.** Los inquilinos alojados no tienen receptor y su consola lo dice; un agente no
-  recibe ni reenvía syslog en 4.8.0: los equipos de la sede de un agente envían al maestro (TLS es la elección sensata
+  recibe ni reenvía syslog en 4.8.0: los equipos del sitio de un agente envían al maestro (TLS es la elección sensata
   por una WAN) o a un relé que reenvía (verificado).
 * **No está en 4.8.0:** líneas de DHCP, VPN, asociación Wi-Fi y tráfico de cortafuegos, líneas que un administrador
   enseñe a leer a DENIS, listas de revocación para certificados de cliente, RELP, y la combinación de las líneas de
@@ -139,13 +139,14 @@ para copiar*, en la consola, muestra lo mismo con su dirección y sus puertos ya
 * **Formatos:** RFC 5424 y RFC 3164 tal como los escriben los remitentes. DENIS guarda los campos del encabezado
   (facility, severity, host name, app name, process id, message id) recortados a las longitudes de RFC 5424 y, en una
   línea reconocida, los campos con tipo.
-* **Límites** (verificado, `src/syslog_in/limits.rs`): se leen como máximo 8192 octetos de un mensaje y se guardan como
-  máximo 1024 caracteres (una línea más larga se marca como cortada); una trama TCP que anuncie más de 65 536 octetos
-  cierra la conexión; como máximo 64 conexiones TCP y 64 TLS, 8 por dirección; 10 minutos de inactividad cierran una
-  conexión TCP o TLS; una entrada de remitente puede enviar 1000 líneas por segundo (una ráfaga de 4000) y el receptor
-  entero 5000 (20 000). **Por encima del presupuesto, las líneas UDP se descartan y se cuentan; TCP y TLS se
-  ralentizan** (el búfer del propio remitente retiene las líneas), así que elija TCP o TLS para un cortafuegos con
-  mucha actividad.
+* **Límites** (verificado, `src/syslog_in/limits.rs`): se leen como máximo 8192 octetos de un mensaje y se guardan
+  como máximo 1024 caracteres (una línea más larga se marca como cortada); una trama TCP que anuncie más de 65 536
+  octetos cierra la conexión; como máximo 64 conexiones TCP y 64 TLS, 8 por dirección, y una entrada de remitente como
+  máximo la mitad de ellas cuando hay varias listadas; 10 minutos de inactividad cierran una conexión TCP o TLS (30
+  segundos para una que aún no ha enviado nada, mientras al menos la mitad de las conexiones de su entrada estén
+  abiertas); una entrada de remitente puede enviar 1000 líneas por segundo (una ráfaga de 4000) y el receptor entero
+  5000 (20 000). **Por encima del presupuesto, las líneas UDP se descartan y se cuentan; TCP y TLS se ralentizan** (el
+  búfer del propio remitente retiene las líneas), así que elija TCP o TLS para un cortafuegos con mucha actividad.
 
 ## Equipos reconocidos
 
@@ -186,6 +187,8 @@ Cosas que conviene saber:
 * La redacción de FortiGate y MikroTik difiere entre versiones. Hasta que se haya leído una línea de su equipo, trate
   una regla silenciosa como «nada coincidió», no como «no pasó nada».
 * Un nombre de aplicación `sshd-session` (OpenSSH 9.8 y posteriores) se lee como `sshd` (verificado en las pruebas).
+* Una frase de `sshd` cuenta solo al principio del mensaje: un nombre de usuario que escribió un extraño no puede
+  decir que alguien inició sesión (4.10.1, verificado en las pruebas).
 
 ## TLS y certificados
 
@@ -209,17 +212,19 @@ primero por su dirección, antes de que empiece cualquier protocolo de enlace.
   huella SHA-256 del certificado desde la tarjeta.
 * **Certificados de cliente (opcional).** *No se piden* es lo predeterminado: TLS da entonces confidencialidad y
   demuestra a DENIS ante el remitente, y el remitente se sigue juzgando por su dirección. *Obligatorio*: el remitente
-  debe presentar un certificado que encadene a uno de los certificados de CA que usted pegue (como máximo 8) **o** cuya
-  huella SHA-256 usted liste (como máximo 64). Obligatorio con ambas listas vacías se rechaza. Un certificado caducado
-  se rechaza. Una línea que llegó por TLS de un remitente que demostró un certificado se muestra como «el remitente
+  debe presentar un certificado que encadene a uno de los certificados de CA que usted pegue (como máximo 8) **o**
+  cuya huella SHA-256 usted liste (como máximo 64). Obligatorio con ambas listas vacías se rechaza. Un certificado
+  caducado se rechaza; una CA listada que ha caducado desde entonces sigue en la lista sin retener otro cambio (desde
+  la 4.10.1). Una línea que llegó por TLS de un remitente que demostró un certificado se muestra como «el remitente
   demostró su certificado». **Sigue siendo una línea notificada**: un remitente legítimo puede equivocarse o estar
   tomado.
 * **No hay lista de revocación.** Para dejar de confiar en un certificado, quite su CA o su huella. Guardar la lista de
   CA la *sustituye*, y DENIS no vuelve a mostrar los textos de las CA, así que pegue de nuevo todas las CA que aún
   quiera.
-* **Límites.** Como máximo 16 protocolos de enlace a la vez, 10 segundos para cada uno. Los protocolos de enlace
-  fallidos se cuentan por motivo (sin certificado de cliente, CA desconocida, huella no listada, caducado, protocolo,
-  tiempo agotado, límite) y Estado avisa a partir de 10 en una hora.
+* **Límites.** Como máximo 16 protocolos de enlace a la vez, una entrada de remitente como máximo la mitad de ellos
+  cuando hay varias listadas, 10 segundos para cada uno. Los protocolos de enlace fallidos se cuentan por motivo (sin
+  certificado de cliente, CA desconocida, huella no listada, caducado, protocolo, tiempo agotado, límite) y Estado
+  avisa a partir de 10 en una hora.
 * **El bloque rsyslog de un remitente** está en la consola (*Líneas de prueba y ajustes de remitente para copiar*). Está
   documentado para `omfwd` de rsyslog con el controlador de flujo `gtls` y **no** se ha probado contra este receptor con
   un rsyslog real.
@@ -234,13 +239,15 @@ primero por su dirección, antes de que empiece cualquier protocolo de enlace.
   `#011` de rsyslog para una tabulación) los separa como lo hace un espacio. La censura se aplica sobre algo más que los
   1024 caracteres guardados y el corte viene después, así que un token que cruce el final se censura entero. Se acepta
   censurar de más (verificado por pruebas; las palabras exactas están en el código fuente).
-* **Nunca se guarda:** la orden de ninguna línea, leída o no: todo lo que sigue a `COMMAND=` (sudo) o a
-  `logged command:` (Cisco) pasa a ser `[not stored]`; un valor `cfgattr` de FortiGate; el usuario de un usuario no
-  válido (verificado por pruebas).
-* **Los caracteres de control y de dirección** se guardan como secuencias de escape visibles (`\x1b`, `‮`) y la consola
-  dibuja cada línea como texto, nunca como HTML. El texto de una línea **nunca se escribe en el registro propio de
-  DENIS**, en una fila de auditoría, en una respuesta de error ni en un paquete de diagnóstico (verificado). El texto en
-  bruto de una línea nunca entra en un prompt de IA.
+* **Nunca se guarda:** la orden de ninguna línea, leída o no: todo lo que sigue a `COMMAND=` (sudo) o a `logged
+  command:` (Cisco) pasa a ser `[not stored]`; un valor `cfgattr` de FortiGate; el usuario de un usuario no válido (el
+  de sshd y, desde la 4.10.1, un inicio de sesión de FortiGate con `reason="name_invalid"`) (verificado por pruebas).
+* **Los caracteres de control y de dirección** se guardan como secuencias de escape visibles (`\x1b`, `\u202e`) y la
+  consola dibuja cada línea como texto, nunca como HTML. Una barra invertida que el remitente escribió delante de algo
+  que se leería como una secuencia así se duplica (4.10.1), para poder distinguir las dos; cualquier otra barra
+  invertida se queda como se envió. El texto de una línea **nunca se escribe en el registro propio de DENIS**, en una
+  fila de auditoría, en una respuesta de error ni en un paquete de diagnóstico (verificado). El texto en bruto de una
+  línea nunca entra en un prompt de IA.
 * **Nombres de usuario.** Quién puede ver un nombre de usuario es el ajuste de la contabilidad RADIUS (*quién ve los
   nombres de usuario*, un editor de forma predeterminada). Un token de API y el técnico remoto del MSP nunca. Para ellos
   la consola y la API muestran el usuario como **oculto** (`identity_hidden: true`), el nombre se sustituye por
@@ -248,8 +255,9 @@ primero por su dirección, antes de que empiece cualquier protocolo de enlace.
   texto de cada línea que DENIS guarda con el nombre ya sustituido (4.8.0, esquema V81), nunca el texto con el nombre,
   así que un nombre adivinado no encuentra nada y un nombre nunca acorta una página de resultados. Lo que esto oculta y
   lo que no:
-  * **Oculto:** el nombre de usuario que un reconocedor leyó de la línea (el campo `user`), dondequiera que aparezca en
-    el texto de esa línea. Buscar `[hidden]` encuentra esas líneas.
+  * **Oculto:** el nombre de usuario que un reconocedor leyó de la línea (el campo `user`), dondequiera que aparezca
+    en el texto de esa línea como palabra completa, en mayúsculas o minúsculas (desde la 4.10.1; una línea guardada
+    antes se busca tal como se guardó). Buscar `[hidden]` encuentra esas líneas.
   * **No oculto:** un nombre dentro de una línea que ningún reconocedor leyó, un nombre de una línea reconocida que no
     sea su campo `user` (por ejemplo, una segunda cuenta nombrada en el mensaje, o un nombre de host que contenga el
     nombre de una persona), y los campos de remitente, host y programa. Son texto como cualquier otro y se buscan y se
@@ -269,12 +277,16 @@ primero por su dirección, antes de que empiece cualquier protocolo de enlace.
 ## Conservación y recorte de líneas
 
 * **Cuánto tiempo, cuántas.** Las líneas se conservan **7 días** y como máximo **500 000** filas de forma
-  predeterminada. Puede fijar ambos: de 1 a 90 días, de 10 000 a 5 000 000 filas. Las líneas más antiguas salen primero
-  cuando se supera cualquiera de los dos límites. El tope de filas se mantiene conforme llegan líneas: cuando la tabla
-  supera el tope en más de 10 000 filas, el receptor borra las líneas más antiguas en lotes de 10 000 (una transacción
-  cada uno) justo después de guardar, de modo que incluso lo máximo que acepta el receptor (5000 líneas por segundo)
-  mantiene la tabla dentro del tope más unas 10 000 filas. La pasada de retención de cada hora elimina hasta el final el
-  resto por encima del tope y del periodo, durante 10 minutos como máximo por pasada (verificado por pruebas).
+  predeterminada. Puede fijar ambos: de 1 a 90 días, de 10 000 a 5 000 000 filas. Las líneas más antiguas salen
+  primero cuando se supera el periodo. Por encima del tope de filas salen primero las líneas más antiguas de la
+  entrada de remitente que tiene más de su parte (4.10.1; su parte: el tope dividido entre las entradas que tienen
+  líneas, al menos 10 000), y después las más antiguas de todas: un remitente que inunda, o cuya dirección UDP se
+  falsifica, expulsa sus propias líneas y no las de los demás. El tope de filas se mantiene conforme llegan líneas:
+  cuando la tabla supera el tope en más de 10 000 filas, el receptor borra líneas en ese orden en lotes de 10 000 (una
+  transacción cada uno) justo después de guardar, de modo que incluso lo máximo que acepta el receptor (5000 líneas
+  por segundo) mantiene la tabla dentro del tope más unas 10 000 filas. La pasada de retención de cada hora elimina
+  hasta el final el resto por encima del tope y del periodo, durante 10 minutos como máximo por pasada (verificado por
+  pruebas).
 * **Nunca un disco lleno.** Mientras el disco de la base de datos tiene menos de 1 GiB libre (un límite absoluto; la
   advertencia de disco de Estado llega antes, también con menos del 10 % libre, de modo que un disco grande con un 10 %
   restante sigue guardando), el receptor no guarda líneas nuevas: se descartan y se cuentan como *no se pudo guardar*
@@ -286,10 +298,12 @@ primero por su dirección, antes de que empiece cualquier protocolo de enlace.
   cuatro índices (mejor estimación; aún no medido en una tabla grande). La tarjeta muestra la estimación en el tope
   frente al espacio libre del disco de la base de datos, y avisa cuando es más del **20 %** de él (una advertencia, no
   un rechazo). En PostgreSQL DENIS no puede conocer el disco del servidor, así que la tarjeta lo dice.
-* **Bajar cualquiera de los valores borra líneas.** Antes de guardar, la consola le dice cuántas (*«123,456 syslog lines
-  will be deleted. This cannot be undone.»*) y usted lo confirma e introduce de nuevo su contraseña. Entonces DENIS
-  borra en lotes de 10 000, una transacción cada uno, así que un recorte grande nunca retiene la base de datos mucho
-  tiempo; una fila de auditoría registra el motivo, el recuento y quién. Subir un valor no requiere confirmación.
+* **Bajar cualquiera de los valores borra líneas.** Antes de guardar, la consola le dice cuántas (*«123,456 syslog
+  lines will be deleted. This cannot be undone.»*) y usted lo confirma e introduce de nuevo su contraseña. Entonces
+  DENIS borra en lotes de 10 000, una transacción cada uno, así que un recorte grande nunca retiene la base de datos
+  mucho tiempo; una fila de auditoría registra el motivo, el recuento (desde la 4.10.1 también tras un reinicio a medias) y quién. Subir un valor no requiere
+  confirmación, y mientras DENIS todavía borra se detiene en el valor subido (desde la 4.10.1): lo que aún no se ha
+  borrado se queda.
 * **Copias de seguridad y restauración.** Las líneas están en la base de datos y por tanto en una copia de seguridad; la
   clave sellada de su propio certificado no (vea más arriba). La tabla la crea el esquema V80; volver atrás se describe
   en [Operaciones › Volver atrás de la V80](operations.md#volver-atrás-de-la-v80).
@@ -308,7 +322,7 @@ cambiarlo.
 | `syslog_in_unknown_sender` | al menos 10 líneas o conexiones desde direcciones no listadas en la última hora | descartadas sin leer; liste el equipo o haga que deje de enviar (una sugerencia) |
 | `syslog_in_rate_limited` | líneas UDP por encima del presupuesto de un remitente | perdidas; envíe por TCP o envíe menos |
 | `syslog_in_queue_full` | la cola hacia la base de datos estaba llena | perdidas; puede que la base de datos sea demasiado lenta |
-| `syslog_in_store_failing` | no se pudieron guardar líneas | perdidas; mire las advertencias de la base de datos |
+| `syslog_in_store_failing` | no se pudieron guardar líneas, o una parada no las esperó | perdidas; mire las advertencias de la base de datos |
 | `syslog_in_sender_silent` | una entrada que envió en los últimos 7 días no ha enviado nada en 24 horas | compruebe el equipo (una sugerencia) |
 | `syslog_in_unbound` | más de la mitad de las líneas de un remitente no coinciden con ningún dispositivo | guardadas sin dispositivo, no pueden alertar; compruebe el sitio y el tipo de la entrada (una sugerencia) |
 | `syslog_in_near_cap` | 90 % del tope de filas | suba el tope o acorte el historial (una sugerencia) |
@@ -364,4 +378,4 @@ remitente listado.
 * La lista muestra como máximo 500 líneas por página y una exportación CSV como máximo 50 000 líneas (10 000 con un
   token de API), escritas de 500 en 500; la búsqueda de texto mira como máximo 7 días atrás.
 
-<!-- source-sha256: 69910f83602c84272d4d6cee62e3fd74612f4b67b5ce75764c6ff4ae0bac1c49 -->
+<!-- source-sha256: d9c1e8e105885eb8971eaafac6f0b03bd458f639af633dc77f0cdb8352fef218 -->

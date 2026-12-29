@@ -9,7 +9,7 @@ important, what it does **not** do, so you can assess it honestly.
 |---|---|---|
 | Inventory and alerts | unauthorised reading/changing | sign-in, roles, audit log, loopback-only by default |
 | User accounts | password guessing, theft of the database, sign-in floods | Argon2id hashes, lock-out with back-off per account and address, per-address limits, a cap on simultaneous password checks ([details](#sign-in-limits-and-lock-out)), no default credentials, forced first-login change |
-| Sessions | theft, fixation, cross-site request forgery, cookie tossing | 256-bit random tokens (only their SHA-256 is stored), HttpOnly + SameSite=Strict cookie, behind TLS a `__Host-` cookie ([details](#the-session-cookie-4100)), idle/absolute expiry, custom-header CSRF check on state changes, `Host` validation against DNS rebinding |
+| Sessions | theft, fixation, cross-site request forgery, cookie tossing | 256-bit random tokens (only their SHA-256 is stored), HttpOnly + SameSite=Strict cookie, behind TLS a `__Host-` cookie ([details](#the-session-cookie-4100)), idle/absolute expiry, custom-header CSRF check on state changes, `Host` validation against DNS rebinding while the console listens on loopback |
 | Agent channel | impersonation, injection | one token per agent bound to its id, revocable, hashed at rest, throttled on failures, size limits, input validation, time and count limits per report ([details](#what-a-master-accepts-from-an-agent)) |
 | The collector process | malicious network frames | every parser bounds-checks and is fuzz-tested (the targets are listed under [Verification performed](#verification-performed)), protocol decoders verify signatures, strings from the network are sanitised, memory bounds everywhere; a crash inside the packet parser is contained to that packet, counted and shown on the Health page |
 | Users' browsers | stored XSS via device names | the UI builds DOM with `textContent` only (never HTML strings), strict Content-Security-Policy (`default-src 'self'`), HTML/CSV output escaped, CSV formula injection neutralised |
@@ -34,6 +34,9 @@ no usage reporting: none of them tells anyone how you use it.
 | end-of-support dates | `endoflife.date` | weekly | *Settings → Data → Software versions* |
 | known-exploited vulnerabilities | CISA, NVD, FIRST.org (EPSS) | weekly | *Settings → Data → Software versions* |
 | name lookups of outside addresses (reverse DNS) | the resolver you set (`1.1.1.1` by default); it learns the address being looked up | when a device talks to a public address not looked up before, and every 5 minutes for the most used public addresses of the last hour whose cached answer is no longer fresh (at most 500) | *Settings → Capture → Network Intelligence* (off, or your own resolver) |
+
+The Health page also asks this computer's own resolver for `example.com`, at most every 5 minutes, to tell whether name lookups work.
+With `--passive-only` or `--no-capture` it does not (from 4.10.1).
 
 Six more are **opt-in**, off by default rather than on-by-default like the five above: the blocklists that
 `threat_list_match` checks contacted addresses against — **abuse.ch Feodo Tracker**, **ThreatFox** and **URLhaus**,
@@ -73,9 +76,10 @@ default.
   supported.
 * Login lock-out is counted **per account and per source address**, with an account-wide limit behind it: see
   [Sign-in limits and lock-out](#sign-in-limits-and-lock-out) for the exact numbers and for what an attacker can and
-  cannot do to the real owner. Behind a reverse proxy **on the same machine** the client address is taken from the
-  last `X-Forwarded-For` entry (make sure your proxy sets/appends it); from any other peer that header is
-  ignored. A proxy on a *different* machine makes all users look like one address: keep the proxy local.
+  cannot do to the real owner. Behind a reverse proxy, name the proxy with `--trusted-proxy` (also one **on
+  the same machine**: `--trusted-proxy 127.0.0.1`; an address of another machine works as well). Then the client address
+  is taken from `X-Forwarded-For`. Without it all users behind the proxy look like one address on a new installation;
+  for an upgraded one see [Sign-in limits and lock-out](#sign-in-limits-and-lock-out).
 * **No encryption at rest** of the database as a whole. The SQLite file holds the inventory and password hashes;
   protect it with file permissions and disk encryption. What is sealed with the data key (`secrets.key`, outside the
   database): integration credentials, notification-channel and AI provider secrets, SNMP communities and passwords,
@@ -92,14 +96,17 @@ default.
   of 4.8.0. The console and the API show the address without its query, as before. After going back to 4.7.x, a list
   whose address had a query is fetched without it: the fetch fails and says so on the list, its entries age out after
   the list's age limit, and the address has to be entered again there.
-* API tokens are long-lived bearer credentials (viewer/editor only, hashed at rest, revocable, audited). Treat
-  them like passwords; they are not bound to an address and have no expiry. A token is tied to the account that
+* API tokens are bearer credentials (viewer/editor only, hashed at rest, revocable, audited). Treat them like
+  passwords; they are not bound to an address. A token may have an expiry date, and an administrator can set a maximum
+  lifetime for all of them; without either it is valid until it is revoked. A token is tied to the account that
   created it, by the account's permanent id (not its name): it works only while that account exists and is enabled,
   never above that account's current role, and only on the sites that account may access (a token made by an
   administrator who later becomes a site-restricted editor is restricted with them). A token that could not be
   attributed to an account (made before 4.0.2 and not matched to an account at the upgrade) works for nobody; the token list shows
   it as "creator unknown", and a token whose creator was deleted as "account deleted". Bad tokens are throttled
-  (10 per minute per address) and each valid token may make 300 requests a minute.
+  (10 per minute per address) and each valid token may make 300 requests a minute. Since 4.10.1 a valid token is never
+  refused for the bad ones sent from its address, and an `Authorization` header that is not in the form of a DENIS token
+  is answered `401` without counting as a bad token.
 * Anyone who can read the database file or run `denis user …` on the host is effectively an administrator.
 * Agents are trusted for the id their token was issued for: a stolen agent token lets an attacker submit
   false devices/flows *for that agent* until it is revoked.
@@ -108,10 +115,27 @@ default.
   monitoring tool.
 * Anything DENIS reads from the network is only as trustworthy as the network. Device-type guesses can be
   spoofed (a device can claim to be a printer).
+* **What passive reading cannot see.** DENIS reads a copy of the traffic. It sees only what the mirror port or the
+  interface delivers: two devices on the same switch, access point or virtual host that talk to each other without
+  crossing the mirrored port are not seen, and a mirror that is overloaded drops frames without telling anybody. The
+  content of encrypted connections is not read: DENIS knows the addresses, ports, amounts and, where the protocol shows
+  it, the name, not what was sent. A tool that hides inside an ordinary encrypted connection, a name looked up over
+  encrypted DNS, slow traffic below the limits of a rule and a device that never speaks can stay unnoticed. An attacker
+  who already knows the hardware and IP address of a device can pretend to be it. "No alert" therefore means "nothing
+  was seen", not "nothing happened": use DENIS next to updates, access control and protection on the devices.
+
+## How long a session lasts
+
+A session ends after 12 hours without activity, and always after 7 days. Normally an open console counts as active, because
+its lists refresh by themselves. *Settings, Sign-in security, Automatic refreshes do not count as activity* (4.10.1, off by
+default) changes that: only what a person does in the page counts, so a computer somebody left with the console open is signed
+out after 12 hours. Leave it off for a screen on the wall. The console marks the requests it sends by itself; somebody
+who stole a session cookie would not, so this is no protection against that.
 
 ## Sign-in limits and lock-out
 
-All of this is in memory, so a restart clears the counters (the *known addresses* below included).
+The counters are in memory, so a restart clears them. The *known addresses* below are stored (since 4.10.1) and are kept
+across a restart.
 
 | Limit | Value |
 |---|---|
@@ -122,11 +146,12 @@ All of this is in memory, so a restart clears the counters (the *known addresses
 | Passkey sign-in start requests from one address | 30 per minute (600 per minute for a /64) |
 | Single-sign-on start requests (`/api/auth/sso/login`) of one tenant | 60 per minute, then HTTP 503 with `Retry-After`. Sign-ins waiting at the identity provider are kept per tenant (256 each, 1,000 in all; a tenant that floods its own page only evicts its own, and when all 1,000 places are taken a new start is refused with HTTP 503 and `Retry-After` while nobody's waiting sign-in is dropped), so one tenant's traffic cannot make another tenant's users start again |
 | Password checks running at the same time | twice the number of processor cores, at least 2 and at most 16. Up to 256 more wait for up to 10 seconds; past that the answer is HTTP 503 with `Retry-After` |
-| Distinct unknown session cookies from one address (IPv6: one /64) | 60 per minute, then HTTP 429 `rate_limited`. A cookie found invalid is remembered for 30 seconds and answered 401 without a database read, so a real user with an expired session is not affected |
+| Distinct unknown session cookies from one address (IPv6: one /64) | 60 per minute, then HTTP 429 `rate_limited`. A cookie found invalid is remembered for 30 seconds and answered 401 without a database read, so a real user with an expired session is not affected. Since 4.10.1 a valid session is never refused for the unknown cookies of others at its address: over the limit cookies are checked one at a time, and the sign-in page still opens |
 
 * **A stranger cannot lock the owner out.** The lock for 25 guesses from many addresses refuses only addresses that
   have never signed in to that account. An address that completed a full sign-in (password, and the second step where
-  it is on) in the last 30 days is *known* for that account (up to 8 addresses per account), and is not refused by
+  it is on) in the last 30 days is *known* for that account (up to 8 addresses per account; since 4.10.1 stored in the
+  database with the time of the last sign-in, and removed after 30 days or with the account), and is not refused by
   the account-wide lock; it is still held to its own limit of 5, and its wrong guesses still count towards the 25, so
   the total number of guesses an unknown attacker gets per account does not grow. An attacker cannot become known
   without the password. Not covered: a passkey sign-in does not mark an address known, and the owner signing in for
@@ -151,7 +176,8 @@ All of this is in memory, so a restart clears the counters (the *known addresses
   in flight take their place in the count before the password is checked.
 * **Behind a proxy (4.5, 4.6.1).** `X-Forwarded-For` is used from the addresses or ranges named in the environment
   variable `DENIS_TRUSTED_PROXIES` (comma-separated, for example `DENIS_TRUSTED_PROXIES=127.0.0.1,10.1.0.0/16`), or with
-  `denis run --trusted-proxy 10.1.0.0/16` (the same setting), and from a proxy on the same machine once any is named.
+  `denis run --trusted-proxy 10.1.0.0/16` (the same setting). A proxy on the same machine is named the same way (`127.0.0.1`); an installation that was made
+  before 4.6.1 takes the header from it as soon as any proxy is named (4.10.1: a newer one no longer does).
   From such a peer the client is the right-most entry that is not itself a trusted proxy. Without it every client behind
   a proxy shares its address, and one guesser uses up the per-address limits above for everybody. Name only the
   proxies themselves: anything listed may set the client address.
@@ -163,21 +189,34 @@ All of this is in memory, so a restart clears the counters (the *known addresses
     `--trusted-proxy none`.
 * **Confirming it is you (4.5).** An administrator who resets another person's password or authenticator app, removes
   their passkeys, raises a role, enables an account, deletes one, or links or unlinks a single sign-on identity (from
-  4.6.2 also one who creates an account, or gives a person more access on a site) is asked
+  4.6.2 also one who creates an account, or gives a person more access on a site; from 4.10.1 also one who creates or
+  rotates an API token, or changes the single sign-on settings so that somebody new could sign in) is asked
   for their own password again when their sign-in is older than 10 minutes (the answer is HTTP 403 `step_up_required`;
   the console then asks for the password and repeats the request). A right password counts for 10 minutes for that
   session (in memory: a restart asks again). Removing one's own passkey asks the same way. An MSP technician on the MSP
   console proves it with a fresh second factor of the operator session or the operator password; over the management
   channel the fresh second-factor proof of the MSP stands in, as for enforcement.
-* **Connections the console and the agent port keep open (4.6.1).** A client that only opens connections cannot use up
-  the process: request headers must arrive within 20 seconds (the same timer ends a kept-alive connection that waits
-  that long for its next request; the browser opens a new one), a TLS handshake within 10 seconds, and a connection on
-  which nothing moves in either direction for 15 minutes is closed. Each listener holds at most half of what the
-  process may open (between 256 and 4096; `DENIS_WEB_MAX_CONNECTIONS`), and the console at most 256 from one address
+* **Connections the console and the agent port keep open (4.6.1).** The number of open connections is bounded, and one that
+  asks for nothing is closed: request headers must arrive within 20 seconds (HTTP/1; the same timer ends a kept-alive
+  connection that waits that long for its next request; the browser opens a new one), a TLS handshake within 10 seconds, a
+  connection that carried no request for 90 seconds is closed within three minutes, whatever else is sent on it (4.10.1; HTTP/2
+  too), and one on which nothing moves in either direction for 15 minutes is closed also while a request is open. One HTTP/2
+  connection carries at most 64 requests at once. Each listener holds at most half of what the
+  process may open (between 256 and 4096; `DENIS_WEB_MAX_CONNECTIONS`, where `0` is not accepted and the default is used), and the console at most 256 from one address
   (`DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS`, `0` = no such bound; not counted for a proxy on this machine). On the agent
   port, where many sites can share one address, one address may hold at most half of the listener's total (4.6.2; `DENIS_WEB_MAX_CONNECTIONS_PER_ADDRESS=0` switches this bound off too). A connection over a bound is closed at once and the log says
-  so. Long polls of the MSP channel and downloads stay within these times. Verified by a test on 127.0.0.1 (idle and
-  half-sent requests are closed within the bound); not measured on real hardware under load.
+  so. Long polls of the MSP channel and downloads stay within these times. Verified by tests on 127.0.0.1 (idle and
+  half-sent requests are closed within the bound, a long poll and a slow download are not cut); not measured on real hardware
+  under load. These bounds keep DENIS itself within its memory and file descriptors. They do not keep a place free for you
+  while clients with many addresses open connections again and again: let only the networks that need them reach the console
+  and the agent port.
+* **How long a request body may take (4.10.1).** On the console's routes that anyone may call (sign-in, a second step, a
+  passkey, the phone's approval, an operator's routes without a session) a body is at most 64 KiB (`413 payload_too_large`) and
+  must be there within 30 seconds, with no pause over 15 (`408 request_timeout`). For somebody signed in each route keeps its
+  own size limit, and a body may take 10 minutes with no pause over 30 seconds. On the agent port a report or an MSP copy must
+  arrive within 2 minutes and a backup within 15, with no pause over 30 seconds; otherwise the answer is `503 body_timeout`
+  with `Retry-After`, and the agent keeps its data and sends it again. One agent has at most one report in work at a time, so
+  it cannot take the places of the others. Only the arrival of the body is timed, not how long DENIS works on the request.
 
 ## What a master accepts from an agent
 
@@ -385,7 +424,7 @@ connection lines. It goes with its alert: by the data retention period, with the
 The alert dialog offers the record as a JSON file made in the browser; taking it writes no audit entry, so treat the file as
 you treat the data in it.
 
-## Enforcement (mostly experimental)
+## Enforcement
 
 Enforcement is the part of DENIS that can change your network ([Enforcement](enforcement.md)). It is **off by default**. A
 manual action is a signed-in administrator's click, with the password again, after a preview. Two automatic levels exist,
@@ -395,16 +434,16 @@ switches it on with a typed phrase and the password, and both need the two lab s
 switch off stops them. Automatic actions are always time limited (at most 7 days, 24 hours for Autopilot), capped per hour
 and per device, and announced with an undo link. See [Automation](enforcement.md#automation). Every action, manual or
 automatic, goes through one path with a **kill switch**, an **hourly limit**, a ledger of what DENIS changed, and an undo
-that removes only what DENIS made. Apart from switching one switch port off over SNMP, which has been
-tried on one real switch, every connector is labelled *Experimental* (tested only against a simulation of the vendor's
-interface) and cannot act until an administrator switches on a **lab** setting; the actions new in 4.1 sit behind a second
-lab switch that an upgrade never turns on. Which account may do which action is a separate per-account permission. Treat a
+that removes only what DENIS made. The actions that were verified (per action, in
+[Enforcement](enforcement.md#capability-matrix)) carry no mark; every other one is labelled *Experimental* (tested only
+against a simulation of the vendor's interface) and cannot act until an administrator switches on a **lab** setting; most of
+them sit behind a second lab switch that an upgrade never turns on. Which account may do which action is a separate per-account permission. Treat a
 block as something you try first on a device you can afford to lose.
 
 ## Updates and agents
 
-An update is installed only if the release's checksum list carries a valid signature from the project's release key, built
-into the program. That holds for every source: GitHub, the fallback host `usedenis.com` (used only when GitHub cannot be
+An update is installed only if the release's checksum list carries a valid signature from one of the project's two release
+keys, built into the program (the main key, or the standby key kept offline in case the main one leaks: [Updates](updates.md#the-two-release-keys)). That holds for every source: GitHub, the fallback host `usedenis.com` (used only when GitHub cannot be
 reached; it sees your address and nothing else, and can be switched off) and, for an agent, the master that hands it a
 release. A master cannot make an agent run unsigned code: the agent verifies the release itself with its own copy of the key,
 refuses anything not strictly newer than its own version, and refuses everything when started with `--no-self-update`.
@@ -624,9 +663,10 @@ it), `SameSite=Strict` (a page of another site cannot send it) and has `Path=/` 
   session (every operator session ends once at the upgrade: the technician signs in again) and every answer to a
   request that still carries it removes it. A page of a customer on a shared domain can therefore no longer set or
   overwrite the technician's sign-in.
-* **Not changed:** the single sign-on cookie (`denis_sso`) keeps its name and its `Path=/api/auth/sso`: it is not a
+* The single sign-on cookie (`denis_sso`) keeps its `Path=/api/auth/sso`: it is not a
   session but a ten-minute binding of one sign-in attempt to the browser that started it, and the `__Host-` prefix would
-  require `Path=/`, which would send it with every request of the console. The MSP portal cookie was `__Host-denis_msp`
+  require `Path=/`, which would send it with every request of the console. Behind TLS its name is `__Secure-denis_sso` from
+  4.10.1, so a page on a plain address cannot set it; a sign-in under way during the upgrade starts again. The MSP portal cookie was `__Host-denis_msp`
   already. API tokens are not cookies and are not affected.
 
 ## The console in the browser (4.5)
@@ -664,6 +704,13 @@ A single sign-on is matched to an account by the identity provider's issuer and 
   password. In the audit log, rows of the single sign-on and AI settings from before 4.10.0 name the address; at the
   first start DENIS takes a user name and password out of it, leaves the rest of the row as it was, and records how
   many rows it changed (`audit.addresses_cleaned`).
+* **Changing the settings asks who you are (4.10.1).** Switching single sign-on on, another issuer, client ID or client
+  secret, one more email domain, or moving the links (`move_links`) lets somebody sign in who could not before. An
+  administrator whose sign-in is older than 10 minutes gives their password for it (HTTP 403 `step_up_required`; the
+  console asks). Switching it off, removing a domain and changing the button's label ask for nothing. An administrator who
+  signs in only with single sign-on has no password to give: sign in again first ([how](#confirming-with-single-sign-on-4101)), or, when the identity provider cannot
+  be reached, use a local administrator with a password, or make one a password on the server with
+  `denis user reset <name>`.
 * From 4.6.2 a backup made without secrets (the default) leaves the client secret of the single sign-on settings out,
   like every integration credential: after a restore the notice at the top of Settings asks for it again
   (*Single sign-on*), and single sign-on works again once it is entered.
@@ -723,7 +770,20 @@ A single sign-on is matched to an account by the identity provider's issuer and 
   finishes the sign-in without asking the provider again; after a minute the person starts again.
 * An account that signs in with single sign-on has no password of its own. To set up an authenticator app or a passkey
   (for example when a policy asks for one), it proves itself with a single sign-on in the last 10 minutes instead of a
-  password; the password field can stay empty.
+  password; the password field can stay empty. Since 4.10.1 only a new sign-in at the provider counts (next section).
+* **Removing a person at the identity provider does not end their access to DENIS.** The provider is asked at the sign-in
+  only. Disable the account in DENIS too: that ends its sessions, its passkeys and its password, and the API tokens the
+  person made stop working. From 4.10.1 *Accounts linked to the provider
+  sign in with single sign-on only* (Settings, Single sign-on; off by default) refuses passkeys and passwords of linked
+  accounts. It needs an administrator who is not linked, for the day the provider is away, and it holds also while single
+  sign-on is switched off. While it is on, the last such administrator cannot be linked, disabled, demoted or limited to
+  some sites (`sso_only_needs_local_admin`). The end of an MSP link still disables an account the MSP made, also when it
+  is that last one. Settings that were damaged (a hand edit, a partly written copy) count as this option being on when DENIS cannot
+  read it in them. If nobody can sign in, `denis user add NAME --role admin` on the server makes a new administrator, who can
+  save the settings again. Without the option Health names linked accounts that also have a passkey.
+* **Limits of the sign-in (4.10.1).** An account has at most three sign-ins waiting for a code and at most 50 sessions; a new one
+  replaces the oldest of the same account, never another person's. One address can start 20, and one IPv6 network 40, single
+  sign-ons a minute.
 * A temporary password an administrator set does not stand in the way of a single sign-on (it still has to be changed
   before signing in with it).
 * A sign-in through the identity provider asks for no authenticator code (the provider is the proof). The policy
@@ -732,8 +792,50 @@ A single sign-on is matched to an account by the identity provider's issuer and 
   single sign-on in the last 10 minutes (above).
 * The address the identity provider sends the browser back to is built by DENIS from the request: `https://` when
   DENIS serves TLS itself or runs with `--secure-cookies` (behind a TLS proxy), `http://` otherwise, then the host
-  name the browser used (it must already pass `--allowed-host`), then `/api/auth/sso/callback`. The settings page
-  shows the address as the browser sees it, for you to give to the identity provider.
+  name the browser used, then `/api/auth/sso/callback`. The settings page shows the address, for you to give to the
+  identity provider.
+* **A fixed return address (4.10.1, optional).** *Fixed return address* (Settings, Single sign-on; `return_address`) is the
+  address of this console, for example `https://denis.example.com`. With it the provider is always given that address,
+  whatever name the request came in under, and a browser that opened the console under another name starts the sign-in at
+  the fixed one. Store it when the provider accepts redirect addresses loosely (a wildcard or a prefix). Without it
+  nothing changes. It must be `https://` (plain `http://` only for this computer), without a path; anything else is
+  refused (`sso_return_address`). Changing it asks for your password as another issuer does.
+* **Required claims (4.10.1, optional, off by default).** DENIS can also refuse a sign-in whose ID token does not say that
+  the email address is verified (`require_email_verified`; code `sso_email_not_verified`), does not name your tenant
+  (`required_tenant`, the claim `tid` of Microsoft Entra ID; `sso_wrong_tenant`) or does not name your Google Workspace
+  domain (`required_hosted_domain`, the claim `hd`; `sso_wrong_hosted_domain`). They hold for accounts that already exist
+  too, so try them with a second browser while you are still signed in. A refusal is audited as `sso.refused`. Without
+  them, `email_verified: false` is refused and a token without the claim is accepted, as before: Entra ID does not send it
+  (documented by Microsoft as an optional claim), so do not require it there. A guest of your Entra tenant carries your
+  tenant's `tid`: the tenant claim does not keep guests out.
+
+### Confirming with single sign-on (4.10.1)
+
+An identity provider usually keeps a session of its own, and lets the browser in again without a question. Up to 4.10.0 such a
+sign-in confirmed a sensitive change like any other. Now an account with a single sign-on link confirms only with a **new**
+sign-in at the provider:
+
+* The console shows *Sign in again*. DENIS sends the browser to the provider with `prompt=login` and `max_age=0`
+  (`GET /api/auth/sso/login?fresh=1`), and checks the time of the sign-in in the signed ID token (`auth_time`): it must not be
+  from before this request, with 60 seconds allowed for clocks that differ. The request goes through the browser, so what it
+  asked for proves nothing; only the token does.
+* It then counts for 10 minutes in the new console session. It is kept in memory: after a restart DENIS asks again.
+* An ordinary single sign-on still opens the console. It confirms a change only when its token shows that the person signed in
+  at the provider just then.
+* When the token has no `auth_time` (code `sso_auth_time_missing`) or an old one (`sso_not_fresh`), the page says so, nobody is
+  signed in by it, the session you have stays, and the audit log gets `sso.confirm_refused`.
+* A password or a passkey that the same account also has still confirms as before, unless *Accounts linked to the provider
+  sign in with single sign-on only* is on: then only the new sign-in at the provider confirms (also for Autopilot),
+  and also where the console otherwise asks for the password (its field then says *single sign-on, no password*).
+* An account made by its first single sign-on has a password nobody knows. To set up a second step a policy requires, leave the
+  password empty: the new sign-in at the provider counts instead.
+
+**Check your provider before you upgrade.** OpenID Connect requires `auth_time` in the token when `max_age` is asked for.
+Some providers may need it switched on for the client (in Microsoft Entra ID it is an optional claim of the app registration:
+best guess, not tried). With a provider that never sends it, a person who has only single sign-on cannot confirm a sensitive
+change, and cannot set up a second sign-in step that a policy asks for. Keep a local administrator with a password, or give one
+a password on the server with `denis user reset <name>`. This was tested with the stand-in provider only, not with a real one.
+SAML is not built, so its `ForceAuthn` does not apply.
 
 ### The single sign-on client secret at rest (4.7.0)
 
@@ -816,6 +918,10 @@ face, device PIN or security key, with no password to type or phish.
 * Accepted: ES256 (ECDSA P-256), which every platform authenticator and security key supports; attestation is not
   requested and not accepted, so there is no device certificate to trust. A counter that goes backwards (cloned key)
   is refused; authenticators that do not count (synced passkeys) are fine.
+* **Adding a passkey** asks for the password, and since 4.10.1 also for a current code of the authenticator app (or a
+  recovery code, which is then used up) when the account has the app: a passkey signs in without the app, so the
+  password alone does not add one. A code confirmed in this session in the last 10 minutes counts. The same holds when a
+  policy requires a passkey and the person adds the first one.
 * A passkey cannot skip a pending password change, cannot sign in a disabled account, is rate limited like passwords,
   and every registration, removal and sign-in is in the audit log.
 * **Lost device:** the person removes it under *Passkeys*; an administrator can remove *all* of a user's passkeys
@@ -902,7 +1008,8 @@ types a correct first code. Ten **recovery codes** are shown once.
   any time, run `denis user scrub-backups` (with the installation's `--data-dir`); it prints what it changed and can be
   run again. `denis user scrub-backups --include-update-copies` seals the pre-update copies too: do that only when you
   no longer need to go back to an older version, because after it a rollback to such a copy cannot read the
-  authenticator apps and every person sets theirs up again. Not reached by this: copies you made yourself elsewhere, customers'
+  authenticator apps and every person sets theirs up again. From 4.10.1 the backups a
+  tenant made itself get the same sealing, once when the tenant starts and with the command. Not reached by this: copies you made yourself elsewhere, customers'
   backups uploaded to an MSP (`backups/from-agents/`, never opened), and on PostgreSQL the write-ahead log, its WAL
   archive, earlier base backups and streaming replicas, which can keep the old values after `VACUUM (FULL)`: rotate
   those (or protect them like the database) after the upgrade.
@@ -1012,17 +1119,17 @@ values too.
 
 ## Verification performed
 
-* Unit and integration tests (780+ across the crate) including negative tests: unauthenticated access to every
+* Unit and integration tests (more than 9,000) including negative tests: unauthenticated access to every
   route, every role on every kind of route, session/cookie flags, lock-out, CSRF header, rebinding, token binding
   and revocation, API-token rate limits, hostile CSV/HTML, secrets never echoed back by any settings endpoint.
-* Coverage-guided fuzzing (libFuzzer) with 23 targets over the untrusted-input parsers: captured frames and the
+* Coverage-guided fuzzing (libFuzzer) with 42 targets over the untrusted-input parsers: captured frames and the
   capture thread's whole per-frame path, passkey sign-in responses, the vendor lifecycle feed, mirror tunnels
   (ERSPAN, GRE, VXLAN, Geneve), DNS answers, the agent report, the SNMP raw dump, the industrial-protocol decoders
   (including the layer-2 and BER readers and IP fragment reassembly), uploaded SCL files, IPv6 extension headers and
   identity messages, SNMP and SNMPv3 replies, device banners, the enforcement connectors' reply parsers, the MSP
-  management channel and the asset CSV import. Fourteen of them ran for about five
-  minutes each in 2026 (no such run is recorded for the newer ones, such as mirror tunnels, IP fragment reassembly and
-  the MSP channel) and found two real crashes in the first eight targets (a banner and
+  management channel, the threat lists, RADIUS accounting, syslog and the asset CSV import. Fourteen of the first 23 ran
+  for about five minutes each in 2026 (no such run is recorded for the others, such as mirror tunnels, IP fragment
+  reassembly and the MSP channel) and found two real crashes in the first eight targets (a banner and
   an SNMP hex string cut inside a multibyte character), both fixed; no crash is recorded for the others.
   Five minutes is a smoke test, not assurance: longer runs have not been done. Hostile-frame and recovery tests
   (about 150 malformed frames, 150,000 mutations, damaged or oversized capture and database files) run with the

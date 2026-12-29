@@ -2,7 +2,7 @@
 
 Status: **Experimental.** Everything below was built from Cisco's published ASA command reference and checked against a scripted fake ASA in DENIS's own tests. It has never been run against a real ASA. The vendor behaviours that are still unproven are listed under *Verified and not verified* below.
 
-Lab use: every action of this connector is allowed only while an administrator has switched on both *Allow Experimental connectors (lab use)* and *Allow experimental enforcement actions* under *Settings → Response policy*. This connector is new in 4.1 and has no older block button. Everything goes through the Respond dialog: a plan you read, a confirmation, a time limit (one hour by default), and a release that DENIS also makes on its own when the time is up.
+Lab use: every action of this connector is allowed only while an administrator has switched on both *Allow Experimental connectors (lab use)* and *Allow experimental actions (lab use)* under *Settings → Response policy*. This connector is new in 4.1 and has no older block button. Everything goes through the Respond dialog: a plan you read, a confirmation, a time limit (one hour by default), and a release that DENIS also makes on its own when the time is up.
 
 Besides the connector's own refusals, every action through it is refused for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, for DNS and directory servers, for anything in the connector's *protected networks* and in *Never block these IP addresses*, for the address you are using to reach the console, and for every address of the ASA itself (its interfaces, the management interface and the standby address of a failover pair, which DENIS reads from the ASA each time).
 
@@ -56,7 +56,9 @@ Verification is **on** by default: DENIS runs `ssh` with `StrictHostKeyChecking=
 
 ## How DENIS talks to the ASA
 
-Each call opens one SSH session with the host's own `ssh` (`-tt`, one password attempt, no agent, no user configuration file, `TERM=dumb`), signs in, sets `terminal pager 0` and `terminal width 511`, does its work and closes. The password is passed to the child process only through its environment (`sshpass -e`), never on a command line. Every wait has a deadline (25 seconds a command, 60 seconds for `write memory`, 4 minutes for a whole session), a command's answer is cut off at 2 MB, and a session that stops at a question (`[confirm]`, a password, `--More--`) is ended, never answered. A line DENIS sends contains only letters, digits and the punctuation of a name or an address, never a question mark (which asks an ASA for help). Names that reach a command line (the groups, the list, the context) are limited to letters, digits, dots, dashes and underscores when you save the settings.
+DENIS starts `ssh` and `sshpass` only from a system folder, and only when the program and its folder belong to root and nobody else may write to them (4.10.1). A program installed in a user's own folder, for example `sshpass` from Homebrew on macOS, is refused with that reason.
+
+Each call opens one SSH session with the host's own `ssh` (`-tt`, one password attempt, no agent, no user configuration file, `TERM=dumb`; both `ssh` and `sshpass` must be in a system folder and belong to root, so `sshpass` from Homebrew on macOS is refused, 4.10.1), signs in, sets `terminal pager 0` and `terminal width 511`, does its work and closes. The password is passed to the child process only through its environment (`sshpass -e`), never on a command line. Every wait has a deadline (25 seconds a command, 60 seconds for `write memory`, 4 minutes for a whole session), a command's answer is cut off at 2 MB, and a session that stops at a question (`[confirm]`, a password, `--More--`) is ended, never answered. A line DENIS sends contains only letters, digits and the punctuation of a name or an address, never a question mark (which asks an ASA for help). Names that reach a command line (the groups, the list, the context) are limited to letters, digits, dots, dashes and underscores when you save the settings.
 
 DENIS runs one session at a time per ASA connector, so two of its own actions do not interleave their reads and writes.
 
@@ -97,6 +99,7 @@ Objects and lines that carry your DENIS install's marker but belong to no active
 
 * IPv4 only.
 * A flow block whose lines are still at the top of a list that is no longer bound to an interface or global (replaced with another `access-group`) stops nothing: from 4.6.2 the check shows it as a deviation, not in force, and the release still removes the lines. A binding that cannot be read is "cannot tell".
+* A flow block that lost its remark or one of its lines is a deviation (4.10.1). A list that reads empty while DENIS's objects are still there is "cannot tell".
 * A flow rule stops new connections that enter the interface the list is bound to. It does not stop traffic inside one subnet, and does not cut open connections.
 * Block device and quarantine do nothing until **your own** access rule refers to the group.
 * One ASA at a time per connector; a failover pair is one connector pointed at the active unit.

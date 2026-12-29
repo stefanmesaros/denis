@@ -37,9 +37,7 @@ Zeitpunkt wieder, sie aufzuzeichnen; jede andere Zeile (Geräte, Warnungen, Bezi
 Hinweis einer wiederhergestellten Datenbank sagt das. Auf SQLite wird die Kopie Tabelle für Tabelle aus einer Momentaufnahme der Datenbank gebaut
 (so wie SQLites eigenes `VACUUM` arbeitet), und die Zeilen der zwei Tabellen werden nie gelesen oder geschrieben, sodass die Datei keine davon
 enthält und die Zeilen während des Backups keinen Platz brauchen; auf PostgreSQL wird `pg_dump` mit
-`--exclude-table-data` für die zwei Tabellen ausgeführt. Ein Backup braucht das Zweifache der Größe der Datenbank **ohne** ihre Verbindungs-
-zeilen frei auf der Festplatte des Backups (die Kopie und ihre Verdichtung, sobald die Geheimnisse entfernt sind); Zeilen an ihrer Platz-
-grenze lassen kein Backup ablehnen.
+`--exclude-table-data` für die zwei Tabellen ausgeführt. Ein Backup braucht das Zweifache der Größe der Datenbank **ohne** ihre Verbindungszeilen frei auf der Festplatte des Backups (die Kopie und ihre Verdichtung, sobald die Geheimnisse entfernt sind); Zeilen an ihrer Platzgrenze lassen kein Backup ablehnen.
 
 **Ein Backup, während DENIS weiter aufzeichnet (SQLite, seit 4.5.4).** Die Kopie wird über eine eigene Datenbankverbindung gelesen,
 sodass Erfassung, Erkennung und Konsole währenddessen weiterschreiben; vor 4.5.4 wartete jeder Schreibvorgang auf die ganze Kopie
@@ -54,29 +52,28 @@ nach Fertigstellung eines neuen aufgeräumt, sodass das letzte gute Backup bleib
 Von der Kommandozeile:
 
 ```bash
-denis backup /safe/place/denis-2026-09-21.db      # a verified copy, made while DENIS keeps running
+sudo -u denis denis backup /safe/place/denis-2026-09-21.db --db /var/lib/denis/denis.db   # a verified copy, made while DENIS keeps running
 ```
 
 * Die Kopie ist konsistent (eine Momentaufnahme), wird **auf Integrität geprüft**, bevor der Befehl Erfolg meldet, und ist nur für
   ihren Eigentümer lesbar. Sie enthält Passwort-Hashes und Benachrichtigungsgeheimnisse: Bewahren Sie sie wie ein Geheimnis auf. Seit 4.9.0 trägt sie
   auch den Control Store, wenn `control.db` im Ordner von `--db` liegt (siehe unten).
 * Der Befehl weigert sich, eine vorhandene Datei zu überschreiben.
-* Planen Sie ihn, zum Beispiel als nächtlichen Cron-Job oder systemd-Timer:
+* Auf einem vom Installationsskript eingerichteten Server läuft es als Benutzer `denis`, also muss dieser Benutzer in den Ordner schreiben dürfen.
+* Planen Sie ihn, zum Beispiel als nächtlichen Cron-Job des Benutzers `denis` (`sudo crontab -u denis -e`) oder als systemd-Timer:
 
 ```bash
-0 2 * * *  denis backup /backups/denis-$(date +\%F).db --db /var/lib/denis/denis.db && find /backups -name 'denis-*.db' -mtime +14 -delete
+0 2 * * *  /usr/local/bin/denis backup /backups/denis-$(date +\%F).db --db /var/lib/denis/denis.db && find /backups -name 'denis-*.db' -mtime +14 -delete
 ```
 
-**Mit mehreren Mandanten** ([Mandantenfähigkeit](multi-tenancy.md)): Das Backup der Konsole, `denis backup` und das Aktualisierungs-
-backup decken je eine Datenbank ab. Das automatische Backup vor einer Aktualisierung (und ihr automatisches Rollback) deckt außerdem **jede**
+**Mit mehreren Mandanten** ([Mandantenfähigkeit](multi-tenancy.md)): Das Backup der Konsole, `denis backup` und das Aktualisierungsbackup decken je eine Datenbank ab. Das automatische Backup vor einer Aktualisierung (und ihr automatisches Rollback) deckt außerdem **jede**
 Mandantendatenbank unter `tenants/` ab, aufbewahrt in `backups/tenants/<id>/`. Um einen Mandanten von Hand zu sichern, verwenden Sie
 `denis tenant export <id> --to <file>`. Die Datenbank eines Mandanten ist mit seiner Mandanten-ID gestempelt: Das Wiederherstellen der Datei eines Mandanten
 in den Platz eines anderen wird beim Start abgelehnt (dieser Mandant antwortet 503, und das Protokoll sagt warum), und das Importieren einer Datei
 als Mandant stempelt sie neu. Unter dem Schlüssel einer anderen Installation versiegelte Geheimnisse werden beim Import verworfen und neu eingegeben.
 
 **Der Control Store ist Teil eines Backups (4.9.0).** `control.db` im Datenverzeichnis enthält die MSP-Operatoren und ihre
-zweiten Faktoren, die entfernten Kunden des MSP und seinen Signaturschlüssel der Verbindung, die Mandanten und ihre Hostnamen und die MSP-
-Einstellungen ([Mandantenfähigkeit](multi-tenancy.md)). Bis 4.8 enthielt ihn kein Backup: Nach einer verlorenen Festplatte musste jeder Kunde erneut
+zweiten Faktoren, die entfernten Kunden des MSP und seinen Signaturschlüssel der Verbindung, die Mandanten und ihre Hostnamen und die MSP-Einstellungen ([Mandantenfähigkeit](multi-tenancy.md)). Bis 4.8 enthielt ihn kein Backup: Nach einer verlorenen Festplatte musste jeder Kunde erneut
 koppeln, und jeder Operator wurde neu angelegt. Jedes auf dieser Maschine bleibende Backup der eigenen Datenbank der Installation auf SQLite
 (geplant, *Jetzt sichern* und `denis backup`) trägt jetzt eine Momentaufnahme davon innerhalb der Backup-Datei (sodass ein
 Download weiterhin eine Datei ist):
@@ -88,6 +85,9 @@ Download weiterhin eine Datei ist):
   Konten der Datenbank); Anmeldesitzungen der Operatoren und die einmaligen Portal-Übergabecodes werden weggelassen, und die Kopie wird
   verdichtet, sodass die entfernten Zeilen nicht in freien Seiten bleiben. Passwort-Hashes der Operatoren sind darin, wie die der Benutzer im
   Datenbankteil: Bewahren Sie ein Backup wie ein Geheimnis auf.
+* **Nur eine Person mit einem Konto dieser Konsole kann ein solches Backup herunterladen** (4.10.1): Ein MSP-Techniker, der in der
+  Konsole der Installation selbst arbeitet, wird abgelehnt (`msp_admin_person_only`), weil die Passwort-Hashes der anderen Techniker darin sind.
+  Auf PostgreSQL gilt dasselbe für die vor einer Aktualisierung erstellten Kopien.
 * **Die mit `--backup-upstream` an einen MSP gesendete Kopie enthält ihn nie.** Bevor das neueste Backup hochgeladen wird, erstellt DENIS
   eine Kopie davon ohne den Control-Teil und verdichtet diese Kopie (`secure_delete`, `VACUUM`), sodass kein Operator, kein
   Passwort-Hash, kein versiegelter Wert und keine Kundenverbindung in den Bytes ist, die das Haus verlassen, nicht einmal in einer freien Seite; das lokale
@@ -105,12 +105,7 @@ Download weiterhin eine Datei ist):
   `backup.control_part_missing` mit dem Namen des Backups und dem Grund, und die Zustandsseite zeigt die Warnung
   `backup_without_control_part`, bis ein Backup den Control Store wieder trägt. Eine Wiederherstellung eines solchen Backups stellt die
   Datenbank wieder her, lässt `control.db` wie es ist und sagt, warum der Teil fehlt.
-* **PostgreSQL:** Die Control-Daten sind das Schema `denis_control` in der Datenbank selbst, es wird also nichts zu einer
-  Backup-Datei hinzugefügt. Die vor einer Aktualisierung erstellte Kopie dumpt `denis_control` mit allem anderen; das Backup der Konsole (und damit
-  die mit `--backup-upstream` gesendete Kopie) dumpt nur das eigene Schema des Speichers, sodass **`denis_control` nicht darin ist**: Auf
-  PostgreSQL werden die Control-Daten durch den Dump vor einer Aktualisierung und durch das eigene Backup der Datenbank gehalten (zum Beispiel das
-  des verwalteten Dienstes). Das ist dokumentiert, in 4.9.0 nicht geändert, und das Backup von `denis_control` auf PostgreSQL wurde
-  nicht auf einem echten PostgreSQL-Server ausgeführt.
+* **PostgreSQL:** Die Control-Daten sind das Schema `denis_control` in der Datenbank selbst, es wird also nichts zu einer Backup-Datei hinzugefügt. Die vor einer Aktualisierung erstellte Kopie dumpt `denis_control` mit allem anderen; das Backup der Konsole (und damit die mit `--backup-upstream` gesendete Kopie) dumpt nur das eigene Schema des Speichers, sodass **`denis_control` nicht darin ist**: Auf PostgreSQL werden die Control-Daten durch den Dump vor einer Aktualisierung und durch das eigene Backup der Datenbank gehalten (zum Beispiel das des verwalteten Dienstes). Seit 4.10.1 wird das Konsolen-Backup einer PostgreSQL-Installation überhaupt nicht an einen MSP gesendet, siehe [Bereitstellung](deployment.md#msp-eine-kopie-der-backups-eines-kunden-aufbewahren). Das ist dokumentiert, in 4.9.0 nicht geändert, und das Backup von `denis_control` auf PostgreSQL wurde nicht auf einem echten PostgreSQL-Server ausgeführt.
 
 **Mit `denis restore` wiederherstellen (4.9.0)**, DENIS gestoppt. Führen Sie es als der Benutzer aus, unter dem der Dienst läuft: bei der paketierten
 Installation (der Dienst läuft als `denis`):
@@ -140,11 +135,7 @@ führen Sie `chown denis:` darauf aus).
   Führen Sie ihn dort nicht aus.
 * Abgelehnt, solange ein DENIS auf diesen Daten läuft (`already_running`). Er hält die Ausführungssperre, bis er fertig ist, sodass inzwischen
   keines startet.
-* Alles wird **geprüft, bevor etwas ersetzt wird**: eine SQLite-Datei (`backup_unreadable`), `integrity_check`
-  (`backup_damaged`), eine DENIS-Datenbank (`backup_not_denis`) eines Schemas, das diese Version kennt (`backup_too_new`), die
-  eigene Datenbank der Installation und nicht die eines Mandanten (`backup_of_a_tenant`: importieren Sie diese mit `denis tenant import`); und der
-  Control-Teil: seine Prüfsumme, `integrity_check`, die Tabellen eines Control Store (`control_part_damaged`) sowie ein Format und
-  Schema, das diese Version kennt (`control_part_too_new`). Eine Ablehnung ändert nichts.
+* Alles wird **geprüft, bevor etwas ersetzt wird**: eine SQLite-Datei (`backup_unreadable`), keine Sicht, kein Trigger, keine virtuelle Tabelle oder berechnete Spalte, die nicht die eigene von DENIS ist (`backup_schema_unknown`, seit 4.10.1), `integrity_check` (`backup_damaged`), eine DENIS-Datenbank (`backup_not_denis`) eines Schemas, das diese Version kennt (`backup_too_new`), die eigene Datenbank der Installation und nicht die eines Mandanten (`backup_of_a_tenant`: importieren Sie diese mit `denis tenant import`); und der Control-Teil: seine Prüfsumme, `integrity_check`, die Tabellen eines Control Store (`control_part_damaged`) sowie ein Format und Schema, das diese Version kennt (`control_part_too_new`). Eine Ablehnung ändert nichts.
 * Die Backup-Datei darf keine der Dateien sein, die die Wiederherstellung ersetzt oder schreibt (die Datenbank, `control.db`, ihre
   `-wal` und `-shm`, `restore.journal`, `restore.staging` oder eine vorbereitete oder aufbewahrte Datei einer auf halbem Weg
   angehaltenen Wiederherstellung): Eine solche Wiederherstellung wird abgelehnt, bevor etwas angefasst wird (`restore_input_collides`); kopieren Sie das Backup zuerst unter einen anderen
@@ -170,19 +161,17 @@ führen Sie `chown denis:` darauf aus).
 * **Ein Backup ohne Control-Teil** (vor 4.9.0 erstellt, oder `denis-before-…`) stellt nur die Datenbank wieder her und lässt die
   aktuelle `control.db` wie sie ist; der Befehl sagt das.
 * **Was der Control-Teil zurückbringt und was er wegnimmt (ein Punkt ohne Rückweg, sobald die aufbewahrten Dateien gelöscht sind).** Die
-  Operatoren, ihre Mitgliedschaften und zweiten Faktoren, die entfernten Kunden, die Signaturschlüssel der Verbindung, die Mandanten und ihre Host-
-  namen und die MSP-Einstellungen sind die des Backups. Seither gelöschte Operatoren kommen zurück (prüfen Sie sie, wie die Benutzer
+  Operatoren, ihre Mitgliedschaften und zweiten Faktoren, die entfernten Kunden, die Signaturschlüssel der Verbindung, die Mandanten und ihre Hostnamen und die MSP-Einstellungen sind die des Backups. Seither gelöschte Operatoren kommen zurück (prüfen Sie sie, wie die Benutzer
   des Datenbankteils); seither hinzugefügte Operatoren, Kunden und Mandanten sind weg. Ein nach dem Backup gekoppelter Kunde muss erneut
   koppeln; nach einer Schlüsselrotation seit dem Backup müssen Kunden, die schon dem neueren Schlüssel folgen, erneut koppeln. Niemand ist
   angemeldet. Der Befehl führt die Mandanten auf, die der wiederhergestellte Speicher nennt, deren Datenbank nicht in `tenants/` liegt: Der nächste Start
   von DENIS legt für jeden eine **neue, leere** Datenbank an (ihre Daten sind nicht darin), legen Sie also die Datei des Mandanten als
-  `tenants/<id>.db` zurück, bevor Sie DENIS starten, oder entfernen Sie den Mandanten (`denis tenant delete <id>`). Er führt auch Mandanten-
-  datenbanken in `tenants/` auf, die der wiederhergestellte Speicher nicht nennt: Sie bleiben, wie sie sind; um eine zurückzubringen, verschieben Sie sie
+  `tenants/<id>.db` zurück, bevor Sie DENIS starten, oder entfernen Sie den Mandanten (`denis tenant delete <id>`). Er führt auch Mandantendatenbanken in `tenants/` auf, die der wiederhergestellte Speicher nicht nennt: Sie bleiben, wie sie sind; um eine zurückzubringen, verschieben Sie sie
   zuerst aus `tenants/` heraus, dann `denis tenant import <id> <file>` (der Import lehnt eine Datei ab, die schon an ihrem eigenen
   Ziel liegt).
 * **Auf den Schlüssel einer anderen Installation** (eine neue Maschine ohne den alten `secrets.key`): Versiegelte Werte werden behalten, nie
   entfernt und nie im Klartext geöffnet. Ein Operator, dessen Authenticator-App sich nicht öffnet, kann sich nicht mit einem Code anmelden (der
-  zweite Schritt wird nie übersprungen), bis `denis operator reset-factors <name>`, dann meldet er sich neu an; Passkeys funktionieren weiter.
+  zweite Schritt wird nie übersprungen), bis `denis operator reset-factors <name>`, dann richtet er seine App neu ein; Passkeys funktionieren weiter.
   Ein Signaturschlüssel der Verbindung, der sich nicht öffnet, signiert nichts: Legen Sie den alten `secrets.key` zurück, oder führen Sie
   `denis msp key rotate --revoke-old` aus und koppeln Sie jeden Kunden erneut. Der Befehl, das Protokoll und der Audit-Eintrag
   `control.secrets.reentry_required` (in der wiederhergestellten Datenbank) nennen die Operatoren und zählen die Schlüssel; jede Wiederherstellung
@@ -201,26 +190,18 @@ und Token so zurück, wie sie beim Erstellen des Backups waren: Prüfen Sie dana
 nach dem Erstellen der Kopie widerrufen wurden, werden beim Start erneut widerrufen (siehe das Widerrufsjournal unten).
 
 **Sperren der alten Sperranfrage in einer wiederhergestellten Kopie (4.9.0).** Ein von 4.6 oder früher erstelltes Backup kann noch geltende Sperren
-enthalten, die durch die eigene Sperranfrage eines Connectors gesetzt wurden. Beim Start nach der Wiederherstellung wandelt DENIS UniFi-Client-
-Sperren in gewöhnliche Aktionen um und markiert jeden anderen solchen Datensatz als *braucht Aufmerksamkeit*; die Zustandsseite nennt jeden (Datensatznummer,
+enthalten, die durch die eigene Sperranfrage eines Connectors gesetzt wurden. Beim Start nach der Wiederherstellung wandelt DENIS UniFi-Client-Sperren in gewöhnliche Aktionen um und markiert jeden anderen solchen Datensatz als *braucht Aufmerksamkeit*; die Zustandsseite nennt jeden (Datensatznummer,
 was er sperrt, Connector). DENIS hebt diese nicht mehr selbst auf: Heben Sie die Sperre am Gerät von Hand auf und schließen Sie dann den
-Datensatz unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS gesperrt* mit *Von Hand gelöst* (ein Grund, Ihr Passwort und der
+Datensatz unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS blockiert* mit *Von Hand gelöst* (ein Grund, Ihr Passwort und der
 Haken). Siehe [Aktionen ohne Endzeit](enforcement.md#aktionen-ohne-endzeit-470).
 
 Was eine Wiederherstellung nicht zurückbringen kann und was DENIS bemerkt (4.5):
 
 * **Keine Sitzungen.** Ein Backup enthält keine Anmeldesitzungen (sie werden aus der Kopie weggelassen), sodass eine wiederhergestellte
   Datei niemanden anmeldet.
-* **Eine ältere Kopie wird erkannt.** DENIS führt eine Generationsnummer in der Datenbank und in der Datei `db-generation` des
-  Datenverzeichnisses und zählt sie bei jedem Start und jedes Mal weiter, wenn eine Zugangsberechtigung entzogen wird (ein API- oder Agenten-Token
-  widerrufen, ein Benutzer deaktiviert, herabgestuft oder gelöscht, ein Passwort zurückgesetzt oder geändert, ein Passkey oder eine Authenticator-App entfernt).
-  Findet ein Start die Datenbank hinter dem Datenverzeichnis (eine ältere Kopie wurde zurückgelegt), endet jede Sitzung, das Protokoll
-  sagt das mit einem Fehler, das Audit-Protokoll hat `store.restore_detected`, und die Einstellung `store.restored_from_older_copy`
-  hält fest, wann; die Zustandsseite zeigt es 30 Tage. Prüfen Sie dann, was die Kopie zurückgebracht hat: Gelöschte Benutzer und entfernte Passkeys oder Authenticator-Apps sind wieder da, verwendete Wiederherstellungscodes funktionieren wieder. Widerrufen oder
-  entfernen Sie sie noch einmal. Eine Wiederherstellung in ein frisches Datenverzeichnis (keine Datei `db-generation`) wird nicht erkannt. Ein
-  von DENIS erstellter PostgreSQL-Dump lässt die Sitzungen ebenfalls weg (die Tabelle ist da, leer).
+* **Eine ältere Kopie wird erkannt.** DENIS führt eine Generationsnummer in der Datenbank und in der Datei `db-generation` des Datenverzeichnisses und zählt sie bei jedem Start und jedes Mal weiter, wenn eine Zugangsberechtigung entzogen wird (ein API- oder Agenten-Token widerrufen, ein Benutzer deaktiviert, herabgestuft oder gelöscht, ein Passwort zurückgesetzt oder geändert, ein Passkey oder eine Authenticator-App entfernt). Findet ein Start die Datenbank hinter dem Datenverzeichnis (eine ältere Kopie wurde zurückgelegt), endet jede Sitzung, ebenso jeder Link zu einem freigegebenen Bericht (seit 4.10.1: Ein seit der Kopie beendeter würde wieder funktionieren; legen Sie die benötigten neu an), das Protokoll sagt das mit einem Fehler, das Audit-Protokoll hat `store.restore_detected`, und die Einstellung `store.restored_from_older_copy` hält fest, wann; die Zustandsseite zeigt es 30 Tage. Prüfen Sie dann, was die Kopie zurückgebracht hat: Gelöschte Benutzer und entfernte Passkeys oder Authenticator-Apps sind wieder da, verwendete Wiederherstellungscodes funktionieren wieder. Widerrufen oder entfernen Sie sie noch einmal. Eine Wiederherstellung in ein frisches Datenverzeichnis (keine Datei `db-generation`) wird nicht erkannt. Ein von DENIS erstellter PostgreSQL-Dump lässt die Sitzungen ebenfalls weg (die Tabelle ist da, leer).
 * **Widerrufene Token und Einladungen bleiben widerrufen (4.5.2).** Jeder Widerruf eines API-Tokens, eines Agenten-Tokens (auch des durch
-  eine Rotation oder erneute Anmeldung entzogenen) oder einer Einladung (widerrufen, beansprucht, alle Verwendungen aufgebraucht) wird zusätzlich an
+  eine Rotation oder eine wiederholte Einrichtung entzogenen) oder einer Einladung (widerrufen, beansprucht, alle Verwendungen aufgebraucht) wird zusätzlich an
   `revoked.journal` im Datenverzeichnis angehängt, **außerhalb der Datenbank und damit außerhalb jedes Backups**. Es enthält eine Zeile je
   Widerruf: die Art, den SHA-256, den die Token-Tabelle schon führt (oder den der Einladungs-ID), die Zeit und ein abschließendes
   `ok`; nie ein Token. Eine Zeile wird nur gelesen, wenn sie vollständig ist (alle Felder, das `ok`, der Zeilenumbruch): Eine durch einen
@@ -230,8 +211,7 @@ Was eine Wiederherstellung nicht zurückbringen kann und was DENIS bemerkt (4.5)
   Die Datei ist privat (Modus 600), wird nur angehängt und auf die neuesten 10.000 Widerrufe gehalten. Anhängen und Neuschreiben
   nehmen daneben eine Sperrdatei (`revoked.journal.lock`), sodass Konsole und ein Kommandozeilenwerkzeug gleichzeitig laufen können. Bei jedem
   Start öffnet DENIS sie nur, wenn sie eine reguläre Datei des DENIS-Benutzers (oder von root) ist, die sonst niemand lesen oder schreiben kann (nie
-  über einen Verweis), liest sie und widerruft erneut, was die Datenbank offen hat; das Protokoll sagt das mit einem Fehler, und das Audit-
-  Protokoll hat `tokens.revocations_reapplied` mit den Zahlen. Ein Token, dessen erneuten Widerruf die Datenbank ablehnte, wird **abgelehnt**,
+  über einen Verweis), liest sie und widerruft erneut, was die Datenbank offen hat; das Protokoll sagt das mit einem Fehler, und das Audit-Protokoll hat `tokens.revocations_reapplied` mit den Zahlen. Ein Token, dessen erneuten Widerruf die Datenbank ablehnte, wird **abgelehnt**,
   bis ein späterer Start es schafft, und Zustandsseite und Audit-Protokoll (`tokens.revocation_replay_incomplete`) sagen das; ein Journal, das
   nicht gelesen werden kann oder ungültig ist, erscheint genauso in Zustandsseite und Audit-Protokoll (die Zugangsberechtigungen, die es genannt hätte, sind dann
   nicht bekannt: Prüfen Sie die Token). `denis serve` und `denis demo`, die eine Kopie zum Ansehen öffnen, spielen das Journal ebenfalls ab. Ein
@@ -277,8 +257,7 @@ Was eine Wiederherstellung nicht zurückbringen kann und was DENIS bemerkt (4.5)
     zuerst und spült dann den Ordner; ein aus zwei Knoten in beliebiger Reihenfolge zusammengeführtes Journal behält die richtigen Zeilen.
   * *Ein Abspielen, das seine Vollständigkeit nicht beweisen kann,* wird gezeigt, nie als sauber angenommen: Zustandsseite und der Audit-Eintrag
     `tokens.revocation_replay_incomplete` sagen es, wenn das Journal nicht gelesen werden kann, wenn eine Zugangsberechtigung nicht erneut
-    widerrufen werden konnte (sie wird abgelehnt, bis es geht, je Speicher; das Bootstrap-Token einer Einladung eingeschlossen) oder wenn die Einladungs-
-    datensätze nicht vollständig gelesen werden konnten (`invitations_unverified`). **Was dann zu tun ist:** Beheben Sie die im Protokoll genannte Ursache (Eigentümer
+    widerrufen werden konnte (sie wird abgelehnt, bis es geht, je Speicher; das Bootstrap-Token einer Einladung eingeschlossen) oder wenn die Einladungsdatensätze nicht vollständig gelesen werden konnten (`invitations_unverified`). **Was dann zu tun ist:** Beheben Sie die im Protokoll genannte Ursache (Eigentümer
     und Modus der Datei, die Datenbank), starten Sie DENIS neu und prüfen Sie, dass die Warnung weg ist. Solange sie nicht weg ist, behandeln Sie
     jedes Token und jeden Anmelde-/Kopplungscode als möglicherweise nach einer Wiederherstellung offen: Widerrufen und stellen Sie die API- und Agenten-Token
     neu aus, auf die Sie sich verlassen, und löschen Sie die offenen Anmelde- und Kopplungscodes (Standorte, Agent hinzufügen), die Sie nicht erkennen. Ist das Journal
@@ -295,7 +274,7 @@ irgendetwas zu erfassen**, sodass Sie es sicher prüfen können (siehe unten).
 
 DENIS hält seine Daten in einem Ordner (paketiert: `/var/lib/denis`). `denis storage` kann die Daten in einen Ordner auf einer anderen
 Festplatte desselben Computers verschieben und zurück. **Das Verschieben der Daten ist experimentell**: Nichts wird verschoben, bis ein Administrator das
-Verschieben mit einer eingetippten Phrase und einem Passwort verlangt. Es geht in der Konsole ([unten](#speicher-in-der-konsole-einstellungen-daten-speicher-und-laufwerke)), mit der
+Verschieben mit einer eingetippten Phrase und einem Passwort verlangt. Es geht in der Konsole ([unten](#speicher-in-der-konsole-einstellungen-daten-speicher-und-datenträger)), mit der
 Kommandozeile oder mit der [API](api.md#speicher-4100-experimentell). Es wurde mit einem Anhalten nach jedem Schritt
 des Verschiebens getestet, aber noch nicht auf echter Hardware mit zweiter Festplatte.
 
@@ -319,9 +298,7 @@ Bekommt der Dienst sein Datenverzeichnis aus `/etc/denis/env` (`DENIS_DATA_DIR`)
 diese Datei. `storage move` und `storage backups` halten an, wenn der Ordner keinen `secrets.key` enthält (`storage_data_dir_unsure`), weil er dann nicht
 der vom Dienst verwendete Ordner ist. Die von `install.sh --storage` ausgegebenen Befehle haben den richtigen Ordner.
 
-* **Vorher.** Erstellen Sie ein Backup und bereiten Sie die Festplatte vor (nächster Teil). Netzlaufwerke, FAT, exFAT und NTFS sowie Dateisysteme im
-  Arbeitsspeicher werden abgelehnt. Ohne die Vorbereitung darf der paketierte systemd-Dienst nicht auf die Festplatte schreiben, und DENIS
-  startet nach dem Verschieben nicht (`storage_read_only`).
+* **Vorher.** Erstellen Sie ein Backup und bereiten Sie die Festplatte vor (nächster Teil). Netzlaufwerke, FAT, exFAT und NTFS sowie Dateisysteme im Arbeitsspeicher werden abgelehnt. Ohne die Vorbereitung darf der paketierte systemd-Dienst nicht auf die Festplatte schreiben, und DENIS startet nach dem Verschieben nicht (`storage_read_only`). Der [automatische Neustart](host-care.md) kann eingeschaltet bleiben: DENIS sagt ihm zu Beginn seines Starts, dass es startet, und er wartet, bis DENIS läuft (seit 4.10.1).
 * **Währenddessen.** DENIS ist gestoppt und überwacht das Netzwerk nicht, während die Daten kopiert werden: Minuten, je nach Größe. Jede
   Datei wird mit ihrer Quelle verglichen und jede Datenbank geprüft, bevor die Kopie verwendet wird. Die Änderung selbst ist ein Schreibvorgang von
   `storage.json`. Scheitert das Verschieben oder verliert der Computer den Strom, macht DENIS mit den Daten dort weiter, wo sie waren; `status` und das
@@ -338,8 +315,7 @@ der vom Dienst verwendete Ordner ist. Die von `install.sh --storage` ausgegebene
   Verschieben Aufgezeichnete fehlt in dieser Kopie. Nach diesem Zeitpunkt gesetzte Sperren und Quarantänen sind ihr nicht bekannt: Prüfen Sie sie am Gerät.
   Lagen die Daten im Systemordner, als Sie eine alte Kopie auf einer anderen Festplatte verwenden, wird das, was dort war, als neue alte Kopie aufbewahrt.
 * **Die Festplatte verschwindet, während DENIS läuft.** DENIS prüft die Festplatte seiner Daten jede Minute. Ist sie weg (drei Prüfungen in Folge, 5 Sekunden auseinander, oder
-  keine Antwort), schreibt DENIS einen Fehler mit dem Code `storage_lost` ins Protokoll, sendet eine Nachricht an jeden aktivierten Benachrichtigungs-
-  kanal und stoppt mit einem Fehler, sodass an ihrer Stelle nichts auf die Systemfestplatte geschrieben wird. Die Nachricht ist ein Versuch: Sie wird aus Einstellungen gesendet, die DENIS
+  keine Antwort), schreibt DENIS einen Fehler mit dem Code `storage_lost` ins Protokoll, sendet eine Nachricht an jeden aktivierten Benachrichtigungskanal und stoppt mit einem Fehler, sodass an ihrer Stelle nichts auf die Systemfestplatte geschrieben wird. Die Nachricht ist ein Versuch: Sie wird aus Einstellungen gesendet, die DENIS
   im Speicher hält, hat 10 Sekunden und wird nicht wiederholt. Sie ignoriert die Mindestbewertung eines Kanals, seine Richtlinie und den Wartungsmodus. Eine Änderung der
   Kanäle zählt dafür innerhalb einer Minute. Vom Verlust bis zum Ende dauert es weniger als zwei Minuten, weniger als drei, wenn die
   Festplatte hängt. Ein Dienstverwalter, der DENIS neu startet, erhält `storage_not_mounted`, bis die Festplatte zurück ist.
@@ -354,20 +330,20 @@ der vom Dienst verwendete Ordner ist. Die von `install.sh --storage` ausgegebene
   (`*.before-restore-*`) und alles, was DENIS nicht erstellt hat. Verweise im Datenordner werden abgelehnt (`storage_source_not_plain`).
   Nach einem Verschieben von einer anderen Festplatte liegen solche Dateien im Ordner der alten Kopie und werden mit ihr gelöscht.
 
-### Speicher in der Konsole: Einstellungen, Daten, Speicher und Laufwerke
+### Speicher in der Konsole: Einstellungen, Daten, Speicher und Datenträger
 
 Ein Administrator der gesamten Installation, an ihrer Hauptkonsole angemeldet (nicht mit einem API-Token, nicht über einen MSP, nicht an der Konsole eines
-Mandanten), sieht die Karte **Speicher und Laufwerke** unter Einstellungen, Daten (Adresse `#settings/storage`; die Suche in den Einstellungen
+Mandanten), sieht die Karte **Speicher und Datenträger** unter Einstellungen, Daten (Adresse `#settings/storage`; die Suche in den Einstellungen
 findet sie). Sie zeigt für Daten und Backups, wo sie sind, die Festplatte (Dateisystem, freier Platz), die von DENIS verwendete Größe,
 Probleme, ein verlangtes Verschieben, wie das letzte endete, die alten Kopien, die früheren Speicherorte der Backups und die
 anderen Festplatten des Computers. Eine Größe oder Anzahl, die DENIS nicht lesen kann, wird als *unbekannt* gezeigt, nie als keine.
 
 * **Prüfen** (in jedem Dialog) führt dieselben Prüfungen wie eine Änderung aus und ändert nichts.
-* **Die Daten auf eine andere Festplatte verschieben** und **Die Daten zurück auf die Systemfestplatte verschieben** (Experimentell) verlangen die im
+* **Daten auf einen anderen Datenträger verschieben** und **Daten auf den Systemdatenträger zurückverschieben** (Experimentell) verlangen die im
   Dialog gezeigte Phrase und Ihr Passwort (ein Konto mit Single Sign-on oder nur mit Passkey braucht stattdessen eine Anmeldung der letzten 10
-  Minuten). DENIS startet neu und kopiert die Daten; die Seite wartet und sagt, wie es endete. **Verschieben abbrechen** nimmt ein noch nicht
-  begonnenes zurück. **Die alten Kopien entfernen** löscht sie endgültig.
-* **Backups auf einer anderen Festplatte speichern** und **Backups wieder bei den Daten speichern** wirken sofort.
+  Minuten). DENIS startet neu und kopiert die Daten; die Seite wartet und sagt, wie es endete. **Verschiebung abbrechen** nimmt ein noch nicht
+  begonnenes zurück. **Alte Kopien entfernen** löscht sie endgültig.
+* **Sicherungen auf einem anderen Datenträger speichern** und **Sicherungen wieder bei den Daten speichern** wirken sofort.
 * Bereiten Sie zuerst die Festplatte vor (nächster Teil); die Karte nennt den Installationsbefehl, wenn keine brauchbare Festplatte aufgeführt ist.
 
 Unter Einstellungen, Daten, Backups ist ein Backup von einem früheren Ort markiert, und die Liste sagt, wenn ein Ort nicht gelesen werden kann. Die
@@ -463,9 +439,11 @@ die laufende Erkennung nicht.
 
   Das Laden der Demo auf einer Konsole, die schon echte Daten enthält, ist sicher, und das Entfernen nimmt nur, was sie hinzugefügt hat:
 
-  * **Switches**: Die drei Demo-Switches werden nur hinzugefügt, wenn die Switch-Liste leer ist. Eine Konsole mit Switches behält
-    ihre Liste, ihre SNMP-Communitys und ihre Topologie genau wie zuvor (sie hat dann keine Demo-Switch-Topologie). Das Entfernen
-    nimmt genau die drei Demo-Switches und ihre Topologie heraus; ein inzwischen hinzugefügter Switch bleibt.
+* **Switches**: Die drei Demo-Switches werden nur hinzugefügt, wenn die Switch-Liste leer ist. Eine Konsole mit Switches behält ihre Liste, ihre SNMP-Communitys und ihre Topologie genau wie zuvor (sie hat dann keine Demo-Switch-Topologie). Das Entfernen nimmt genau die drei Demo-Switches und ihre Topologie heraus; ein inzwischen hinzugefügter Switch bleibt. Die Demo-Switches haben außerdem eine Woche erfundener Portwerte für die [Portgesundheit](switches.md) (seit 4.10.1); sie bleiben deaktiviert, sodass nichts gelesen wird, und es wird kein Hinweis ausgelöst. Sie werden mit den Switches entfernt.
+  * **Netzwerkanmeldungen und geplante Geräte** (4.10.1): einige erfundene [RADIUS-Sitzungen](radius-accounting.md) von Demo-Computern (der Empfänger bleibt aus) und drei [geplante Geräte](asset-management.md) an den Demo-Standorten. Beides wird
+    mit den Demo-Standorten entfernt.
+  * **Fernzugriffswarnungen** (4.10.0 „Erkannt durch“): ein am Inhalt einer Verbindung erkanntes Werkzeug und eines nur
+    an seinem Port erkanntes, was eine Vermutung ist.
   * **Verlauf der Sicherheitslage**: Die sechzig Tage Demo-Verlauf werden nur für Tage geschrieben, die noch keine Stichprobe haben; ein Tag
     mit echter Stichprobe behält sie (nur die eigenen Zeilen der Demo-Standorte kommen hinzu). Solange die Demo geladen ist, zählt die tägliche Stichprobe
     die Demogeräte nur in den Zeilen der Demo-Standorte; die Zeile „jeder Standort“ zählt die echten Geräte (auf einer Konsole
@@ -485,16 +463,7 @@ die laufende Erkennung nicht.
 
   Hält ein Entfernen auf halbem Weg an (ein Datenbankfehler), zeigt die Demo weiterhin als geladen; drücken Sie erneut **Demodaten entfernen**,
   um abzuschließen: Jeder Schritt nimmt nur, was noch da ist.
-* **Alle Daten löschen**: wenn Sie mit dem Erkunden fertig sind oder von einem Test zum echten Netzwerk wechseln. Es löscht
-  **jedes Gerät, jede Bearbeitung, Warnung, Baseline, Kommunikationsdatensätze, Trendstichproben und entfernte Standorte** sowie (seit 4.6.2) die
-  importierten Verzeichnis-, Cloud- und Scannerzeilen, die Verbindungstests, den Verlauf zusammengeführter Geräte und den Zwischenspeicher der
-  Adressauflösungen; es vergisst, was
-  gelernt wurde (einschließlich der bekannten DHCP-, DHCPv6- und Router-Advertisement-Server, Sweeper, Adresspaare und der eigenen Lern-
-  uhren der Regeln) und beginnt eine **neue Lernphase**. Es behält Benutzerkonten und Anmeldemethoden (Passkeys, API-Token),
-  Benachrichtigungskanäle, Branding, Regeleinstellungen, Agenten-Token und das **Audit-Protokoll** (das festhält, dass das Löschen
-  stattfand und wer es tat). Sie müssen zur Bestätigung `ERASE ALL DATA` eintippen. **Es kann nicht rückgängig gemacht werden: Erstellen Sie zuerst ein Backup.**
-  (`POST /api/data/erase` mit `{"confirm": "ERASE ALL DATA"}`; bei gestopptem DENIS `denis erase --yes`, was auch
-  Gelerntes vergisst. Seit 4.6.1 verweigert `denis erase`, solange DENIS auf dieser Datenbank läuft.)
+* **Alle Daten löschen**: wenn Sie mit dem Erkunden fertig sind oder von einem Test zum echten Netzwerk wechseln. Es löscht **jedes Gerät, jede Bearbeitung, Warnung, Baseline, Kommunikationsdatensätze, Trendstichproben und entfernte Standorte** sowie (seit 4.6.2) die importierten Verzeichnis-, Cloud- und Scannerzeilen, die Verbindungstests, den Verlauf zusammengeführter Geräte und den Zwischenspeicher der Adressauflösungen sowie (seit 4.10.1) die Zeilen, die Geräte an den Syslog-Empfang gesendet haben, die stündlichen Erfassungszähler und das, was für geplante Geräte gefunden wurde; es vergisst, was gelernt wurde (einschließlich der bekannten DHCP-, DHCPv6- und Router-Advertisement-Server, Sweeper, Adresspaare und der eigenen Lernuhren der Regeln) und beginnt eine **neue Lernphase**. Es behält Benutzerkonten und Anmeldemethoden (Passkeys, API-Token), Benachrichtigungskanäle, Branding, Regeleinstellungen, Zonen und Richtlinien, Bedrohungslisten, die von Ihnen eingegebenen geplanten Geräte, die Dienstprüfungen und ihre Ergebnisse, den Verlauf der Durchsetzungsaktionen, das Entscheidungsprotokoll, Agenten-Token und das **Audit-Protokoll** (das festhält, dass das Löschen stattfand und wer es tat). Sie müssen zur Bestätigung `ERASE ALL DATA` eintippen. **Es kann nicht rückgängig gemacht werden: Erstellen Sie zuerst ein Backup.** (`POST /api/data/erase` mit `{"confirm": "ERASE ALL DATA"}`; bei gestopptem DENIS `denis erase --yes`, was auch Gelerntes vergisst. Seit 4.6.1 verweigert `denis erase`, solange DENIS auf dieser Datenbank läuft, und seit 4.10.1 auch, wenn es unter `--db` gar keine Datenbank gibt, und auf einer PostgreSQL-Installation, wo es die Konsole tut.)
 
 **Ein DENIS je Datenbank (4.6.1).** `denis run` auf SQLite und `denis agent` halten eine Sperre, solange sie laufen:
 `denis-run.lock` im Datenordner und `<database>.run.lock` neben der Datenbankdatei. Ein zweites `denis run` auf demselben
@@ -507,8 +476,7 @@ läuft weiter; vor 4.6.1 sah das wie ein sauberer Stopp gleich nach dem Start au
 
 ## Aufbewahrung
 
-Jede Tabelle der Datenbank hat eine erklärte Regel, wie lange ihre Zeilen aufbewahrt werden (4.6.2): *Einstellungen → Daten → Daten-
-aufbewahrung → Was wie lange aufbewahrt wird* führt sie auf, `GET /api/retention` liefert sie als `tables[]`, und die Zusammenfassung steht
+Jede Tabelle der Datenbank hat eine erklärte Regel, wie lange ihre Zeilen aufbewahrt werden (4.6.2): *Einstellungen → Daten → Datenaufbewahrung → Was wie lange aufbewahrt wird* führt sie auf, `GET /api/retention` liefert sie als `tables[]`, und die Zusammenfassung steht
 unter [Bereitstellung](deployment.md#daten-backup-und-aufbewahrung). Das Audit-Protokoll, der Segmentierungsverlauf und Gerätezusammenführungen werden
 für immer aufbewahrt: Nichts löscht sie bisher. Von den Verbindungstests werden die neuesten 200 behalten.
 
@@ -542,7 +510,7 @@ Switches mit 48 Ports, alle 5 Minuten gelesen, sind 8 Tage etwa 200 bis 400 MB (
 
 ### Platz für Verbindungsdatensätze
 
-*Einstellungen → Daten → Platz für Verbindungsdatensätze* (4.9.0, Administratoren der gesamten Installation) begrenzt den Festplattenplatz,
+*Einstellungen → Daten → Speicherplatz für Verbindungsaufzeichnungen* (4.9.0, Administratoren der gesamten Installation) begrenzt den Festplattenplatz,
 den die Verbindungsdatensätze belegen dürfen: die [Verbindungszeilen](#verbindungszeilen) (`connection_lines`, 4.9.0), die Beziehungen
 (`edges`) und die nachgeschlagenen Namen (`dns_names`), die die Seite [Verkehr](traffic.md) und das Fenster jedes Geräts zeigen. Wenn
 sie mehr als die Grenze belegen, löscht DENIS zuerst die ältesten Datensätze, bis sie weniger als 90 % davon belegen: **die ältesten
@@ -560,7 +528,7 @@ die Baselines, die Warnungen.
 * **Eine von einer Version ohne die Einstellung aktualisierte Installation warnt nur.** Der erste Durchlauf nach der Aktualisierung schreibt den
   Standard mit dem Modus `warn`, wenn die Datenbank bereits einen Datensatz oder eine Warnung enthält, die älter als ein Tag ist: Die Zustandsseite zeigt einen Hinweis
   und ab 90 % der Grenze eine Warnung, und es wird nichts wegen des Platzes gelöscht, bis ein Administrator die
-  Einstellung mit der Schaltfläche *Die ältesten löschen, wenn voll* bestätigt; *Speichern* behält den Modus, den die Karte zeigt, und bestätigt
+  Einstellung mit der Schaltfläche *Älteste löschen, wenn voll* bestätigt; *Speichern* behält den Modus, den die Karte zeigt, und bestätigt
   das Löschen nicht. Eine neue Installation beginnt mit `delete`.
 * **Wann es läuft.** Stündlich nach dem Aufräumen nach Zeit, und früher, wenn der Kanten-Schreibvorgang seit dem letzten
   Durchlauf 100.000 Zeilen oder 1.000.000 Verbindungszeilen geschrieben hat, im selben Hintergrundauftrag wie das stündliche Aufräumen (nie auf
@@ -585,9 +553,7 @@ die Baselines, die Warnungen.
   nichts enthalten (ihre freien Seiten und der ungenutzte Teil der Seiten der Datensätze), ebenfalls als frei: Ein Löschen lässt sie dort für
   neue Datensätze, während der freie Platz der Festplatte gleich bleibt, sodass ein Durchlauf, der einmal gelöscht hat, nicht erneut löscht, wenn
   nichts Neues geschrieben wurde. Im Modus `warn` wird nichts gelöscht, und die Zustandsseite warnt.
-* **Die Uhr.** Solange ein Datensatz eine Zeit mehr als 10 Minuten nach der Uhr dieses Computers trägt (die Uhr ging
-  zurück), sähen die seither geschriebenen Datensätze am ältesten aus, deshalb wird nichts wegen des Platzes gelöscht, bis die Uhr
-  aufgeholt hat; die Zustandsseite sagt das (`record_space_clock`).
+* **Die Uhr.** Wenn die Uhr dieses Computers zurückging, sähen die seither geschriebenen Datensätze am ältesten aus. DENIS erkennt das an den Datensätzen: Tragen mehr als 20 einer Art (Beziehungen, nachgeschlagene Namen, Verbindungszeilen) und mehr als einer von 20 davon eine Zeit mehr als 10 Minuten nach der Uhr, wird nichts wegen des Platzes gelöscht, bis die Uhr aufgeholt hat, und die Zustandsseite sagt das (`record_space_clock`). Weniger solche Datensätze (einmal mit falscher Uhr geschrieben) halten den Durchlauf nicht an: Sie bleiben, und die ältesten der übrigen werden gelöscht. Eine Beziehung oder ein Name, den ein Agent mit vorgehender Uhr meldet, wird mit der Zeit dieses Computers gespeichert.
 * **Wie gemessen wird.** Auf SQLite die Seiten der Beziehungen und Namen und ihrer Indizes (SQLites Tabelle `dbstat`),
   über eine eigene Verbindung gelesen, sodass die Schreibvorgänge der Erfassung nicht warten, während jede Seite durchgegangen wird. Die
   Verbindungszeilen werden genauso gemessen, solange sie unter etwa 256 MB liegen; darüber werden sie **geschätzt** (die
@@ -598,7 +564,7 @@ die Baselines, die Warnungen.
   in der Datenbank frei, die neue Datensätze wiederverwenden; die Datei schrumpft nicht (ein `VACUUM` bei gestopptem DENIS gibt den Platz an
   die Festplatte zurück). Auf PostgreSQL `pg_total_relation_size` der drei Tabellen im Schema des Mandanten, Indizes eingeschlossen;
   gelöschte Zeilen zählen, bis Autovacuum gelaufen ist, was das 90-%-Ziel berücksichtigt.
-* **Die Zustandsseite** zeigt die Zeile *Platz für Verbindungsdatensätze* unter *Hintergrundarbeit* (belegt von der Grenze, ältester Datensatz,
+* **Die Zustandsseite** zeigt die Zeile *Speicherplatz für Verbindungsaufzeichnungen* unter *Hintergrundarbeit* (belegt von der Grenze, ältester Datensatz,
   letzte Löschung wegen des Platzes) und die Hinweise oben. `GET /api/retention/connection-records` liefert dieselben
   Werte; `PUT` setzt den Wert ([API](api.md)). Mit den Grenzen je Gerät für Beziehungen und Namen (512 Beziehungen und
   1.024 Namen je Gerät) wird der Standard durch sie selten erreicht; die Verbindungszeilen füllen ihn.
@@ -609,9 +575,8 @@ Seit 4.9.0 zeichnet DENIS eine **Verbindungszeile** auf: eine gespeicherte Zeile
 (Gerät, Gegenstelle, Transport, Dienstport, Beginn, Dauer, Bytes und Pakete, das aus dem Inhalt gelesene Protokoll).
 Eine Phase endet nach 60 Sekunden Stille ihres Dienstes und wird nach einer Stunde getrennt (die nächste Zeile sagt, dass sie sie fortsetzt). Die
 Zeilen entstehen aus den Zehn-Sekunden-Verkehrsfenstern, die die Analyse bereits hat, nach der Erfassung. Das eine, was die Erfassung
-dafür hinzufügt, ist ein Vermerk des **Quellports**: beim ersten Paket jedes Geräts, jeder Gegenstelle, jedes Transports und Dienst-
-ports in einem Fenster der Port auf der Seite des Clients (der eigene Port des Geräts, wenn es die Verbindung geöffnet hat, der der Gegenstelle,
-wenn diese es tat). Eine Zeile nimmt den Quellport ihres ersten Pakets und trägt den Hinweis *mehr Quellports
+dafür hinzufügt, ist ein Vermerk des **Quellports**: beim ersten Paket jedes Geräts, jeder Gegenstelle, jedes Transports und Dienstports in einem Fenster der Port auf der Seite des Clients (der eigene Port des Geräts, wenn es die Verbindung geöffnet hat, der der Gegenstelle,
+wenn diese es tat). Eine Zeile nimmt den Quellport ihres ersten Pakets und trägt den Hinweis *weitere Quellports
 möglich*, weil die späteren Pakete nicht verglichen werden (dokumentiert). Der Vermerk wird nur gemacht, solange Zeilen aufgezeichnet werden,
 kostet für die anderen Pakete nichts und ändert nichts an dem, was die Erfassung sonst aufzeichnet. Vor diesem Vermerk geschriebene Zeilen,
 Zeilen des Verkehrs zwischen zwei Geräten und Zeilen von Agenten haben keinen Quellport. Die Richtung einer Zeile ist
@@ -629,14 +594,7 @@ nur bei Verkehr zwischen zwei Geräten bekannt (bestätigt, wenn der Handshake g
   einmal beim Ende aktualisiert. Wenn DENIS stoppt, wird geschrieben, was noch in der Warteschlange ist, und eine offene Zeile wird offen geschrieben
   und bleibt offen (ihr Ende wurde nicht gesehen); dieses letzte Schreiben hat 3 Sekunden, und was es bis dahin nicht schreiben konnte, wird als
   verloren gezählt (`shutdown`).
-* **Jeder Verlust wird mit Grund und Zeit gezählt:** `queue_full`, `rate`, `write_failed` (eine gescheiterte Transaktion wird
-  nicht wiederholt), `device_unknown` (ein noch nicht gespeichertes Gerät, das auch keine Beziehung bekommt), `window_dropped` (ein
-  von der Analyse nie beurteiltes Verkehrsfenster), `shutdown` (DENIS stoppte, bevor das letzte Schreiben endete), `paused` (Datensätze,
-  die während der Pause des Schreibers eintrafen). Sie werden je Minute und Grund aufbewahrt (`connection_line_loss`), sodass die Antwort
-  der Verkehrsseite sagt, wo Datensätze fehlen (`lost`). Ein Verlust wird vom nächsten Lauf des Schreibers (innerhalb von etwa 2
-  Sekunden) geschrieben, auch wenn kein Datensatz folgt.
-  Nach drei gescheiterten Schreiberläufen in Folge pausiert die Aufzeichnung fünf Minuten (`connection_lines_paused`); die Datensätze
-  dieser Minuten werden als `paused` verloren gezählt.
+* **Jeder Verlust wird mit Grund und Zeit gezählt:** `queue_full`, `rate`, `write_failed` (eine gescheiterte Transaktion wird nicht wiederholt), `device_unknown` (ein noch nicht gespeichertes Gerät, das auch keine Beziehung bekommt), `window_dropped` (ein von der Analyse nie beurteiltes Verkehrsfenster), `shutdown` (DENIS stoppte, bevor das letzte Schreiben endete), `paused` (Datensätze, die während der Pause des Schreibers eintrafen). Sie werden je Minute und Grund aufbewahrt (`connection_line_loss`), sodass die Antwort der Verkehrsseite sagt, wo Datensätze fehlen (`lost`). Ein Verlust wird vom nächsten Lauf des Schreibers (innerhalb von etwa 2 Sekunden) geschrieben, auch wenn kein Datensatz folgt. Nach drei gescheiterten Schreiberläufen in Folge pausiert die Aufzeichnung fünf Minuten (`connection_lines_paused`), und das tut sie auch, bevor sie schreibt, solange die Festplatte einer SQLite-Datenbank weniger als 1 GiB frei hat; die Datensätze dieser Minuten werden als `paused` verloren gezählt.
 * **Was die Zähler zählen.** `offered` zählt die an die Warteschlange übergebenen **Fensterdatensätze** (einen je Gerät, Dienst
   und Zehn-Sekunden-Fenster; keine Zeilen und nicht die Fensterende-Markierungen, die die Warteschlange auch trägt). Jeder beginnt entweder eine
   Zeile (`started`, was auch die Zeile zählt, die eine nach einer Stunde getrennte Zeile fortsetzt), wird in eine schon offene Zeile
@@ -654,20 +612,8 @@ nur bei Verkehr zwischen zwei Geräten bekannt (bestätigt, wenn der Handshake g
   vor Beziehungen und Namen.
 * **Wer sie liest.** Dieselben Personen wie die Verkehrsseite; nie ein API-Token. Die Zeilen eines Geräts werden nach dem
   Gerät gelöscht (durch den Platz-Durchlauf). Um die Aufzeichnung zu stoppen, schalten Sie *Jede Verbindung aufzeichnen* aus (`PUT
-  /api/retention/connection-records` mit `"lines": false`); das Aufgezeichnete bleibt, bis die Aufbewahrung oder die Platz-
-  grenze es entfernt.
-* **Die Karte in den Einstellungen.** *Einstellungen → Daten → Verbindungszeilen* (ein Administrator der gesamten Installation) hat den
-  Schalter *Jede Verbindung aufzeichnen*, das Feld *Höchstens so viele neue Datensätze pro Sekunde* (100 bis 50.000) und ein **Speichern**.
-  Darüber sagt sie in Worten, was DENIS gerade tut: *Zeichnet auf*, *Pausiert* (nach wiederholten Schreibfehlern, für fünf
-  Minuten) oder *Aus* mit dem Grund (ausgeschaltet, die Platzeinstellung warnt nur und ist noch nicht bestätigt, oder noch nicht
-  entschieden). Darunter stehen die Zähler der Zustandsseite (geschrieben, begonnen, in eine offene Zeile gefaltet, wartend, angeboten, offen,
-  seit dem Start nach Grund und in der letzten Stunde verloren). Speichern sendet die Platzgrenze und den Modus, wie sie gespeichert sind, und
-  ändert keinen davon, mit der Revision der gelesenen Einstellung: Hat ein anderer Administrator die Einstellung dazwischen gespeichert,
-  wird das Speichern abgelehnt (`record_space_changed`) und nichts überschrieben; lesen Sie die Karte erneut und speichern Sie noch einmal. Eine
-  Obergrenze, die keine ganze Zahl von 100 bis 50.000 ist (leer, eine Dezimalzahl), wird am Feld angezeigt, und nichts wird gesendet. Zwei
-  Speichervorgänge lassen die Aufzeichnung nie in einem anderen als dem gespeicherten Zustand: Ein Speichern und das folgende Umschalten der Aufzeichnung
-  sind ein Schritt je Mandant. Sie kann nicht verwendet werden, bevor die Platzeinstellung entschieden ist. Die Karte sagt auch, dass die Zeilen in der
-  Hauptdatenbank sind, auf den Platz für Verbindungsdatensätze zählen und nicht in den Backups sind.
+  /api/retention/connection-records` mit `"lines": false`); das Aufgezeichnete bleibt, bis die Aufbewahrung oder die Platzgrenze es entfernt.
+* **Die Karte in den Einstellungen.** *Einstellungen → Daten → Verbindungszeilen* (ein Administrator der gesamten Installation) hat den Schalter *Jede Verbindung aufzeichnen*, das Feld *Höchstens so viele neue Datensätze pro Sekunde* (100 bis 50.000) und ein **Speichern**. Darüber sagt sie in Worten, was DENIS gerade tut: *Zeichnet auf*, *Pausiert* (nach wiederholten Schreibfehlern oder solange die Festplatte fast voll ist, für fünf Minuten) oder *Aus* mit dem Grund (ausgeschaltet, die Platzeinstellung warnt nur und ist noch nicht bestätigt, oder noch nicht entschieden). Darunter stehen die Zähler der Zustandsseite (geschrieben, begonnen, in eine offene Zeile gefaltet, wartend, angeboten, offen, seit dem Start nach Grund und in der letzten Stunde verloren). Speichern sendet die Platzgrenze und den Modus, wie sie gespeichert sind, und ändert keinen davon, mit der Revision der gelesenen Einstellung: Hat ein anderer Administrator die Einstellung dazwischen gespeichert, wird das Speichern abgelehnt (`record_space_changed`) und nichts überschrieben; lesen Sie die Karte erneut und speichern Sie noch einmal. Eine Obergrenze, die keine ganze Zahl von 100 bis 50.000 ist (leer, eine Dezimalzahl), wird am Feld angezeigt, und nichts wird gesendet. Zwei Speichervorgänge lassen die Aufzeichnung nie in einem anderen als dem gespeicherten Zustand: Ein Speichern und das folgende Umschalten der Aufzeichnung sind ein Schritt je Mandant. Sie kann nicht verwendet werden, bevor die Platzeinstellung entschieden ist. Die Karte sagt auch, dass die Zeilen in der Hauptdatenbank sind, auf den Platz für Verbindungsdatensätze zählen und nicht in den Backups sind.
 * **Alle auf einmal löschen.** *Einstellungen → Daten → Verbindungszeilen → Alle Verbindungszeilen löschen* (ein
   Administrator der gesamten Installation; nie ein API-Token, nie über den MSP-Kanal) löscht nach einer Bestätigung jede bis dahin geschriebene Zeile
   und den bis dahin gezählten Verlustvermerk, **einschließlich der für Warnungen und Vorfälle behaltenen Zeilen**
@@ -704,16 +650,9 @@ mit dem Verkehr. Von den Ergebnissen von Hand ausgeführter Verbindungstests wer
 
 ## Das MCP-Aufrufprotokoll (4.8.0, experimentell)
 
-Sind KI-Assistenten (MCP) eingeschaltet, ist jeder Werkzeugaufruf eine Zeile in
-`<data directory>/tenants/<customer id>/mcp-calls/calls-<day>-<start>-<random>.jsonl` (`default` für eine Installation
-ohne Kunden; Ordnermodus 700, Dateimodus 600). Eine neue Datei beginnt bei jedem Start von DENIS, beim UTC-Tageswechsel und
-bei 8 MiB. Dateien werden gelöscht, wenn sie älter als die Aufbewahrung auf der Karte sind (standardmäßig 90 Tage, 7 bis 730), und, älteste zuerst,
-wenn der Ordner des Kunden 256 MiB überschreitet; jede Löschung ist eine Audit-Zeile `mcp.log_pruned`. Eine Datei, die ein gestoppter oder
-abgestürzter Prozess offen ließ, wird beim nächsten Start geprüft und mit einer Audit-Zeile `mcp.log_closed` geschlossen (`unclean: true`,
-wenn ihre letzte Zeile abgeschnitten war).
+Sind KI-Assistenten (MCP) eingeschaltet, ist jeder Werkzeugaufruf eine Zeile in `<data directory>/tenants/<customer id>/mcp-calls/calls-<day>-<start>-<random>.jsonl` (`default` für eine Installation ohne Kunden; Ordnermodus 700, Dateimodus 600). Eine neue Datei beginnt bei jedem Start von DENIS, beim UTC-Tageswechsel und bei 8 MiB. Dateien werden gelöscht, wenn sie älter als die Aufbewahrung auf der Karte sind (standardmäßig 90 Tage, 7 bis 730), und, älteste zuerst, wenn der Ordner des Kunden 256 MiB überschreitet; jede Löschung ist eine Audit-Zeile `mcp.log_pruned`. Ein gewöhnliches Stoppen von DENIS schließt die offene Datei mit einer Audit-Zeile `mcp.log_closed`; eine Datei, die ein abgestürzter Prozess offen ließ, wird beim nächsten Start geprüft und geschlossen (`unclean: true`, wenn ihre letzte Zeile abgeschnitten war).
 
-**Die Aufrufdateien sind nicht in einem Datenbank-Backup**, und eine Wiederherstellung bringt sie nicht zurück. Nehmen Sie den Ordner in Ihr Datei-
-backup auf, wenn Sie sie behalten wollen. Kann der Ordner nicht beschrieben werden (kein Platz, falscher Eigentümer oder Modus, ein Verweis an seiner Stelle),
+**Die Aufrufdateien sind nicht in einem Datenbank-Backup**, und eine Wiederherstellung bringt sie nicht zurück. Nehmen Sie den Ordner in Ihr Dateibackup auf, wenn Sie sie behalten wollen. Kann der Ordner nicht beschrieben werden (kein Platz, falscher Eigentümer oder Modus, ein Verweis an seiner Stelle),
 werden Werkzeugaufrufe mit `mcp_log_unavailable` abgelehnt, und die Zustandsseite sagt das; sonst ist in DENIS nichts betroffen. Einzelheiten:
 [KI-Assistenten (MCP)](mcp.md#das-protokoll-jedes-aufrufs).
 
@@ -768,36 +707,9 @@ scrape_configs:
       - targets: ["denis.example.com"]
 ```
 
-Nützliche Warnungen: `denis_channel_failing == 1` (ein Benachrichtigungskanal ist defekt; das Label `channel` ist der Name des
-Kanals, und seit 4.6.2 trägt das Label `channel_id` seine ID wie in den Einstellungen), `denis_export_failing == 1`,
-`denis_site_last_report_age_seconds > 900` (ein entfernter Standort ist verstummt), `denis_alerts_unacknowledged{severity="high"} > 0`,
-`denis_health_warnings > 0` (die Zustandsseite hat etwas zu sagen: Sie zählt jede Warnung, die die Seite für einen
-Administrator aller Standorte aufführt, seit 4.6.2 einschließlich RADIUS, Dienstprüfungen, Konfigurationsüberwachung, MSP-Verbindung, lauter Regeln und
-Aktualisierungen; `denis_health_warnings_by_level{level="warning"}` zählt nur die, die das Zustandsabzeichen rot färben, und
-`{level="advisory"}` die Pflegehinweise), `denis_channels_unreadable == 1` (seit 4.6.2: Die gespeicherten Benachrichtigungs-
-kanäle können nicht gelesen werden, zum Beispiel nach einer Wiederherstellung mit einem anderen geheimen Schlüssel, sodass keine Benachrichtigung gesendet wird; der Abruf geht
-ohne die Messwerte der Kanäle weiter), `denis_backup_age_seconds > 172800` (seit zwei Tagen kein Backup),
-steigendes `denis_capture_dropped_packets` (die Erfassung kommt nicht mit). Außerdem geliefert: `denis_database_bytes`, `denis_disk_free_bytes`.
+Nützliche Warnungen: `denis_channel_failing == 1` (ein Benachrichtigungskanal ist defekt; das Label `channel` ist der Name des Kanals, und seit 4.6.2 trägt das Label `channel_id` seine ID wie in den Einstellungen), `denis_metrics_section_failed` (4.10.1: Ein Teil der Messwerte, benannt durch das Label `section`, konnte nicht gelesen werden und fehlt in diesem Abruf), `denis_export_failing == 1` (das Label `export` sagt, welcher: `openobserve` oder `siem`), `denis_site_last_report_age_seconds > 900` (ein entfernter Standort ist verstummt), `denis_alerts_unacknowledged{severity="high"} > 0`, `denis_health_warnings > 0` (die Zustandsseite hat etwas zu sagen: Sie zählt jede Warnung, die die Seite für einen Administrator aller Standorte aufführt, seit 4.6.2 einschließlich RADIUS, Dienstprüfungen, Konfigurationsüberwachung, MSP-Verbindung, lauter Regeln und Aktualisierungen; `denis_health_warnings_by_level{level="warning"}` zählt nur die, die das Zustandsabzeichen rot färben, und `{level="advisory"}` die Pflegehinweise), `denis_channels_unreadable == 1` (seit 4.6.2: Die gespeicherten Benachrichtigungskanäle können nicht gelesen werden, zum Beispiel nach einer Wiederherstellung mit einem anderen geheimen Schlüssel, sodass keine Benachrichtigung gesendet wird; der Abruf geht ohne die Messwerte der Kanäle weiter), `denis_backup_age_seconds > 172800` (seit zwei Tagen kein Backup), steigendes `denis_capture_dropped_packets` (die Erfassung kommt nicht mit). Außerdem geliefert: `denis_database_bytes`, `denis_disk_free_bytes`.
 
-Messwerte und Zähler für die Bedingungen im nächsten Abschnitt: `denis_capture_parser_panics`,
-`denis_panics_caught_total{stage="capture_parse|capture_thread|flow_detection|new_asset_detection|detector_tick|agent_ingest"}`
-(jede Panik, die DENIS abgefangen und überstanden hat; alles über 0 ist ein zu meldender Fehler; Zähler des ganzen Prozesses wie dieser
-führen ihre Werte nur auf der eigenen Konsole der Installation; die Konsole eines Mandanten führt sie ohne Wert), `denis_signal_buffer_saturated`,
-`denis_clock_skewed_agents`, `denis_snmp_incomplete_switches`, `denis_notifications_dropped` und für die
-industriellen Layer-2-Decoder `denis_ot_sv_sampled_out_total` (durch die Ein-pro-Sekunde-Stichprobe übersprungene Sampled-Values-
-Frames) und `denis_ot_l2_appid_refused_total` (abgelehnte Steuerblöcke, weil ein Gerät schon die höchste Zahl hält),
-sowie für IP-Fragmente industriellen Verkehrs `denis_ot_fragments_reassembled_total`,
-`denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed"}`,
-`denis_ot_fragments_duplicate_total` und `denis_ot_checksum_mismatch_total{reassembled="false|true"}` (industrielle
-Nachrichten mit falscher TCP-/UDP-Prüfsumme, trotzdem dekodiert; siehe die Grenzen im OT-Leitfaden). Seit 4.6.2 außerdem `denis_industrial_decoding` (`1`, solange
-die eigene Erfassung dieser Konsole die Industrieprotokolle dekodiert, `0`, solange das ausgeschaltet ist),
-`denis_new_asset_queue_depth` (Geräteschreibvorgänge, die auf die Erkennung neuer Geräte warten; jenseits seiner Obergrenze behalten die neueren nur
-ihre neuen Geräte) mit `denis_new_asset_queue_trimmed_total` (Schreibvorgänge, deren andere Signale verworfen wurden, weil
-die Erkennung neuer Geräte zu weit zurücklag). Seit 4.7.0 ist die Warteschlange auch nach Größe begrenzt: `denis_new_asset_queue_bytes`
-(die geschätzten Bytes der wartenden Schreibvorgänge; jenseits von geschätzt 64 MiB behalten die neueren nur ihre neuen Geräte, wie jenseits von 512
-Schreibvorgängen; der Wert ist eine Schätzung, keine harte Grenze des Speichers der Warteschlange), `denis_new_asset_queue_trimmed_by_bytes_total` (von den gekürzten die nach Größe gekürzten) und
-`denis_new_asset_queue_dropped_total{kind="signals|signals_v6|identity"}` (die von den gekürzten verworfenen Datensätze). Außerdem `denis_topology_ambiguous_mac_total` (eine an einem an keinen
-Standort gebundenen Switch gesehene Hardwareadresse, die Geräte von zwei oder mehr Standorten teilen: Es wurde nichts daran angehängt).
+Messwerte und Zähler für die Bedingungen im nächsten Abschnitt: `denis_capture_parser_panics`, `denis_panics_caught_total{stage="capture_parse|capture_thread|flow_detection|new_asset_detection|detector_tick|agent_ingest"}` (jede Panik, die DENIS abgefangen und überstanden hat; alles über 0 ist ein zu meldender Fehler; Zähler des ganzen Prozesses wie dieser führen ihre Werte nur auf der eigenen Konsole der Installation; die Konsole eines Mandanten führt sie ohne Wert), `denis_signal_buffer_saturated`, `denis_clock_skewed_agents`, `denis_snmp_incomplete_switches`, `denis_notifications_dropped` und für die industriellen Layer-2-Decoder `denis_ot_sv_sampled_out_total` (durch die Ein-pro-Sekunde-Stichprobe übersprungene Sampled-Values-Frames) und `denis_ot_l2_appid_refused_total` (abgelehnte Steuerblöcke, weil ein Gerät schon die höchste Zahl hält), sowie für IP-Fragmente industriellen Verkehrs `denis_ot_fragments_reassembled_total`, `denis_ot_fragments_dropped_total{reason="timeout|limit|overlap|oversize|tiny|malformed|truncated"}`, `denis_ot_fragments_duplicate_total` und `denis_ot_checksum_mismatch_total{reassembled="false|true"}` (industrielle Nachrichten mit falscher TCP-/UDP-Prüfsumme, trotzdem dekodiert; siehe die Grenzen im OT-Leitfaden). Seit 4.6.2 außerdem `denis_industrial_decoding` (`1`, solange die eigene Erfassung dieser Konsole die Industrieprotokolle dekodiert, `0`, solange das ausgeschaltet ist), `denis_new_asset_queue_depth` (Geräteschreibvorgänge, die auf die Erkennung neuer Geräte warten; jenseits seiner Obergrenze behalten die neueren nur ihre neuen Geräte) mit `denis_new_asset_queue_trimmed_total` (Schreibvorgänge, deren andere Signale verworfen wurden, weil die Erkennung neuer Geräte zu weit zurücklag). Seit 4.7.0 ist die Warteschlange auch nach Größe begrenzt: `denis_new_asset_queue_bytes` (die geschätzten Bytes der wartenden Schreibvorgänge; jenseits von geschätzt 64 MiB behalten die neueren nur ihre neuen Geräte, wie jenseits von 512 Schreibvorgängen; der Wert ist eine Schätzung, keine harte Grenze des Speichers der Warteschlange), `denis_new_asset_queue_trimmed_by_bytes_total` (von den gekürzten die nach Größe gekürzten) und `denis_new_asset_queue_dropped_total{kind="signals|signals_v6|identity"}` (die von den gekürzten verworfenen Datensätze). Außerdem `denis_topology_ambiguous_mac_total` (eine an einem an keinen Standort gebundenen Switch gesehene Hardwareadresse, die Geräte von zwei oder mehr Standorten teilen: Es wurde nichts daran angehängt).
 
 Für die von DENIS gelesenen Switches (4.6.0, Port-Zustand): `denis_switch_read_fail_streak{switch="<id>"}`, aufeinanderfolgende
 gescheiterte Versuche, einen Switch von diesem Server zu lesen (es sagt, dass dieser Server keine Antwort bekam, nicht, dass der Switch unten ist; eine Stichprobe je
@@ -812,36 +724,12 @@ Für Dienstprüfungen (4.6.0): `denis_checks_runs_total{outcome}` (Läufe seit d
 Stichprobe je Prüfung), `denis_checks_skipped_total` (Läufe, die warteten, weil zu viele liefen) und
 `denis_checks_last_pass_seconds` (Sekunden, seit der Auftrag zuletzt einen Durchlauf beendete; keine Stichprobe vor dem ersten; ein stetig
 wachsender Wert heißt, der Auftrag ist stehengeblieben). Für Konfigurationsänderungen: `denis_config_events_total{kind}` (`changed`,
-`saved`, `restart_unsaved`) und `denis_config_unsaved` (Switches mit nicht gespeicherten Änderungen). Namen und Adressen sind
+`saved`, `restart_unsaved`, `log_reset`) und `denis_config_unsaved` (Switches mit nicht gespeicherten Änderungen). Namen und Adressen sind
 nie Labels.
 
-Je Erfassungsschnittstelle (Label `iface`): `denis_capture_dropped_packets_by_iface` (zwischen Kernel und
-DENIS verworfen) und `denis_capture_if_dropped_packets` (von der Netzwerkkarte oder ihrem Treiber verworfen, bevor die Erfassung sie
-sah; das ungelabelte `denis_capture_dropped_packets` bleibt als Summe), `denis_capture_unparsed_frames_total`
-(IPv4-, ARP- oder IPv6-Frames, deren Header nicht gelesen werden konnte), `denis_capture_truncated_frames_total` (von der
-Erfassung gekürzte Frames) und `denis_capture_oversize_frames_total` (längere Frames, als das Netz trägt: Die Karte führt
-Pakete zusammen, siehe [Bereitstellung, Empfangs-Offload](deployment.md#receive-offload-grolro-auf-der-erfassungsschnittstelle)) und,
-solange IPv6 ausgeschaltet ist, `denis_capture_ipv6_while_off_packets` (IPv6-Pakete in der letzten 10-Sekunden-Stichprobe).
-`denis_ot_unclassified_segments_total` zählt TCP-Segmente auf einem industriellen Port, die kein Decoder erkannt hat.
+Je Erfassungsschnittstelle (Label `iface`): `denis_capture_dropped_packets_by_iface` (zwischen Kernel und DENIS verworfen) und `denis_capture_if_dropped_packets` (von der Netzwerkkarte oder ihrem Treiber verworfen, bevor die Erfassung sie sah; das ungelabelte `denis_capture_dropped_packets` bleibt als Summe), `denis_capture_unparsed_frames_total` (IPv4-, ARP- oder IPv6-Frames, deren Header nicht gelesen werden konnte), `denis_capture_truncated_frames_total` (von der Erfassung gekürzte Frames) und `denis_capture_oversize_frames_total` (längere Frames, als das Netz trägt: Die Karte führt Pakete zusammen, siehe [Bereitstellung, Empfangs-Offload](deployment.md#receive-offload-grolro-auf-der-erfassungsschnittstelle)) und, solange IPv6 ausgeschaltet ist, `denis_capture_ipv6_while_off_packets` (IPv6-Pakete in der letzten 10-Sekunden-Stichprobe). `denis_ot_unclassified_segments_total` zählt TCP-Segmente auf einem industriellen Port, die kein Decoder erkannt hat (bei CODESYS und HART-IP zählt auch das zweite Segment einer längeren Nachricht, weil DENIS ihre Nachrichten nicht über Segmente hinweg verfolgt).
 
-Doppelte Pakete je Erfassungsquelle (Label `source`, der Schnittstellenname; 4.3): Eine SPAN-Sitzung, die beide
-Richtungen zweier Ports spiegelt, gibt DENIS jedes Paket zwischen ihnen zweimal. DENIS zählt solche Kopien und entfernt keine
-(Einstellungen → Erfassung → Doppelte Pakete, standardmäßig an, sofort angewendet). `denis_capture_dedup_checked_total`
-(betrachtete IPv4-, IPv6- und industrielle Layer-2-Frames), `denis_capture_duplicates_total` (Kopien eines gewöhnlichen
-Pakets innerhalb des Fensters, standardmäßig 2 ms), `denis_capture_ot_duplicates_total` (Kopien eines industriellen Frames:
-GOOSE, Sampled Values, PROFINET oder ein industrieller Port, getrennt gezählt und nie zu entfernen) und
-`denis_capture_dedup_evicted_total` (Einträge, die die feste Tabelle von 65.536 je Quelle aufgab, während sie noch im
-Fenster waren); `denis_capture_dedup_observing` ist 1, solange gezählt wird. Eine Kopie ist dasselbe IP-Paket (TTL oder Hop-Limit,
-DSCP/ECN, die Header-Prüfsumme und der VLAN-Tag dürfen abweichen: dasselbe Paket auf beiden Seiten eines Routers gesehen), mit
-demselben L4-Header und denselben ersten 64 Nutzdaten-Bytes. Eine TCP-Neuübertragung kommt meist Hunderte Millisekunden später und ist
-keine Kopie. Bei eingeschaltetem Entfernen werden Pakete, deren Bytes nicht beweisen können, dass sie Kopien sind, gezählt, aber nie entfernt: jedes
-IPv6-Paket, IPv4 mit Paket-ID 0, TCP-Segmente ohne Nutzdaten und IP-Fragmente. Die Zustandsseite warnt (`W_DUPLICATES`), wenn mehr als 5 % der in der letzten Minute auf einer Schnittstelle empfangenen Pakete
-Kopien waren, sofern die Schnittstelle sie nicht entfernt. Seit 4.3.0 kann ein Administrator das Entfernen je Schnittstelle einschalten
-(`denis_capture_dedup_removed_total`: vor dem Parsen entfernte Frames, nie ein industrieller) und Kopien über
-die Erfassungsschnittstellen eines DENIS zusammenführen (`denis_capture_dedup_merged_total` und je Paar `denis_capture_dedup_merged_pair_total{source,kept}`);
-siehe [Doppelte Pakete von einem Spiegel](deployment.md#doppelte-pakete-von-einem-mirror). Ein Sicherheitsventil schaltet das Entfernen
-zurück auf Zählen (`W_DEDUP_AUTO_OFF`, auditiert als `capture.dedup.auto_off`). Die Kosten werden gemessen mit
-`cargo run --release --example capture_dedup_bench`.
+Doppelte Pakete je Erfassungsquelle (Label `source`, der Schnittstellenname; 4.3): Eine SPAN-Sitzung, die beide Richtungen zweier Ports spiegelt, gibt DENIS jedes Paket zwischen ihnen zweimal. DENIS zählt solche Kopien und entfernt keine (Einstellungen → Erfassung → Doppelte Pakete, standardmäßig an, sofort angewendet). `denis_capture_dedup_checked_total` (betrachtete IPv4-, IPv6- und industrielle Layer-2-Frames), `denis_capture_duplicates_total` (Kopien eines gewöhnlichen Pakets innerhalb des Fensters, standardmäßig 2 ms), `denis_capture_ot_duplicates_total` (Kopien eines industriellen Frames: GOOSE, Sampled Values, PROFINET oder ein industrieller Port, getrennt gezählt und nie zu entfernen) und `denis_capture_dedup_evicted_total` (Einträge, die die feste Tabelle von 65.536 je Quelle aufgab, während sie noch im Fenster waren); `denis_capture_dedup_observing` ist 1, solange gezählt wird. Eine Kopie ist dasselbe IP-Paket (TTL oder Hop-Limit, DSCP/ECN, die Header-Prüfsumme und der VLAN-Tag dürfen abweichen: dasselbe Paket auf beiden Seiten eines Routers gesehen), mit demselben L4-Header und denselben ersten 64 Nutzdaten-Bytes. Eine TCP-Neuübertragung kommt meist Hunderte Millisekunden später und ist keine Kopie. Bei eingeschaltetem Entfernen werden Pakete, deren Bytes nicht beweisen können, dass sie Kopien sind, gezählt, aber nie entfernt: jedes IPv6-Paket, IPv4 mit Paket-ID 0, UDP ohne Prüfsumme mit mehr als 64 Bytes, TCP-Segmente ohne Nutzdaten und IP-Fragmente. Die Zustandsseite warnt (`W_DUPLICATES`), wenn mehr als 5 % der in der letzten Minute auf einer Schnittstelle empfangenen Pakete Kopien waren, sofern die Schnittstelle sie nicht entfernt. Seit 4.3.0 kann ein Administrator das Entfernen je Schnittstelle einschalten (`denis_capture_dedup_removed_total`: vor dem Parsen entfernte Frames, nie ein industrieller) und Kopien über die Erfassungsschnittstellen eines DENIS zusammenführen (`denis_capture_dedup_merged_total` und je Paar `denis_capture_dedup_merged_pair_total{source,kept}`); siehe [Doppelte Pakete von einem Spiegel](deployment.md#doppelte-pakete-von-einem-mirror). Ein Sicherheitsventil schaltet das Entfernen zurück auf Zählen (`W_DEDUP_AUTO_OFF`, auditiert als `capture.dedup.auto_off`). Die Kosten werden gemessen mit `cargo run --release --example capture_dedup_bench`.
 
 ### Wenn die Datenbank nicht mithalten kann
 
@@ -856,6 +744,7 @@ Diese Zähler machen das sichtbar, getrennt von den vom Kernel verworfenen Paket
 
 | Metrik | Bedeutung |
 |---|---|
+| `denis_capture_not_read_total{reason}` | Was die Erfassung nicht an das Inventar und die Regeln weitergereicht hat. `sender`: Ein Gerät nannte in fünf Sekunden mehr Adressen, als von einem Gerät gelesen werden (Ansprüche auf die Adresse eines Routers werden immer gelesen). `full`: mehr Absender, als gleichzeitig behalten werden, wie bei einer Flut erfundener Adressen. `ipv6_chain`: ein IPv6-Paket mit mehr als 16 Erweiterungsheadern; sein Flow wird ohne Ports behalten. |
 | `denis_observation_queue_full_total` | Wie oft die Erfassung warten musste, weil die Warteschlange zum Rest von DENIS voll war. Steigend: Datenbank oder Festplatte sind für den Verkehr zu langsam. |
 | `denis_flow_windows_dropped_total` | Nicht beurteilte Zehn-Sekunden-Verkehrsfenster, weil die Erkennung eine Minute lang keines nahm (hängt, nicht langsam). Jedes fehlt in den Verkehrsansichten und wird als Abdeckungslücke festgehalten. Seit 4.8.0 wartet ein Fenster zuerst auf Platz. |
 | `denis_flow_windows_waited_total` | Verkehrsfenster, die auf Platz warteten, weil die Erkennung 256 Fenster zurücklag (4.8.0). Solange ein Fenster wartet, wartet auch die Erfassung. |
@@ -918,15 +807,14 @@ Eine Regel **löst aus**, wenn ein einzelner Lauf in **3 ihrer letzten 6 Läufe*
 mehr als das **4-Fache** ihres Budgets braucht. Ein langsamer Lauf, etwa nach einem Verkehrsschub, löst sie nie aus.
 
 **Was dann geschieht, wählen Sie** (Seite Regeln, das Kästchen **Leistungsschutz** oben; Administratoren ändern es,
-und es wird auditiert, alle anderen lesen es; die Zustandsseite, Erkennungsregeln, verlinkt darauf mit **Schutz-
-einstellungen ändern** und hat keine zweite Kopie der Bedienelemente). Es gibt drei Einstellungen, eine je Regelart, jede mit einer
+und es wird auditiert, alle anderen lesen es; die Zustandsseite, Erkennungsregeln, verlinkt darauf mit **Schutzeinstellungen ändern** und hat keine zweite Kopie der Bedienelemente). Es gibt drei Einstellungen, eine je Regelart, jede mit einer
 Erklärung in klarer Sprache und einem (i)-Hinweis:
 
 | Zeile auf der Seite Regeln | Einstellung | Wahlmöglichkeiten | Standard |
 |---|---|---|---|
-| **Eingebaute IT-Regeln** (die mit DENIS gelieferten Regeln) | `detection.overload_policy` | **Die Regel pausieren, die die Erkennung überlastet (empfohlen: schützt die Paketerfassung)** (`pause_rule`), oder **Jede Regel laufen lassen und in Kauf nehmen, dass Pakete verworfen werden können** (`accept_drops`) | `pause_rule` |
+| **Eingebaute IT-Regeln** (die mit DENIS gelieferten Regeln) | `detection.overload_policy` | **Die Regel pausieren, die die Erkennung überlastet (empfohlen: schützt die Paketaufzeichnung)** (`pause_rule`), oder **Alle Regeln weiterlaufen lassen und in Kauf nehmen, dass Pakete verloren gehen können** (`accept_drops`) | `pause_rule` |
 | **Ihre eigenen IT-Regeln** (die von Ihnen definierten Netzwerkregeln, `it_watch`) | `detection.overload_policy_own` | dieselben zwei | `pause_rule`, und bis gespeichert, folgt sie der Einstellung für eingebaute |
-| **Industrielle (OT-) Regeln** (fortgeschritten: jede `ot_*`-Regel, auch die selbst definierten, `ot_command_watch`) | `detection.overload_policy_ot` | **Eine industrielle Regel nie pausieren, nur warnen** (`warn_only`), oder **Eine nicht sicherheitskritische industrielle Regel pausieren** (`pause_rule`, mit deutlicher Warnung und vorheriger Rückfrage) | `warn_only` |
+| **Industrielle (OT-)Regeln** (fortgeschritten: jede `ot_*`-Regel, auch die selbst definierten, `ot_command_watch`) | `detection.overload_policy_ot` | **Eine industrielle Regel nie pausieren, nur warnen** (`warn_only`), oder **Eine industrielle Regel pausieren, die nicht sicherheitskritisch ist** (`pause_rule`, mit deutlicher Warnung und vorheriger Rückfrage) | `warn_only` |
 
 Warum pausieren: Eine Regel, die viel langsamer als ihr Budget ist, verzögert alle Erkennung; fällt die Erkennung weit genug
 zurück, werden Verkehrsfenster verworfen, und die Erfassung muss warten, sodass der Kernel Pakete verwirft. Das Pausieren der einen langsamen
@@ -936,8 +824,7 @@ Regeln nur gewarnt, außer Sie stimmen zu, und die Konsole fragt dann noch einma
 
 **Der Umfang des Pausierens.** Egal, was die Einstellungen sagen, diese Regeln werden **nie pausiert**, nur gewarnt:
 
-* jede Regel, die nie stumm ist (`quiet::NEVER_QUIET`): Bedrohungsliste, fremdes DHCP und Router-Advertisements, DHCP-
-  Optionen, DHCP-Erschöpfung, Änderungen des DNS-Resolvers, Sweeps und Fan-out, Segmentierung, neues Gerät an einem überwachten Port,
+* jede Regel, die nie stumm ist (`quiet::NEVER_QUIET`): Bedrohungsliste, fremdes DHCP und Router-Advertisements, DHCP-Optionen, DHCP-Erschöpfung, Änderungen des DNS-Resolvers, Sweeps und Fan-out, Segmentierung, neues Gerät an einem überwachten Port,
   Änderungen des Fingerabdrucks, gelistete Namen (`dns_threat_domain`), Namen, Webadressen und Adressen der von Ihnen hinzugefügten Listen (`threat_list_domain`, `threat_list_url`, `threat_list_address`, 4.5), ein exponierter Dienst, gefolgt von einem Abruf
   (`inbound_then_fetch`), und die industriellen Befehls-, Schreib- und Unerwarteter-Schreiber-Regeln, Ihre eigenen OT-Regeln und GOOSE-Konflikte;
 * die sicherheitskritischen Regeln (`NEVER_PAUSED` in `src/detect/meter.rs`): `ot_program_upload`, `ot_concurrent_masters`,
@@ -963,8 +850,7 @@ Einstellung regelt nur ihre eigenen Regeln: Mit `accept_drops` für Ihre eigenen
 pausiert werden und umgekehrt; die industrielle Einstellung ändert nie, was mit einer IT-Regel geschieht. Die Zustandsseite zeigt das Urteil jeder Regel (`may_pause` und `not_paused`: `never` oder `policy`).
 
 **Der Schalter von 4.3.0.** Installationen, die in 4.3.0 den Schutzschalter abgeschaltet haben (`detection.breaker` = `off`), behalten diese
-Wahl: Ohne gespeichertes `detection.overload_policy` gilt `off` als `accept_drops`, für die eingebauten und Ihre eigenen IT-
-Regeln. Ebenso meinte `detection.overload_policy` in 4.3.0 die eingebauten **und** Ihre eigenen IT-Regeln und tut es
+Wahl: Ohne gespeichertes `detection.overload_policy` gilt `off` als `accept_drops`, für die eingebauten und Ihre eigenen IT-Regeln. Ebenso meinte `detection.overload_policy` in 4.3.0 die eingebauten **und** Ihre eigenen IT-Regeln und tut es
 noch, bis `detection.overload_policy_own` gespeichert wird (beim ersten Mal, wenn ein Administrator einen Wert für Ihre eigenen
 Regeln wählt); danach sind beide unabhängig. Das Speichern der Einstellungen hält `detection.breaker` im Gleichklang, und
 `PUT /api/rules/breaker` funktioniert weiterhin (es setzt beide IT-Einstellungen, die industrielle bleibt).
@@ -980,14 +866,14 @@ Eine auslösende Regel wird **pausiert**, wenn die Einstellungen es erlauben: DE
 nicht die ganze Erkennung verspätet, und jede andere Regel läuft weiter. Eine pausierte Regel findet nichts. Deshalb
 ist die Pause nie still: Sie wird ins Protokoll und Audit-Protokoll geschrieben (`rule.paused_performance`, durch
 `denis`), die Zustandsseite warnt („Die Erkennungsregel ... wurde automatisch pausiert ...“, mit der benötigten Zeit und
-ihrem Budget), die Seite Regeln markiert die Regel **Pausiert: zu langsam** (sie bleibt in Ihren Einstellungen an) und bietet in ihren Details **Wieder laufen lassen** an, und `denis_rule_paused{rule}` ist 1. Die Pause wird gespeichert und
+ihrem Budget), die Seite Regeln markiert die Regel **Pausiert: zu langsam** (sie bleibt in Ihren Einstellungen an) und bietet in ihren Details **Erneut ausführen** an, und `denis_rule_paused{rule}` ist 1. Die Pause wird gespeichert und
 übersteht einen Neustart. Nach 30 Minuten wird eine pausierte Regel **erneut versucht**: Sie läuft für einige Arbeitseinheiten, und bleiben drei
 in Folge innerhalb der Grenze, läuft sie wieder von selbst (protokolliert und auditiert als `rule.resumed_automatically`, durch
 `denis`). Ein Testlauf mit viel weniger Datensätzen als dem Lauf, der sie pausierte (ein ruhiges Fenster), zählt in keine Richtung.
 Ein Testlauf über der Grenze pausiert sie wieder und verdoppelt die Wartezeit bis zum nächsten Versuch (1 Stunde, dann höchstens 2
 Stunden); eine innerhalb von zwei Stunden nach selbstständigem Weiterlaufen erneut pausierte Regel wartet genauso länger. Eine Regel, die
-wirklich zu langsam ist, kostet also einen Lauf je Versuch und pendelt nicht zwischen pausiert und laufend. Ein Administrator kann sie jederzeit mit **Wieder aktivieren** in der Zeile der Regel unter Zustandsseite,
-Erkennungsregeln, oder **Wieder laufen lassen** in den Details der Regel auf der Seite Regeln wieder einschalten (beides `POST /api/rules/paused/{rule}/resume`, auditiert als `rule.resumed`); die Regel beginnt dann mit
+wirklich zu langsam ist, kostet also einen Lauf je Versuch und pendelt nicht zwischen pausiert und laufend. Ein Administrator kann sie jederzeit mit **Wieder einschalten** in der Zeile der Regel unter Zustandsseite,
+Erkennungsregeln, oder **Erneut ausführen** in den Details der Regel auf der Seite Regeln wieder einschalten (beides `POST /api/rules/paused/{rule}/resume`, auditiert als `rule.resumed`); die Regel beginnt dann mit
 sauberem Verlauf. Finden Sie vor dem Wiedereinschalten heraus, warum sie langsam war: Bei Ihren eigenen IT-Regeln ist es meist eine sehr große Zahl
 von Regeln oder gelisteten Netzen und Ports.
 
@@ -1003,8 +889,7 @@ Regel nach `warn_only` oder eine eingebaute IT-Regel nach `accept_drops`), läuf
 im Einstellungsspeicher gehalten (`detection.overload_policy`, `detection.overload_policy_own`,
 `detection.overload_policy_ot`), die pausierten Regeln in `detection.paused_rules`.
 
-**Benachrichtigungen.** Außer in der Zustandsseite informiert DENIS die Administratoren über die Glocke und jeden von Ihnen eingerichteten Benachrichtigungs-
-kanal (Slack, Teams, E-Mail, ...; Mindestbewertung, Wartungsmodus und Obergrenze jedes Kanals gelten wie bei jedem
+**Benachrichtigungen.** Außer in der Zustandsseite informiert DENIS die Administratoren über die Glocke und jeden von Ihnen eingerichteten Benachrichtigungskanal (Slack, Teams, E-Mail, ...; Mindestbewertung, Wartungsmodus und Obergrenze jedes Kanals gelten wie bei jedem
 Hinweis). Drei Ereignisse:
 
 | Ereignis | Wann | Schweregrad |
@@ -1015,8 +900,7 @@ Hinweis). Drei Ereignisse:
 
 Jede Meldung nennt die Regel, die Zeit eines Laufs und ihr Budget, die entscheidende Überlasteinstellung (die für
 eingebaute IT-Regeln, für Ihre eigenen IT-Regeln oder für industrielle Regeln) und was zu tun ist (die Regel unter Zustandsseite,
-Erkennungsregeln, wieder aktivieren; oder die Einstellung auf der Seite Regeln, Leistungsschutz, ändern). Sie enthält keine Geräte-, Adress- oder Standort-
-daten. **Höchstens eine Meldung je Regel und Ereignis alle 6 Stunden** (und eine je 6 Stunden für den Paketverlust): Eine Wiederholung
+Erkennungsregeln, wieder aktivieren; oder die Einstellung auf der Seite Regeln, Leistungsschutz, ändern). Sie enthält keine Geräte-, Adress- oder Standortdaten. **Höchstens eine Meldung je Regel und Ereignis alle 6 Stunden** (und eine je 6 Stunden für den Paketverlust): Eine Wiederholung
 innerhalb dieser Zeit wird nur am Glockeneintrag der schon gesendeten Meldung gezählt, und die nächste Meldung nach den 6
 Stunden sagt, wie oft es dazwischen geschah. Eine pendelnde Regel (pausiert, wieder aktiviert, erneut pausiert) erreicht Ihre Kanäle daher
 höchstens viermal am Tag. Die Paketverlust-Meldung wird beim Beginn der Bedingung gesendet, nicht bei jeder
@@ -1034,25 +918,19 @@ Pflege-Löschungen (das stündliche Entfernen alter Ereignisse, Trendstichproben
 laufen in Blöcken von 2.000 Zeilen mit kurzer Pause dazwischen, sodass sie die Datenbank nicht mehr für die ganze
 Löschung halten.
 
-**Optionale getrennte Leseverbindung (SQLite).** Standardmäßig teilen sich die Lesezugriffe der Konsole und die eigenen Schreibzugriffe von DENIS eine
-Datenbankverbindung. Die Umgebungsvariable `DENIS_SQLITE_READ_CONNECTION=1` vor dem Start von DENIS gibt
-jeder Datenbank (dem Standardstandort und jedem Mandanten, jeder seine eigene) eine zweite, nur lesende Verbindung, die die
-Listen- und Detailabfragen der Konsole verwenden (Warnungen, Vorfälle, Beziehungen, Trendstichproben, Audit, Switch-Verlauf, Namen).
-Eine lange Konsolenabfrage verzögert dann die Schreibvorgänge nicht mehr und diese sie nicht. Sie sieht jede festgeschriebene
-Änderung. Sie ist standardmäßig aus; lassen Sie sie ungesetzt, außer die Konsole einer großen Installation fühlt sich bei belebter Erfassung langsam an.
-Sie hat auf PostgreSQL keine Wirkung.
+**Getrennte Leseverbindung (SQLite).** Jede Datenbank (der Standardstandort und jeder Mandant, jeder seine eigene) hat eine zweite, nur lesende Verbindung, die die Listen- und Detailabfragen der Konsole verwenden (das Register, Warnungen, Vorfälle, Beziehungen, Trendstichproben, Audit, Switch-Verlauf, Namen). Eine lange Konsolenabfrage verzögert die Schreibvorgänge nicht, und diese verzögern sie nicht. Sie sieht jede festgeschriebene Änderung. Eine Abfrage darauf, die länger als 60 Sekunden dauert, wird angehalten (`503 read_too_long`), sodass eine Abfrage die Konsole nicht für alle aufhalten oder verhindern kann, dass das Write-Ahead-Log zurückgefaltet wird. Sie ist seit 4.10.1 standardmäßig an (vorher musste man sie einschalten); `DENIS_SQLITE_READ_CONNECTION=0` vor dem Start von DENIS nimmt sie weg. Sie hat auf PostgreSQL keine Wirkung.
 
 ## Was die vier Zustände bedeuten
 
 Seit 4.6.0 wird alles, was DENIS von diesem Server aus überwacht (ein Switch, ein Port, eine [Dienstprüfung](service-checks.md), die
 [Konfiguration](config-changes.md) eines Switches), in einem von vier Zuständen gezeigt, aus einer Stelle im Programm, sodass
-Dashboard, Zustandsseite und die Geräteseiten nie Verschiedenes sagen. Jeder Zustand wird **von diesem Server aus** beurteilt und
+Übersicht, Zustandsseite und die Geräteseiten nie Verschiedenes sagen. Jeder Zustand wird **von diesem Server aus** beurteilt und
 reist mit der Zeit, zu der er beurteilt wurde, und seit wann er gilt.
 
 | Zustand (Code) | Angezeigt als | Bedeutet |
 |---|---|---|
 | `healthy` | In Ordnung | dieser Server hat es innerhalb des letzten erwarteten Intervalls beurteilt und nichts Falsches gefunden |
-| `degraded` | Eingeschränkt | es hat diesem Server geantwortet, und etwas daran stimmt nicht: eine geltende Bedingung, eine falsche Antwort, eine langsame Antwort, ein bald ablaufendes Zertifikat, nicht gespeicherte Konfigurationsänderungen |
+| `degraded` | Beeinträchtigt | es hat diesem Server geantwortet, und etwas daran stimmt nicht: eine geltende Bedingung, eine falsche Antwort, eine langsame Antwort, ein bald ablaufendes Zertifikat, nicht gespeicherte Konfigurationsänderungen |
 | `not_reachable` | Von diesem Server nicht erreichbar | dieser Server hat gefragt und von der Sache selbst keine Antwort bekommen. Es heißt immer „von diesem Server“. Es heißt nie „down“ oder „offline“, weil ein anderer Ort es noch erreichen kann |
 | `unknown` | Nicht bekannt | es kann jetzt nicht beurteilt werden: noch nicht gefragt, das letzte Urteil ist älter als erlaubt, dieser Server konnte selbst nicht fragen (keine Berechtigung für Ping, eigener Resolver ausgefallen, seine Hauptschnittstelle scheitert; ein Switch, den die Richtlinie für ausgehende Verbindungen des Mandanten nicht erlaubt, Grund `not_allowed`), oder ein gespeicherter Zustand, den dieses Programm nicht kennt |
 
@@ -1078,22 +956,18 @@ reist mit der Zeit, zu der er beurteilt wurde, und seit wann er gilt.
 ## Die Zustandsseite
 
 Die Zustandsseite beantwortet eine Frage: Kann DENIS sehen, aufzeichnen und Ihnen berichten? Was in Ihrem Netzwerk selbst falsch ist (ein Vorfall, eine
-ausgefallene Verbindung, eine scheiternde Prüfung), steht unter **Braucht Aufmerksamkeit** im Dashboard; jede der zwei Seiten trägt
+ausgefallene Verbindung, eine scheiternde Prüfung), steht unter **Braucht Aufmerksamkeit** in der Übersicht; jede der zwei Seiten trägt
 eine Zeile, die auf die andere zeigt. Seit 4.6.0 hat die Seite fünf Teile, immer in dieser Reihenfolge:
 
 1. **Das Urteil**: „Alles, was DENIS braucht, funktioniert.“ oder die Zahl der Probleme und Hinweise, und wann die Zustandsseite gelesen wurde.
-2. **Probleme** (`#health/problems`), nur wenn es eines gibt, in Gruppen: *Netzwerk-Anmeldungen*, *Dienstprüfungen*,
+2. **Probleme** (`#health/problems`), nur wenn es eines gibt, in Gruppen: *Netzwerkanmeldungen*, *Dienstprüfungen*,
    *Konfigurationsänderungen*, *Switches* und *DENIS selbst* (alles Übrige, Festplatte und Backups eingeschlossen). Ein **Problem**
    braucht einen Blick; ein **Hinweis** ist Pflege und färbt das Menüabzeichen nicht rot. Jeder hat seinen Weg dorthin, zum
    Beispiel *Anmeldungen öffnen*, was Netzwerk → Anmeldungen auf dem Reiter Einrichtung öffnet. Seit 4.7.0 hat die Liste die Form von
    Braucht Aufmerksamkeit: eine Zeile je Eintrag (auf den Satz klicken, um alles zu lesen), höchstens drei Zeilen je Gruppe mit
-   **Alle zeigen**, und zwei Schaltflächen über den Gruppen, **Probleme** und **Hinweise**, die jede Art zeigen oder verbergen. Solange es
+   **Alle anzeigen**, und zwei Schaltflächen über den Gruppen, **Probleme** und **Hinweise**, die jede Art zeigen oder verbergen. Solange es
    ein Problem gibt, sind die Hinweise verborgen, bis Sie **Hinweise** drücken; die Zeile neben den Schaltflächen sagt, wie viele nicht gezeigt werden.
-3. **Überwachung** (`#health/monitoring`): eine Zeile je Funktion, auch für eine ausgeschaltete: *Erfassung*, *Switch-Ablesungen*,
-   *Dienstprüfungen*, *Netzwerk-Anmeldungen* und *Konfigurationsänderungen*, jede mit ihrem Zustand in Worten und einer Zeile. Eine
-   ausgeschaltete Funktion sagt grau **Aus** mit **Einrichten**: Aus ist eine Entscheidung, kein Fehler. Eine Zeile öffnet die
-   Detailtabelle dieser Funktion (`#health/capture`, `#health/switches`, `#health/checks`, `#health/sign-ins`, `#health/config`); eine
-   Zeile, deren Funktion nicht arbeiten kann (ein von diesem Server nicht erreichbarer Switch, ein Empfänger, der nicht lauschen kann), öffnet sich selbst.
+3. **Überwachung** (`#health/monitoring`): eine Zeile je Funktion, auch für eine ausgeschaltete: *Erfassung*, *Lesungen der Switches*, *Dienstprüfungen*, *Netzwerkanmeldungen*, *Konfigurationsänderungen* und *Syslog-Empfang*, jede mit ihrem Zustand in Worten und einer Zeile. Eine ausgeschaltete Funktion sagt grau **Aus** mit **Einrichten**: Aus ist eine Entscheidung, kein Fehler. Eine Zeile öffnet die Detailtabelle dieser Funktion (`#health/capture`, `#health/switches`, `#health/checks`, `#health/sign-ins`, `#health/config`, `#health/syslog-in`); eine Zeile, deren Funktion nicht arbeiten kann (ein von diesem Server nicht erreichbarer Switch, ein Empfänger, der nicht lauschen kann), öffnet sich selbst.
 4. **Dieser Server** (`#health/server`): Version, Datenbank, freier Festplattenplatz, Backups, verworfene Pakete, der letzte Netzwerkscan;
    die optionale Aufzeichnung (Ost-West-Verkehr, passives DNS, die Internetverbindungs-Überwachung, die mitgelieferten Listen) mit dem Ort,
    an dem jede eingestellt wird; *Was DENIS nicht sehen kann* (eine Zeile, wenn nichts zu berichten ist, sonst von selbst offen)
@@ -1160,6 +1034,9 @@ gesetzt und gelöscht: Es gibt kein Einrasten, und die erste nicht passende Able
 | `host_backup_space_low` | die Backups liegen auf einem anderen Dateisystem als die Datenbank, und es hat unter 1 GB oder unter 10 % frei (die Grenze der Warnung der Datenbankfestplatte) | Problem |
 | `host_restart_wanted` | `/run/reboot-required` existiert | Hinweis |
 
+Wenn 90 Sekunden lang nichts gelesen wurde (eine nicht antwortende Festplatte der Backups kann das Lesen aufhalten), werden diese fünf
+nicht mehr anhand der alten Zahlen beurteilt; die Zustandsseite sagt das stattdessen mit `host_figures_old` (seit 4.10.1).
+
 `host_clock_unsynchronised` liest das eigene Kennzeichen des Kernels (`adjtimex`). Eine virtuelle Maschine, deren Uhr die
 Werkzeuge des Hypervisors stellen (Hyper-V-Zeitsynchronisation, VMware Tools), ohne NTP-Dienst kann dieses Kennzeichen behalten, obwohl ihre
 Zeit stimmt (Vermutung, aus der Art, wie diese Werkzeuge die Uhr stellen); die Warnung sagt „der Kernel meldet“, und auf einer solchen
@@ -1167,8 +1044,7 @@ Maschine vergleichen Sie die Zeit mit einer anderen Quelle, bevor Sie NTP einsch
 
 `host_capture_not_reading` verwendet dieselbe Regel wie der abgesicherte automatische Neustart des Host-Helfers („Erfassung hängt“, eine
 Funktion, `src/host/stuck.rs`), sodass Zustandsseite und Schutz nie widersprechen. Es ersetzt nicht die Warnung, dass die Erfassung
-gar nicht läuft. Eine ruhige Leitung (auch die Karte zählt keine Frames) ist nie dieses Problem, ebenso wenig eine Leitung, deren Frames der eigene Kernel-
-Filter von DENIS absichtlich weglässt (IPv6 ohne `--ipv6`, GOOSE oder Sampled Values bei ausgeschalteten Schaltern, der meiste
+gar nicht läuft. Eine ruhige Leitung (auch die Karte zählt keine Frames) ist nie dieses Problem, ebenso wenig eine Leitung, deren Frames der eigene Kernel-Filter von DENIS absichtlich weglässt (IPv6 ohne `--ipv6`, GOOSE oder Sampled Values bei ausgeschalteten Schaltern, der meiste
 Verkehr, solange Verbindungen aus sind): Dort empfängt der Socket nichts, und ein Neustart würde nichts ändern. Dass der Zähler des
 Sockets nur Frames zählt, die den Filter passiert haben, ist eine Vermutung aus dem Code des Kernels, noch nicht auf einem laufenden
 Linux-Computer geprüft. Temperatur, Drosselung, ein
@@ -1220,8 +1096,8 @@ Sammler (die Konsole eines Mandanten) sagt das in einer Zeile, statt ein Feld zu
   nicht, und die Seite zeichnet diese zwei Bänder dann aus den Zählern, die die Zustandsseite ohnehin liest (empfangene Frames und
   von der Erfassung von DENIS oder der Netzwerkkarte verworfene), aufgenommen, solange die Seite offen ist, sodass sie leer beginnen und sich füllen. Ein
   Neustart, eine entfernte Schnittstelle oder eine Lücke von mehr als anderthalb Minuten beendet die Linie; sie zeichnet nie eine Spitze.
-* *CPU je Kern* folgt eine Zeile „DENIS darf verwenden: CPU 0 bis 15 (alle).“ aus den CPUs, auf denen der Prozess laufen darf.
-* *CPU je Kern*: eine Zeile je logischer CPU mit ihrer Auslastung in Prozent (ein Kern bei 90 % oder mehr ist markiert, und die Zahl wird
+* *CPU pro Kern* folgt eine Zeile „DENIS darf verwenden: CPU 0 bis 15 (alle).“ aus den CPUs, auf denen der Prozess laufen darf.
+* *CPU pro Kern*: eine Zeile je logischer CPU mit ihrer Auslastung in Prozent (ein Kern bei 90 % oder mehr ist markiert, und die Zahl wird
   immer geschrieben), ihrer Frequenz, wo angeboten, und **P** oder **E** für Leistungs- und Effizienzkerne, wo der
   Kernel sagt, welche. Wo er das nicht tut, werden keine Buchstaben geraten, und der Grund steht einmal da.
 * *Netzwerkschnittstellen*: zuerst die Schnittstellen, auf denen DENIS erfasst (Verbindung, Geschwindigkeit, Treiber, wann der letzte Frame kam, **Karte
@@ -1232,7 +1108,7 @@ Sammler (die Konsole eines Mandanten) sagt das in einer Zeile, statt ein Feld zu
   zählt Frames, die DENIS nicht liest** (der Fehler: Die Erfassung auf dieser Schnittstelle hängt vielleicht). Die zwei Zähler werden kurz
   nacheinander gelesen, sodass ein kleiner Unterschied kein Fehler ist. Die zwei Spalten erscheinen nur, wenn der Server den Zähler der
   Karte hat (`interfaces[].card_rx_per_s`).
-* *Last je Erfassungsarbeiter*: Schnittstelle, Arbeiter, Frames pro Sekunde, seine CPU („38 % einer CPU“) und ob er auf
+* *Last pro Erfassungs-Worker*: Schnittstelle, Arbeiter, Frames pro Sekunde, seine CPU („38 % einer CPU“) und ob er auf
   die Analyse gewartet hat („wartet jetzt“, „seit dem Start 6-mal gewartet“ oder „nein“). Nur gezeigt, wenn eine Schnittstelle mehr als
   einen Arbeiter hat.
 * Die Temperaturkarte sagt in einer zweiten Zeile, ob sich der Prozessor seit der letzten Ablesung selbst gedrosselt hat.
@@ -1243,8 +1119,7 @@ Tabelle oben (*Nur unter Linux*, *Dieser Computer bietet es nicht an*, *Dieser C
 Werte noch nicht bereit sind, und versucht es erneut. In einer virtuellen Maschine oder einem Container sagt eine Zeile, was die Werte beschreiben.
 
 **Einstellungen, Dieser Computer**: Betriebssystem und Version, Kernel, Prozessor und Zahl der
-logischen CPUs, installierter Speicher, ob DENIS auf einem Computer, einer virtuellen Maschine oder einem Container läuft, die Netzwerk-
-adapter mit ihren Treibern und eine Liste der Werte, die dieser Computer nicht anbietet, je mit Grund. Wird beim
+logischen CPUs, installierter Speicher, ob DENIS auf einem Computer, einer virtuellen Maschine oder einem Container läuft, die Netzwerkadapter mit ihren Treibern und eine Liste der Werte, die dieser Computer nicht anbietet, je mit Grund. Wird beim
 Öffnen der Seite gelesen.
 
 Gegen aufgezeichnete Verzeichnisbäume in den Tests der Konsole verifiziert (`tools/host-panel-test.mjs`); noch nicht auf einem laufenden
@@ -1267,22 +1142,27 @@ dessen fehlt, was es sehen sollte:
 | Der Signalpuffer der Erfassung war N-mal voll | Zwischen zwei Prüfungen kamen mehr ARP- und DHCP-Signale an, als der Puffer fasst (zum Beispiel eine DHCP-Flut oder ein Sweep). Adresskonflikte und gefälschte ARP- oder DHCP-Server werden vor Routineanfragen behalten, sodass Verworfenes meist Routine war. |
 | Die Paketerfassung musste N-mal warten | Die Warteschlange der zu speichernden Beobachtungen lief voll, sodass die Erfassung kurz keine Pakete las und die Netzwerkkarte einige verworfen haben kann. Datenbank oder Festplatte sind zu langsam: siehe [Wenn die Datenbank nicht mithalten kann](#wenn-die-datenbank-nicht-mithalten-kann). Eine Stunde gezeigt. |
 | N Verkehrsfenster wurden verworfen | Zehn-Sekunden-Verkehrszusammenfassungen wurden verworfen, weil der speichernde Teil zurücklag; diese Verbindungen fehlen in den Verkehrsansichten. Gleiche Ursache, gleicher Abschnitt. Eine Stunde gezeigt. |
-| Kein Backup: Der Ort für Backups auf einer anderen Festplatte ist nicht nutzbar (4.10.0) | Die mit `denis storage backups --to` gewählte Festplatte ist nicht eingehängt, schreibgeschützt oder enthält den Ordner einer anderen Installation; ändern Sie den Ort unter Einstellungen, Daten, Speicher und Laufwerke, wenn die Festplatte weg ist. Die Warnung nennt die Ursache (`storage_not_mounted`, `storage_read_only`, `storage_marker_mismatch`). DENIS läuft weiter und schreibt anderswo kein Backup. Siehe [Backups auf einer anderen Festplatte](#backups-auf-einer-anderen-festplatte-4100-experimentell). |
+| Kein Backup: Der Ort für Backups auf einer anderen Festplatte ist nicht nutzbar (4.10.0) | Die mit `denis storage backups --to` gewählte Festplatte ist nicht eingehängt, schreibgeschützt oder enthält den Ordner einer anderen Installation; ändern Sie den Ort unter Einstellungen, Daten, Speicher und Datenträger, wenn die Festplatte weg ist. Die Warnung nennt die Ursache (`storage_not_mounted`, `storage_read_only`, `storage_marker_mismatch`). DENIS läuft weiter und schreibt anderswo kein Backup. Siehe [Backups auf einer anderen Festplatte](#backups-auf-einer-anderen-festplatte-4100-experimentell). |
 | Die Festplatte mit den Daten von DENIS ist jetzt schreibgeschützt (4.10.0) | Die Festplatte, auf die die Daten verschoben wurden (`denis storage move`), wurde während des Laufs schreibgeschützt, oft nach einem Fehler der Festplatte. Nichts wird gespeichert. Code `storage_read_only`. Siehe [Die Daten auf einer anderen Festplatte halten](#die-daten-auf-einer-anderen-festplatte-halten-denis-storage-4100-experimentell). |
-| N Warnungsbenachrichtigungen wurden nicht gesendet | Nur mit `--webhook-volatile` (die alte Warteschlange im Speicher war voll). Die Warnungen sind weiterhin gespeichert und in der Konsole zu sehen; prüfen Sie Einstellungen → Benachrichtigungen. Eine Stunde nach der letzten verworfenen Benachrichtigung gezeigt. |
 | N Benachrichtigungen konnten in der letzten Stunde nicht zugestellt werden | Der Empfänger lehnte sie ab, oder die Warnung war beim möglichen Senden schon zu alt. Sie werden aufgegeben, unter Einstellungen → Benachrichtigungen → Zustellungen aufgeführt und können von dort erneut gesendet werden. |
 | Benachrichtigungen für einen Kanal warten seit N | Die älteste Meldung eines Kanals wartet seit mehr als 15 Minuten, weil der Empfänger nicht erreichbar ist oder sie nicht annimmt. Sie werden automatisch erneut gesendet. |
 | N Benachrichtigungen wurden nicht eingereiht, weil zu viele warteten | Ein lange ausgefallener Kanal erreichte 1.000 wartende Meldungen (20.000 für alle Kanäle); die Warnungen sind weiterhin in der Konsole. |
 | Agentenberichte (eine Dienstzeile) | Agenten sind angemeldet, aber seit 6 Stunden hat keiner berichtet. Hinweis. Die zwei Demo-Standorte zählen nicht. |
-| Das Speichern von Geräten und Sichtungen (oder Ost-West-Verbindungen oder passiven DNS-Namen) in die Datenbank ist N-mal gescheitert | Ein Datenbank-Schreibvorgang scheiterte in den letzten 15 Minuten: Was damals gesehen wurde, ist nicht gespeichert. Prüfen Sie den freien Festplattenplatz und die Datenbank (auf PostgreSQL: Nimmt der Primärknoten Schreibvorgänge an?); das Dienstprotokoll nennt den Fehler. Solange Schreibvorgänge scheitern, wird die Dienstzeile **Datenbank-Schreibvorgänge** nach dem letzten ohne neuen Fehler gelaufenen Schreibvorgang beurteilt. |
+| Das Speichern von Geräten und Sichtungen (oder Ost-West-Verbindungen oder passiven DNS-Namen) in die Datenbank ist N-mal gescheitert | Ein Datenbank-Schreibvorgang scheiterte in den letzten 15 Minuten: Was damals gesehen wurde, ist nicht gespeichert. Prüfen Sie den freien Festplattenplatz und die Datenbank (auf PostgreSQL: Nimmt der Primärknoten Schreibvorgänge an?); das Dienstprotokoll nennt den Fehler. Solange Schreibvorgänge scheitern, wird die Dienstzeile **Datenbankschreibvorgänge** nach dem letzten ohne neuen Fehler gelaufenen Schreibvorgang beurteilt. |
 | Das letzte Backup brauchte *Zeit* zum Kopieren der Datenbank, und das Write-Ahead-Log der Datenbank … wuchs inzwischen auf *Größe* (4.5.4) | Hinweis, SQLite. Das letzte Backup seit dem Start von DENIS dauerte 10 Minuten oder länger, oder die Datei `denis.db-wal` erreichte währenddessen 1 GiB. Die Aufzeichnung lief während der Kopie weiter; das Log wird danach zurückgeführt. Prüfen Sie den freien Platz: Das Log braucht ihn bei jedem Backup. Gezeigt, bis DENIS neu startet oder das nächste Backup schnell und klein ist. |
 | Diese Mandanten konnten beim Start von DENIS nicht geladen werden und laufen nicht (4.6.1) | Ein MSP-Master mit Mandanten: Ein Mandant, dessen Datenbank oder Einstellungen beim Start nicht geöffnet werden konnten, läuft nicht, und seine Konsole und Agenten bekommen HTTP 503, bis DENIS neu gestartet wird. Das Protokoll sagt je Mandant warum (Code `tenants_not_loaded`). |
+| Diese suspendierten Mandanten laufen nicht, weil ihre Datenbankdatei fehlt (4.10.1) | Ein suspendierter Mandant wird beim Start geladen, sodass seine zeitlich begrenzten Durchsetzungsaktionen trotzdem enden. Ist seine Datenbankdatei nicht da, legt DENIS keine leere an ihrer Stelle an: Legen Sie die Datei zurück oder schließen Sie die Festplatte an, auf der sie liegt, und starten Sie DENIS neu (Code `tenant_database_missing`). Sind die Daten endgültig weg, beginnen `denis tenant resume <id>` und ein Neustart mit einer leeren Datenbank. |
 | DENIS konnte beim Start seinen Control Store … nicht anlegen (4.9.0, Code `control_store_not_durable`) | `control.db` konnte beim Start im Datenverzeichnis nicht angelegt werden (ein Ordner, in den DENIS nicht schreiben darf, seine Rechte). DENIS läuft weiter, aber jede Änderung an Operatoren, MSP-Kunden, Mandanten und dem MSP-Signaturschlüssel wird abgelehnt (`503 control_store_not_durable`), statt bis zum nächsten Neustart nur im Speicher gehalten zu werden. Geben Sie dem DENIS-Dienst Schreibzugriff auf sein Datenverzeichnis und starten Sie DENIS neu. Siehe [Mandantenfähigkeit](multi-tenancy.md#msp-operatorkonten). |
 | Die industrielle Dekodierung ist auf diesem Sammler ausgeschaltet (4.6.2) | Ein Hinweis, kein Problem: Jemand hat sie unter *Einstellungen → Erfassung → Netzwerkschnittstelle → Erweitert → Industrieprotokolle* abgeschaltet oder DENIS mit `--industrial-decoding=false` gestartet. Industrieprotokolle werden nicht dekodiert, und die industriellen Regeln sehen nichts Neues; Verkehrszählung, LLDP und CDP sind nicht betroffen. Der Hinweis verlinkt die Einstellung und verschwindet, sobald das Dekodieren wieder an ist (Code `industrial_decoding_off`; `/metrics` `denis_industrial_decoding 0`). |
 | Das Write-Ahead-Log der Datenbank … ist *Größe* (4.5.4) | Hinweis, SQLite. `denis.db-wal` ist jetzt 1 GiB oder größer. Es wird zurückgeführt, wenn nichts einen älteren Stand der Datenbank liest; bleibt es so groß, suchen Sie ein Programm, das die Datenbank offen hält (ein anderer `denis`-Befehl, ein Kopier- oder Backup-Werkzeug), und prüfen Sie den freien Platz. |
 | Ein Teil der Datenbank konnte für diese Seite nicht gelesen werden | Die Zustandsseite konnte die Datenbankstatistik oder die Backup-Einstellungen nicht lesen. Alles andere wird weiterhin gezeigt; die Werte, die die Datenbank brauchen, sind leer. |
 | *Auftrag*: die letzten N Versuche sind gescheitert | Ein periodischer Auftrag (Befunde, Stichproben zur Sicherheitslage, geplante Berichte, Dienstprüfung, Mandantengrenzen aus dem Control Store, Wartungseinstellung für Benachrichtigungen; Hinweis bei Schwachstellendaten, GeoIP-Datenbankaktualisierung, Entra-ID- und Intune-Import, Import des Schwachstellenscanners und seit 4.5 den Importen von Active Directory, Jamf Pro, Microsoft Defender, AWS, Azure und Google Cloud) ist dreimal in Folge gescheitert. Was er aktuell hält, stammt von seinem letzten abgeschlossenen Lauf. Der Fehler steht in der Warnung und unter **Hintergrundarbeit**. |
+| Die Regel *X* ist eingeschaltet, aber diese Version von DENIS kann sie nicht ausführen (4.10.1) | Die Regel wurde von einer anderen Version gespeichert oder außerhalb der Konsole geändert, und ihre Bedingungen sind hier nicht gültig. Sie löst nichts aus. Öffnen Sie sie unter Regeln, korrigieren Sie, was der Editor nennt, und speichern Sie, oder schalten Sie sie aus. |
+| Die Liste der Hardwareadressen, die als von mehr als einem Gerät genutzt markiert sind, kann nicht gelesen werden (4.10.1) | Die gespeicherte Einstellung ist beschädigt, oder die Datenbank hat nicht geantwortet. DENIS kann nicht sagen, welche Hardwareadressen geteilt werden, und lehnt daher jede Aktion ab, die ein Gerät anhand seiner Hardwareadresse benennt. Eine Aktion auf einen Switch-Port oder eine Adresse funktioniert weiterhin. Bleibt die Warnung, obwohl die Datenbank funktioniert, stellen Sie die Einstellung aus einem Backup wieder her. |
+| Die gespeicherte Kopie einer Bedrohungsliste kann nicht gelesen werden (4.10.1) | Die gespeicherte Liste ist beschädigt. DENIS gleicht nichts mit dieser Liste ab; die anderen Listen funktionieren weiter. Aktualisieren Sie sie unter Einstellungen, Daten, Quellen für Bedrohungslisten. DENIS holt sie auch beim nächsten Nachsehen, alle 6 Stunden, von selbst neu. |
+| Die Lernphase des gesamten Netzwerks ist seit … pausiert (4.10.1, Code `learning_paused`) | Jemand hat auf der Seite Regeln *Lernmodus neu starten* pausiert. Eine Pause hält den Countdown an, nicht die Stille: DENIS löst für kein Gerät eine Warnung aus, bis eine Person die Phase fortsetzt oder beendet. Nach 7 Tagen sagt das auch die Liste *Braucht Aufmerksamkeit* des Dashboards. |
 | Der Hintergrundauftrag *X* ist N-mal in Folge gescheitert (4.5) | Einer der Aufträge, die Arbeitsaufgaben abgleichen oder verbundene Geräte zusammenführen, scheitert immer wieder. Der Fehler steht in der Warnung; das Dienstprotokoll hat mehr. |
+| Der Hintergrundauftrag *X* läuft seit … ohne fertig zu werden (4.10.1) | Ein Lauf eines Hintergrundauftrags dauert mehr als sechs Stunden, sodass der Auftrag nicht erneut startet. Das Dienstprotokoll nennt, was er zuletzt tat; ein Neustart des DENIS-Dienstes startet ihn neu. |
 | Passkeys sind auf dieser Konsole aus / Die gespeicherten Passkeys wurden für *alt* erstellt (4.5) | Beim Start gesagt und auf der Seite behalten: Die Anmelderichtlinie verlangt Passkeys, aber sie können bei diesem Start nicht verwendet werden (kein `--public-url` oder eine neue öffentliche Adresse). Auf Passkeys beschränkte Konten melden sich mit ihrem Passwort an, bis Passkeys wieder funktionieren; `denis user reset-passkeys <name>` entfernt die alten Passkeys eines Kontos. Seit 4.7.0 auch, wenn die Passkey-Richtlinie aus ist, aber die Richtlinie *zweiter Schritt erforderlich* Konten erfasst, deren einziger zweiter Schritt ein Passkey ist (keine Authenticator-App): Sie melden sich nur mit ihrem Passwort an, solange Passkeys aus sind. Auch ein Konto, dessen Authenticator-App nicht gelesen werden kann, wird gezählt (DENIS kann nicht erkennen, dass es eine hat). Nur ein Hinweis; die Anmeldung verhält sich wie bisher. |
 | Diese Datenbank ist älter als die, die diese Installation zuletzt betrieb (4.5) | Beim Start wurde eine Wiederherstellung aus einer älteren Kopie erkannt (siehe oben). 30 Tage gezeigt. |
 | Der Bereitschaftsknoten *Host* läuft mit DENIS *Version* … (4.5) | Der Bereitschaftsknoten eines PostgreSQL-Paars kann das Schema der Datenbank nicht öffnen und würde nicht übernehmen. Aktualisieren Sie ihn. |
@@ -1293,8 +1173,8 @@ dessen fehlt, was es sehen sollte:
 | Berichte dieser Standorte wurden auf diesem Master unterbrochen / scheiterten jedes Mal und wurden beiseitegelegt / wurden von diesem Master abgelehnt (4.5.4) | Ein Teil oder alles eines von einem entfernten Standort gesendeten Berichts ist nicht in dieser Datenbank. Jede Warnung nennt die Standorte mit einer Zahl und dem Alter des neuesten Falls, einen Tag lang; **Standorte** führt jeden Fall der letzten 7 Tage mit Zeitspanne und Grund auf. Siehe [Lücken in dem, was ein entfernter Standort berichtet hat](#lücken-in-dem-was-ein-entfernter-standort-berichtet-hat). |
 | DENIS konnte diese Switches N-mal in Folge von diesem Server nicht lesen (4.6.0) | Drei oder mehr aufeinanderfolgende Versuche, einen eingeschalteten Switch zu lesen, sind gescheitert. Dieser Server bekommt keine Antwort; das sagt nicht, dass der Switch unten ist. Prüfen Sie Adresse, SNMP-Zugangsdaten und die Route von diesem Server ([Fehlerbehebung](troubleshooting.md)). |
 | Die gespeicherte Adresse dieser Integrationen enthält einen Benutzernamen oder ein Passwort: … (4.10.0, Code `address_with_credentials`) | Die Integration wurde gespeichert, bevor DENIS eine solche Adresse ablehnte. Sie funktioniert weiter. Öffnen Sie jede unter *Einstellungen*: Die Adresse wird ohne diesen Teil gezeigt. Geben Sie die Zugangsdaten in die dafür vorgesehenen Felder ein, speichern Sie und ändern Sie das Passwort, weil frühere Backups und Kopien es enthalten können. |
-| N von DENIS über einen nicht mehr verwendeten Weg ausgeführte Aktionen haben keine Endzeit (4.7.0, Code `nac_no_end`) | Zwei Arten von Datensätzen, die kein Auftrag beendet: Ablauf- und Abgleichauftrag lassen sie, sodass nur eine Person sie beenden kann. Switchports, die die erste Portsteuerung (4.0 und 4.1) abgeschaltet hat, und Sperren über die eigene Sperranfrage eines Connectors (bis 4.6, in der Liste als „Alte Sperranfrage“ markiert). Der Hinweis zählt die noch geltenden Datensätze nach Art und Connector. Heben Sie Portaktionen unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS gesperrt* auf; wo DENIS das nicht mehr kann (der Switch wurde entfernt, hat keine Schreib-Zugangsdaten oder eine andere Adresse, oder der Port wurde umbenannt), schließen Sie den Datensatz mit *Von Hand gelöst*. Sperren der alten Sperranfrage werden seit 4.9.0 am Gerät von Hand aufgehoben und dann mit *Von Hand gelöst* geschlossen. Der Hinweis direkt davor in der Liste, „N Durchsetzungsaktionen von DENIS sind in Kraft“ (Code `nac_ports_disabled`), zählt jede geltende Aktion jeder Art und endet, wenn jede endet. |
-| Datensatz N: DENIS kann die durch eine alte Sperranfrage über … gesetzte Sperre von … nicht aufheben / hebt sie nicht mehr auf (4.9.0, Codes `nac_old_row_manual_release`, `nac_old_row_connector_gone`, `nac_old_row_no_target` und `nac_old_row_other_destination`) | Eine Warnung je Datensatz (höchstens zehn), den die Startprüfung von 4.9.0 noch in Kraft fand und den DENIS nicht aufhebt: Seit 4.9.0 hebt es keinen davon auf (`nac_old_row_manual_release`; UniFi-Client-Sperren werden stattdessen in gewöhnliche Aktionen umgewandelt), und drei Fälle nennt es für sich: Der Connector wurde entfernt oder ist eine Art, die diese Version nicht kennt (`nac_old_row_connector_gone`), der Datensatz sagt nicht, was gesperrt wurde (`nac_old_row_no_target`), oder ein UniFi-Datensatz nennt einen anderen Controller oder Standort als der Connector jetzt oder sagt nicht, welchen (`nac_old_row_other_destination`: Entfernen Sie die Sperre auf dem Controller und Standort, wo sie gesetzt wurde). Entfernen Sie die Sperre am Gerät von Hand (der von DENIS angelegte Eintrag hat einen Namen oder Kommentar, der mit `DENIS` beginnt) und schließen Sie dann den Datensatz unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS gesperrt* mit *Von Hand gelöst* (Passwort, Grund und Haken). Die Warnung verschwindet, wenn der Datensatz geschlossen ist. Siehe [Aktionen ohne Endzeit](enforcement.md#aktionen-ohne-endzeit-470). |
+| N von DENIS über einen nicht mehr verwendeten Weg ausgeführte Aktionen haben keine Endzeit (4.7.0, Code `nac_no_end`) | Zwei Arten von Datensätzen, die kein Auftrag beendet: Ablauf- und Abgleichauftrag lassen sie, sodass nur eine Person sie beenden kann. Switchports, die die erste Portsteuerung (4.0 und 4.1) abgeschaltet hat, und Sperren über die eigene Sperranfrage eines Connectors (bis 4.6, in der Liste als „Alte Sperranfrage“ markiert). Der Hinweis zählt die noch geltenden Datensätze nach Art und Connector. Heben Sie Portaktionen unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS blockiert* auf; wo DENIS das nicht mehr kann (der Switch wurde entfernt, hat keine Schreib-Zugangsdaten oder eine andere Adresse, oder der Port wurde umbenannt), schließen Sie den Datensatz mit *Von Hand gelöst*. Sperren der alten Sperranfrage werden seit 4.9.0 am Gerät von Hand aufgehoben und dann mit *Von Hand gelöst* geschlossen. Der Hinweis direkt davor in der Liste, „N Durchsetzungsaktionen von DENIS sind in Kraft“ (Code `nac_ports_disabled`), zählt jede geltende Aktion jeder Art und endet, wenn jede endet. |
+| Datensatz N: DENIS kann die durch eine alte Sperranfrage über … gesetzte Sperre von … nicht aufheben / hebt sie nicht mehr auf (4.9.0, Codes `nac_old_row_manual_release`, `nac_old_row_connector_gone`, `nac_old_row_no_target` und `nac_old_row_other_destination`) | Eine Warnung je Datensatz (höchstens zehn), den die Startprüfung von 4.9.0 noch in Kraft fand und den DENIS nicht aufhebt: Seit 4.9.0 hebt es keinen davon auf (`nac_old_row_manual_release`; UniFi-Client-Sperren werden stattdessen in gewöhnliche Aktionen umgewandelt), und drei Fälle nennt es für sich: Der Connector wurde entfernt oder ist eine Art, die diese Version nicht kennt (`nac_old_row_connector_gone`), der Datensatz sagt nicht, was gesperrt wurde (`nac_old_row_no_target`), oder ein UniFi-Datensatz nennt einen anderen Controller oder Standort als der Connector jetzt oder sagt nicht, welchen (`nac_old_row_other_destination`: Entfernen Sie die Sperre auf dem Controller und Standort, wo sie gesetzt wurde). Entfernen Sie die Sperre am Gerät von Hand (der von DENIS angelegte Eintrag hat einen Namen oder Kommentar, der mit `DENIS` beginnt) und schließen Sie dann den Datensatz unter *Netzwerk* → *Reaktion* → *Derzeit von DENIS blockiert* mit *Von Hand gelöst* (Passwort, Grund und Haken). Die Warnung verschwindet, wenn der Datensatz geschlossen ist. Siehe [Aktionen ohne Endzeit](enforcement.md#aktionen-ohne-endzeit-470). |
 | Switch-Ablesungen sind verspätet (4.6.0) | Die neueste geplante Ablesung eines Switches begann mehr als zwei Intervalle nach Fälligkeit. Die Switches werden nacheinander gelesen, sodass ein langsamer oder stummer die anderen verzögert. |
 | Die Verkehrszähler von … wurden bei einigen Ablesungen weggelassen (4.6.0) | Bei mindestens 3 der letzten 12 Ablesungen eines Switches brauchten die Zähler länger als ihre 5 Sekunden und wurden übersprungen. Portliste und Topologie wurden trotzdem gelesen. |
 | … bietet keine Verkehrszähler, die DENIS verwenden kann (4.6.0) | Port-Zustand ist an, und die neueste Ablesung des Switches fand gar keinen Byte-Zähler (weder 64- noch 32-Bit). Ein Port, dessen einzige Zähler 32-Bit sind und für seine Geschwindigkeit bei diesem Intervall zu klein, sagt in seiner eigenen Zeile „Von diesem Switch nicht angeboten“, ohne diese Warnung. |
@@ -1302,34 +1182,14 @@ dessen fehlt, was es sehen sollte:
 | Dienstprüfungen (4.6.0, Codes `checks_job_stalled`, `checks_late`, `checks_icmp_not_permitted`, `checks_store_failing`; Hinweis: `checks_passive_only`, `checks_near_limit`) | Der Auftrag hat seit Minuten keinen Durchlauf beendet; Prüfungen laufen verspätet; dieser Server darf kein Ping senden (geben Sie dem Dienst `CAP_NET_RAW` oder setzen Sie `net.ipv4.ping_group_range`); die Prüfungen können nicht aus der Datenbank gelesen werden; dieser Server wurde rein passiv gestartet; 90 oder mehr von höchstens 100 Prüfungen sind gelistet. Jeder ist in [Dienstprüfungen](service-checks.md#zustandswarnungen-der-dienstprüfungen) erklärt. |
 | Konfigurationsänderungen (4.6.0, Codes `config_partial`, `config_read_failing`; Hinweis: `config_not_supported`) | Nur ein Teil der Konfigurations-Zeitstempel eines Switches konnte gelesen werden; sie konnten mehr als 3 Ablesungen lang nicht gelesen werden; der Switch bietet keine. Nichts Ungelesenes wird verglichen. Siehe [Konfigurationsänderungen](config-changes.md#zustandswarnungen-und-zustände). |
 
-Diese Zeilen der Zustandsseite werden von den Prüfungen und der Konfigurationsüberwachung selbst erzeugt und auf der Zustandsseite wie in
-der Konsole gezeigt; ihre Codes ändern sich nicht. Die anderen in 4.6.0 neuen Warnungen tragen ebenfalls einen stabilen `code` (seit der 4.6.0-
-Überprüfung): `switch_unreadable`, `switch_reads_late`, `switch_counters_skipped`, `switch_counters_not_offered`,
-`switch_not_allowed`, `db_migrated_without_copy`, `backup_copy_heavy`, `db_wal_large`, `east_west_capped`,
-`passive_dns_capped`, `flows_unchecked`, `nac_unlisted_moves`, `nac_ports_disabled`, `nac_no_end` (4.7.0), `nac_old_row_connector_gone` und `nac_old_row_no_target` (4.9.0), `nac_plain_credentials`,
-`nac_invalid_config`, `address_with_credentials`, `msp_mirror_not_sending` und `storage_read_only` (4.10.0), `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`,
-`agent_batches_dropped`, `agent_batches_lost`. Die Probleme des Computers (4.8.0) sind `host_clock_unsynchronised`,
-`host_capture_not_reading`, `host_swap_pressure`, `host_backup_space_low` und `host_restart_wanted` (Hinweis); siehe
-[Probleme des Computers in der Zustandsseite](#probleme-des-computers-in-der-zustandsseite-480). Ein Skript vergleicht den Code, nie den
-Satz.
+Diese Zeilen der Zustandsseite werden von den Prüfungen und der Konfigurationsüberwachung selbst erzeugt und auf der Zustandsseite wie in der Konsole gezeigt; ihre Codes ändern sich nicht. Die anderen in 4.6.0 neuen Warnungen tragen ebenfalls einen stabilen `code` (seit der 4.6.0- Überprüfung): `switch_unreadable`, `switch_reads_late`, `switch_counters_skipped`, `switch_counters_not_offered`, `switch_not_allowed`, `db_migrated_without_copy`, `backup_copy_heavy`, `db_wal_large`, `east_west_capped`, `passive_dns_capped`, `flows_unchecked`, `nac_unlisted_moves`, `nac_ports_disabled`, `nac_no_end` (4.7.0), `nac_old_row_connector_gone` und `nac_old_row_no_target` (4.9.0), `nac_plain_credentials`, `nac_invalid_config`, `address_with_credentials`, `msp_mirror_not_sending` und `storage_read_only` (4.10.0), `agent_batch_interrupted`, `agent_batch_set_aside`, `agent_batch_refused`, `agent_batches_dropped`, `agent_batches_lost`. Die Probleme des Computers (4.8.0) sind `host_clock_unsynchronised`, `host_capture_not_reading`, `host_swap_pressure`, `host_backup_space_low` , `host_restart_wanted` (Hinweis) und `host_figures_old` (4.10.1); siehe [Probleme des Computers in der Zustandsseite](#probleme-des-computers-in-der-zustandsseite-480). Ein Skript vergleicht den Code, nie den Satz.
 
 Eine Person, die nur einige Standorte lesen darf, sieht die Warnungen, die Agenten nennen (verlorene, unterbrochene,
 beiseitegelegte, abgelehnte oder am Standort aufgegebene Berichte, verworfene Verbindungsdatensätze, zwei Sammler als ein Agent), nur für diese Standorte;
 die anderen werden weggelassen, nicht gezählt. Die Zahl der Zustandsänderungen der Durchsetzung außerhalb der Zustandstabelle von DENIS wird auf
 der Zustandsseite gezeigt, aber nicht für das Menüabzeichen gezählt.
 
-**Zustandstabellen.** Für jeden Status, den DENIS führt (eine Durchsetzungsaktion, die Aktualisierungsmarkierung, ein Autopilot-Vorschlag, ein Identitäts-
-vorschlag, das Senden eines Hinweises, eine Arbeitsaufgabe, ein Mandant, eine Meldung in der Zustellwarteschlange), gibt es die erlaubten Änderungen in einer
-Tabelle. Seit 4.7.0 wird eine Durchsetzungsaktion nicht durch eine Änderung vorwärtsbewegt, die
-ihre Tabelle nicht aufführt: Nichts wird geschrieben, und das Protokoll sagt das mit dem Code `unlisted_move`. Ein Aufheben, ein Ablauf
-oder eine Prüfung, die die Änderung weg findet, wird nie abgelehnt; steht sie nicht in der Tabelle, wird sie geschrieben, im Zustandsprotokoll
-der Aktion markiert und wie bisher auf der Zustandsseite gezählt. Die Aktualisierungsmarkierung, Autopilot-Vorschläge, Identitäts-
-vorschläge, Hinweise, Arbeitsaufgaben und Mandanten sind in ihrer ersten Version mit Tabelle: Eine nicht aufgeführte Änderung wird
-weiterhin geschrieben, und eine `error`-Zeile mit dem Code `unlisted_move` wird protokolliert. Eine Version, deren Protokoll keine solche Zeile enthält,
-erlaubt einer späteren Version, solche Änderungen ebenfalls abzulehnen. Zum Nachsehen: `grep unlisted_move` im Dienstprotokoll (`journalctl -u denis`
-unter Linux). Eine Meldung in der Zustellwarteschlange wurde schon durch die Datenbankanweisungen selbst nur entlang ihrer Tabelle
-bewegt; seit 4.7.0 kann eine gerade gesendete Meldung nur vom sendenden Knoten aufgegeben werden (in einem Paar kann ein Knoten,
-dessen Anspruch vom anderen übernommen wurde, dessen Senden nicht mehr beenden).
+**Zustandstabellen.** Für jeden Status, den DENIS führt (eine Durchsetzungsaktion, die Aktualisierungsmarkierung, ein Autopilot-Vorschlag, ein Identitätsvorschlag, das Senden eines Hinweises, eine Arbeitsaufgabe, ein Mandant, eine Meldung in der Zustellwarteschlange), gibt es die erlaubten Änderungen in einer Tabelle. Seit 4.7.0 wird eine Durchsetzungsaktion nicht durch eine Änderung vorwärtsbewegt, die ihre Tabelle nicht aufführt: Nichts wird geschrieben, und das Protokoll sagt das mit dem Code `unlisted_move`. Ein Aufheben, ein Ablauf oder eine Prüfung, die die Änderung weg findet, wird nie abgelehnt; steht sie nicht in der Tabelle, wird sie geschrieben, im Zustandsprotokoll der Aktion markiert und wie bisher auf der Zustandsseite gezählt. Seit 4.10.1 folgen Autopilot-Vorschläge, Identitätsvorschläge, Hinweise, Arbeitsaufgaben und Mandanten derselben Regel: Eine Änderung, die ihre Tabelle nicht aufführt, wird abgelehnt und mit diesem Code protokolliert. Die Aktualisierungsmarkierung ist die Ausnahme: Eine nicht aufgeführte Änderung wird geschrieben und als `error` protokolliert, weil eine Ablehnung dort eine Aktualisierung oder eine Rückkehr zur früheren Version auf halbem Weg anhalten könnte. Zum Nachsehen: `grep unlisted_move` im Dienstprotokoll (`journalctl -u denis` unter Linux). Eine Meldung in der Zustellwarteschlange wurde schon durch die Datenbankanweisungen selbst nur entlang ihrer Tabelle bewegt; seit 4.7.0 kann eine gerade gesendete Meldung nur vom sendenden Knoten aufgegeben werden (in einem Paar kann ein Knoten, dessen Anspruch vom anderen übernommen wurde, dessen Senden nicht mehr beenden).
 
 **Hintergrundarbeit** (unten auf der Zustandsseite, eingeklappt) führt jeden periodischen Auftrag mit seinem letzten abgeschlossenen Lauf,
 seinem letzten Versuch und letzten Fehler auf; jede Dienstzeile mit Status und letzter guter Zeit; und jede überwachte Aufgabe
@@ -1366,8 +1226,7 @@ Für die Person, die DENIS betreibt:
   die innerhalb der Zeit liegt, die die Zähler schon hatten (sodass die Sperre je Switch nicht länger als zuvor gehalten wird), ein erneuter Versuch
   je Anfrage, und jede Tabelle auf 256 Zeilen begrenzt. Haben die Zähler ihre ganze Zeit verbraucht, werden die Zusätze bei dieser
   Ablesung übersprungen („nicht bekannt“, nie 0 %). Sie lassen die Ablesung nie scheitern. Siehe [Switches](switches.md#gerätewerte-prozessor-speicher-laufzeit-460).
-* **Die stündliche Verdichtung** läuft im stündlichen Aufbewahrungszyklus auf dem aktiven Knoten, höchstens 48 Stunden je Switch und Durchlauf.
-  Ein Fehlschlag wird ins Protokoll geschrieben und in der nächsten Stunde erneut versucht; die von ihr abgedeckten Rohstichproben bleiben, bis sie gelingt.
+* **Die stündliche Verdichtung** läuft im stündlichen Aufbewahrungszyklus auf dem aktiven Knoten, höchstens 48 Stunden je Switch und Durchlauf. Ein Fehlschlag wird ins Protokoll geschrieben und in der nächsten Stunde erneut versucht; die von ihr abgedeckten Rohstichproben bleiben, bis sie gelingt. Sind gespeicherte Stunden (von Ports oder Dienstprüfungen) neuer als die Uhr dieses Computers, weist eine Zeile im Protokoll darauf hin, die Uhr zu prüfen, und die Verdichtung läuft ab der neuesten Stunde vor der Uhr weiter. Von den neueren Stunden werden diejenigen, deren Rohstichproben noch aufbewahrt werden, entfernt und neu summiert, wenn ihre Zeit kommt; die anderen bleiben, sodass eine nachgehende Uhr keinen Verlauf verliert.
 * **Metriken**: `denis_switch_read_fail_streak` und `denis_switch_read_lag_seconds`, siehe
   [DENIS selbst überwachen](#denis-selbst-überwachen-prometheus).
 * **Backup und Wiederherstellung.** Die Tabellen des Port-Zustands (`port_samples`, `port_last`, `switch_polls`,
@@ -1413,28 +1272,14 @@ Beide sind experimentell und aus, bis ein Administrator eine Prüfung hinzufügt
 Die Symbolschaltfläche neben **Jetzt scannen** in der Kopfzeile öffnet einen 10 bis 20 Sekunden langen **Test der
 Verbindungsstabilität**, keinen Geschwindigkeitstest. Er misst Paketverlust, Jitter und Latenz auf zwei Strecken zugleich: der
 eigenen Verbindung dieses Browsers zu DENIS und der eigenen Verbindung von DENIS zu Ihrem Gateway oder einem öffentlichen Resolver
-(Ihre Wahl, in den Einstellungen des Tests; wählen Sie „nur Gateway“ in einem Netz ohne Internet-
-zugang). Weil beide Strecken gemessen werden, kann das Ergebnis sagen, *welche Seite* instabil war, nicht nur, dass
+(Ihre Wahl, in den Einstellungen des Tests; wählen Sie „nur Gateway“ in einem Netz ohne Internetzugang). Weil beide Strecken gemessen werden, kann das Ergebnis sagen, *welche Seite* instabil war, nicht nur, dass
 etwas instabil war.
 
-Das Ergebnis bewertet die Verbindung getrennt für das Surfen im Web, einen Videoanruf und 1080p-/4K-Streaming:
-Jedes hat eine andere Toleranz für Verlust und Jitter, sodass eines oft gut ist, während ein anderes grenzwertig
-oder schlecht ist, jeweils mit der konkreten Zahl, die es ausgelöst hat. Es sagt auch, ob die eigene jüngste
-Netzwerkaktivität von DENIS (ein Sweep oder Scan) sich mit dem Test überschnitten und ihn messbar verschlechtert, keine
-Wirkung gehabt oder gar nicht stattgefunden hat: die Frage, für die diese Funktion da ist. Jedes Ergebnis wird
-gespeichert und auf der Zustandsseite mit kurzem Verlauf gezeigt, sodass mit der Zeit ein Muster über Tests sichtbar wird (ein Sweep
-korreliert immer mit Problemen, etwa).
+Das Ergebnis bewertet die Verbindung getrennt für das Surfen im Web, einen Videoanruf und 1080p-/4K-Streaming: Jedes hat eine andere Toleranz für Verlust und Jitter, sodass eines oft gut ist, während ein anderes grenzwertig oder schlecht ist, jeweils mit der konkreten Zahl, die es ausgelöst hat. Es sagt auch, ob die eigene jüngste Netzwerkaktivität von DENIS (ein Sweep oder Scan) sich mit dem Test überschnitten und ihn messbar verschlechtert, keine Wirkung gehabt oder gar nicht stattgefunden hat (auch ein Sweep, der beim Beginn des Tests bereits lief, zählt): die Frage, für die diese Funktion da ist. Jedes Ergebnis wird gespeichert und auf der Zustandsseite mit kurzem Verlauf gezeigt, sodass mit der Zeit ein Muster über Tests sichtbar wird (ein Sweep korreliert immer mit Problemen, etwa).
 
 ## Eine Behebung verfolgen: Arbeitsaufgaben
 
-Ein Befund oder ein Eintrag der Top-Risiken kann in eine **Arbeitsaufgabe** verwandelt werden (*Behebung verfolgen…*, aus dem
-Gerätefeld oder der Seite Befunde): ein Verantwortlicher, ein Status, ein Fälligkeitsdatum und Notizen sowie optional ein
-verknüpftes Jira- oder ServiceNow-Ticket (DENIS kann es anlegen, oder Sie verknüpfen ein bestehendes von Hand).
-DENIS bestätigt die Behebung selbst, durch eine von drei Methoden, je nachdem, was für den Befund
-sinnvoll ist: erneutes Scannen des Geräts, Prüfen, dass der zugrunde liegende Datensatz einfach weg ist, oder Beobachten,
-dass es für eine festgelegte Zahl von Stunden keinen weiteren passenden Kontakt gab (standardmäßig 24,
-von einem Administrator änderbar), während das Gerät online bleibt. Eine bestätigte Behebung wird 30
-Tage beobachtet und öffnet sich automatisch wieder, wenn das Problem zurückkehrt.
+Ein Befund oder ein Eintrag der Top-Risiken kann in eine **Arbeitsaufgabe** verwandelt werden (*Behebung verfolgen…*, aus dem Gerätefeld oder der Seite Befunde): ein Verantwortlicher, ein Status, ein Fälligkeitsdatum und Notizen sowie optional ein verknüpftes Jira- oder ServiceNow-Ticket (DENIS kann es anlegen, oder Sie verknüpfen ein bestehendes von Hand). Wurde ein Ticket angelegt, aber seine Antwort ging verloren, findet und verknüpft der nächste Versuch dieses Ticket, statt ein zweites anzulegen (seit 4.10.1). DENIS bestätigt die Behebung selbst, durch eine von drei Methoden, je nachdem, was für den Befund sinnvoll ist: erneutes Scannen des Geräts, Prüfen, dass der zugrunde liegende Datensatz einfach weg ist, oder Beobachten, dass es für eine festgelegte Zahl von Stunden keinen weiteren passenden Kontakt gab (standardmäßig 24, von einem Administrator änderbar), während das Gerät online bleibt. Eine bestätigte Behebung wird 30 Tage beobachtet und öffnet sich automatisch wieder, wenn das Problem zurückkehrt.
 
 Eine aus den *Zugehörigen Befunden* eines [Vorfalls](incidents.md#zugehörige-befunde) erstellte Arbeitsaufgabe merkt sich, aus welchem Vorfall sie
 verfolgt wurde („Aus Vorfall #12“, ein Link), und behält das, auch wenn der Vorfall später gelöst wird oder veraltet; eine
@@ -1443,8 +1288,7 @@ aus der Seite Befunde oder einem Gerätefeld erstellte hat keinen.
 ## Was DENIS tut, während eine Funktion aus ist (4.6.2)
 
 Eine ausgeschaltete oder unbeschäftigte Funktion tut im Hintergrund nicht mehr als einen kurzen Blick ab und
-zu. Gemessen mit einem Test, der die Hintergrundaufträge einer neuen Installation (kein Kanal, kein Switch, keine Durchsetzungs-
-aktion, Autopilot aus, keine MSP-Verbindung) zehn simulierte Minuten lang laufen lässt: etwa 420 Datenbankzugriffe statt etwa 1.640
+zu. Gemessen mit einem Test, der die Hintergrundaufträge einer neuen Installation (kein Kanal, kein Switch, keine Durchsetzungsaktion, Autopilot aus, keine MSP-Verbindung) zehn simulierte Minuten lang laufen lässt: etwa 420 Datenbankzugriffe statt etwa 1.640
 (verifiziert durch den Test `idle_cost_tests`; er scheitert, wenn ein Auftrag wieder betriebsamer wird). Was Sie bemerken können:
 
 | Auftrag | Im Leerlauf | Wann er zu arbeiten beginnt |
@@ -1468,11 +1312,12 @@ Auf einem Laptop gemessen (8 Kerne, SQLite, Release-Build, ein synthetischer Sta
 | 10.000 | 16 | der Schreibzyklus dauert bis 1,9 s (der ganze Zyklus) und Seiten bis 1,3 s |
 | 50.000 | 1 gelegentlicher Benutzer | der Schreibzyklus dauert 1,1 s, höchstens 1,9 s; mit vier Benutzern fällt er zurück. Nicht unterstützt |
 
-Begrenzend ist, dass alle Arbeit sich eine Datenbankverbindung teilt: Eine langsame Seite (eine Geräteliste bei 50.000 Geräten dauert
-0,25 bis 0,45 s, ein Bericht bis 1,5 s) hält die Schreibvorgänge dahinter auf. Die Engine selbst ist nicht die Grenze. Ein Pool von
-Leseverbindungen würde das im Test beheben (der Schreibzyklus blieb bei 0,3 bis 0,4 s mit 16 Benutzern bei 50.000 Geräten), aber
-**er ist nicht gebaut**: Die Werte für einen Pool stammen von einem Prototyp im Testaufbau. Getrennte Datenbanken (eine je
-Mandant) haben getrennte Verbindungen; mehrere Standorte in einer Datenbank wurden nicht gemessen.
+Diese Werte stammen aus der Zeit vor 4.10.1, als alle Arbeit sich eine Datenbankverbindung teilte: Eine langsame Seite (eine Geräteliste bei
+50.000 Geräten dauert 0,25 bis 0,45 s, ein Bericht bis 1,5 s) hielt die Schreibvorgänge dahinter auf. Die Engine selbst war nicht die Grenze. Seit
+4.10.1 haben die Lesevorgänge für Listen und Einzelansichten ihre eigene Verbindung (oben), sodass sie die Schreibvorgänge nicht mehr aufhalten; die
+Tabelle wurde nicht neu gemessen. Ein Pool aus mehreren Leseverbindungen ist nicht gebaut (ein Prototyp im Testaufbau hielt den Schreibzyklus mit 16
+Benutzern bei 50.000 Geräten bei 0,3 bis 0,4 s). Getrennte Datenbanken (eine je Mandant) haben getrennte Verbindungen; mehrere Standorte in einer
+Datenbank wurden nicht gemessen.
 
 **Mit laufender Erfassung (4.5.1).** Eine zweite Messreihe ließ die ganze Kette gleichzeitig auf demselben Laptop laufen: synthetischer Verkehr von 35.000 Frames pro Sekunde, der Detektor, der 2-Sekunden-Schreibzyklus und lesende Konsolen (einzelne Läufe von 60 Sekunden auf einer beschäftigten Maschine, sodass Unterschiede unter etwa 30 % Rauschen sind):
 
@@ -1497,8 +1342,7 @@ in Blöcken von bis zu 500 (`save_assets_batch`), und PostgreSQL schreibt jeden 
 Rundlauf gegenüber 0,1 ms auf SQLite). Die gemessenen Werte stammen jedoch von **davor**: Sie wurden genommen,
 als der Schreibzyklus noch einmal je Gerät festschrieb, auf dem Testaufbau (PostgreSQL in Docker auf einem Laptop, also langsamer als ein nativer
 Server): 1,5 s bei 10.000 Geräten ohne Benutzer und über dem 2-Sekunden-Zyklus bei 50.000. Der Blockschreibvorgang wurde **nicht
-erneut gemessen**, sodass die Schätzung von etwa 5.000 Geräten je Standort auf PostgreSQL **die alte Messung auf dem alten Schreib-
-weg** ist; sie ist heute vermutlich vorsichtig und auf Server-Hardware nicht verifiziert.
+erneut gemessen**, sodass die Schätzung von etwa 5.000 Geräten je Standort auf PostgreSQL **die alte Messung auf dem alten Schreibweg** ist; sie ist heute vermutlich vorsichtig und auf Server-Hardware nicht verifiziert.
 
 ### Lücken in dem, was ein entfernter Standort berichtet hat
 
@@ -1583,14 +1427,12 @@ von 4.3 abgelehnt („newer than this build“) statt geöffnet. Müssen Sie 4.3
 Spalte für 4.3 harmlos und kann bleiben; um das Schema von Hand zurückzubringen, stoppen Sie DENIS und setzen es auf 56: SQLite
 `PRAGMA user_version = 56;`, PostgreSQL `UPDATE schema_version SET version = 56;`. Eine spätere erneute Installation von 4.4 oder neuer
 upgradet diese Datenbank wie üblich (ab 4.5 lässt SQLite die schon vorhandene Spalte aus; 4.4 selbst
-hielt mit „duplicate column name: trial“ an, gehen Sie also direkt auf 4.5 oder löschen Sie die Spalte zuerst). Sonst ändert sich nichts, und die Test-
-datensätze in den Regeln werden von 4.3 ignoriert (es würde eine Regeldatei mit ihnen ablehnen, weshalb ein Regelexport sie nie
+hielt mit „duplicate column name: trial“ an, gehen Sie also direkt auf 4.5 oder löschen Sie die Spalte zuerst). Sonst ändert sich nichts, und die Testdatensätze in den Regeln werden von 4.3 ignoriert (es würde eine Regeldatei mit ihnen ablehnen, weshalb ein Regelexport sie nie
 enthält). Regeln, die im Test waren, lösen dann einfach wie gewohnt ihre Warnungen aus: Nichts bleibt verborgen.
 
 **Erstellen Sie vor der Aktualisierung auf 4.4 ein Backup; zwei weitere Änderungen kann 4.3 nicht lesen.** Neben V57 und V59 (unten) fügt 4.4 V58 auf
 PostgreSQL hinzu (den Schreibzaun; `denis db undo-v58`) und ändert beim ersten Start das Format der gespeicherten Geheimnisse
-(`enc1:` zu `enc2:`, in eine Richtung; `denis secrets downgrade-envelope` wandelt zurück). Die Reihenfolge der Schritte für ein PostgreSQL-
-Paar, die Backup-Befehle und wie man beide Knoten stoppt, stehen unter
+(`enc1:` zu `enc2:`, in eine Richtung; `denis secrets downgrade-envelope` wandelt zurück). Die Reihenfolge der Schritte für ein PostgreSQL-Paar, die Backup-Befehle und wie man beide Knoten stoppt, stehen unter
 [Hochverfügbarkeit](high-availability.md#ein-paar-auf-44-aktualisieren); die Geheimnisse unter
 [Sicherheit](security.md#das-format-der-geheimnisse-aktualisieren-44). Der einfachste Rückweg bleibt derselbe: die vor der
 Aktualisierung erstellte Kopie zusammen mit ihrem `secrets.key` wiederherstellen.
@@ -1631,8 +1473,7 @@ PRAGMA user_version = 58;
 ```
 
 Was verloren geht: die noch auf das Senden wartenden Meldungen (eingereiht oder in Wiederholung) und der Verlauf dessen, was
-zugestellt, gescheitert oder aufgegeben wurde. Warnungen, Vorfälle, Geräte und Einstellungen werden nicht angefasst, ebenso wenig die Kanal-
-zeiger, sodass ein Build ohne den Postausgang von ihnen weitermacht und sendet, was neuer als der Zeiger ist. Eine Meldung, die auf
+zugestellt, gescheitert oder aufgegeben wurde. Warnungen, Vorfälle, Geräte und Einstellungen werden nicht angefasst, ebenso wenig die Kanalzeiger, sodass ein Build ohne den Postausgang von ihnen weitermacht und sendet, was neuer als der Zeiger ist. Eine Meldung, die auf
 einen ausgefallenen Empfänger wartete, wird nach dem Rollback nicht gesendet, außer ihre Warnung ist noch neuer als der Zeiger. Der
 nächste Start eines 4.4-Builds mit V59 legt die zwei Tabellen wieder leer an. Auf PostgreSQL lehnt `denis db undo-v58` eine
 Datenbank auf Version 59 ab: Führen Sie zuerst die obigen Schritte aus. Die Befehle wurden gegen eine echte SQLite-Datei und ein echtes
@@ -1641,11 +1482,10 @@ PostgreSQL 16 in den Tests ausgeführt (`store/sqlite/tests_v59.rs`, `store/pg/t
 ### V60 zurückrollen
 
 Schema V60 (4.4, das echte Aufteilen einer Hardwareadresse) fügt eine Spalte hinzu, `assets.l2_domain` (jede vorhandene Zeile bekommt
-den leeren Wert), und ersetzt den eindeutigen Schlüssel einer Gerätezeile, `(Standort, Hardwareadresse)`, durch `(Standort, Netz, Hardware-
-adresse)`. Sonst ändert sich nichts. Ein Build, der V60 nicht kennt, lehnt die Datenbank ab („newer than this build“);
+den leeren Wert), und ersetzt den eindeutigen Schlüssel einer Gerätezeile, `(Standort, Hardwareadresse)`, durch `(Standort, Netz, Hardwareadresse)`. Sonst ändert sich nichts. Ein Build, der V60 nicht kennt, lehnt die Datenbank ab („newer than this build“);
 das vor der Aktualisierung erstellte Backup wiederherzustellen, ist der einfache Rückweg. Um von Hand zurückzugehen, stoppen Sie zuerst DENIS auf jedem Knoten.
 Hat ein Administrator eine Hardwareadresse aufgeteilt, gibt es zusätzliche Zeilen (`l2_domain` ist nicht leer), und der alte Schlüssel würde
-sie ablehnen: Machen Sie zuerst in der Konsole jede Aufteilung rückgängig (Gerätefenster, **Mehr**, *Aufteilung rückgängig machen*) oder prüfen Sie, dass keine mehr da ist:
+sie ablehnen: Machen Sie zuerst in der Konsole jede Aufteilung rückgängig (Gerätefenster, **Mehr**, *Trennung rückgängig machen*) oder prüfen Sie, dass keine mehr da ist:
 
 ```sql
 SELECT COUNT(*) FROM assets WHERE l2_domain <> '';   -- must be 0
@@ -1759,8 +1599,7 @@ Was verloren geht: das Verzeichnis (welche Berichte in den letzten 7 Tagen unter
 keine Warnung oder Einstellung wird angefasst; der ältere Build bestätigt dann einen erneut gesendeten Bericht wie zuvor allein an seiner Nummer.
 Der nächste Start eines 4.5.4-Builds legt die Tabelle wieder leer an (auf einer Datenbank mit V73 geht die Spalte
 `step_list` der Tabelle mit). Um weiter zurückzugehen, machen Sie mit „V62 zurückrollen“ weiter.
-Auf PostgreSQL lehnt `denis db undo-v58` eine Datenbank auf Version 63 ab: Führen Sie zuerst die obigen Schritte aus. Die SQLite-
-Schritte sind in `store/sqlite/tests_v63.rs` gegen eine echte Datei ausgeführt.
+Auf PostgreSQL lehnt `denis db undo-v58` eine Datenbank auf Version 63 ab: Führen Sie zuerst die obigen Schritte aus. Die SQLite-Schritte sind in `store/sqlite/tests_v63.rs` gegen eine echte Datei ausgeführt.
 
 ### V64 zurückrollen
 
@@ -1819,8 +1658,7 @@ Es geht nichts verloren. Der nächste Start eines 4.6.0-Builds schreibt die Zeil
 
 ### V66 zurückrollen
 
-Schema V66 (4.6.0) fügt vier Tabellen für den Zustand der von DENIS gelesenen Switches hinzu: `port_samples` (der Verkehrs- und Fehler-
-verlauf jedes Ports), `port_last` (die letzte Ablesung jedes Ports), `switch_polls` (eine Zeile je Leseversuch eines
+Schema V66 (4.6.0) fügt vier Tabellen für den Zustand der von DENIS gelesenen Switches hinzu: `port_samples` (der Verkehrs- und Fehlerverlauf jedes Ports), `port_last` (die letzte Ablesung jedes Ports), `switch_polls` (eine Zeile je Leseversuch eines
 Switches) und `infra_conditions` (die offenen Fehler, etwa eine beobachtete Verbindung, die unten ist), sowie einen Index auf den
 Benachrichtigungen (`notifications_open`). Sonst ändert sich nichts, und V66 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der
 V66 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)),
@@ -1856,12 +1694,7 @@ legt die Tabellen wieder leer an. Um weiter zurückzugehen, machen Sie mit „V6
 
 ### V67 zurückrollen
 
-Schema V67 (4.6.0) fügt eine Tabelle für RADIUS-Accounting hinzu: `radius_sessions`, eine Zeile je Netzwerkanmeldung, die die
-gelisteten Switches, Controller oder RADIUS-Server gemeldet haben (wer sich angemeldet hat, von welcher Hardwareadresse, an welchem Zugangs-
-gerät und Port, seit wann und wie sie endete), mit ihren Indizes. Sonst ändert sich nichts, und V67 behält die Kompatibilitäts-
-untergrenze: Ein 4.6.0-Build, der V67 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)),
-er schreibt, räumt und zeigt nur die Tabelle nicht. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V68 oder
-neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“, „V68 zurückrollen“), dann:
+Schema V67 (4.6.0) fügt eine Tabelle für RADIUS-Accounting hinzu: `radius_sessions`, eine Zeile je Netzwerkanmeldung, die die gelisteten Switches, Controller oder RADIUS-Server gemeldet haben (wer sich angemeldet hat, von welcher Hardwareadresse, an welchem Zugangsgerät und Port, seit wann und wie sie endete), mit ihren Indizes. Sonst ändert sich nichts, und V67 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V67 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er schreibt, räumt und zeigt nur die Tabelle nicht. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V68 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“, „V68 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1885,14 +1718,7 @@ Accounting-Datensätzen wieder. Um weiter zurückzugehen, machen Sie mit „V66 
 
 ### V68 zurückrollen
 
-Schema V68 (4.6.0) erweitert den Zustand der von DENIS gelesenen Switches: sechs Spalten in `switch_polls` (Prozessor, Speicher,
-Power-over-Ethernet-Versorgung und welche Quelle geantwortet hat), zwei in `port_last` (wie oft sich eine Verbindung änderte und wann
-zuletzt) und vier Tabellen: `port_link_changes` (eine Zeile je Ablesung, in der sich die Verbindung eines Ports änderte), `poe_ports` (der
-neueste Zustand jedes PoE-Ports), `port_hourly` und `switch_hourly` (die Stundenwerte, die einen langen Verlauf klein halten).
-Sonst ändert sich nichts, und V68 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V68 nicht kennt, nutzt eine solche Datenbank,
-wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); er lässt die neuen
-Spalten leer und schreibt und räumt die vier Tabellen nicht auf. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer
-Datenbank mit V69 oder neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“), dann:
+Schema V68 (4.6.0) erweitert den Zustand der von DENIS gelesenen Switches: sechs Spalten in `switch_polls` (Prozessor, Speicher, Power-over-Ethernet-Versorgung und welche Quelle geantwortet hat), zwei in `port_last` (wie oft sich eine Verbindung änderte und wann zuletzt) und vier Tabellen: `port_link_changes` (eine Zeile je Ablesung, in der sich die Verbindung eines Ports änderte), `poe_ports` (der neueste Zustand jedes PoE-Ports), `port_hourly` und `switch_hourly` (die Stundenwerte, die einen langen Verlauf klein halten). Sonst ändert sich nichts, und V68 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V68 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); er lässt die neuen Spalten leer und schreibt und räumt die vier Tabellen nicht auf. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V69 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1922,13 +1748,7 @@ zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v68.rs`
 
 ### V69 zurückrollen
 
-Schema V69 (4.6.0) fügt drei Tabellen für die Dienstverfügbarkeitsprüfungen hinzu: `check_runs` (eine Zeile je Lauf einer Prüfung: wann,
-das Ergebnis, ein Grundcode und Zahlen wie die Antwortzeit, nie vom Ziel gesendeter Text), `check_state` (der Zustand
-jeder Prüfung und wann sie fällig ist) und `check_hourly` (die Stundenwerte). Die Prüfungen selbst sind eine Einstellung
-(`checks.list`), keine Tabelle, und bleiben. Sonst ändert sich nichts, und V69 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere
-Datenbank ab). Um die
-Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V70 oder neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“,
-„V70 zurückrollen“), dann:
+Schema V69 (4.6.0) fügt drei Tabellen für die Dienstverfügbarkeitsprüfungen hinzu: `check_runs` (eine Zeile je Lauf einer Prüfung: wann, das Ergebnis, ein Grundcode und Zahlen wie die Antwortzeit, nie vom Ziel gesendeter Text), `check_state` (der Zustand jeder Prüfung und wann sie fällig ist) und `check_hourly` (die Stundenwerte). Die Prüfungen selbst sind eine Einstellung (`checks.list`), keine Tabelle, und bleiben. Sonst ändert sich nichts, und V69 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab). Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V70 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1955,12 +1775,7 @@ zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v69.rs`
 
 ### V70 zurückrollen
 
-Schema V70 (4.6.0) fügt zwei Tabellen für die Verfolgung von Konfigurationsänderungen hinzu: `config_state` (je beobachtetem Gerät das
-Ergebnis der neuesten Erfassung und die eigenen Zeitstempel des Geräts, gegen die verglichen wird) und `config_events` (eine Zeile
-je Änderung, Speicherung oder Neustart mit nicht gespeicherten Änderungen), mit zwei Indizes. Keine Konfiguration, kein Befehl und kein Benutzername wird gespeichert.
-Sonst ändert sich nichts, und V70 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere
-Datenbank ab). Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf
-einer Datenbank mit V71 oder neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“), dann:
+Schema V70 (4.6.0) fügt zwei Tabellen für die Verfolgung von Konfigurationsänderungen hinzu: `config_state` (je beobachtetem Gerät das Ergebnis der neuesten Erfassung und die eigenen Zeitstempel des Geräts, gegen die verglichen wird) und `config_events` (eine Zeile je Änderung, Speicherung oder Neustart mit nicht gespeicherten Änderungen), mit zwei Indizes. Keine Konfiguration, kein Befehl und kein Benutzername wird gespeichert. Sonst ändert sich nichts, und V70 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab). Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V71 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2007,9 +1822,7 @@ DROP INDEX config_events_detected;
 PRAGMA user_version = 70;
 ```
 
-Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V71 legt die Indizes
-wieder an. Auf einer Datenbank mit V72 oder neuer nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V70
-zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v71.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V71 legt die Indizes wieder an. Auf einer Datenbank mit V72 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V70 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v71.rs` gegen eine echte Datei ausgeführt.
 
 ### V72 zurückrollen
 
@@ -2045,9 +1858,7 @@ DROP INDEX nac_action_steps_open;
 PRAGMA user_version = 71;
 ```
 
-Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V72 legt die Indizes
-wieder an. Auf einer Datenbank mit V73 oder neuer nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“). Um weiter zurückzugehen,
-machen Sie mit „V71 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v72.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V72 legt die Indizes wieder an. Auf einer Datenbank mit V73 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V71 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v72.rs` gegen eine echte Datei ausgeführt.
 
 ### V73 zurückrollen
 
@@ -2072,11 +1883,7 @@ ALTER TABLE agent_batches DROP COLUMN step_list;
 PRAGMA user_version = 72;
 ```
 
-Es geht nichts verloren, was Menschen sehen: Die Seite Standorte, die Zustandsseite und die Hinweise lesen dieselben Teile aus dem Grund. Der nächste
-Start eines Builds mit V73 fügt die Spalte wieder leer hinzu; davor geschriebene Zeilen werden nach ihrem Grund gelesen. Auf einer
-Datenbank mit V74 oder neuer nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“). Um weiter zurückzugehen, machen Sie mit
-„V72 zurückrollen“ weiter. Die
-SQLite-Schritte sind in `store/sqlite/tests_v73.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren, was Menschen sehen: Die Seite Standorte, die Zustandsseite und die Hinweise lesen dieselben Teile aus dem Grund. Der nächste Start eines Builds mit V73 fügt die Spalte wieder leer hinzu; davor geschriebene Zeilen werden nach ihrem Grund gelesen. Auf einer Datenbank mit V74 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V72 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v73.rs` gegen eine echte Datei ausgeführt.
 
 ### V74 zurückrollen
 
@@ -2101,10 +1908,7 @@ DROP TABLE msp_frame_receipts;
 PRAGMA user_version = 73;
 ```
 
-Das Löschen der Tabelle löscht ihren Index mit. Was verloren geht: die Quittungen der letzten Stunde; ein Build mit V74, der auf
-dem Ergebnis startet, legt die Tabelle wieder leer an und kennt die Anforderungen dieser Stunde nicht (ihre Frames werden ohnehin abgelehnt,
-sobald sie älter als zwei Minuten sind). Auf einer Datenbank mit V75 bis V77 nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“). Um weiter
-zurückzugehen, machen Sie mit „V73 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v74.rs` gegen eine echte Datei ausgeführt.
+Das Löschen der Tabelle löscht ihren Index mit. Was verloren geht: die Quittungen der letzten Stunde; ein Build mit V74, der auf dem Ergebnis startet, legt die Tabelle wieder leer an und kennt die Anforderungen dieser Stunde nicht (ihre Frames werden ohnehin abgelehnt, sobald sie älter als zwei Minuten sind). Auf einer Datenbank mit V75 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V73 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v74.rs` gegen eine echte Datei ausgeführt.
 
 ### V75 zurückrollen
 
@@ -2146,14 +1950,7 @@ Zyklus das ganze Register, wie vor 4.7.0, und sendet dieselben Geräte. Auf SQLi
 harmlos (die Trigger ändern dann nichts), und das Relay liest das Register bei jedem Zyklus, bis zum nächsten Start eines
 Builds mit V75, der die Zeile wieder schreibt, wenn die Trigger da sind (seit 4.7.0; ohne sie schreibt er nichts).
 
-**Was V75 auf SQLite kostet.** Jede geschriebene Zeile von `assets` oder `asset_meta` (ein gesehenes Gerät, geänderte Details) schreibt auch
-die eine Einstellungszeile neu, in derselben Transaktion, ob ein Relay läuft oder nicht: eine weitere indizierte Aktualisierung einer kleinen
-Zeile je geschriebener Gerätezeile (Vermutung: je einige Mikrosekunden; auf SQLite nicht gemessen). Weil das
-`last_seen` eines Geräts bei jeder Sichtung geschrieben wird, bewegt ein Netz mit aktiven Geräten die Revision zwischen den meisten Relay-
-Zyklen, sodass das übersprungene Lesen vor allem einem ruhigen Register hilft. Die Trigger auf die vom Relay gesendeten Spalten einzuschränken, braucht
-einen neuen Schemaschritt und ist geplant, nicht erledigt. Auf PostgreSQL löschen Sie die Trigger und die Funktion vor
-der Sequenz: Ein Schreibvorgang des Registers scheitert, solange ein Trigger eine nicht mehr vorhandene Sequenz nennt. Um weiter zurückzugehen, machen Sie mit „V74 zurückrollen“ weiter. Die SQLite-Schritte sind in
-`store/sqlite/tests_v75.rs` gegen eine echte Datei ausgeführt. Auf einer Datenbank mit V76 oder V77 nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“).
+**Was V75 auf SQLite kostet.** Jede geschriebene Zeile von `assets` oder `asset_meta` (ein gesehenes Gerät, geänderte Details) schreibt auch die eine Einstellungszeile neu, in derselben Transaktion, ob ein Relay läuft oder nicht: eine weitere indizierte Aktualisierung einer kleinen Zeile je geschriebener Gerätezeile (Vermutung: je einige Mikrosekunden; auf SQLite nicht gemessen). Weil das `last_seen` eines Geräts bei jeder Sichtung geschrieben wird, bewegt ein Netz mit aktiven Geräten die Revision zwischen den meisten Relay-Zyklen, sodass das übersprungene Lesen vor allem einem ruhigen Register hilft. Die Trigger auf die vom Relay gesendeten Spalten einzuschränken, braucht einen neuen Schemaschritt und ist geplant, nicht erledigt. Auf PostgreSQL löschen Sie die Trigger und die Funktion vor der Sequenz: Ein Schreibvorgang des Registers scheitert, solange ein Trigger eine nicht mehr vorhandene Sequenz nennt. Um weiter zurückzugehen, machen Sie mit „V74 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v75.rs` gegen eine echte Datei ausgeführt. Auf einer Datenbank mit V76 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“).
 
 ### V76 zurückrollen
 
@@ -2241,16 +2038,7 @@ Version kann auf dieser Datenbank gar nicht starten. Nehmen Sie einen der zwei R
    denis secrets undo-v77 --db /var/lib/denis/denis.db               # or --database-url (password in DENIS_DATABASE_PASSWORD)
    ```
 
-   In einer Transaktion schreibt es das Client-Secret im Klartext zurück (dafür braucht es `secrets.key` im Datenverzeichnis;
-   ohne versiegeltes Secret braucht es keinen Schlüssel), setzt jede Bedrohungsliste, die selbst sperrt, auf
-   `prepare_block` zurück, außer ihr gespeicherter Test ist lesbar und nennt eine Scharfstellzeit (eine Liste im Test, eine ohne Testtext und eine, deren
-   Text nicht gelesen werden kann, gehen zurück; ihre Sperren warten auf eine Person; „V76 zurückrollen“), setzt die Untergrenzenzeile auf
-   `{"schema": 65, "version": "4.6.0"}`, das Schema auf Version 76 zurück und fügt den Audit-Eintrag `secrets.undo_v77` hinzu (mit den
-   IDs dieser Listen). Eine Datenbank, die nicht bei 77 ist, bleibt unberührt. Ab 4.8.0 ist eine Datenbank bei 78 oder neuer: Nehmen Sie diese zuerst zurück („V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“), dann führen Sie den Befehl aus. Die letzte Zeile eines abgeschlossenen Rückgängigmachens hängt von der Datenbank ab: Auf SQLite sagt sie, die vorherige Version zu starten; auf PostgreSQL sagt sie, die vorherige Version starte noch nicht (4.6.2 akzeptiert höchstens Schema 72), und nennt die zwei Wege weiter, die Wiederherstellung des vor der Aktualisierung erstellten `pg_dump` oder die Schritte „V76 zurückrollen“ bis „V73 zurückrollen“ auf dem Hauptschema und auf jedem Mandantenschema. Auf SQLite verweigert es, solange ein `denis run` oder
-   `denis agent` die Datei benutzt (`already_running`), und hält die Lauf-Sperre der Datei, bis es fertig ist. Sonst geht nichts verloren. Auf PostgreSQL bleibt der Befunde-Index von V77 (harmlos; das SQL unten löscht ihn).
-   Die Datenbanken von Mandanten und Agenten enthalten kein Single-Sign-on-Secret; führen Sie auf ihnen den Befehl (`--db`) oder das SQL unten aus, wenn
-   sie eine Liste im Test enthalten, oder um ihre Schemanummer zurückzusetzen. Starten Sie 4.7.0 oder neuer **nicht** erneut darauf, außer
-   Sie wollen, dass wieder versiegelt wird.
+In einer Transaktion schreibt es das Client-Secret im Klartext zurück (dafür braucht es `secrets.key` im Datenverzeichnis; ohne versiegeltes Secret braucht es keinen Schlüssel), setzt jede Bedrohungsliste, die selbst sperrt, auf `prepare_block` zurück, außer ihr gespeicherter Test ist lesbar und nennt eine Scharfstellzeit (eine Liste im Test, eine ohne Testtext und eine, deren Text nicht gelesen werden kann, gehen zurück; ihre Sperren warten auf eine Person; „V76 zurückrollen“), setzt die Untergrenzenzeile auf `{"schema": 65, "version": "4.6.0"}`, das Schema auf Version 76 zurück und fügt den Audit-Eintrag `secrets.undo_v77` hinzu (mit den IDs dieser Listen). Eine Datenbank, die nicht bei 77 ist, bleibt unberührt. Ab 4.8.0 ist eine Datenbank bei 78 oder neuer: Nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“), dann führen Sie den Befehl aus. Die letzte Zeile eines abgeschlossenen Rückgängigmachens hängt von der Datenbank ab: Auf SQLite sagt sie, die vorherige Version zu starten; auf PostgreSQL sagt sie, die vorherige Version starte noch nicht (4.6.2 akzeptiert höchstens Schema 72), und nennt die zwei Wege weiter, die Wiederherstellung des vor der Aktualisierung erstellten `pg_dump` oder die Schritte „V76 zurückrollen“ bis „V73 zurückrollen“ auf dem Hauptschema und auf jedem Mandantenschema. Auf SQLite verweigert es, solange ein `denis run` oder `denis agent` die Datei benutzt (`already_running`), und hält die Lauf-Sperre der Datei, bis es fertig ist. Sonst geht nichts verloren. Auf PostgreSQL bleibt der Befunde-Index von V77 (harmlos; das SQL unten löscht ihn). Die Datenbanken von Mandanten und Agenten enthalten kein Single-Sign-on-Secret; führen Sie auf ihnen den Befehl (`--db`) oder das SQL unten aus, wenn sie eine Liste im Test enthalten, oder um ihre Schemanummer zurückzusetzen. Starten Sie 4.7.0 oder neuer **nicht** erneut darauf, außer Sie wollen, dass wieder versiegelt wird.
 
 ```sql
 -- PostgreSQL, a tenant schema (one transaction, with its search_path); the main schema: use the command above
@@ -2283,14 +2071,7 @@ PostgreSQL in `store/pg/tests/floor_tests.rs` getestet.
 
 ### V78 zurückrollen
 
-Schema V78 (4.8.0) fügt zwei Tabellen für geplante Geräte hinzu (Geräte, die bestellt, aber noch nicht im Netz sind, [Asset-
-Management](asset-management.md#geplante-geräte)): `planned_devices` (eine Zeile je geplantem Gerät: was eingegeben wurde, sein
-Zustand, das Gerät, mit dem es verknüpft ist, und was die Verknüpfung in es kopiert hat) und `planned_suggestions` (die vom Abgleichauftrag
-gefundenen Kandidaten, über die eine Person entscheidet, und die von einer Person abgelehnten oder getrennten Paare), mit ihren Indizes. Sonst ändert sich nichts,
-und V78 behält die Kompatibilitätsuntergrenze: Ein 4.7.x-Build, der V78 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf
-PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er
-kennt nur die geplanten Geräte nicht. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V79 oder
-neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“), dann:
+Schema V78 (4.8.0) fügt zwei Tabellen für geplante Geräte hinzu (Geräte, die bestellt, aber noch nicht im Netz sind, [Asset-Management](asset-management.md#geplante-geräte)): `planned_devices` (eine Zeile je geplantem Gerät: was eingegeben wurde, sein Zustand, das Gerät, mit dem es verknüpft ist, und was die Verknüpfung in es kopiert hat) und `planned_suggestions` (die vom Abgleichauftrag gefundenen Kandidaten, über die eine Person entscheidet, und die von einer Person abgelehnten oder getrennten Paare), mit ihren Indizes. Sonst ändert sich nichts, und V78 behält die Kompatibilitätsuntergrenze: Ein 4.7.x-Build, der V78 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er kennt nur die geplanten Geräte nicht. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V79 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2346,12 +2127,7 @@ zurückzugehen, machen Sie mit „V78 zurückrollen“ weiter. Die SQLite-Schrit
 
 ### V80 zurückrollen
 
-Schema V80 (4.8.0) fügt eine Tabelle hinzu, `syslog_messages`: die Zeilen, die der Syslog-Eingang von den von einem Administrator
-gelisteten Absendern empfangen hat, mit vier Indizes. Sonst ändert sich nichts, und V80 behält die Kompatibilitätsuntergrenze: Ein Build, der V80 nicht kennt, nutzt
-eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)),
-er zeigt nur die Syslog-Zeilen nicht. Art, Transport und Format einer Zeile haben keinen CHECK-Constraint, sodass ein von einer
-späteren Version hinzugefügter Wert keinen Neuaufbau der Tabelle braucht. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit
-V81 oder neuer nehmen Sie diese zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“), dann:
+Schema V80 (4.8.0) fügt eine Tabelle hinzu, `syslog_messages`: die Zeilen, die der Syslog-Empfang von den von einem Administrator gelisteten Absendern empfangen hat, mit vier Indizes. Sonst ändert sich nichts, und V80 behält die Kompatibilitätsuntergrenze: Ein Build, der V80 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er zeigt nur die Syslog-Zeilen nicht. Art, Transport und Format einer Zeile haben keinen CHECK-Constraint, sodass ein von einer späteren Version hinzugefügter Wert keinen Neuaufbau der Tabelle braucht. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V81 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2376,8 +2152,7 @@ wieder leer an. Um weiter zurückzugehen, machen Sie mit „V79 zurückrollen“
 
 Schema V81 (4.8.0) fügt `syslog_messages` eine Spalte und einen Index hinzu: `text_no_names`, den Text jeder gespeicherten Zeile,
 bei dem der von einem Erkenner gelesene Benutzername durch `[hidden]` ersetzt ist (leer, wenn die Zeile keinen solchen Namen enthielt), und
-`syslog_messages_no_names_todo`, einen Index über die Zeilen, die ihn noch nicht haben. Eine Person oder ein Token, das keine Benutzer-
-namen sehen darf, durchsucht diese Spalte statt des Textes (siehe [Syslog-Eingang](syslog-input.md)). Sonst ändert sich nichts, und V81 behält
+`syslog_messages_no_names_todo`, einen Index über die Zeilen, die ihn noch nicht haben. Eine Person oder ein Token, das keine Benutzernamen sehen darf, durchsucht diese Spalte statt des Textes (siehe [Syslog-Empfang](syslog-input.md)). Sonst ändert sich nichts, und V81 behält
 die Kompatibilitätsuntergrenze: Ein Build, der V81 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer
 Build sie ab). Seine neuen Zeilen lassen die Spalte leer; der stündliche Aufbewahrungsdurchlauf eines Builds mit V81 füllt sie. Um
 die Spalte dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst, dann:
@@ -2406,13 +2181,7 @@ Felder daraus gelesen hat. Um weiter zurückzugehen, machen Sie mit „V80 zurü
 
 ### V85 zurückrollen
 
-Schema V85 (4.10.0) fügt zwei Tabellen hinzu und nichts sonst: `alert_evidence`, eine Zeile je Warnung, die eine Gegenseite nennt, mit
-[dem Vermerk ihrer Verbindungen](alerting.md#die-verbindungen-hinter-einer-warnung), und `alert_evidence_state`, eine Zeile, die
-sagt, wie weit der Auftrag, der sie schreibt, gekommen ist. Keine ältere Tabelle ändert sich, und V85 behält die Kompatibilitätsuntergrenze: Ein Build, der
-V85 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
-Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er schreibt keine Vermerke, und eine von ihm gelöschte Warnung nimmt ihren Vermerk
-mit. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V86 nehmen Sie diese zuerst zurück:
-„V86 zurückrollen“), dann:
+Schema V85 (4.10.0) fügt zwei Tabellen hinzu und nichts sonst: `alert_evidence`, eine Zeile je Warnung, die eine Gegenseite nennt, mit [dem Vermerk ihrer Verbindungen](alerting.md#die-verbindungen-hinter-einer-warnung), und `alert_evidence_state`, eine Zeile, die sagt, wie weit der Auftrag, der sie schreibt, gekommen ist. Keine ältere Tabelle ändert sich, und V85 behält die Kompatibilitätsuntergrenze: Ein Build, der V85 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er schreibt keine Vermerke, und eine von ihm gelöschte Warnung nimmt ihren Vermerk mit. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V86 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2437,13 +2206,7 @@ weiter zurückzugehen, machen Sie mit „V84 zurückrollen“ weiter. Die SQLite
 
 ### V86 zurückrollen
 
-Schema V86 (4.10.0) fügt vier Spalten hinzu und nichts sonst. Auf `connection_lines`: `packets_out` (die vom Gerät gesendeten Pakete)
-und `tcp_seen` (welche TCP-Segmente in jeder Richtung gesehen wurden). Auf `dns_names`: `ttl` (die kleinste Lebensdauer in der neuesten
-Antwort, in Sekunden) und `chain` (die CNAME-Namen, die zur Adresse führten). Eine leere Spalte heißt „nicht aufgezeichnet“, wie in jeder
-Zeile von davor. V86 behält die Kompatibilitätsuntergrenze: Ein Build, der V86 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite;
-auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
-Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalten leer. Um sie dennoch von Hand zu entfernen,
-stoppen Sie DENIS zuerst, dann:
+Schema V86 (4.10.0) fügt vier Spalten hinzu und nichts sonst. Auf `connection_lines`: `packets_out` (die vom Gerät gesendeten Pakete) und `tcp_seen` (welche TCP-Segmente in jeder Richtung gesehen wurden). Auf `dns_names`: `ttl` (die kleinste Lebensdauer in der neuesten Antwort, in Sekunden) und `chain` (die CNAME-Namen, die zur Adresse führten). Eine leere Spalte heißt „nicht aufgezeichnet“, wie in jeder Zeile von davor. V86 behält die Kompatibilitätsuntergrenze: Ein Build, der V86 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalten leer. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V87 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2466,21 +2229,123 @@ PRAGMA user_version = 85;
 ```
 
 Was verloren geht: nur diese vier Werte; die Verbindungszeilen, die Namen und die mit Warnungen aufbewahrten Vermerke bleiben. Der nächste
-Start eines Builds mit V86 fügt die Spalten wieder leer hinzu. Um weiter zurückzugehen, machen Sie mit „V85 zurückrollen“ weiter. Die SQLite-
-Schritte sind in `store/sqlite/tests_v86.rs` gegen eine echte, gefüllte Datei ausgeführt.
+Start eines Builds mit V86 fügt die Spalten wieder leer hinzu. Um weiter zurückzugehen, machen Sie mit „V85 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v86.rs` gegen eine echte, gefüllte Datei ausgeführt.
+
+### V87 zurückrollen
+
+Schema V87 (4.10.1) fügt eine Tabelle hinzu und nichts sonst: `sign_in_addresses`, die Adressen, von denen sich jedes Konto in den
+letzten 30 Tagen angemeldet hat (höchstens 8 je Konto), die die [Anmeldegrenzen](security.md#anmeldegrenzen-und-sperren) verwenden. V87 behält
+die Kompatibilitätsuntergrenze: Ein Build, der V87 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build
+sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er hält die bekannten Adressen
+nur im Speicher, und ein Konto, das er löscht, nimmt seine Zeilen mit. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer
+Datenbank mit V88 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“), dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE sign_in_addresses;
+UPDATE schema_version SET version = 86 WHERE version = 87;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE sign_in_addresses;
+PRAGMA user_version = 86;
+```
+
+Was verloren geht: nur diese Adressen; die Konten und alles andere bleiben. Der nächste Start eines Builds mit V87 legt die
+Tabelle wieder leer an und füllt sie, wenn sich Personen anmelden. Um weiter zurückzugehen, machen Sie mit „V86 zurückrollen“ weiter. Die SQLite-Schritte
+sind in `store/sqlite/tests_v87.rs` gegen eine echte, gefüllte Datei ausgeführt.
+
+### V88 zurückrollen
+
+Schema V88 (4.10.1) fügt eine Spalte hinzu und nichts sonst: `switch_polls.poe_limit_pct`, wie nah die der eigenen
+Nutzungsschwelle nächste [PoE-Gruppe](switches.md) bei einer Ablesung an ihr war, in Prozent dieser Schwelle. Eine leere Spalte
+heißt „nicht bekannt“, wie in jeder Zeile von davor. V88 behält die Kompatibilitätsuntergrenze: Ein Build, der V88 nicht kennt, nutzt
+eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalte leer. Um sie dennoch von Hand zu entfernen,
+stoppen Sie DENIS zuerst (auf einer Datenbank mit V89 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“), dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+ALTER TABLE switch_polls DROP COLUMN poe_limit_pct;
+UPDATE schema_version SET version = 87 WHERE version = 88;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+ALTER TABLE switch_polls DROP COLUMN poe_limit_pct;
+PRAGMA user_version = 87;
+```
+
+Was verloren geht: nur dieser Wert der letzten Ablesungen. Der nächste Start eines Builds mit V88 fügt die Spalte wieder leer hinzu, und
+`poe_budget` wird nach drei Ablesungen wieder beurteilt. Um weiter zurückzugehen, machen Sie mit „V87 zurückrollen“ weiter. Die SQLite-Schritte
+sind in `store/sqlite/tests_v88.rs` gegen eine echte, gefüllte Datei ausgeführt.
+
+### V89 zurückrollen
+
+Schema V89 (4.10.1) fügt einen Index hinzu und nichts sonst: `syslog_messages_entry`, die gespeicherten [Syslog-Zeilen](syslog-input.md)
+nach Absendereintrag, sodass die Zeilenobergrenze die ältesten Zeilen des Eintrags nehmen kann, der mehr als seinen Anteil hält. V89 behält die
+Kompatibilitätsuntergrenze: Ein Build, der V89 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build
+sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Um ihn dennoch von Hand
+zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V90 nehmen Sie diese zuerst zurück: „V90 zurückrollen“), dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP INDEX syslog_messages_entry;
+UPDATE schema_version SET version = 88 WHERE version = 89;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP INDEX syslog_messages_entry;
+PRAGMA user_version = 88;
+```
+
+Was verloren geht: nichts; ein Index enthält keine eigenen Daten. Der nächste Start eines Builds mit V89 legt ihn wieder an. Um weiter
+zurückzugehen, machen Sie mit „V88 zurückrollen“ weiter. Die SQLite-Schritte sind in
+`store/sqlite/tests_v89.rs` gegen eine echte, gefüllte Datei ausgeführt.
+
+### V90 zurückrollen
+
+Schema V90 (4.10.1) fügt drei Spalten und einen Index hinzu: `switch_hourly.cpu_n`, `mem_n` und `poe_n`, für wie viele Ablesungen eines
+[Switches](switches.md) die Stundenmittelwerte von Prozessor, Speicher und PoE stehen, und `agent_outbox_weight`, Zeit und
+Größe jeder Meldung in der Warteschlange eines entfernten Agenten. Eine leere Spalte heißt „nicht bekannt“, wie in jeder Zeile von davor: Die
+Diagramme gewichten eine solche Stunde dann wie zuvor nach ihren beantworteten Ablesungen. V90 behält die Kompatibilitätsuntergrenze: Ein Build,
+der V90 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen
+ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst,
+dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP INDEX agent_outbox_weight;
+ALTER TABLE switch_hourly DROP COLUMN poe_n;
+ALTER TABLE switch_hourly DROP COLUMN mem_n;
+ALTER TABLE switch_hourly DROP COLUMN cpu_n;
+UPDATE schema_version SET version = 89 WHERE version = 90;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP INDEX agent_outbox_weight;
+ALTER TABLE switch_hourly DROP COLUMN poe_n;
+ALTER TABLE switch_hourly DROP COLUMN mem_n;
+ALTER TABLE switch_hourly DROP COLUMN cpu_n;
+PRAGMA user_version = 89;
+```
+
+Was verloren geht: nur diese Zählwerte; die Mittelwerte bleiben. Um weiter zurückzugehen, machen Sie mit „V89 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v90.rs` gegen eine echte, gefüllte Datei ausgeführt.
 
 ### V84 zurückrollen
 
-Schema V84 (4.9.0) fügt die gespeicherte Revision der Verkehrsdatensätze hinzu und nichts sonst: einen Wert, der sich ändert, sobald eine
-Beziehung, ein nachgeschlagener Name oder eine Verbindungszeile gelöscht wird (Aufbewahrung, ein gelöschtes Gerät, das Löschen des Verbindungs-
-verlaufs) und sobald ein verlorener Verbindungsdatensatz gezählt wird, durch wen auch immer er geschrieben wird, bewegt von Triggern der
-Datenbank selbst. Auf SQLite ist es eine Einstellungszeile, `traffic.revision` (sechzehn Zufallsbytes); auf PostgreSQL eine Sequenz,
-`traffic_revision_seq`, die ein Schreibvorgang bewegt, ohne eine Zeile zu sperren. Das automatische Aktualisieren der Verkehrsseite vergleicht sie, sodass ein
-gelöschter Datensatz nie mit „unverändert“ beantwortet wird. Keine Tabelle oder Spalte ändert sich, und V84 behält die Kompatibilitätsuntergrenze: Ein
-Build, der V84 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen
-ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); seine Löschungen lösen die Trigger aus, die
-nur diese Revision ändern. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V85 oder neuer nehmen Sie diese
-zuerst zurück: „V86 zurückrollen“, „V85 zurückrollen“), dann (die Trigger zuerst):
+Schema V84 (4.9.0) fügt die gespeicherte Revision der Verkehrsdatensätze hinzu und nichts sonst: einen Wert, der sich ändert, sobald eine Beziehung, ein nachgeschlagener Name oder eine Verbindungszeile gelöscht wird (Aufbewahrung, ein gelöschtes Gerät, das Löschen des Verbindungsverlaufs) und sobald ein verlorener Verbindungsdatensatz gezählt wird, durch wen auch immer er geschrieben wird, bewegt von Triggern der Datenbank selbst. Auf SQLite ist es eine Einstellungszeile, `traffic.revision` (sechzehn Zufallsbytes); auf PostgreSQL eine Sequenz, `traffic_revision_seq`, die ein Schreibvorgang bewegt, ohne eine Zeile zu sperren. Das automatische Aktualisieren der Verkehrsseite vergleicht sie, sodass ein gelöschter Datensatz nie mit „unverändert“ beantwortet wird. Keine Tabelle oder Spalte ändert sich, und V84 behält die Kompatibilitätsuntergrenze: Ein Build, der V84 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); seine Löschungen lösen die Trigger aus, die nur diese Revision ändern. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V85 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“), dann (die Trigger zuerst):
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2600,15 +2465,13 @@ scheitert, verzögert sie nie, und sie werden nie in eine Zusammenfassung gefalt
 In der Konsole zeigt *Einstellungen → Benachrichtigungen* dieselben Werte je Kanal (wartende Meldungen und das Alter der
 ältesten, in 24 Stunden zugestellt und aufgegeben, der letzte Erfolg und Fehler, aus der Datenbank, sodass sie einen
 Neustart überstehen). **Nicht zugestellte erneut senden** auf einem Kanal und **Erneut senden** auf einer Zeile der Liste *Zustellungen* reihen
-eine aufgegebene Meldung erneut ein (Warnungen bis 7 Tage alt); beides wird auditiert. Der SIEM-Vorfallsstrom und der Kommandozeilen-
-Webhook sind Kanäle derselben Warteschlange. Eine Meldung wird 30 Tage nach der Zustellung und 90 Tage nach dem Aufgeben
+eine aufgegebene Meldung erneut ein (Warnungen bis 7 Tage alt); beides wird auditiert. Der SIEM-Vorfallsstrom und der Kommandozeilen-Webhook sind Kanäle derselben Warteschlange. Eine Meldung wird 30 Tage nach der Zustellung und 90 Tage nach dem Aufgeben
 behalten; wartende Meldungen werden nie nach Anzahl aufgeräumt.
 
 ### Control-Schema C2 zurückrollen (4.10.0)
 
 4.10.0 fügt den Operatoren des MSP im Control Store eine Spalte hinzu: `must_change` (ein Techniker, der in der Konsole angelegt wurde oder ein neues
-Passwort bekam, muss zuerst ein eigenes wählen). Es ist Version 8 der SQLite-`control.db` und das Control-
-Schema `C2` von PostgreSQL (`denis_control`). Der Schritt ist additiv und läuft schadlos erneut.
+Passwort bekam, muss zuerst ein eigenes wählen). Es ist Version 8 der SQLite-`control.db` und das Control-Schema `C2` von PostgreSQL (`denis_control`). Der Schritt ist additiv und läuft schadlos erneut.
 
 * **SQLite:** nichts zu tun. Ein älteres DENIS öffnet eine `control.db` der Version 8, liest und schreibt die Spalte nicht und
   arbeitet weiter (getestet: `schema_v8_adds_the_password_change_flag_runs_twice_and_an_older_build_still_works`). Ein
@@ -2623,6 +2486,44 @@ Schema `C2` von PostgreSQL (`denis_control`). Der Schritt ist additiv und läuft
   ```
 
   Dann starten Sie das ältere DENIS. (dokumentiert; der PostgreSQL-Schritt wurde kompiliert, in dieser Änderung nicht gegen einen Server ausgeführt.)
+
+### Control-Schema C3 zurückrollen (4.10.1)
+
+4.10.1 fügt dem Control Store eine Tabelle hinzu: `operator_addresses`, die Adressen, von denen sich ein MSP-Techniker in den letzten
+30 Tagen angemeldet hat (höchstens 8 je Techniker). Es ist die Version 9 der SQLite-Datei `control.db` und das Control-Schema `C3` von
+PostgreSQL (`denis_control`). Der Schritt ist additiv und läuft ohne Schaden erneut.
+
+* **SQLite:** nichts zu tun. Ein älteres DENIS öffnet eine `control.db` der Version 9, liest und schreibt die Tabelle nicht und arbeitet
+  weiter. Ein Control Store aus einem 4.10.1-Backup wird von einer älteren Wiederherstellung abgelehnt (seine Version ist höher); stellen Sie ihn mit
+  4.10.1 wieder her.
+* **PostgreSQL:** Ein älteres DENIS lehnt ein neueres Control-Schema als sein eigenes ab (`C3`, neuer als dieser Build). Stoppen Sie DENIS auf
+  jedem Knoten, entfernen Sie dann die Tabelle und setzen Sie die Markierung zurück:
+
+  ```
+  DROP TABLE IF EXISTS denis_control.operator_addresses;
+  UPDATE denis_control.schema_version SET version = 2;
+  ```
+
+  Starten Sie dann das ältere DENIS (um vor 4.10.0 zu gehen, machen Sie mit „Control-Schema C2 zurückrollen“ weiter). (dokumentiert; der
+  PostgreSQL-Schritt wurde kompiliert, in dieser Änderung nicht gegen einen Server ausgeführt.)
+
+### Control-Schema C4 zurückrollen (4.10.1)
+
+4.10.1 fügt dem Control Store eine zweite Tabelle hinzu: `remote_used_hosts`, die Portalnamen, die verbunden gewesene Kunden aufgegeben
+haben; ein solcher Name wird nie einem anderen Kunden gegeben. Es ist die Version 10 der SQLite-Datei `control.db` und das Control-Schema
+`C4` von PostgreSQL (`denis_control`). Der Schritt ist additiv und läuft ohne Schaden erneut.
+
+* **SQLite:** nichts zu tun. Ein älteres DENIS öffnet die Datei, liest die Tabelle nicht und arbeitet weiter; ein Name, der freigegeben wird,
+  während das ältere DENIS läuft, wird nicht aufbewahrt.
+* **PostgreSQL:** Stoppen Sie DENIS auf jedem Knoten, entfernen Sie dann die Tabelle und setzen Sie die Markierung zurück (die aufbewahrten Namen gehen verloren):
+
+  ```
+  DROP TABLE IF EXISTS denis_control.remote_used_hosts;
+  UPDATE denis_control.schema_version SET version = 3;
+  ```
+
+  Starten Sie dann das ältere DENIS (um vor 4.10.1 zu gehen, machen Sie mit „Control-Schema C3 zurückrollen“ weiter). (dokumentiert; der
+  PostgreSQL-Schritt wurde kompiliert, in dieser Änderung nicht gegen einen Server ausgeführt.)
 
 ### Wiederherstellungscodes nach dem Zurückgehen (4.10.0)
 
@@ -2658,8 +2559,7 @@ auffrischen, per Opt-in unter *Einstellungen* → **Daten** → **Quellen für B
 
 ## Protokolle
 
-DENIS protokolliert nach Standardfehler (systemd: `journalctl -u denis`). `RUST_LOG=debug` fügt Details hinzu. Geheimnisse (Webhook-
-URLs, Schlüssel, Passwörter, Tokens) werden nie protokolliert.
+DENIS protokolliert nach Standardfehler (systemd: `journalctl -u denis`). `RUST_LOG=debug` fügt Details hinzu. Geheimnisse (Webhook-URLs, Schlüssel, Passwörter, Tokens) werden nie protokolliert.
 
 ## Details aus der Konsole
 
@@ -2669,4 +2569,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Wie oft das neueste lokale Backup zusätzlich an Ihr konfiguriertes Backup-Ziel übertragen wird, unabhängig vom Zeitplan oben.
 * 1 bis 1095 Tage (3 Jahre). 180 Tage (6 Monate) sind ein vernünftiger Standard; ein belebtes Netz mit eingeschalteter Verbindungsaufzeichnung kann über lange Zeiträume eine große Datenbank erzeugen, halten Sie dies also so kurz, wie Ihr Berichtsbedarf erlaubt.
 
-<!-- source-sha256: 44b0eae6a32a2fa206d97dcafdaebd86f860b4950f73832767d54b70540e89b8 -->
+<!-- source-sha256: 35a837a1680c95f7ae1504d2e43c82361af71e1a0ece14ec074be35089ad43b6 -->

@@ -14,15 +14,15 @@ En plus des refus propres au connecteur, toute action passant par lui est refus�
 
 Chaque affirmation sur l’interface ou le matériel de TP-Link sur cette page porte l’une de trois étiquettes :
 
-* **documented** : vérifié dans une page publiée par TP-Link (lue le 2 novembre 2026).
-* **best guess** : de mémoire, d’une réponse de la communauté ou du code d’autrui ; non vérifié dans ce que TP-Link publie.
-* **verified** : vérifié sur du matériel réel, avec la date. **Rien dans ce connecteur n’est vérifié.**
+* **documenté** : vérifié dans une page publiée par TP-Link (lue le 2 novembre 2026).
+* **meilleure estimation** : de mémoire, d’une réponse de la communauté ou du code d’autrui ; non vérifié dans ce que TP-Link publie.
+* **vérifié** : vérifié sur du matériel réel, avec la date. Ce qui est vérifié est listé à la fin, sous [Vérifié et non vérifié](#vérifié-et-non-vérifié) ; aucune autre ligne ne l’est.
 
 ## Ce que DENIS peut faire sur un contrôleur Omada
 
 | Action | Ce que DENIS écrit | Ce qu’il ne fait pas |
 |---|---|---|
-| **Bloquer l’appareil** (`client_block`) | `POST .../clients/{mac}/block` pour un client du site configuré (best guess), relu dans la liste des clients bloqués du contrôleur. | Il ne bloque pas une adresse, seulement un MAC. Il ne met pas fin à la session ouverte d’un client que le contrôleur ne gère pas. |
+| **Bloquer l’appareil** (`client_block`) | `POST .../clients/{mac}/block` pour un client du site configuré (meilleure estimation), relu dans la liste des clients bloqués du contrôleur. | Il ne bloque pas une adresse, seulement un MAC. Il ne met pas fin à la session ouverte d’un client que le contrôleur ne gère pas. |
 | Lever | `POST .../clients/{mac}/unblock`, seulement tant que le contrôleur liste encore le client comme bloqué. | Il ne débloque jamais un client qu’il n’a pas bloqué. |
 | Quarantaine, bloquer un flux, désactiver un port, terminer une session | **Non proposé.** | Voir *Ce qui n’est pas proposé et pourquoi*. |
 
@@ -30,18 +30,18 @@ DENIS nomme un client par son **adresse MAC** ; une adresse IP ne peut pas dési
 
 ## Ce qui n’est pas proposé et pourquoi
 
-* **Terminer une session / reconnecter (Wi-Fi).** Des intégrations tierces utilisent `POST .../clients/{mac}/reconnect` (best guess). Les pages de TP-Link que DENIS a pu consulter ne le documentent pas, il n’est donc pas proposé.
+* **Terminer une session / reconnecter (Wi-Fi).** Des intégrations tierces utilisent `POST .../clients/{mac}/reconnect` (meilleure estimation). Les pages de TP-Link que DENIS a pu consulter ne le documentent pas, il n’est donc pas proposé.
 * **Bloquer un flux.** Le contrôleur bloque des clients et a des règles de pare-feu de passerelle propres ; DENIS n’y écrit pas de règles.
-* **Quarantaine vers un autre réseau et désactivation d’un port de commutateur.** L’Open API a des appels de commutateur et de port (best guess), mais rien ici n’a été vérifié, ils sont donc listés comme non construits.
+* **Quarantaine vers un autre réseau et désactivation d’un port de commutateur.** L’Open API a des appels de commutateur et de port (meilleure estimation), mais rien ici n’a été vérifié, ils sont donc listés comme non construits.
 
 ## Bloquer un domaine : non proposé (4.5)
 
-Omada a du **URL Filtering** (Gateway Rules et EAP Rules) dans les réglages du contrôleur (documented dans la FAQ de TP-Link), avec des entrées de domaines génériques. DENIS n’a trouvé aucun appel Open API documenté qui crée une telle règle (best guess : aucun n’est publié), *Bloquer un domaine* n’est donc **pas proposé** sur Omada. Rien n’a été essayé. Bloquez plutôt sur un pare-feu les adresses vers lesquelles le nom se résout (*adresses seulement, peuvent changer*), ou créez vous-même la règle de filtrage d’URL dans le contrôleur.
+Omada a du **URL Filtering** (Gateway Rules et EAP Rules) dans les réglages du contrôleur (documenté dans la FAQ de TP-Link), avec des entrées de domaines génériques. DENIS n’a trouvé aucun appel Open API documenté qui crée une telle règle (meilleure estimation : aucun n’est publié), *Bloquer un domaine* n’est donc **pas proposé** sur Omada. Rien n’a été essayé. Bloquez plutôt sur un pare-feu les adresses vers lesquelles le nom se résout (*adresses seulement, peuvent changer*), ou créez vous-même la règle de filtrage d’URL dans le contrôleur.
 
 ## Configuration sur le contrôleur
 
-1. **Une application Open API.** Dans la vue *Global* du contrôleur : *Settings → Platform Integration → Open API → Add New App* (documented). Choisissez le mode **Client**, destiné à l’usage de système à système sans connexion d’un utilisateur (documented). Donnez à l’application un rôle (voir *Autorisations*). Le contrôleur affiche alors le **Client ID** et le **Client Secret** (le secret derrière une icône d’œil), l’**Omada ID** et l’**Interface Access Address** (documented).
-2. **L’adresse.** Un contrôleur logiciel répond par défaut sur le port 8043 (best guess), par exemple `https://192.0.2.10:8043`. L’Open API n’est pas proposée pour un contrôleur atteint par le cloud TP-Link (documented : l’option n’est pas affichée pour un contrôleur sur site accédé par le cloud). Saisissez l’*Interface Access Address* que le contrôleur affiche.
+1. **Une application Open API.** Dans la vue *Global* du contrôleur : *Settings → Platform Integration → Open API → Add New App* (documenté). Choisissez le mode **Client**, destiné à l’usage de système à système sans connexion d’un utilisateur (documenté). Donnez à l’application un rôle (voir *Autorisations*). Le contrôleur affiche alors le **Client ID** et le **Client Secret** (le secret derrière une icône d’œil), l’**Omada ID** et l’**Interface Access Address** (documenté).
+2. **L’adresse.** Un contrôleur logiciel répond par défaut sur le port 8043 (meilleure estimation), par exemple `https://192.0.2.10:8043`. L’Open API n’est pas proposée pour un contrôleur atteint par le cloud TP-Link (documenté : l’option n’est pas affichée pour un contrôleur sur site accédé par le cloud). Saisissez l’*Interface Access Address* que le contrôleur affiche.
 3. **Dans DENIS** (*Réseau → Équipements → Ajouter un connecteur → TP-Link Omada*) : **Adresse du contrôleur**, **Omada ID**, **ID client**, **secret client** (stocké scellé sous `nac.omada.client_secret`), le **Site** (nom ou identifiant), les MAC qui ne doivent jamais être bloqués, et les réglages TLS ci-dessous.
 
 ![Réseau, Équipements avec des connecteurs pour TP-Link Omada, Cisco Catalyst 9800 et MikroTik](../../../docs/img/network-equipment-connectors.png)
@@ -50,7 +50,7 @@ Omada a du **URL Filtering** (Gateway Rules et EAP Rules) dans les réglages du 
 
 ## Autorisations
 
-L’application doit pouvoir lire les sites, les appareils et les clients, et bloquer et débloquer les clients. Savoir si un rôle de niveau lecteur peut faire les lectures, et quel rôle peut bloquer, est **best guess** : une intégration tierce rapporte qu’une application en lecture seule ne peut pas piloter les appareils. Si *Tester la connexion* réussit mais qu’un blocage est refusé avec HTTP 403, donnez à l’application un rôle qui peut gérer les clients.
+L’application doit pouvoir lire les sites, les appareils et les clients, et bloquer et débloquer les clients. Savoir si un rôle de niveau lecteur peut faire les lectures, et quel rôle peut bloquer, est **meilleure estimation** : une intégration tierce rapporte qu’une application en lecture seule ne peut pas piloter les appareils. Si *Tester la connexion* réussit mais qu’un blocage est refusé avec HTTP 403, donnez à l’application un rôle qui peut gérer les clients.
 
 ## TLS
 
@@ -61,19 +61,19 @@ Les redirections ne sont jamais suivies : le secret ne voyage que vers l’adres
 
 ## Comment DENIS se connecte
 
-DENIS se connecte comme l’application avec le flux OAuth2 des identifiants client : `POST /openapi/authorize/token?grant_type=client_credentials` avec le corps JSON `{omadacId, client_id, client_secret}` (best guess : une réponse de la communauté TP-Link), et envoie le jeton d’accès dans l’en-tête `Authorization: AccessToken=<token>` (documented : l’article d’assistance de TP-Link dit que le préfixe doit être `AccessToken=`). La réponse est une enveloppe `{errorCode, msg, result}` ; `errorCode` 0 est une réussite et `-44106` signifie « identifiant ou secret client non valide » (best guess). Le jeton ne vit qu’en mémoire, est partagé par tous les appels de ce connecteur, est renouvelé quand le contrôleur dit qu’il a expiré (erreur `-44112`/`-44113` ou HTTP 401, best guess), et n’est jamais écrit dans le magasin, le registre ou l’audit.
+DENIS se connecte comme l’application avec le flux OAuth2 des identifiants client : `POST /openapi/authorize/token?grant_type=client_credentials` avec le corps JSON `{omadacId, client_id, client_secret}` (meilleure estimation : une réponse de la communauté TP-Link), et envoie le jeton d’accès dans l’en-tête `Authorization: AccessToken=<token>` (documenté : l’article d’assistance de TP-Link dit que le préfixe doit être `AccessToken=`). La réponse est une enveloppe `{errorCode, msg, result}` ; `errorCode` 0 est une réussite et `-44106` signifie « identifiant ou secret client non valide » (meilleure estimation). Le jeton ne vit qu’en mémoire, est partagé par tous les appels de ce connecteur, est renouvelé quand le contrôleur dit qu’il a expiré (erreur `-44112`/`-44113` ou HTTP 401, meilleure estimation), et n’est jamais écrit dans le magasin, le registre ou l’audit.
 
 ## Ce que DENIS demande au contrôleur
 
 | Appel | Pourquoi | Étiquette |
 |---|---|---|
-| `GET /api/info` (sans authentification) | Comparer l’`omadacId` du contrôleur avec l’Omada ID des réglages ; lire sa version. Un contrôleur qui ne répond pas est testé sans la comparaison. | best guess |
-| `GET /openapi/v1/{omadacId}/sites` | Trouver le site par nom ou identifiant. Deux sites de même nom sont refusés. | best guess |
-| `GET .../sites/{siteId}/devices` | Les appareils gérés, pour que DENIS n’en bloque jamais un. | best guess |
-| `POST /openapi/v2/{omadacId}/sites/{siteId}/clients` avec `{page, pageSize, scope, filters}` | La liste de clients v2 (une interrogation, pas une modification) : `scope` 0 tous les clients, 3 clients bloqués. DENIS lit jusqu’à 10 pages de 1000. | best guess |
-| `POST .../clients/{mac}/block`, `.../unblock` | Les seules modifications. Le MAC est écrit comme le contrôleur le liste (`AA-BB-CC-DD-EE-FF`). | best guess |
+| `GET /api/info` (sans authentification) | Comparer l’`omadacId` du contrôleur avec l’Omada ID des réglages ; lire sa version. Un contrôleur qui ne répond pas est testé sans la comparaison. | meilleure estimation |
+| `GET /openapi/v1/{omadacId}/sites` | Trouver le site par nom ou identifiant. Deux sites de même nom sont refusés. | meilleure estimation |
+| `GET .../sites/{siteId}/devices` | Les appareils gérés, pour que DENIS n’en bloque jamais un. | meilleure estimation |
+| `POST /openapi/v2/{omadacId}/sites/{siteId}/clients` avec `{page, pageSize, scope, filters}` | La liste de clients v2 (une interrogation, pas une modification) : `scope` 0 tous les clients, 3 clients bloqués. DENIS lit jusqu’à 10 pages de 1000. | meilleure estimation |
+| `POST .../clients/{mac}/block`, `.../unblock` | Les seules modifications. Le MAC est écrit comme le contrôleur le liste (`AA-BB-CC-DD-EE-FF`). | meilleure estimation |
 
-**Le blocage est vérifié en le relisant.** Avec la liste de clients v2, DENIS lit la liste des clients bloqués (`scope` 3). Un contrôleur sans cette liste (le contrôleur 5.15.24.19 y répond par HTTP 404, **verified** le 5 novembre 2026) est vérifié par l’enregistrement propre du client, `GET .../clients/{mac}`, dont le fichier OpenAPI du contrôleur liste l’indicateur `blocked` (**documented** ; DENIS le lit de la même façon avant et après la modification). Si ni l’un ni l’autre n’est disponible, ou si l’enregistrement ne porte pas l’indicateur, DENIS refuse de bloquer. Un client que le contrôleur bloque déjà est refusé (DENIS ne reprend pas un blocage qu’il n’a pas fait), de même qu’un client que le contrôleur ne connaît pas.
+**Le blocage est vérifié en le relisant.** Avec la liste de clients v2, DENIS lit la liste des clients bloqués (`scope` 3). Un contrôleur sans cette liste (le contrôleur 5.15.24.19 y répond par HTTP 404, **vérifié** le 5 novembre 2026) est vérifié par l’enregistrement propre du client, `GET .../clients/{mac}`, dont le fichier OpenAPI du contrôleur liste l’indicateur `blocked` (**documenté** ; DENIS le lit de la même façon avant et après la modification). Si ni l’un ni l’autre n’est disponible, ou si l’enregistrement ne porte pas l’indicateur, DENIS refuse de bloquer. Un client que le contrôleur bloque déjà est refusé (DENIS ne reprend pas un blocage qu’il n’a pas fait), de même qu’un client que le contrôleur ne connaît pas.
 
 ## Tester la connexion
 
@@ -81,7 +81,7 @@ DENIS se connecte comme l’application avec le flux OAuth2 des identifiants cli
 
 ## Lecture des clients (facultatif)
 
-Avec *Lire les clients et appareils que ce contrôleur voit (lecture seule)* coché, DENIS liste les clients du site (MAC, adresse, nom, Wi-Fi ou filaire, SSID, signal, VLAN, point d’accès ou commutateur et port) et les appareils gérés sur la carte et les pages d’appareils, toutes les trois minutes, avec des attentes croissantes après un échec. Il ne modifie jamais rien sur le contrôleur ; les requêtes sont l’authentification, les `GET` ci-dessus et les deux interrogations de liste. Les listes sont bornées (5000 clients, 1000 appareils, 10 pages) et une liste coupée par une borne est marquée partielle. Le parent de chaque appareil géré (sa liaison montante) vient du `uplinkDeviceMac` et du `uplinkDevicePort` de la liste des appareils ou, quand ils sont absents, de `POST .../devices/uplink-info` avec `{deviceMacs}` (best guess) ; un parent que le contrôleur ne nomme pas reste inconnu. Le `lastSeen` d’un client est lu comme des millisecondes quand il est très grand et comme des secondes sinon (best guess). Un contrôleur sans la liste v2 est lu avec `GET .../clients` (les clients en ligne ; best guess).
+Avec *Lire les clients et appareils que ce contrôleur voit (lecture seule)* coché, DENIS liste les clients du site (MAC, adresse, nom, Wi-Fi ou filaire, SSID, signal, VLAN, point d’accès ou commutateur et port) et les appareils gérés sur la carte et les pages d’appareils, toutes les trois minutes, avec des attentes croissantes après un échec. Il ne modifie jamais rien sur le contrôleur ; les requêtes sont l’authentification, les `GET` ci-dessus et les deux interrogations de liste. Les listes sont bornées (5000 clients, 1000 appareils, 10 pages) et une liste coupée par une borne est marquée partielle. Le parent de chaque appareil géré (sa liaison montante) vient du `uplinkDeviceMac` et du `uplinkDevicePort` de la liste des appareils ou, quand ils sont absents, de `POST .../devices/uplink-info` avec `{deviceMacs}` (meilleure estimation) ; un parent que le contrôleur ne nomme pas reste inconnu. Le `lastSeen` d’un client est lu comme des millisecondes quand il est très grand et comme des secondes sinon (meilleure estimation). Un contrôleur sans la liste v2 est lu avec `GET .../clients` (les clients en ligne ; meilleure estimation).
 
 ## Quand le contrôleur ne renvoie plus un client bloqué (4.5)
 
@@ -102,9 +102,9 @@ Dans le contrôleur, *Clients* : trouvez le client et choisissez *Unblock* (ou r
 
 ## Vérifié et non vérifié
 
-* **documented** : l’Open API existe avec un mode Client pour l’usage de système à système ; l’application est créée sous *Settings → Platform Integration → Open API* ; le contrôleur affiche Client ID, Client Secret, Omada ID et Interface Access Address ; l’en-tête `Authorization` a besoin du préfixe `AccessToken=` (article d’assistance TP-Link 109315). La référence avec chaque chemin et corps est servie par le contrôleur lui-même (*Online API Document* dans le même menu) et n’est pas sur une page publique, **aucun des chemins n’a donc pu y être vérifié**.
-* **best guess** : tout le reste ci-dessus : l’appel de jeton et son corps, les champs de réponse, les codes d’erreur, chaque chemin, la liste de clients v2 avec `scope`, l’écriture du MAC, la page d’identité du contrôleur, les noms de champs des appareils et des clients, le port 8043, les rôles. Sources : un fil de la communauté TP-Link sur l’appel de jeton, et le code de deux intégrations tierces (une intégration Home Assistant et un serveur MCP pour Omada), lus le 2 novembre 2026.
-* **verified**, le 5 novembre 2026, TP-Link Omada Controller 5.15.24.19 (logiciel, Docker) avec un ER605 v2.30 (micrologiciel 2.4.5) et un EAP110(EU) v4.0 (micrologiciel 5.1.2) : la page d’identité du contrôleur (`/api/info`, `omadacId`, `controllerVer`), l’authentification (identifiants client) et l’en-tête `AccessToken=`, la liste des sites, le test de connexion, la lecture des appareils et des clients (la liste de clients v1, parce que ce contrôleur répond à la liste v2 par 404), un client Wi-Fi avec son adresse, son SSID et son point d’accès. **Pas encore vérifié sur ce contrôleur :** le blocage et la levée eux-mêmes, l’effet sur le trafic, un client filaire.
+* **documenté** : l’Open API existe avec un mode Client pour l’usage de système à système ; l’application est créée sous *Settings → Platform Integration → Open API* ; le contrôleur affiche Client ID, Client Secret, Omada ID et Interface Access Address ; l’en-tête `Authorization` a besoin du préfixe `AccessToken=` (article d’assistance TP-Link 109315). La référence avec chaque chemin et corps est servie par le contrôleur lui-même (*Online API Document* dans le même menu) et n’est pas sur une page publique, **aucun des chemins n’a donc pu y être vérifié**.
+* **meilleure estimation** : tout le reste ci-dessus : l’appel de jeton et son corps, les champs de réponse, les codes d’erreur, chaque chemin, la liste de clients v2 avec `scope`, l’écriture du MAC, la page d’identité du contrôleur, les noms de champs des appareils et des clients, le port 8043, les rôles. Sources : un fil de la communauté TP-Link sur l’appel de jeton, et le code de deux intégrations tierces (une intégration Home Assistant et un serveur MCP pour Omada), lus le 2 novembre 2026.
+* **vérifié**, le 5 novembre 2026, TP-Link Omada Controller 5.15.24.19 (logiciel, Docker) avec un ER605 v2.30 (micrologiciel 2.4.5) et un EAP110(EU) v4.0 (micrologiciel 5.1.2) : la page d’identité du contrôleur (`/api/info`, `omadacId`, `controllerVer`), l’authentification (identifiants client) et l’en-tête `AccessToken=`, la liste des sites, le test de connexion, la lecture des appareils et des clients (la liste de clients v1, parce que ce contrôleur répond à la liste v2 par 404), un client Wi-Fi avec son adresse, son SSID et son point d’accès. **Pas encore vérifié sur ce contrôleur :** le blocage et la levée eux-mêmes, l’effet sur le trafic, un client filaire.
 * **Vérifié contre un faux contrôleur local en TLS, dans la suite de tests** : l’authentification et son en-tête, une seule authentification partagée par tous les appels, un jeton renouvelé après expiration (erreur et HTTP 401), un mauvais secret, une redirection de l’authentification qui n’est pas suivie, le site par nom ou identifiant, la pagination, les refus qui ne doivent rien envoyer (un appareil géré, l’adresse propre du contrôleur, un MAC protégé, un client déjà bloqué, un client inconnu, un contrôleur sans la liste v2), le blocage avec sa relecture, la levée (aussi quand le client a été débloqué à la main), un contrôleur qui dit non, une réponse perdue après la modification, et le fait que le secret n’est dans aucun chemin, ligne ou étape.
 
 ## Quel matériel le vérifierait
@@ -142,10 +142,10 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : un client que le contrôleur ne connaît plus
 
-Documented à partir du code ; non essayé sur un contrôleur. Une levée d’un client dont le contrôleur ne répond plus l’enregistrement
+Documenté à partir du code ; non essayé sur un contrôleur. Une levée d’un client dont le contrôleur ne répond plus l’enregistrement
 (un client hors ligne peut encore être bloqué) est « impossible à dire », jamais « levée » : DENIS demande quand même au contrôleur de le débloquer,
 et quand le contrôleur répond qu’il ne connaît pas le client, l’action reste ouverte avec la phrase *Le contrôleur Omada
 n’a plus aucun enregistrement de ce client*. Vérifiez les clients bloqués dans le contrôleur et marquez l’action comme résolue
 à la main. Une réponse d’enregistrement de client qui n’est pas un enregistrement est une erreur, jamais « client inconnu ».
 
-<!-- source-sha256: 115819d9c46f12ce9d48f2e1ca2eeec057eb3829b85f565546246153a39a8120 -->
+<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->

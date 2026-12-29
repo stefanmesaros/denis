@@ -35,7 +35,7 @@ Con qué seguridad se afirma cada cosa en esta página:
   [MikroTik: el historial de cambios del router](#mikrotik-el-historial-de-cambios-del-router); un controlador UniFi,
   **en parte**, por lo que envía a sus dispositivos, vea
   [UniFi: la configuración enviada a un dispositivo](#unifi-la-configuración-enviada-a-un-dispositivo); un controlador
-  Omada, por el registro de auditoría de su sede, vea
+  Omada, por el registro de auditoría de su sitio, vea
   [Omada: el registro de auditoría del sitio](#omada-el-registro-de-auditoría-del-sitio).
 * **Ni alerta, ni incidente, ni acción.** Un cambio es un aviso (la campana y sus canales), nunca una alerta de seguridad,
   y ninguna regla, respuesta ni Autopilot parte de él (verificado). Que un cambio fuera legítimo lo debe decir una
@@ -68,6 +68,7 @@ Los eventos:
 | `changed` | la configuración en ejecución cambió desde la lectura anterior | la marca de tiempo del propio switch, o «visto entre dos lecturas» cuando no dio ninguna |
 | `saved` | se escribió la configuración de arranque | igual |
 | `restart_unsaved` | el switch se reinició con cambios sin guardar | visto entre dos lecturas |
+| `log_reset` (4.10.1) | el registro de auditoría de un sitio Omada se vació o retrocedió, o un router MikroTik se reinició: un cambio hecho justo antes no se puede ver | visto entre dos lecturas |
 
 **Guardada o no.** DENIS dice que la configuración en ejecución está *guardada* cuando la de arranque se escribió en el
 momento del último cambio de la de ejecución o después. También la cuenta como guardada cuando la de ejecución cambió por
@@ -117,9 +118,9 @@ DENIS solo puede ver que algo cambió **entre dos lecturas**, así que varios ca
 4. En la pestaña Configuración, elija tras cuántas horas de cambios sin guardar se abre el aviso de «no guardada»: de 1 a
    168, 1 de forma predeterminada (`unsaved_after_hours`, `PUT /api/config-watch/settings`).
 
-Quién puede hacer qué: toda persona con sesión que puede leer la sede de un switch lee la lista y los eventos, y un token
+Quién puede hacer qué: toda persona con sesión que puede leer el sitio de un switch lee la lista y los eventos, y un token
 de API del área Network también. Solo un administrador de toda la instalación activa o desactiva la vigilancia o cambia el
-ajuste (ningún token, ningún administrador de sede); ambas cosas se auditan (`switches.config_watch`,
+ajuste (ningún token, ningún administrador de sitio); ambas cosas se auditan (`switches.config_watch`,
 `config_watch.settings`).
 
 ## Avisos
@@ -132,6 +133,7 @@ Todos en la categoría *infrastructure*, para editores y administradores (verifi
 | `config_saved` | se escribió la configuración de arranque | solo campana |
 | `config_unsaved` / `config_unsaved_cleared` | hay cambios sin guardar desde hace las horas elegidas / se guardaron | campana y canales |
 | `config_restart_unsaved` | el switch se reinició con cambios sin guardar | campana y canales, gravedad alta |
+| `config_log_reset` (4.10.1) | lo mismo para un registro de auditoría Omada o un router MikroTik; las repeticiones en una hora son una sola fila | campana y canales, advertencia |
 
 Un aviso dice cuándo y lo segura que es la hora (la marca de tiempo del propio switch, o «visto entre dos lecturas»).
 Cuando el propio DENIS cambió un puerto de ese switch en ese tiempo (según su propio registro de acciones), el aviso lo
@@ -336,6 +338,8 @@ historial nunca se envían a DENIS (`.proplist` es sintaxis REST documentada; qu
   pruebas de DENIS). La segunda comprobación usa el reloj del servidor de DENIS: un salto de ese reloj hacia delante puede
   parecer un reinicio, lo que solo crea una nueva línea de partida (se puede perder un cambio, no se inventa ninguno). El
   historial solo se compara en una lectura que también leyó el tiempo en funcionamiento.
+  Desde la 4.10.1 es el evento `log_reset` con un aviso propio: un cambio hecho entre la última lectura y el
+  reinicio no se puede ver.
 * **Cambios propios de DENIS.** Cuando DENIS aplicó o liberó una acción por este conector entre las dos lecturas, el evento
   y el aviso lo dicen; el evento se muestra igualmente.
 * **Una lectura rechazada o fallida nunca se convierte en un cambio.** HTTP 401 o 403 detiene la lectura de inmediato, sin
@@ -443,6 +447,8 @@ que DENIS almacena y responde). No se escribe nada en el controlador.
 * **Un registro depurado o borrado.** Cuando la hora más nueva vuelve atrás, o el registro queda vacío, DENIS toma un nuevo
   punto de partida y **no** lo llama cambio (se puede perder un cambio, no se inventa ninguno; verificado en las pruebas de
   DENIS). **No se ha medido cuánto tiempo conserva el controlador su registro de auditoría.**
+  Desde la 4.10.1 es el evento `log_reset` con un aviso propio: faltan entradas más recientes, así que un cambio
+  registrado antes no se puede reconocer.
 * **Los bloqueos y desbloqueos propios de DENIS** se escriben en el mismo registro (verificado). Cuando DENIS aplicó o
   liberó una acción por este conector entre las dos lecturas, el evento y el aviso dicen que el propio DENIS hizo un cambio
   por este conector en ese tiempo; el evento se muestra igualmente, porque una persona puede haber cambiado algo en esos
@@ -475,4 +481,4 @@ solo en parte, un cortafuegos Palo Alto por sus commits, un router MikroTik con 
 UniFi en parte por lo que envía a sus dispositivos, un controlador Omada por el registro de auditoría de su sitio, vea
 arriba; RouterOS 6 no está admitido) y una regla de detección de «cambio de configuración inesperado».
 
-<!-- source-sha256: 78be754adef14dd2949df3d96cee26307dc4bc5a7ceeaa4a3630fbd4923bf63d -->
+<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->

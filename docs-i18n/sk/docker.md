@@ -26,6 +26,10 @@ adrese, a kontajner dostupný cez zverejnený port taký nie je. Reštart kontaj
 údaje znova nenahrá ani nezmaže (entrypoint nahrá demo len prvýkrát, keď je zväzok prázdny);
 ak chcete začať odznova, odstráňte zväzok `denis-demo-data`.
 
+Demo je zverejnené iba na tomto počítači (`127.0.0.1:8080`), lebo hovorí nešifrovaným HTTP. Ak ho chcete otvoriť z
+iného počítača, použite SSH tunel alebo zmeňte riadok s portom v `docker-compose.yml` v sieti, ktorej dôverujete. Prvé
+spustenie, ktoré sa prerušilo počas načítavania demo údajov, začne načítavanie znova (4.10.1).
+
 Táto cesta nepotrebuje žiadny osobitný režim siete ani capabilities Linuxu: obyčajná bridge sieť, skutočnej
 siete sa nič nedotýka.
 
@@ -35,9 +39,36 @@ siete sa nič nedotýka.
 DENIS_LISTEN=0.0.0.0:8443 docker compose up -d denis
 ```
 
-Služba odovzdáva do kontajnera `DENIS_LISTEN` (predvolene `0.0.0.0:8443`) a `DENIS_NO_TLS` (predvolene prázdne, takže HTTPS so
-vstavaným certifikátom). `DENIS_LISTEN=127.0.0.1:8443` udrží konzolu miestnu, `DENIS_NO_TLS=true` použite za
-reverzným proxy.
+Služba odovzdáva do kontajnera `DENIS_LISTEN` (predvolene `0.0.0.0:8443`) a `DENIS_NO_TLS` (predvolene prázdne, takže
+HTTPS so vstavaným certifikátom). `DENIS_LISTEN=127.0.0.1:8443` udrží konzolu miestnu, `DENIS_NO_TLS=true` použite za
+reverzným proxy. Pri obyčajnom `docker run` platia vlastné predvolené hodnoty obrazu: nešifrované HTTP na každej
+adrese. Vždy, keď kontajner používa sieť hostiteľa, nastavte aj `DENIS_NO_TLS=` (prázdne), inak heslá prechádzajú
+sieťou nešifrovane: `docker run --network host -e DENIS_NO_TLS= -e DENIS_LISTEN=0.0.0.0:8443 …`.
+
+**Iba x86-64.** Zverejnený obraz (`ghcr.io/stefanmesaros/denis`) je zostavený pre x86-64 (amd64). Na počítači s ARM64
+(Raspberry Pi, Mac s čipom Apple) použite
+[inštalátor](deployment.md#inštalácia-na-server-s-linuxom-trvalá-služba), ktorý má programy pre ARM64, alebo si
+[obraz zostavte sami](#vlastné-zostavenie) na tom počítači.
+
+**Overenie obrazu (4.10.1).** Od 4.10.1 každý zverejnený obraz podpisuje workflow, ktorý zostavuje vydanie, nástrojom
+[cosign](https://docs.sigstore.dev/) a bez uloženého kľúča. S cosign 3:
+
+```bash
+cosign verify \
+  --certificate-identity https://github.com/stefanmesaros/denis-src/.github/workflows/release.yml@refs/tags/v4.10.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/stefanmesaros/denis:4.10.1
+```
+
+Skončí sa chybou, keď obraz nie je podpísaný alebo ho podpísalo čokoľvek iné. Na obe miesta dajte svoju verziu. Pri
+`latest` uveďte v identite verziu, ktorú očakávate: kontrola zlyhá, keď je `latest` iná. `denis-src` je (súkromný)
+zdrojový repozitár, ktorého workflow vydania podpisuje; podpis je zaznamenaný vo verejnom logu Sigstore. Tag sa dá
+neskôr presunúť; ak chcete mať istotu, čo spúšťate, overte a spustite digest, ktorý vypíše `docker pull`
+(`ghcr.io/stefanmesaros/denis@sha256:…`), namiesto tagu. Je to iný základ dôvery než pri stiahnutých programoch: za
+workflow ručia Sigstore a GitHub, nie kľúč vydaní DENIS. Obrazy pred 4.10.1 nie sú podpísané.
+
+Služba sa po páde aj po reštarte hostiteľa spustí sama (`restart: unless-stopped`); `docker compose stop denis` ju
+nechá zastavenú.
 
 Toto je možnosť, ktorá vyžaduje skutočné kompromisy, vypísané namiesto skrytia v prepínači:
 
@@ -116,7 +147,7 @@ docker run -d --name denis-agent --restart unless-stopped --no-healthcheck \
   -e DENIS_AGENT_ID=branch-1 -e DENIS_AGENT_NAME="Branch office" -e DENIS_AGENT_SITE=Branch \
   -e DENIS_FLOWS=true \
   -e DENIS_MASTER_CA_PEM="$(cat ca.pem)" \
-  ghcr.io/stefanmesaros/denis:4.4.0 agent
+  ghcr.io/stefanmesaros/denis:latest agent
 ```
 
 Alebo cez Compose, z checkoutu tohto repozitára (obraz zostaví miestne):
@@ -158,9 +189,8 @@ objavil v *Lokalitách* vo vašom nastavení, rovnaká otvorene priznaná medzer
   `Run.listen`: nastavenie premennej prostredia potichu nič neurobilo a konzola sa ďalej
   viazala na `127.0.0.1` vnútri kontajnera, nedostupná cez zverejnený port. Opravené v
   `src/main.rs` podľa existujúcej konvencie `Run`.
-* `DENIS_NO_TLS=1` nie je platná hodnota: clap parsuje obyčajnú premennú `bool` vlastným
-  `bool::from_str` Rustu, ktorý prijíma len doslovné reťazce `true`/`false`. `denis run` sa vôbec odmietal
-  spustiť, kým Dockerfile nepoužil `true`.
+* `DENIS_NO_TLS=1` nebola platná hodnota: `denis run` sa odmietal spustiť, kým Dockerfile nepoužil `true`. Od 4.10.1 každé
+  nastavenie zapnuté/vypnuté prijíma `true`, `1`, `yes` alebo `on` a `false`, `0`, `no`, `off` alebo nič.
 
 Žiadnu z nich by čítanie Dockerfile neodhalilo; všetky tri sa ukázali len
 skutočným zostavením obrazu a spustením kontajnera z neho.
@@ -187,4 +217,4 @@ Viacstupňové, s [`cargo-chef`](https://github.com/LukeMathWalker/cargo-chef), 
 zdrojového kódu DENIS nevynúti zakaždým prekompilovanie celého stromu závislostí od nuly:
 túto cenu platí len prvé zostavenie (alebo zmena `Cargo.lock`).
 
-<!-- source-sha256: a60eca2def800bf03b27d2252d9c2806dbf4c490e1ead0022d23afd8e62a2496 -->
+<!-- source-sha256: 5bc392d36ef889ab056520dba92cc648cd1e0cd2e66a2c00524307c01a53e919 -->

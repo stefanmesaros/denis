@@ -34,8 +34,8 @@ OPNsense applies **every** saved change to its rules at once. A change someone e
 1. **Block alias.** In OPNsense create a firewall alias of type *Host(s)* (*Firewall → Aliases*) dedicated to DENIS's blocks, and a **block rule** that uses it (as source or destination, as you need), high up in the rules. DENIS never creates or edits this rule. The alias may be empty; it has to exist.
 2. **Quarantine alias (optional).** Create a second alias of type *Host(s)* and **your own rules** for it: allow what a quarantined device needs (DHCP, DNS, NTP, the remediation server) and deny the rest. DENIS never creates these. Enter the alias name in *Quarantine alias name*. Leave it empty to switch quarantine off.
 3. **API user.** Create a user for DENIS (*System → Access → Users*) and give it only the privileges it needs, then create its API key and secret. Read and write: *Firewall: Alias: Edit* (alias entries) and, for flow blocks, *Firewall: Rules: Edit* and *Firewall: Automation: Filter*. Read: *Diagnostics: Interfaces* (to read the firewall's own addresses) and *Diagnostics: Firewall* (states). Applying the filter needs the *Firewall: Rules* privilege. Allow the API user only from DENIS's address if your OPNsense can restrict that.
-4. *Network → Equipment* → **OPNsense** → **Add…**: base URL, API key, API secret, block alias name, *Never block these IP addresses* (DENIS itself, the gateway, the OPNsense), and optionally the quarantine alias.
-5. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules on this OPNsense. It is off by default, and DENIS will not create or delete any rule while it is off. Changing it needs your password. A wrong deny rule can cut off traffic.
+4. *Network → Equipment* → **OPNsense** → **Add…**: base URL, API key, API secret, block alias name, *Never block these IP addresses* (DENIS itself, the gateway, the OPNsense), and optionally the quarantine alias. OPNsense usually has a self-signed certificate: leave *Verify TLS certificate* ticked and paste it as PEM into *Pinned certificate*.
+5. **Flow blocks:** tick *Allow DENIS to create deny rules on this firewall* only if you accept that DENIS writes rules on this OPNsense. It is off by default, and DENIS will not create any rule while it is off; a rule it made before is still removed when its action is released. Changing it needs your password. A wrong deny rule can cut off traffic.
 
 ## How a flow block is placed
 
@@ -89,3 +89,16 @@ The console shows a short line under each field and a short note behind its (i).
 * Only DENIS's **block** rules count as "DENIS's rules ahead of this one".
 * Every write path takes the device hold (one change at a time per OPNsense), as on FortiGate and PAN-OS. The block
   alias is DENIS's alone: an address someone else added to it is removed by DENIS's release of the same address.
+
+## 4.10.1: a rule whose description was edited
+
+Documented from the code; not tried on a real OPNsense.
+
+* DENIS's deny rule renamed on the firewall, with the *DENIS managed* text still in its description, is a deviation; the
+  release removes it.
+* When that text is gone too, the rule keeps the action open: DENIS knows it by the id OPNsense gave it, but without the
+  text it does not delete it. A block rule you added yourself for the same traffic has another id and does not hold the
+  release. Only when DENIS never learned the id (the answer was lost) does any block rule for the same traffic that was
+  not there at the plan keep the action open. Delete it in OPNsense, apply, and release the action again; to
+  keep the rule, close the action with *Resolved by hand*. Actions made before 4.10.1 have no list of the rules of the time
+  and are judged as before.

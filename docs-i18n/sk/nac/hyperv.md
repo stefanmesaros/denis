@@ -28,6 +28,7 @@ Rozšírené ACL nemá meno ani komentár, takže do neho DENIS nemôže zapísa
 * VM, ktorá má vlastné ACL s váhou 65000 alebo vyššou, je tiež odmietnutá: Hyper-V ho môže vyhodnotiť pred zakazujúcim ACL DENIS **[verify]**. Svoje vlastné ACL držte pod 60000.
 * Zakazujúce ACL v pásme, za ktorým nestojí žiadna aktívna akcia, je **osirelé** (napríklad po stratenom zázname): úloha zosúladenia ho vypíše a administrátor ho môže odstrániť. Úloha zosúladenia vypisuje len zakazujúce ACL v pásme a odstraňuje len to, čo vypísala, podľa presných polí.
 * Zariadenie, ktoré nové ACL uloží s inou váhou, než DENIS poslal, sa odhalí spätným čítaním: akcia zlyhá a DENIS ACL odstráni podľa polí, ktoré zariadenie ukázalo.
+* **Jedného hostiteľa Hyper-V nech spravuje iba jedna inštalácia DENIS.** Pásmo a čísla sú v každej inštalácii rovnaké, takže druhý DENIS vidí ACL prvého ako vlastné osirelé položky.
 
 ## Ako sa hľadá VM
 
@@ -48,14 +49,14 @@ Na VM, ktorá má adresu samotného DENIS, brány, DNS alebo adresárového serv
 
 1. **WinRM.** Zapnite WinRM na hostiteľovi Hyper-V cez **HTTPS** (port 5986). **DENIS hovorí len WinRM Basic overením**, nie NTLM ani Kerberos: zapnite ho na hostiteľovi (`Set-Item WSMan:\localhost\Service\Auth\Basic $true`). HTTP (5985) funguje, len ak hostiteľ osobitne povolil `AllowUnencrypted`, čo by pri každej akcii posielalo heslo v čitateľnej podobe: nerobte to. Správnou dlhodobou odpoveďou sú Kerberos a NTLM a sú známym obmedzením tohto konektora.
 2. **Účet Windows pre DENIS**, ktorý smie spravovať sieťové adaptéry VM: člen skupiny Hyper-V Administrators alebo užšie delegovaný účet, ktorý smie čítať VM a ich sieťové adaptéry a zapisovať ich port ACL, rozšírené ACL, nastavenia VLAN a pripojenia (`Get-VM`, `Get-VMNetworkAdapter*`, `Add/Remove-VMNetworkAdapterAcl`, `Add/Remove-VMNetworkAdapterExtendedAcl`, `Set-VMNetworkAdapterVlan`, `Disconnect/Connect-VMNetworkAdapter`). Pri Basic overení to musí byť **lokálny** účet na hostiteľovi alebo doménový účet, ktorý hostiteľ pre Basic prijíma **[verify]**.
-3. **Nastavenia konektora** v *Sieť → Zariadenia* → **Microsoft Hyper-V** → **Pridať…**: **WinRM hostiteľ**, **port**, **používateľské meno** (napríklad `Administrator`), **heslo**, či **použiť HTTPS**, či **overovať TLS certifikát** (samopodpísaný certifikát listenera WinRM je bežný prípad), a *Nikdy nedávať do karantény tieto názvy VM*: názvy, ako ich ukazuje Hyper-V, alebo id VM. **Na tento zoznam dajte VM, v ktorej beží samotný DENIS, a každú VM so smerovačom alebo firewallom.**
+3. **Nastavenia konektora** v *Sieť → Sieťové prvky* → **Microsoft Hyper-V** → **Pridať…**: **WinRM hostiteľ**, **port**, **používateľské meno** (napríklad `Administrator`), **heslo**, či **použiť HTTPS**, či **overovať TLS certifikát** (samopodpísaný certifikát listenera WinRM je bežný prípad: vložte ho ako PEM do poľa *Pripnutý certifikát* a overovanie nechajte zaškrtnuté), a *Nikdy nedávať do karantény tieto názvy VM*: názvy, ako ich ukazuje Hyper-V, alebo id VM. **Na tento zoznam dajte VM, v ktorej beží samotný DENIS, a každú VM so smerovačom alebo firewallom.**
 4. **Karanténna VLAN (voliteľná).** VLAN vytvorte sami, s jej rozsahom DHCP, bránou a ACL: povoľte, čo VM v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS nič z toho nikdy nevytvára. Jej id (1 až 4094) zadajte do *Id karanténnej VLAN*. Ak ho necháte prázdne, karanténa je vypnutá. Virtuálny switch musí túto VLAN niesť na svojom externom porte.
-5. **Blokovanie tokov:** *Povoliť DENIS vytvárať pravidlá zamietnutia na tomto hostiteľovi Hyper-V* zaškrtnite len vtedy, keď prijímate, že DENIS zapisuje ACL na vašich VM. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne ACL nevytvorí ani nezmaže. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce ACL môže odrezať prevádzku.
+5. **Blokovanie tokov:** *Povoliť DENIS vytvárať pravidlá zamietnutia na tomto hostiteľovi Hyper-V* zaškrtnite len vtedy, keď prijímate, že DENIS zapisuje ACL na vašich VM. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne ACL nevytvorí; ACL vytvorené skôr sa pri uvoľnení jeho akcie napriek tomu odstráni. Jeho zmena vyžaduje vaše heslo. Nesprávne zakazujúce ACL môže odrezať prevádzku.
 
 ## Odmietnutia, ktoré chránia VM a hostiteľa
 
 * Karanténa a odpojenie odmietnu adaptér, ktorý **nie je pripojený** k switchu (nie je čo robiť), a karanténa odmietne adaptér, ktorý je **trunk** alebo používa **privátnu VLAN** (patrí VM, ktorá nesie viac sietí), a adaptér, ktorý už v karanténnej VLAN je.
-* Uvoľnenie nikdy nepresunie VLAN ani switch, ktoré zmenil niekto iný: ak adaptér nie je v stave, v ktorom ho DENIS nechal (tretia VLAN, iný switch), DENIS sa ho nedotkne a uvoľnenie zostáva otvorené. Ak ho už niekto vrátil, uvoľnenie len zavrie záznam.
+* Uvoľnenie nikdy nepresunie VLAN ani switch, ktoré zmenil niekto iný: ak adaptér nie je v stave, v ktorom ho DENIS nechal (tretia VLAN, iný switch), zmena DENIS tam už nie je. DENIS nechá adaptér, ako je, povie to a akciu zavrie. Ak ho už niekto vrátil, uvoľnenie len zavrie záznam.
 * Virtuálny sieťový adaptér drží naraz len jedna akcia DENIS.
 
 ## Čo je overené
@@ -92,9 +93,9 @@ Inštancie zo starších verzií fungujú ďalej: ten istý názov VM ako cieľ 
 
 So zaškrtnutým **Čítať virtuálne stroje tohto hostiteľa (len čítanie)** (pre nový konektor zaškrtnuté; konektor vytvorený pred 4.4 zostáva vypnutý, kým to nezaškrtnete) DENIS cez vlastný kanál WinRM tohto konektora (ten istý hostiteľ, používateľ, heslo, pravidlo HTTPS a politika odchádzajúcich spojení) spustí jeden pevný príkaz PowerShell len na čítanie a nakreslí každý virtuálny stroj pod hostiteľom, s virtuálnym switchom každého sieťového adaptéra ako portom a jeho VLAN, keď ide o jednu prístupovú VLAN. Príkaz neobsahuje žiadny cmdlet, ktorý zapisuje, a žiadny text od používateľa ani zo zariadenia. Stačí účet, ktorý smie spustiť `Get-VM` a `Get-VMNetworkAdapter` (skupina Hyper-V Administrators alebo delegované právo na čítanie). Označenia dôkazov:
 
-* `documented` (skontrolované 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): rúra `Get-VM | Get-VMNetworkAdapter` (VM sa prijíma z rúry) a `ConvertTo-Json`.
-* `best guess` (stránka Learn neuvádza výstupné vlastnosti; skoršie skripty konektora sa spoliehajú na tie isté mená): `VMId`, `VMName`, `Name`, `MacAddress` ako 12 hexadecimálnych číslic bez oddeľovačov, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` a `VlanSetting.AccessVlanId` a `State` VM. Že `ConvertTo-Json` pre jeden prvok zapíše jeden objekt, nie pole: príkaz zoznam zabalí do jedného objektu a parser prijíma oboje.
-* `verified`: zatiaľ nič. Na tento príkaz pre DENIS ešte žiadny hostiteľ Hyper-V neodpovedal.
+* **zdokumentované** (skontrolované 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter): rúra `Get-VM | Get-VMNetworkAdapter` (VM sa prijíma z rúry) a `ConvertTo-Json`.
+* **najlepší odhad** (stránka Learn neuvádza výstupné vlastnosti; skoršie skripty konektora sa spoliehajú na tie isté mená): `VMId`, `VMName`, `Name`, `MacAddress` ako 12 hexadecimálnych číslic bez oddeľovačov, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` a `VlanSetting.AccessVlanId` a `State` VM. Že `ConvertTo-Json` pre jeden prvok zapíše jeden objekt, nie pole: príkaz zoznam zabalí do jedného objektu a parser prijíma oboje.
+* **overené**: zatiaľ nič. Na tento príkaz pre DENIS ešte žiadny hostiteľ Hyper-V neodpovedal.
 
 Obmedzenia a čo sa vynecháva:
 
@@ -141,4 +142,52 @@ Zdokumentované z kódu; laboratórny beh na hostiteľovi rozhodne, čo pre tie 
 * Keď DENIS nedokáže prečítať vlastný záznam akcií, kontroly „už držané“ odmietnu a zoznam osirelých zlyhá namiesto toho, aby
   každé ACL od DENIS pomenoval ako osirelé.
 
-<!-- source-sha256: 1ad9f2880527bc1b318c1cbec6cb93e8f939eb6de0810eb09cc48823c6ca9712 -->
+## 4.10.1: stratené odpovede, viac adaptérov
+
+Zdokumentované podľa kódu; neskúšané na hostiteľovi Hyper-V.
+
+* Odpoveď, ktorá príde vo viacerých častiach, sa dekóduje časť po časti. Odpoveď, ktorá sa nedá dekódovať, príkaz,
+  ktorý sa skončí bez návratového kódu, a hostiteľ, ktorý neuvedie vôbec žiadnu VM, znamenajú „nevie určiť“, nikdy
+  „preč“ ani „odmietnuté“.
+* Blokovanie, ktoré zlyhalo po tom, ako položku prijal prvý z viacerých adaptérov, je *Nepotvrdené* a dá sa uvoľniť;
+  predtým sa zaznamenalo ako odmietnuté.
+* Uvoľnenie odstráni každú položku, ktorú vie, a pomenuje tú, ktorú nedokázalo.
+* Karanténa alebo odpojenie, ktorých adaptér bol z VM odstránený, sa dajú uvoľniť: niet čo vrátiť. Kým je iný adaptér
+  VM odpojený alebo v karanténnej VLAN, DENIS nevie určiť, či je to ten istý, a akcia zostáva otvorená pre človeka.
+* Izolácia sa posudzuje adaptér po adaptéri: adaptér, na ktorom blokovanie vzniklo a ktorý prišiel o svoje položky, je
+  odchýlka, lebo VM cezeň môže komunikovať. Uvoľnenie odstráni položky z adaptérov, ktoré ich majú. Vyžaduje to id
+  adaptéra v odpovedi na čítanie ACL portov (najlepší odhad pre skutočného hostiteľa); bez neho a pri akciách
+  vytvorených pred 4.10.1 sa VM posudzuje ako celok.
+
+### Zakazujúce položky, ktoré nevytvoril DENIS (4.10.1)
+
+ACL portu nemá meno ani komentár, takže vaša položka, ktorá zakazuje všetku prevádzku, vyzerá presne ako položka
+DENIS. DENIS sa riadi vlastným záznamom a adaptérom a odstráni iba to, o čom vie ukázať, že je jeho. Zdokumentované
+podľa kódu; neskúšané na hostiteľovi Hyper-V.
+
+* **Pred blokovaním** DENIS položky prečíta znova. Ak VM od plánu dostala takú položku alebo ďalší sieťový adaptér,
+  blokovanie sa odmietne a nič sa nezmení. Blokovanie toku sa odmietne rovnako, keď tam už je ACL s jeho váhou a
+  poľami.
+* **Krok každej položky je v zázname**, aj to, že po odstránení sa videla preč. Ak sa druhá položka nedala odstrániť a
+  vy medzitým vytvoríte vlastnú, ďalší pokus vašu nechá.
+* **Položka na adaptéri, ktorý pribudol po blokovaní**, je vaša: uvoľnenie ju nechá, nečaká na ňu a povie, že VM môže
+  byť stále odrezaná.
+* **Keď DENIS nevie určiť**, nič z tej položky neodstráni a akcia zostane otvorená: záznam neukazuje, že ju poslal
+  DENIS, adaptér ju uvádza dvakrát, alebo adaptér, na ktorom blokovanie vzniklo, je preč a má ju neznámy. Skontrolujte
+  ACL portov VM a potom akciu zavrite cez *Vyriešené ručne*.
+* Jeden prípad sa nedá rozlíšiť: položku DENIS ručne odstránite a na tom istom adaptéri vytvoríte rovnakú, kým
+  blokovanie platí. Uvoľnenie ju odstráni. Najprv akciu uvoľnite, potom si vytvorte vlastnú položku.
+
+### Dva virtuálne počítače s jedným menom (4.10.1)
+
+* DENIS dovoľuje na jeden virtuálny počítač naraz jedno blokovanie s prístupovými položkami, lebo druhé by pomiešalo
+  jeho údaje na vrátenie. Počítače teraz rozlišuje podľa id. Predtým stačilo samotné meno, takže blokovanie `WEB01` na
+  jednom hostiteľovi odmietlo blokovanie iného `WEB01` na inom hostiteľovi.
+* Id sa porovnáva aj medzi hostiteľmi: virtuálny počítač, ktorý sa živou migráciou presunul na iného hostiteľa, je
+  stále ten istý. Kópia importovaná s id originálu sa počíta ako originál a odmietne sa, kým je originál zablokovaný.
+* **Skôr vytvorené akcie.** Nič sa nekonvertuje. Každá akcia vytvorená v dialógu reakcie od 4.1 a staršie tlačidlo
+  blokovania od 4.6.2 už id má. Akcia staršieho tlačidla spred 4.6.2 má iba meno: počíta sa pre hostiteľa, na ktorom
+  vznikla, a pre iný konektor iba vtedy, keď jej vlastný konektor už nie je známy (DENIS vtedy nevie určiť a druhé
+  blokovanie odmietne). Aby ste mohli pokračovať, tú akciu uvoľnite.
+
+<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->

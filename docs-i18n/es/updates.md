@@ -21,11 +21,22 @@ desactivarlo): consulte [Actualizaciones de seguridad automáticas](#actualizaci
 
 | Paso | Detalle |
 |---|---|
-| Verificar | La lista de sumas de comprobación de la versión debe llevar una **firma** válida de la clave de publicación del proyecto (la clave pública está integrada en su DENIS). Un archivo que no coincide con la suma firmada se rechaza. Una cuenta de GitHub comprometida no basta por sí sola para enviarle código. |
+| Verificar | La lista de sumas de comprobación de la versión debe llevar una **firma** válida de una de las [dos claves de publicación](#las-dos-claves-de-publicación) del proyecto (las claves públicas están integradas en su DENIS). Un archivo que no coincide con la suma firmada se rechaza. Una cuenta de GitHub comprometida no basta por sí sola para enviarle código. |
 | Probar | Antes de sustituir nada, se pide al programa nuevo su versión; si no puede ejecutarse en esta máquina, la actualización se detiene sin cambiar nada. |
-| Copiar | **Desde la 4.6.0, en SQLite la copia forma parte de la migración:** el programa nuevo, en su primer arranque y antes de cambiar nada, escribe una copia verificada de cada base de datos que está a punto de actualizar en la carpeta `backups` (`denis-before-<version>-<time>.db`, solo para el propietario; se conservan las cinco más recientes por carpeta; los inquilinos en `backups/tenants/<id>/`). Eso cubre todas las formas de actualizar (este botón, un paquete, una imagen de contenedor, una persona que sustituye el programa), y nada puede escribirse entre la copia y la actualización. El instalador solo comprueba antes que las copias quepan y, si no, no inicia la actualización: el doble del tamaño de cada base de datos (con su registro de escritura anticipada) que actualiza el programa nuevo, sumado para todas las bases de datos cuyas copias van al mismo disco; una base de datos que el programa nuevo no actualiza no necesita espacio. El programa nuevo vuelve a comprobarlo antes de cada copia: el doble del tamaño de la base de datos, o una vez cuando una actualización instalada por la 4.5.x ya tiene una copia de esa base de datos (consulte [Espacio libre para una actualización](#espacio-libre-para-una-actualización)). Si la copia no puede hacerse al arrancar, la base de datos **no** se actualiza y el arranque falla (el programa anterior sigue abriendo el archivo intacto); `DENIS_MIGRATE_WITHOUT_COPY=1` actualiza sin la copia, por su cuenta y riesgo (Estado lo indica). En PostgreSQL el instalador sigue haciendo un `pg_dump` antes del cambio; una actualización hecha fuera del actualizador integrado no lo hace, así que hágalo usted. Las actualizaciones instaladas por la 4.5.x hacían la copia en el programa antiguo, como antes. |
+| Copiar | **Desde la 4.6.0, en SQLite la copia forma parte de la migración:** el programa nuevo, en su primer arranque y antes de cambiar nada, escribe una copia verificada de cada base de datos que está a punto de actualizar en la carpeta `backups` (`denis-before-<version>-<time>.db`, solo para el propietario; se conservan las cinco más recientes por carpeta; los inquilinos en `backups/tenants/<id>/`). Eso cubre todas las formas de actualizar (este botón, un paquete, una imagen de contenedor, una persona que sustituye el programa), y nada puede escribirse entre la copia y la actualización. El instalador solo comprueba antes que las copias quepan y, si no, no inicia la actualización: el doble del tamaño de cada base de datos (con su registro de escritura anticipada) que actualiza el programa nuevo, sumado para todas las bases de datos cuyas copias van al mismo disco; una base de datos que el programa nuevo no actualiza no necesita espacio. El programa nuevo vuelve a comprobarlo antes de cada copia: el doble del tamaño de la base de datos, o una vez cuando una actualización instalada por la 4.5.x ya tiene una copia de esa base de datos (consulte [Espacio libre para una actualización](#espacio-libre-para-una-actualización)). Si la copia no puede hacerse al arrancar, la base de datos **no** se actualiza y el arranque falla (el programa anterior sigue abriendo el archivo intacto); `DENIS_MIGRATE_WITHOUT_COPY=1` actualiza sin la copia, por su cuenta y riesgo (Estado lo indica). En PostgreSQL el instalador sigue haciendo un `pg_dump` antes del cambio (inquilinos: un archivo cada uno al lado; si uno de ellos falla, la actualización no empieza); una actualización hecha fuera del actualizador integrado no lo hace, así que hágalo usted. Las actualizaciones instaladas por la 4.5.x hacían la copia en el programa antiguo, como antes. |
 | Cambiar | El programa antiguo se conserva como `denis.previous`, el nuevo ocupa su lugar y DENIS se reinicia **en el mismo sitio** (mismo proceso, mismos argumentos). |
 | Confirmar | La actualización se da por hecha cuando la versión nueva lleva al menos un minuto en ejecución **y** sus partes obligatorias funcionan (consulte [Cómo se confirma una actualización](#cómo-se-confirma-una-actualización)); el tiempo por sí solo no la confirma. Hasta entonces (como máximo unos once minutos después de que la versión nueva haya terminado de arrancar) DENIS no inicia ninguna respuesta automática por sí mismo; consulte [Nunca en mitad de una acción de aplicación](#nunca-en-mitad-de-una-acción-de-aplicación). Si la versión nueva no arranca dos veces, **la versión anterior vuelve automáticamente**. Desde la 4.6.0 la base de datos se restaura desde su copia solo cuando la versión anterior no puede usar la actualizada ([Volver atrás sin restaurar](#volver-atrás-sin-restaurar-desde-la-460)); la consola le dice qué ha pasado. |
+
+### Las dos claves de publicación
+
+Desde la 4.10.1 un DENIS acepta una firma de cualquiera de las dos claves integradas en él. La **clave principal**
+firma todas las versiones. La **clave de reserva** no firma nada mientras la clave principal está a salvo; su mitad
+privada se guarda sin conexión. Si alguna vez se pierde o se filtra la clave principal, la siguiente versión se firma
+con la clave de reserva y se instala como cualquier otra, y ya no acepta la clave principal antigua. Todo lo que esta
+documentación dice de «la clave de publicación» vale para las dos: el botón de actualización, las actualizaciones
+automáticas, el servidor alternativo, los agentes remotos, las listas firmadas y el instalador. Un DENIS anterior a la
+4.10.1 conoce solo la clave principal y entonces habría que actualizarlo a mano con el instalador. Las claves que
+firman las licencias son otras.
 
 La actualización no cambia sus datos: la versión nueva migra la base de datos hacia delante exactamente igual que en
 cualquier actualización manual, después de que exista la copia. Solo se ofrecen versiones más nuevas; nunca se instala
@@ -77,6 +88,10 @@ Límites, dichos claramente:
 
 ### Cuando no puede volver atrás por sí mismo
 
+Los arranques se cuentan una vez que el programa nuevo ha leído sus opciones, tomado su bloqueo y encontrado sus
+datos. Una versión que falla antes de eso (por ejemplo, rechaza una opción que usted usa) no se cuenta: vuelva a poner
+a mano el programa antiguo.
+
 Tras un cambio, el programa nuevo debe ejecutarse al menos un minuto y demostrar que funciona (consulte más abajo). Si
 no arranca dos veces, el tercer arranque restaura el programa anterior (y, en SQLite, la base de datos previa a la
 actualización cuando su formato había cambiado). Desde la 4.6.1 un arranque cuenta como arranque fallido solo dentro de
@@ -88,20 +103,26 @@ Desde la 4.5.0 dos casos (y desde la 4.5.2 un tercero, el último de esta lista)
 medias, y el programa nuevo sigue arrancando:
 
 * **PostgreSQL, se migró el esquema.** El programa antiguo rechaza un esquema más nuevo que él mismo (también en la
-  4.6.0, diga lo que diga el suelo de compatibilidad: PostgreSQL todavía no usa el suelo), así que restaurarlo dejaría a
-  ambos nodos sin poder arrancar. DENIS registra la versión de esquema anterior a la actualización y la que encontró el
-  programa nuevo tras abrir la base de datos; cuando difieren, no restaura el programa antiguo. La nota (en el cuadro de
-  actualización de la consola y en el registro en cada arranque) nombra ambas versiones y el volcado previo a la
-  actualización. Para volver atrás a mano: detenga DENIS en ambos nodos, restaure ese volcado con
-  `pg_restore --clean` y luego inicie la versión anterior. Desde la 4.5 el volcado contiene el esquema principal, el
-  esquema de control y todos los esquemas de inquilino, así que una sola restauración los recupera todos. Una versión
-  nueva que falla antes de abrir la base de datos se revierte como antes.
+  4.6.0, diga lo que diga el suelo de compatibilidad: PostgreSQL todavía no usa el suelo), así que restaurarlo dejaría
+  a ambos nodos sin poder arrancar. DENIS registra la versión de esquema anterior a la actualización y la que encontró
+  el programa nuevo tras abrir la base de datos; cuando difieren, no restaura el programa antiguo. La nota (en el
+  cuadro de actualización de la consola y en el registro en cada arranque) nombra ambas versiones y el volcado previo
+  a la actualización. Para volver atrás a mano: detenga DENIS en ambos nodos, restaure ese volcado con `pg_restore
+  --clean` y luego inicie la versión anterior. El volcado contiene el esquema principal y el esquema de control. Desde
+  la 4.10.1 cada esquema de inquilino tiene un archivo propio al lado, en la carpeta
+  `denis-before-<version>-<time>.db.tenants` (de la 4.5 a la 4.10.0 estaban en el propio volcado). Con inquilinos,
+  restaure en una base de datos nueva y vacía: primero el volcado como el usuario con el que se conecta DENIS, después
+  cada `t_<id>.dump` como administrador de la base de datos con `pg_restore --dbname=<new database>`: sus tablas
+  pertenecen al rol del inquilino, que debe existir (en el mismo servidor existe). Una versión nueva que falla antes
+  de abrir la base de datos se revierte como antes.
 * **Falta `denis.previous`.** No se cambia nada (tampoco la base de datos), y la nota lo dice.
 * **No se puede hacer una copia de restauración o no supera la comprobación** (sin espacio, copia de seguridad dañada,
-  falta la copia de una base de datos cuyo formato cambió). Desde la 4.5.2 la copia de restauración de cada base de datos
-  (la predeterminada y la de cada inquilino) se escribe junto a la base de datos, se sincroniza y se comprueba con la
-  verificación de integridad de SQLite *antes* de cambiar nada; si alguna falla, no se cambia nada, el programa no se
-  restaura y la nota nombra la base de datos.
+  falta la copia de una base de datos cuyo formato cambió). Desde la 4.5.2 la copia de restauración de cada base de
+  datos (la predeterminada y la de cada inquilino) se escribe junto a la base de datos, se sincroniza y se comprueba
+  con la verificación de integridad de SQLite *antes* de cambiar nada; si alguna falla, no se cambia nada, el programa
+  no se restaura y la nota nombra la base de datos. Desde la 4.10.1 un motivo que puede pasar (falta de espacio, una
+  base de datos en la que escribe otro programa) no es definitivo: los siguientes arranques lo intentan de nuevo,
+  cinco veces en total.
 
 Cuando las copias están listas, el marcador se reescribe como «restaurando» y se restaura el programa; después cada base
 de datos se cambia con un solo cambio de nombre (la sustituida, con su registro de escritura anticipada, queda a su lado
@@ -175,7 +196,7 @@ actualización queda confirmada) cuando la versión en ejecución ha demostrado 
 
 | Modo | Se confirma cuando |
 |---|---|
-| Recolector (consola) | la consola responde en su propia dirección, la base de datos acepta una escritura y la captura no está caída en todas las interfaces. Una red silenciosa está sana: no se mira ningún recuento de tráfico. |
+| Recolector (consola) | la consola responde a una petición en su propia dirección (desde la 4.10.1; hasta entonces bastaba un puerto abierto), la base de datos acepta una escritura y la captura no está caída en todas las interfaces. Una red silenciosa está sana: no se mira ningún recuento de tráfico. |
 | En espera de un par | responde el respondedor de estado. |
 | Agente | el primer informe se entregó al maestro. |
 
@@ -295,7 +316,7 @@ Una actualización retiene la aplicación de dos maneras, con nombres distintos 
 | Duración | segundos: desde justo antes de sustituir el programa hasta que funciona el nuevo | minutos: desde que el instalador comprueba el espacio hasta el cambio, y en la versión nueva desde su arranque hasta que se confirma la actualización, **como máximo unos once minutos después de que haya terminado el arranque** (30 minutos tras el inicio si el arranque nunca termina) |
 | Qué espera | toda escritura en un dispositivo: un bloqueo, una cuarentena, un cambio de puerto, su retirada, un vencimiento, una prórroga, *Activar puerto*, la prueba de escritura del switch | lo que DENIS inicia por sí mismo y que no sea deshacer: un bloqueo automático por una regla o por Autopilot, una prórroga automática de un bloqueo, el nuevo registro en Palo Alto. Desde la 4.6.1 también un bloqueo, cuarentena o puerto apagado **nuevo** hecho por una persona, pero solo mientras volver atrás desde la actualización restauraría la base de datos desde su copia (el estado de actualización dice `rollback_kind: restore`) |
 | Qué se ejecuta siempre | las lecturas | **una liberación, un vencimiento, *Activar puerto*, una prórroga, una comprobación de un dispositivo**, y un cambio nuevo de una persona mientras volver atrás solo cambiaría el programa |
-| Acciones en curso | se esperan, hasta un minuto; si no, la actualización se detiene sin cambiar nada y se reintenta poco después | no se esperan: solo detiene las nuevas |
+| Acciones en curso | se esperan, hasta un minuto (un bloqueo nuevo, una cuarentena o un puerto apagado a mano espera entretanto, una liberación no, 4.10.1); si no, la actualización se detiene sin cambiar nada. Una actualización automática lo intenta de nuevo a los 15 minutos, una programada 10 minutos después (tres intentos en total); una iniciada a mano se vuelve a iniciar a mano | no se esperan: solo detiene las nuevas |
 | Qué ve usted | «DENIS está instalando una actualización y se reinicia en un momento» (código `updating`) | para una respuesta automática: «DENIS se actualizó hace unos minutos y todavía no ha confirmado la versión nueva. Hasta entonces no inicia respuestas por sí mismo. Una persona todavía puede aplicar esto a mano, salvo que volver atrás desde la actualización restaurase la base de datos desde su copia.» (código `update_unconfirmed`); para un cambio nuevo de una persona mientras volver atrás restauraría la copia: «... Si la actualización se revierte ahora, DENIS restaura su base de datos desde la copia hecha antes de la actualización y olvidaría este cambio mientras el dispositivo lo conserva, así que los bloqueos, las cuarentenas y los puertos apagados nuevos esperan hasta que se confirme la actualización (como máximo unos once minutos). Las liberaciones y los vencimientos se siguen ejecutando. No se cambió nada; vuelva a intentarlo tras la confirmación.» (código `update_unconfirmed_restore`) |
 
 La retención (a) es la retención de las versiones anteriores; una liberación rechazada en esos segundos se vuelve a
@@ -332,7 +353,7 @@ aplicación o aprobación de una persona no lo es; verificado leyendo el código
 |---|---|
 | Instalada | *Se instaló la actualización X* (informativo), con la versión anterior y «instalada automáticamente» |
 | Falló antes de sustituir nada (descarga, firma, prueba del programa nuevo) | *Falló la actualización automática a X* (alta), con el motivo. No se cambió nada; se reintenta al cabo de un día |
-| La versión nueva no arrancó y volvió la anterior | *La actualización X no arrancó y se revirtió* (alta). Esa versión no se vuelve a intentar automáticamente; instálela a mano cuando se conozca la causa |
+| La versión nueva no arrancó y volvió la anterior | *La actualización X no arrancó y se revirtió* (alta); desde la 4.10.1 *La actualización X no funcionó y se revirtió* cuando arrancó y se juzgó [degradada](#cómo-se-confirma-una-actualización), con el motivo. Esa versión no se vuelve a intentar automáticamente; instálela a mano cuando se conozca la causa |
 | La versión nueva no arrancó y la anterior no pudo volver | El cuadro de actualización de la consola y el registro dicen por qué (consulte [Cuando no es posible una reversión automática](#cuando-no-es-posible-una-reversión-automática)); la versión nueva sigue en ejecución |
 | Una versión marcada como corrección de seguridad que no se instala por sí sola (actualizaciones automáticas desactivadas, o inicia una línea nueva) | *La actualización de seguridad X está disponible* (alta). También para una versión de seguridad de la línea en ejecución mientras la barra de actualización ofrece una línea más nueva |
 
@@ -371,13 +392,13 @@ que un administrador guarda la elección en la consola, prevalece la elección g
 conservan en la base de datos (`--update-channel` funciona igual). Sin la opción, una instalación nueva empieza con ellas
 activadas y a una existente se le pregunta.
 
-**Un par de nodos (PostgreSQL).** El líder instala. El nodo en espera instala una versión solo después de que el líder la
-haya ejecutado seis horas (el registro compartido dice que el líder la instaló y arrancó con ella), o cuando él mismo se
-convierte en líder; hasta entonces sigue ejecutando la versión antigua. En el par se inicia como máximo una instalación
-automática cada seis horas, sea cual sea su versión, y el inicio se registra con una comparación y asignación en la base
-de datos compartida, de modo que los dos nodos nunca pueden iniciar una a la vez. Si el líder instaló una versión a mano,
-el nodo en espera no se actualiza automáticamente: actualícelo también a mano. Este orden está cubierto por pruebas; no se
-ha probado en un par real.
+**Un par de nodos (PostgreSQL).** Solo el líder instala por sí mismo. Un nodo en espera no ejecuta el actualizador
+mientras espera: conserva la versión antigua hasta que usted lo actualiza a mano (`denis update` en ese ordenador), o
+hasta que se convierte en líder, cuando sigue una versión que el otro nodo ha ejecutado seis horas. Actualice el nodo
+en espera poco después del líder: una versión que cambió la base de datos puede impedir que un nodo en espera más
+antiguo tome el relevo. En el par se inicia como máximo una instalación automática cada seis horas, sea cual sea su
+versión, y el inicio se registra con una comparación y asignación en la base de datos compartida, de modo que los dos
+nodos nunca pueden iniciar una a la vez. Este orden está cubierto por pruebas; no se ha probado en un par real.
 
 **Clientes de un MSP.** El ajuste pertenece a la instalación, como los demás ajustes de actualización (la consola de un
 cliente no puede cambiarlo). Los agentes de un cliente lo siguen igual que los agentes propios de la instalación hasta que
@@ -404,8 +425,9 @@ antes de actualizar una instalación de producción:
   recuentos y secuencias en sus propias reglas son Experimental y están desactivados de forma predeterminada.
 * **Las licencias cuentan los dispositivos vistos en los últimos 30 días**, en los niveles DENIS 500, DENIS 5000 y DENIS
   20000 ([Licencias](licensing.md)).
-* **La gestión de MSP ya no está marcada como Experimental.** Las reglas que le envía un MSP están *no permitidas* hasta
-  que cambie el ajuste (las otras opciones son *preguntarme* y *a una prueba*) ([Gestión de MSP](msp-management.md)).
+* **La gestión de MSP ya no está marcada como Experimental.** Las reglas que le envía un MSP están *no permitidas*
+  hasta que cambie el ajuste (las otras opciones son *preguntarme* y *aceptar las reglas nuevas enseguida*; llegan
+  desactivadas) ([Gestión de MSP](msp-management.md)).
 * **Las listas incluidas pueden actualizarse solas; esto está desactivado de forma predeterminada.** Las listas de abuse.ch
   usan las interfaces actuales de ThreatFox y URLhaus con su Auth-Key.
 * **Las alertas y los avisos pasan por una cola duradera.** Un receptor caído, un reinicio o una conmutación por error ya no
@@ -557,9 +579,12 @@ un problema.
 * la copia automática que DENIS hace antes de cada actualización es el camino de vuelta (más abajo);
 * informe de los problemas en GitHub.
 
-**Todo lo demás es idéntico a una actualización estable:** la firma la misma clave de publicación, se ejecutan las mismas
-comprobaciones (firma, suma de comprobación, se pide la versión al programa nuevo, copia verificada de la base de datos,
-reversión automática si no arranca), y posponer, omitir y programar funcionan por versión.
+**Todo lo demás es idéntico a una actualización estable:** la firma la misma clave de publicación, se ejecutan las
+mismas comprobaciones (firma, suma de comprobación, se pide la versión al programa nuevo, copia verificada de la base
+de datos, reversión automática si no arranca), y posponer, omitir y programar funcionan por versión. Cuando sale una
+versión más nueva antes de la hora programada, el plan se cancela y un aviso lo dice; un intento que falló porque
+había una acción de red en curso o la descarga no respondía se repite diez minutos después, tres intentos en total
+(4.10.1).
 
 **Cómo se elige la versión más nueva.** Con el ajuste desactivado, DENIS pide a GitHub la versión *latest*, exactamente
 como antes, y nunca se ofrece una preliminar. Con él activado, DENIS lee la lista de versiones, ignora los borradores y
@@ -647,7 +672,9 @@ siempre prevalece. La orden que recibe un agente es la misma en todos los modos,
 entienden.
 
 Los agentes se llevan siempre a **la versión del maestro**, nunca más allá: actualice primero el maestro y luego sus
-agentes.
+agentes. Desde la 4.10.1 esto vale también cuando no se puede llegar a GitHub y el agente usa usedenis.com: si ese
+servidor no ofrece exactamente la versión, no se instala nada y el intento se muestra como fallido. Una instalación
+programada queda ligada a su versión del mismo modo.
 
 **De dónde obtiene el agente la versión nueva** (misma página):
 
@@ -718,4 +745,4 @@ pequeño botón (i) junto a la etiqueta que explica; «Más en la documentación
   desactivadas, no les pasa nada hasta que pulse Actualizar para un agente en Sitios. Un agente siempre se lleva a la
   versión de este maestro, nunca más allá, y comprueba él mismo la firma de cada versión antes de instalar nada.
 
-<!-- source-sha256: b4bb8be8b13cd990a344a310ed7884273f1ccf3007e8480d02bb0d828d305be9 -->
+<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->

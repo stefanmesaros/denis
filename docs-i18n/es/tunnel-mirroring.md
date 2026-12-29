@@ -3,23 +3,23 @@
 *Traducción automática, no revisada por un hablante nativo; prevalece la [página en inglés](../../docs/tunnel-mirroring.md).*
 
 DENIS aprende lo que hay en una red a partir de las tramas que ve. La forma más sencilla de mostrarle el tráfico de un
-conmutador es un puerto espejo (SPAN) local conectado a una tarjeta de red sobrante (`--mirror-iface`, o
+switch es un puerto espejo (SPAN) local conectado a una tarjeta de red sobrante (`--mirror-iface`, o
 Ajustes > Captura > Interfaz de red). Esta página trata de las otras formas en que un espejo llega a DENIS:
 
 | Entrega | Qué recibe el recolector | Opción de DENIS |
 | --- | --- | --- |
 | Puerto SPAN local | las tramas espejadas, tal como eran | `--mirror-iface` |
-| RSPAN | las tramas espejadas, transportadas en una VLAN dedicada (etiqueta 802.1Q) a través de los conmutadores | `--mirror-iface` (nada más que activar) |
+| RSPAN | las tramas espejadas, transportadas en una VLAN dedicada (etiqueta 802.1Q) a través de los switches | `--mirror-iface` (nada más que activar) |
 | ERSPAN | las tramas espejadas dentro de GRE/IP, encaminadas a la dirección IP del recolector | `--tunnel-mirror erspan` |
 | AWS VPC Traffic Mirroring, Azure vTAP, otros espejos VXLAN | las tramas espejadas dentro de VXLAN (UDP 4789) | `--tunnel-mirror vxlan` |
 
 Estado de esta función: nueva en la 4.1.0, **verificada solo con tramas construidas a mano y capturas de ejemplo
-públicas, todavía no en conmutadores ni espejos de la nube reales**. Vea «Verificado y no verificado» al final.
+públicas, todavía no en switches ni espejos de la nube reales**. Vea «Verificado y no verificado» al final.
 
 ## RSPAN y tramas con etiqueta VLAN
 
 RSPAN (Remote SPAN) copia el tráfico espejado a una VLAN especial que se transporta por los enlaces troncales hasta un
-conmutador que tiene el recolector en uno de sus puertos. El recolector ve entonces tramas Ethernet corrientes, cada una
+switch que tiene el recolector en uno de sus puertos. El recolector ve entonces tramas Ethernet corrientes, cada una
 con una etiqueta 802.1Q cuyo identificador de VLAN es la VLAN de RSPAN (algunos diseños usan etiquetas exteriores 802.1ad
 «QinQ», o dos etiquetas 802.1Q). DENIS no necesita activar nada para esto: la etiqueta se atraviesa al leer.
 
@@ -33,11 +33,11 @@ Lo que hace DENIS con las etiquetas:
 - Desde la 4.1, DENIS **registra** el identificador de VLAN de una trama espejada (su etiqueta más exterior o, para una
   trama ERSPAN sin etiqueta propia, la VLAN de la cabecera ERSPAN) como **prueba** en el dispositivo («Visto en la VLAN
   10, 20 por eth1» en el panel del dispositivo). No cambia lo que *es* un dispositivo: un dispositivo sigue siendo su
-  dirección MAC en una sede, y una MAC vista en dos VLAN es **un solo dispositivo**, marcado como «varias VLAN:
-  compruebe que es un solo dispositivo» (una puerta de enlace, un router o un conmutador de capa 3 nunca se marcan:
+  dirección MAC en un sitio, y una MAC vista en dos VLAN es **un solo dispositivo**, marcado como «varias VLAN:
+  compruebe que es un solo dispositivo» (una puerta de enlace, un router o un switch de capa 3 nunca se marcan:
   tienen una interfaz en cada VLAN). De una trama con doble etiqueta solo se lee la exterior. Vea
   [qué se anota y qué no se combina](#las-vlan-en-la-41-qué-se-anota-y-qué-no-se-combina).
-  (Los datos SNMP del conmutador siguen dando la VLAN de cada dispositivo, vea Ajustes > Switches.)
+  (Los datos SNMP del switch siguen dando la VLAN de cada dispositivo, vea Ajustes > Switches.)
 
 Linux frente a macOS y Windows: muchas tarjetas de red de Linux quitan la etiqueta 802.1Q exterior antes de que la trama
 llegue a la biblioteca de captura, así que el filtro del núcleo ve una trama sin etiquetar. En macOS, con Npcap en Windows
@@ -85,13 +85,13 @@ espejo las lleve.
 ### No solape sus espejos
 
 Cada fuente de captura (la interfaz principal, cada `--mirror-iface`) cuenta su propio tráfico y los recuentos se
-**suman**. Dos fuentes que ven los mismos paquetes (una sesión de conmutador espejada a dos tarjetas, un TAP y un SPAN del
+**suman**. Dos fuentes que ven los mismos paquetes (una sesión de switch espejada a dos tarjetas, un TAP y un SPAN del
 mismo enlace, un ERSPAN entregado en dos interfaces) cuentan por tanto cada byte dos veces. DENIS no elimina los
 duplicados en la 4.1. Estima el solapamiento: cuando las mayores conversaciones de dos fuentes coinciden en bytes (dentro
 de un 10 %) en tres ventanas de diez segundos seguidas, Estado dice que las fuentes de captura eth0 y eth1 parecen ver el
 mismo tráfico y que los volúmenes de tráfico se cuentan dos veces, y `denis_capture_source_overlap_ratio{a,b}` muestra la
 proporción. Un TAP que da cada sentido en su propia interfaz no lo provoca (cada sentido existe solo en una fuente). La
-solución está en el conmutador: espejar cada enlace una sola vez. La estimación es aproximada (las 2000 conversaciones más
+solución está en el switch: espejar cada enlace una sola vez. La estimación es aproximada (las 2000 conversaciones más
 grandes por ventana, ventanas sin alinear): una pista, nunca una corrección.
 
 El filtro es la misma expresión tres veces: para una trama sin etiquetar, luego detrás de `vlan and` para una etiqueta y
@@ -103,21 +103,21 @@ captura cuyo controlador deja la etiqueta en la trama no depende de cómo trate 
 
 ### Configurar RSPAN (Cisco Catalyst, IOS / IOS-XE)
 
-Compruébelo con la documentación de su firmware; las órdenes difieren según el modelo y la versión (algunos conmutadores
+Compruébelo con la documentación de su firmware; las órdenes difieren según el modelo y la versión (algunos switches
 de acceso necesitan un puerto reflector).
 
-En cada conmutador del camino (y en el de origen), defina la VLAN de RSPAN:
+En cada switch del camino (y en el de origen), defina la VLAN de RSPAN:
 
     vlan 999
      name RSPAN
      remote-span
 
-En el conmutador de origen:
+En el switch de origen:
 
     monitor session 1 source interface Gi1/0/1 both
     monitor session 1 destination remote vlan 999
 
-En el conmutador de destino (el que tiene la tarjeta de red de DENIS en el puerto Gi1/0/24):
+En el switch de destino (el que tiene la tarjeta de red de DENIS en el puerto Gi1/0/24):
 
     monitor session 1 source remote vlan 999
     monitor session 1 destination interface Gi1/0/24
@@ -126,7 +126,7 @@ Conecte Gi1/0/24 a la tarjeta de red indicada en `--mirror-iface`. La tarjeta no
 
 ## Espejos entregados como paquetes IP (ERSPAN, VXLAN, Geneve, GRE)
 
-Un conmutador puede espejar un puerto a un recolector que no está en el mismo cable: ERSPAN envuelve cada trama espejada
+Un switch puede espejar un puerto a un recolector que no está en el mismo cable: ERSPAN envuelve cada trama espejada
 en un paquete GRE dirigido a la dirección IP del recolector. Las nubes hacen lo mismo con VXLAN (AWS VPC Traffic
 Mirroring, Azure virtual network TAP). A DENIS le llega como tráfico IP corriente en una tarjeta de red normal. Con un
 túnel activado, DENIS mira dentro de esos paquetes y analiza la trama **espejada** exactamente como si hubiera llegado de
@@ -134,8 +134,8 @@ un puerto espejo local.
 
 Qué hace y qué no hace esto:
 
-- El paquete exterior (de la loopback del conmutador al recolector, o de la interfaz de red de la nube al recolector)
-  **nunca** se muestra al análisis. El conmutador y el recolector no se convierten en dispositivos y sus direcciones no
+- El paquete exterior (de la loopback del switch al recolector, o de la interfaz de red de la nube al recolector)
+  **nunca** se muestra al análisis. El switch y el recolector no se convierten en dispositivos y sus direcciones no
   aparecen en los registros de flujo. Los paquetes solo se cuentan (vea «Contadores»).
 - Solo se decodifican las tramas que usted activa. Nada cambia en una captura que no pida túneles, y el filtro de captura
   del núcleo solo se amplía para los tipos que active.
@@ -167,20 +167,28 @@ Listas de permitidos opcionales:
 - `--erspan-session <ID>` (repetible, 0-1023): solo se analizan las sesiones de espejo con estos ids de sesión ERSPAN.
   Todo lo demás se descarta y se cuenta como `filtered`.
 - `--tunnel-vni <VNI>` (repetible, 0-16777215): lo mismo para los identificadores de red de VXLAN y Geneve.
-- `--tunnel-source <IP or CIDR>` (repetible): solo se analizan los paquetes de túnel cuya dirección de origen exterior
-  está en la lista (la dirección de origen ERSPAN del conmutador, la interfaz de la nube); los demás se descartan y se
-  cuentan como `source`.
+- `--tunnel-source <IP or CIDR>` (repetible): solo se desempaquetan los paquetes de túnel cuya dirección de origen
+  exterior está en la lista (la dirección de origen ERSPAN del switch, la interfaz de la nube); un paquete de otro
+  origen se cuenta como `source` y se analiza como el paquete corriente que es, así que aparece como una conexión del
+  dispositivo que lo envió (desde la 4.10.1; antes se omitía).
+- `--tunnel-dest <IP or CIDR>` (repetible, desde la 4.10.1): solo se desempaquetan los paquetes de túnel enviados a
+  una dirección de la lista, normalmente la del propio recolector; los paquetes a otras direcciones son tráfico
+  corriente. Póngalo cuando DENIS vea también los túneles de otros, por ejemplo en un puerto espejo.
 
-**Un túnel no está autenticado.** Cualquiera que pueda enviar un paquete GRE o VXLAN a la dirección del recolector puede
-inyectar tramas que DENIS analiza como tráfico espejado: un dispositivo inventado, una respuesta ARP o DHCP falsificada.
-Un puerto espejo local tiene la misma confianza solo para quienes pueden conectarse a la red supervisada. Ponga en
-`--tunnel-source` la dirección del emisor y limite además con un cortafuegos quién puede llegar al recolector (y, en una
-nube, con un grupo de seguridad o grupo de seguridad de red que permita UDP 4789 solo desde el origen del espejo).
+**Un túnel no está autenticado.** Sin estas listas DENIS desempaqueta todos los paquetes GRE o VXLAN de los tipos
+activados que ve su captura, sea cual sea la dirección a la que se envían, no solo los paquetes a la dirección del
+recolector. Quien pueda hacer pasar un paquete así por delante de la captura puede inyectar tramas que DENIS analiza
+como tráfico espejado: un dispositivo inventado, una respuesta ARP o DHCP falsificada. Estado se lo recuerda mientras
+hay un túnel activado y no se ha puesto `--tunnel-source`. Un puerto espejo local tiene la misma confianza solo para
+quienes pueden conectarse a la red supervisada. Ponga en `--tunnel-source` la dirección del emisor (un dispositivo de
+la misma red puede falsificar una dirección, así que ponga también `--tunnel-dest`) y limite además con un cortafuegos
+quién puede llegar al recolector (y, en una nube, con un grupo de seguridad o grupo de seguridad de red que permita
+UDP 4789 solo desde el origen del espejo).
 
 En `run`, **Ajustes > Captura > Interfaz de red > Avanzado > Túneles de espejo** activa y desactiva los mismos cuatro
 tipos. Una elección guardada prevalece sobre la línea de órdenes (también un «ninguno» guardado); se aplica después de
-reiniciar DENIS, como la elección de interfaz, porque el filtro del núcleo se construye al abrir la captura. Las listas
-de permitidos de sesión, VNI y origen solo existen en la línea de órdenes.
+reiniciar DENIS, como la elección de interfaz, porque el filtro del núcleo se construye al abrir la captura. Las
+listas de permitidos de sesión, VNI, origen y destino solo existen en la línea de órdenes.
 
 Los paquetes exteriores IPv6 solo se miran con `--ipv6`. Un túnel se decodifica en todas las interfaces de captura (la
 principal y cada `--mirror-iface`); para que el tráfico espejado se contabilice como flujos o se decodifique como
@@ -212,14 +220,16 @@ Todo lo demás en estos protocolos se cuenta como descartado, nunca se adivina.
   de comprobación UDP no se verifica (los emisores VXLAN suelen enviar 0).
 - **Geneve**: versión 0, tipo de protocolo 0x6558, opciones omitidas según su longitud; una trama OAM o una con el bit de
   opciones críticas es `unsupported` (no se entiende su significado, así que la trama no se adivina).
-- **Paquetes marcador de ERSPAN** (UDP 8880, primeros bytes 00 40 22 eb) que envía un conmutador Cisco Nexus junto a sus
+- **Paquetes marcador de ERSPAN** (UDP 8880, primeros bytes 00 40 22 eb) que envía un switch Cisco Nexus junto a sus
   sesiones: llevan una marca de tiempo, no una trama espejada; se cuentan como `marker`. (Reconocido a partir de las dos
   capturas de Nexus de la wiki de Wireshark; la disposición de los campos no está documentada en ningún sitio que DENIS
   pudiera comprobar, así que solo se compara ese prefijo.)
-- **Límites**: la trama espejada debe tener al menos 14 y como máximo 9216 bytes (`inner_size`); cada campo de longitud
-  se comprueba contra el paquete y contra la longitud en el cable que informa la captura (una longitud que «miente» es
-  `malformed`); un paquete exterior que sea un **fragmento** IP no se reensambla (`fragment`); no se reserva memoria por
-  paquete.
+- **Límites**: la trama espejada debe tener al menos 14 y como máximo 9216 bytes (`inner_size`); cada campo de
+  longitud se comprueba contra el paquete y contra la longitud en el cable que informa la captura (una longitud que
+  «miente» es `malformed`); un paquete exterior que sea un **fragmento** IP no se reensambla (`fragment`; los
+  fragmentos posteriores de un datagrama no dicen qué llevan, así que con un túnel activado se omite todo fragmento
+  GRE o UDP posterior, salvo los que van desde o hacia direcciones que no están en las listas de arriba); no se
+  reserva memoria por paquete.
 
 ### Contadores, Estado y métricas
 
@@ -228,13 +238,14 @@ Todo lo demás en estos protocolos se cuenta como descartado, nunca se adivina.
 | Métrica | Significado |
 | --- | --- |
 | `denis_tunnel_frames_total{kind}` | tramas espejadas desencapsuladas y analizadas; `kind` es `erspan2`, `erspan3`, `gre`, `vxlan`, `geneve` |
-| `denis_tunnel_dropped_total{reason}` | paquetes de túnel omitidos: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`, `source` |
+| `denis_tunnel_dropped_total{reason}` | paquetes de túnel omitidos: `fragment`, `malformed`, `unsupported`, `version`, `checksum`, `filtered`, `inner_size`, `nested`, `marker`; y `source`, que se cuenta aquí pero se analiza como un paquete corriente |
 | `denis_tunnel_session_frames{kind,session}` | tramas por id de sesión ERSPAN o VNI de VXLAN/Geneve desde el arranque (se siguen como máximo 1024 sesiones; las demás no se listan) |
 | `denis_tunnel_seen_while_off_total{kind}` | paquetes ERSPAN o VXLAN que llegaron mientras ese decodificador estaba desactivado |
 
 La página Estado lo dice cuando llega tráfico de túnel al recolector mientras está desactivado (que llega tráfico
-GRE/ERSPAN a este recolector pero su decodificación está desactivada ... `--tunnel-mirror erspan`) y cuando una
-proporción constante de los paquetes de túnel llega fragmentada (vea MTU más abajo).
+GRE/ERSPAN a este recolector pero su decodificación está desactivada ... `--tunnel-mirror erspan`), cuando una
+proporción constante de los paquetes de túnel llega fragmentada (vea MTU más abajo) y cuando se desempaquetan túneles
+de cualquier emisor.
 
 `denis replay capture.pcap` decodifica todos los tipos de túnel que encuentre en un archivo de captura e imprime una
 línea «mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (...)». Una captura tomada con
@@ -247,7 +258,7 @@ línea «mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (..
   puerto espejo. No necesita modo promiscuo (los paquetes van dirigidos a ella); DENIS lo pide igualmente donde el
   controlador lo permite.
 - El núcleo del recolector no escucha GRE ni VXLAN, así que responde a cada paquete con un ICMP «protocolo/puerto
-  inalcanzable» al conmutador. La captura ocurre antes del cortafuegos, así que descartarlos no pierde nada y detiene las
+  inalcanzable» al switch. La captura ocurre antes del cortafuegos, así que descartarlos no pierde nada y detiene las
   respuestas:
 
       iptables -I INPUT -p gre -j DROP
@@ -255,7 +266,7 @@ línea «mirror tunnels: N mirrored frames decoded, M tunnel packets skipped (..
 
 - Una interfaz espejo sin dirección IP (`--mirror-iface`, para SPAN local) no puede recibir un túnel: use la interfaz que
   tiene la dirección.
-- ERSPAN necesita el tráfico espejado de todas las sesiones que envía el conmutador (varias sesiones pueden ir a un
+- ERSPAN necesita el tráfico espejado de todas las sesiones que envía el switch (varias sesiones pueden ir a un
   recolector, distinguidas por el id de sesión y la dirección de origen).
 
 ### MTU y fragmentación
@@ -268,7 +279,7 @@ fragmenta el paquete exterior (DENIS **no reensambla** fragmentos, así que esas
 `fragment`), o trunca la trama espejada (bit `T` de ERSPAN), o la descarta.
 
 Arréglelo en el camino: suba la MTU entre el origen del espejo y el recolector al menos 60 bytes por encima de la mayor
-trama espejada (tramas jumbo de 9000 bytes de extremo a extremo son la respuesta limpia), o diga al conmutador que
+trama espejada (tramas jumbo de 9000 bytes de extremo a extremo son la respuesta limpia), o diga al switch que
 trunque las tramas espejadas donde pueda (muchos orígenes ERSPAN tienen un ajuste `mtu` o de truncado; las cabeceras son
 lo que identifica un dispositivo). La propia captura conserva los primeros 1600 bytes de cada paquete; una trama
 espejada mayor se analiza a partir de su primera parte y su longitud completa se sigue contando por las cabeceras
@@ -278,16 +289,16 @@ exteriores.
 
 Cada byte espejado vuelve a llegar como bytes de túnel más unos 50 bytes por trama, en una tarjeta de red normal. Un
 puerto de 10 Gbit/s espejado a una tarjeta de recolector de 1 Gbit/s pierde paquetes, y la pérdida es silenciosa en el
-conmutador; DENIS muestra los descartes del núcleo en la página Estado. Mídalo con `examples/tunnel_decap_bench.rs`
+switch; DENIS muestra los descartes del núcleo en la página Estado. Mídalo con `examples/tunnel_decap_bench.rs`
 (`cargo run --release --example tunnel_decap_bench`): desencapsular una trama cuesta un pequeño múltiplo de lo que cuesta
 mirar una corriente. Es preferible espejar los puertos que necesita (enlaces ascendentes, puertos de servidores), no
-todo, y usar la lista de sesiones permitidas cuando un conmutador envía varias sesiones a un recolector.
+todo, y usar la lista de sesiones permitidas cuando un switch envía varias sesiones a un recolector.
 
 ### Configurar el emisor
 
 Compruebe cada ejemplo con la documentación de su firmware: la sintaxis difiere según versiones y modelos, y estos
 ejemplos no se han ejecutado contra hardware real (vea «Verificado y no verificado»). `192.0.2.10` es el recolector,
-`192.0.2.1` el conmutador.
+`192.0.2.1` el switch.
 
 **Cisco IOS-XE (Catalyst 9000 y otros que admiten sesiones de origen ERSPAN)**
 
@@ -309,7 +320,7 @@ ejemplos no se han ejecutado contra hardware real (vea «Verificado y no verific
       no shut
 
 NX-OS también elige el tipo de cabecera por sesión (`header-type 2` o `3`) en las versiones que admiten Type III; ambos
-se decodifican. Un conmutador Nexus envía además paquetes marcador (vea arriba).
+se decodifican. Un switch Nexus envía además paquetes marcador (vea arriba).
 
 **Arista EOS** puede espejar hacia un destino de túnel GRE en algunas plataformas (`monitor session ... destination tunnel
 mode gre ...`). Las opciones exactas y qué tipo de protocolo GRE se envía difieren según la plataforma; **compruebe que
@@ -320,7 +331,7 @@ envía ERSPAN (protocolo GRE 0x88BE) o Ethernet-en-GRE simple (0x6558)** y activ
 un informe de error con una captura tomada en el recolector:
 `tcpdump -i <iface> -w erspan.pcap -c 200 'ip proto 47 or udp port 4789'`.
 
-**Un equipo Linux como emisor** (útil para una primera prueba sin conmutador; iproute2 y el núcleo documentan estas
+**Un equipo Linux como emisor** (útil para una primera prueba sin switch; iproute2 y el núcleo documentan estas
 órdenes):
 
     # ERSPAN Type II toward the collector, session id 100
@@ -391,7 +402,7 @@ Con franqueza, por orden de confianza:
 
 **No verificado**
 
-- Ningún conmutador, router ni servicio en la nube real como emisor: los bytes exactos que envían Cisco, Arista, AWS y
+- Ningún switch, router ni servicio en la nube real como emisor: los bytes exactos que envían Cisco, Arista, AWS y
   Azure (valores de los campos, uso de los indicadores GRE, campos opcionales, el formato del marcador más allá de sus
   cuatro primeros bytes) solo se han comprobado contra especificaciones y documentación.
 - El comportamiento de las cláusulas `vlan` de libpcap en una interfaz Linux activa con y sin descarga de VLAN.
@@ -407,6 +418,6 @@ haya visto funcionar, y envíe una captura (vea arriba) si no se decodifica.
 
 Explicaciones que antes se mostraban impresas en las pantallas de la consola. La consola muestra una versión breve detrás del pequeño botón (i) que hay después de la etiqueta que explica; «Más en la documentación» lleva aquí.
 
-* Las interfaces espejo son opcionales y solo de captura: nunca se sondean ni se usan para el descubrimiento. Use una en un espejo de conmutador o puerto SPAN para ver el tráfico entre otros dispositivos. Se guardan con el botón Guardar de arriba.
+* Las interfaces espejo son opcionales y solo de captura: nunca se sondean ni se usan para el descubrimiento. Use una en un espejo de switch o puerto SPAN para ver el tráfico entre otros dispositivos. Se guardan con el botón Guardar de arriba.
 
-<!-- source-sha256: 1af717212ad360777dc1bdcbb87fb818decd36c4eb0da8659a65a1ff73d78d8e -->
+<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->

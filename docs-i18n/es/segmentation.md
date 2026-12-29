@@ -74,7 +74,7 @@ activada o no (409):
   coincidencia, byte a byte, con los límites subidos de 30 a 500 cada una. Siguen juzgando solo lo que siempre juzgaron:
   un flujo (de un dispositivo local a una dirección **fuera** de las redes que DENIS supervisa) para `it_watch`, una
   conversación industrial decodificada para `ot_watch`. Se editan en la página *Reglas* exactamente como antes. La vista
-  **Políticas** de la pestaña Zonas también las enumera, en solo lectura, cada una con un distintivo «IT rule» u «OT
+  **Políticas** de la pestaña Zonas también las enumera, en solo lectura, cada una con un distintivo «regla de TI» u «OT
   rule», lo que busca y a quién se refiere, y un botón **Editar en Reglas** que abre la página Reglas en esa regla; la
   página Reglas enlaza de vuelta (**Políticas de zona**), así que todo lo que puede alertar sobre tráfico está en una sola
   lista. Vea [Reglas de detección › sus propias reglas de TI](detection-rules.md#it_watch-sus-reglas-de-ti-necesita---flows)
@@ -103,10 +103,11 @@ antes de usarla:
   coincidente) o mover un dispositivo (etiqueta, campo del registro, nivel Purdue, dirección) cambia qué dispositivos
   cubre la regla, sin editar la regla. Los atributos propios del dispositivo se leen en el momento de la coincidencia,
   como en cualquier otro sujeto de regla; las definiciones de zona son las que el motor de segmentación compiló en su
-  última recarga (a los pocos segundos de editar una zona). El detector en vivo además reconstruye sus zonas una vez por
-  minuto, así que un dispositivo cuya etiqueta, tipo o dirección cambió, o un dispositivo nuevo en la red de una zona, se
-  juzga en su nueva zona en menos de un minuto; una recarga que falla (la base de datos no estuvo disponible un momento)
-  se vuelve a intentar 5 segundos después.
+  última recarga (a los pocos segundos de editar una zona). El detector en vivo además reconstruye sus zonas una vez
+  por minuto, así que un dispositivo cuya etiqueta, tipo o dirección cambió, o un dispositivo nuevo en la red de una
+  zona, se juzga en su nueva zona en menos de un minuto (hasta entonces, lo que hace un dispositivo nuevo no lo juzga
+  ninguna política); una recarga que falla (la base de datos no estuvo disponible un momento) se vuelve a intentar 5
+  segundos después.
 * **Cuentan las colocaciones observadas.** Un dispositivo que está en una zona solo por su dirección (`cidr`) o por un
   tipo detectado se cubre como cualquier otro; la vista previa indica cuántos están en la zona solo por esa vía, ya que un
   dispositivo puede cambiarlas él mismo.
@@ -135,10 +136,12 @@ antes de usarla:
   permitidos* no excluye a nadie, así que esa regla alertaría sobre más cosas. Quite los sujetos de zona antes de bajar de
   versión.
 
-Una `zone_rule` o `allow_list` tiene un **modo**: `alert` (el predeterminado una vez guardada a mano) o `record`. En modo
-`record`, las mismas infracciones se guardan con gravedad `info` (visibles en Eventos y en el recuento de infracciones de
-la propia política) y nunca se generan como alerta ni se envían a ninguna parte. Así se prueba una política antes de que
-pueda avisar a nadie.
+Una `zone_rule` o `allow_list` tiene un **modo**: `alert` (el predeterminado una vez guardada a mano) o `record`. En
+modo `record`, las mismas infracciones se guardan con gravedad `info` (visibles en Eventos y en el recuento de
+infracciones de la propia política) y nunca se generan como alerta ni se envían a ninguna parte. Así se prueba una
+política antes de que pueda avisar a nadie. Una política en modo `record` nunca se pone delante de otra (4.10.1):
+cuando la misma conexión infringe también una política en modo `alert` o un valor predeterminado de frontera, esa
+genera su alerta, y lo que solo se registra no gasta las alertas del cliente de la hora.
 
 Límites (suben los que tenían antes sus reglas, no los eliminan): 500 `it_watch`, 500 `ot_watch`, 1000 `zone_rule`, 500
 `allow_list` (cada una de hasta 200 entradas), 64 zonas.
@@ -192,10 +195,10 @@ en la página Reglas si queda redundante en un sitio.
 
 * **Juzgar el tráfico, generar alertas y resolver la pertenencia a zonas son automáticos**: son observación, el mismo
   criterio que DENIS aplica en todas partes.
-* **Crear, editar, reordenar, borrar o restaurar una zona o una política es siempre cosa de un administrador**, a través de
-  la consola, con el cambio previsualizado antes de guardarlo y versionado después (`revision`, 409 ante una edición
-  desfasada, historial y restauración). No hay que volver a confirmar la contraseña: esto cambia lo que DENIS *dice*, no la
-  red, el mismo criterio que `PUT /api/rules`.
+* **Crear, editar, borrar o restaurar una zona o una política es siempre cosa de un administrador**, a través de la
+  consola, con el cambio previsualizado antes de guardarlo y versionado después (`revision`, 409 ante una edición
+  desfasada, historial y restauración). No hay que volver a confirmar la contraseña: esto cambia lo que DENIS *dice*,
+  no la red, el mismo criterio que `PUT /api/rules`.
 * **DENIS nunca aprende una política por sí solo.** Nada convierte por sí mismo el tráfico observado en «permitido»; solo
   el guardado de una persona crea o amplía una política.
 * **De forma predeterminada nada de esto bloquea ni cambia nada en la red.** Ninguna zona, política o infracción causa por
@@ -310,15 +313,14 @@ bloqueo es la decisión de un administrador, tomada para un dispositivo cada vez
   sigue en la lista, sin el botón. Un bloqueo hecho con la antigua petición *Bloquear…* de un conector (hasta 4.6) no lo
   libera DENIS desde 4.9.0 (el antiguo *Unblock…* responde `410 retired`): libérelo en el dispositivo y cierre después el
   registro con *Resuelto a mano…* ([Aplicación](enforcement.md)).
-* **Los conectores.** Los veinte tipos que hay en el código están conectados: puertos de switch por SNMP, FortiGate, Palo
-  Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD por FDM y por FMC, SonicWall, WatchGuard, OPNsense, MikroTik
-  RouterOS (una lista de direcciones y dos reglas de descarte en forward por la API REST; solo probado en simulador, vea
-  `docs/nac/mikrotik.md`), NSX-T, UniFi, Meraki, AWS, Azure, Hyper-V, Proxmox y RADIUS Disconnect. Cada uno tiene una
-  página de configuración en `docs/nac/` (nombrada en las *Notas de configuración* del conector). Los cortafuegos bloquean
-  una dirección cambiando un grupo o lista de su propiedad; UniFi y Meraki bloquean una MAC; AWS, Azure, Hyper-V y Proxmox
-  mueven una máquina virtual a un grupo o cortafuegos de cuarentena; RADIUS termina una sesión. Salvo el control de
-  puertos por SNMP, que se ha probado en un switch real, todos llevan la etiqueta *Experimental* (solo probados en
-  simulador) y necesitan el interruptor de laboratorio para poder bloquear; vea [Aplicación](enforcement.md).
+* **Los conectores.** Los veintidós tipos que hay en el código están conectados: puertos de switch por SNMP,
+  FortiGate, Palo Alto, Check Point, Juniper SRX, Cisco ASA, Cisco FTD por FDM y por FMC, SonicWall, WatchGuard,
+  OPNsense, MikroTik RouterOS (una lista de direcciones y dos reglas de descarte en forward por la API REST), NSX-T, UniFi, TP-Link Omada, Meraki, Cisco Catalyst 9800, AWS,
+  Azure, Hyper-V, Proxmox y RADIUS Disconnect. Cada uno tiene una página de configuración en `docs/nac/` (nombrada en
+  las *Notas de configuración* del conector). Los cortafuegos bloquean una dirección cambiando un grupo o lista de su
+  propiedad; UniFi, Omada y Meraki bloquean una MAC; AWS, Azure, Hyper-V y Proxmox mueven una máquina virtual a un
+  grupo o cortafuegos de cuarentena; RADIUS y el Catalyst 9800 terminan una sesión. Qué acciones llevan la etiqueta *Experimental* y
+  necesitan los interruptores de laboratorio, y cuáles no, está acción por acción en la [matriz de capacidades](enforcement.md#matriz-de-capacidades).
 * **Listas protegidas.** Cada conector tiene su propia lista *No bloquear nunca estas…* (direcciones, MAC, nombres de
   máquinas virtuales, identificadores de instancia, invitados o destinos). Ponga en ella el propio DENIS, la puerta de
   enlace y sus equipos de gestión; en Hyper-V y Proxmox debe nombrar la máquina virtual o el invitado en el que se ejecuta
@@ -337,17 +339,15 @@ bloqueo es la decisión de un administrador, tomada para un dispositivo cada vez
   dispositivos, el bloqueo se rechaza sin casilla. Marcarla queda anotado en el registro de auditoría. Los destinos de
   máquinas virtuales e instancias no son direcciones, así que solo se aplica su lista protegida.
 
-**Conectores experimentales.** La consola marca un conector como *Experimental* junto a su nombre; qué se verificó, dónde y
-cuándo está en [Validación](nac/validation.md). **Interruptor de laboratorio:** mientras *Permitir conectores
-experimentales (uso de laboratorio)* (Ajustes → Aplicación, solo administradores, auditado) está desactivado, que es el
-valor predeterminado en una instalación nueva, DENIS se niega a bloquear mediante un conector así, en la vista previa y de
-nuevo al aplicar; probar, leer y liberar siguen funcionando. Una instalación que ya tenía un conector cuando se actualizó
+**Acciones experimentales.** La consola marca una acción como *Experimental* allí donde lo es; qué se verificó, dónde y
+cuándo está en [Validación](nac/validation.md). **Interruptores de laboratorio:** mientras *Permitir conectores experimentales (uso de laboratorio)* y
+*Permitir acciones experimentales (uso de laboratorio)* (Ajustes → Política de respuesta, solo administradores, auditado) están
+desactivados, que es el valor predeterminado en una instalación nueva, DENIS rechaza una acción experimental, en la vista previa y de
+nuevo al aplicar; probar, leer y liberar siguen funcionando. **Una acción que no es experimental no consulta estos interruptores:** el que
+detiene todo bloqueo nuevo es *Permitir que los administradores bloqueen dispositivos desde DENIS*. Una instalación que ya tenía un conector cuando se actualizó
 recibe el interruptor activado una sola vez, con un aviso en la consola y una entrada de auditoría
-(`nac.lab.auto_enabled`), para que nada deje de funcionar en silencio; un administrador puede desactivarlo. Los tipos
-validados en equipo real se enumeran en una tabla, `VALIDATED_ON_HARDWARE` en `src/nac_registry.rs` (hoy: SNMP). Trate el
-primer bloqueo en cada uno como una prueba en un dispositivo que pueda permitirse perder, y libérelo para comprobar el
-camino de vuelta. El control de puertos por SNMP se ha probado en un switch real
-([Switches](switches.md#qué-está-verificado-y-qué-no)).
+(`nac.lab.auto_enabled`), para que nada deje de funcionar en silencio; un administrador puede desactivarlo. Trate el primer bloqueo mediante cada conector como una prueba en un dispositivo que pueda permitirse perder, y libérelo para comprobar el
+camino de vuelta.
 
 Para el modelo de seguridad, las cinco acciones, la cuarentena, las duraciones, los permisos y la tabla de lo que puede
 hacer cada conector, vea [Aplicación](enforcement.md).
@@ -369,4 +369,4 @@ Las zonas y políticas no bloquean nada por sí solas. Alimentan el bloqueo de d
   infraestructura de red, y toda acción automática tiene un límite de tiempo y se audita. Vea
   [Aplicación, automatización](enforcement.md#automatización).
 
-<!-- source-sha256: e992a18741f2f0f704feaaad6e55e92c2c0f182c3cbb2fc9f65ef7bb08966a7e -->
+<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->

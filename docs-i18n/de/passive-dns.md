@@ -99,11 +99,13 @@ Bewertung in Worten — Grundwert 40 Punkte für einen Resolver, den dieses Ger�
 | der DNS-Server, den Ihr eigener DHCP-Server derzeit ausgibt (vermutlich nur eine Lease-Erneuerung) | −30 |
 | schon von mindestens 3 anderen Geräten hier genutzt (ein etablierter Resolver) | −20 |
 
-Eine Warnung je Gerät alle sechs Stunden; wechseln drei oder mehr Geräte innerhalb einer Stunde zum *selben* neuen Resolver,
-werden alle aufgezeichnet, aber nur die ersten drei lösen eine Warnung aus — die übrigen erhalten den Hinweis, dass dies
-nach einer bewussten netzwerkweiten Änderung aussieht, neben `dhcp_options_changed`. Das Auslösen dieser Regel unterdrückt die
-passende Warnung `new_destination` auf Port 53 für zehn Minuten, sodass ein Resolver-Wechsel eine Warnung erzeugt, nicht
-zwei plus einen überflüssigen zusammengefassten Vorfall.
+Eine Warnung je Gerät alle sechs Stunden. Ein weiterer neuer Resolver, den das Gerät in diesen sechs Stunden benutzt,
+wird nicht vergessen (seit 4.10.1): Er wird gemeldet, wenn das Gerät ihn nach ihrem Ablauf wieder benutzt, und jeder
+Resolver wird einmal gemeldet. Wechseln drei oder mehr Geräte innerhalb einer Stunde zum *selben* neuen Resolver,
+werden alle aufgezeichnet, aber nur die ersten drei lösen eine Warnung aus — die übrigen erhalten den Hinweis, dass
+dies nach einer bewussten netzwerkweiten Änderung aussieht, neben `dhcp_options_changed`. Das Auslösen dieser Regel
+unterdrückt die passende Warnung `new_destination` auf Port 53 für zehn Minuten, sodass ein Resolver-Wechsel eine
+Warnung erzeugt, nicht zwei plus einen überflüssigen zusammengefassten Vorfall.
 
 *Typischer Fehlalarm:* Sie (oder der Benutzer) haben den DNS-Anbieter gewechselt, einen VPN-Client eingeschaltet oder den
 Router ersetzt. Die Warnung sagt das deutlich in ihrem Text „Unbedenklich, wenn“, und wenn das passiert ist, ist nichts zu
@@ -118,14 +120,14 @@ DNS-Server des Netzwerks zu werden“ eingeht.
 Seit 4.10.0 sagt ein aufgezeichneter Name auch, im Detail seines Eintrags auf der Seite [Datenverkehr](traffic.md) und in den
 [mit einer Warnung gespeicherten Verbindungen](alerting.md#die-verbindungen-hinter-einer-warnung):
 
-* die **DNS-Time-to-live**: wie viele Sekunden das Gerät die Antwort verwenden darf, bevor es erneut fragen muss. Es ist der
+* die **DNS-Gültigkeitsdauer**: wie viele Sekunden das Gerät die Antwort verwenden darf, bevor es erneut fragen muss. Es ist der
   kleinste Wert unter den Adresseinträgen der Antworten im neuesten 10-Sekunden-Fenster, in dem der Name beantwortet wurde.
   Ein Resolver, der aus seinem eigenen Cache antwortet, zählt herunter, sodass sich der Wert von Abfrage zu Abfrage
   unterscheidet; 0 ist ein echter Wert;
 * die **CNAME-Kette**: die Namen, durch die die Antwort ging, in Reihenfolge. Die ersten vier werden behalten; bei mehr wird
   nach „…“ der letzte der ganzen Kette gezeigt.
 
-**Nicht aufgezeichnet** (nie 0 oder „keine“) steht bei Namen, die vor 4.10.0 aufgezeichnet wurden, und bei Namen von einem
+**Nicht erfasst** (nie 0 oder „keine“) steht bei Namen, die vor 4.10.0 aufgezeichnet wurden, und bei Namen von einem
 älteren Agenten. Der [Antwort-Cache](#grenzen-und-aufbewahrung) ändert keinen der beiden Werte: Eine wiederholte Antwort nennt
 ihre eigene Time-to-live.
 
@@ -142,6 +144,8 @@ ihre eigene Time-to-live.
   von der die Abfrage kam, sodass ein Gerät im Netzwerk keine gefälschten Antworten für ein anderes einschleusen kann. Eine
   Abfrage und ihre Antwort, die auf verschiedenen Schnittstellen desselben DENIS gesehen werden (ein TAP mit einer
   Schnittstelle je Richtung), werden zugeordnet. Jeder Client kann höchstens 256 auf eine Antwort wartende Abfragen haben.
+* Die antwortenden Resolver eines Standorts werden 24 Stunden nach ihrer letzten Antwort gemerkt (4.10.1), sodass ein
+  Computer, der einmal für andere DNS beantwortet hat, nicht für immer von der Aufzeichnung ausgenommen bleibt.
 * **Bedrohungslisten (4.5).** Ist passives DNS an, löst die Abfrage eines Namens, den eine Ihrer
   [Bedrohungslisten](threat-lists.md) enthält, [`threat_list_domain`](detection-rules.md) aus. Solange es eine Liste
   mit Namen gibt, hält DENIS im Speicher außerdem je Gerät zehn Minuten lang die Adressen, mit denen ihm geantwortet wurde
@@ -202,4 +206,4 @@ wurden, wie bei jeder anderen Überwachung, die Sie einführen. Die Aufbewahrung
 Aufgezeichnete zu löschen), wenn es nicht mehr gebraucht wird, sind die beiden einfachsten Wege, die Menge dieser Daten zu
 begrenzen.
 
-<!-- source-sha256: b9cad84afb98a5a07936d46717bb44335427aeb87d400b7c4f90e2d37ba24c08 -->
+<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->

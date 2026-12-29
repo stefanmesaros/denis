@@ -36,10 +36,15 @@ Trois choses différentes peuvent en démarrer un, et DENIS vous dit laquelle pa
   * *Un appareil qui vient de se connecter a immédiatement sondé ou usurpé le réseau.*
   * *Plusieurs appareils habituellement en ligne se sont tus en même temps.*
 
+  Une alerte peut être une étape de plusieurs d’entre eux (un scan appartient à quatre) : depuis la 4.10.1, chaque
+  schéma est jugé séparément, avec sa propre limite de temps, et une alerte ne compte que pour une étape.
+
   Chacun a sa propre logique de priorité (ci-dessous) ; le titre sur la page Incidents est exactement la description en
   langage clair ci-dessus : rien à décoder.
-* **Une alerte isolée de gravité élevée**, pour un type d’alerte assez grave pour n’avoir jamais besoin d’une seconde alerte
-  justifiant son propre incident (contact avec une adresse connue comme malveillante, un serveur DHCP pirate, un conflit ARP sur la passerelle…).
+* **Une alerte isolée de gravité élevée**, pour un type d’alerte assez grave pour n’avoir jamais besoin d’une seconde
+  alerte justifiant son propre incident (contact avec une adresse connue comme malveillante, un serveur DHCP pirate,
+  un conflit ARP sur la passerelle…). Il en va de même quand le même appareil avait déjà un signe antérieur, sans
+  rapport, qui en attendait encore un second (4.10.1) : l’incident contient alors les deux.
 * **Plusieurs types d’alertes sans rapport sur le même appareil, rapprochés dans le temps** : même quand aucun d’eux ne
   correspond individuellement à un schéma nommé ci-dessus, deux types d’alerte réellement différents ou plus sur un même appareil dans une courte fenêtre méritent
   un coup d’œil ; DENIS ouvre donc un simple incident « alertes liées » pour eux.
@@ -121,6 +126,10 @@ importance). La combinaison donne :
 | 🟡 | **Examiner** | à regarder quand vous y arrivez |
 | ⚪ | **Peut attendre** | confiance faible et enjeux faibles : probablement du bruit, mais enregistré au cas où ce n’en serait pas |
 
+Depuis la 4.10.1, l’impact est le plus élevé de celui de l’appareil qui a agi **et de l’appareil qui a subi** : un
+portable qui écrit sur un automate de niveau Purdue 1 est *Agir maintenant*, bien que le portable lui-même compte peu.
+Un incident antérieur à la 4.10.1 est réévalué quand l’alerte suivante le rejoint.
+
 La liste des incidents est triée d’abord par priorité ; *Agir maintenant* et *Examiner aujourd'hui* remontent donc toujours en tête, quel que soit
 le moment de leur arrivée ; le badge de la barre latérale sur **Incidents** ne compte que ces deux-là. Cliquez sur un incident pour le tableau complet : une
 chronologie de chaque alerte membre dans l’ordre, les appareils concernés, et les mêmes facteurs de score/confiance/impact
@@ -165,12 +174,15 @@ incident ouvert, aggravé, acquitté, résolu ou rouvert (avec son statut et, po
 
 ## API
 
-`GET /api/incidents` les liste (filtrés par site comme tout le reste) ; `GET /api/incidents/{id}` en renvoie un avec sa
-chronologie complète et ses constats associés ; `POST /api/incidents/{id}/ack`, `/resolve` (avec une `reason` obligatoire) et
-`/reopen` prennent les décisions ci-dessus ; `GET /api/incidents/{id}/log` et `GET /api/events/{id}/log` lisent l’historique. L’historique a sa propre durée de conservation (3 ans par défaut, les administrateurs peuvent la modifier ou le garder pour toujours
-sous *Réglages → Données → Conservation des données*) et survit aux alertes et aux incidents : chaque ligne d’alerte enregistre le type,
-la gravité, le score, l’appareil et le site de l’alerte, de sorte que « qui a fermé l’alerte 123, quand et pourquoi » reste une question à laquelle on peut répondre après son expiration.
-`PUT /api/incidents/settings` bascule l’interrupteur de regroupement ci-dessus. Voir la [référence de l’API](api.md).
+`GET /api/incidents` les liste (filtrés par site comme tout le reste ; par pages avec `?limit=`) ; `GET
+/api/incidents/{id}` en renvoie un avec sa chronologie complète et ses constats associés ; `POST
+/api/incidents/{id}/ack`, `/resolve` (avec une `reason` obligatoire) et `/reopen` prennent les décisions ci-dessus ;
+`GET /api/incidents/{id}/log` et `GET /api/events/{id}/log` lisent l’historique. L’historique a sa propre durée de
+conservation (3 ans par défaut, les administrateurs peuvent la modifier ou le garder pour toujours sous *Réglages →
+Données → Conservation des données*) et survit aux alertes et aux incidents : chaque ligne d’alerte enregistre le
+type, la gravité, le score, l’appareil et le site de l’alerte, de sorte que « qui a fermé l’alerte 123, quand et
+pourquoi » reste une question à laquelle on peut répondre après son expiration. `PUT /api/incidents/settings` bascule
+l’interrupteur de regroupement ci-dessus. Voir la [référence de l’API](api.md).
 
 ## Détails provenant de la console
 
@@ -178,4 +190,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * DENIS corrèle en arrière-plan les alertes liées en incidents à schéma nommé (la page Incidents). Désactiver cela arrête immédiatement la corrélation ; les alertes et leur propre envoi ne sont touchés dans aucun cas.
 
-<!-- source-sha256: ed6660f4b0e8b023bea9fae2bd77ebacd3fb67bb162ba8ee1d5903417eb4c5e7 -->
+<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->

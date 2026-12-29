@@ -39,6 +39,8 @@ not before, and an invitation that was used, revoked or has expired is worth not
 match (wrong words, an expired or used invitation) stops before anything is stored. From a shell:
 `DENIS_LINK_CODE=<code> denis msp-link connect --phrase "<the four words, typed>"` (without `--phrase` it only shows who the code
 is from and stores nothing; for an invitation the fingerprint alone is not enough).
+If the connection breaks at the very moment the MSP's console accepts the invitation, the invitation is used there and your
+console has stored nothing: ask your MSP for a new one.
 
 **The consent page (4.10.0).** One page, one confirmation, in this order:
 
@@ -48,7 +50,7 @@ is from and stores nothing; for an invitation the fingerprint alone is not enoug
 * **The four words** your MSP told you.
 * **What they may do**: *Read only*, *Read and write* or *Full*, with their suggestion ticked, the sentence of the chosen
   level below it, and *What each level means* for all three.
-* **The mirror** box, ticked (below).
+* **The mirror** box, not ticked (below).
 * *More*: what the MSP may do with rules it sends, the long fingerprint, the code version and the expiry.
 * *You stay in charge* (your audit log, Disconnect is one click), your password, *Allow "<name>"* and *Not now*.
 
@@ -68,13 +70,13 @@ firewall, or a certificate this DENIS does not trust (then your MSP sets its CA 
 makes a new invitation).
 
 **The mirror is switched on with the pairing (4.10.0).** The pairing page has the box *Keep a copy of the device list and
-alerts at the MSP (the mirror)*, ticked. With it ticked, your master sends its devices and alerts to the MSP it paired
+alerts at the MSP (the mirror)*, not ticked since 4.10.1. If you tick it, your master sends its devices and alerts to the MSP it paired
 with, over the same address and with the same token the pairing stored: no second token, no environment file, no start
 option and no restart. The first copy (the whole device list as it is, and the alerts raised **from the moment you
 paired**; alerts from before are not sent, your MSP sees them in your console over the link) goes out within a minute.
 The status block under *Settings, MSP* then says *Mirror: sending* with the time of the last copy, or why it does not send
-(see [The mirror's state](#the-mirrors-state)). From a shell the pairing takes `--mirror on|off` (default on, and the
-output says which). The copy stays at the MSP when this DENIS is offline, and also after a Disconnect: that is the
+(see [The mirror's state](#the-mirrors-state)). From a shell the pairing takes `--mirror on|off` (the
+output says which; the default is off since 4.10.1, and an API call without the field also leaves it off). The copy stays at the MSP when this DENIS is offline, and also after a Disconnect: that is the
 point of the mirror, and the reason it is a consent of its own.
 
 **What the four words cover (4.6.2).** An invitation code comes in two versions, and the console shows which one under
@@ -91,11 +93,13 @@ Your MSP's DENIS makes a `dml3.` code unless your master reported a DENIS older 
 (4.10.0; before, a customer whose version was not known got `dml2.`). Once this master paired with an MSP by a
 `dml3.` code, an older code (`dml2.`, or a `dml1.` link code) of the same MSP or for the same link is refused here
 (`code_downgrade`), also after a Disconnect and after pairing with another MSP (this master remembers its last 32
-such pairings), and the MSP's console does not make one for you. A DENIS older than 4.6.2 cannot check a `dml3.` code: its console says the code is
+such pairings), and the MSP's console does not make one for you. **A DENIS installed with 4.10.1 or newer pairs only with
+a `dml3.` code**: an older code is refused with `code_too_old`, in the console and from the shell; an installation that was
+there before keeps taking the older codes. A DENIS older than 4.6.2 cannot check a `dml3.` code: its console says the code is
 not valid (or, opened as a link, does not pick the code up). From 4.6.2 a code of a newer version than this DENIS knows is answered with *Update DENIS to pair with this
 code* (`newer_code`).
 
-**With a link code (`dml1.`, as before).**
+**With a link code (`dml1.`; only on an installation from before 4.10.1).**
 
 1. Your MSP gives you a **link code** (it starts with `dml1.`) and tells you its **key fingerprint** by phone or in
    person.
@@ -122,13 +126,14 @@ You choose what the MSP may do. The role the MSP gives a technician on its side 
 | Level | What the MSP may do |
 | --- | --- |
 | Off | Nothing. The mirror of devices and alerts (driven by the link, 4.10.0, or started with `--report-to`) also stops while the level is Off (4.6.2), and what happens while it is Off is never sent later. |
-| Read only | Look at everything the console shows. Optionally only some of your remote sites. |
-| Read and write (`configure`) | Also change rules, policies, zones, integrations, alerts, incidents, reports, retention, notification channels, the settings of your sites and the update mode of your agents. Secrets can be written but never read. |
+| Read only | Look at everything the console shows, except the accounts, the API and agent tokens and the sign-in policy (4.10.1). Optionally only some of your remote sites. |
+| Read and write (`configure`) | Also see the accounts and tokens (never a secret), and change rules, policies, zones, integrations, alerts, incidents, reports, retention, notification channels, the settings of your sites and the update mode of your agents. Secrets can be written but never read. |
 | Full | Also manage users who are not administrators, **create administrators**, issue agent tokens, **restart and update this master**, and, only for the actions you tick, enforcement. Each of those needs a second-factor proof at the MSP from the last 10 minutes. |
 
 **Enforcement boxes** (block device, block flow, quarantine, switch off port, end sessions) exist at Full only and are
 off until you tick them. An MSP with a box ticked can cut devices and traffic off your network. Each action also needs a
-connector set up under Settings, Response policy. **Site limit** (Read only only): tick the sites the MSP may see; the
+connector set up under Settings, Response policy. You can tick only the actions your own account may take (4.10.1,
+`enforce_right_required`); a box that is ticked already can stay, and unticking needs nothing. **Site limit** (Read only only): tick the sites the MSP may see; the
 master's own site is hidden while a limit is on.
 
 Lowering the level, ticking nothing, adding a site limit or blocking a technician takes effect at once and needs no
@@ -154,6 +159,10 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
    the MSP switches on again or gives a higher role is listed the same way (*switched on*, *role raised*), a new reset or
    switch-on by the MSP makes a listed account the MSP's again, and when one of your administrators switches a listed
    account on on the Users page it is yours and leaves the list.
+   From 4.10.1 such an account cannot widen what the MSP may do (the level, the boxes, the pairing), approve the MSP's
+   requests, or give accounts, passwords or single sign-on to others, also when somebody signs in with it here
+   (`403`, `code` `msp_made_account`). If it is the only administrator you have, take it over on the server:
+   `denis user enable NAME`. We recommend [co-approval](#co-approval-four-eyes) for every customer with Full.
 5. Change single sign-on or any rule for signing in.
 6. Change the TLS certificate, the listen addresses, the allowed hosts, the public address or the capture interfaces.
 7. Download, upload or restore backups, export a tenant, erase data or switch demo mode. It may raise how many
@@ -163,11 +172,15 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
 8. Give DENIS a way to change a switch, or take it away (4.6.2): adding, changing or clearing a switch's write
    community or SNMPv3 write user, removing a switch that has one, or giving it another address, is refused at every
    level (`403`, `code` `msp_switch_write`). Your administrator confirms "DENIS can no longer undo its own blocks on this
-   switch"; the MSP never does. The MSP may still add switches DENIS only reads, and edit their other settings.
+   switch"; the MSP never does. The MSP may still add switches DENIS only reads, and edit their other settings. The
+   quarantine VLAN of a switch and its "tested" mark are part of the quarantine (4.10.1): changing them needs Full with
+   the *quarantine* box and a fresh second factor (`403`, `code` `msp_enforce`, or `401`, `code` `msp_stepup_required`).
 9. Read stored secrets, or move a secret between installations. That includes pointing an integration at another
    address while keeping its saved key: the AI provider's local address, and a connector's address, must be sent with
    every credential again, or an administrator here does it.
-10. Change where this master sends its data (`--report-to`, `--backup-upstream`).
+10. Change where this master sends its data (`--report-to`, `--backup-upstream`), or, from 4.10.1, who scheduled reports
+    are e-mailed to (`403`, `code` `msp_report_recipients`). Scheduled reports are also not sent through an e-mail channel
+    the MSP added or redirected. Look once at the recipients you have now (*Reports*): the list may be older than this rule.
 11. Anything served to somebody without a session (shared report links, phone approval links) and the operator pages.
 12. Anything that would itself be forwarded over another management channel (one hop only).
 13. Ask a device on your network what it is (Network → Equipment → **Add equipment** → *Find out*, new in 4.3). That request
@@ -175,9 +188,8 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
     remotely and never with an API token.
 
 14. Take back the rules it sent. (Your choice about which rules it may send is yours, but a technician with the administrator
-    role, through a link at *Read and write* or above, may answer an offer and change that choice for a customer that has no
-    administrator of its own, with a fresh second factor for a more permissive one, and it is in your audit log; keep the link at *Read
-    only* to keep every decision with your own people. See [Sending rules to customers](#sending-rules-to-customers).)
+    role, through a link at *Read and write* or above, may decline an offer and change that choice, with a fresh second factor for a more permissive one, and it is in your audit log; since 4.10.1 he can change it only while you have
+    no enabled administrator account of your own; keep the link at *Read only* to keep every decision with your own people. See [Sending rules to customers](#sending-rules-to-customers).)
 
 15. Change your service window or your list of technicians who may ask for host jobs, switch on "Looking after the computer"
     or its automatic restart, change the management address, or shut the computer down (4.8.0; see
@@ -220,7 +232,7 @@ pairing dialog (and `denis msp-link connect --rule-push off|ask|accept`) has a c
 
 | Choice | What happens |
 | --- | --- |
-| *Not allowed* (the default) | A push is refused, even as a check. Nothing is stored. |
+| *Not allowed* | A push is refused, even as a check. Nothing is stored. |
 | *Ask me* | The push waits as an **offer**. An administrator opens it on the Rules page, sees the plan of the import (new, already here, different, in conflict, refused, each with its reason), picks per rule and accepts, or declines. Every accepted rule arrives off. |
 | *Take new rules at once; they arrive off* | New rules are taken at once and **arrive off**: the customer turns each on when ready. A rule that would **replace** one, or is in conflict, still waits as an offer: nothing is replaced silently. |
 
@@ -234,6 +246,8 @@ pairing dialog (and `denis msp-link connect --rule-push off|ask|accept`) has a c
   the administrator role, and a link below *Read and write*, can do neither. **Taking back a delivery** stays with the customer's own
   administrators. To keep every decision with your own people, keep the link at *Read only*: at *Read and write* an administrator
   technician can allow the MSP to send rules to a customer.
+  Since 4.10.1 he can do so only for a customer without an enabled administrator account of its own: otherwise every change of the
+  choice over the link is refused (`403 customer_has_admin`), also a more careful one.
 * **Raising the choice asks for the password.** In the customer's console, changing *Rules from your MSP* to a more permissive choice
   (*Not allowed* to *Ask me* or to *Take new rules at once*, or *Ask me* to *Take new rules at once*) asks for the administrator's password, like raising the access level;
   lowering asks for nothing.
@@ -243,7 +257,8 @@ pairing dialog (and `denis msp-link connect --rule-push off|ask|accept`) has a c
   notice (`msp_rules_offer`) when an offer arrives.
 * **Their own group.** Delivered rules are shown in a group **"Sent by <MSP>"** inside the card *Your rules* on the Rules page, apart from the customer's own,
   each marked with who sent it (the MSP's name from the pinned link, never from a request). They can be switched on and off, looked at
-  and deleted by the customer, but not edited in place. **Take back all** deletes everything of one delivery; the revision history of
+  and deleted by the customer, but not edited in place. **Take back all** takes one delivery back: a rule it added is deleted, and a rule it only updated gets its earlier version
+  again and stays on or off as it is now (4.10.1; before, such a rule was deleted too); the revision history of
   each rule is kept. A delivered rule runs like any rule.
 * **Staged rollout.** A delivered rule arrives **off** and is never turned on by itself.
 * **No enforcement.** A delivered rule never carries a response or an enforcement action: a file that has one is refused.
@@ -271,9 +286,9 @@ New in 4.5. An MSP can send the **definition** of a threat list (see [Threat lis
 **managed list** on the customer: the customer sees it, marked *Sent by <MSP>*, and cannot change its source. The same rule as for rules
 holds: the MSP only sends; **every decision is the customer's.**
 
-* **The consent is the one for rules** (*Rules from your MSP*: *Not allowed* by default, *Ask me*, *Take new ones at once*). *Not allowed* refuses a
-  push, even as a check. *Ask me* keeps it as an **offer** on Settings, Threat lists, which an administrator accepts or declines (a technician with the
-  administrator role may do so for a customer that has no administrator of its own, exactly as for rules, and it is in the audit log). While
+* **The consent is the one for rules** (*Rules from your MSP*: *Not allowed*, *Ask me*, *Take new ones at once*). *Not allowed* refuses a
+  push, even as a check. *Ask me* keeps it as an **offer** on Settings, Threat lists, which an administrator of the customer accepts or declines (a technician with the
+  administrator role may only decline it, exactly as for rules, and it is in the audit log). While
   the consent is *Not allowed*, an offer that still waits is not answered over the link; an administrator at the customer still may.
   *Take new ones at once* takes **new** lists at once (switched off); a change of a list the customer has **switched on** waits as an offer
   too, as a replacement of a rule does, so nothing changes in a list in use without the customer.
@@ -318,7 +333,7 @@ the boxes or the site limit changed (by either side); a request waiting for your
 carried out. Every one of them is in the bell and in the audit log. The push to the channels is limited to five per
 kind per ten minutes: the ones over the limit go to the bell only, folded into one row per ten minutes ("repeated n
 times"), and are counted in the next message that is pushed. An administrator account created by the MSP is always
-pushed. If the link is cut while the MSP is creating an account, the account is switched off as soon as it is recorded.
+pushed. Since 4.10.1 an account promoted, enabled or linked to single sign-on by the MSP is announced the same way. If the link is cut while the MSP is creating an account, the account is switched off as soon as it is recorded.
 
 Automatic enforcement that a technician switched on for a policy ends with the link too: it is removed when the MSP is
 disconnected, unlinked or lowered below Full, so you have to opt in again yourself.
@@ -361,6 +376,7 @@ administrator** wait until one of your administrators approves them with their p
 `202 awaiting approval`; the queue shows who asked, what and until when (10 minutes). Approving runs the stored request
 through your console again, as the MSP's technician, with every check repeated against the level as it is *now*. Denying
 throws it away. It is off by default; switching it off asks for your password.
+A request too large to be kept for approval is refused (`msp_hold_too_big`, 4.10.1), never run without it.
 
 ### The mirror's state
 
@@ -380,7 +396,7 @@ mirror off* (any administrator, no password, the next send is stopped). From a s
 `denis msp-link status` prints a mirror line (as far as a shell can tell: it does not know the service's start options
 or its last copy). `GET /api/msp-link` has the object `mirror` with `wanted`, `source` (`start_option` or `link`),
 `state`, `reason`, `address` (scheme, host and port only), `last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`,
-`error` and `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` takes `{on, password}`.
+`alerts_refused` (since 4.10.1: alerts the MSP answered it did not take, usually because it does not hold the device), `error` and `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` takes `{on, password}`.
 
 | `state` / `reason` | What it means |
 | --- | --- |
@@ -453,7 +469,7 @@ link, the MSP then has your site twice (the old copy stops updating): the MSP re
   nobody answered. Pairing with another link does the same for the old link's offers: an offer is only ever shown and
   accepted under the link that sent it.
 * `denis run --no-msp-management` (or `DENIS_NO_MSP_MANAGEMENT=1`) switches the whole feature off for the process
-  whatever the console says: this master never connects out for it, and a console that is an MSP's never serves customers.
+  whatever the console says: this master never connects out for it (pairing is refused too), and a console that is an MSP's never serves customers.
 * **Health** warns when a link is on but this node is not the active node of its pair, or when this master has not
   reached the MSP for 10 minutes.
 
@@ -541,6 +557,9 @@ console). What a change needs:
   this sign-in session in the last 10 minutes (the dialog *Confirm it is you* asks for it when needed), and your password
   in the same request. An account that signs in with single sign-on or only with a passkey gives a sign-in of the last
   10 minutes instead of the password. Passkeys cannot be used for this proof yet: set up an authenticator app.
+* From 4.10.1 the authenticator app must be at least a day old for a change that gives (`msp_admin_factor_too_new`): somebody
+  who took over a session or a password cannot set up an app and use it at once. On the first day, use `denis operator`
+  on the host. Changes that take away, deleting a technician and removing a customer do not wait.
 * Changes that **take away** (disabling, a customer removed or a role lowered) need none of that: taking away is never
   harder than giving.
 * A technician's password is shown only over HTTPS or on the computer DENIS runs on, in one answer that browsers do not
@@ -560,7 +579,8 @@ console). What a change needs:
   still be read, and Health says so (as information, not as a warning: it is the host's choice). It cannot be switched
   back on from the web. It also refuses the console changes of the customers (below); the operator page is not affected.
 * What this cannot guarantee: an administrator who has no authenticator app yet can set one up with the password
-  alone, and then make technicians. DENIS does not block that, but it announces every administrator's set-up or
+  alone, and make technicians a day later. Health names such administrators while the installation has technicians
+  (4.10.1), and DENIS announces every administrator's set-up or
   turning off of an authenticator app on every notification channel, so a stranger's set-up is seen at once. Set up
   your own authenticator app right after installing, and require a second step for administrators under *Settings,
   Sign-in security*. Turning your own authenticator app off needs a code of it or a recovery code (or a proof of it in
@@ -570,8 +590,8 @@ console). What a change needs:
   page, and making a user who has an app an administrator, are announced on every channel too.
 * A technician made or given a new password here must choose a password of their own at the first sign-in on the
   operator page (4.10.0): until then every operator route but sign-in, sign-out and the password change answers
-  `operator_password_change_required`, and nothing (no customer, no tenant) can be opened. A technician made with
-  `denis operator add` is not asked (as in 4.9.0). The *Technicians* list shows who has not done it yet.
+  `operator_password_change_required`, and nothing (no customer, no tenant) can be opened. The same holds since
+  4.10.1 for a password of `denis operator add` and `denis operator reset-password`; accounts made before are not asked. The *Technicians* list shows who has not done it yet.
 
 A change made with `denis operator ...` while DENIS runs is seen at the next request, without a restart (4.9.0: the
 control store `control.db` is created at the first start).
@@ -676,6 +696,7 @@ the customer last connected, when its devices and alerts last arrived); the over
 | `older_customer` | Paired and connected. No devices or alerts: the customer runs a DENIS older than 4.10.0, where the mirror is set up by hand on its host (`--report-to`). |
 | `receiving` | Paired. Devices and alerts arrive: last copy 14:27. |
 | `stale` | Connected, but the last devices and alerts are older than 15 minutes. |
+| `waiting_first_data`, `no_data`, `older_customer`, `receiving` or `stale`, without a connection for 10 minutes | Paired, but not connected since 14:27. Check that the customer's DENIS runs and reaches you. (4.10.1, on the console; `state` keeps its value, `online` and `last_poll_at` say it) |
 | `invitation_wrong_words`, `invitation_expired`, `invitation_revoked` | The invitation ended (five wrong words, ran out, revoked). |
 | `suspended`, `not_paired` | Suspended by you; never invited or connected. |
 
@@ -712,6 +733,11 @@ denis msp customer status acme
 `denis msp defaults set` (4.10.0) saves the same three *Addresses for invitations* as the console, with the same rules
 (https only, a private CA needs the address that publishes it); `--url` and `--ca-sha256` of `customer add` and
 `customer invite` still override them for one invitation.
+
+**Portal names (4.10.1).** A portal name a customer had while it was connected is never given to another customer, a tenant or
+your own console, also after the customer was removed (`portal_name_used`): its pages ran under that name in your technicians'
+browsers. The same customer can take its own name back; a customer that is removed and added again is a new one and needs a
+new name. A name of a customer that never connected is free again.
 
 Both print the four words, the long fingerprint, the code (and a link when `--address` is given).
 
@@ -765,7 +791,10 @@ the mirrored devices and alerts (read only). Nothing is queued.
 **Two tabs.** A console tab works in the customer it was opened for. If the technician picks another customer in
 another tab, the first tab's next request (a read too) is refused with `409 tenant_switched`: its dialogs close, its
 refresh stops and a banner offers to reload it into the customer now picked. Nothing it still had on screen reaches the
-other customer. (A client that does not send the tab's customer, such as a script, works as before.)
+other customer. When the technician works in no customer any more (signed out or back to the customer list in another
+tab, the session ran out, the access was taken away), the tab is refused with `409 tenant_not_open` and never answered
+from the MSP's own data; a tab of the MSP's own console is refused in the same way (`409 tenant_switched`) once a
+customer is picked in another tab. (A client that does not send the tab's customer, such as a script, works as before.)
 
 ### Step-up
 
@@ -795,18 +824,24 @@ second-factor proof. Browser cookies and `Authorization` headers never cross. Wh
 at most six headers (`content-type`, `content-disposition`, `etag`, `cache-control`, `content-language` and, since
 4.7.0, `x-denis-next`, which names the next page of a paged list such as the scanner findings). `Set-Cookie`, redirects and the customer's own security headers are dropped; the MSP adds its own (a
 content policy that lets the page talk only to its own portal address, no framing, no referrer, `nosniff`, same-origin
-isolation).
+isolation; only the portal's own page that asks before a customer is opened gives its address, to the portal itself).
 
 A change that gets no answer within 30 seconds on the customer is answered `504 customer_timeout` with
 `may_have_committed: true` and "The change may have been carried out: look before you try again": it may have run, and a
 retry is a new request that runs it again. A request whose handler fails on the customer is answered `500
-customer_error`; the customer's channel goes on. The same holds for a rule or list push that gets no answer in time.
+customer_error`; the customer's channel goes on. When the customer took a change and its answer never came back (the
+connection broke, or it took longer than the MSP waits), the MSP's console answers the same: the error's code,
+`may_have_committed: true` and `rid`, the request id that both audit logs have (4.10.1). The same holds for a rule or list push that gets no answer in time.
 
 Limits: 2 MiB of request body, 16 MiB of answer, 40 seconds per request, 32 requests at a time per customer. Per
 technician and customer: 20 requests a second sustained, 2 writes a second, and a five minute pause after 30 refusals from
 the customer. On the customer: 60 writes and 20 Admin or Enforce requests a minute. Every change (`POST`, `PUT`,
-`PATCH`, `DELETE`) and every refused request is written to the MSP's audit log with technician, customer, request id and
-status, never bodies or query strings; reads are counted and summarised every five minutes.
+`PATCH`, `DELETE`) is written to the MSP's audit log with technician, customer, request id and status, never bodies or
+query strings. A refused request of a signed-in technician is written with its reason, at most once a minute per reason
+and customer (no access, customer suspended, second step missing, too many requests, too large, a used or foreign
+opening link); a request without a session names nobody and is not written. Reads are counted and summarised five
+minutes after the first of them, and when the technician leaves; a restart of the MSP's DENIS loses the count of at most
+those five minutes.
 
 ## How a request is judged
 
@@ -841,6 +876,12 @@ previous version are understood). A customer older than 4.1 has no management an
 
 ## Security notes
 
+* **Portal names** (4.10.1). A console served on a portal address cannot install a service worker, and the browser is told to
+  forget what the page stored when the technician leaves or the session ends. Give each customer a portal name of its
+  own and do not use the name of a removed customer for another one. The MSP's password is never typed on a portal address.
+* From 4.10.1 a customer's branding and logo, its license, the settings of the service probe and the agent updates are of
+  the class Admin: the link needs the level Full for them.
+* The number of requests that one management link may bring in a minute is limited, from 4.10.1 also of reading ones (`429`, `code` `msp_rate_limited`).
 * The channel is initiated by the customer, signed by the MSP (Ed25519) with a replay window of two minutes, a nonce
   set, a body hash and a link id that must match. A frame that fails any of these is never executed. A change request
   also needs its receipt in the customer's database (kept for an hour), so it is accepted once, also across a restart and a
@@ -862,8 +903,10 @@ See also [Security](security.md#msp-management) and [Deployment](deployment.md#m
 | --- | --- | --- |
 | `denis msp customer add\|list\|remove\|set-hosts\|suspend\|resume\|grant\|revoke` | MSP | Customers, their addresses and who may open them |
 | `denis msp key rotate [--revoke-old]` · `denis msp key show` | MSP | The signing key and the fingerprint customers compare |
+| `denis msp coverage [--set FILE \| --clear]` | MSP | The vendor's certificate that your license covers your customers ([Licensing](licensing.md#msp-customers-covered-by-the-msp-license), 4.10.1) |
 | `denis msp portal [--domain D \| --clear] [--allow-same-domain \| --no-same-domain]` | MSP | Where customer consoles are served |
 | `denis operator reset-factors <name>` | MSP | Remove an operator's second factors |
-| `denis msp-link connect\|off\|status` | customer | Pair from a shell (`--mirror on\|off`, default on), the kill switch, the state |
+| `denis operator require-factor [on\|off]` | MSP | Ask every operator for a second factor, also in the tenants of this installation (4.10.1) |
+| `denis msp-link connect\|off\|status` | customer | Pair from a shell (`--mirror on\|off`, default off since 4.10.1), the kill switch, the state |
 | `denis msp-link mirror on\|off` | customer | The mirror of devices and alerts at the MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | either | Switch the feature off for the process |

@@ -4,26 +4,30 @@ DENIS finds devices by listening and, unless you tell it not to, by asking. The 
 detection or prevention system (IDS/IPS), an endpoint protection product (EDR/antivirus with a network module) or a
 firewall with threat prevention, like the first step of an attack: one machine contacting many addresses and many
 ports. If such a tool runs on the DENIS server, or sits between it and the devices, it may raise a "port scan" or an
-"ARP" alert about DENIS. This page says exactly what DENIS sends, so you can recognise the alert, allow it
-deliberately, or reduce it.
+"ARP" alert about DENIS. This page says what the discovery sends to the devices of your network, and names what else
+DENIS sends, so you can recognise the alert, allow it deliberately, or reduce it.
 
 ## What DENIS sends
 
-Everything below is sent from the DENIS server only. The sweeps go to hosts on the **main interface's own subnet**
+Everything in the table is sent from the DENIS server only. The sweeps go to hosts on the **main interface's own subnet**
 (devices seen on a mirror port or on another monitored network are never swept). The one exception is a single known
 device that is scanned again on request (**Scan again**, a fix confirmation, a risk re-check, a work item's
 verification): it is port-scanned, and pinged when it does not answer, wherever it is, as the port scan and ping
-switches of its network allow, and never when it is industrial. Nothing is sent with `--passive-only`, and nothing
-is sent in the OT profile unless `--active` is given.
+switches of its network allow, and never when it is industrial. None of it is sent with `--passive-only`, and none
+of it in the OT profile unless `--active` is given.
 
 | What | When | Detail |
 |---|---|---|
-| ARP sweep | every 300 s (`--sweep-interval`, at least 30 s) | an ARP "who-has" for every address of the subnet (a /24 at most), two passes, paced 2 ms apart (50 ms in the OT profile) |
+| ARP sweep | every 300 s (`--sweep-interval`, at least 30 s) | an ARP "who-has" for every address of the subnet (up to 1,022 hosts, a /22; of a larger network only DENIS's own /24), two passes, paced 2 ms apart (50 ms in the OT profile) |
 | Ping (ICMP echo) | each sweep, unless the ping is switched off | one echo request to every host that answered the ARP sweep, 800 ms timeout |
 | TCP port scan | per host, at most once per 1,800 s (`--rescan-interval`), and for every host when someone presses **Scan now** (`POST /api/scan`); never while the port scan is switched off | a plain TCP connect (full handshake, no half-open SYN scan) to each of 81 common ports (the list in `SCAN_PORTS`, `src/fingerprint.rs`), up to 64 connections at a time, 800 ms timeout each |
 | Banner reads | after the port scan, on ports found open (so never while the port scan is off) | one connection to each of ports 21, 22, 25, 80, 8000, 8080 and 8888 found open (read the greeting or the HTTP header); ports 23, 445, 1433 and 3306 (Telnet, SMB, MSSQL, MySQL/MariaDB) as well, unless `--no-extended-banners`. SMB and MSSQL send a short fixed negotiation (nothing is authenticated) |
-| Certificate and web page probe | **off by default**; when switched on, every 24 h or 7 days | TLS handshakes (plus two short checks whether the server still accepts old TLS versions or weak ciphers) and one `GET /` on ports the port scan already found open; at most 8 devices at a time |
+| Certificate and web page probe | **off by default**; when switched on, every 24 h or 7 days | TLS handshakes (plus two short checks whether the server still accepts old TLS versions or weak ciphers, and one more when no certificate was read) and one `GET /` on ports the port scan already found open; at most 8 devices at a time |
 | IPv6 discovery | only with `--ipv6` | one all-nodes echo request and at most 1,024 paced Neighbor Solicitations per sweep, link-local only |
+
+**Only what you set up sends more**, also with `--passive-only`: the reading of the switches you added (SNMP, UDP 161),
+the [service checks](service-checks.md) and the connection stability test, and the requests to the firewalls, controllers and cloud
+services you connected. Each goes only to the address you entered.
 
 There is no exploit, no password guessing and no vulnerability probing. "Vulnerabilities" in DENIS come from
 comparing banners and ports it already read against its own data, or from importing a scanner's results;
@@ -73,7 +77,7 @@ altogether. The port scan and the ping can also be switched off in the console, 
 |---|---|
 | Send nothing at all | `--passive-only`. DENIS then only listens: ARP, DHCP, mDNS, SSDP, LLDP/CDP and the like. Devices that never announce themselves, port lists, banners and the certificate probe are then missing from the inventory |
 | Listen only on an industrial or sensitive network | `--profile ot` (no sweep, no ping, no port scan, no banner reads). `--active` adds back a slow, paced ARP sweep |
-| Send nothing, from the console | Settings → Capture → Active probing, **ARP sweep** off (4.4; the quick start's *No, only listen* does the same). The ping and the port scan follow the sweep, so they stop too. Devices then appear when they talk. Takes effect at the next sweep, without a restart |
+| Send nothing, from the console | Settings → Capture → Active probing, **ARP sweep** off (4.4; the quick start's *No, only listen* does the same). The ping, the port scan and the certificate and web page probe follow the sweep, so they stop too. Devices then appear when they talk. Takes effect at the next sweep, without a restart |
 | Stop the port scan, keep the ARP sweep and the ping | Settings → Capture → Active probing, **Port scan** off, or `--no-port-scan`. The banner reads stop with it. Port lists and banners are then no longer refreshed |
 | Stop the ping, keep the ARP sweep | **Ping** off in the same place, or `--no-ping` |
 | Stop either for one network only | Settings → Capture → Monitored networks, **Probing…** on that network: port scan and ping each *as the global setting*, *on* or *off* |
@@ -134,7 +138,8 @@ the values already in force). The log and the Health page say so until the setti
 ### Other probes that follow the switches
 
 The **certificate and web page probe** (own opt-in switch, Settings → Capture → Certificates and web pages) obeys the
-port scan switch: it does not connect to a host on a network whose port scan is off. The **connection stability
+port scan switch: it does not connect to a host on a network whose port scan is off. With the ARP sweep off it connects
+to nothing (4.10.1). The **connection stability
 test** sends no pings when ping is off for the network of its target (the gateway or the public resolver), with
 `--passive-only`, or on a console that does not capture itself (a viewer, or a tenant's console fed by agents); the
 test then reports an empty WAN leg and rates the browser leg alone.

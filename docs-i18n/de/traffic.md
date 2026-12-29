@@ -2,7 +2,7 @@
 
 *Hinweis: Dies ist eine maschinelle Übersetzung, die nicht von einem Muttersprachler geprüft wurde. Maßgeblich ist die [englische Seite](../../docs/traffic.md).*
 
-Die Seite **Datenverkehr** (Menügruppe *Betrieb*, vor *Ereignisse*; Adresse `#traffic`) ist eine Liste dessen, womit die
+Die Seite **Datenverkehr** (Menügruppe *Aufzeichnungen*; Adresse `#traffic`) ist eine Liste dessen, womit die
 Geräte in Ihrem Netzwerk gesprochen haben, neueste zuerst, über **alle Geräte**. Es ist dieselbe Aufzeichnung, die auch die
 eigene Registerkarte *Datenverkehr* jedes Geräts zeigt, mit Filtern, damit Sie fragen können: „Welche Geräte haben mit dieser
 Adresse gesprochen“, „wer hat in der letzten Stunde Port 3389 benutzt“ oder „wozu wurde ein Name aufgelöst“, ohne Geräte
@@ -50,6 +50,11 @@ bekannt. Die Felder für eine offen gesehene Verbindung (wer sie geschlossen hat
 Antwort und auf der Seite vorhanden und bleiben leer, bis DENIS einzelne Verbindungen aus dem Mitschnitt aufzeichnet; die Seite
 zeigt dafür inzwischen `–`.
 
+* **Bytes** zählen jedes Paket mit seiner Länge im Netzwerk. Ein in IP-Fragmente geteiltes Paket zählt ganz (seit
+  4.10.1, vorher nur sein erstes Fragment): Die anderen Fragmente werden der Verbindung des ersten zugerechnet. Hat
+  DENIS das erste Fragment nicht oder zuletzt gesehen, stehen die Bytes einer Internetverbindung in einer eigenen
+  Zeile mit Port 0, und zwischen zwei Ihrer Geräte werden sie nicht gezählt. Ein Mirror, der jedes Paket zweimal
+  liefert, zählt Fragmente zweimal (siehe [Duplikate](deployment.md)).
 * **Zuletzt gesehen** ist bei einer Beziehung der Beginn des letzten Zehn-Sekunden-Mitschnittfensters, in dem sie gesehen
   wurde, nicht der Zeitpunkt jeder Verbindung; bei einer Verbindungszeile der **Beginn** der Zeile (eine Zeile wandert nicht,
   wenn sie weitergeht).
@@ -134,7 +139,7 @@ viele Pakete das Gerät **gesendet** und **empfangen** hat und bei TCP, wie weit
 Ein Reset durch eine der Seiten wird ebenfalls benannt. Der Datensatz handelt von einem **Aktivitätsabschnitt**, nicht von
 einer TCP-Verbindung: Bei mehreren gleichzeitigen Verbindungen zum selben Dienst bedeutet „beantwortet“, dass mindestens eine
 es war. „Keine Antwort“ bedeutet, dass DENIS keine *sah*: Ein Spiegelport, der nur eine Richtung trägt, sieht genauso aus.
-**Nicht aufgezeichnet** (nie 0) steht bei Zeilen zwischen zweien Ihrer Geräte, bei Zeilen eines älteren Agenten und bei
+**Nicht erfasst** (nie 0) steht bei Zeilen zwischen zweien Ihrer Geräte, bei Zeilen eines älteren Agenten und bei
 Zeilen, die vor 4.10.0 gespeichert wurden.
 
 ## Spalten
@@ -221,8 +226,10 @@ geladen …“. Die Zahl in der Statuszeile („Datensätze weggelassen“) ist 
 Land, ASN oder Name weggelassen hat, weil der Cache für die Adresse *keinen Wert* hält, was auch eine nachgeschlagene Adresse
 ohne Wert einschließt.
 
-Ein Gerätefilter, geschrieben `!text` („nicht dieses Gerät“), ist der einzige Filter, der im Browser auf die gelesenen Zeilen
-angewendet wird.
+Ein Gerätefilter (Hostname, Gerätename, Adresse, Hardwareadresse) ist ein Teil des Textes, Groß- und Kleinschreibung
+egal; `=text` ist genau dieser Text. Ein Gerätefilter, geschrieben `!text` oder `!=text` („nicht dieses Gerät“), ist
+der einzige Filter, der im Browser auf die gelesenen Zeilen angewendet wird. **Nur dies** und **Nicht dies** einer
+Gerätezelle verwenden die genauen Formen (4.10.1).
 
 Ein falscher Wert (zum Beispiel `203.0.113.0/33`) wird unter dem Feld gemeldet, und nichts wird gesendet.
 
@@ -247,14 +254,15 @@ Die Seite **liest** nur drei nach Zeit indizierte Tabellen (Beziehungen und Name
 nach ihrem Beginn). Sie bremst den Mitschnitt nie: Nichts läuft auf einem Mitschnitt-Worker, auf der Flussbahn oder im
 30-Sekunden-Schreiblauf.
 
-* Eine Suche geht die neuesten Zeilen in **Scheiben von 5.000 Zeilen** einer Tabelle durch und gibt zwischen den Scheiben die
-  Datenbankverbindung zurück. Ein Filter auf genau ein Gerät liest die Zeilen dieses Geräts über ihren eigenen Index; die
-  anderen Filter einer Zeile (Ports, Transport, Richtung, Protokoll, Ende, eine Adresse) werden innerhalb der Scheibe geprüft,
-  sodass auf einer großen Tabelle ein Filter, auf den wenig passt, früher in der Zeit „Zurück durchsucht bis“ sagt als einer,
-  auf den viel passt. Wo die Datenbank eine zweite Leseverbindung hat (`DENIS_SQLITE_READ_CONNECTION`), nutzen die Scheiben sie.
+* Eine Suche geht die neuesten Zeilen in **Scheiben von 5.000 Zeilen** einer Tabelle durch und gibt zwischen den
+  Scheiben die Datenbankverbindung zurück. Ein Filter auf genau ein Gerät liest die Zeilen dieses Geräts über ihren
+  eigenen Index; die anderen Filter einer Zeile (Ports, Transport, Richtung, Protokoll, Ende, eine Adresse) werden
+  innerhalb der Scheibe geprüft, sodass auf einer großen Tabelle ein Filter, auf den wenig passt, früher in der Zeit
+  „Zurück durchsucht bis“ sagt als einer, auf den viel passt. Wo die Datenbank eine zweite Leseverbindung hat (seit
+  4.10.1 der Standard), nutzen die Scheiben sie.
 * Eine Suche hat ein **Budget** (40 Scheiben, 200.000 Zeilen oder 1,5 Sekunden; beste Vermutung, noch zu messen; die Filter auf
-  Land, ASN und Reverse-Name zählen gegen dasselbe Budget). Ist das Budget aufgebraucht, sagt die Seite **„Zurück durchsucht bis
-  12. Dez 09:14“** mit **Weiter zurück suchen** und nie „nichts gefunden“: Ältere Zeilen wurden noch nicht durchsucht. Eine
+  Land, ASN und Reverse-Name zählen gegen dasselbe Budget). Ist das Budget aufgebraucht, sagt die Seite **„Zurück durchsucht
+  bis 12. Dez 09:14“** mit **Weiter zurück suchen** und nie „nichts gefunden“: Ältere Zeilen wurden noch nicht durchsucht. Eine
   Suche, die die älteste behaltene Zeile erreicht, sagt **„Das ist alles Gespeicherte“**.
 * **Aktualisieren** liest erneut. **Automatisch aktualisieren** (aus, 5 s, 10 s, 30 s, 1 min, 5 min) fragt zuerst, ob sich
   etwas geändert hat, was ein paar Indexzugriffe kostet, und liest nur, wenn das der Fall ist: ein neuerer Datensatz, ein
@@ -275,17 +283,25 @@ nach ihrem Beginn). Sie bremst den Mitschnitt nie: Nichts läuft auf einem Mitsc
 
 ## Export nach CSV
 
-**CSV exportieren** in der Werkzeugleiste lädt die Zeilen der Filter auf der Seite (derselbe Zeitraum und dieselben Filter wie
-die Suche, neueste zuerst) als CSV-Datei `denis-traffic.csv` herunter. Er wird jeder angemeldeten Person angeboten, nie einem
-API-Token und nie über den MSP-Kanal. Zeilen von Standorten, die Sie nicht lesen dürfen, werden weder geschrieben noch gezählt.
+**CSV exportieren** in der Werkzeugleiste lädt die Zeilen der Filter auf der Seite (derselbe Zeitraum und dieselben
+Filter wie die Suche, neueste zuerst) als CSV-Datei `denis-traffic.csv` herunter. Er wird jeder angemeldeten Person
+angeboten, nie einem API-Token und nie über den MSP-Kanal. Zeilen von Standorten, die Sie nicht lesen dürfen, werden
+weder geschrieben noch gezählt. Solange ein Gerätefilter mit `!` gesetzt ist, ist die Schaltfläche aus (4.10.1):
+Dieser Filter wirkt nur auf der Seite, die Datei würde also die Geräte enthalten, die er auslässt.
 
 * **Höchstens 50.000 Zeilen.** Der Export geht dieselben Scheiben wie die Suche durch, mit einem größeren Budget (400
-  Scheiben, 2 Millionen Zeilen oder 30 Sekunden; beste Vermutung, noch zu messen) und einer längeren Pause zwischen den
-  Scheiben, sodass er die Datenbank nie lange hält. Eine Datei, die nicht alles Passende enthält, endet mit einer
-  Kommentarzeile, die sagt, warum: `# Incomplete: stopped at 50000 lines ...` oder `# Incomplete: the search budget was spent;
-  relations and names last seen before 2026-12-12T09:14:00Z, and connection lines started before it, were not searched ...`
-  (eine Verbindungszeile wird nach ihrem Beginn eingeordnet). Verengen Sie die Filter oder den Zeitraum und exportieren Sie
-  erneut.
+  Scheiben, 2 Millionen Zeilen oder 30 Sekunden; beste Vermutung, noch zu messen) und einer längeren Pause zwischen
+  den Scheiben, sodass er die Datenbank nie lange hält. Eine Datei, die nicht alles Passende enthält, endet mit einer
+  Kommentarzeile, die sagt, warum: `# Incomplete: stopped at 50000 lines ...` oder `# Incomplete: the search budget
+  was spent; relations and names last seen before 2026-12-12T09:14:00Z, and connection lines started before it, were
+  not searched ...` (eine Verbindungszeile wird nach ihrem Beginn eingeordnet). Verengen Sie die Filter oder den
+  Zeitraum und exportieren Sie erneut. Die 30 Sekunden zählen nur das Lesen der Datenbank, nicht die Zeit, die Ihr
+  Browser zum Empfangen der Datei braucht (4.10.1); eine Übertragung von mehr als einer halben Stunde endet mit `#
+  Incomplete: the transfer took too long ...`.
+* Eine Beziehung oder ein Name wird danach eingeordnet, wann sie **zuletzt gesehen** wurden. Was während des
+  Schreibens der Datei erneut gesehen wird, bevor es an der Reihe war, rückt in eine Zeit, die der Export schon hinter
+  sich hat, und ist nicht in der Datei; dasselbe gilt für die älteren Seiten einer Suche. Eine neue Suche oder ein
+  neuer Export zeigt es. Verbindungszeilen behalten ihren Platz, weil sich ein Beginn nicht ändert.
 * Kann die Datenbank mittendrin nicht gelesen werden, **schlägt** der Download **fehl** (der Browser zeigt einen Fehler); er
   endet nie als kürzere Datei, die vollständig aussieht. Ein Fehler vor der ersten Zeile ist eine Fehlerantwort
   (`traffic_unavailable`).
@@ -367,4 +383,4 @@ Dauer und eine Spalte Beendet (das Detail des Datensatzes zeigt beides), ein Sei
 hat `end`), und für das Protokoll nach Inhalt (die API hat `proto_name`), sowie die Verbindungszeilen im eigenen Abschnitt
 Datenverkehr eines Geräts.
 
-<!-- source-sha256: 60c3c2dcdd4018c0d1d6c46b383e44aac2c153883d4c9ea2c0ffab63af88151b -->
+<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->

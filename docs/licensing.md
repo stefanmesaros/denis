@@ -113,6 +113,27 @@ before installation IDs existed are not tied to one and keep working exactly as 
 Expiry is judged against a licensing clock that never runs backwards: setting the system clock back
 does not extend a license. Small corrections (NTP and the like, up to 10 minutes) are tolerated.
 
+**When the clock of the server jumps ahead** by more than 31 days (4.10.1), the date may simply be wrong, for example
+after an empty clock battery. DENIS then does not take the new time over by itself: the license goes on being judged by
+the time DENIS has counted, so one start in the year 2030 does not make a valid license expire. The new time is taken
+over when one of these confirms it:
+
+* **A time server** that gives the same time as the server (at most 10 minutes apart). It is asked over NTP (UDP port
+  123) and only while the time is in doubt, at most once an hour; `time.cloudflare.com` unless you enter another one in
+  the box, for example your own. An empty field asks none. It is never asked with `--passive-only` (also not with
+  `--no-capture`, nor in the OT profile without `--active`), and only where the outbound policy allows it. NTP answers
+  are not signed; the answer is used for the license only and does not change the clock of the server.
+* **An administrator.** Settings, System, License shows both times and asks whether the time of the server is right. The
+  answer needs the administrator's password and is written to the audit log.
+
+If the clock is corrected instead, nothing remains of the jump.
+
+A confirmed time is recorded, and license time never goes back before it. If a wrong time was confirmed, a new license is
+needed: its days count from when it is installed. An installation whose license time a wrong date had already moved ahead
+before 4.10.1 is put right once when a time server confirms the present time; without a time server it needs a new license.
+A server that was really switched off for more than 31 days is asked about as well; until somebody answers, those days do
+not count against the license.
+
 **Devices are counted across the whole installation**: everything this console holds (its own devices, every
 agent's, and the sites relayed into it from another DENIS with `denis run --report-to`) and every tenant inside the
 installation (below).
@@ -129,6 +150,14 @@ own** while the MSP's license is valid. It is shown as **Licensed through <MSP>*
   successful exchange, measured on the customer's licensing clock: if the link is down, the console stays covered for
   two weeks and shows a banner after a day of silence. Coverage keeps working when the customer presses Disconnect
   (that cuts management, not licensing). Nothing needs a network connection to the vendor, so air-gapped installs work.
+* **The vendor confirms the MSP (4.10.1).** The MSP's own signature only says that the MSP covers the customer. A customer
+  **installed with 4.10.1 or newer** also needs a certificate the vendor signed for the MSP's link key, with the same key every
+  license is signed with. It comes with the MSP's answer, so nothing here goes online either. Without it (or after its
+  date) the customer has the 30-day trial below, and Settings, License says to ask the MSP. An installation from before
+  4.10.1 keeps its coverage without the certificate and only shows that the MSP is not confirmed.
+  **The MSP** runs `denis msp coverage` on its master, sends the link key it shows to the vendor, and stores the file that
+  comes back with `denis msp coverage --set <file>`. After `denis msp key rotate`, customers that were already confirmed stay
+  confirmed; customers paired from then on need a certificate for the new key. Renew it with the license.
 * **What the MSP counts.** The MSP's master adds up its own active devices, the active devices reported by its covered
   customers and those of its tenants, against its cap. A customer that holds a **valid license of its own** uses it and
   is not counted in the pool. If the customer also mirrors its devices with `--report-to`, the larger of the reported

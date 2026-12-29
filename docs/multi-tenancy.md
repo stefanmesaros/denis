@@ -45,7 +45,9 @@ suspension stops new work and never the way back: the one that releases enforcem
 time ends, and the one that compares the action ledger with the equipment. A block set for an hour still
 ends after the hour while the tenant is suspended. From 4.6.2 the second one only reads and releases while the tenant
 is suspended (or no longer in the control store): a block that was weakened on the device is not put back, and the
-action says why (*This tenant is suspended*). Nothing is deleted, and the agents
+action says why (*This tenant is suspended*). Since 4.10.1 this also holds when
+DENIS is started while a tenant is suspended: the tenant is loaded with only those two jobs running, and a resume needs
+no restart. Nothing is deleted, and the agents
 keep their spool and send it after a resume. `resume` accepts the agents again at once and starts the
 jobs that can be rebuilt; the few that own something that cannot be rebuilt (one-off tasks) stay
 stopped until the next restart of DENIS.
@@ -63,9 +65,10 @@ denis tenant limit acme ingest.agent_backup_quota_mb     # no value: back to the
 
 | Key | Meaning | Default |
 |---|---|---|
-| `ingest.max_concurrent_applies` | Agent reports applied (or waiting for the tenant's apply lock) at once. More are answered `429` with `Retry-After`; agents retry. Read at start. | 4 (1-64) |
+| `ingest.max_concurrent_applies` | Agent reports applied (or waiting for the tenant's apply lock) at once. More are answered `429` with `Retry-After`; agents retry. One agent has at most one of them (4.10.1). Read at start. | 4 (1-64) |
 | `ingest.max_requests_per_minute` | Requests per minute for one agent token (`429` beyond it). `0` = no limit. | 120 |
 | `ingest.agent_backup_quota_mb` | Total size of the backups this tenant's agents may upload (counting what pruning to the keep count frees). Past it an upload gets `507` and Health shows a warning to that tenant. `0` = no limit. A single upload is still capped at 500 MiB. | 20480 |
+| `storage.own_backups_max` | How many own backups the tenant may have, by hand and by schedule together, in every place (4.10.1). At the limit a backup by hand is refused (`507`, code `tenant_backup_limit`), and a scheduled one takes the place of the oldest scheduled one (when there is none, it is refused and reported as a failed backup). Lowering the limit removes nothing. Independent of it, no backup is made that would leave less than 5 % of the disk (at most 5 GiB) free. `0` = no limit. | 30 |
 | `egress.allow` | Addresses, CIDR networks or host names the tenant's integrations may reach although they are private (see below). | empty |
 
 The limits apply to a running DENIS within seconds. If the control store cannot be read for a moment, the tenant keeps the limits and the allow-list it had (a read error is never taken for "nothing set"), a suspend or resume is still applied, and Health shows *Tenant limits from the control store* after three failed looks in a row; the next successful look applies the current values. If it cannot be read when DENIS starts, the tenant starts with the built-in defaults and no extra allow-list (the most restrictive state the code has; nothing is widened) until it can. An upload is streamed to disk (never held whole in
@@ -98,14 +101,37 @@ denis tenant import acme --from acme-2026-10-01.db --name "Acme"
 is up, openable with `denis serve --db`, runnable as its own installation, or imported elsewhere.
 `default` exports the installation's own database. `import` brings a standalone database (an
 installation's `denis.db`, a backup, another installation's export) in as a new tenant; the source
-file is never changed. An imported customer's agents need their existing token rewritten with the
+file is never changed. Everyone signs in again after an import (from 4.10.1); accounts and passwords are as they were when
+the file was made, so go through them if any was switched off or changed since. An imported customer's agents need their existing token rewritten with the
 tenant's prefix (`dat_<id>_…` instead of `dat_…`) — tokens are stored hashed, so DENIS cannot do
 this for you.
 
-**Removing a tenant.** `denis tenant delete acme --yes` removes the registration (console host names, limits, operator
+**Removing a tenant.** Stop DENIS first (the command refuses while it runs). `denis tenant delete acme --yes` removes the registration (console host names, limits, operator
 memberships) and renames the tenant's database file to `acme.db.deleted`; delete that file yourself when you are sure.
 On a PostgreSQL installation (`--database-url`, Experimental) it drops the tenant's schema and role with everything in
-them, for good. `default` cannot be deleted.
+them, for good. `default` cannot be deleted. Since 4.10.1 the tenant's folders (its backups and those of its agents, in
+every place for backups) are renamed too, to `acme.deleted-<time>`; a place whose disk is not there is named, and is left
+for you to clean. The deletion is in the audit log of the installation (`tenant.delete`).
+
+When enforcement actions of the tenant are still in force on its equipment (blocks, quarantines, ports), DENIS never
+releases them once the tenant is gone, so since 4.10.1 the command stops and asks you to choose:
+
+* `denis tenant delete acme --yes --release-first`: the command releases each action, reads the device
+  back, counts again what is in force and then deletes the tenant. If one cannot be released (a device that does not
+  answer) or the count is not zero, nothing is deleted, and DENIS tries it again after it starts.
+* `denis tenant delete acme --yes --leave-actions-in-force`: deletes the tenant and leaves the actions on the equipment
+  for good; you undo them there by hand. The number is written to the audit log.
+
+If a tenant is no longer in the list of tenants but its database file (on PostgreSQL: its schema) is still there, the
+command cannot count its actions and deletes nothing. Check its equipment, then add `--delete-uncounted` (4.10.1).
+
+You can also release them in the tenant's console first. The release was tested against stand-ins, not on real equipment
+through this command (it uses the same path as the release of a timed action).
+
+**Using an id again (4.10.1).** `denis tenant add` and `denis tenant import` refuse an id while files of an earlier tenant
+with that id are there, and name them: a new customer never sees the backups of the one before. A running DENIS that
+still holds the deleted tenant does not serve the new one from it: the new tenant's console answers `503
+tenant_not_running` and its agents get `503` until DENIS is restarted.
 
 **Tenants in PostgreSQL (Experimental).** `denis tenant move-to-postgres --database-url ...` copies the control store
 and the tenants' SQLite files into the database of an installation that runs with `--database-url`, so a pair of nodes
@@ -115,10 +141,11 @@ table is checked afterwards, and the command can be run again after an interrupt
 
 **Secrets from another installation are not carried over.** Sealed secrets (connector credentials,
 channel webhooks and passwords, AI keys) can only be read with the key of the installation that
-sealed them. On import, and at every later start of the tenant, a secret this installation cannot
-read is removed and listed as "enter again" (Settings shows what is missing, the same notice as after
+sealed them. On import, a secret this installation cannot read is removed and listed as "enter again" (Settings shows what is missing, the same notice as after
 restoring a backup), and an audit entry `tenant.secrets.reentry_required` names them. It never stops
-the import or the start-up. Secrets that do decrypt (an export from this same installation) are kept.
+the import. Secrets that do decrypt (an export from this same installation) are kept. At a later start nothing is removed
+because of a wrong key: when a tenant's data key does not open with the current `secrets.key`, or that file is missing,
+the tenant is not opened (503) and its database stays as it is until the right key is back (4.10.1).
 
 **A database knows which tenant it belongs to.** Each tenant database carries its tenant id (stamped when
 the tenant is created or imported; older databases are stamped at their first open). A file placed in
@@ -131,7 +158,7 @@ Separate from each tenant's own users, an **operator** is a technician who works
 without having a separate login in each one:
 
 ```bash
-denis operator add alex                  # prints a random password, shown once
+denis operator add alex                  # prints a one-time password, shown once
 denis operator grant alex acme editor    # role: viewer, editor or admin
 denis operator revoke alex acme
 denis operator disable alex              # ends their sessions; enable reverses it
@@ -141,7 +168,8 @@ denis operator delete alex
 
 An operator signs in at `/operator.html` on the installation's own console, sees the tenants
 they have been granted and each one's device count, open alerts, sites and last agent report, and
-opens one to work inside it with the granted role. That tenant's own audit log records them as
+opens one to work inside it with the granted role. An operator who has a second factor sees these figures only after
+proving it in this session (4.10.1). That tenant's own audit log records them as
 `operator:<name>`, not as one of the tenant's own users; the tenant's own sign-in policy (SSO,
 required 2FA) does not apply to them, and they cannot use the tenant's own account pages. Access
 is re-checked on every request, so a revoke or disable takes effect immediately, not at next
@@ -189,13 +217,25 @@ operator reaches a customer remotely: opening an MSP customer and every request 
 enrolled factor and a proof in the current session, and dangerous requests need a proof from the last
 10 minutes. Changing the MSP's customer list needs a factor, a fresh proof and the password.
 Since 4.7.0 an operator who has a factor enrolled also proves it in the current session before working
-in a tenant of this installation (including `default`): **Open** asks for the code or the passkey
-first, and every request into the tenant without a proof in the session is refused with the code
-`operator_stepup_required`. An operator without a factor still opens a tenant of this installation
-with the password alone. Factors can be enrolled and proved only where remote customer management is
-switched on (its key protects the app codes). When it is switched off later, an operator who has a factor
-enrolled is refused (`operator_stepup_required`) until it is switched on again or the factors are removed:
-the factor is never skipped. `denis operator reset-factors <name>` removes an operator's factors. Proof times are kept in memory
+in a tenant of this installation (including `default`). Since 4.10.1 the operator page asks for it right
+after the password: until the proof it shows no customer, tenant or figure, and every other request of
+that session is refused (code `stepup_required` on the operator page's own routes, `operator_stepup_required` in the
+console of a tenant).
+
+**Requiring it.** `denis operator require-factor on` asks every operator for a second factor, also for
+the tenants of this installation: one without it can only set it up (`operator_second_factor_required`).
+An installation whose first operator is made with 4.10.1 or newer starts with it on; an existing one stays
+as it is until you switch it on (the Technicians card says so). While it is off, an operator without a factor
+still opens a tenant of this installation with the password alone, so let every operator enrol one. `off` takes
+it back, and without a word the command says what is set. A factor can be set up and proved also with remote
+customer management switched off; it needs only the installation's secret key. Setting up the first factor of an
+operator is announced on every notification channel, because until then the password alone is enough to do it.
+
+`denis operator reset-factors <name>` removes an operator's factors and, since 4.10.1, signs them out everywhere. Wrong codes lock the session they
+were typed in, and 25 wrong ones of all sessions together lock the operator's other sessions (with an
+announcement: somebody may know the password), never one that has proved a factor before. An operator keeps
+at most 20 sessions; a further sign-in ends the oldest. What `denis operator` changes from the shell is in
+the installation's audit log like a change made in the console (`msp.technician.*`, by `command line`). Proof times are kept in memory
 only, so a restart or a failover asks for a new proof. See [MSP management](msp-management.md).
 
 ## What isolation means in practice
@@ -234,10 +274,11 @@ installation; more works but these limits start to matter.
   not open here, so those people's codes are refused. The import's audited notice
   (`tenant.secrets.reentry_required`) lists both; reset each listed authenticator app (*Users*, or
   `denis user reset-mfa`) so the person sets it up again.
-* **Disk use is only partly bounded.** Agent backups have a per-tenant byte quota; a tenant's own data
+* **Disk use is only partly bounded.** Agent backups have a per-tenant byte quota, a tenant's own backups are limited in number, and no
+  backup is made that would leave less than 5 % of the disk (at most 5 GiB) free; a tenant's own data
   growth is limited by its retention settings, not by a size cap, so one tenant can still fill the
   disk for all.
-* **A new tenant, and a resumed one that was suspended at start, need a restart** to start their
+* **A new tenant needs a restart** to start its
   jobs and console (tenants are loaded when DENIS starts). `denis tenant delete` removes a tenant (above).
 * **Shared enrichment data.** Reverse DNS and GeoIP lookups are installation-wide, by design.
 * **No link to a tenant's console in mails.** `--public-url` is the `default` tenant's address. A
@@ -247,6 +288,13 @@ installation; more works but these limits start to matter.
   (a schema and a database role each) and both nodes of a pair run them; tenants still in SQLite files are refused at
   start until `denis tenant move-to-postgres` has copied them. Not measured with many tenants yet. See
   [High availability](high-availability.md#the-control-schema-and-tenant-schemas-on-postgresql-44).
+* **A loopback name from elsewhere reaches no tenant** (4.10.1): with tenants, a request whose `Host` is `localhost` or a
+  loopback address belongs to the default tenant only when it comes from the computer itself (or DENIS listens on loopback
+  only). Behind a published container port the request comes from the container network and gets a 404 that says so: start
+  DENIS with `--allowed-host localhost` (`DENIS_ALLOWED_HOSTS`), and publish the port on `127.0.0.1` only.
+* **Accounts a technician made stay** (4.10.1): an account that an operator's technician made in a tenant's console does
+  not end when the technician leaves. The Users page marks it ("made by a technician who has left"); the tenant's
+  administrator decides. Accounts made before 4.10.1 have no mark (the audit log names their maker).
 * **Reverse proxies must pass the host name through** (`proxy_set_header Host $host;`). A proxy that
   rewrites the host to `127.0.0.1` sends every tenant's traffic to the default console, where the
   credentials do not match (it fails closed, but nobody can sign in).
@@ -265,4 +313,4 @@ installation; more works but these limits start to matter.
 Explanations that used to be printed on the console screens. The console shows a short version behind the small (i) button after the label it explains; "More in the docs" in it leads here.
 
 * A row per site (device count, open alerts, last report). Useful once you manage more than a couple of sites — an MSP with several customers, or one business with several branches.
-* How many of each customer's uploaded backups this install keeps (older ones are removed automatically). Only relevant once customers push backups here.
+* How many of each customer's uploaded backups this install keeps: the newest one of each day first, then further ones (4.10.1); what goes over the number is removed automatically. Only relevant once customers push backups here.

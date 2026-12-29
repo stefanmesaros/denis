@@ -4,7 +4,7 @@
 
 Stav: **Experimentálny.** Všetko nižšie bolo postavené podľa zverejnenej referencie príkazov ASA od Cisco a skontrolované proti skriptovanému simulovanému ASA vo vlastných testoch DENIS. Nikdy to nebežalo proti skutočnému ASA. Správanie výrobcu, ktoré je stále neoverené, je uvedené nižšie v časti *Overené a neoverené*.
 
-Laboratórne použitie: každá akcia tohto konektora je povolená len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* aj *Povoliť experimentálne vynucovacie akcie* v *Nastavenia → Politika reakcie*. Tento konektor je nový vo verzii 4.1 a nemá staršie tlačidlo blokovania. Všetko prechádza dialógom Reagovať: plán, ktorý si prečítate, potvrdenie, časový limit (predvolene jedna hodina) a uvoľnenie, ktoré DENIS urobí aj sám, keď čas uplynie.
+Laboratórne použitie: každá akcia tohto konektora je povolená len vtedy, keď administrátor zapol *Povoliť experimentálne konektory (laboratórne použitie)* aj *Povoliť experimentálne akcie (laboratórne použitie)* v *Nastavenia → Politika reakcie*. Tento konektor je nový vo verzii 4.1 a nemá staršie tlačidlo blokovania. Všetko prechádza dialógom Reagovať: plán, ktorý si prečítate, potvrdenie, časový limit (predvolene jedna hodina) a uvoľnenie, ktoré DENIS urobí aj sám, keď čas uplynie.
 
 Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre lokálnu slučku, nešpecifikovanú, všesmerovú alebo multicastovú adresu, pre samotný DENIS a pre bránu, pre DNS a adresárové servery, pre všetko v *protected networks* konektora a v *Tieto IP adresy nikdy neblokovať*, pre adresu, cez ktorú sa dostávate ku konzole, a pre každú adresu samotného ASA (jeho rozhrania, rozhranie na správu a standby adresu failover páru, ktoré DENIS zakaždým číta z ASA).
 
@@ -50,7 +50,7 @@ Príkazy sú CLI ASA; skôr než sa na ne spoľahnete, overte ich v dokumentáci
 3. **Blokovacia skupina a vaše vlastné pravidlo.** `object-group network DENIS-BLOCK` (skôr než ju DENIS použije, musí mať aspoň jedného člena: DENIS odmietne pridávať do prázdnej skupiny; pridajte zástupný, napríklad sieťový objekt pre `192.0.2.255`) a **vaše vlastné** prístupové pravidlo, ktoré skupinu zakazuje, vysoko v zozname, ktorý používa vaše rozhranie: `access-list OUTSIDE_IN extended deny ip object-group DENIS-BLOCK any` (a to isté so skupinou ako cieľom, ak chcete zastaviť prevádzku k nej).
 4. **Karanténa (voliteľná).** Druhá `object-group network` (so zástupným členom) a **vaše vlastné prístupové pravidlá**, ktoré ju používajú: povoľte, čo zariadenie v karanténe potrebuje (DHCP, DNS, NTP, nápravný server), a zvyšok zakážte. DENIS tieto pravidlá nikdy nevytvára, nekontroluje ani neupravuje.
 5. **Blokovanie tokov (voliteľné).** Uveďte rozšírený prístupový zoznam, na ktorého vrch smie DENIS dávať zakazujúce riadky. Musí byť viazaný na rozhranie cez `access-group <list> in interface <name>` (alebo `global`). DENIS odmietne zoznam, ktorý takto viazaný nie je, a zoznam viazaný aj s `control-plane`. Riadok zastaví len prevádzku, ktorá vstupuje do rozhrania, na ktoré je zoznam viazaný, a len **nové** spojenia: otvorené zostanú otvorené (použite aj *Ukončiť relácie*). *Povoliť DENIS vytvárať zakazujúce pravidlá na tomto firewalle* zaškrtnite len vtedy, keď prijímate, že DENIS na tomto ASA zapisuje riadky prístupového zoznamu. Predvolene je vypnuté a kým je vypnuté, DENIS žiadne pravidlo toku nevytvorí. Jeho zapnutie vyžaduje znova vaše heslo, ako zapnutie vynucovania.
-6. **V DENIS** (*Sieť → Zariadenia → Pridať konektor → Cisco ASA*): **Adresa zariadenia**, **Port SSH**, **SSH používateľské meno** a **SSH heslo** (zapečatené ako `nac.asa.password`), **blokovacia skupina objektov**, voliteľná karanténna skupina, prístupový zoznam a kontext a nastavenia kľúča hostiteľa nižšie.
+6. **V DENIS** (*Sieť → Sieťové prvky → Pridať konektor → Cisco ASA*): **Adresa zariadenia**, **Port SSH**, **SSH používateľské meno** a **SSH heslo** (zapečatené ako `nac.asa.password`), **blokovacia skupina objektov**, voliteľná karanténna skupina, prístupový zoznam a kontext a nastavenia kľúča hostiteľa nižšie.
 
 ## Kľúče hostiteľa
 
@@ -58,7 +58,9 @@ Overovanie je predvolene **zapnuté**: DENIS spúšťa `ssh` s `StrictHostKeyChe
 
 ## Ako DENIS komunikuje s ASA
 
-Každé volanie otvorí jednu reláciu SSH vlastným `ssh` hostiteľa (`-tt`, jeden pokus o heslo, žiadny agent, žiadny konfiguračný súbor používateľa, `TERM=dumb`), prihlási sa, nastaví `terminal pager 0` a `terminal width 511`, urobí svoju prácu a zavrie ju. Heslo sa odovzdá podriadenému procesu len cez jeho prostredie (`sshpass -e`), nikdy na príkazovom riadku. Každé čakanie má termín (25 sekúnd na príkaz, 60 sekúnd na `write memory`, 4 minúty na celú reláciu), odpoveď príkazu sa orezáva na 2 MB a relácia, ktorá sa zastaví na otázke (`[confirm]`, heslo, `--More--`), sa ukončí a nikdy sa na ňu neodpovedá. Riadok, ktorý DENIS posiela, obsahuje len písmená, číslice a interpunkciu mena alebo adresy, nikdy otáznik (ktorým sa ASA žiada o pomoc). Mená, ktoré sa dostanú na príkazový riadok (skupiny, zoznam, kontext), sú pri ukladaní nastavení obmedzené na písmená, číslice, bodky, pomlčky a podčiarkovníky.
+DENIS spúšťa `ssh` a `sshpass` iba zo systémového priečinka a iba vtedy, keď program aj jeho priečinok patria používateľovi root a nikto iný do nich nesmie zapisovať (4.10.1). Program nainštalovaný vo vlastnom priečinku používateľa, napríklad `sshpass` z Homebrew na macOS, sa s týmto dôvodom odmietne.
+
+Každé volanie otvorí jednu reláciu SSH vlastným `ssh` hostiteľa (`-tt`, jeden pokus o heslo, žiadny agent, žiadny konfiguračný súbor používateľa, `TERM=dumb`; `ssh` aj `sshpass` musia byť v systémovom priečinku a patriť používateľovi root, takže `sshpass` z Homebrew na macOS sa odmietne, 4.10.1), prihlási sa, nastaví `terminal pager 0` a `terminal width 511`, urobí svoju prácu a zavrie ju. Heslo sa odovzdá podriadenému procesu len cez jeho prostredie (`sshpass -e`), nikdy na príkazovom riadku. Každé čakanie má termín (25 sekúnd na príkaz, 60 sekúnd na `write memory`, 4 minúty na celú reláciu), odpoveď príkazu sa orezáva na 2 MB a relácia, ktorá sa zastaví na otázke (`[confirm]`, heslo, `--More--`), sa ukončí a nikdy sa na ňu neodpovedá. Riadok, ktorý DENIS posiela, obsahuje len písmená, číslice a interpunkciu mena alebo adresy, nikdy otáznik (ktorým sa ASA žiada o pomoc). Mená, ktoré sa dostanú na príkazový riadok (skupiny, zoznam, kontext), sú pri ukladaní nastavení obmedzené na písmená, číslice, bodky, pomlčky a podčiarkovníky.
 
 DENIS spúšťa naraz jednu reláciu na konektor ASA, takže dve jeho vlastné akcie si neprekladajú čítania a zápisy.
 
@@ -99,6 +101,7 @@ Objekty a riadky, ktoré nesú značku vašej inštalácie DENIS, ale nepatria �
 
 * Len IPv4.
 * Blokovanie toku, ktorého riadky sú stále navrchu zoznamu, ktorý už nie je viazaný na rozhranie ani global (nahradený iným `access-group`), nezastaví nič: od 4.6.2 to kontrola ukazuje ako odchýlku, nie v platnosti, a uvoľnenie riadky stále odstráni. Väzba, ktorú nemožno prečítať, znamená „nedá sa určiť“.
+* Blokovanie toku, ktoré prišlo o svoju poznámku (remark) alebo o jeden zo svojich riadkov, je odchýlka (4.10.1). Zoznam, ktorý sa prečíta ako prázdny, kým tam objekty DENIS stále sú, znamená „nevie určiť“.
 * Pravidlo toku zastaví nové spojenia, ktoré vstupujú do rozhrania, na ktoré je zoznam viazaný. Nezastaví prevádzku vnútri jednej podsiete a neprerušuje otvorené spojenia.
 * Zablokovanie zariadenia a karanténa nerobia nič, kým na skupinu neodkazuje **vaše vlastné** prístupové pravidlo.
 * Naraz jedno ASA na konektor; failover pár je jeden konektor nasmerovaný na aktívnu jednotku.
@@ -130,4 +133,4 @@ na ASA stále je, alebo ktorého prístupový zoznam sa číta prázdny, kým ob
 premenované alebo prebudované), nič neodstráni a nie je „uvoľnené“: akcia zostáva otvorená (*The firewall has no group … any more*,
 *The firewall has no access list … any more*). Spätné čítanie takého uvoľnenia je „nedá sa určiť“.
 
-<!-- source-sha256: 9ff3d55473be5539591fe1db01f93af8ba472f3ed8dc0f99131e23ca500ec2ae -->
+<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->

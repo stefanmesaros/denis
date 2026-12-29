@@ -78,12 +78,14 @@ En una instalación nueva empieza con cinco fases: *Instalación*, *Abrir la con
 
 ![La primera pregunta de la guía de configuración: de dónde obtiene DENIS su red, con controlador, red propia, puerto espejo y datos de ejemplo para marcar](../../docs/img/start-question.png)
 
-1. **¿De dónde obtengo mi red?** (solo instalaciones nuevas; en una actualizada está tras *Cambiar cómo obtiene DENIS su red*.)
-   Marque todo lo que tenga: un **controlador o cortafuegos** que DENIS pueda leer (UniFi, Meraki, Omada, FortiGate, MikroTik,
-   Proxmox, Hyper-V, un controlador inalámbrico Cisco 9800), la **red propia de la máquina** (siempre activada), un **puerto espejo
-   (SPAN)** o **datos de ejemplo** (una empresa inventada, claramente marcada). Después responda si DENIS puede preguntar a los
-   dispositivos de esta red quiénes son (ARP y ping cada cinco minutos; a los dispositivos industriales nunca se les hace ping).
-   Sus respuestas se conservan si cierra la página.
+1. **¿De dónde obtengo mi red?** (solo instalaciones nuevas; en una actualizada está tras *Cambiar cómo obtiene DENIS
+   su red*.) Marque todo lo que tenga: un **controlador o cortafuegos** que DENIS pueda leer (UniFi, Meraki, Omada,
+   FortiGate, MikroTik, Proxmox, Hyper-V, un controlador inalámbrico Cisco 9800), la **red propia de la máquina**
+   (siempre activada), un **puerto espejo (SPAN)** o **datos de ejemplo** (una empresa inventada, claramente marcada).
+   Después responda si DENIS puede preguntar a los dispositivos de esta red quiénes son (ARP y ping cada cinco
+   minutos; a los dispositivos industriales nunca se les hace ping). Sus respuestas se conservan si cierra la página.
+   Cuando las cambia más tarde, la página parte de lo que DENIS hace ahora (también cuando eso se cambió en Ajustes),
+   y el sondeo cambia solo si usted cambia su respuesta (4.10.1).
 2. **Leer su controlador** (si lo marcó). Elija el producto, cree una clave o una cuenta de solo lectura como dice la página, pulse
    *Probar conexión* y después *Guardar y leer*. DENIS solo lee la lista de clientes y dispositivos; no cambia nada en el
    controlador, y desde aquí no se puede bloquear nada. Los productos cuya lectura no se ha comprobado en equipo real están marcados
@@ -99,7 +101,7 @@ En una instalación nueva empieza con cinco fases: *Instalación*, *Abrir la con
    * *DENIS observa su red*: una interfaz de captura está en marcha (no se muestra en una consola que solo ve una copia).
    * *Su lista de dispositivos*: DENIS ha visto al menos un dispositivo real (los dispositivos de ejemplo nunca cuentan).
    * *Recibir avisos de alertas*: un canal de notificación activado (una exportación a syslog o SIEM por sí sola no avisa a nadie).
-   * *Leer un conmutador (solo lectura)*, opcional: un switch añadido y leído una vez, con una comunidad SNMP de solo lectura o un
+   * *Leer un switch (solo lectura)*, opcional: un switch añadido y leído una vez, con una comunidad SNMP de solo lectura o un
      usuario SNMPv3. El paso ofrece los **contadores de tráfico y de errores** (*Experimental*, como en *Red → Equipos*): los lee,
      nunca los escribe, este servidor de DENIS desde la dirección de gestión del switch, así que un switch de un sitio remoto necesita
      una ruta o una VPN hasta él. Solo se muestra a un administrador de toda la instalación.
@@ -111,9 +113,10 @@ En una instalación nueva empieza con cinco fases: *Instalación*, *Abrir la con
    En **Cuando tenga tiempo** (cerrado hasta que los primeros pasos estén hechos u omitidos): lo que nada gestiona, la seguridad de
    inicio de sesión, sus compañeros, las copias de seguridad y los informes, poner nombre a sus tres dispositivos más importantes, leer un
    controlador y un puerto espejo (ambos opcionales) y su marca (opcional).
-5. **Su red, primer vistazo.** Tres cifras (dispositivos, dispositivos desconocidos, dispositivos que ninguna herramienta de gestión
-   conoce), lo que DENIS **no** está viendo (por ejemplo: sin un puerto espejo ve qué dispositivos existen, no con quién hablan) y lo que
-   está activado y desactivado (el bloqueo está desactivado, no se nos envía nada).
+5. **Su red, primer vistazo.** Tres cifras (dispositivos, dispositivos desconocidos, dispositivos que ninguna
+   herramienta de gestión conoce), lo que DENIS **no** está viendo (por ejemplo: sin un puerto espejo ve qué
+   dispositivos existen, no con quién hablan) y lo que está activado y desactivado (si DENIS bloquea por sí solo,
+   según esté ajustado; está desactivado salvo que un administrador lo haya activado; no se nos envía nada).
 
 ![El primer vistazo de la guía de configuración: las cinco fases, la lista de comprobación, tres cifras, lo que DENIS no ve y lo que está activado y desactivado](../../docs/img/start-first-look.png)
 
@@ -136,16 +139,18 @@ sitios que puede leer. Un switch que este servidor no puede leer aparece como *P
 entonces no se conoce. Las líneas de switch proceden del
 [estado de los puertos](switches.md#salud-de-puertos-tráfico-errores-y-reinicios-experimental-460) (Experimental).
 
-**El resumen semanal.** Si lo activa (en Inicio o en *Alertas externas*), DENIS envía un correo a la semana con recuentos: dispositivos
-nuevos y desconocidos, alertas por gravedad, lo que no pudo ver y lo siguiente que hacer. No contiene direcciones de dispositivos. El
-enlace que incluye abre su consola y requiere iniciar sesión. El resumen está **solo en inglés**; la consola sí está traducida.
-*Enviar uno ahora* lo envía de inmediato; el día y la hora los fija usted. Las rutas que hay detrás se enumeran en la [API](api.md#todas-las-rutas).
+**El resumen semanal.** Si lo activa (en Inicio o en *Alertas externas*), DENIS envía un correo a la semana con
+recuentos: dispositivos nuevos y desconocidos, alertas por gravedad, los incidentes abiertos (como en la página
+Incidentes), lo que no pudo ver y lo siguiente que hacer. No contiene direcciones de dispositivos. El enlace que
+incluye abre su consola y requiere iniciar sesión. El resumen está **solo en inglés**; la consola sí está traducida.
+*Enviar uno ahora* lo envía de inmediato; el día y la hora los fija usted. Las rutas que hay detrás se enumeran en la
+[API](api.md#todas-las-rutas).
 
 ## 3. Explorar con datos de demostración (opcional)
 
 ¿Todavía no está en una red real o quiere echar un vistazo primero? Inicie sesión como administrador, abra **Ajustes** → **Datos** →
 **Datos de demostración y restablecimiento** y pulse **Cargar datos de demostración** (o empiece con `denis demo --db demo.db load`, vea el
-README). Llena la consola con una empresa ficticia (una oficina, una nave de producción con PLC y HMI, una sede): 42 dispositivos,
+README). Llena la consola con una empresa ficticia (una oficina, una nave de producción con PLC y HMI, un sitio): 42 dispositivos,
 alertas, comunicaciones industriales, tendencias. Cada pantalla tiene algo que mirar.
 
 Los datos de demostración están claramente marcados y nunca se mezclan con sus dispositivos reales: un aviso dice que están cargados, el
@@ -192,7 +197,7 @@ denis run --db /var/lib/denis/denis.db
 denis run --public-url https://denis.example.com   # the address people type; enables passkeys over HTTPS
 denis run --threat-list bad-ips.txt --flows        # alert on contact with known-bad addresses
 denis serve --db copy.db            # look at a database (a backup, a copy) without capturing anything
-denis backup /safe/place/denis-backup.db           # verified copy of the database, while running
+sudo -u denis denis backup /safe/place/denis-backup.db --db /var/lib/denis/denis.db   # verified copy, while running (installed server)
 denis --help                        # everything
 ```
 
@@ -217,4 +222,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 
 * Una lista de lo que suele necesitar una instalación nueva: su red, la seguridad de inicio de sesión, las notificaciones, los compañeros, las copias de seguridad y su marca. Cada elemento se pone en verde cuando está realmente hecho.
 
-<!-- source-sha256: 0cf4bc198d0954fb12333b80b725c4737693b4a1c0d6ee25f01ca9c6da4918b9 -->
+<!-- source-sha256: cdb8a7b1779fa81b8b542a3de04debc7ad1ffe12227c4417825f598af2af84a5 -->

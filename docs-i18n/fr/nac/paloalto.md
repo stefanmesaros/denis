@@ -89,7 +89,7 @@ appels peuvent être répétés sans risque). Une levée, une vérification et u
 **Redémarrages.** Les tags enregistrés par l’API User-ID sont des données d’exécution, pas de la configuration. Sur un PA-220 avec PAN-OS
 10.1.14-h9, un tag enregistré était toujours là après un commit et après un redémarrage complet ; les autres modèles et versions, un basculement
 HA et un redémarrage du plan de données ne sont pas testés. DENIS vérifie donc le pare-feu régulièrement et après chaque redémarrage qu’il
-constate. Si le tag d’un blocage manque, DENIS montre l’action comme non confirmée et réenregistre le tag quand vos réglages
+constate. Si le tag d’un blocage manque, DENIS montre l’action comme non confirmée et, après un redémarrage, réenregistre le tag quand vos réglages
 le permettent.
 
 **Limites.** Les adresses enregistrées d’un pare-feu sont partagées par toutes les sources (surveillance des VM, Panorama, autres
@@ -121,7 +121,7 @@ méthode avec laquelle l’action a été faite.
 minute, et aussitôt quand la durée de fonctionnement du pare-feu montre un redémarrage, DENIS lit les adresses enregistrées du pare-feu pour ses
 tags et vérifie de nouveau la configuration du groupe. Tout est là : l’action montre quand elle a été vérifiée pour la dernière fois. Un tag manquant, ou le
 groupe ou sa règle de refus modifié : l’action est aussitôt montrée comme *non confirmée*, écrite dans le journal d’audit et notifiée. Avec
-*Enregistrer à nouveau une étiquette que le pare-feu a perdue* (activé par défaut), DENIS réenregistre alors un tag manquant, au plus trois
+*Enregistrer à nouveau une étiquette que le pare-feu a perdue* (activé par défaut), DENIS réenregistre alors un tag disparu avec un redémarrage du pare-feu, au plus trois
 fois par action et par heure, seulement tant que chaque contrôle de sécurité d’un nouveau blocage autorise encore l’appareil (interrupteur d’urgence, interrupteurs
 de laboratoire, adresses protégées, Ne pas toucher), et seule une relecture qui montre le tag rend de nouveau l’action appliquée. Cela
 ne compte pas dans la limite horaire (c’est la même action). Depuis la 4.6.0, il attend aussi pendant que DENIS installe une mise à jour
@@ -135,6 +135,11 @@ montre que DENIS n’a pas pu vérifier, avec l’heure de sa dernière preuve. 
 l’action : une action levée, expirée ou modifiée entre-temps n’est pas enregistrée de nouveau. Un résultat inchangé est écrit dans l’action au
 plus toutes les dix minutes, et un réenregistrement sauté est écrit dans le journal d’audit quand son motif est nouveau, sinon au plus une fois
 par heure.
+
+**Pour mettre fin à un blocage, levez-le dans DENIS.** DENIS ne réenregistre un tag manquant que si le pare-feu a redémarré après que DENIS y a vu
+le tag pour la dernière fois. Sans redémarrage, ou quand DENIS ne peut pas lire depuis combien de temps le pare-feu fonctionne, quelqu’un a pu
+désenregistrer le tag volontairement : DENIS n’y touche pas, montre l’action comme *non confirmée* avec cette raison et vous prévient (4.10.1 ;
+avant, il réenregistrait le tag dans les deux cas). Levez l’action, ou planifiez à nouveau le blocage.
 
 **Le délai propre au pare-feu (4.3, à activer, Expérimental).** Un tag enregistré sans délai reste jusqu’à ce qu’il soit
 retiré (« never expire » dans `show object registered-ip`) : si DENIS ne fonctionne pas quand un blocage se termine, le blocage reste jusqu’au
@@ -155,7 +160,7 @@ quand DENIS ne le pouvait pas. Détails :
   prolongation est refusée et l’action garde son ancienne fin (« La fin n’a pas été déplacée »). Une action dont le tag porte un délai
   ne peut pas être rendue permanente ni prolongée au-delà de 30 jours à partir de maintenant (le délai ne peut plus être enlevé) : levez-la et
   bloquez de nouveau.
-* **La prolongation redemande son propre fonctionnement (4.5.3).** La prolongation porte l’entrée de journal pour laquelle elle a été lancée et la
+* **La prolongation revérifie sa propre opération (4.5.3).** La prolongation porte l’entrée de journal pour laquelle elle a été lancée et la
   génération de prise en charge de l’action. Après l’attente des autres écritures sur le pare-feu et après la lecture des adresses enregistrées, et juste
   avant la requête d’enregistrement, DENIS vérifie que l’entrée est toujours la prolongation ouverte de cette action et que la prise en charge n’a pas changé ; si
   une entrée a été réglée ou remplacée (un second nœud, une nouvelle prolongation) ou qu’une levée a pris l’action, rien n’est envoyé. Une requête
@@ -208,22 +213,26 @@ commit normal publie les modifications en attente de *tout le monde*, DENIS ne v
    Line* None ; *REST API* tout désactivé. *Device → Administrators → Add* `denis-api` : *Role Based*, profil `denis-api-role`, un long
    mot de passe aléatoire. Dans *Device → Setup → Interfaces → Management* (ou l’interface que vous utilisez), ajoutez le serveur DENIS aux
    *Permitted IP Addresses* ; la liste s’applique à tous les administrateurs, gardez-y donc vos propres adresses. Commit.
-3. **La clé d’API.** Créez-la avec un POST, pour que le mot de passe ne soit ni dans une URL ni dans l’historique de votre shell :
+3. **La clé d’API.** Créez-la avec un POST qui lit le mot de passe sur l’entrée standard, pour qu’il ne soit ni dans une URL, ni dans l’historique de votre
+   shell, ni dans la liste des processus en cours. `fw.pem` est le certificat de l’interface de gestion du pare-feu, ou de la CA qui l’a signé
+   (exportez-le sous *Device → Certificate Management → Certificates*) :
    ```
    read -rs PW
-   curl -sk -X POST 'https://<firewall address>/api/?type=keygen' \
-        --data-urlencode 'user=denis-api' --data-urlencode "password=$PW"
+   printf '%s' "$PW" | curl -s --cacert fw.pem -X POST 'https://<firewall address>/api/?type=keygen' \
+        --data-urlencode 'user=denis-api' --data-urlencode 'password@-'
    unset PW
    ```
    La réponse porte `<key>...</key>`. Collez-la directement dans DENIS (étape 4) ; ne la conservez nulle part ailleurs. DENIS l’envoie dans
-   l’en-tête `X-PAN-KEY` et n’utilise que l’API XML. (`-k` saute la vérification du certificat pour ce seul appel ; utilisez le certificat
-   du pare-feu si vous en avez un.)
+   l’en-tête `X-PAN-KEY` et n’utilise que l’API XML. (Ne sautez pas la vérification du certificat
+   avec `-k` : le mot de passe irait à quiconque répond.)
 4. **Dans DENIS :** *Réseau → Équipements → + Ajouter un connecteur…* → *Palo Alto Networks PAN-OS* : **URL de base**
-   `https://<firewall address>`, **vsys** (`vsys1` sauf si vous en utilisez un autre), **Nom du groupe d’adresses de blocage** `DENIS-BLOCK`, **Clé
-   d’API**, **Ne jamais bloquer ces adresses IP** (les adresses propres du pare-feu, la passerelle et DENIS), **Limiter les commits à cet
-   administrateur uniquement (facultatif)** `denis-api` (renseignez-le toujours ; un blocage de flux refuse de s’exécuter sans lui), **Nom du groupe d’adresses de
+   `https://<firewall address>`, **vsys** (`vsys1` sauf si vous en utilisez un autre), **Nom du groupe d’adresses de
+   blocage** `DENIS-BLOCK`, **Clé d’API**, **Ne jamais bloquer ces adresses IP** (les adresses propres du pare-feu, la
+   passerelle et DENIS), **Limiter les commits à cet administrateur uniquement (facultatif)** `denis-api`
+   (renseignez-le toujours ; un blocage de flux refuse de s’exécuter sans lui), **Nom du groupe d’adresses de
    quarantaine (facultatif)** (vide sauf si vous avez construit ce groupe), et **Vérifier le certificat TLS** (faites
-   approuver le certificat ; ne le décochez que dans un laboratoire). Appuyez sur **Tester la connexion** : elle lit et n’écrit rien, et *Commit → Preview Changes*
+   approuver le certificat, ou collez un certificat auto-signé en PEM dans **Certificat épinglé** ; ne le décochez que
+   dans un laboratoire). Appuyez sur **Tester la connexion** : elle lit et n’écrit rien, et *Commit → Preview Changes*
    doit rester vide.
 5. **Réglages → Politique de réponse :** cochez *Autoriser les administrateurs à bloquer des appareils depuis DENIS*. Le blocage par le groupe
    d’adresses statique (le premier essai de cette étape) a aussi besoin de *Autoriser les connecteurs expérimentaux (usage en laboratoire)* ;
@@ -240,7 +249,7 @@ commit normal publie les modifications en attente de *tout le monde*, DENIS ne v
 groupe, chacun avec un commit ; l’action ne compte comme appliquée que quand DENIS a relu la configuration **en cours** et trouvé
 la modification. *Bloquer un flux* écrit une règle de sécurité de refus en haut de la base de règles (et ses objets d’adresse et de service) avec
 un commit partiel de `denis-api`. *Terminer les sessions* exécute `clear session` pour l’adresse et ne modifie aucune configuration. **Prolonger**
-fixe la nouvelle fin à partir de maintenant, et non ajoutée à l’ancienne, et demande votre mot de passe. Un commit encore en cours quand DENIS cesse
+ajoute du temps à ce qui reste ou fixe une nouvelle fin à partir de maintenant ([comment](../enforcement.md#réponses-actives)), et demande votre mot de passe. Un commit encore en cours quand DENIS cesse
 d’attendre laisse l’action *non confirmée* ; **Vérifier maintenant** ou une levée la règle. Quand le pare-feu répond à un commit
 « nothing to commit », DENIS relit la configuration en cours avant de qualifier la modification de publiée (4.6.1) : si la configuration
 en cours ne montre pas la modification de DENIS (par exemple un commit partiel pour un administrateur sous lequel la modification n’est pas
@@ -275,13 +284,13 @@ Chaque objet que DENIS crée porte `DENIS managed; owner <tag>; action <id>; by 
 
 ## Bloquer un domaine (4.5, Expérimental)
 
-Étiquettes de preuve pour cette section : **documented** (dans les pages publiées du fournisseur), **best guess** (d’après le produit ou le code d’autrui, non vérifié dans une page publiée), **verified** (essayé sur du matériel réel, avec la date). **Rien dans cette section n’est vérifié** ; elle a été construite et essayée contre l’appareil simulé de DENIS uniquement, l’action est donc Expérimentale et exige les deux interrupteurs de laboratoire.
+Étiquettes de preuve pour cette section : **documenté** (dans les pages publiées du fournisseur), **meilleure estimation** (d’après le produit ou le code d’autrui, non vérifié dans une page publiée), **vérifié** (essayé sur du matériel réel, avec la date). **Rien dans cette section n’est vérifié** ; elle a été construite et essayée contre l’appareil simulé de DENIS uniquement, l’action est donc Expérimentale et exige les deux interrupteurs de laboratoire.
 
-**Ce que DENIS écrit** (méthode `url_category`) : une **catégorie d’URL personnalisée** `denis-<tag>-<id>` de type URL List avec l’entrée `name/` (et avec *et en dessous* aussi `*.name/`), ou pour une adresse en HTTP simple avec un chemin `name/path` et `name/path/*` (best guess, d’après les règles de motifs des catégories d’URL de PAN-OS, non vérifié sur un pare-feu : une entrée sans le `/` final correspond aussi à des noms plus longs tels que `name.au`, et `*.name` est la façon dont PAN-OS écrit les noms en dessous ; une adresse web avec une requête, ou avec `*` ou `^` dans son chemin, est refusée parce que PAN-OS lit ces caractères comme des motifs), sa description portant `DENIS managed; owner <tag>; ...`, et une **règle de sécurité de refus** `denis-<tag>-<id>` (zone any vers zone any, source et destination quelconques, cette catégorie, action deny, journalisation à la fin de la session) placée **en haut** de la base de règles et vérifiée à cet endroit, puis un commit. La levée supprime la règle et la catégorie et fait un commit. Il faut *Autoriser DENIS à créer des règles de refus* et le **commit limité à un administrateur**, exactement comme pour le blocage de flux, et les mêmes règles de commit et de retour en arrière s’appliquent (DENIS annule ses propres modifications candidates quand une étape échoue).
+**Ce que DENIS écrit** (méthode `url_category`) : une **catégorie d’URL personnalisée** `denis-<tag>-<id>` de type URL List avec l’entrée `name/` (et avec *et en dessous* aussi `*.name/`), ou pour une adresse en HTTP simple avec un chemin `name/path` et `name/path/*` (meilleure estimation, d’après les règles de motifs des catégories d’URL de PAN-OS, non vérifié sur un pare-feu : une entrée sans le `/` final correspond aussi à des noms plus longs tels que `name.au`, et `*.name` est la façon dont PAN-OS écrit les noms en dessous ; une adresse web avec une requête, ou avec `*` ou `^` dans son chemin, est refusée parce que PAN-OS lit ces caractères comme des motifs), sa description portant `DENIS managed; owner <tag>; ...`, et une **règle de sécurité de refus** `denis-<tag>-<id>` (zone any vers zone any, source et destination quelconques, cette catégorie, action deny, journalisation à la fin de la session) placée **en haut** de la base de règles et vérifiée à cet endroit, puis un commit. La levée supprime la règle et la catégorie et fait un commit. Il faut *Autoriser DENIS à créer des règles de refus* et le **commit limité à un administrateur**, exactement comme pour le blocage de flux, et les mêmes règles de commit et de retour en arrière s’appliquent (DENIS annule ses propres modifications candidates quand une étape échoue).
 
-**Ce que cela fait :** tous les appareils derrière ce pare-feu sont empêchés d’atteindre le nom. Une adresse en HTTP simple avec un chemin (`http://example.com/a/b`) devient les entrées `example.com/a/b` et `example.com/a/b/*` (best guess) ; un chemin en HTTPS n’est jamais bloqué.
+**Ce que cela fait :** tous les appareils derrière ce pare-feu sont empêchés d’atteindre le nom. Une adresse en HTTP simple avec un chemin (`http://example.com/a/b`) devient les entrées `example.com/a/b` et `example.com/a/b/*` (meilleure estimation) ; un chemin en HTTPS n’est jamais bloqué.
 
-**Ce que cela ne fait pas :** PAN-OS voit le nom dans l’en-tête HTTP Host ou dans le nom de serveur TLS ; un nom de serveur chiffré (ECH) ou une connexion par adresse ne correspond pas. Les pré-règles de Panorama sont évaluées d’abord. **Inconnu :** si une catégorie d’URL personnalisée dans une règle de sécurité nécessite une licence URL Filtering sur le pare-feu (best guess : non, à confirmer sur un appareil). Demande un commit, donc des minutes sur un petit pare-feu.
+**Ce que cela ne fait pas :** PAN-OS voit le nom dans l’en-tête HTTP Host ou dans le nom de serveur TLS ; un nom de serveur chiffré (ECH) ou une connexion par adresse ne correspond pas. Les pré-règles de Panorama sont évaluées d’abord. **Inconnu :** si une catégorie d’URL personnalisée dans une règle de sécurité nécessite une licence URL Filtering sur le pare-feu (meilleure estimation : non, à confirmer sur un appareil). Demande un commit, donc des minutes sur un petit pare-feu.
 
 **Ce que nous avons essayé :** le faux pare-feu dans les tests de DENIS (création, relecture depuis la configuration en cours, levée, retrait des orphelins, refus d’une catégorie ou règle étrangère sous ce nom). Rien sur un vrai PAN-OS.
 
@@ -290,7 +299,7 @@ Chaque objet que DENIS crée porte `DENIS managed; owner <tag>; action <id>; by 
 Une modification faite par l’API XML arrive dans la configuration *candidate* et ne fait rien tant qu’un commit ne la publie pas. Un commit simple publie **tout ce qui est en attente, y compris les modifications inachevées d’autres administrateurs.** DENIS traite donc le commit comme la partie la plus importante de chaque action :
 
 * **Limitez la portée du commit.** Sous *Limiter les commits à cet administrateur uniquement*, saisissez le compte PAN-OS auquel appartient la clé d’API de DENIS. Chaque commit que DENIS fait est alors un commit partiel des seules modifications de ce compte. Un blocage de flux (il écrit une règle) **refuse de s’exécuter sans cela**.
-* **Sans la portée**, le blocage d’un appareil et la quarantaine fonctionnent quand même, le plan dit qu’un commit complet publie tout ce qui est en attente, et DENIS **refuse** quand il voit qu’un autre administrateur a des modifications en attente (`show config list changes`, **[verify]**). Vos propres modifications DENIS inachevées antérieures apparaîtraient de la même façon.
+* **Sans la portée**, le blocage d’un appareil et la quarantaine fonctionnent quand même, le plan dit qu’un commit complet publie tout ce qui est en attente, et DENIS **refuse** quand il voit qu’un autre administrateur a des modifications en attente (`show config list changes`, **[verify]**). Les modifications du compte propre de DENIS qu’un commit antérieur n’a pas publiées apparaissent de la même façon et retiennent les nouveaux blocages. Elles ne retiennent pas la levée de l’action qui les a laissées (4.10.1) : DENIS enregistre le compte sous lequel ses modifications étaient listées, et continue quand seul ce compte est listé et que les modifications listées concernent les objets de cette action (pour autant que le pare-feu les nomme ; meilleure estimation, pas vérifié sur un pare-feu). Quand le pare-feu ne les nomme pas, la levée ne continue qu’après un commit dont la réponse a été perdue. Nommer le compte dans les réglages évite la question.
 * **DENIS attend le job de commit** (jusqu’à trois minutes, en interrogeant toutes les deux secondes, et jamais au-delà de dix minutes depuis le début de l’exécution de l’action, quels que soient les temps de réponse du pare-feu) et enregistre dans les étapes de l’action sa durée. Un commit prend de quelques secondes à plusieurs minutes sur un vrai pare-feu.
 * **Un commit n’est jamais supposé.** L’action n’est *appliquée* que quand DENIS a relu la configuration **en cours** et y a trouvé la modification. Un commit encore en cours à la fin de l’attente, ou dont la réponse a été perdue, laisse l’action *non confirmée* (la ligne reste active, et une vérification ou une levée ultérieure la règle).
 * **Un commit que le pare-feu refuse, ou dont le job se termine autrement que par OK, ne publie rien.** DENIS retire alors ses propres objets candidats, pour que rien de lui ne reste à publier par le commit de quelqu’un d’autre. L’action se termine en *échec* ; si même le retrait est refusé, elle se termine en *partielle* et reste levable.
@@ -305,7 +314,7 @@ Une modification faite par l’API XML arrive dans la configuration *candidate* 
 3. **Compte d’API.** Créez un administrateur pour DENIS (un rôle prédéfini ou personnalisé) et générez sa **clé d’API**. Le rôle a besoin de l’API XML pour *Configuration* (lire et écrire les objets et, pour les blocages de flux, la base de règles de sécurité), *Commit* (et *Commit for other admins* n’est **pas** nécessaire), et *Operational Requests* (état des jobs, effacement de sessions, `show config list changes`). Limitez l’accès de gestion du compte à la machine DENIS.
 4. **vsys.** Nommez le vsys qui contient les groupes (PAN-OS a toujours au moins `vsys1`).
 5. *Réseau → Équipements* → **Palo Alto Networks PAN-OS** → **Ajouter** : URL de base, vsys, nom du groupe de blocage, clé d’API, *Ne jamais bloquer ces adresses IP* (DENIS lui-même, la passerelle, le pare-feu), *Limiter les commits à cet administrateur uniquement* (le compte de la clé d’API) et, en option, le groupe de quarantaine.
-6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles de sécurité sur ce pare-feu. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune règle tant que c’est désactivé. L’activer demande de nouveau votre mot de passe et est écrit dans le journal d’audit. Une mauvaise règle de refus peut couper du trafic.
+6. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur ce pare-feu* uniquement si vous acceptez que DENIS écrive des règles de sécurité sur ce pare-feu. C’est désactivé par défaut, et DENIS ne créera aucune règle tant que c’est désactivé ; une règle créée auparavant est quand même retirée à la levée de son action. L’activer demande de nouveau votre mot de passe et est écrit dans le journal d’audit. Une mauvaise règle de refus peut couper du trafic.
 
 ## La forme d’un blocage de flux
 
@@ -347,7 +356,7 @@ Comportements qui sont des faits du fournisseur non prouvés (marqués **[verify
 * Une règle de sécurité avec `any` comme zone source et destination est acceptée et correspond au flux quelles que soient les zones des deux hôtes.
 * `get` et `show` sur un objet qui n’existe pas répondent une réussite avec un résultat vide, ou une erreur qui dit que l’objet n’existe pas. DENIS lit les deux comme « pas là » et toute autre erreur comme « impossible à dire » (jamais comme « absent »).
 * Un groupe d’adresses statique a besoin d’au moins un membre, et un `set` sur le nœud `static` du groupe fusionne un membre sans remplacer les autres. DENIS ne retire pas sa propre entrée si elle est le seul membre et vous dit d’ajouter un membre de remplacement.
-* `show config list changes` liste les modifications en attente avec l’administrateur qui a fait chacune. Si sa réponse ne peut pas être lue, DENIS ne fait que porter la note sur le commit complet.
+* `show config list changes` liste les modifications en attente avec l’administrateur qui a fait chacune. Si sa réponse ne peut pas être lue, DENIS ne peut pas dire de qui un commit publierait les modifications : il refuse l’action avant d’écrire quoi que ce soit.
 * Un job de commit se termine avec le résultat `OK` ; tout autre résultat signifie que rien n’a été publié.
 * Un commit partiel d’un administrateur ne publie que les modifications de cet administrateur, y compris quand ce sont des objets auxquels la règle fait référence.
 * `clear session all filter source <ip>` et `... filter destination <ip>` terminent les sessions de cette adresse. PAN-OS peut répondre par une erreur quand aucune session ne correspond. DENIS signale alors l’action comme échouée (rien n’a changé) plutôt que terminée.
@@ -396,7 +405,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 - **Nom du groupe d’adresses de blocage (statique, avec commit)** : facultatif quand le groupe dynamique est défini. Le groupe d’adresses statique auquel DENIS ajoute un appareil, suivi d’un commit, qui peut prendre des minutes. C’est le repli que vous choisissez explicitement.
 - **Nom du groupe d’adresses dynamique de quarantaine (facultatif, sans commit)** : le groupe d’adresses dynamique que vous avez créé pour la quarantaine, avec exactement une correspondance : l’étiquette de quarantaine de DENIS ci-dessous. DENIS enregistre le tag pour un appareil en quarantaine et le retire quand l’action se termine, sans commit. Ce que le groupe peut atteindre est décidé par vos propres règles de sécurité. DENIS ne crée jamais de règle d’autorisation. Laissez vide pour désactiver ceci.
 - **Étiquette de quarantaine (propre à DENIS)** : laissez vide : DENIS remplit denis-quarantine- et l’étiquette à six caractères de cette installation quand vous enregistrez. Saisissez le nom enregistré, entre apostrophes droites, comme correspondance du groupe dynamique de quarantaine dans PAN-OS.
-- **Enregistrer à nouveau une étiquette que le pare-feu a perdue** : activé par défaut. DENIS lit les adresses enregistrées du pare-feu chaque minute et juste après avoir constaté un redémarrage. Quand le tag d’un blocage ou d’une quarantaine actifs manque, l’action est aussitôt montrée comme non confirmée, et avec ceci activé DENIS réenregistre le tag, au plus trois fois par action et par heure, seulement tant que chaque contrôle de sécurité autorise encore l’appareil, et l’écrit dans le journal d’audit. Désactivé : DENIS montre seulement l’action comme non confirmée et vous notifie.
+- **Enregistrer à nouveau une étiquette que le pare-feu a perdue** : activé par défaut. DENIS lit les adresses enregistrées du pare-feu chaque minute et juste après avoir constaté un redémarrage. Quand le tag d’un blocage ou d’une quarantaine actifs manque, l’action est aussitôt montrée comme non confirmée, et avec ceci activé DENIS réenregistre le tag après un redémarrage du pare-feu, au plus trois fois par action et par heure, seulement tant que chaque contrôle de sécurité autorise encore l’appareil, et l’écrit dans le journal d’audit. Désactivé : DENIS montre seulement l’action comme non confirmée et vous notifie, comme toujours quand le tag a disparu sans redémarrage.
 - **Au plus ce nombre d’adresses enregistrées** : DENIS refuse un nouveau blocage ou une nouvelle quarantaine par un groupe dynamique quand il détient déjà ce nombre d’adresses enregistrées sur ce pare-feu (200 par défaut, de 1 à 1000). La limite propre du pare-feu est partagée avec toutes les autres sources (un PA-220 en contient 1000) ; DENIS refuse aussi quand le pare-feu en est à 95 pour cent.
 - **Laisser le pare-feu retirer lui-même un tag limité dans le temps (expérimental)** (4.3) : désactivé par défaut. Une fois activé, un blocage ou une quarantaine par un groupe dynamique qui a une fin enregistre le tag de DENIS avec le délai propre au pare-feu, la fin plus 15 minutes, le pare-feu retire donc le tag de lui-même si DENIS ne fonctionne pas à la fin. DENIS lève toujours l’action à sa fin. Prolonger renouvelle d’abord le délai et est refusé (la fin reste) quand ce n’est pas possible. Une action permanente, ou de plus de 30 jours, n’a pas de délai. Expérimental : le délai lui-même a été vu fonctionner sur un PA-220 avec PAN-OS 10.1.14-h9, son utilisation par DENIS n’a pas encore été exécutée sur un pare-feu (voir « Le délai propre au pare-feu »).
 
@@ -404,8 +413,14 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.5.0 : vérifications, groupe dynamique et commits
 
-* **Le vsys est enregistré** pour chaque méthode (auparavant : seulement pour les groupes dynamiques) ; les levées et les relectures vont dans le
-  vsys dans lequel l’action a été faite. Une action faite avant la 4.5.0 utilise le réglage d’aujourd’hui.
+* **Le vsys est enregistré** pour chaque méthode (auparavant : seulement pour les groupes dynamiques) ; les levées et
+  les relectures vont dans le vsys dans lequel l’action a été faite. Une action faite avant la 4.5.0 utilise le
+  réglage d’aujourd’hui. Depuis la 4.10.1, la recherche d’objets restants d’actions terminées regarde dans le vsys et les
+  groupes des réglages actuels et dans ceux que nomment les enregistrements de DENIS pour ce connecteur (testé contre un
+  pare-feu simulé) ; pour un vsys qu’aucun enregistrement ne nomme, cherchez vous-même les objets nommés `denis-...`.
+* **Plusieurs vsys : non vérifié sur du matériel.** La commande qui met fin aux sessions ouvertes d’une adresse bloquée ne nomme aucun vsys. Sur
+  un pare-feu avec plusieurs vsys qui utilisent les mêmes adresses privées, elle peut aussi mettre fin à des sessions de cette adresse dans un
+  autre vsys (meilleure hypothèse : pas essayé sur un tel pare-feu). Elles peuvent y être rouvertes ; le blocage lui-même reste dans son vsys.
 * **Un tag qui revient.** Quand la tâche de réconciliation retrouve le tag de DENIS juste avant de le réenregistrer
   (un redémarrage qui remplit de nouveau la table, un pair HA qui se synchronise), il est pris comme l’enregistrement propre de DENIS : non enregistré deux fois,
   confirmé par le passage suivant et retiré par la levée. Il n’est marqué comme celui de quelqu’un d’autre (`lost_to_other`) que quand
@@ -419,7 +434,17 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
   a disparu des deux clôt l’action. Seules les règles de refus propres à cette installation comptent au-dessus de la règle de DENIS.
 * **Le commit de quelqu’un d’autre.** Quand le commit de DENIS est refusé après qu’un autre commit (d’un administrateur, un envoi Panorama)
   a déjà publié la modification à moitié faite de DENIS, l’action reste ouverte (non confirmée) et sa levée valide le retrait,
-  au lieu de se clore comme « rien n’a été modifié » (best guess sur la temporisation ; la vérification lit la configuration en cours).
+  au lieu de se clore comme « rien n’a été modifié » (meilleure estimation sur la temporisation ; la vérification lit la configuration en cours).
 * Quand le pare-feu ne peut pas être joint pour demander qui a des modifications en attente, le refus nomme désormais l’erreur de transport.
 
-<!-- source-sha256: 026d67f6920770d502c50cb1e3a9050ec81082908675c94659faa0d5788f1cad -->
+## 4.10.1 : ce qui compte comme disparu
+
+* **Groupe d’adresses (statique) :** l’objet de DENIS dans le groupe actif avec une autre adresse est un écart ; un
+  objet qui n’est que dans la configuration candidate est « pas encore validé par commit » ; seul un objet absent des
+  deux ferme l’action.
+* **Groupe dynamique :** une étiquette encore enregistrée alors que le groupe ne liste pas l’adresse, ou que la règle
+  de refus ne bloque plus, est un écart. Seule une étiquette qui n’est plus enregistrée compte comme perdue.
+* **Blocages de flux et d’adresse web :** une règle parmi plusieurs qui manque dans la configuration active est un
+  écart.
+
+<!-- source-sha256: 61b442ccaed91b0028c0663e7567300c594b2c842a12f7c7dd736adb2adb638f -->

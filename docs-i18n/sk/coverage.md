@@ -24,13 +24,18 @@ karte zdroja). Čo bolo skontrolované a voči čomu, je v časti [čo bolo over
 
 | Kontrola | Kto na ňu odpovedá | Pokryté, keď priradený záznam… | S problémom, keď… | Platí pre |
 |---|---|---|---|---|
-| **MDM** | Intune, Jamf Pro | existuje a je čerstvý | Intune ho hlási ako nevyhovujúci | počítače, notebooky, mini PC, tenké klienty, telefóny, tablety |
+| **MDM** | Intune, Jamf Pro | existuje a je čerstvý | Intune ho hlási ako nevyhovujúci (zariadenie, ktoré Intune ešte neposúdil alebo ktoré má dobu odkladu, sa nepočíta) | počítače, notebooky, mini PC, tenké klienty, telefóny, tablety |
 | **Adresárová služba** | Entra ID, Active Directory | existuje a je čerstvý | záznam v Entra je iba *registrovaný*, nie pripojený (joined) | počítače, notebooky, mini PC, tenké klienty, servery, virtuálne stroje, databázové servery, hypervízory |
 | **Skenovanie zraniteľností** | Nessus / Tenable.io | skener má nedávny sken adresy zariadenia | najnovší sken je starší ako limit (predvolene 30 dní) | každé zariadenie s adresou okrem priemyselných zariadení (nižšie) |
 | **Ochrana koncových zariadení (EDR)** | Microsoft Defender for Endpoint | existuje, je čerstvý a zariadenie je pripojené do služby (onboarded) | senzor nie je aktívny | počítače, notebooky, mini PC, tenké klienty, servery, virtuálne stroje, databázové servery |
 
 Cloudový inventár (Azure, AWS, GCP) sa zobrazuje ako kontext pri zariadení, ale nie je kontrolou. Vlastník
 zariadenia a stav jeho posúdenia zostávajú zisteniami (`critical_no_owner`, `unreviewed`), nie stĺpcami matice.
+
+**Defender a zdieľané prihlásenie (4.10.1).** Keď import z Defendera používa prihlásenie zdroja Entra ID, jeho adresa
+API musí byť hostiteľ služby Microsoft Defender (`*.securitycenter.microsoft.com`, `*.security.microsoft.com` alebo
+rovnaké mená pod `microsoft.us`); uložené nastavenie s inou adresou prestane synchronizovať a povie to. S vlastnými
+prihlasovacími údajmi možno použiť ľubovoľnú adresu `https://`.
 
 **Ako bežia importy (4.5.0).** Každý import (Active Directory, Jamf Pro, Defender for Endpoint, Azure, AWS, GCP a
 od 4.6.2 aj import z Entra ID / Intune, tiež pre *Synchronizovať teraz* a iba na vedúcom uzle HA)
@@ -88,6 +93,9 @@ Jeden mechanizmus priraďovania slúži prehľadu pokrytia aj každému importu,
 matica sa zhodujú. Vyhráva prvé pravidlo, ktoré rozhodne:
 
 1. **Adresa** (pri záznamoch, ktoré ju majú, napríklad hostiteľ zo skenera): presne jedno zariadenie ju práve má.
+   Záznamy z Defendera sú od 4.10.1 iné: ich adresa je tam, kde bol počítač naposledy, čo môže byť domáca sieť, preto
+   rozhodujú najprv ich mená a adresa sa počíta len vtedy, keď žiadne meno nenájde zariadenie a Defender tam počítač
+   videl za posledný deň.
 2. **Celý názov**, presne (veľkosť písmen a koncová bodka sa ignorujú): presne jedno zariadenie a presne jeden záznam v tomto nástroji.
 3. **Krátky názov**: prvá časť názvu (`reception-pc` z `reception-pc.contoso.local`), keď
    ju má presne jedno zariadenie a jeden záznam. Takéto priradenie je označené „priradené podľa krátkeho názvu“.
@@ -160,10 +168,14 @@ druhu na uvedených zariadeniach.
 
 Import z Entra ID / Intune je na rade podľa vlastnej poslednej synchronizácie: Active Directory, Jamf, Defender a
 cloudy ukladajú svoje riadky do tej istej tabuľky, ale synchronizujú vo vlastných intervaloch a neodkladajú ho. Import
-zo skenera zraniteľností najprv stiahne všetko a uloží to, až keď sa podarilo celé
-stiahnutie, takže synchronizácia, ktorá zlyhá v polovici, ponechá predchádzajúce riadky (a skúsi sa znova pri ďalšej hodinovej
-kontrole); pre každého hostiteľa ponechá zistenia z najnovšieho dokončeného skenu, ktorý hostiteľa uvádza, takže
-plugin vyriešený v najnovšom skene zmizne, aj keď ho starší sken stále uvádza.
+zo skenera zraniteľností najprv stiahne všetko a uloží to, až keď sa podarilo celé stiahnutie, takže synchronizácia,
+ktorá zlyhá v polovici, ponechá predchádzajúce riadky (a skúsi sa znova pri ďalšej hodinovej kontrole); zistenie sa
+uzavrie, až keď **ten istý sken** prebehne znova a už ho neuvádza (4.10.1; predtým najnovší sken akéhokoľvek druhu,
+ktorý hostiteľa uvádzal, nahradil všetko). Objavovací sken alebo sken jedného pluginu preto už nespôsobí, že výsledky
+úplného skenu vyzerajú ako opravené. Dôsledok: problém, ktorý ste opravili, zostáva otvorený, kým sken, ktorý ho
+našiel, neprebehne znova, alebo kým ten sken na skeneri nevymažete. Zistenie, ktoré uvádza viac skenov, sa ukáže raz,
+s dátumom najnovšieho. DENIS číta 20 naposledy dokončených skenov; zistenia uvedeného skenu, ktorý práve beží alebo sa
+neprečítal, zostávajú, ako boli.
 
 ## História bezpečnostného postoja
 
@@ -220,4 +232,4 @@ Koncové body sú uvedené v [referencii API](api.md): `GET /api/coverage`,
 `GET /api/posture`, `POST /api/posture/sample` a koncové body cieľov pod `/api/posture/goals`.
 Detekčné zistenia sú uvedené v [Pravidlách detekcie](detection-rules.md).
 
-<!-- source-sha256: 0487b736b34fe8f2b6a337c12a11a7adec19150f58fc2384d0e3136e3cae3819 -->
+<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->

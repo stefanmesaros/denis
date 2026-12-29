@@ -129,14 +129,15 @@ está apagado o un dispositivo que sabe que va a llegar. La dirección MAC es op
 * Sin ella, DENIS le da una dirección de relleno privada (`02:54:42:…`); puede crear más tarde un registro nuevo con la MAC
   real.
 
-Los activos creados a mano se marcan como **manual**; un *admin* puede eliminarlos. Desde la 4.5, un *admin* puede además
-eliminar un dispositivo descubierto al que nada hace referencia (ninguna regla, excepción ni vigilancia lo nombra, no está
-en la lista «No tocar» ni forma parte de un dispositivo con varias interfaces, y ninguna acción de aplicación, alerta ni
-suceso trata de él); si se vuelve a ver, regresa como un dispositivo nuevo. Un dispositivo descubierto al que algo hace
-referencia se rechaza (`409`, la respuesta dice qué): en su lugar, ponga su estado en `retired`. La ventana del dispositivo
-ofrece **Eliminar** (en **Más**) a un administrador para todos los dispositivos salvo el propio de DENIS, y muestra ese
-motivo en el cuadro de diálogo cuando se rechaza la eliminación. La eliminación también quita el dispositivo de la memoria
-del descubrimiento en ejecución, de modo que su siguiente guardado no tropieza con la fila que falta.
+Los activos creados a mano se marcan como **manual**. Un *admin* puede eliminar un dispositivo, creado a mano o
+descubierto, al que nada hace referencia (ninguna regla, excepción, vigilancia, zona ni política de segmentación lo
+nombra, no está confirmado como puerta de enlace, no está en la lista «No tocar» ni forma parte de un dispositivo con
+varias interfaces, y ninguna acción de aplicación, alerta ni suceso trata de él); un dispositivo descubierto que se
+vuelve a ver regresa como un dispositivo nuevo. Un dispositivo al que algo hace referencia se rechaza (`409`, la
+respuesta dice qué): en su lugar, ponga su estado en `retired`. La ventana del dispositivo ofrece **Eliminar** (en
+**Más**) a un administrador para todos los dispositivos salvo el propio de DENIS, y muestra ese motivo en el cuadro de
+diálogo cuando se rechaza la eliminación. La eliminación también quita el dispositivo de la memoria del descubrimiento
+en ejecución, de modo que su siguiente guardado no tropieza con la fila que falta.
 
 ## Dispositivos previstos
 
@@ -147,7 +148,7 @@ primera vez» de un dispositivo. Por qué: el plan es lo que usted pretende, no 
 mantiene separadas ambas cosas, y una base de datos con dispositivos previstos sigue siendo legible por la versión anterior.
 Todo lo que sigue está también disponible a través de la API: [API](api.md).
 
-**En la consola.** Los dispositivos previstos son una segunda vista de la página **Dispositivos**: un conmutador de dos
+**En la consola.** Los dispositivos previstos son una segunda vista de la página **Dispositivos**: un switch de dos
 botones compactos, **En la red** y **Previsto** (con el número de dispositivos previstos), es el primer control de la fila de
 la barra de herramientas de ambas vistas, junto a la búsqueda. La vista **Previsto** tiene un control **Agrupar**, **Por
 estado** (la tabla) o **Por fecha prevista** (tarjetas para una persona que está junto al dispositivo, vea más abajo), y una
@@ -237,19 +238,21 @@ de un sitio con los dispositivos del mismo sitio, nunca entre sitios:
   dirección de hardware prevista, exactamente un dispositivo del sitio la tiene, ese dispositivo no está vinculado a otro
   registro, la pareja nunca fue rechazada y el dispositivo no muestra un valor distinto donde el plan tiene uno (dirección
   IP, nombre de host, número de serie, etiqueta de activo).
-* Todo lo demás es una **sugerencia** que un administrador acepta o rechaza: la misma dirección de hardware con un valor
-  distinto (`mac_conflict`), una dirección IP prevista que ahora tiene exactamente un dispositivo (`ip`), un nombre de host
-  previsto (el nombre completo o, si no, la primera etiqueta cuando es única en ambos lados, `hostname`), un número de serie
-  que no es de relleno y es igual al del dispositivo (`serial`), una etiqueta de activo igual a la del dispositivo
-  (`asset_tag`). La sugerencia conserva el valor del plan, el del dispositivo, de dónde vino el valor del dispositivo
-  (observado, anunciado por el dispositivo o escrito) y cuándo. Un registro tiene como máximo 10 sugerencias abiertas.
+* Todo lo demás es una **sugerencia** que un administrador acepta o rechaza: la misma dirección de hardware con un
+  valor distinto (`mac_conflict`), una dirección IP prevista que ahora tiene exactamente un dispositivo (`ip`), un
+  nombre de host previsto (el nombre completo o, si no, la primera etiqueta cuando es única en ambos lados,
+  `hostname`), un número de serie que no es de relleno y es igual al del dispositivo (`serial`), una etiqueta de
+  activo igual a la del dispositivo (`asset_tag`). La sugerencia conserva el valor del plan, el del dispositivo, de
+  dónde vino el valor del dispositivo (observado, anunciado por el dispositivo o escrito), cuándo, y cada valor del
+  plan que el dispositivo contradice (4.10.1, para cada uno de estos motivos). Un registro tiene como máximo 10
+  sugerencias abiertas.
 * Una dirección de hardware administrada localmente (incluye el relleno `02:54:42:...` de un dispositivo añadido sin una), o
   que un administrador marcó como usada por más de un dispositivo, nunca es evidencia. Un número de serie de relleno (`N/A`,
   `0000`, ...) tampoco lo es nunca.
 * Un dispositivo que coincide claramente con un plan sigue generando la alerta normal de dispositivo nuevo: el plan no
   silencia la detección.
 
-**El vínculo.** No cambia ningún dato de la red: las direcciones, los nombres, el historial, las líneas base y las alertas
+**El enlace.** No cambia ningún dato de la red: las direcciones, los nombres, el historial, las líneas base y las alertas
 del dispositivo permanecen como los creó la red. Los campos introducidos del plan (nombre, tipo, responsable, departamento,
 ubicación, modelo, número de serie, etiqueta de activo) se copian en el dispositivo **solo donde el campo del dispositivo
 está vacío**: lo que una persona escribió en el dispositivo nunca se sobrescribe. Cada campo copiado aparece con su valor
@@ -287,25 +290,25 @@ sola transacción; si un dispositivo previsto o el archivo cambiaron desde la vi
 tienen un error se omiten; el resto se aplica.
 
 *Importar de nuevo no cambia nada dos veces.* Una línea nombra su registro por `uid`, si no por su referencia
-(`external_ref`), si no por el número de serie (un relleno como `N/A` no cuenta), si no por la etiqueta de activo, cada uno
-dentro del sitio de la línea. Así, el mismo archivo importado dos veces no crea duplicados, y una celda cambiada actualiza
-solo ese campo. Una celda en blanco nunca borra un campo (bórrelo en el propio registro), y una columna que el archivo no
-tiene no cambia nada. Todas las claves que lleve una línea deben coincidir: una referencia nueva con un número de serie o una
-etiqueta de activo que ya pertenecen a un registro requiere una decisión (sería un segundo registro del mismo dispositivo).
-Una línea sin ninguna de esas claves se añadiría otra vez en cada importación: requiere una decisión, y puede elegir «crear
-de todos modos» para todas las líneas así o para las que nombre. Dos líneas para un mismo registro, o un número de serie o
-una etiqueta que compartan dos registros del sitio, también requieren una decisión (indique el `uid`). Un `uid` que DENIS no
-conoce, o que pertenece a un sitio que no puede modificar, es un error, con la misma respuesta para ambos casos. La columna
-del sitio admite `local`, un nombre de sitio o un id de sitio; una celda de sitio vacía significa el sitio local (una línea
-con un `uid` conserva el sitio del registro), así que quien no puede leer el sitio local debe rellenarla. Solo se importa en
-sitios que puede modificar; una línea que no cambia nada en un sitio que solo puede leer es sencillamente *sin cambios*. Como
-máximo 5.000 líneas (y 64 celdas por línea, 5 MiB) por archivo y 25.000 dispositivos previstos por inquilino; el número de
-línea es la fila del archivo con la cabecera como fila 1, sin contar las filas vacías, así que con filas en blanco puede
-diferir del número que muestra una hoja de cálculo. Las celdas que una hoja de cálculo ejecutaría como fórmula (las que
-empiezan por `=`, `+`, `-` o `@`) se exportan con un apóstrofo delante, que la importación vuelve a quitar. Una importación
-se audita como una fila `planned.import` con recuentos y resúmenes criptográficos, nunca el contenido, y despierta la
-correspondencia. Los registros creados así tienen el origen `csv`. El **Importar CSV** existente de dispositivos (necesita
-una columna `mac`) no cambia.
+(`external_ref`), si no por el número de serie (un relleno como `N/A` no cuenta), si no por la etiqueta de activo,
+cada uno dentro del sitio de la línea. Así, el mismo archivo importado dos veces no crea duplicados, y una celda
+cambiada actualiza solo ese campo. Una celda en blanco nunca borra un campo (bórrelo en el propio registro), y una
+columna que el archivo no tiene no cambia nada. Todas las claves que lleve una línea deben coincidir: una referencia
+nueva con un número de serie o una etiqueta de activo que ya pertenecen a un registro requiere una decisión (sería un
+segundo registro del mismo dispositivo). Una línea sin ninguna de esas claves se añadiría otra vez en cada
+importación: requiere una decisión, y puede elegir «crear de todos modos» para todas las líneas así o para las que
+nombre. Dos líneas para un mismo registro, o un número de serie o una etiqueta que compartan dos registros del sitio,
+también requieren una decisión (indique el `uid`). Un `uid` que DENIS no conoce, o que pertenece a un sitio que no
+puede modificar, es un error, con la misma respuesta para ambos casos. La columna del sitio admite `local`, un nombre
+de sitio o un id de sitio; una celda de sitio vacía significa el sitio local (una línea con un `uid` conserva el sitio
+del registro), así que quien no puede leer el sitio local debe rellenarla. Solo se importa en sitios que puede
+modificar; una línea que no cambia nada en un sitio que solo puede leer es sencillamente *sin cambios*. Como máximo
+5.000 líneas (y 64 celdas por línea, 5 MiB) por archivo y 25.000 dispositivos previstos por inquilino; el número de
+línea es la fila que muestra una hoja de cálculo (las filas vacías cuentan). Las celdas que una hoja de cálculo
+ejecutaría como fórmula (las que empiezan por `=`, `+`, `-` o `@`) se exportan con un apóstrofo delante, que la
+importación vuelve a quitar. Una importación se audita como una fila `planned.import` con recuentos y resúmenes
+criptográficos, nunca el contenido, y despierta la correspondencia. Los registros creados así tienen el origen `csv`.
+El **Importar CSV** existente de dispositivos (necesita una columna `mac`) no cambia.
 
 ## Direcciones de sus redes
 
@@ -467,4 +470,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Quién ha enviado y recibido más desde que empezó su línea base de tráfico: una clasificación en vivo, no un gráfico en el tiempo. La pasarela y este host de supervisión se excluyen automáticamente; haga clic en × en un dispositivo para ocultarlo también de estas tres listas.
 * Contrasta el descubrimiento propio de DENIS con el inventario obtenido de estas fuentes: emparejado por nombre de host, mostrado como contexto adicional, nunca escrito de vuelta y nunca usado para sustituir la identidad que un dispositivo ha obtenido por su propia huella.
 
-<!-- source-sha256: 5679af2d4e77afd45b3fc25d60b2e6b6d42dfc635f261aefb53e2e86587a1d8b -->
+<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->

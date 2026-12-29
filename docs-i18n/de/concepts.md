@@ -41,18 +41,20 @@ Ein Netzwerk-Switch sendet jeder Maschine nur den an sie adressierten Verkehr so
   erkennen könnte) — ohne das ist der Verkehr dieses VLANs unsichtbar: nicht als lokal erkannt, also wird nichts
   dafür dekodiert, ohne Fehlermeldung. Siehe
   [Bereitstellung](deployment.md#eine-oder-mehrere-mirror-port-schnittstellen-für-netzwerkweite-verkehrssicht).
-* **Ost-West-Verkehr** (Verkehr zwischen zweien Ihrer eigenen Geräte: ein Laptop und der Dateiserver, ein
-  HMI und eine PLC) wird **standardmäßig nicht aufgezeichnet**, auch nicht mit `--flows`: Er zeigt internes Verhalten,
-  das DENIS sonst nie sieht. Schalten Sie ihn pro Collector unter Einstellungen → Erfassung → Netzwerkschnittstelle ein
-  (wirkt sofort) oder mit `--east-west` auf einem entfernten Agenten. Er wird dann als
-  *Beziehungskanten* gespeichert: wer mit wem gesprochen hat, über welches Protokoll und welchen Port, erstmals und zuletzt gesehen und
-  ob gesehen wurde, dass der Client die TCP-Verbindung öffnete (`initiator: syn`), oder ob es nur aus den
-  Portnummern vermutet wird (`ports`). Bei jedem Schritt begrenzt (20.000 Gerätepaare pro 10-Sekunden-Erfassungsfenster,
-  256 Kanten pro Gerät für Geräte-Gegenstellen und 256 für externe Adressen, die allgemeine Aufbewahrungsfrist);
-  was jede Grenze abgeschnitten hat, steht auf der Seite Zustand. Auf Ost-West-Verkehr wird noch nichts gemeldet. Ist er
-  aus, wird zwischen zweien Ihrer eigenen Geräte nichts aufgezeichnet außer den industriellen Gesprächen, die DENIS
-  bereits dekodiert; siehe unten [Beziehungen](#beziehungen-und-der-abschnitt-untersuchen).
-* **Passive DNS** (ebenfalls Opt-in, standardmäßig aus) liest die DNS-Antworten, die dieselbe Schnittstelle kreuzen, und
+* **Ost-West-Verkehr** (Verkehr zwischen zweien Ihrer eigenen Geräte: ein Laptop und der Dateiserver, ein HMI und eine
+  PLC) wird **standardmäßig nicht aufgezeichnet**, auch nicht mit `--flows`: Er zeigt internes Verhalten, das DENIS
+  sonst nie sieht. Schalten Sie ihn pro Collector unter Einstellungen → Erfassung → Netzwerkschnittstelle ein (wirkt
+  sofort) oder mit `--east-west` auf einem entfernten Agenten. Er wird dann als *Beziehungskanten* gespeichert: wer
+  mit wem gesprochen hat, über welches Protokoll und welchen Port, erstmals und zuletzt gesehen und ob gesehen wurde,
+  dass der Client die TCP-Verbindung öffnete (`initiator: syn`), oder ob es nur aus den Portnummern vermutet wird
+  (`ports`). Bei jedem Schritt begrenzt (20.000 Gerätepaare pro 10-Sekunden-Erfassungsfenster, 256 Kanten pro Gerät
+  für Geräte-Gegenstellen und 256 für externe Adressen, die allgemeine Aufbewahrungsfrist); was jede Grenze
+  abgeschnitten hat, steht auf der Seite Zustand. Ist die Grenze eines Fensters erreicht, hat jedes andere Gerät noch
+  etwas Platz (etwa 60 Paare), sodass ein Gerät, das es füllt, die anderen nicht verdeckt (4.10.1; ebenso für
+  Verbindungen ins Internet, Namensabfragen und Verbindungen aus dem Internet). Regeln, die ihn nutzen: `lan_scan`, `admin_into_critical` und `segmentation_violation`
+  ([Erkennungsregeln](detection-rules.md)). Ist er aus, wird zwischen zweien Ihrer eigenen Geräte nichts aufgezeichnet außer den industriellen
+  Gesprächen, die DENIS bereits dekodiert; siehe unten [Beziehungen](#beziehungen-und-der-abschnitt-untersuchen).
+* **Passives DNS** (ebenfalls Opt-in, standardmäßig aus) liest die DNS-Antworten, die dieselbe Schnittstelle kreuzen, und
   merkt sich, welchen Namen jedes Gerät nachgeschlagen hat — aber nur die Abfragen, die sie tatsächlich kreuzen: Ein Mirror der
   LAN-Seite (oder DENIS, das auf dem Resolver selbst läuft) sieht die eigenen Abfragen jedes Geräts, ein Mirror des WAN-Uplinks
   ordnet jeden Namen nur dem Router zu, ein gewöhnlicher Switch-Port sieht nichts, und verschlüsseltes DNS
@@ -144,14 +146,18 @@ einzelner Zeilen.
 
 ## Risikobewertung
 
-Jedes Gerät hat außerdem eine **Risikobewertung** (0–100), gebildet aus dem, was es preisgibt und was es getan hat: offenes Telnet/RDP/
-FTP …, ein nicht erkannter Typ, Kategorien, die „von Natur aus ungepatcht“ sind (IoT, Kameras), und seine *unbestätigten* Warnungen
-(neue und schwere zählen mehr). Die Faktoren sind auf der Geräteseite aufgeführt. Das **Bestätigen** einer Warnung
-entfernt ihren Beitrag: Der Ablauf ist *untersuchen → bestätigen → Risiko sinkt*.
-Die Kritikalität (Gerät bearbeiten) lässt Warnungen zu einem wichtigen Gerät schwerer wiegen. Sie liest nicht die eigenen
+Jedes Gerät hat außerdem eine **Risikobewertung** (0–100), gebildet aus dem, was es preisgibt und was es getan hat:
+offenes Telnet/RDP/ FTP …, ein nicht erkannter Typ, Kategorien, die „von Natur aus ungepatcht“ sind (IoT, Kameras),
+und seine *unbestätigten* Warnungen (neue und schwere zählen mehr). Die Faktoren sind auf der Geräteseite aufgeführt.
+Das **Bestätigen** einer Warnung entfernt ihren Beitrag: Der Ablauf ist *untersuchen → bestätigen → Risiko sinkt*.
+Seit 4.10.1 sagt jede Regel, wie schwer ihre Warnungen wiegen: Anzeichen eines Angriffs (ein Scan, ein geändertes
+Standard-Gateway, Mining, ein fremder DHCP-Server) und Dinge, die für ein gut geführtes Netzwerk ungewöhnlich sind,
+können ein Gerät zu einem hohen Risiko machen; neue Ziele, Klartextprotokolle und ähnlich Alltägliches sowie das, was
+ein Syslog-Absender nur meldet, bringen zusammen höchstens 30 Punkte. Die Kritikalität (Gerät bearbeiten) lässt
+Warnungen zu einem wichtigen Gerät schwerer wiegen. Sie liest nicht die eigenen
 [Befunde](detection-rules.md#befunde-bestehende-probleme-mit-behebung) oder Scannerergebnisse dieses Geräts — ein
-Treffer für eine bekanntermaßen ausgenutzte Schwachstelle oder ein Lebensende erhöht diese Bewertung nicht von allein. Solche stehenden Tatsachen
-ordnet [Größte Gefährdungen heute](#größte-gefährdungen-heute).
+Treffer für eine bekanntermaßen ausgenutzte Schwachstelle oder ein Lebensende erhöht diese Bewertung nicht von allein.
+Solche stehenden Tatsachen ordnet [Größte Gefährdungen heute](#größte-gefährdungen-heute).
 
 ## Größte Gefährdungen heute
 
@@ -347,4 +353,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Befunde, mit denen jemand zu leben beschlossen hat, und warum. Sie zählen wieder, wenn die Zeit abgelaufen ist oder wenn ein Administrator die Entscheidung zurückzieht.
 * DENIS beobachtet sie weiter: Es warnt 14 Tage und 3 Tage, bevor eine Entscheidung endet, scannt die mit offenen Ports einmal täglich erneut und vermerkt im Ereignisprotokoll, wenn ein Problem verschwunden ist.
 
-<!-- source-sha256: 45ecae84ac6f61269aede6653a33ad94a631b9e0ea7a1180e2189f0e919de7d7 -->
+<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->

@@ -41,37 +41,69 @@ Arch, ...) alebo **OpenRC** (Alpine). Existujú dva buildy programu a inštalát
 
 Na systéme bez systemd aj OpenRC sa inštalátor zastaví a navrhne `--no-service` (nižšie).
 
+Jeden riadok, ako používateľ, ktorý smie použiť sudo (ako root vynechajte prvé slovo):
+
 ```bash
-curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-less install.sh            # it runs as root: read it first (it is short and commented)
-sudo bash install.sh
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
 ```
 
-**Alpine:** inštalátor je skript bash a sťahuje cez curl, preto ich najprv pridajte a potom ho spustite ako root:
+Priebežne hovorí, čo robí („downloading the installer“, „verifying the signature of the release“, „OK, the installer of
+release 4.10.1 is signed with the DENIS release key“, „installing“), a pri prvom kroku, ktorý zlyhá, sa zastaví s vetou
+skôr, než sa čokoľvek spustí alebo zmení.
+
+**Čo kontroluje (4.10.1).** Stiahne `install.sh`, `SHA256SUMS` a `SHA256SUMS.sig` vydania do súkromného priečinka,
+ktorý potom odstráni. Podpis Ed25519 zoznamu musí byť urobený kľúčom vydaní DENIS a `install.sh` musí mať
+SHA-256, ktorý uvádza zoznam. Kľúče sú zapísané v samotnom príkaze (dve dlhé slová po `for k in`: hlavný kľúč a
+[záložný kľúč](updates.md#dva-kľúče-vydaní)), takže nič stiahnuté nemôže priniesť vlastný kľúč: zmenený súbor na GitHube sa odmietne. Dôverujete miestu, odkiaľ príkaz
+kopírujete: tejto stránke alebo svojej konzole DENIS, ktorej program nesie tie isté kľúče. Inštalátor potom program skontroluje rovnako.
+Príkaz, ktorý vytvorí konzola, navyše menuje svoje vydanie a odmietne podpísaný zoznam iného. Tento vezme
+najnovšie vydanie a povie, ktoré dostal: to, že GitHub ponúka najnovšie, podpis nedokazuje.
+
+Potrebuje `bash`, `curl` a **OpenSSL 3** (Ubuntu 22.04, Debian 12, RHEL 9 alebo novší). So starším OpenSSL sa zastaví s „the
+signature is wrong, or OpenSSL 3 is missing here to check it“: stiahnite `install.sh`, `SHA256SUMS` a
+`SHA256SUMS.sig` na inom počítači, skontrolujte ich tam ako nižšie, skopírujte `install.sh` a spustite
+`sudo bash install.sh --no-signature-check` (program sa potom kontroluje len podľa SHA-256). Voľby inštalátora idú na koniec
+riadku, za `denis-install`: `... denis-install --postgres`.
+
+**Alpine:** inštalátor je skript bash a sťahuje cez curl, preto ich najprv pridajte a potom spustite riadok vyššie ako root bez
+`sudo`:
 
 ```sh
 apk add bash curl openssl
-bash install.sh            # as root (or: doas bash install.sh)
 ```
 
 Zapíše `/etc/init.d/denis` (nad ním dohliada `supervise-daemon` z OpenRC, spúšťa sa pri štarte v runlevele `default`),
 loguje do `/var/log/denis/denis.log` a procesu používateľa `denis` dá cez OpenRC dve zachytávacie capabilities
 (`capabilities=`, OpenRC 0.45 alebo novší, takže konzola stále vie program aktualizovať). Na staršom OpenRC namiesto toho dá
 capabilities samotnému súboru programu cez `setcap` (v prípade potreby nainštaluje `libcap-setcap`); aktualizácie potom idú
-cez inštalátor, pretože konzola súbor s capabilities nenahrádza. Spravujete ho cez
+cez inštalátor, pretože konzola súbor s capabilities nenahrádza, a ten súbor smie spustiť len root a používateľ `denis`
+(4.10.1), lebo dáva svoje capabilities tomu, kto ho spustí. Spravujete ho cez
 `rc-service denis status|restart|stop`.
 
-**Skontrolujte inštalátor, skôr než ho spustíte** (vydania od 4.1.1 uvádzajú `install.sh` v podpísanom `SHA256SUMS`). V bashi,
-s kľúčom vydaní zo `src/update_key.rs` (ten istý kľúč, aký nesie inštalátor):
+Súbory logu sa na Alpine samy neobmedzujú. Inštalátor pre ne zapíše `/etc/logrotate.d/denis` (4.10.1: týždenne alebo
+od 50 MB, štyri staré súbory sa ponechajú); platí, keď je logrotate nainštalovaný: `apk add logrotate`.
+
+**Používateľ `denis`.** Služba beží pod systémovým používateľom tohto mena. Keď sa `denis` už volá účet človeka
+(číslo používateľa od 1000 a prihlasovací shell), prvá inštalácia sa zastaví a nič nezmení (4.10.1): služba by inak
+s tým človekom zdieľala svoju databázu a kľúč. Inštalácia, ktorá tak už beží, sa stále aktualizuje a
+`--uninstall --purge` nechá účet tak.
+
+**Skontrolujte inštalátor ručne a pred spustením si ho prečítajte** (vydania od 4.1.1 uvádzajú `install.sh` v podpísanom
+`SHA256SUMS`). Riadok vyššie robí tú istú kontrolu. V bashi, s dvoma kľúčmi vydaní zo `src/update_key.rs` (tie isté
+kľúče, aké nesie inštalátor; platí podpis ktoréhokoľvek z nich):
 
 ```bash
-V=v4.1.3; B=https://github.com/stefanmesaros/denis/releases/download/$V
+V=vX.Y.Z; B=https://github.com/stefanmesaros/denis/releases/download/$V
 curl -fLO $B/install.sh -O $B/SHA256SUMS -O $B/SHA256SUMS.sig
 hex2bin() { printf '%b' "$(printf '%s' "$1" | sed 's/../\\x&/g')"; }
-hex2bin 302a300506032b6570032100abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e > denis-release.der
 hex2bin "$(tr -d ' \n\r' < SHA256SUMS.sig)" > SHA256SUMS.bin
-openssl pkeyutl -verify -pubin -inkey denis-release.der -keyform DER -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+for k in abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e 2778fa3e700058bd21911695e26d09600c827c90075c6c3ede96a77b120ebafc; do
+  hex2bin 302a300506032b6570032100$k > denis-release.der
+  openssl pkeyutl -verify -pubin -inkey denis-release.der -keyform DER -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+done                       # one of the two must say: Signature Verified Successfully
 sha256sum -c --ignore-missing SHA256SUMS   # must say: install.sh: OK
+less install.sh            # it runs as root
+sudo bash install.sh
 ```
 
 Čo vidíte na konci (príklad):
@@ -94,7 +126,9 @@ nefunguje, sa odstráni aj pri ďalšom štarte). Stratili ste ho?
 `sudo -u denis denis user reset admin --db /var/lib/denis/denis.db`.
 
 **Čo inštalátor mení**, a nič iné: program v `/usr/local/lib/denis/denis` (vlastní ho používateľ `denis`, takže sa neskôr
-vie aktualizovať sám — pozri *Aktualizácia* nižšie) s pomocným symbolickým odkazom v `/usr/local/bin/denis`, systémového
+vie aktualizovať sám — pozri *Aktualizácia* nižšie) s príkazom `/usr/local/bin/denis` (od 4.10.1 odkaz
+na malý skript `/usr/local/libexec/denis-command`, ktorý patrí používateľovi root a pri volaní rootom spúšťa program ako používateľ `denis`:
+ten používateľ môže program nahradiť, takže root ho nikdy nespúšťa, a v termináli dostane vlastný terminál; ako root použite tento príkaz namiesto `sudo -u denis`, ktorý tam, kde sudo nemá `use_pty`, zdieľa terminál roota s programom; súbor, ktorý menujete, musí ten používateľ vedieť čítať alebo zapisovať), systémového
 používateľa `denis`, službu `/etc/systemd/system/denis.service`, `/etc/denis/env` (vaše nastavenia) a
 `/var/lib/denis` (údaje). Od vydania 4.8.0 so systemd ukladá na disk aj hostiteľského pomocníka, **vypnutého** (kópiu
 programu vlastnenú rootom v `/usr/local/libexec/denis/` a unity `denis-host-helper.socket` a `.service`, ani jeden nie je
@@ -120,7 +154,7 @@ to. Ak je zapnutý firewall (`ufw`), inštalátor vám povie jediný príkaz, kt
 | `--standard` | vezme štandardný build, hoci je nainštalovaný build PostgreSQL (ten odmieta `--database-url`) |
 | `--no-signature-check` | skontroluje len SHA-256, pre systém, ktorého `openssl` je na Ed25519 príliš starý |
 | `--uninstall` | zastaví a odstráni program a službu (aj unity a kópiu hostiteľského pomocníka), **údaje ponechá** |
-| `--uninstall --purge` | zmaže aj údaje (a `/var/lib/denis-host-helper` hostiteľského pomocníka a jeho opt-in súbor `/etc/denis-host-helper/allow-shutdown`), nastavenia a používateľa `denis`. Čo DENIS drží na inom disku, zostáva a je vymenované |
+| `--uninstall --purge` | zmaže aj údaje (a `/var/lib/denis-host-helper` hostiteľského pomocníka a jeho opt-in súbor `/etc/denis-host-helper/allow-shutdown`), nastavenia a používateľa `denis`. Čo DENIS drží na inom disku, zostáva a je vymenované. Ak je tu nainštalovaný aj vzdialený agent, program, používateľ `denis` a súbory agenta zostanú (4.10.1) |
 | `--uninstall --purge --purge-storage` | zmaže aj priečinky DENIS na iných diskoch (4.10.0). Zastaví sa skôr, než sa čokoľvek odstráni, ak niektorý z diskov nie je pripojený |
 | `--storage FOLDER` | pripraví priečinok na inom, pripojenom disku pre údaje alebo zálohy (4.10.0): pozri [Príprava disku](operations.md#príprava-disku-installsh---storage-4100). Pri už nainštalovanom DENIS 4.10.0 alebo novšom sa nič nesťahuje ani neaktualizuje |
 
@@ -130,22 +164,23 @@ to. Ak je zapnutý firewall (`ufw`), inštalátor vám povie jediný príkaz, kt
 zachytávacie capabilities cez `setcap` a vypíše príkaz na jeho spustenie:
 
 ```sh
-su -s /bin/sh denis -c 'set -a; . /etc/denis/env; exec /usr/local/lib/denis/denis run --db /var/lib/denis/denis.db'
+su -s /bin/sh denis -c 'exec /usr/local/libexec/denis-with-settings /etc/denis/env /usr/local/lib/denis/denis run --db /var/lib/denis/denis.db'
 ```
 
 Prvý štart zapíše jednorazové heslo `admin` do `/var/lib/denis/first-admin-password` (mód 0600) a povie, kde je. Konzola nevie
 aktualizovať súbor programu, ktorý nesie capabilities, preto aktualizujte opätovným spustením
-`bash install.sh --no-service` (najprv DENIS zastavte, potom ho spustite). `--agent --no-service` robí to isté pre
+`bash install.sh --no-service` (najprv DENIS zastavte, potom ho spustite). Ten súbor smie spustiť len root
+a používateľ `denis` (4.10.1). `--agent --no-service` robí to isté pre
 vzdialeného agenta (`denis agent --db /var/lib/denis-agent/agent.db`).
 
 **Neskoršia zmena nastavenia** (port, ďalšie názvy v certifikáte, webhook upozornení…): upravte `/etc/denis/env` a
 `sudo systemctl restart denis` (OpenRC: `rc-service denis restart`). Môže tam byť ľubovoľná voľba `denis run`, ktorá má názov
 v prostredí, napríklad `DENIS_LISTEN=0.0.0.0:9443`, `DENIS_TLS_NAMES=denis.example.lan`, `DENIS_WEBHOOK=…`,
-`DENIS_NO_UPDATE_CHECK=1`. Súbor vie čítať len root. Keď `DENIS_LISTEN` uvádza vlastnú adresu počítača (nie `0.0.0.0`) a tá
+`DENIS_NO_UPDATE_CHECK=1`. Nastavenie zapnuté/vypnuté prijíma `1`, `true`, `yes` alebo `on` a `0`, `false`, `no`, `off` alebo nič (pred 4.10.1 len `true` a `false`: pri čomkoľvek inom sa DENIS nespustil). Súbor vie čítať len root. Keď `DENIS_LISTEN` uvádza vlastnú adresu počítača (nie `0.0.0.0`) a tá
 ešte pri štarte DENIS nie je na rozhraní (neskoro nabehnuté spojenie alebo DHCP), Linux ju naviaže tak či tak
 (`IP_FREEBIND`) a log to povie; konzola odpovedá hneď, ako sa adresa objaví. DENIS adresu hľadá každých 30 sekúnd: keď sa
-neobjaví do 5 minút (zvyčajne preklep v `DENIS_LISTEN`), log to povie ako chybu a stránka Stav varuje, kým sa neobjaví. Na
-iných systémoch sa DENIS zastaví s „address not available“.
+neobjaví do 5 minút (zvyčajne preklep v `DENIS_LISTEN`), log to povie ako chybu a stránka Stav varuje, kým sa neobjaví. Port
+pre agentov (`--ingest-listen`) a záložný uzol dvojice sa viažu rovnako; že im chýba adresa, hovorí len log. Na iných systémoch sa DENIS zastaví s „address not available“.
 
 Adresu správy možno z konzoly zmeniť (4.8.0, experimentálne,
 [Starostlivosť o počítač](host-care.md#adresa-správy)) len vtedy, keď DENIS počúva na každej adrese
@@ -160,7 +195,11 @@ hlavičkou), a **sama ju nainštaluje** jedným kliknutím — root netreba, pre
 máte sieť bez internetu: spustite inštalátor znova (`sudo bash install.sh`, po stiahnutí najnovšieho; na inštalácii
 PostgreSQL pridajte `--postgres`; bez neho sa inštalátor, keď inštaláciu rozpozná, zastaví namiesto nahradenia buildu, pozri
 [Vysokú dostupnosť](high-availability.md)) —
-tá istá záloha, ten istý výsledok. Inštalácia spred tohto (program priamo v `/usr/local/bin/denis`, vlastnený rootom,
+tá istá záloha, ten istý výsledok (údaje v PostgreSQL inštalátor nezálohuje: najprv urobte `pg_dump`). Sám sa nevracia
+na staršiu verziu: keď je vydanie ponúkané ako najnovšie staršie než nainštalované, zastaví sa a
+`--version vX.Y.Z` je spôsob, ako sa vrátiť zámerne (4.10.1). Nový program sa zapíše vedľa starého skôr, než sa služba zastaví; ak inštalátor
+potom nevie dokončiť prácu (plný disk, stratené spojenie), vráti predchádzajúci program a službu znova spustí
+(4.10.1). Inštalácia spred tohto (program priamo v `/usr/local/bin/denis`, vlastnený rootom,
 nezapisovateľný pre používateľa služby) potrebuje **raz** spustiť `sudo bash install.sh`, aby sa presunula do nového
 usporiadania (aktualizuje aj `ExecStart`/`ReadWritePaths` v systemd unite, čo vie len root); každá ďalšia aktualizácia môže
 byť na jedno kliknutie. Ponúkajú sa len stabilné vydania, pokiaľ sa administrátor neprihlási na predbežné
@@ -184,7 +223,7 @@ To isté ručne (uvedené je x86-64; súbor pre ARM64 je `denis-aarch64-unknown-
 
 ```bash
 sudo apt install libpcap0.8t64            # Ubuntu 22.04 and Debian: libpcap0.8
-V=v2.51.0                                  # the version you want, see the Releases page
+V=vX.Y.Z                                   # the version you want, see the Releases page
 cd /tmp
 curl -fLO https://github.com/stefanmesaros/denis/releases/download/$V/denis-x86_64-unknown-linux-gnu
 curl -fLO https://github.com/stefanmesaros/denis/releases/download/$V/SHA256SUMS
@@ -192,7 +231,7 @@ sha256sum -c --ignore-missing SHA256SUMS   # must say: denis-x86_64-unknown-linu
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin denis
 sudo install -d -o denis -g denis /usr/local/lib/denis
 sudo install -m755 -o denis -g denis denis-x86_64-unknown-linux-gnu /usr/local/lib/denis/denis
-sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: denis backup, denis user reset, ...
+sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: sudo -u denis denis backup, ... (not as root: the user denis can replace the program)
 sudo curl -fL -o /etc/systemd/system/denis.service https://raw.githubusercontent.com/stefanmesaros/denis/$V/packaging/denis.service
 sudo mkdir -p /etc/denis && sudo tee /etc/denis/env >/dev/null <<'EOF'
 DENIS_LISTEN=0.0.0.0:8443
@@ -203,8 +242,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now denis
 sudo cat /var/lib/denis/first-admin-password      # the one-time admin password (removed once changed)
 ```
 
-(`SHA256SUMS.sig` je podpis Ed25519 súboru `SHA256SUMS`; inštalátor ho overuje kľúčom vydaní projektu. Ak ho chcete overiť
-sami: kľúč je v `src/update_key.rs` a overí ho `openssl pkeyutl -verify -rawin`. Od 4.6.1 je prvý riadok `SHA256SUMS`
+(`SHA256SUMS.sig` je podpis Ed25519 súboru `SHA256SUMS`; inštalátor ho overuje kľúčmi vydaní projektu. Ak ho chcete overiť
+sami: kľúče sú v `src/update_key.rs` a overí ho `openssl pkeyutl -verify -rawin`. Od 4.6.1 je prvý riadok `SHA256SUMS`
 `# denis-release <version>`, podpísaný spolu so zvyškom: skontrolujte, že uvádza vydanie, ktoré ste stiahli. `sha256sum -c`
 ho preskočí ako komentár; inštalátor odmietne zoznam vydania 4.6.1 alebo novšieho, ktorý neuvádza požadované vydanie.)
 
@@ -240,7 +279,7 @@ tools/build-musl.sh --smoke ./denis-aarch64-unknown-linux-musl   # run it in a c
 FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./denis-pg-<arch>-unknown-linux-musl
 ```
 
-Čo skript robí v kontajneri `rust:1-alpine` (vydávací workflow spúšťa ten istý skript):
+Čo skript robí v kontajneri `rust:1-alpine` (v skripte pripnutý podľa digestu; vydávací workflow spúšťa ten istý skript):
 
 ```sh
 apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
@@ -268,8 +307,13 @@ ponúka sa HTTP/2, session cookie je označená `Secure` a volá sa `__Host-deni
 Autorita vie ručiť len za túto konzolu: vytvorí sa s obmedzeniami mien X.509, ktoré ju obmedzujú na vlastné mená hostiteľa
 konzoly (a ich subdomény) a na súkromné, loopback, link-local a carrier-grade-NAT adresy (plus akúkoľvek verejnú adresu,
 ktorú počítač má alebo je ňou pomenovaný). Ani niekto, kto by neskôr skopíroval `tls/ca.key`, ju nemôže použiť na vydávanie
-sa za iný web voči prehliadaču, ktorý CA dôveruje. Nové `--tls-name` (alebo nová verejná adresa) mimo týchto mien spôsobí,
-že DENIS vytvorí novú autoritu, ktorej potom treba znova dôverovať (log to povie). Autorita vytvorená staršou verziou
+sa za iný web voči prehliadaču, ktorý CA dôveruje. Nové `--tls-name`,
+nové meno počítača ani nová verejná adresa mimo týchto mien **nevytvorí** novú autoritu (od 4.10.1;
+predtým sa do hodiny vytvorila a každý agent, ktorý mal pripnutú starú, prestal hlásiť): certifikát ide
+bez nich a log aj stránka Stav (`tls_names_not_covered`) menujú, čo chýba. Ak to chcete pokryť, zmažte
+`tls/ca.pem` a `tls/ca.key`, reštartujte, dôverujte novej CA a dajte agentom nový súbor cez `--master-ca`. DENIS sám vytvorí
+novú autoritu len vtedy, keď žiadna nie je alebo keď končí do roka, a tú, ktorú nahrádza, ponechá ako
+`ca.pem.previous` a `ca.key.previous`. Autorita vytvorená staršou verziou
 obmedzenia nemá: funguje ďalej a log aj stránka Stav varujú, kým ju nenahradíte (zmažte `tls/ca.pem` a `tls/ca.key`,
 reštartujte, dôverujte novej CA a dajte agentom nový súbor cez `--master-ca`).
 
@@ -279,7 +323,7 @@ nepoznajú, preto raz varujú. Dva spôsoby, ako varovanie odstrániť:
 * **Raz dôverujte CA DENIS**: *Nastavenia → Prihlasovanie a zabezpečenie → Certifikát HTTPS → Stiahnuť certifikát CA* (alebo
   skopírujte `tls/ca.pem` vedľa databázy) a pridajte ju do úložiska dôveryhodnosti prehliadača alebo operačného systému. Od
   tej chvíle je vygenerovaný certifikát dôveryhodný, aj po každom automatickom obnovení.
-* **Použite vlastný certifikát** (Let's Encrypt, firemná CA, kúpený): *Nastavenia → Prihlasovanie a zabezpečenie → Certifikát
+* **Použiť vlastný certifikát** (Let's Encrypt, firemná CA, kúpený): *Nastavenia → Prihlasovanie a zabezpečenie → Certifikát
   HTTPS → Použiť vlastný certifikát…*, vložte reťaz a súkromný kľúč. DENIS skontroluje, že k sebe patria a sú platné, a začne
   ich používať **hneď, bez reštartu**. *Späť na vygenerovaný certifikát* to zruší.
 
@@ -314,14 +358,18 @@ Spustite DENIS s `--no-tls --secure-cookies --public-url https://denis.example.c
 DENIS odmieta každý názov `Host`, ktorý nepozná (ochrana proti DNS rebinding); `--public-url` mu povie, že verejný názov je
 v poriadku, a zároveň je to to, na čo sa viažu [passkeys](security.md#passkeys). Caddy predvolene odovzdáva pôvodný `Host`;
 pri nginx použite `proxy_set_header Host $host;` (keď verejný port nie je 443, použite `proxy_set_header Host
-$http_host;`, aby sa port preniesol: inak sa každá zmena *Nastavenia, MSP* odmietne s `cross_origin_refused`, pretože
-`Origin` prehliadača menuje port) a `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS používa poslednú položku
+$http_host;`, aby sa port preniesol) a `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS používa poslednú položku
 `X-Forwarded-For` na obmedzenie pokusov o prihlásenie na klienta a v auditnom zázname). Proxy uveďte v
 `DENIS_TRUSTED_PROXIES` alebo `--trusted-proxy` (adresy alebo rozsahy CIDR, oddelené čiarkou): `--trusted-proxy 127.0.0.1`
 pre proxy na tomto počítači (potrebné na novej inštalácii od 4.6.1; povýšená hlavičku od proxy na tomto počítači berie aj
 bez toho a Stav žiada, aby ste ho uviedli), alebo adresu proxy na inom počítači (load balancer). Bez toho všetci klienti za
 tým proxy zdieľajú jeho adresu pre limity prihlásenia
 ([Bezpečnosť](security.md#limity-prihlásenia-a-zablokovanie)).
+
+Zmena v *Nastavenia, MSP* alebo na stránke úložiska sa prijme len zo stránky samotnej konzoly: DENIS porovná
+`Origin` prehliadača s `Host`, ktorý proxy posiela ďalej, a od 4.10.1 aj s menami uvedenými v `--public-url` a
+`--allowed-host`. Všetko ostatné sa odmietne s `cross_origin_refused`; keď sa vám to za proxy stane, nastavte jedno
+z tých dvoch.
 
 ## Používatelia a roly
 
@@ -341,7 +389,9 @@ denis user sites-clear jana              # removes every site limit of jana (a s
 
 `denis user` pracuje nad súborom SQLite (`--db`, `--data-dir` pre to, kde je `secrets.key`) alebo, na inštalácii PostgreSQL,
 nad databázou z `--database-url` (tá istá hodnota ako `denis run`, heslo v `DENIS_DATABASE_PASSWORD`), takže z inštalácie,
-do ktorej sa nedá dostať, sa vždy dá zotaviť zo shellu hostiteľa.
+do ktorej sa nedá dostať, sa vždy dá zotaviť zo shellu hostiteľa. Čo zmení, je od 4.10.1
+v auditnom zázname pod názvami akcií konzoly (`user.create`, `user.reset_password`, `user.update`,
+`user.site_access`), od `command line` a s menom účtu na hostiteľovi.
 
 | Rola | Môže |
 |---|---|
@@ -363,22 +413,22 @@ bezpečnostne podstatné je v auditnom zázname.
 
 1. Na masteri sa uistite, že prijíma agentov: *Nastavenia → Zachytávanie → Sieťové rozhranie → Prijímať vzdialených agentov
    na* (napríklad `0.0.0.0:8081`), potom reštartujte. Alebo ho spustite s `denis run --ingest-listen 0.0.0.0:8081`.
-2. Otvorte kartu **Lokality** a stlačte **Pridať agenta**. Dajte agentovi id (a ak chcete, meno a lokalitu) a DENIS vytvorí
+2. Otvorte kartu **Lokality** a stlačte **Pridať agenta**. Dajte agentovi id (a ak chcete, meno a lokalitu; id
+   `local` a id začínajúce na `demo-` sú vyhradené) a DENIS vytvorí
    jeho token a ukáže presné príkazy s adresou tohto mastera a certifikátom CA už vyplnenými, pripravené na kopírovanie:
    jeden pre Linux, jeden pre Docker a jeden na ručné spustenie `denis agent`. Token sa ukáže raz.
 3. Na vzdialenom počítači spustite linuxový príkaz. Vyzerá takto (hodnoty vyplní dialóg; certifikát CA nasleduje ako text po
    `<<'PEM_…'`, náhodnom oddeľovači). Inštalátor potom vyžiada token: vložte ho z dialógu. Od 4.1.1 token nie je na
    príkazovom riadku, kde by ho iní používatelia počítača prečítali v zozname procesov, a nie je ani v histórii shellu
-   (fungujú aj `DENIS_AGENT_TOKEN` v prostredí alebo `--token-file FILE`; `--token` stále funguje).
+   (fungujú aj `DENIS_AGENT_TOKEN` v prostredí alebo `--token-file FILE`; `--token` stále funguje). `denis run` a `denis agent` vo svojom logu povedia, keď je
+   tajomstvo (`--webhook`, `--token`, `--enroll-code`) na príkazovom riadku namiesto v prostredí (4.10.1).
 
 ![Lokality, registrácia jedným riadkom: adresa, koľko agentov a voliteľný popis a lokalita](../../docs/img/sites-enroll.png)
 
 ![Registračný kód, ukázaný s príkladovým kódom: príkaz na jeden riadok a to isté pre iné spôsoby inštalácie, a agenti, ktorí sa zaregistrovali](../../docs/img/sites-enroll-code.png)
 
 ```bash
-curl -fLO https://github.com/stefanmesaros/denis/releases/download/v4.1.3/install.sh
-sudo bash install.sh --version v4.1.3 --agent --master https://MASTER:8081 \
-  --id branch-1 --name "Branch office" --site Branch --flows --master-ca-pem - <<'PEM_7Q2K9XWA'
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/download/v4.10.1; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); [ "$r" = 4.10.1 ] || no "the signed list is of release $r, not 4.10.1"; h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install --version v4.10.1 --agent --master https://MASTER:8081 --id branch-1 --name 'Branch office' --site Branch --flows --master-ca-pem - <<'PEM_7Q2K9XWA'
 -----BEGIN CERTIFICATE-----
 …
 -----END CERTIFICATE-----
@@ -392,11 +442,12 @@ Dialóg ukáže príkaz a to isté pre cloud-init, user-data EC2, Docker, Ansibl
 agenta... Pripojené: <id>*, kým ho spúšťate:
 
 ```
-curl -fsSL https://github.com/stefanmesaros/denis/releases/latest/download/install.sh | sudo bash -s -- --agent --enroll dme1.…
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install --agent --enroll dme1.…
 ```
 
-Kód nesie adresu mastera a pri masteri s vlastnou certifikačnou autoritou SHA-256 toho certifikátu. `install.sh` (ktorý
-stále kontroluje podpis a kontrolný súčet vydania) certifikát stiahne z konzoly mastera, použije ho len vtedy, keď je jeho
+Kód nesie adresu mastera a pri masteri s vlastnou certifikačnou autoritou SHA-256 toho certifikátu. Riadok skontroluje podpis a kontrolný súčet `install.sh` skôr, než ho spustí, kľúčmi vydaní zapísanými v riadku
+([čo kontroluje](#inštalácia-na-server-s-linuxom-trvalá-služba)), a zastaví sa, keď niečo nesedí; príkazy pre
+cloud-init, EC2 user-data, Ansible a Pridať agenta robia to isté. `install.sh` (ktorý potom kontroluje podpis a kontrolný súčet vydania) certifikát stiahne z konzoly mastera, použije ho len vtedy, keď je jeho
 SHA-256 pripnutý, vymení kód za trvalý token agenta a zapíše ho do `/etc/denis/agent.env` (mód 600). Kód je na príkazovom
 riadku jednoriadkového príkazu, preto na zdieľanom počítači ho zadajte v prostredí (`sudo -E`, `DENIS_ENROLL_CODE`) alebo v
 súbore (`--enroll-file FILE`). Program agenta to isté urobí sám, keď sa spustí s `DENIS_ENROLL_CODE` a bez tokenu (Docker,
@@ -434,7 +485,7 @@ Podrobnosti:
 * Odmietne bežať na počítači, ktorý už prevádzkuje master (tá istá sieť by sa sledovala dvakrát); ak to naozaj chcete,
   pridajte `--allow-master-here`.
 * `--master-ca-pem FILE` vezme namiesto toho súbor; keď master používa verejne dôveryhodný certifikát, voľbu vynechajte.
-  `--master-ca-pem -` číta text zo štandardného vstupu, preto sa inštalátor najprv stiahne namiesto presmerovania z `curl`.
+  `--master-ca-pem -` číta text zo štandardného vstupu, ktorý príkaz ponecháva inštalátoru.
 * Obyčajná adresa mastera `http://` sa odmietne, pokiaľ nepridáte `--allow-plain-http` (VPN alebo tunel, ktorému
   dôverujete). Dialóg ju za vás nikdy nepridá: varuje a voľbu pridáte sami.
 * Režim agenta potrebuje vydanie 4.1.0 alebo novšie (počíta sa aj release candidate 4.1.0). Bez `--version` vezme
@@ -488,7 +539,7 @@ Od 4.5.4 agent, ktorý bol raz nastavený, nepotrebuje master na spustenie ani n
   počítajú. 512 MiB je najlepší odhad, nie nameraná hodnota: tichá lokalita zostane celých 72 hodín hlboko pod ňou, rušná s
   `--flows` ju môže dosiahnuť skôr. Súbor databázy rastie o to, čo čaká, a sám sa už nezmenší; disk plánujte na hranicu.
 * **Poctivé medzery.** Ďalšie hlásenie agenta masteru povie, koľko hlásení bolo zahodených a aké časové rozpätie pokrývali.
-  Master to zaznamená vo svojej evidencii prijatých hlásení (v **Lokality** pod „Incomplete data“ a ako oznámenie), zapíše do
+  Master to zaznamená vo svojej evidencii prijatých hlásení (v **Lokality** pod „Neúplné údaje“ a ako oznámenie), zapíše do
   auditného záznamu (`agent.batches_dropped`) a ukazuje sedem dní v **Stave** („Remote sites gave up reports they could not
   deliver to this master ...“). Od 4.6.0 to platí aj pre hlásenie, ktoré master odmietol (ako príliš veľké alebo po 20
   zlyhaniach nad ním): čo nieslo, sa povie raz, samotným masterom alebo ďalším hlásením agenta. Keď zahodené hlásenia
@@ -540,8 +591,7 @@ sieti lokality.
 
 * Každý agent má **vlastný token viazaný na svoje id**; token nemôže hovoriť za iného agenta. Odvoláte ho cez
   `denis agent-token revoke --id branch-1` (alebo na karte **Lokality**): agent je okamžite odrezaný.
-* Agenti nadväzujú len *odchádzajúce* spojenia. Posielajú zmeny každých 15 s a neodoslané údaje držia (v pamäti, do
-  200 000 okien prevádzky), kým je master nedostupný.
+* Agenti nadväzujú len *odchádzajúce* spojenia. Posielajú zmeny každých 15 s a neodoslané údaje držia vo fronte na disku (pozri vyššie), kým je master nedostupný.
 * **Príjmový port hovorí rovnakým HTTPS ako konzola** (lokálna CA DENIS alebo váš vlastný certifikát; pozri
   [HTTPS](#bezpečný-prístup-k-rozhraniu-https-je-predvolene-zapnuté)) a agent pripína CA mastera cez
   `--master-ca` / `--master-ca-pem`. Cez internet sa stále oplatí pridať pravidlo firewallu obmedzujúce port na adresy
@@ -558,8 +608,10 @@ sieti lokality.
   lokalitu a po prvej hodine lokality (jej prvej úplnej synchronizácii) najviac 2 000 nových zariadení za minútu. Lokalita
   blízko 50 000 (90 %) si miesto uvoľní sama: raz za hodinu DENIS odstráni zariadenia tej lokality, ktoré neboli videné 30
   dní a na ktoré nič neodkazuje (žiadne meno, vlastník, stav ani poznámka, žiadne upozornenie ani udalosť, žiadna
-  vynucovacia akcia, nie sú súčasťou zariadenia s viacerými rozhraniami, nemenuje ich pravidlo, výnimka, sledovanie ani
-  zoznam Nezasahovať). Takéto zariadenie sa vráti ako nové, ak ho DENIS znova uvidí. Lokality pod touto hranicou sa nikdy
+  vynucovacia akcia, nie sú súčasťou zariadenia s viacerými rozhraniami, nemenuje ich pravidlo, výnimka, sledovanie ani zoznam Nezasahovať). Zariadenie, ktoré bolo
+  videné iba raz (najviac minútu), odíde po 7 dňoch, aj keď má upozornenie o novom zariadení a nič iné (od 4.10.1;
+  upozornenie ide s ním): také zariadenia zanechávajú vymyslené hardvérové adresy a predtým držali lokalitu plnú,
+  kým ich upozornenia nedosiahli koniec uchovávania. Zariadenie s akýmkoľvek iným upozornením zostane. Takéto zariadenie sa vráti ako nové, ak ho DENIS znova uvidí. Lokality pod touto hranicou sa nikdy
   nedotkne.
 * **Zmazanie lokality neodvolá token jej agenta.** Ak agent beží ďalej, jeho ďalšie hlásenie lokalitu znova zaregistruje;
   DENIS potom zapíše `agent.site_recreated` do auditného záznamu a logu a nové zariadenia lokality od prvého hlásenia drží na
@@ -574,8 +626,8 @@ sieti lokality.
   [Bezpečnosť](security.md#čo-master-prijíma-od-agenta).
 * **Prekrývajúce sa súkromné rozsahy.** Dve lokality môžu obe používať 10.0.0.0/24: zariadenie je `(lokalita, MAC)`, takže
   sa ich zariadenia nikdy nepomiešajú. Naviažte každý prepínač a každý vynucovací konektor na jeho lokalitu (Sieť →
-  Zariadenia a Nastavenia → Politika reakcie ukazujú **Lokalitu**, keď sú dve a viac), aby DENIS nikdy nekonal so zariadením
-  jednej lokality cez firewall druhej. Nenaviazané fungujú ďalej, ale sú označené „Not bound to a site“ a na blokovanie
+  Sieťové prvky a Nastavenia → Politika reakcie ukazujú **Lokalitu**, keď sú dve a viac), aby DENIS nikdy nekonal so zariadením
+  jednej lokality cez firewall druhej. Nenaviazané fungujú ďalej, ale sú označené „Nepriradené k lokalite“ a na blokovanie
   potrebujú zaškrtnuté varovanie. Pozri [Pojmy](concepts.md#čo-je-zariadenie-lokalita-vlan-mac).
 * Nesmerujte druhý kolektor na sieť, ktorú master už sám zachytáva: každé zariadenie by bolo uvedené dvakrát
   ([Pojmy](concepts.md#viditeľnosť-čo-sa-dá-vidieť-odkiaľ)).
@@ -601,20 +653,31 @@ DENIS_BACKUP_TOKEN=dat_… denis run --backup-upstream https://YOUR-MSP:8081
 ```
 
 * Ich miestne naplánované zálohy (*Nastavenia → Dáta → Zálohy*) zostávajú nedotknuté. **Ako často sa najnovšia posiela aj
-  vám**, je samostatný rozvrh, ktorý si zákazník nastavuje sám (*Nastavenia → Dáta → Rozvrh záloh*, „Nahrávanie k vášmu
+  vám**, je samostatný rozvrh, ktorý si zákazník nastavuje sám (*Nastavenia → Dáta → Plán záloh*, „Nahrávanie k vášmu
   MSP“): len ručne, každých 8/12/24 hodín alebo každých 7 dní — nezávisle od vlastného miestneho rozvrhu záloh, a ukazuje sa
   len po nastavení `--backup-upstream`. Sám nikdy nespustí novú zálohu; len pošle to, čo je práve najnovšie, keď príde čas.
 * Kópia poslaná vám obsahuje len databázu (4.9.0): nikdy neobsahuje riadiace úložisko zákazníka (operátorov, ich hashe
   hesiel a druhé faktory, spojenia zákazníkov a podpisové kľúče), ktoré ich miestne zálohy nesú. Obnova vašej kópie vráti
   len ich databázu; operátorov si obnovia z vlastnej miestnej zálohy (pozri [Prevádzku](operations.md#zálohovanie-a-obnova)).
 * Na vašej strane pristanú pod `backups/from-agents/customer-a/` vedľa záloh vlastnej databázy, pomenované rovnako, ale s
-  vlastnou retenciou: **koľko nahraní daného zákazníka uchováte**, je vaše vlastné nastavenie (*Nastavenia → Dáta → Rozvrh
-  záloh*, „Customers' backups to keep“, predvolene 10; samotné nahrania sú uvedené na karte *Zálohy*), nezávislé od `keep`
-  zákazníka.
+  vlastnou retenciou: **koľko nahraní daného zákazníka uchováte**, je vaše vlastné nastavenie (*Nastavenia → Dáta → Plán
+záloh*, „Koľko záloh zákazníkov ponechať“, predvolene 10; samotné nahrania sú uvedené na karte *Zálohy*), nezávislé od `keep`
+  zákazníka. Najnovšie nahratie každého dňa (UTC) sa ponechá ako prvé, pre toľko dní, koľko číslo dovolí, a iba zvyšné miesta idú
+  na ďalšie nahratia tých dní (4.10.1). Takže veľa nahratí v jeden deň nikdy neodstráni jedinú zálohu staršieho dňa,
+  kým je miesto pre obe. Pri predvolenej hodnote 10 a jednom nahratí denne máte desať dní; pri čísle 1 je
+  len to najnovšie, preto ich nechajte aspoň niekoľko.
 * Zákazník s nastaveným `--backup-upstream`, ale nedostupným MSP, len zapíše varovanie a ponechá si miestnu zálohu; nič v jeho
   vlastnej inštalácii nezávisí od toho, či ste dostupní.
 * Je to nezávislé od toho, či ten zákazník zároveň hlási naživo ako agent (`denis agent`) — zálohy k vám môžu tiecť, aj keď
   jeho master inak beží úplne samostatne.
+* **Nie pre zákazníka na PostgreSQL.** Prijímate iba zálohy SQLite. Inštalácia na PostgreSQL spustená s
+  `--backup-upstream` to povie vo svojom logu pri štarte a na stránke Stav a nič nepošle (4.10.1; skoršie verzie
+  to skúšali a MSP každé nahratie odmietol). Jej server PostgreSQL potrebuje vlastnú zálohu na iné miesto.
+* Adresa musí začínať `https://` (4.10.1) alebo byť týmto počítačom. Keď váš master podáva certifikát vlastnej
+  miestnej autority, dajte zákazníkovi jej `ca.pem` a pridajte `--backup-upstream-ca <file>`; potom sa pri nahrávaní dôveruje
+  iba tejto autorite. S obyčajnou adresou `http://` sa DENIS spustí, nepošle žiadnu zálohu a povie to vo svojom logu a na stránke
+  Stav; `--backup-upstream-allow-plain-http` ju prijme, keď ju nesie VPN alebo tunel, ktorému dôverujete. Presmerovanie sa
+  nenasleduje.
 
 ## MSP: živé zariadenia a upozornenia z vlastného mastera zákazníka
 
@@ -766,8 +829,8 @@ USB-ethernetového adaptéra) toho istého servera, na ktorom už DENIS beží.
 **DENIS sa nezastaví kvôli sieťovej karte.** Zrkadlový port bez linky, kým switch bootuje, odpojený USB adaptér, preklep v
 `--mirror-iface` alebo chýbajúce oprávnenie na zachytávanie (`CAP_NET_RAW`) nikdy nezabránia štartu DENIS: konzola, databáza,
 upozornenia aj každé iné rozhranie fungujú ďalej a DENIS skúša rozhranie sám (každých pár sekúnd, o niečo dlhšie, keď stále
-zlyháva; každých päť minút pri chýbajúcom oprávnení). Každé rozhranie má na stránke Stav vlastný stav: *zachytáva*, *žiadna
-prevádzka* (tiché zrkadlo nie je pokazené), *bez linky*, *chýba*, *chyba zachytávania* alebo *vypnuté*, s počítadlami,
+zlyháva; každých päť minút pri chýbajúcom oprávnení). Každé rozhranie má na stránke Stav vlastný stav: *zachytáva*, *bez
+prevádzky* (tiché zrkadlo nie je pokazené), *bez linky*, *chýba*, *chyba zachytávania* alebo *vypnuté*, s počítadlami,
 posledným paketom a poslednou chybou a tlačidlom **Skontrolovať znova**. Kým hlavné rozhranie nie je pripravené, sieťové
 sweepy a skeny portov naň čakajú, rovnako aj kontrola „zariadenie stíchlo“ (odpojené zrkadlo ju nepozastaví). Zachytávacie
 vlákno, ktoré čaká, lebo strana databázy zaostáva, sa nehlási ako pokazené. Súčty zachytávania na stránke Stav (aj
@@ -777,13 +840,13 @@ Zachytávanie), pošle sa jedna notifikácia a jedna, keď zase funguje.
 
 **Nastavenia → Zachytávanie → Sieťové rozhranie** vyberá rozhranie na objavovanie (uplatní sa po reštarte). Nemôže to byť
 niektoré zo zrkadlových rozhraní a DENIS si zrkadlové rozhranie nikdy nevyberie sám, keď hlavné vyberá automaticky. Jeho
-uloženie zrkadlové rozhrania nikdy nemení. V časti **Záznamové rozhrania** administrátor zrkadlové rozhrania pridáva, vypína,
+uloženie zrkadlové rozhrania nikdy nemení. V časti **Zachytávacie rozhrania** administrátor zrkadlové rozhrania pridáva, vypína,
 zapína a odstraňuje; platí to hneď, bez reštartu, a vlastná podsieť zrkadla s adresou nasleduje hneď. Prvá zmena tam zoznam
 uloží a od tej chvíle uložený zoznam nahrádza `--mirror-iface` (rozhranie tam odstránené sa zo štartovacieho príkazu služby
 nevráti). Hlavné rozhranie sa tam odstrániť nedá. Rozhranie, ktorého zachytávanie sa pri odstránení nezastavilo, sa nedá
 znova pridať, kým to zachytávanie neskončí.
 
-**Nastavenia → Zachytávanie → Monitorované siete** uvádza každú podsieť, ktorú DENIS považuje za vašu: vlastné podsiete
+**Nastavenia → Zachytávanie → Sledované siete** uvádza každú podsieť, ktorú DENIS považuje za vašu: vlastné podsiete
 rozhraní (nedajú sa odstrániť), hodnoty `--mirror-subnet` („command line“) a tie pridané tam. Pridanie či odstránenie potrebuje
 heslo administrátora, platí hneď a audituje sa. Hodnota `--mirror-subnet` odstránená tam zostane vypnutá, hoci ju štartovací
 príkaz stále uvádza, a dá sa znova zapnúť (aj hodnota z príkazového riadka, ktorú by po napísaní tam neprijali). Monitorovaná
@@ -851,7 +914,7 @@ pretože odstránenú kópiu nič neanalyzuje. S tým zachytávacie vlákno zaho
 * Kópia je ten istý IP paket (adresy, porty, sekvenčné čísla, prvých 64 bajtov obsahu); TTL, DSCP a VLAN sa môžu líšiť.
   Skutočná retransmisia zvyčajne príde o stovky milisekúnd neskôr. Pakety, ktorých bajty nedokážu, že sú kópiami, sa počítajú,
   ale nikdy neodstraňujú: každý paket IPv6 (IPv6 nemá ID paketu, takže rýchla retransmisia alebo opakovaný datagram vyzerajú
-  rovnako), pakety IPv4 s ID 0, segmenty TCP bez obsahu (duplicitné potvrdenia) a IP fragmenty. V praxi sa odstraňovanie týka
+  rovnako), pakety IPv4 s ID 0, datagramy UDP bez kontrolného súčtu s viac než 64 bajtmi, segmenty TCP bez obsahu (duplicitné potvrdenia) a IP fragmenty. V praxi sa odstraňovanie týka
   paketov IPv4.
 * Priemyselné správy (GOOSE, Sampled Values, PROFINET, TCP a UDP na priemyselnom porte) sa nikdy neodstraňujú: odstraňovaním
   duplicít sa nestratí žiadny priemyselný príkaz. Počítajú sa osobitne.
@@ -865,7 +928,7 @@ ktoré len vyzerajú rovnako), alebo jeho tabuľka musí vzdať viac než 10 % p
 hneď prepne späť na samotné počítanie, uloží to, zapíše `capture.dedup.auto_off` do auditného záznamu a varuje v Stave, kým
 administrátor režim rozhrania nenastaví znova.
 
-**Dve rozhrania s tou istou prevádzkou.** So zapnutým **Zlúčiť kópie naprieč záznamovými rozhraniami** rozhranie vyhľadáva paket
+**Dve rozhrania s tou istou prevádzkou.** So zapnutým **Zlúčiť kópie naprieč rozhraniami zachytávania** rozhranie vyhľadáva paket
 aj v tabuľkách rozhraní zaradených nad ním: najprv to s označením „uprednostniť kópiu z tohto rozhrania“, potom hlavné, potom
 podľa mena (najviac štyri). Rozhranie nastavené na odstraňovanie kópií zahodí paket, ktorý v okne už doručilo vyššie
 zaradené rozhranie; rozhranie, ktoré len počíta, ho započíta. Najvyššie zaradené rozhranie paket kvôli inému nikdy nezahodí,
@@ -916,23 +979,24 @@ pakety do pamäte, ktorú s ním DENIS zdieľa, v blokoch po 256 KiB, a DENIS č
 paket. Je rýchlejší než libpcap (merané na virtuálnych rozhraniach, pozri nižšie; na skutočnom adaptéri pri veľmi nízkej
 prevádzke sa rozdiel v rýchlosti neukázal) a je základom pre čítanie jedného rušného rozhrania viacerými workermi v neskoršom
 vydaní. libpcap zostáva: na macOS a Windows vždy a na Linuxe vždy, keď sa kruh neotvorí (rozhranie, ktoré nie je ethernet,
-jadro staršie než 3.19, kontajner, ktorý ho odmietne) alebo za behu trikrát za desať minút zlyhá; DENIS potom raz na
+jadro staršie než 3.19, kontajner, ktorý ho odmietne) alebo za behu trikrát za desať minút zlyhá (rozhranie, ktoré je vypnuté alebo odobraté,
+sa nepočíta a všetky workery jedného rozhrania, ktoré zlyhajú spolu, sa počítajú raz); DENIS potom raz na
 rozhranie zapíše varovanie a používa preň libpcap do ďalšieho štartu.
 
-**Čo je rovnaké** (documented: `pcap-linux.c` z libpcap 1.10, prečítané na tento účel; verified tam, kde je uvedený test):
+**Čo je rovnaké** (zdokumentované: `pcap-linux.c` z libpcap 1.10, prečítané na tento účel; overené tam, kde je uvedený test):
 
 * filter v jadre: ten istý výraz, skompilovaný libpcapom, s každým prijatím obmedzeným na snap length 1 600 bajtov
-  (documented); rámce sa režú na 1 600 bajtov a počítajú ako skrátené ako s libpcap (verified:
+  (zdokumentované); rámce sa režú na 1 600 bajtov a počítajú ako skrátené ako s libpcap (overené:
   `a_frame_is_cut_at_the_snap_length_as_libpcap_cuts_it`);
-* značka VLAN, ktorú jadro vyberie z rámca, sa vráti tak, ako ju vracia libpcap, takže výsledky VLAN sú rovnaké (verified na
+* značka VLAN, ktorú jadro vyberie z rámca, sa vráti tak, ako ju vracia libpcap, takže výsledky VLAN sú rovnaké (overené na
   syntetických blokoch: `the_afpacket_ring_reader_gives_the_same_result`, referenčný záznam s rámcami s VLAN značkou a
-  priemyselnými rámcami vrstvy 2 dáva rovnaké zariadenia, toky, priemyselné operácie a upozornenia; verified na dvojici veth a
+  priemyselnými rámcami vrstvy 2 dáva rovnaké zariadenia, toky, priemyselné operácie a upozornenia; overené na dvojici veth a
   na loopbacku, kde kruh a libpcap čítajú tie isté bajty: `tests/afpacket_loopback.rs` a laboratórny beh v
   `dev/evidence-4-8-0-A5-afpacket.md`);
 * čas zachytenia každého paketu (pečiatka jadra, ten istý zdroj ako pri libpcap) a tri počítadlá: prijaté, zahodené (kruh bol
   plný, ako ho počíta `PACKET_STATISTICS`, plus každý rámec bloku, ktorý DENIS nevedel prečítať) a zahodené rozhraním
-  (`rx_missed_errors` a `rx_fifo_errors` z `/sys/class/net/<interface>/statistics`, ako ich počíta libpcap 1.10; documented).
-  Nárast počtu zahodených sa zaznamená ako medzera `capture_loss`, ako pri libpcap (verified na dvojici veth so zadržaným
+  (`rx_missed_errors` a `rx_fifo_errors` z `/sys/class/net/<interface>/statistics`, ako ich počíta libpcap 1.10; zdokumentované).
+  Nárast počtu zahodených sa zaznamená ako medzera `capture_loss`, ako pri libpcap (overené na dvojici veth so zadržaným
   konzumentom).
 
 **Čo je iné** (čo libpcap robí a kruh nie, alebo robí inak):
@@ -946,22 +1010,22 @@ rozhranie zapíše varovanie a používa preň libpcap do ďalšieho štartu.
 * **Veľkosť kruhu.** `--capture-buffer-mib` nastavuje veľkosť kruhu; bez nej má kruh 4 MiB na hlavnom rozhraní (libpcap:
   predvolená systémová, asi 2 MiB) a 32 MiB na zrkadlovom (rovnako ako libpcap).
 * **Kľúčové slovo `vlan` vo filtri jadra.** libpcap kompiluje filter pre živé rozhranie a potom vie testovať značku VLAN, ktorú
-  jadro vybralo z rámca; filter kruhu sa kompiluje bez toho (documented). S jednou značkou oba prijímajú označený rámec podľa
+  jadro vybralo z rámca; filter kruhu sa kompiluje bez toho (zdokumentované). S jednou značkou oba prijímajú označený rámec podľa
   vnútorného typu. S dvoma značkami (QinQ) sa klauzuly pre označené rámce môžu líšiť; dodatočné klauzuly, ktoré DENIS pridáva
   pre rámce, ktoré ešte nesú značku, to pokrývajú len so zapnutou evidenciou tokov (najlepší odhad: v praxi rovnaké; na
   trunku neoverené).
 * **Loopback.** Paketový socket vidí na `lo` každý paket dvakrát (odchádzajúci a prichádzajúci); kruh odchádzajúcu kópiu
-  vynecháva cez `PACKET_IGNORE_OUTGOING`, ako libpcap (verified na loopbacku). Jadro staršie než 4.20 to nevie a vtedy sa `lo`
+  vynecháva cez `PACKET_IGNORE_OUTGOING`, ako libpcap (overené na loopbacku). Jadro staršie než 4.20 to nevie a vtedy sa `lo`
   otvorí cez libpcap.
 * **Jadrá staršie než 3.19** dostanú libpcap (ich TPACKET_V3 malo chybu, ktorú libpcap obchádza; najlepší odhad z vlastnej
   kontroly libpcapu).
 * **Len Linux.** Na macOS a Windows kruh nie je; voľba sa tam neponúka.
 
-**Ako sme si istí skutočným vybavením.** Stručne: verified na virtuálnych rozhraniach a na jednom USB adaptéri na zrkadlovom
+**Ako sme si istí skutočným vybavením.** Stručne: overené na virtuálnych rozhraniach a na jednom USB adaptéri na zrkadlovom
 porte pri nízkej rýchlosti (asi 70 až 380 rámcov za sekundu); zatiaľ neoverené pod záťažou, na VLAN trunku ani pri 10 Gbit/s.
-Podrobne: verified na dvojici virtuálnych rozhraní (veth) v linuxovom VM (jadro 6.8, aarch64) a na loopbacku: rovnaké rámce ako
+Podrobne: overené na dvojici virtuálnych rozhraní (veth) v linuxovom VM (jadro 6.8, aarch64) a na loopbacku: rovnaké rámce ako
 libpcap, počítadlá, medzera `capture_loss` a vyššia rýchlosť bez straty než libpcap (zaznamenané v
-`dev/evidence-4-8-0-A5-afpacket.md`; údaj pre virtuálne rozhrania, nie pre kartu). **Verified na jednej skutočnej sieťovej
+`dev/evidence-4-8-0-A5-afpacket.md`; údaj pre virtuálne rozhrania, nie pre kartu). **Overené na jednej skutočnej sieťovej
 karte:** USB adaptér (ovládač `cdc_ncm`) na zrkadlovom porte x86_64 servera (jadro 6.8), čítaný oboma metódami súčasne 30
 sekúnd: kruh a libpcap prečítali tých istých 2 004 rámcov (rovnaký hash rámcov), bez zahodení, a dve minúty
 `denis run --passive-only` s každou metódou neukázali zahodenia. Tá prevádzka bola veľmi nízka (asi 70 až 380 rámcov za
@@ -1013,7 +1077,7 @@ väčšia z hodnoty buffra a N × 4 MiB. Sledujte `denis_capture_worker_dropped_
 len pre už zapísané zariadenia. Okno, ktoré sa uzavrelo v prvých sekundách zariadenia, sa predtým dostalo do analýzy pred
 týmto zápisom a konverzácie zariadenia z toho okna sa nezaznamenali (počítalo sa v Stave ako toky zariadení, ktoré ešte nie sú
 uložené); s jedným workerom sa to stalo vždy, keď hrana 10 s okna padla do prvých dvoch sekúnd zariadenia. Teraz také okno čaká
-na ďalší zápis, najviac 5 sekúnd a najviac 16 okien, potom pokračuje ako predtým (verified v testoch; na serverovom teste veth
+na ďalší zápis, najviac 5 sekúnd a najviac 16 okien, potom pokračuje ako predtým (overené v testoch; na serverovom teste veth
 relácie stratil s jedným workerom 51 konverzácií).
 
 **Ako blízko je to k jednému workeru.** Kým žiadna tabuľka okna nie je plná a žiadny worker sa nezasekne, záznamy, upozornenia a
@@ -1022,7 +1086,7 @@ testoch ten istý text ako jeden worker, bajt po bajte. Od 4.9.0 to platí aj pr
 (`new_port`, `new_destination`): detektor číta záznamy každého zariadenia v okne v pevnom poradí (okno, vzdialená adresa,
 protokol, port), kým predtým ich čítal v poradí, v akom ich vydala tabuľka okna, a to sa líšilo podľa počtu workerov aj od
 štartu k štartu (tie isté rámce dali v teste serverovej relácie 9, 11 a 7 upozornení `new_port` s 1, 2 a 4 workermi; test, ktorý
-číta okno v inom poradí, teraz dáva tie isté upozornenia, verified v testoch). Známe rozdiely (najlepší odhad tam, kde to
+číta okno v inom poradí, teraz dáva tie isté upozornenia, overené v testoch). Známe rozdiely (najlepší odhad tam, kde to
 hovorí):
 
 * pri limite tabuľky zostane v rukách workera až pár blokov kľúčov nevyužitých (najviac osmina limitu) a *ktoré* kľúče sa
@@ -1047,7 +1111,7 @@ unikátnych id skupín (`PACKET_FANOUT_FLAG_UNIQUEID`, Linux 4.12 a novší: naj
 log povie prečo. Tabuľka duplikátov (`capture_dedup`) je jedna na workera (rámec a jeho kópie idú k tomu istému), každá
 zaregistrovaná osobitne, takže kópie zlúčené **naprieč** rozhraniami sa nájdu v tabuľke každého workera.
 
-**Ako si vybrať.** Na Linuxe Nastavenia → Zachytávanie → Spôsob zachytávania a workery → **Workery**: *Automaticky* (nič
+**Ako si vybrať.** Na Linuxe Nastavenia → Zachytávanie → Spôsob zachytávania a workery → **Procesy**: *Automaticky* (nič
 neuložené: rozhoduje `--capture-workers` zo štartovacieho príkazu, inak jeden worker, kým DENIS hostiteľa nezmeria, neskoršia
 časť 4.8.0; karta ukazuje počet, „Automaticky (zatiaľ 1)“) alebo 1 až 8. To isté cez API:
 `PUT /api/interfaces/capture-workers` s `{"workers": 4}` alebo `{"workers": "auto"}` (`null`, alebo telo bez `workers`, nechá
@@ -1070,8 +1134,8 @@ spustia spolu a časť okna, ktorú pošle neskoro, sa posúdi ako samostatné o
 čo v nich pravidlo prečítalo.
 
 **Ako sme si istí.** Pravidlo delenia a program jadra sa navzájom kontrolujú na každom testovacom rámci a limity sa testujú s
-ôsmimi workermi, ktorých hodiny sa líšia. Verified na virtuálnej ethernetovej dvojici v linuxovom VM: jadro dalo každý rámec
-workeru, ktorého pravidlo menuje, každý rámec sa prečítal raz a DENIS ukázal oboch workerov v Stave. **Verified na jednej
+ôsmimi workermi, ktorých hodiny sa líšia. Overené na virtuálnej ethernetovej dvojici v linuxovom VM: jadro dalo každý rámec
+workeru, ktorého pravidlo menuje, každý rámec sa prečítal raz a DENIS ukázal oboch workerov v Stave. **Overené na jednej
 skutočnej sieťovej karte** (USB adaptér na zrkadlovom porte x86_64 servera, jadro 6.8, 2026-12-09): s 2 aj 4 workermi kontrola
 skončila `FANOUT CHECK: OK`, bez nezhôd ciest a bez zahodení (skorší beh na tom istom adaptéri ohlásil zlyhanie; príčinou bol
 koniec samotnej kontroly, keď socket opustí skupinu, a kontrola to už nepočíta). **O koľko je rýchlejší, nebolo ukázané**: tá
@@ -1131,7 +1195,7 @@ Obrázok ukazuje kartu na linuxovom počítači s 12 vláknami, kde sú jadrá 0
 hovorí, čo smú používať bežiace zachytávacie vlákna, a po zmene riadok *Od ďalšieho štartu* hovorí, čo použije ďalší štart.
 
 **Ako to nastaviť.** Na príkazovom riadku `--capture-cpus 0-3,8` (alebo `DENIS_CAPTURE_CPUS`; `auto`, predvolené, je bez
-limitu), alebo v Nastavenia → Zachytávanie → Spôsob zachytávania a workery → **Jadrá procesora, ktoré môže DENIS použiť**:
+limitu), alebo v Nastavenia → Zachytávanie → Spôsob zachytávania a workery → **Jadrá procesora, ktoré DENIS smie používať**:
 *Automaticky* (bez limitu, nič sa neukladá) alebo *Tieto jadrá* so zoznamom ako `0-3,8` (čísla a rozsahy oddelené čiarkami,
 medzery povolené, jadro uvedené dvakrát sa počíta raz, najviac jadro 1023). To isté cez API:
 `PUT /api/interfaces/capture-cpus` s `{"cpus": "0-3,8"}`; `{"cpus": null}` alebo `""` ho vymaže. **Štartovací príkaz má
@@ -1171,8 +1235,8 @@ záznamové karty sú všetky na jednom, najprv jadrá toho uzla; potom výkonn�
 prečo, keď sa jadrá, ktoré DENIS smie používať, nedali prečítať, keď o nich nič nie je známe, alebo keď sú pre tento počet
 workerov všetky rovnaké (virtuálny stroj, alebo jeden worker na procesore s jedným druhom jadier).
 
-**Čo DENIS číta o počítači (4.10.0).** *Tento počítač: jadrá, sieťové karty a AF_XDP* na tej istej karte a *Jadrá, sieťové karty
-a AF_XDP* v Stave uvádzajú: koľko je jadier procesora a na koľkých fyzických jadrách, výkonné a úsporné jadrá, kde ich systém
+**Čo DENIS číta o počítači (4.10.0).** *Tento počítač: jadrá, zachytávacie karty a AF_XDP* na tej istej karte a *Jadrá, zachytávacie karty a
+AF_XDP* v Stave uvádzajú: koľko je jadier procesora a na koľkých fyzických jadrách, výkonné a úsporné jadrá, kde ich systém
 menuje, pamäťové uzly a pre každé záznamové rozhranie jeho ovládač, počet prijímacích front a pamäťový uzol. Číta sa to zo
 `/sys`; nič sa nemení. Čo sa nedá prečítať, sa ukáže ako neznáme. Na macOS a Windows to DENIS nevie zistiť. V kontajneri sú to
 údaje hostiteľa.
@@ -1188,7 +1252,7 @@ je to chyba a nič netreba meniť.
 **Ako sme si istí.** Zoznam, prienik a formulácie sa testujú s falošnými množinami počítača; pripnutie vlákna na jadro a jeho
 prečítanie späť sa testuje na Linuxe. Na zákazníckom zariadení ani pod záťažou zatiaľ nekontrolované. Návrh je **najlepší
 odhad**: žiadne rozmiestnenie sa nemeralo a hybridné procesory, viac pamäťových uzlov a serverové karty ako Intel X710 boli
-testované len s vymyslenými opismi takých počítačov. Aj odpoveď AF_XDP je najlepší odhad: zoznam ovládačov je documented
+testované len s vymyslenými opismi takých počítačov. Aj odpoveď AF_XDP je najlepší odhad: zoznam ovládačov je zdokumentované
 (tabuľka ovládačov na docs.ebpf.io, čítaná v decembri 2026), ale nič sa neskúša a distribúcia mohla podporu pridať do staršieho
 jadra.
 
@@ -1200,7 +1264,7 @@ Telnet, SIP, RTSP, MQTT, Redis, TFTP, SMB, RDP, Kerberos, MSSQL, NFS, NTP, SNMP,
 priemyselné protokoly uvedené nižšie a (4.10.0) VNC, RDP cez UDP, L2TP, PPTP, STUN, DTLS, RustDesk, TeamViewer (len na porte
 5938) a HTTP transport NetSupport Managera, s ich dokladmi a limitmi v
 [protokoloch pripojenia](connection-protocols.md#vzdialený-prístup-tunely-a-peer-to-peer-médiá-4100). Port nikdy nerozhoduje: tok,
-ktorého prvé pakety nezodpovedajú žiadnemu z nich, zostáva **nerozhodnutý**. Odpoveď sa uchováva so záznamom toku
+ktorého prvé pakety nezodpovedajú žiadnemu z nich, zostáva **nerozhodnutý** a tak aj DNS, ktoré DENIS rozpozná, ale tu nepomenuje. Odpoveď sa uchováva so záznamom toku
 (`protocol`, s `protocol_basis` `content`). Nič z obsahu sa neukladá ani neposiela. Signatúry 4.10.0 stoja málo (merané
 2026-12-21 na Lenovo M80q, i5-10500T, s rámcami generovanými v pamäti nástrojom flood, päť striedavých kôl proti programu bez
 nich, mediány): medzi o 0,8 percenta menej a o 1,8 percenta viac analyzovaných rámcov za sekundu so všetkými pravidlami
@@ -1229,7 +1293,7 @@ EtherNet/IP I/O na UDP 2222, CoAP, IEC 61850 MMS, PROFINET, CODESYS, Niagara Fox
 Lion Crimson a každý priemyselný protokol vnútri TLS (Modbus, OPC UA, IEC 104, DNP3, MQTT a MMS na svojich zabezpečených
 portoch: obsah je TLS, a to sa potvrdzuje). Porty odhadu pochádzajú z tabuľky dodávanej s DENIS (`src/port_table/ports.tsv`,
 vytvorenej `tools/gen-port-table.py` z registra mien služieb IANA a vlastných dokumentov protokolov; DENIS ju nikdy
-nesťahuje); každý riadok hovorí, či bol port skontrolovaný voči registru IANA (documented) alebo nie (najlepší odhad). Ako každý
+nesťahuje); každý riadok hovorí, či bol port skontrolovaný voči registru IANA (zdokumentované) alebo nie (najlepší odhad). Ako každý
 protokol tu, aj priemyselné sa v tomto vydaní posudzujú len na tokoch medzi zariadením a internetom; priemyselné konverzácie DENIS
 medzi miestnymi zariadeniami čítajú vlastné dekodéry na bežných portoch, ako predtým.
 
@@ -1264,32 +1328,37 @@ ich nemá, kým sa znova nepoužije.
 Vypína to nastavenie `capture.classify` (JSON boolean; nič uložené znamená zapnuté). Číta sa raz pri štarte: zmena sa prejaví
 pri ďalšom štarte DENIS. Ovládanie v konzole zatiaľ nie je. Kým analýza zaostáva za sieťou o viac než 30 sekúnd,
 rozpoznávanie sa samo pozastaví a pokračuje pod 10 sekundami; každý zachytávací worker kontroluje oneskorenie približne raz za
-sekundu času zachytávania. Stav uvádza pauzu medzi medzerami ako „protocol recognition paused“. Počas pauzy sa stále počíta každý
+sekundu času zachytávania. Stav uvádza pauzu medzi medzerami ako „rozpoznávanie protokolu pozastavené“. Počas pauzy sa stále počíta každý
 paket, len sa nerozhoduje protokol. Kým je nastavením vypnuté, nikdy sa nepozastavuje (nie je čo).
 
-**Ako sme si istí.** Väčšina signatúr sa riadi poľami pevne danými špecifikáciou protokolu (documented); pár rozsahov hodnôt je
+**Ako sme si istí.** Väčšina signatúr sa riadi poľami pevne danými špecifikáciou protokolu (zdokumentované); pár rozsahov hodnôt je
 zvolených z praxe tam, kde ich špecifikácia necháva otvorené (najlepší odhad, označené v kóde): slovo SMTP alebo FTP v úvodnom
 pozdrave 220, používané kódy volieb Telnet, NTP root delay a dispersion, rozloženia paketov OpenVPN, rozsahy hlavičky S7, počet
 brán FINS a hlavička FINS/TCP a rozsahy správ HART-IP. Každá sa testuje zostavenými paketmi, skrátenými paketmi a podobnými s
 jedným chybným poľom a kontroluje sa, že DNS dotazy sa neberú ako NTP. Náhodné bajty sa v testoch zhodovali menej než 1 zo
 100 000. Na záznamoch skutočnej prevádzky každého protokolu zatiaľ nekontrolované.
 
-## Notifikácie o upozorneniach
+## Oznámenia o upozorneniach
 
 **Slack, Teams, Discord, PagerDuty, Pushover, ntfy, e-mail, Jira, ServiceNow a podpísané webhooky** nastavte v konzole
-(*Nastavenia → Notifikácie*, pozri [Upozorňovanie](alerting.md)); bez reštartu, s prahmi pre kanál a tlačidlom Test. Jednoduchý
+(*Nastavenia → Oznámenia*, pozri [Upozorňovanie](alerting.md)); bez reštartu, s prahmi pre kanál a tlačidlom Test. Jednoduchý
 webhook z príkazového riadka nižšie je starší spôsob a stále funguje:
 
 ```bash
-denis run --webhook https://hooks.slack.com/services/… --webhook-min-score 60
-# or: DENIS_WEBHOOK=… denis run
+# in /etc/denis/env (mode 600), then: sudo systemctl restart denis
+DENIS_WEBHOOK=https://hooks.slack.com/services/…
 ```
+
+Adresa webhooku je tajomstvo: kto ju má, môže na ňu posielať. `--webhook <address>` funguje tiež, ale príkazový riadok
+programu môže čítať každý používateľ počítača, preto adresu držte v súbore prostredia. Minimálne skóre je
+`--webhook-min-score 60`.
 
 Telo je JSON s `text` (Slack) a `content` (Discord) plus celá udalosť, takže štandardné URL prichádzajúcich webhookov fungujú.
 Od 4.4 upozornenia čakajú v databáze a opakujú sa až 24 hodín (prežijú reštart); každá požiadavka nesie hlavičku
 `Idempotency-Key` a `X-Denis-Event-Id`. Detekciu to nikdy neblokuje. Posielajú sa len upozornenia na úrovni
-`--webhook-min-score` a vyššie, a nie počas režimu údržby ani pre stlmené zariadenie. `--webhook-volatile` (*env*
-`DENIS_WEBHOOK_VOLATILE`) zachováva staré správanie (tri pokusy z pamäte, pri reštarte sa strácajú) ešte jedno vydanie. (URL
+`--webhook-min-score` a vyššie, a nie počas režimu údržby ani pre stlmené zariadenie. Voľba
+`--webhook-volatile` od 4.10.1 nerobí nič: DENIS ju stále prijíma, povie to vo svojom logu pri každom štarte (aj pri premennej
+prostredia `DENIS_WEBHOOK_VOLATILE`) a ďalšie vydanie ju odstráni, preto ju odstráňte z volieb služby. (URL
 majte v premennej prostredia; argumenty príkazového riadka vidia iní miestni používatelia.)
 
 ## Dáta, zálohy a retencia
@@ -1298,7 +1367,7 @@ Všetko je v jednom súbore SQLite (`denis.db` predvolene v pracovnom priečinku
 **Zálohujte ho** za behu cez `denis backup` (overená kópia len pre vlastníka; pozri [Prevádzku](operations.md#zálohovanie-a-obnova)):
 
 ```bash
-denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/denis.db
+sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/denis.db
 ```
 
 Obnovu urobíte zastavením DENIS a skopírovaním zálohy cez súbor databázy. Udalosti, upozornenia a vzorky trendov sa orezávajú po
@@ -1307,11 +1376,11 @@ dobe retencie: `--retention-days` (predvolene 90), kým administrátor neuloží
 nikdy neorezáva; uložené reporty si ponechávajú najnovšie (nižšie). **Rozhodovací záznam** (kto, kedy a prečo potvrdil,
 vyriešil alebo znova otvoril ktoré upozornenie alebo incident) má pod tým istým nadpisom vlastné obdobie: 1095 dní (3 roky),
 ak ho administrátor nezmení (90 až 3650 dní, alebo 0 pre navždy). Prežije upozornenia a incidenty, ktorých sa týka, a orezáva
-ho len jeho vlastný vek: zmazanie alebo zlúčenie zariadenia a *Vymazať všetky dáta* ho nechávajú, lebo okrem používateľských
+ho len jeho vlastný vek: zmazanie alebo zlúčenie zariadenia a *Vymazať všetky údaje* ho nechávajú, lebo okrem používateľských
 mien a poznámok, ktoré ľudia napísali, neobsahuje osobné údaje.
 
-**Miesto pre záznamy o spojeniach** (4.9.0). Vzťahy a vyhľadané mená stránky Prevádzka obmedzuje aj miesto na disku:
-*Nastavenia → Dáta → Miesto pre záznamy o spojeniach*, predvolene menšie z 10 GB a 10 % disku databázy, najviac 85 % toho, čo
+**Miesto pre záznamy spojení** (4.9.0). Vzťahy a vyhľadané mená stránky Prevádzka obmedzuje aj miesto na disku:
+*Nastavenia → Dáta → Miesto pre záznamy spojení*, predvolene menšie z 10 GB a 10 % disku databázy, najviac 85 % toho, čo
 zaberajú, plus voľné miesto. Keď je plné, najprv idú najstaršie; inštalácia povýšená zo staršej verzie len varuje, kým
 administrátor nastavenie nepotvrdí. Podrobnosti v [Prevádzke](operations.md#miesto-pre-záznamy-o-spojeniach).
 
@@ -1327,7 +1396,7 @@ zlyhá, keď nová tabuľka žiadne nemá. Upratovanie beží raz za hodinu. Str
 | Pevný vek | notifikácie 90 dní (najviac 50 000; ešte platná sa drží), vzorky zachytávania 90 dní, rozhodnuté návrhy a rozhodnutia Autopilota 90 dní (rozhodnutie, ktoré menuje otvorený návrh, zostáva s ním), návrhy identity 90 dní (prijaté a vypršané; otvorený zostáva, kým je otvorený, odmietnutý navždy), počty výsledkov pravidiel 400 dní, história postoja 1 100 dní, vyriešené zistenia 180 dní, doručenia 90 dní (doručené 30; najviac 200 000 dokončených), evidencia dávok agentov 7 dní |
 | Tak dlho ako to, k čomu patria | čo DENIS vie o zariadení (pozorovania, základné profily, konverzácie, spojenia, identita), passkeys používateľa, TOTP a prístup k lokalitám, token agenta, položky zoznamu |
 | Kým ich administrátor nezmení | register zariadení, nastavenia, používatelia, API tokeny, zóny a politiky, zoznamy hrozieb, ciele postoja |
-| Len najnovšie | testy spojení (`connection_tests`, najnovších 200), potvrdenia požiadaviek na zmenu vykonaných cez MSP spojenie (`msp_frame_receipts`, najnovších 10 000 na spojenie a žiadne staršie než hodina; 4.7.0), uložené reporty: plánované podľa *Uchovať najnovšie* (predvolene 12), ručné podľa *Uchovať najnovšie ručne vytvorené reporty* (predvolene 500), každý druh osobitne; najstaršie odchádzajú pri uložení nového reportu, zaznamenané v auditnom zázname |
+| Len najnovšie | testy spojení (`connection_tests`, najnovších 200), potvrdenia požiadaviek na zmenu vykonaných cez MSP spojenie (`msp_frame_receipts`, najnovších 10 000 na spojenie a žiadne staršie než hodina; 4.7.0), uložené reporty: plánované podľa *Ponechať najnovších* (predvolene 12), ručné podľa *Ponechať najnovšie ručne vytvorené reporty* (predvolene 500), každý druh osobitne; najstaršie odchádzajú pri uložení nového reportu, zaznamenané v auditnom zázname |
 | Len aktuálny stav | údaje switchov a portov teraz, importy z inventárnych a zraniteľnostných nástrojov (nahradené pri každom importe zdroja; riadky vypnutého zdroja zostávajú, kým sa znova nezosynchronizuje), stav kontroly služby (odstránený s kontrolou), prihlasovacie relácie |
 | **Navždy** | **auditný záznam** (`audit`), história segmentácie (`segmentation_history`), zlúčenia zariadení (`device_merges`) a telefónne odbery Autopilota (`push_subscriptions`, uchované ako odvolané). Tieto riadky zatiaľ nič nemaže; obdobie pre auditný záznam je otvorené rozhodnutie vlastníka |
 
@@ -1364,7 +1433,8 @@ neho voľbu odmieta. Hotový build PostgreSQL je priložený ku každému vydani
   sa líši, sa pri prevzatí vedenia odmietne spustiť a stránka Stav druhého uzla ho menuje
   ([Vysoká dostupnosť](high-availability.md#čo-musia-oba-uzly-zdieľať)). Dajte obom ten istý certifikát, najlepšie vlastný
   (`--tls-cert`), lebo inak si každý uzol vytvorí vlastnú autoritu.
-* Zálohy urobené, kým bol uzol vedúci, existujú len na disku toho uzla: použite `--backup-upstream`.
+* Zálohy urobené, kým bol uzol vedúci, existujú len na disku toho uzla a `--backup-upstream` neposiela
+  zálohy inštalácie PostgreSQL: samotný server PostgreSQL zálohujte na iné miesto.
 * Každé spojenie PostgreSQL nesie keepalive, limity pripojenia, príkazu, čakania na zámok a nečinnosti v transakcii a vedúci
   raz za sekundu dokazuje svoje vedenie, takže databázové spojenie, ktoré potichu zlyhá, ukončí vedľajšie účinky starého
   vedúceho asi do troch sekúnd a proces asi do desiatich. Predvolené hodnoty a premenné `DENIS_PG_*`, ktoré ich menia, sú vo
@@ -1395,7 +1465,7 @@ porúch, nie na spravovanom ani klastrovanom PostgreSQL a nie v produkcii; vysok
 |---|---|
 | `denis interfaces` | zoznam použiteľných rozhraní (`*` = predvolené) |
 | `denis list` / `denis alerts` | inventár / upozornenia ako tabuľka, priamo z databázy (`alerts --all` ukáže aj udalosti úrovne info) |
-| `denis report --days 7 -o report.html` | tlačiteľný report (`--format assets-csv|alerts-csv`) |
+| `denis report --days 7 -o report.html` | tlačiteľný report (`--format assets-csv\|alerts-csv`) |
 | `denis user …`, `denis agent-token …` | správa prístupu (pozri vyššie) |
 | `denis backup FILE` | overená kópia databázy za behu |
 | `denis replay FILE.pcap` | prehrá zachytený záznam cez dekodéry a pravidlá a vypíše, čo sa našlo (nič sa neukladá) |
@@ -1428,7 +1498,7 @@ procesov).
 | `--flows` | áno | vypnuté | evidovať prevádzku do a zo siete mimo podsiete a dekódovať priemyselné protokoly |
 | `--profile it\|ot` | áno | `it` | `ot` len počúva a zapína analýzu prevádzky; pozri [OT príručku](ot-guide.md) |
 | `--active` | áno | vypnuté | s `--profile ot` povoliť jemný pomalý ARP sweep |
-| `--exclude` | áno | žiadne | tento rozsah nikdy nepreverovať (opakovateľné); pasívne sa stále sleduje |
+| `--exclude` | áno | žiadne | tento rozsah nikdy nepreverovať (opakovateľné); pasívne sa stále sleduje. S `--ipv6` nedostane zariadenie, ktorého adresa IPv4 je v rozsahu, ani sondu IPv6 a neposiela sa echo na všetky uzly. Zariadenie, ktoré DENIS pozná iba podľa adresy IPv6, sa vylúčiť nedá |
 | `--no-extended-banners` | áno | vypnuté | nečítať bannery Telnet, MySQL/MariaDB, SMB a MSSQL |
 | `--no-port-scan` | áno | vypnuté | neskenovať porty (a teda nečítať bannery); na `run` prepíše nastavenie konzoly ([Bezpečnostné nástroje](security-tools.md#prepínače-skenu-portov-a-pingu)) |
 | `--no-ping` | áno | vypnuté | nepingovať hostiteľov, ktorí odpovedali na ARP sweep; na `run` prepíše nastavenie konzoly |
@@ -1441,24 +1511,23 @@ procesov).
 | `-l`, `--listen` | run | `127.0.0.1:8080` | adresa webovej konzoly (*env* `DENIS_LISTEN`) |
 | `--db` | áno | `denis.db` / `denis-agent.db` | súbor databázy |
 | `--data-dir` | run | priečinok databázy | zálohy, nahrané zálohy agentov, databáza GeoIP (*env* `DENIS_DATA_DIR`) |
-| `--database-url` | run | žiadne (SQLite) | URL PostgreSQL; heslo len cez `DENIS_DATABASE_PASSWORD`; potrebuje build s PostgreSQL (*env* `DENIS_DATABASE_URL`) |
+| `--database-url` | run | žiadne (SQLite) | URL PostgreSQL; heslo len cez `DENIS_DATABASE_PASSWORD`; potrebuje build s PostgreSQL (*env* `DENIS_DATABASE_URL`). `DENIS_DATABASE_CA_FILE` (4.10.1, iba ako premenná prostredia): súbor PEM autority, ktorá podpísala certifikát databázového servera; `DENIS_PG_BIN_DIR` (4.10.1, to isté): priečinok s `pg_dump` a `pg_restore`; pozri [Vysokú dostupnosť](high-availability.md) |
 | `--ingest-listen` | run | vypnuté | prijímať vzdialených agentov na tejto adrese |
-| `--insecure-no-auth` | run | vypnuté | bez prihlásenia; len na vývoj, odmietnuté, ak konzola nie je na loopbacku |
+| `--insecure-no-auth` | run | vypnuté | bez prihlásenia; len na vývoj, odmietnuté, ak konzola nie je na loopbacku a od 4.10.1 spolu s `--public-url`, `--allowed-host` alebo `--trusted-proxy`; každý takýto štart je v auditnom zázname (`auth.no_sign_in`) |
 | `--public-url` | run | žiadne | adresa, ktorú ľudia píšu; viažu sa na ňu passkeys (*env* `DENIS_PUBLIC_URL`) |
 | `--allowed-host` | run | žiadne | verejné meno hostiteľa, ktoré preposiela lokálny reverzný proxy (opakovateľné) (*env* `DENIS_ALLOWED_HOSTS`) |
 | `--no-tls` | run | vypnuté | obyčajné HTTP, pre proxy ukončujúci TLS alebo SSH tunel (*env* `DENIS_NO_TLS`) |
 | `--tls-name`, `--tls-dir`, `--tls-cert`, `--tls-key` | run | | mená vo vygenerovanom certifikáte, jeho priečinok, alebo vlastný certifikát a kľúč (*env* `DENIS_TLS_*`) |
-| `--secure-cookies` | run | vypnuté | označiť session cookie `Secure` za TLS proxy (volá sa potom `__Host-denis_session`, operátora MSP `__Host-denis_operator`, 4.10.0) |
+| `--secure-cookies` | run | vypnuté | označiť session cookie `Secure` za TLS proxy (volá sa potom `__Host-denis_session`, operátora MSP `__Host-denis_operator`, 4.10.0) (*env* `DENIS_SECURE_COOKIES`, 4.10.1). DENIS pri štarte varuje, keď je konzola na obyčajnom HTTP dostupná zo siete bez neho |
 | `--learning-minutes` | run | 1440 | ako dlho sa zariadenie alebo lokalita pozoruje, kým sa nové veci počítajú ako anomálie |
 | `--min-score` | run | 30 | skóre nižšie sa zapisujú ako info, nevyvolávajú upozornenie |
 | `--rule-weight RULE=WEIGHT` | run | žiadne | škáluje skóre pravidla (0 ho vypne); opakovateľné |
 | `--bucket-secs`, `--min-volume-mb`, `--min-samples` | run | 300, 5, 12 | pravidlo objemu: dĺžka intervalu, najmenší posudzovaný, intervaly potrebné, kým sa základný profil považuje za dôveryhodný |
 | `--hours-learning-days` | run | 7 | pravidlo nezvyčajných hodín: dni pozorovania pred posúdením denného vzoru |
 | `--silent-minutes` | run | 120 | pravidlo stíchnutého zariadenia; potrebuje aktívne sweepy |
-| `--retention-days` | run | 90 | mazať vzorky trendov staršie než toto |
+| `--retention-days` | run | 90 | mazať históriu staršiu než toto: vzorky trendov, upozornenia, incidenty, udalosti, spojenia, históriu akcií a portov switchov |
 | `--threat-list` | run | žiadne | textový súbor známych zlých IPv4 adries a sietí; potrebuje `--flows` (*env* `DENIS_THREAT_LIST`) |
 | `--webhook`, `--webhook-min-score` | run | žiadne, 60 | posielať upozornenia ako JSON (*env* `DENIS_WEBHOOK`) |
-| `--webhook-volatile` | run | vypnuté | držať `--webhook` v pamäti ako pred 4.4 (*env* `DENIS_WEBHOOK_VOLATILE`); odstránené v 4.5 |
 | `--syslog` | run | žiadne | posielať upozornenia ako syslog/CEF; len predvyplní nastavenie konzoly (*env* `DENIS_SYSLOG`) |
 | `--openobserve-url`, `-org`, `-prefix`, `-interval` | run | žiadne, `default`, `denis`, 15 | export do OpenObserve; prihlasovacie údaje z `DENIS_OPENOBSERVE_USER` a `DENIS_OPENOBSERVE_PASSWORD` |
 | `--license-file` | run | žiadne | podpísaná komerčná licencia (*env* `DENIS_LICENSE_FILE`) |
@@ -1468,8 +1537,8 @@ procesov).
 | `--auto-rollback on\|off` | run, agent | on | samo sa vrátiť na predchádzajúcu verziu, keď sa nová dvakrát nespustí (*env* `DENIS_AUTO_ROLLBACK`); `off` ponechá značku aktualizácie a poznámku a nič nespustí automaticky, pre operátorov, ktorí obnovujú ručne; pozri [Aktualizácie](updates.md#vypnutie-automatického-návratu) |
 | `--update-repo` | run | projektový | `owner/repo`, z ktorého vydaní sa DENIS aktualizuje (*env* `DENIS_UPDATE_REPO`) |
 | `--update-mirror` | run | `https://usedenis.com` | náhradný hostiteľ skúšaný len, keď GitHub nie je dostupný; prázdna hodnota náhradu ruší (*env* `DENIS_UPDATE_MIRROR`); pozri [Aktualizácie](updates.md#ak-github-nie-je-dostupný) |
-| `--backup-upstream`, `--backup-upstream-token-env` | run | žiadne, `DENIS_BACKUP_TOKEN` | posielať zálohy tejto inštalácie MSP; pozri vyššie |
-| `--report-to`, `--report-to-token-env`, `--report-to-interval`, `--report-to-ca`, `--report-to-allow-plain-http` | run | žiadne, `DENIS_REPORT_TOKEN`, 60, žiadne, vypnuté | posielať zariadenia a upozornenia MSP; pozri vyššie. Odmietnutá adresa sa zapíše do logu a relay sa preskočí |
+| `--backup-upstream`, `--backup-upstream-token-env`, `--backup-upstream-ca`, `--backup-upstream-allow-plain-http` | run | žiadne, `DENIS_BACKUP_TOKEN`, žiadne, vypnuté | posielať zálohy tejto inštalácie MSP; pozri vyššie. Odmietnutá adresa sa zapíše do logu, ukáže na Stave a nič sa nepošle |
+| `--report-to`, `--report-to-token-env`, `--report-to-interval`, `--report-to-ca`, `--report-to-allow-plain-http` | run | žiadne, `DENIS_REPORT_TOKEN`, 60, žiadne, vypnuté | posielať zariadenia a upozornenia MSP; pozri vyššie. Odmietnutá adresa, chýbajúci token a nepoužiteľný súbor CA sa zapíšu do logu a relay sa preskočí |
 | `--no-msp-management` | run | vypnuté (`DENIS_NO_MSP_MANAGEMENT`) | žiadna vzdialená správa MSP v tomto procese, nech konzola hovorí čokoľvek; pozri [Správu MSP](msp-management.md) |
 | `--no-msp-console-admin` | run | vypnuté (`DENIS_NO_MSP_CONSOLE_ADMIN`) | 4.10.0: administrátor konzoly nemôže vytvárať ani meniť technikov MSP (Nastavenia, MSP, Technici); menia sa len cez `denis operator` na tomto počítači. Pre MSP, ktorý chce, aby hostiteľ zostal jediným koreňom dôvery. Ukazuje sa v Stave; pozri [Správu MSP](msp-management.md#technici-4100) |
 | `--master`, `--token`, `--master-ca`, `--master-ca-pem`, `--allow-plain-http`, `--id`, `--name`, `--site`, `--report-interval` | agent | `--report-interval` 15 | kam a ako agent hlási; pozri [Viac lokalít](#viac-lokalít-agenti). `--token` môže prísť z `DENIS_AGENT_TOKEN` |
@@ -1478,14 +1547,17 @@ procesov).
 
 `--industrial-decoding=false` (4.6.2) zastaví dekódovanie všetkých priemyselných protokolov (Modbus, S7, DNP3, IEC 104,
 EtherNet/IP a ďalšie, GOOSE, PROFINET DCP Set, Sampled Values) v sieti, ktorá žiadne nemá; evidencia tokov, LLDP a CDP zostávajú.
-Predvolene je zapnuté. Na `run` je to len predvolená hodnota: *Nastavenia → Zachytávanie → Sieťové rozhranie → Pokročilé →
+Predvolene je zapnuté. Na `run` je to len predvolená hodnota: *Nastavenia → Zachytávanie → Sieťové rozhranie → Rozšírené →
 Priemyselné protokoly* ju prepne okamžite; na `agent` je to jediný prepínač. Kým je vypnuté, Stav o tom ukáže jednu poznámku (s
 odkazom na nastavenie), stavová odpoveď má `industrial_decoding: false` a `/metrics` má `denis_industrial_decoding 0`. Po 7
 dňoch zachytávania bez priemyselného protokolu a priemyselného zariadenia karta *Priemyselné protokoly* a Stav navrhnú
 vypnutie (jedno tlačidlo; DENIS ho sám nikdy nevypne; „Nechať zapnuté“ návrh odloží o 30 dní); pozri [OT príručku](ot-guide.md).
 
-Ešte jeden prepínač je skrytý pred `--help`: `--ot-l2=false` zastaví dekódovanie priemyselných protokolov vrstvy 2 (GOOSE,
-PROFINET DCP Set). Predvolene je zapnutý a existuje len ako únikový východ.
+Niektoré ďalšie prepínače sú v `--help` vynechané. `--ot-l2=false` zastaví dekódovanie priemyselných protokolov vrstvy 2 (GOOSE,
+PROFINET DCP Set); predvolene je zapnutý a existuje len ako únikový východ. `--update-mirror` je v tabuľke vyššie.
+`--update-api-base` (*env* `DENIS_UPDATE_API_BASE`) a `--update-download-prefix` (*env*
+`DENIS_UPDATE_DOWNLOAD_PREFIX`) menujú adresu API a adresu sťahovania servera GitHub Enterprise, ktorý
+drží vydania `--update-repo`; inak ich nechajte tak.
 
 ## Podrobnosti z konzoly
 
@@ -1497,4 +1569,4 @@ popisku, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 * Umožní iným agentom DENIS v iných sieťach hlásiť tejto inštancii cez internet alebo VPN. Pre samostatnú inštaláciu (bežný prípad) nechajte prázdne. Uloží sa tlačidlom Uložiť vyššie.
 * S (auto) si DENIS rozhranie vyberie sám: to, ktoré nesie predvolenú trasu. Sami ho vyberte, len keď DENIS sleduje nesprávnu sieť.
 
-<!-- source-sha256: d70b740a1a19474f6fd58ee04fe83578b2651bdbffbf47cca043d3c6fecd72a2 -->
+<!-- source-sha256: 64705f509ea3fd83054718262b31cc8bbeb12c43a43b0643b985c4685e851dba -->

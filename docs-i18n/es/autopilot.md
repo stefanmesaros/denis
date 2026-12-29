@@ -47,12 +47,12 @@ Usted elige el modo en **Ajustes → Autopilot** (pestaña *Modo*; las otras pes
 |---|---|---|
 | **Desactivado** (predeterminado en toda instalación) | Nada. | No decide nada, no propone nada, no envía nada. |
 | **Observación** | Observa y registra lo que *habría* hecho: por qué alertas le habría interrumpido, cuáles habría puesto en el resumen, qué habría propuesto. Le muestra un informe. | No cambia nada, no archiva nada, no envía ningún mensaje, y una propuesta del modo de observación no se puede aplicar. |
-| **Activo** | Actúa dentro de las clases de acción permitidas, abajo. | Nunca bloquea, salvo que además haya activado [Autopilot puede bloquear](#autopilot-puede-bloquear-experimental). Toda acción tiene un deshacer y una entrada de auditoría. |
+| **Activo** | Actúa dentro de las clases de acción permitidas, abajo. | Nunca bloquea, salvo que además haya activado [Autopilot puede bloquear](#autopilot-puede-bloquear-experimental). Toda acción tiene una entrada de auditoría y un deshacer, salvo que solo haya confirmado un dato (la tabla de abajo). |
 
 Al activar Autopilot siempre empieza en modo de observación. Para pasar de observación a activo necesita todo lo
 siguiente:
 
-* al menos **7 días** en observación (se sugieren 14 para una empresa; el mínimo se puede subir, no bajar),
+* al menos **7 días** en observación en los que DENIS vigiló de verdad (una pausa y un servicio detenido no cuentan; se sugieren 14 para una empresa; el mínimo se puede subir, no bajar),
 * haber **abierto el informe de observación** durante ese periodo (cuenta, y también su cifra de coincidencia para el
   archivado automático, solo cuando lo abre un administrador que puede decidir sobre toda la instalación: no a través de
   un token de API, una conexión de MSP o una cuenta limitada a algunos sitios),
@@ -80,14 +80,17 @@ usted hizo en realidad:
 * las preguntas que habría hecho y si usted luego hizo lo mismo a mano,
 * lo que costó la IA y con qué frecuencia se rechazaron sus respuestas.
 
-El archivado automático (abajo) no se puede activar hasta que la coincidencia sea del **95 %** o mejor.
+El archivado automático (abajo) no se puede activar hasta que la coincidencia sea del **95 %** o mejor sobre al menos
+10 alertas que usted mismo haya cerrado, en el informe de todo el periodo de observación (no de una ventana más corta
+que haya elegido). Cuando un informe posterior muestra menos, el archivado automático no archiva nada hasta que se
+vuelva a alcanzar.
 
 ## Lo que decide: cuatro cubos
 
 Toda alerta, o grupo de alertas relacionadas sobre un dispositivo, va a uno de estos:
 
-1. **Avisar ahora**: un mensaje a su teléfono, inmediatamente.
-2. **Resumen diario**: un mensaje al día a la hora de su resumen (08:00 de forma predeterminada).
+1. **Avisar ahora**: un mensaje a su teléfono, en un minuto aproximadamente.
+2. **Resumen diario**: un mensaje al día a la hora de su resumen (08:00 de forma predeterminada). Cubre el tiempo desde el resumen anterior (al menos 24 horas, como máximo 7 días), así que un resumen tardío o perdido no omite nada.
 3. **Informe semanal**: una sección del informe semanal.
 4. **Archivada**: confirmada con un motivo, visible y reversible (solo con el archivado automático activado, vea abajo).
 
@@ -109,15 +112,15 @@ todo excepto lo que debe interrumpir.
 ## Lo que puede hacer: clases de acción
 
 Autopilot solo propone acciones de una lista cerrada, construida por DENIS a partir de los datos que tiene. Cada una
-tiene una clase que fija cuánta prueba necesita de usted.
+tiene una clase que fija cuánta prueba necesita de usted. En esta versión Autopilot propone: confirmar un dispositivo,
+permitir un proveedor para un dispositivo, archivar alertas bajas, confirmar un grupo como esperado y un enlace a una
+sugerencia de bloqueo.
 
 | Clase | Qué | Quién decide | Desde un teléfono | Deshacer |
 |---|---|---|---|---|
 | 1 Archivar | confirmar alertas `low` que usted ya consideró esperadas, en tipos de dispositivo rutinarios | Autopilot, **solo si** el archivado automático está activado y se cumplió la condición de coincidencia | no aplicable | 30 días, se enumeran en el resumen |
-| 2 Confirmar datos | «¿Es suyo este dispositivo?»; marcar un dispositivo como sensible | usted | un toque | editar el dispositivo |
-| 3a Observar más | activar el DNS pasivo; pausar Autopilot | usted | un toque | un clic |
-| 3b Aceptar como normal | permitir un proveedor para un dispositivo; una excepción silenciosa para una regla en un dispositivo; confirmar un grupo como esperado | usted | toque **y** su contraseña o clave de acceso en el teléfono | 30 días; la excepción en sí dura 180 días y luego se le vuelve a preguntar |
-| 3c Ajustar | un borrador de ajustes de regla existente; hacer más silencioso el perfil de ruido de un dispositivo | usted | clave de acceso (o su contraseña) en el teléfono | 30 días |
+| 2 Confirmar datos | «¿Es suyo este dispositivo?» | usted | un toque | editar el dispositivo |
+| 3b Aceptar como normal | permitir un proveedor para un dispositivo; confirmar un grupo como esperado | usted | toque **y** su contraseña o clave de acceso en el teléfono | 30 días |
 | 4 Aplicar | **ninguna**: Autopilot solo enlaza con la revisión de bloqueo de la consola (salvo que se active [Autopilot puede bloquear](#autopilot-puede-bloquear-experimental), aparte y desactivado de forma predeterminada) | un administrador en la consola | solo enlace, sin botón de aprobar | el desbloqueo propio de la revisión de bloqueo |
 
 Una **lista de rechazos** se comprueba cuando se construye una opción y otra vez cuando se aplica. Entre otras cosas,
@@ -125,9 +128,9 @@ Autopilot nunca silencia, archiva ni permite: un tipo que nunca es rutinario, un
 (un puerto arriesgado, una primera transferencia grande a un proveedor nuevo, una coincidencia con una lista de
 amenazas), una alerta que pertenece a un incidente que necesita atención, la puerta de enlace, el equipo de DENIS o un
 dispositivo industrial; nunca archiva nada por encima de `low`; nunca trabaja sobre más de un dispositivo a la vez; nunca
-crea una excepción que descarte alertas; nunca deshabilita una regla, pone un peso a cero ni sube una puntuación mínima;
+crea una excepción que descarte alertas; nunca deshabilita una regla, pone un peso a cero, baja la puntuación de una regla ni sube una puntuación mínima;
 y no realiza ninguna acción sobre un dispositivo cuyo nombre parezca una instrucción para un sistema de IA (salvo
-marcarlo como sensible o confirmarlo).
+confirmarlo).
 
 Antes de aplicar una acción aprobada, Autopilot vuelve a comprobar que las alertas todavía existen y siguen abiertas, que
 no se les ha sumado nada más grave, que el dispositivo todavía existe y que la acción es la que se le preguntó. Si algo
@@ -164,7 +167,7 @@ predeterminada**; cuando lo activa, elige, por tipo de dato, qué puede salir:
 
 | Dato | Predeterminado en la nube | Se envía como |
 |---|---|---|
-| función del dispositivo, perfil de ruido, marca de sensible | activado | `camera`, `iot_cloud` ... |
+| función del dispositivo, perfil de silencio, marca de sensible | activado | `camera`, `iot_cloud` ... |
 | datos de la alerta (tipo, gravedad, puntuación, recuentos, antigüedades, códigos de motivo, bytes) | activado | números y códigos |
 | identidad del proveedor (número de AS y organización) | activado | el número de AS y su nombre |
 | **nombres de dispositivos** | **desactivado** | si está desactivado, un número: «device D3» |
@@ -203,20 +206,30 @@ solo funciona mientras esa cuenta sea un administrador habilitado sin límite de
 rechaza y no se gasta nada. Los mensajes sin token (el resumen, una interrupción) siguen yendo a todas las aplicaciones
 web instaladas.
 
-* Clases 2 y 3a: solo el token (un toque).
+* Clase 2: solo el token (un toque).
 * Clase 3b: el token **y** su contraseña o clave de acceso en el teléfono.
-* Clase 3c: una clave de acceso ligada a esta única pregunta (o su contraseña si no tiene clave de acceso).
 * Clase 4: nunca desde un teléfono.
 
-Los teléfonos se emparejan con un código de un solo uso desde la consola. Vías: ntfy (funciona detrás de NAT, sin puerto
-abierto), la aplicación web instalada con Web Push y un bot de Telegram. Los mensajes ntfy con acciones necesitan un tema
-con control de acceso.
+Los teléfonos se emparejan con un código de un solo uso desde la consola. Revocar los teléfonos de una cuenta le quita
+también el derecho a aprobar desde un teléfono; volver a emparejar uno se lo devuelve (4.10.1). Vías: ntfy (funciona
+detrás de NAT, sin puerto abierto), la aplicación web instalada con Web Push y un bot de Telegram. Los mensajes ntfy
+tienen botones solo en un tema con control de acceso
+y con un **token de respuesta** propio (4.10.1): un segundo token de acceso, creado en su servidor ntfy, que solo puede
+escribir en el tema de respuesta (*Emparejar un teléfono*, *Introducir un token de respuesta*). Todo el que puede leer un
+mensaje puede leer el token en sus botones, así que DENIS nunca pone ahí el token propio del canal. Sin token de respuesta
+un mensaje lleva solo el enlace de Detalles; un emparejamiento hecho antes de la 4.10.1 no tiene ninguno hasta que lo
+introduzca.
 
-Los mensajes se envían a los temas ntfy emparejados, a las suscripciones Web Push y a los chats de Telegram, y a todos los
-canales cuya política es *autopilot*. Cuando uno de esos canales lleva una hora sin entregar, una interrupción va también a
-los demás canales que reciben alertas importantes o de Autopilot, así que un canal roto nunca significa silencio. La
-entrega se prueba contra simulaciones locales de ntfy, Web Push y la API de bots de Telegram; los recorridos completos con
-teléfonos reales todavía no están verificados (vea abajo).
+Cuando una cuenta se deshabilita o elimina o pierde el rol de administrador, los emparejamientos de ntfy y Telegram que
+creó se eliminan junto con sus suscripciones de la aplicación web (4.10.1). Un emparejamiento hecho antes de la 4.10.1 no
+dice quién lo creó y también se elimina entonces: empareje de nuevo.
+
+Los mensajes se envían a los temas ntfy emparejados, a las suscripciones Web Push y a los chats de Telegram, y a todos
+los canales cuya política es *autopilot*. Cuando uno de esos canales lleva una hora sin entregar, una interrupción va
+también a los demás canales que reciben alertas importantes o de Autopilot, así que un canal roto nunca significa
+silencio. El bot de Telegram escribe solo en inglés. La entrega se prueba contra simulaciones locales de ntfy, Web
+Push y la API de bots de Telegram; los recorridos completos con teléfonos reales todavía no están verificados (vea
+abajo).
 
 ## Preguntas a lo largo del tiempo
 
@@ -225,6 +238,10 @@ teléfonos reales todavía no están verificados (vea abajo).
   modo de observación no se puede aprobar nada.
 * Cuando un grupo recibe alertas nuevas, una pregunta nueva sobre las mismas alertas sustituye a la anterior (la anterior
   queda *sustituida*), así que solo espera una.
+* Cuando las alertas solo salen de un grupo (usted confirma una, una se hace más antigua que el periodo que mira
+  Autopilot, termina la ventana de un incidente), lo que queda ya se dijo: no hay segundo mensaje, y una pregunta que
+  sigue esperando se queda como se hizo (4.10.1). Una alerta nueva, una prioridad más alta o un cambio del incidente
+  es un mensaje nuevo.
 * Una sugerencia de bloqueo que sigue coincidiendo es una decisión y un mensaje, no uno por observación.
 * Una propuesta aprobada cuya aplicación se detuvo a medias (un reinicio, una concesión perdida) se marca como *fallida*
   con la nota «stopped while being applied: check» al cabo de 10 minutos; cuando lo que hizo se puede revertir (alertas
@@ -276,8 +293,9 @@ hora, el libro de registro de acciones y el registro de auditoría.
 
 **Qué no hace nunca.**
 
-* Nunca actúa solo por la opinión del modelo: el desencadenante es la gravedad de una regla o un detector. El modelo solo
-  puede rebajar: una respuesta de «probablemente benigno» lo detiene.
+* Nunca actúa por la opinión del modelo: el desencadenante es la gravedad de una regla o un detector, y al modelo de
+  IA no se le pregunta por una alerta que debe avisar ahora, así que su respuesta no puede iniciar ni detener un
+  bloqueo automático.
 * Nunca actúa sobre dispositivos OT, infraestructura de red o de servidores, la puerta de enlace, el propio DENIS, un
   dispositivo que usted marcó como sensible ni nada que las protecciones rechacen (enlaces ascendentes, direcciones
   protegidas, la dirección desde la que usted ha iniciado sesión).
@@ -389,4 +407,4 @@ debe pasar por alto. Nunca comparta una exportación real tal cual: quite antes 
 aprobación, [API](api.md) para las rutas `/api/autopilot`, [Reglas de detección](detection-rules.md)
 para las excepciones y las reglas que generan las alertas.
 
-<!-- source-sha256: a1b0f06db0b0d8d02800ad190c0101e674bc72c7a127dd9828c9f23645279c0f -->
+<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->

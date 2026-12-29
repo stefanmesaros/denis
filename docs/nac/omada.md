@@ -14,7 +14,7 @@ Every claim about TP-Link's interface or equipment on this page carries one of t
 
 * **documented**: checked in a page TP-Link publishes (read 2 November 2026).
 * **best guess**: from memory, a community answer or other people's code; not checked in anything TP-Link publishes.
-* **verified**: checked on real equipment, with the date. **Nothing in this connector is verified.**
+* **verified**: checked on real equipment, with the date. What is verified is listed at the end, under [Verified and not verified](#verified-and-not-verified); every other line is not.
 
 ## What DENIS can do on an Omada controller
 

@@ -6,7 +6,7 @@ Estado: **Experimental.** Todo lo que sigue se construyó a partir de la documen
 
 **Solo SonicOS Gen7 / SonicOSX 7.x.** Todos los ejemplos de objetos y grupos de direcciones que funcionan y que SonicWall publica están marcados para firmware 7.X. Gen6 no está implementado ni se supone que funcione.
 
-Uso de laboratorio: el bloqueo antiguo (*Bloquear dispositivo*, el grupo de direcciones) solo se permite mientras un administrador tenga activado *Permitir conectores experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*. La cuarentena es nueva en la 4.1 y necesita ese interruptor y además *Allow experimental enforcement actions*. Probar, leer y liberar siempre funcionan.
+Uso de laboratorio: el bloqueo antiguo (*Bloquear dispositivo*, el grupo de direcciones) solo se permite mientras un administrador tenga activado *Permitir conectores experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*. La cuarentena es nueva en la 4.1 y necesita ese interruptor y además *Permitir acciones experimentales (uso de laboratorio)*. Probar, leer y liberar siempre funcionan.
 
 Además de los rechazos propios del conector, toda acción a través de él se rechaza para una dirección de bucle local, sin especificar, de difusión o multicast, para el propio DENIS y para la puerta de enlace, para los servidores DNS y de directorio, para cualquier cosa de *No bloquear nunca estas direcciones IP* y para la dirección que usted está usando para llegar a la consola. La liberación nunca se rechaza por estos motivos.
 
@@ -50,7 +50,9 @@ Compruebe esto con la documentación de SonicWall para su versión de firmware a
 
 ## Qué registra DENIS
 
-La fila del libro se escribe antes de que cambie nada (`unconfirmed`), la entrada de auditoría antes de tocar el conector, y cada petición que cambia algo es un paso (sesión tomada, objeto creado, grupo escrito, commit, descarte, sesión terminada). Una liberación o un final automático retiran por nombre y hacen commit; si SonicOS lo rechaza, o los cambios pendientes estorban, la acción sigue activa y DENIS lo vuelve a intentar, con esperas crecientes, y se lo dice. La liberación de una acción cuya respuesta de commit se perdió no la rechaza por cambios pendientes, ya que pueden ser los suyos propios.
+La fila del libro se escribe antes de que cambie nada (`unconfirmed`), la entrada de auditoría antes de tocar el conector, y cada petición que cambia algo es un paso (sesión tomada, objeto creado, grupo escrito, commit, descarte, sesión terminada). Una liberación o un final automático retiran por nombre y hacen commit; si SonicOS lo rechaza, o los cambios pendientes estorban, la acción sigue activa y DENIS lo vuelve a intentar, con esperas crecientes, y se lo dice. La liberación de una acción cuya respuesta de commit se perdió no la rechaza por cambios pendientes, ya que pueden ser los suyos propios; una vez que DENIS ha releído el cambio sin nada pendiente, eso termina, y los cambios pendientes de otro administrador retienen la liberación como siempre (4.10.1).
+
+Cuando el commit de una liberación no recibe respuesta, la siguiente liberación vuelve a enviar el commit si la lista de pendientes nombra el objeto de DENIS o el grupo. Mientras haya algo pendiente, un bloqueo que ya no está en el grupo es «no determinable», no «desaparecido», y un bloqueo que sigue en el grupo nunca se lee como quitado. Cuando DENIS no lee los cambios pendientes o no puede, una retirada solo cuenta cuando se aceptó el commit que la siguió (4.10.1; documentado a partir del código, no probado en un SonicWall real).
 
 Los objetos de dirección que llevan la etiqueta de su instalación de DENIS pero no pertenecen a ninguna acción activa (por ejemplo, después de restaurar la base de datos) se enumeran como huérfanos, con un botón para retirarlos. Retirar uno lo saca de los grupos de bloqueo y de cuarentena, lo elimina y hace commit. Los objetos con la etiqueta de otra instalación, los objetos sin etiqueta y los antiguos objetos `denis-block-<ip>` nunca se enumeran como de DENIS ni se retiran con esto.
 
@@ -65,7 +67,7 @@ En SonicOS, *Object | Match Objects | Addresses*: retire primero el miembro de s
 ## Verificado y no verificado
 
 * **Verificado (contra un SonicWall local simulado sobre TLS, en el conjunto de pruebas):** la secuencia de peticiones y que es la misma que en las rutas antiguas, un solo commit después de todas las ediciones, el rechazo mientras hay cambios pendientes de otro administrador (y cuando la lista no se puede leer, y con la comprobación desactivada), el descarte tras una edición o un commit rechazados para que nada quede pendiente, ningún descarte tras la respuesta perdida de un commit, una respuesta vacía leída como desconocida, una relectura que exige que el cambio esté confirmado, la liberación tras una respuesta perdida, un objeto sobrante tras una eliminación rechazada, que el último miembro nunca se retira, que los miembros y objetos propios de un administrador no se tocan, la enumeración y retirada de huérfanos solo por etiqueta, que la cuarentena solo envía llamadas de pertenencia, que nunca se envía una regla de acceso y que los rechazos no envían nada.
-* **No verificado: nada en un SonicWall real.** En particular, estos comportamientos son datos del fabricante no demostrados (marcados como **[verify]** en el código):
+* **No verificado: todo en un SonicWall real.** En particular, estos comportamientos son datos del fabricante no demostrados (marcados como **[verify]** en el código):
   * `POST auth` con `{"override": true}` inicia la única sesión de configuración y responde `success: true` en algún lugar del cuerpo (DENIS examina el cuerpo entero); `DELETE auth` la termina.
   * **`GET config/pending` responde los cambios pendientes con la misma forma que la configuración, y nada más que `status` cuando no hay nada pendiente.** DENIS trata cualquier otro contenido como cambios pendientes y rechaza (la dirección segura). Si su versión responde de otra forma, DENIS rechaza todas las acciones hasta que marque la opción anterior.
   * **`DELETE config/pending` descarta los cambios pendientes** de la sesión.
@@ -77,7 +79,7 @@ En SonicOS, *Object | Match Objects | Addresses*: retire primero el miembro de s
 
 ## Límites
 
-* Solo IPv4. SonicOS mantiene los objetos y grupos de direcciones IPv6 en puntos de acceso separados que no están implementados.
+* Solo IPv4. SonicOS mantiene los objetos y grupos de direcciones IPv6 en puntos de conexión de la API separados que no están implementados.
 * El bloqueo de dispositivo y la cuarentena no hacen nada hasta que **su propia** regla de acceso se refiera al grupo.
 * Un bloqueo detiene las conexiones nuevas; las conexiones abiertas siguen abiertas.
 * El commit aplica todos los cambios pendientes del cortafuegos, y por eso DENIS se niega a empezar mientras pueda ver alguno.
@@ -104,6 +106,10 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 
 Documentado a partir del código. Un grupo de bloqueo que no se encuentra con su nombre mientras el objeto de dirección de DENIS sigue ahí es «no
 determinable»: la liberación no retira nada y sigue abierta. La comprobación periódica distingue un miembro cambiado de uno retirado: el nombre de DENIS
-en el grupo con otra dirección es una desviación, y solo se da por desaparecido cuando el nombre no está en el grupo.
+en el grupo con otra dirección es una desviación, y solo se da por desaparecido cuando el nombre no está en el grupo. Desde la 4.10.1 ocurre lo mismo con un objeto de
+dirección renombrado: cuando el grupo contiene otro objeto con la misma dirección, la liberación no retira nada, nombra ese objeto y sigue
+abierta, hasta que usted lo saque del grupo o le devuelva el nombre de DENIS. Dos clases de miembro no se toman por él y se quedan en el grupo
+sin tocarse: el que ya tenía la dirección antes del bloqueo (se anota al hacer el bloqueo) y cualquiera que siga ahí cuando DENIS ha sacado él mismo
+su propio objeto. Mientras un objeto así esté en el grupo, la dirección sigue bloqueada por él.
 
-<!-- source-sha256: 30ddc2ee5df88b8f2aa1d12ba2891800eb33f0c01be84d454b8e6068d4ed9164 -->
+<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->

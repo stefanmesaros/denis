@@ -115,6 +115,28 @@ Installations-IDs ausgestellt wurden, sind an keine gebunden und funktionieren w
 Der Ablauf wird gegen eine Lizenzuhr beurteilt, die nie rückwärts läuft: Das Zurückstellen der Systemuhr
 verlängert eine Lizenz nicht. Kleine Korrekturen (NTP und Ähnliches, bis zu 10 Minuten) werden toleriert.
 
+**Wenn die Uhr des Servers vorspringt** um mehr als 31 Tage (4.10.1), kann das Datum einfach falsch sein, zum Beispiel
+nach einer leeren Uhrenbatterie. DENIS übernimmt die neue Zeit dann nicht von selbst: Die Lizenz wird weiter nach der
+Zeit beurteilt, die DENIS gezählt hat, sodass ein Start im Jahr 2030 eine gültige Lizenz nicht ablaufen lässt. Die
+neue Zeit wird übernommen, wenn eines davon sie bestätigt:
+
+* **Ein Zeitserver**, der dieselbe Zeit nennt wie der Server (höchstens 10 Minuten Unterschied). Er wird über NTP
+  (UDP-Port 123) gefragt und nur, solange die Zeit in Zweifel steht, höchstens einmal pro Stunde;
+  `time.cloudflare.com`, sofern Sie im Feld keinen anderen eintragen, etwa Ihren eigenen. Ein leeres Feld fragt
+  keinen. Mit `--passive-only` wird er nie gefragt (auch nicht mit `--no-capture` und nicht im OT-Profil ohne
+  `--active`), und nur dort, wo die Richtlinie für ausgehende Verbindungen es erlaubt. NTP-Antworten sind nicht
+  signiert; die Antwort wird nur für die Lizenz benutzt und ändert die Uhr des Servers nicht.
+* **Ein Administrator.** Einstellungen, System, Lizenz zeigt beide Zeiten und fragt, ob die Zeit des Servers stimmt.
+  Die Antwort braucht das Passwort des Administrators und wird ins Audit-Protokoll geschrieben.
+
+Wird stattdessen die Uhr berichtigt, bleibt von dem Sprung nichts zurück.
+
+Eine bestätigte Zeit wird festgehalten, und die Lizenzzeit geht nie hinter sie zurück. Wurde eine falsche Zeit
+bestätigt, wird eine neue Lizenz gebraucht: Ihre Tage zählen ab ihrer Installation. Eine Installation, deren
+Lizenzzeit ein falsches Datum schon vor 4.10.1 vorgerückt hatte, wird einmal berichtigt, wenn ein Zeitserver die
+jetzige Zeit bestätigt; ohne Zeitserver braucht sie eine neue Lizenz. Auch bei einem Server, der wirklich mehr als 31
+Tage ausgeschaltet war, wird gefragt; bis jemand antwortet, zählen diese Tage nicht zulasten der Lizenz.
+
 **Geräte werden über die ganze Installation gezählt**: alles, was diese Konsole hält (ihre eigenen Geräte, die jedes
 Agenten und die Standorte, die von einem anderen DENIS mit `denis run --report-to` hineingeleitet werden) und jeder Mandant innerhalb der
 Installation (unten).
@@ -131,6 +153,16 @@ Lizenz**, solange die Lizenz des MSP gültig ist. Er wird unter Einstellungen, L
   erfolgreichen Austausch, gemessen an der Lizenzuhr des Kunden: Ist die Verbindung unterbrochen, bleibt die Konsole zwei Wochen lang
   abgedeckt und zeigt nach einem Tag Funkstille ein Banner. Die Abdeckung funktioniert weiter, wenn der Kunde Trennen drückt
   (das unterbricht die Verwaltung, nicht die Lizenzierung). Nichts braucht eine Netzverbindung zum Hersteller, sodass auch Installationen ohne Netzanbindung (air-gapped) funktionieren.
+* **Der Hersteller bestätigt den MSP (4.10.1).** Die eigene Signatur des MSP sagt nur, dass der MSP den Kunden
+  abdeckt. Ein **mit 4.10.1 oder neuer installierter** Kunde braucht zusätzlich ein Zertifikat, das der Hersteller für
+  den Verbindungsschlüssel des MSP signiert hat, mit demselben Schlüssel, mit dem jede Lizenz signiert wird. Es kommt
+  mit der Antwort des MSP, also geht auch hier nichts online. Ohne es (oder nach seinem Datum) hat der Kunde den
+  30-Tage-Testzeitraum unten, und Einstellungen, Lizenz sagt, man solle den MSP fragen. Eine Installation von vor
+  4.10.1 behält ihre Abdeckung ohne das Zertifikat und zeigt nur, dass der MSP nicht bestätigt ist. **Der MSP** führt
+  auf seinem Master `denis msp coverage` aus, sendet den angezeigten Verbindungsschlüssel an den Hersteller und
+  speichert die zurückkommende Datei mit `denis msp coverage --set <file>`. Nach `denis msp key rotate` bleiben schon
+  bestätigte Kunden bestätigt; ab dann gekoppelte Kunden brauchen ein Zertifikat für den neuen Schlüssel. Erneuern Sie
+  es mit der Lizenz.
 * **Was der MSP zählt.** Der Master des MSP addiert seine eigenen aktiven Geräte, die von seinen abgedeckten Kunden gemeldeten
   aktiven Geräte und die seiner Mandanten gegen seine Grenze. Ein Kunde mit einer **eigenen gültigen Lizenz** verwendet diese und
   wird nicht im Pool gezählt. Spiegelt der Kunde außerdem seine Geräte mit `--report-to`, wird die größere der gemeldeten
@@ -174,4 +206,4 @@ sobald es näher rückt, wie viele Tage noch bleiben:
 * **Wenn auch die Kulanzzeit vergangen ist**, fällt die Installation auf die Community-Edition zurück (die
   Grenze von 100 Geräten und alles oben Beschriebene), bis wieder eine gültige Lizenz installiert ist.
 
-<!-- source-sha256: 99038cc7431097dce61de78715be144cb72c16d75d221edc927c1d5e75eb63e2 -->
+<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->

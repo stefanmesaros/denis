@@ -280,6 +280,11 @@ restart record and the new session's start were lost, the next device's interim 
 taking their user name would show the wrong person on a device as *Sure*. The same is done for an end record that
 does not fit (verified by tests).
 
+**A session number used again by the same device.** When a restart was not reported and the same device signs in with
+the same user name under its old number, DENIS cannot tell this from a repeated start record while the old session is
+*Active*: the session stays as it is, and its end record may be shown as one that does not fit. Once the old session is
+*Stale*, a start record with a newer time of the access device opens a new session (verified by tests).
+
 ## Health warnings
 
 Each warning links to the settings page. The code is the stable name in `GET /api/system` (verified: `src/health.rs`).
@@ -299,6 +304,8 @@ A source that is only listed while the receiver is off gets a row and no warning
 | `radius_source_silent` | A source with open sessions has sent nothing for longer than its window: its sessions go stale. |
 | `radius_clock` | 10 or more records of a source in the last hour carried a time more than 5 minutes from this server's clock: check NTP. Those records are applied with this server's clock (see *Two clocks*). |
 | `radius_near_cap` | The kept sessions reach 90 % of the limit of 200,000. |
+| `radius_open_limit` | Records in the last hour would have opened a session beyond the limit of open sessions (see *Retention*): not stored and not answered. |
+| `radius_disk_low` | Records in the last hour that would have added a session were not stored and not answered, because the disk with the database is nearly full. |
 | `radius_tick_stalled` | The session time job has not finished a pass for 5 minutes, so sessions are not marked stale or ended on time. |
 
 `/metrics` adds `denis_radius_listening`, `denis_radius_listen_failed`, `denis_radius_packets_total`,
@@ -331,7 +338,10 @@ The records name people (user or certificate names) and their devices: that is p
 
 Ended sessions are kept for 30 days by default (1 to 365, under *Keep ended sign-ins for this many days*), and beyond
 200,000 rows the oldest ended ones go first whatever their age. Open sessions are never pruned; they end by themselves
-after seven days of silence. The hourly retention pass deletes at most 10,000 rows by age at a time; the rows over
+after seven days of silence. Their number is limited (4.10.1): at most 50,000 open sessions of one source and 150,000 in
+all, so that no source can fill the table for the others. A record that would open one more is not stored and not
+answered, so the equipment sends it again; records of sessions DENIS already knows always go through. The same holds for
+every record that would add a session while the disk with the database is nearly full (verified by tests). The hourly retention pass deletes at most 10,000 rows by age at a time; the rows over
 the limit of 200,000 have a budget of their own, so the table is back at its limit after each pass however many
 sessions end in an hour (4.6.0); a settings row that cannot be read deletes nothing that hour (verified). Size: about 90 MB at the cap (best guess: about 450 bytes a row
 with its indexes).
@@ -339,8 +349,11 @@ with its indexes).
 ## Limits
 
 * **UDP and MD5.** RFC 2866 has no protection against a copied record being sent again, and its authenticator is an
-  MD5 hash with the shared secret (documented). Someone on the path can replay a record and make an ended session look
-  open until it goes stale; they cannot make DENIS change anything. Someone who spoofs a listed address can use up that
+  MD5 hash with the shared secret (documented). DENIS remembers the last 8,192 records of each source while the program runs (4.10.1), so a copy of one of them changes
+  nothing. Someone on the path can replay an older record: they can make an ended session look open until it goes stale, or, with
+  a copy of the record an access device sends when it restarts, close its open sessions in the list until their next record; they
+  cannot make DENIS change anything on the network, and a copied sign-in is not taken as the proof that a request to end a session
+  worked, because its own time is not used. An access device without NTP therefore never gives that proof either. Someone who spoofs a listed address can use up that
   source's budget, so genuine records are dropped and resent. A weak secret can be guessed offline from one captured
   record. Keep accounting on the management network, and use a long random secret.
 * **Bounds.** 2,000 records a second per source (bursts of 4,000), a queue of 4,096 records, packets of at most 4,096

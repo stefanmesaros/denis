@@ -8,7 +8,7 @@ Estado: **el bloqueo de dispositivo mediante el grupo de red está verificado en
 
 Esta página es para un FTD que usted gestiona **en local con FDM** (el gestor integrado en el dispositivo). Un FTD gestionado por un Firewall Management Center (FMC) es otro conector.
 
-Uso de laboratorio: el bloqueo de dispositivo mediante el grupo de red no necesita ningún interruptor de laboratorio. El grupo de cuarentena y el bloqueo de flujo (regla de denegación) solo se permiten mientras un administrador tenga activados tanto *Permitir conectores experimentales (uso de laboratorio)* como *Allow experimental enforcement actions* en *Ajustes → Política de respuesta*, y llevan la marca Experimental. Este conector es nuevo en la 4.1 y no tiene ningún botón de bloqueo antiguo. Todo pasa por el diálogo Responder: un plan que usted lee, una confirmación, un plazo (una hora de forma predeterminada) y una liberación que DENIS también hace por su cuenta cuando se acaba el tiempo.
+Uso de laboratorio: el bloqueo de dispositivo mediante el grupo de red no necesita ningún interruptor de laboratorio. El grupo de cuarentena y el bloqueo de flujo (regla de denegación) solo se permiten mientras un administrador tenga activados tanto *Permitir conectores experimentales (uso de laboratorio)* como *Permitir acciones experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*, y llevan la marca Experimental. Este conector es nuevo en la 4.1 y no tiene ningún botón de bloqueo antiguo. Todo pasa por el diálogo Responder: un plan que usted lee, una confirmación, un plazo (una hora de forma predeterminada) y una liberación que DENIS también hace por su cuenta cuando se acaba el tiempo.
 
 Además de los rechazos propios del conector, toda acción a través de él se rechaza para una dirección de bucle local, sin especificar, de difusión o multicast, para el propio DENIS y para la puerta de enlace, para los servidores DNS y de directorio, para cualquier cosa de las *protected networks* del conector y de *No bloquear nunca estas direcciones IP*, para la dirección que usted está usando para llegar a la consola, para la dirección de la URL base del conector y para todas las direcciones del propio FTD (sus interfaces y la dirección de reserva de un par de alta disponibilidad, que DENIS lee de FDM cada vez).
 
@@ -110,6 +110,7 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
   cuando el objeto o la regla de DENIS está en FDM como se planeó pero sin desplegar: la acción sigue activa y sin confirmar
   («DENIS's change is on FDM as planned but not deployed to the FTD yet»), y se confirma una vez que se ha ejecutado el
   despliegue. Una actualización de grupo que DENIS dejó pendiente tras retirarse otra acción no se toma como la de este bloqueo.
+  Una retirada que espera su despliegue, la haya hecho quien la haya hecho, tampoco es «desaparecido» (4.10.1).
 * **Una regla que alguien movió.** Una regla de flujo que sigue ahí pero ya no es la primera, o ya no es como la puso DENIS, mantiene
   la acción activa con un aviso; la liberación la retira. Solo una regla que ha desaparecido cierra la acción.
 * **Una parada durante la espera del despliegue.** DENIS registra «deploy started» con el identificador del trabajo antes de esperar. Tras una
@@ -135,5 +136,11 @@ Documentado a partir del código; no probado en un FTD.
 * Una regla de denegación de un bloqueo de flujo renombrada en el dispositivo (todavía nombra los objetos propios de la acción) es una desviación, nunca algo «desaparecido»;
   la liberación la retira. Un objeto del flujo cuya descripción se editó lo deja la liberación y ya no frena
   su relectura.
+* **Un objeto de red renombrado se encuentra por la marca de DENIS.** Cuando el objeto que creó DENIS se renombró en
+  el dispositivo, la comprobación muestra una desviación y la liberación lo saca del grupo con el nombre que tiene
+  ahora.
+* **Una eliminación que no está desplegada no está «desaparecida».** Mientras la eliminación de un bloqueo espera su
+  despliegue, o DENIS no puede leer los cambios pendientes, la comprobación responde «no determinable»: el cortafuegos
+  puede seguir aplicando el bloqueo.
 
-<!-- source-sha256: 47bfd5d20a3f418449efd742b1ca6cef7a1c5aabe9243f083fd5371e1eace235 -->
+<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->

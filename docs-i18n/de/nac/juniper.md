@@ -8,13 +8,13 @@ Laborbetrieb: Die Host-Sperre (Adresssatz) ist nur erlaubt, solange ein Administ
 
 Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehnt für eine Loopback-, unspezifizierte, Broadcast- oder Multicast-Adresse, für DENIS selbst und für das Gateway, für die Adressen auf der Schutzliste dieses Konnektors, für eine Adresse in einer offenen `arp_conflict`-Warnung (sofern der Administrator nicht ein Kästchen ankreuzt, um das hinzunehmen) und für jede Adresse, die der SRX selbst gehört, bevor irgendetwas gesendet wird. Das Aufheben wird aus diesen Gründen nie abgelehnt.
 
-DENIS spricht mit der SRX über **NETCONF über SSH**, mit dem eigenen Programm `ssh` des Hosts (und `sshpass` für ein Passwort oder einen geschützten Schlüssel): Es implementiert SSH nicht selbst. Junos hat keine REST-API, die so universell ist.
+DENIS spricht mit der SRX über **NETCONF über SSH**, mit dem eigenen Programm `ssh` des Hosts (und `sshpass` für ein Passwort oder einen geschützten Schlüssel): Es implementiert SSH nicht selbst. Beide Programme müssen in einem Systemordner liegen, und sie und ihr Ordner müssen root gehören, ohne Schreibrecht für irgendjemand anderen (seit 4.10.1); `sshpass` aus Homebrew unter macOS wird daher abgelehnt. Seit 4.10.1 zählen nur die Einstellungen des Konnektors: DENIS liest die Konfigurationsdateien von `ssh` weder des Hosts noch des Dienstbenutzers und bietet keinen Schlüssel eines SSH-Agenten an. Junos hat keine REST-API, die so universell ist.
 
 ## Was DENIS auf einer SRX tun kann
 
 | Aktion | Was DENIS schreibt | Was es nicht tut |
 |---|---|---|
-| **Gerät blockieren** (Adresssatz) | Ein Adressobjekt `denis-<tag>-<id>` (die Adresse des Geräts, `/32`) im globalen Adressbuch, in den Adresssatz aufgenommen, den Sie für Sperren angelegt haben. Dann beendet es die offenen Sitzungen des Geräts (nach bestem Bemühen). | Es legt die Richtlinie, die den Satz verwendet, nie an und ändert sie nie. Eine Adresse, die bereits unter einem anderen Namen im Satz steht, wird abgelehnt: DENIS übernimmt nie einen Eintrag, den es nicht selbst angelegt hat. |
+| **Gerät blockieren** (Adresssatz) | Ein Adressobjekt `denis-<tag>-<id>` (die Adresse des Geräts, `/32`) im globalen Adressbuch, in den Adresssatz aufgenommen, den Sie für Sperren angelegt haben. Dann beendet es die offenen Sitzungen des Geräts, wie viele es auch sind. Lehnt die SRX das ab oder ist sie dafür nicht erreichbar, bleibt die Sperre in Kraft und kann aufgehoben werden, ist aber „Nicht bestätigt“ und sagt, warum. | Es legt die Richtlinie, die den Satz verwendet, nie an und ändert sie nie. Eine Adresse, die bereits unter einem anderen Namen im Satz steht, wird abgelehnt: DENIS übernimmt nie einen Eintrag, den es nicht selbst angelegt hat. |
 | **Quarantäne** (Quarantäne-Adresssatz) | Dasselbe, in einen zweiten Adresssatz, den Sie für die Quarantäne angelegt haben. | Es legt nie eine Erlaubnisrichtlinie an und ändert Ihre Richtlinien nie. Was ein Gerät in Quarantäne erreichen darf, entscheiden Ihre eigenen Richtlinien für diesen Satz (DHCP, DNS, NTP, ein Remediation-Server). DENIS prüft sie nicht. |
 | **Datenfluss sperren** (Sperrregel) | Eine Sicherheitsrichtlinie `denis-<tag>-<id>` (`then deny`, protokolliert) für genau eine Quelle, ein Ziel, ein Protokoll und einen Port, **an erster Stelle in der Richtlinienliste des Zonenpaars**, über das die beiden Adressen erreicht werden, dazu zwei Adressobjekte für einzelne Hosts und, bei einem Port, eine benutzerdefinierte Anwendung, alle danach benannt. Ein Datenfluss in beide Richtungen sind zwei Richtlinien, in den beiden Zonenpaaren. | Nur mit dem Schalter je Instanz *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen*. Nur sperren: Kein Codepfad baut eine Permit- oder Reject-Richtlinie. Nie `any` als Adresse. Nie eine globale Richtlinie (siehe unten). Bereits offene Sitzungen laufen weiter, bis sie enden oder gelöscht werden: Die Richtlinie verhindert neue. |
 | **Sitzungen beenden** (Sitzung löschen) | `clear security flow session source-prefix <ip>/32` und `destination-prefix <ip>/32`, nachdem die Sitzungen der Adresse gezählt wurden (höchstens 2000). | Es lässt sich nicht rückgängig machen. Das Gerät kann sofort neue Sitzungen öffnen. Kann die Zahl nicht gelesen werden oder liegt sie über 2000, beendet DENIS keine. |
@@ -31,7 +31,7 @@ Junos führt neben der laufenden Konfiguration eine **Kandidatenkonfiguration**,
 3. Eine Änderung, die etwas **hinzufügt** (ein Satzmitglied, eine Richtlinie), wird mit **`commit confirmed 2`** committet: Sofern DENIS nicht bestätigt, nimmt die SRX die Änderung nach zwei Minuten selbst zurück. Stürzt DENIS also ab, verliert die Sitzung oder findet die laufende Konfiguration nicht wie geplant vor, bleibt keine fehlerhafte Richtlinie bestehen.
 4. DENIS liest die **laufende** Konfiguration zurück (die Richtlinie ist da, an erster Stelle in ihrem Paar, wie geplant) und sendet erst dann den **bestätigenden Commit**, festgehalten als Schritt *Commit bestätigen*. Das Zurücklesen der Aktion zählt die Änderung nur dann als in Kraft, wenn dieser Schritt abgeschlossen ist. Eine abgelehnte oder verlorene Bestätigung lässt die Aktion *nicht bestätigt* (oder *teilweise angewendet*, wenn sich auch das Aufräumen nicht committen lässt), aktiv und sichtbar, und die SRX nimmt die Änderung zurück.
 5. Eine Änderung, die etwas **entfernt**, ist ein einfacher Commit: Das Wegnehmen einer Sperre kann niemanden aussperren.
-6. Die Sperre wird immer freigegeben.
+6. Die Sperre wird immer aufgehoben.
 
 DENIS nutzt die Commit-Bestätigung nicht als eigenes Rückgängigmachen: Es entfernt, was es angelegt hat, anhand von Name und Eigentümer-Tag.
 
@@ -48,7 +48,7 @@ Eine Sicherheitsrichtlinie gehört zu einem Zonenpaar. DENIS schreibt nie eine R
 3. **Konto.** Legen Sie für DENIS einen Benutzer mit einer Login-Klasse an, die NETCONF über SSH nutzen darf (`set system services netconf ssh`; DENIS nutzt das NETCONF-Subsystem auf Port 830 oder auf dem SSH-Port, falls NETCONF dort bereitgestellt wird). Geben Sie ihm nur, was er braucht: Konfigurationszugriff auf `security address-book`, `security policies` und `applications` (Datenflusssperren), die Berechtigung `commit`, `view` für Schnittstellen, Zonen und Routen und die Betriebsbefehle `show security flow session` und `clear security flow session`. Ein Schlüssel oder ein Passwort (*SSH-Passwort*; bei einem geschützten Schlüssel die Passphrase). Der Host, auf dem DENIS läuft, braucht `ssh` und, für ein Passwort oder einen geschützten Schlüssel, `sshpass`.
 4. **Hostschlüssel.** Legen Sie den Hostschlüssel der SRX in eine `known_hosts`-Datei, die der DENIS-Prozess lesen kann, und geben Sie ihren Pfad an. DENIS vertraut einem unbekannten Schlüssel nie beim ersten Kontakt. Schalten Sie die Prüfung nur bei einem Laborgerät aus.
 5. *Netzwerk → Ausstattung* → **Juniper SRX** → **Hinzufügen…**: Adresse, Port, Benutzer, Authentifizierung, Secrets, Name des Sperr-Adresssatzes, *Diese IPv4-Adressen nie blockieren* (DENIS selbst, das Gateway, die SRX) und optional den Quarantäne-Satz.
-6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Richtlinien auf dieser SRX schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Richtlinie an und löscht keine. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrrichtlinie kann Datenverkehr abschneiden; die Commit-Bestätigung nimmt sie zurück, wenn DENIS sie nicht bestätigen kann.
+6. **Datenflusssperren:** Kreuzen Sie *DENIS erlauben, Sperrregeln auf dieser Firewall zu erstellen* nur an, wenn Sie hinnehmen, dass DENIS Richtlinien auf dieser SRX schreibt. Es ist standardmäßig aus, und solange es aus ist, legt DENIS keine Richtlinie an; eine, die es vorher angelegt hat, wird weiterhin entfernt, wenn ihre Aktion aufgehoben wird. Ein Ändern braucht Ihr Passwort. Eine falsche Sperrrichtlinie kann Datenverkehr abschneiden; die Commit-Bestätigung nimmt sie zurück, wenn DENIS sie nicht bestätigen kann.
 
 ## Was verifiziert ist
 
@@ -109,7 +109,8 @@ Aus dem Code dokumentiert; nicht auf einer SRX ausprobiert.
 * Die regelmäßige Prüfung unterscheidet jetzt ein geändertes Mitglied von einem entfernten: Der Name von DENIS im Satz mit einer anderen Adresse oder einer bearbeiteten
   Beschreibung ist eine Abweichung, verschwunden erst, wenn der Name nicht im Satz ist.
 * Ein Aufheben lehnt nicht mehr dauerhaft ab, wenn die Beschreibung des Adressobjekts von DENIS bearbeitet wurde: Der Name wird aus
-  dem Satz genommen (die Sperre), das Objekt bleibt an Ort und Stelle und wird als zurückgelassen aufgeführt.
+  dem Satz genommen (die Sperre), das Objekt bleibt an Ort und Stelle und wird als zurückgelassen aufgeführt. Seit 4.10.1 ebenso, wenn eine andere Adressgruppe oder
+  Richtlinie von Ihnen das Objekt verwendet: Junos würde das Löschen ablehnen und mit ihm das ganze Aufheben.
 * Dasselbe gilt für eine Datenflusssperre: Eine Sperrrichtlinie mit dem Namen der Aktion, deren Beschreibung bearbeitet wurde, gehört weiterhin DENIS, wenn sie
   nur aus den eigenen Adressobjekten der Aktion besteht, und das Aufheben entfernt sie; eine Adresse oder Anwendung, deren Beschreibung
   bearbeitet wurde, bleibt an Ort und Stelle und wird als zurückgelassen aufgeführt und hält das Zurücklesen nicht mehr zurück. Eine Richtlinie dieses Namens,
@@ -121,4 +122,20 @@ Aus dem Code dokumentiert; nicht auf einer SRX ausprobiert.
 * Das Aufheben einer Zeile des alten Weges (vor dem Aktionsweg angelegt) wird nur anhand einer Antwort bestätigt, die das Adressbuch
   enthält, und ein nicht gefundener Satz, während sein Adressobjekt `denis-block-...` noch vorhanden ist, ist „nicht feststellbar“, nie aufgehoben.
 
-<!-- source-sha256: e8181e48bb814518843d07c0323b9e1991de5f6b21512a26c95d9fdcb1c67391 -->
+## 4.10.1: eine geänderte Datenflussrichtlinie
+
+* **Eine Datenflussrichtlinie, die unter eine andere verschoben, deaktiviert oder bearbeitet wurde, oder von der eine
+  der beiden Richtungen gelöscht wurde, ist eine Abweichung:** Die Aktion bleibt mit einer Meldung offen. Nur wenn
+  keine der beiden Richtlinien mehr in der laufenden Konfiguration steht, wird sie als verschwunden geschlossen. Eine
+  Antwort ohne den Teil security ist „nicht feststellbar“.
+* **Ein deaktivierter Teil der Konfiguration ist nicht in Kraft.** Wurde die Richtlinie, die Adresse oder der
+  Adresssatz von DENIS auf der SRX deaktiviert, zeigt die regelmäßige Prüfung eine Abweichung, und eine neue Sperre in
+  einen deaktivierten Satz wird abgelehnt. Das Aufheben entfernt weiterhin, was da ist. Dass Junos einen solchen Teil
+  in seiner Antwort kennzeichnet, ist dokumentiert, nicht auf einer echten SRX verifiziert.
+* **Ein umbenanntes Objekt wird über das Kennzeichen von DENIS gefunden.** Wurde die Adresse oder Richtlinie von DENIS
+  umbenannt, zeigt die Prüfung eine Abweichung, und das Aufheben entfernt sie unter dem Namen, den sie jetzt hat.
+* **Eine Prüfung während der Bestätigungszeit bestätigt nichts.** Weiß DENIS nicht, ob sein bestätigender Commit
+  angekommen ist, kann die SRX die Änderung noch zurücknehmen; bis diese Zeit vorbei ist, antwortet die Prüfung „nicht
+  feststellbar“.
+
+<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->

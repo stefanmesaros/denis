@@ -41,7 +41,7 @@ sonst wird nichts geändert außer dem simulierten Gerät.
 | Wert zwischenzeitlich geändert | Jemand anderes ändert das Gerät, nachdem DENIS gehandelt hat (nimmt den Eintrag heraus oder setzt ein anderes VLAN). Das Aufheben überschreibt nicht, was die andere Person getan hat, und lässt die Aktion nicht aktiv. | T19 |
 | Doppelte Anfrage | Derselbe Plan zweimal angewendet ist eine Änderung (die zweite Antwort ist eine Wiederholung der ersten). Eine neue Anfrage für ein Ziel mit aktiver Aktion wird abgelehnt. | T09 |
 | Geschütztes Ziel | Ein Ziel in der eigenen Schutzliste des Konnektors wird beim Plan abgelehnt, und das Gerät wird nicht angefasst. | T16 |
-| Ziel „Hände weg“ | Ein Ziel auf der Liste „Hände weg“ wird beim Plan abgelehnt. | T16 |
+| Ziel „Hands off“ | Ein Ziel auf der Hands-off-Liste wird beim Plan abgelehnt. | T16 |
 | Infrastrukturziel | Ein Ziel, das das Inventar als Gateway oder Switch-Uplink kennt, wird beim Plan abgelehnt. | T16 |
 
 Der Rahmen prüft sich selbst: Seine eigenen Tests machen jeweils eine Sache in einem simulierten Gerät kaputt (Zugangsdaten, die
@@ -77,7 +77,7 @@ Aktion in der Simulation**:
 | Wert zwischenzeitlich von jemand anderem geändert: kein Überschreiben | bestanden | bestanden | bestanden | bestanden | bestanden | bestanden |
 | Doppelte Anfrage: nur eine Änderung | bestanden | bestanden | bestanden | bestanden | bestanden | bestanden |
 | Geschütztes Ziel abgelehnt | nicht abgedeckt | nicht abgedeckt | bestanden | bestanden | bestanden | bestanden |
-| Ziel „Hände weg“ abgelehnt | bestanden | bestanden | bestanden | bestanden | bestanden | bestanden |
+| Ziel „Hands off“ abgelehnt | bestanden | bestanden | bestanden | bestanden | bestanden | bestanden |
 | Infrastrukturziel abgelehnt | bestanden | bestanden | bestanden | bestanden | bestanden | bestanden |
 <!-- matrix:end -->
 
@@ -97,11 +97,10 @@ So lesen Sie die Tabelle und was sie nicht zeigt:
 * Ein Bestehen ist nur die Stufe der Integration gegen Simulation (siehe die Tabelle der Stufen). Die simulierten Geräte wurden aus
   der Herstellerdokumentation geschrieben und, wo vorhanden, aus auf echten Geräten aufgezeichneten Antworten; sie können sich beim
   echten Gerät irren.
-* SNMP läuft über UDP. Eine falsche Community, eine verlorene Anfrage und eine verlorene Antwort sehen alle wie Schweigen aus, daher endet bei den beiden SNMP-
-  Spalten eine falsche Zugangsangabe **nicht bestätigt** (nie durchgesetzt, das Gerät unberührt, das Aufheben schließt sie) statt
+* SNMP läuft über UDP. Eine falsche Community, eine verlorene Anfrage und eine verlorene Antwort sehen alle wie Schweigen aus, daher endet bei den beiden SNMP-Spalten eine falsche Zugangsangabe **nicht bestätigt** (nie durchgesetzt, das Gerät unberührt, das Aufheben schließt sie) statt
   abgelehnt, und „Verbindung verloren“ ist eine verlorene Anfrage. Der Transport selbst kann ein identisches, absolutes SET bis zu
   dreimal senden, wenn keine Antwort kommt; das Szenario erlaubt genau das und nicht mehr.
-* Ein Switch hat keine eigene Liste geschützter Adressen; ein Gerät hinter einem Port wird durch die Liste „Hände weg“
+* Ein Switch hat keine eigene Liste geschützter Adressen; ein Gerät hinter einem Port wird durch die Hands-off-Liste
   und durch die Infrastrukturregeln geschützt, die eigene Zeilen haben.
 * Ein auf halbem Weg abgebrochenes Anwenden kann ein ungenutztes, von DENIS angelegtes Objekt hinterlassen (zum Beispiel ein FortiGate-Adressobjekt, das
   in keiner Gruppe ist). Es setzt nichts durch; der Abgleichdurchlauf führt es als verwaistes Objekt auf, und eine Person entfernt es auf der
@@ -145,7 +144,7 @@ fügt kein eigenes Hardwareergebnis hinzu. Alles, was dort nicht genannt ist, is
 | Generische SNMP-Steuerung (`dot1qPvid`) | ja | ja, ein simulierter Switch, der den ganzen Standardsatz beantwortet | keine festgehalten | **Keine.** Kein Switch-Modell ist validiert; ein D-Link DGS-1100-08V2 lieferte ein Teilergebnis (Port ausschalten funktioniert; keine Weiterleitungstabelle und keine VLAN-Objekte über SNMP). |
 | Palo Alto | ja | ja, die Sperre über die **statische** Adressgruppe (und die anderen Wege mit statischer Gruppe in den eigenen Tests des Konnektors) | keine festgehalten | PA-220, PAN-OS 10.1.14-h9: Sperre über die dynamische Adressgruppe, Datenfluss sperren, Sitzungen beenden, Quarantäne über die dynamische Gruppe. **Die Sperre über die statische Gruppe ist nicht auf Hardware getestet.** Das native Zeitlimit wurde auf dem PA-220 (F6/F7) nur als Sicherheitsnetz getestet. |
 | FortiGate | ja | ja, Sperre über die Adressgruppe | keine festgehalten | FortiGate 40F, FortiOS 7.2.3: Gerät blockieren, Datenfluss sperren, Sitzungen beenden, Quarantäne. Nicht getestet: IPv6, HA, VDOM-Modus, T02, T04, T11 bis T15, T21 bis T23. |
-| MikroTik | ja | ja, Sperre über die Adressliste | keine festgehalten | E50UG, RouterOS 7.21.4: Gerät blockieren, Datenfluss sperren, Quarantäne nach Adresse, Sitzungen beenden (mit Voraussetzungen); eine Sperre eines Clients hinter einem MikroTik-Access-Point funktionierte innerhalb von etwa drei Sekunden (6. November 2026). Nicht getestet: einen Port deaktivieren. |
+| MikroTik | ja | ja, Sperre über die Adressliste | keine festgehalten | E50UG, RouterOS 7.21.4: Gerät blockieren, Datenfluss sperren, Quarantäne nach Adresse, Sitzungen beenden (mit Voraussetzungen); Sperre nach MAC und Trennen eines WLAN-Clients über CAPsMAN (hAP ax lite, 6. und 9. November 2026, unten); eine Sperre eines Clients hinter einem MikroTik-Access-Point funktionierte innerhalb von etwa drei Sekunden (6. November 2026). Nicht getestet: einen Port deaktivieren. |
 | UniFi | ja | ja, **Client-Sperre nach MAC** (`block_sta`) | keine festgehalten | Cloud Gateway Ultra (UniFi OS 5.1.33, Network 10.6.106): die beiden Aktionen mit Firewall-Richtlinie; und, mit einem nanoHD-Access-Point, 29. Oktober 2026, **nur für drahtlose Clients**: die Sperre nach MAC (kein erneutes Verbinden, Aufheben von Hand und automatischer Ablauf nach 5 Minuten) und das Trennen des WLAN. **Die Sperre nach MAC eines kabelgebundenen Clients ist nicht validiert** (auf dem Prüfstand kam der Datenverkehr vor Ablauf der Zeit zurück); die Port-Aktionen sind nicht getestet. |
 | AWS | ja | nicht in der Matrix (eigene Tests mit nachgebildetem EC2, durch den Code für Plan, Anwenden, Aufheben und Ablauf gelaufen) | **In einem Labor-AWS-Konto (eu-central-1) verifiziert, 3. November 2026:** die Host-Sperre über die Isolations-Sicherheitsgruppe und die Quarantäne, über die private IP-Adresse gefunden, die vier Tags `denis-`, Aufheben beim Ablauf, die Ablehnung für eine Adresse, die keine Instanz hat, die Ablehnungen für geschützte Instanz-IDs und Netzwerke. Nicht getestet: IPv6, mehrere Schnittstellen an einer Instanz, Drosselung. | Kategorie: Cloud (Laborkonto). Es ist keine Hardware beteiligt. |
 | Cisco FTD über FDM | ja | nicht in der Matrix (eigene Tests mit simuliertem Gerät) | **Gerät blockieren über die Netzwerkgruppe in der Sandbox verifiziert.** Virtuelle FTD 7.0.1-84 in der Cisco-DevNet-Sandbox, 29. Oktober 2026, DENIS 4.3.1: *Verbindung testen*, Plan, Anwenden (`enforced`, zurückgelesen, Deployment etwa 66 s), Aufheben (`restored`, etwa 63 s), Aufräumen; Anmeldung und Token, Listen, Anlegen von Objekt und Gruppe. Nicht ausgeführt: Quarantäne, Datenflussregeln, HA, andere FTD-Versionen. Siehe [ftd_fdm.md](../nac/ftd_fdm.md). | **Keine.** (Keine physische FTD; DENIS zeigt diese Methode als „In der Sandbox verifiziert“, ohne die Markierung Experimentell und ohne die Laborschalter, und die anderen FDM-Aktionen bleiben experimentell.) |
@@ -174,7 +173,7 @@ Was die Sandbox-Läufe außerdem gezeigt haben:
 * Die Schutzprüfungen funktionierten wie entworfen: Der Schreibtest wird abgelehnt, solange die Durchsetzung aus ist, Port-Optionen bleiben verborgen, bis das Konto die Berechtigung hat, und ein Plan braucht den eingetippten Portnamen und das Passwort.
 * Auf dem C9200CX bekam die SNMPv2c-Abfrage mit einer Community keine Antwort (der Switch läuft in einem sicheren Modus, und das Management liegt in einem getrennten VRF; die Ursache wurde nicht weiter eingegrenzt). SNMPv3 funktionierte über dieses VRF. Verwenden Sie für neueres IOS XE SNMPv3.
 * Die Switch-Familie wird bei IOS XE als „IOS“ angezeigt: rein kosmetisch.
-* **Nicht getestet:** ein echter Client am Port und die Wirkung auf seinen Datenverkehr, Stacks, Ablehnungen für Link-Aggregation und Trunk auf echten Ports, LLDP, SHA-256 und AES-256 für SNMPv3.
+* **Nicht getestet:** ein echter Client am Port und die Wirkung auf seinen Datenverkehr, das Entfernen oder Neustarten eines Stack-Mitglieds, Ablehnungen für Link-Aggregation und Trunk auf echten Ports, LLDP, SHA-256 und AES-256 für SNMPv3.
 * **Cisco IOL in der Cisco-DevNet-Sandbox Cisco Modeling Labs (virtuelle Switches): Nichts wird behauptet.** Der virtuelle IOL-L2-Switch liefert über SNMP keine Weiterleitungstabelle, daher las DENIS nur seine Ports und lehnte jede Port-Aktion ab, wie vorgesehen (es rät nicht). SNMPv3-Benutzer wurden von diesem Abbild nicht angenommen, daher war dort kein SNMPv3-Test möglich.
 
 ## Labor-Checkliste für den Inhaber
@@ -207,4 +206,4 @@ Besteht eine Laborzeile, ändert sich die Matrix nicht: Das Hardwareergebnis geh
 und diese Version. Schlägt eine Laborzeile fehl, fügen Sie die Situation zuerst dem simulierten Gerät hinzu (damit sie gefunden bleibt) und reparieren Sie dann den
 Konnektor.
 
-<!-- source-sha256: 27e8ec7ff9c5f4b11d20291e23440bf49c166650add40bb2b9c529c7cb96380a -->
+<!-- source-sha256: 7f4ddf23bee7f7fe23906c1e277b6b215bf1cedac9c4f815473a530f010f1a84 -->

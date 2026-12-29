@@ -16,7 +16,7 @@ Además de los rechazos propios de este conector, toda acción a través de él 
 | Bloquear una conexión | **No admitido.** Blocked Sites funciona solo por dirección, y DENIS no usa ninguna interfaz de reglas en este dispositivo. Se muestra atenuado con ese motivo. | |
 | Cuarentena | **No admitido.** WatchGuard no ofrece ningún grupo al que un administrador pueda hacer referencia a través de la interfaz que usa DENIS. | |
 | Desactivar puerto | **No admitido.** Un cortafuegos no tiene un puerto de acceso que DENIS pueda apagar. | |
-| Finalizar sesiones | **No admitido.** Este conector no tiene ninguna forma de terminar sesiones que DENIS use. | |
+| Finalizar sesiones | **No admitido.** Este conector no da a DENIS ninguna forma de terminar sesiones. | |
 
 El propio Firebox descarta lo de Blocked Sites: a diferencia de los demás conectores de cortafuegos, no hay que crear antes ninguna política ni ningún grupo de direcciones.
 
@@ -36,7 +36,7 @@ Un Firebox se puede gestionar desde **WatchGuard Cloud**, en local con el **Poli
 1. Asegúrese de que el Firebox está conectado e informando a una cuenta de **WatchGuard Cloud** (los Fireboxes gestionados en local se pueden añadir para tener visibilidad sin ceder el control de la configuración).
 2. En WatchGuard Cloud cree las credenciales de API: un par **AccessID** y **contraseña de acceso** y una **clave de API** (Account → API Access, o como lo documente su plan de WatchGuard Cloud). Dé al par de credenciales el rol más restringido que pueda gestionar las excepciones de Blocked Sites de ese único dispositivo **[verify role names]**.
 3. Anote el **identificador de cuenta** (se muestra en la URL propia de la cuenta, como `WGC-1-123abc456`) y el **identificador o número de serie del dispositivo** del único Firebox (como `FBCL-12345`). Un bloqueo siempre nombra un dispositivo: DENIS nunca crea una excepción para toda la cuenta.
-4. *Red → Equipos* → **WatchGuard** → **Añadir…**: la **URL base** (el punto de acceso regional de la nube, como `https://api.us.cloud.watchguard.com`), el Access ID, la contraseña de acceso, la clave de API, el identificador de cuenta, el identificador de dispositivo y las direcciones IP que nunca se deben bloquear (el propio DENIS, la puerta de enlace, sus direcciones de gestión).
+4. *Red → Equipos* → **WatchGuard** → **Añadir…**: la **URL base** (el punto de acceso regional de la nube, como `https://api.usa.cloud.watchguard.com`), el Access ID, la contraseña de acceso, la clave de API, el identificador de cuenta, el identificador de dispositivo y las direcciones IP que nunca se deben bloquear (el propio DENIS, la puerta de enlace, sus direcciones de gestión).
 
 ## Desbloqueo, liberación y caducidad
 
@@ -74,7 +74,7 @@ Comportamientos que son datos del fabricante no demostrados (marcados como **[ve
 
 * Si un Firebox que solo informa a WatchGuard Cloud (gestionado en local) acepta esta API contra su cuenta.
 * Si el Firebox aplica enseguida una entrada creada por la API, o solo mediante un despliegue (WatchGuard documenta el despliegue; por confirmar en un dispositivo), y cuánto tarda.
-* Los registros de despliegue (`commands/<account>/transactions`, `tx_type=deployment`): sus campos, qué identificador de dispositivo llevan, y que `complete` con una fecha de confirmación significa que el Firebox aplicó el cambio. Si los registros llegan en páginas y en qué orden, y que `inception_time` está en segundos: DENIS lee una respuesta; cuando dice que hay más (`more`) y ninguno de los registros de ella empezó lo bastante tarde, DENIS dice que no pudo leer los despliegues (nunca «no hay despliegue»), y una hora de inicio más de 30 días posterior al reloj propio de DENIS (una hora en milisegundos o un registro roto) hace ilegible toda la respuesta (4.6.2, mejor estimación de lo que responde WatchGuard Cloud).
+* Los registros de despliegue (`commands/<account>/transactions`, `tx_type=deployment`): sus campos, qué identificador de dispositivo llevan, y que `complete` con una fecha de confirmación significa que el Firebox aplicó el cambio. Si los registros llegan en páginas y en qué orden, y que `inception_time` está en segundos: DENIS lee página a página (hasta 20) como en la lista Blocked Sites, hasta un registro que empezó lo bastante tarde; cuando una página dice que hay más (`more`) sin decir dónde continúa, DENIS dice que no pudo leer los despliegues (nunca «no hay despliegue»), y una hora de inicio más de 30 días posterior al reloj propio de DENIS (una hora en milisegundos o un registro roto) hace ilegible toda la respuesta (4.6.2, mejor estimación de lo que responde WatchGuard Cloud).
 * Si `/oauth/token` necesita además la cabecera `WatchGuard-API-Key` (DENIS la envía ahí también).
 * La paginación más allá de la primera página (`start_after`, leída de la documentación y comprobada contra páginas fijas con la forma del ejemplo de WatchGuard), la lectura de una entrada por su identificador y lo que responde para un identificador que ya no existe, que la `Date` de las respuestas de WatchGuard Cloud y la hora de inicio de sus despliegues comparten un reloj, y las respuestas de error exactas (DENIS lee el estado HTTP y los campos documentados, nunca el texto de un error).
 * Si la API guarda y devuelve la `description` de una excepción tal como se escribió (la marca de DENIS depende de ello).
@@ -99,4 +99,4 @@ AccessID (configuración sin secreto), contraseña de acceso (`nac.watchguard.ac
 * **Los restos se pueden retirar**: se enumeran como `denis-<tag>-<action>-blockedsite-<address>`, que acepta la
   retirada común de la página de Estado.
 
-<!-- source-sha256: 290e7d11ec5d8d918c73540dbf95a90e9374dbe133ffc91d562560d53eb7cc26 -->
+<!-- source-sha256: 8be3940b588431e3e426d07ce184a3514a7e24d36ae32806f2a758114fe7f0e9 -->

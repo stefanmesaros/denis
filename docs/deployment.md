@@ -35,37 +35,69 @@ Fedora, Arch, ...) or **OpenRC** (Alpine). Two builds of the program exist, and 
 
 On a system with neither systemd nor OpenRC the installer stops and suggests `--no-service` (below).
 
+One line, as a user who may use sudo (as root, leave out the first word):
+
 ```bash
-curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-less install.sh            # it runs as root: read it first (it is short and commented)
-sudo bash install.sh
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
 ```
 
-**Alpine:** the installer is a bash script and downloads with curl, so add those first, then run it as root:
+It says what it does as it goes ("downloading the installer", "verifying the signature of the release", "OK, the installer of
+release 4.10.1 is signed with the DENIS release key", "installing"), and stops with a sentence at the first step that fails,
+before anything is run or changed.
+
+**What it checks (4.10.1).** It downloads `install.sh`, `SHA256SUMS` and `SHA256SUMS.sig` of the release into a private folder
+that is removed afterwards. The Ed25519 signature of the list must be made with a DENIS release key, and `install.sh` must have
+the SHA-256 the list gives. The keys are written in the command itself (the two long words after `for k in`: the main key and
+the [standby key](updates.md#the-two-release-keys)), so nothing that is downloaded can bring its own key: a changed file on GitHub is refused. What you trust is the place you copy the command
+from: this page, or your DENIS console, whose program carries the same keys. The installer then checks the program the same way.
+A command the console makes also names its release and refuses the signed list of another one. This one takes the
+newest release and says which it got: that GitHub offers the newest one is not proven by the signature.
+
+It needs `bash`, `curl` and **OpenSSL 3** (Ubuntu 22.04, Debian 12, RHEL 9 or newer). With an older OpenSSL it stops with "the
+signature is wrong, or OpenSSL 3 is missing here to check it": download `install.sh`, `SHA256SUMS` and
+`SHA256SUMS.sig` on another machine, check them there as below, copy `install.sh` over and run
+`sudo bash install.sh --no-signature-check` (the program is then checked by its SHA-256 only). Options of the installer go at the end of
+the line, after `denis-install`: `... denis-install --postgres`.
+
+**Alpine:** the installer is a bash script and downloads with curl, so add those first, then run the line above as root without
+`sudo`:
 
 ```sh
 apk add bash curl openssl
-bash install.sh            # as root (or: doas bash install.sh)
 ```
 
 It writes `/etc/init.d/denis` (supervised by OpenRC's `supervise-daemon`, started at boot in the `default` runlevel),
 logs to `/var/log/denis/denis.log`, and gives the `denis` user's process the two capture capabilities through OpenRC
 (`capabilities=`, OpenRC 0.45 or newer, so the console can still update the program). On an older OpenRC it gives the
 program file the capabilities with `setcap` instead (installing `libcap-setcap` if needed); updates then go through
-the installer, because the console does not replace a file that carries capabilities. Manage it with
+the installer, because the console does not replace a file that carries capabilities, and only root and the user `denis`
+may run that file (4.10.1), because it gives its capabilities to whoever starts it. Manage it with
 `rc-service denis status|restart|stop`.
 
-**Check the installer before running it** (releases from 4.1.1 on list `install.sh` in the signed `SHA256SUMS`). In bash,
-with the release key from `src/update_key.rs` (the same key the installer carries):
+The log files on Alpine do not limit themselves. The installer writes `/etc/logrotate.d/denis` for them (4.10.1: weekly or
+from 50 MB on, four old files kept); it takes effect when logrotate is there: `apk add logrotate`.
+
+**The user `denis`.** The service runs as a system user of that name. When a person's account is already called `denis`
+(a user number from 1000 on and a login shell), a first installation stops and changes nothing (4.10.1): the service would
+otherwise share its database and its key with that person. An installation that already runs that way is still updated, and
+`--uninstall --purge` leaves the account alone.
+
+**Check the installer by hand, and read it before running it** (releases from 4.1.1 on list `install.sh` in the signed
+`SHA256SUMS`). The one line above makes the same check. In bash, with the two release keys from `src/update_key.rs` (the same
+keys the installer carries; a signature of either is good):
 
 ```bash
-V=v4.1.3; B=https://github.com/stefanmesaros/denis/releases/download/$V
+V=vX.Y.Z; B=https://github.com/stefanmesaros/denis/releases/download/$V
 curl -fLO $B/install.sh -O $B/SHA256SUMS -O $B/SHA256SUMS.sig
 hex2bin() { printf '%b' "$(printf '%s' "$1" | sed 's/../\\x&/g')"; }
-hex2bin 302a300506032b6570032100abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e > denis-release.der
 hex2bin "$(tr -d ' \n\r' < SHA256SUMS.sig)" > SHA256SUMS.bin
-openssl pkeyutl -verify -pubin -inkey denis-release.der -keyform DER -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+for k in abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e 2778fa3e700058bd21911695e26d09600c827c90075c6c3ede96a77b120ebafc; do
+  hex2bin 302a300506032b6570032100$k > denis-release.der
+  openssl pkeyutl -verify -pubin -inkey denis-release.der -keyform DER -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+done                       # one of the two must say: Signature Verified Successfully
 sha256sum -c --ignore-missing SHA256SUMS   # must say: install.sh: OK
+less install.sh            # it runs as root
+sudo bash install.sh
 ```
 
 What you see at the end (example):
@@ -88,7 +120,9 @@ removed when you change the password (a file whose password no longer works is a
 it? `sudo -u denis denis user reset admin --db /var/lib/denis/denis.db`.
 
 **What the installer changes**, and nothing else: the program at `/usr/local/lib/denis/denis` (owned by the `denis`
-user, so it can update itself later — see *Update* below) with a convenience symlink at `/usr/local/bin/denis`, the
+user, so it can update itself later — see *Update* below) with the command `/usr/local/bin/denis` (from 4.10.1 a link
+to the small script `/usr/local/libexec/denis-command`, which belongs to root and runs the program as the `denis` user when root
+calls it: that user can replace the program, so root never runs it, and at a terminal it gets one of its own; as root use this command rather than `sudo -u denis`, which shares root's terminal with the program where sudo has no `use_pty`; a file you name must be one that user can read or write), the
 `denis` system user, the service `/etc/systemd/system/denis.service`, `/etc/denis/env` (your settings) and
 `/var/lib/denis` (the data). From release 4.8.0 on, with systemd, it also puts the host helper on the disk,
 **switched off** (a root-owned copy of the program in `/usr/local/libexec/denis/` and the units
@@ -116,7 +150,7 @@ command that opens the port; it does not run it.
 | `--standard` | take the standard build although a PostgreSQL build is installed (it refuses `--database-url`) |
 | `--no-signature-check` | check the SHA-256 only, for a system whose `openssl` is too old for Ed25519 |
 | `--uninstall` | stop and remove the program and service (and the host helper's units and copy), **keep the data** |
-| `--uninstall --purge` | also delete the data (and the host helper's `/var/lib/denis-host-helper` and its opt-in file `/etc/denis-host-helper/allow-shutdown`), the settings and the `denis` user. What DENIS keeps on another disk stays and is named |
+| `--uninstall --purge` | also delete the data (and the host helper's `/var/lib/denis-host-helper` and its opt-in file `/etc/denis-host-helper/allow-shutdown`), the settings and the `denis` user. What DENIS keeps on another disk stays and is named. If a remote agent is installed here too, the program, the `denis` user and the agent's files stay (4.10.1) |
 | `--uninstall --purge --purge-storage` | also delete DENIS's folders on other disks (4.10.0). Stops before anything is removed if one of the disks is not mounted |
 | `--storage FOLDER` | prepare a folder on another, mounted disk for the data or the backups (4.10.0): see [Preparing the disk](operations.md#preparing-the-disk-installsh---storage-4100). With DENIS 4.10.0 or newer already installed, nothing is downloaded or updated |
 
@@ -126,22 +160,25 @@ the `denis` user, `/etc/denis/env` (readable by the `denis` group, since the pro
 `/var/lib/denis`, gives the program file the capture capabilities with `setcap`, and prints the command to start it:
 
 ```sh
-su -s /bin/sh denis -c 'set -a; . /etc/denis/env; exec /usr/local/lib/denis/denis run --db /var/lib/denis/denis.db'
+su -s /bin/sh denis -c 'exec /usr/local/libexec/denis-with-settings /etc/denis/env /usr/local/lib/denis/denis run --db /var/lib/denis/denis.db'
 ```
 
 The first start writes the one-time `admin` password to `/var/lib/denis/first-admin-password` (mode 0600) and says
 where it is. The console cannot update a program file that carries
-capabilities, so update by running `bash install.sh --no-service` again (stop DENIS first, start it afterwards).
+capabilities, so update by running `bash install.sh --no-service` again (stop DENIS first, start it afterwards). Only root
+and the user `denis` may run that file (4.10.1).
 `--agent --no-service` does the same for a remote agent (`denis agent --db /var/lib/denis-agent/agent.db`).
 
 **Change a setting later** (port, extra certificate names, alert webhook…): edit `/etc/denis/env` and
 `sudo systemctl restart denis` (OpenRC: `rc-service denis restart`). Any `denis run` option that has an environment name can go there, for example
 `DENIS_LISTEN=0.0.0.0:9443`, `DENIS_TLS_NAMES=denis.example.lan`, `DENIS_WEBHOOK=…`, `DENIS_NO_UPDATE_CHECK=1`.
+An on/off setting takes `1`, `true`, `yes` or `on`, and `0`, `false`, `no`, `off` or nothing (before 4.10.1 only `true` and `false`: any other value kept DENIS from starting).
 The file is only readable by root. When `DENIS_LISTEN` names the machine's own address (not `0.0.0.0`) and that address
 is not on an interface yet when DENIS starts (a late link or DHCP), Linux binds it anyway (`IP_FREEBIND`) and the log
 says so; the console answers as soon as the address appears. DENIS looks for the address every 30 seconds: when it has not
 appeared after 5 minutes (usually a typo in `DENIS_LISTEN`), the log says so as an error and the Health page warns until it
-appears. On other systems DENIS stops with "address not available".
+appears. The port for agents (`--ingest-listen`) and the standby node of a pair are bound the same way; only the log
+says that their address is missing. On other systems DENIS stops with "address not available".
 
 The management address can be changed from the console (4.8.0, Experimental, [Looking after the computer](host-care.md#the-management-address))
 only while DENIS listens on every address (`DENIS_LISTEN=0.0.0.0:<port>` or `[::]:<port>`): the change is kept only by
@@ -153,7 +190,11 @@ header) and **installs it itself** with one click — no root needed, because `/
 `denis` user (`ReadWritePaths` is the one exception `ProtectSystem=strict` allows). It backs the database up to
 `/var/lib/denis/backups/` first and keeps the old program as `/usr/local/lib/denis/denis.previous`. Prefer to control
 it yourself, or air-gapped: run the installer again (`sudo bash install.sh`, after downloading the newest one; on a PostgreSQL installation add `--postgres`; without it the installer stops instead of replacing the build when it recognises the installation, see [High availability](high-availability.md)) instead —
-same backup, same result. An installation from before this existed (the program straight at `/usr/local/bin/denis`,
+same backup, same result (data in PostgreSQL is not backed up by the installer: take a `pg_dump` first). It does not go back
+to an older version by itself: when the release offered as the newest is older than the installed one it stops, and
+`--version vX.Y.Z` is the way to go back on purpose (4.10.1). The new program is written beside the old one before the service is stopped; if the installer
+cannot finish after that (a full disk, a lost connection), it puts the previous program back and starts the service again
+(4.10.1). An installation from before this existed (the program straight at `/usr/local/bin/denis`,
 owned by root, not writable by the service user) needs `sudo bash install.sh` run **once** to move it into the new
 layout (it also updates the systemd unit's `ExecStart`/`ReadWritePaths`, which only root can do); every update after
 that can be the one-click kind. Only stable releases are offered unless an administrator opts in to pre-releases
@@ -177,7 +218,7 @@ take `denis-x86_64-unknown-linux-musl` and skip the libpcap package):
 
 ```bash
 sudo apt install libpcap0.8t64            # Ubuntu 22.04 and Debian: libpcap0.8
-V=v2.51.0                                  # the version you want, see the Releases page
+V=vX.Y.Z                                   # the version you want, see the Releases page
 cd /tmp
 curl -fLO https://github.com/stefanmesaros/denis/releases/download/$V/denis-x86_64-unknown-linux-gnu
 curl -fLO https://github.com/stefanmesaros/denis/releases/download/$V/SHA256SUMS
@@ -185,7 +226,7 @@ sha256sum -c --ignore-missing SHA256SUMS   # must say: denis-x86_64-unknown-linu
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin denis
 sudo install -d -o denis -g denis /usr/local/lib/denis
 sudo install -m755 -o denis -g denis denis-x86_64-unknown-linux-gnu /usr/local/lib/denis/denis
-sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: denis backup, denis user reset, ...
+sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: sudo -u denis denis backup, ... (not as root: the user denis can replace the program)
 sudo curl -fL -o /etc/systemd/system/denis.service https://raw.githubusercontent.com/stefanmesaros/denis/$V/packaging/denis.service
 sudo mkdir -p /etc/denis && sudo tee /etc/denis/env >/dev/null <<'EOF'
 DENIS_LISTEN=0.0.0.0:8443
@@ -196,8 +237,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now denis
 sudo cat /var/lib/denis/first-admin-password      # the one-time admin password (removed once changed)
 ```
 
-(`SHA256SUMS.sig` is an Ed25519 signature of `SHA256SUMS`; the installer checks it with the project's release key.
-To check it yourself: the key is in `src/update_key.rs`, and `openssl pkeyutl -verify -rawin` verifies it. From 4.6.1
+(`SHA256SUMS.sig` is an Ed25519 signature of `SHA256SUMS`; the installer checks it with the project's release keys.
+To check it yourself: the keys are in `src/update_key.rs`, and `openssl pkeyutl -verify -rawin` verifies it. From 4.6.1
 the first line of `SHA256SUMS` is `# denis-release <version>`, signed with the rest: check that it names the release you
 downloaded. `sha256sum -c` skips it as a comment; the installer refuses a list of 4.6.1 or later that does not name
 the release it asked for.)
@@ -234,7 +275,7 @@ tools/build-musl.sh --smoke ./denis-aarch64-unknown-linux-musl   # run it in a c
 FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./denis-pg-<arch>-unknown-linux-musl
 ```
 
-What the script does in the `rust:1-alpine` container (the release workflow runs the same script):
+What the script does in the `rust:1-alpine` container (pinned by digest in the script; the release workflow runs the same script):
 
 ```sh
 apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
@@ -262,9 +303,13 @@ when the machine gets a new address. TLS 1.2/1.3 only, HTTP/2 offered, session c
 The authority can only vouch for this console: it is created with X.509 name constraints that limit it to the
 console's own host names (and their subdomains) and to private, loopback, link-local and carrier-grade-NAT
 addresses (plus any public address the machine has or is named with). Even someone who later copies `tls/ca.key`
-cannot use it to impersonate another website to a browser that trusts the CA. A new `--tls-name` (or a new public
-address) outside those names makes DENIS create a new authority, which then has to be trusted again (the log says
-so). An authority made by an earlier version has no constraints: it keeps working, and the log and the Health page
+cannot use it to impersonate another website to a browser that trusts the CA. A new `--tls-name`, a
+new name of the machine or a new public address outside those names does **not** make a new authority (since 4.10.1;
+before, one was made within the hour, and every agent that pins the old one stopped reporting): the certificate goes
+without it, and the log and the Health page (`tls_names_not_covered`) name what is missing. To cover it, delete
+`tls/ca.pem` and `tls/ca.key`, restart, trust the new CA, and give agents the new file with `--master-ca`. DENIS makes a
+new authority by itself only when there is none or when it ends within a year, and keeps the one it replaces as
+`ca.pem.previous` and `ca.key.previous`. An authority made by an earlier version has no constraints: it keeps working, and the log and the Health page
 warn until you replace it (delete `tls/ca.pem` and `tls/ca.key`, restart, trust the new CA, and give agents the
 new file with `--master-ca`).
 
@@ -311,14 +356,18 @@ Start DENIS with `--no-tls --secure-cookies --public-url https://denis.example.c
 DENIS refuses any `Host` name it does not know (protection against DNS rebinding); `--public-url` tells it the public
 name is fine and it is also what [passkeys](security.md#passkeys) are bound to. Caddy passes the original `Host` on by
 default; with nginx use `proxy_set_header Host $host;` (when the public port is not 443, use `proxy_set_header Host
-$http_host;` so the port is passed on: otherwise every change of *Settings, MSP* is refused with `cross_origin_refused`,
-because the browser's `Origin` names the port) and `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS uses
+$http_host;` so the port is passed on) and `proxy_set_header X-Forwarded-For $remote_addr;` (DENIS uses
 the last `X-Forwarded-For` entry to rate-limit sign-in attempts per client and in the audit log). Name the proxy in
 `DENIS_TRUSTED_PROXIES` or `--trusted-proxy` (addresses or CIDR ranges, comma-separated): `--trusted-proxy 127.0.0.1`
 for a proxy on this machine (needed on a new installation since 4.6.1; an upgraded one still takes the header from a
 proxy on this machine without it, and Health asks to name it), or the address of a proxy on another machine (a load
 balancer). Without it every client behind that proxy shares its address for the sign-in limits
 ([Security](security.md#sign-in-limits-and-lock-out)).
+
+A change under *Settings, MSP* or on the storage page is accepted only from the console's own page: DENIS compares the
+browser's `Origin` with the `Host` the proxy passes on and, since 4.10.1, also with the names given in `--public-url` and
+`--allowed-host`. Anything else is refused with `cross_origin_refused`; when that happens to you behind a proxy, set one
+of the two.
 
 ## Users and roles
 
@@ -338,7 +387,9 @@ denis user sites-clear jana              # removes every site limit of jana (a s
 
 `denis user` works on the SQLite file (`--db`, `--data-dir` for where `secrets.key` is) or, on a PostgreSQL
 installation, on the database of `--database-url` (the same value as `denis run`, the password in
-`DENIS_DATABASE_PASSWORD`), so a locked-out installation can always be recovered from the host's shell.
+`DENIS_DATABASE_PASSWORD`), so a locked-out installation can always be recovered from the host's shell. What it changes is in
+the audit log since 4.10.1, under the console's action names (`user.create`, `user.reset_password`, `user.update`,
+`user.site_access`), by `command line` and with the name of the account on the host.
 
 | Role | Can |
 |---|---|
@@ -360,7 +411,8 @@ audit log.
 
 1. On the master, make sure it accepts agents: *Settings → Capture → Network interface → Accept remote agents at*
    (for example `0.0.0.0:8081`), then restart. Or start it with `denis run --ingest-listen 0.0.0.0:8081`.
-2. Open the **Sites** tab and press **Add agent**. Give the agent an id (and, if you like, a name and a site),
+2. Open the **Sites** tab and press **Add agent**. Give the agent an id (and, if you like, a name and a site; the id
+   `local` and ids that begin with `demo-` are reserved),
    and DENIS creates its token and shows the exact commands, with this master's address and CA certificate filled
    in, ready to copy: one for Linux, one for Docker and one for running `denis agent` by hand. The token is shown
    once.
@@ -368,16 +420,15 @@ audit log.
    certificate follows as the text after `<<'PEM_…'`, a random delimiter). The installer then asks for the token:
    paste it from the dialog. Since 4.1.1 the token is not on the command line, where other users of the machine could
    read it in the process list, and not in the shell history (`DENIS_AGENT_TOKEN` in the environment or
-   `--token-file FILE` work too; `--token` still works).
+   `--token-file FILE` work too; `--token` still works). `denis run` and `denis agent` say in their log when a
+   secret (`--webhook`, `--token`, `--enroll-code`) is on their command line instead of in the environment (4.10.1).
 
 ![Sites, One-line enrolment: the address, how many agents and an optional label and site](img/sites-enroll.png)
 
 ![The enrolment code, shown with an example code: the one-line command and the same for other ways to install, and the agents that have enrolled](img/sites-enroll-code.png)
 
 ```bash
-curl -fLO https://github.com/stefanmesaros/denis/releases/download/v4.1.3/install.sh
-sudo bash install.sh --version v4.1.3 --agent --master https://MASTER:8081 \
-  --id branch-1 --name "Branch office" --site Branch --flows --master-ca-pem - <<'PEM_7Q2K9XWA'
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/download/v4.10.1; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); [ "$r" = 4.10.1 ] || no "the signed list is of release $r, not 4.10.1"; h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install --version v4.10.1 --agent --master https://MASTER:8081 --id branch-1 --name 'Branch office' --site Branch --flows --master-ca-pem - <<'PEM_7Q2K9XWA'
 -----BEGIN CERTIFICATE-----
 …
 -----END CERTIFICATE-----
@@ -391,11 +442,13 @@ token. The dialog shows the command and the same for cloud-init, EC2 user-data, 
 *Waiting for the agent to enrol... Connected: <id>* state while you run it:
 
 ```
-curl -fsSL https://github.com/stefanmesaros/denis/releases/latest/download/install.sh | sudo bash -s -- --agent --enroll dme1.…
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install --agent --enroll dme1.…
 ```
 
 The code carries the master's address and, for a master with its own certificate authority, the SHA-256 of that certificate.
-`install.sh` (which still checks the release's signature and checksum) fetches the certificate from the master's console, uses
+The line checks the signature and the checksum of `install.sh` before it runs it, with the release keys written in the line
+([what it checks](#installing-on-a-linux-server-a-permanent-service)), and stops when anything is wrong; the commands for
+cloud-init, EC2 user-data, Ansible and Add agent do the same. `install.sh` (which then checks the release's signature and checksum) fetches the certificate from the master's console, uses
 it only if its SHA-256 is the pinned one, exchanges the code for the agent's permanent token and writes it into
 `/etc/denis/agent.env` (mode 600). The code is on the command line of the one-liner, so on a shared machine give it in the
 environment (`sudo -E`, `DENIS_ENROLL_CODE`) or in a file (`--enroll-file FILE`) instead. The agent program does the same by
@@ -433,8 +486,7 @@ it. Within a minute or so the agent appears under **Sites** on the master. Detai
 * It refuses to run on a machine that already runs the master (the same network would be watched twice); add
   `--allow-master-here` if you really mean it.
 * `--master-ca-pem FILE` takes a file instead; leave the option out when the master uses a publicly trusted
-  certificate. `--master-ca-pem -` reads the text from standard input, which is why the installer is downloaded
-  first instead of piped from `curl`.
+  certificate. `--master-ca-pem -` reads the text from standard input, which the command leaves to the installer.
 * A plain `http://` master address is refused unless you add `--allow-plain-http` (a VPN or tunnel you trust). The
   dialog never adds it for you: it warns, and you add the option yourself.
 * Agent mode needs release 4.1.0 or newer (a 4.1.0 release candidate counts too). Without `--version` the installer
@@ -546,8 +598,8 @@ box or in Docker on the site's network.
 
 * Each agent has **its own token, bound to its id**; a token cannot speak for another agent. Revoke it with
   `denis agent-token revoke --id branch-1` (or in the **Sites** tab): the agent is cut off immediately.
-* Agents only make *outbound* connections. They send changes every 15 s and keep unsent data (in memory, up to
-  200 000 traffic windows) while the master is unreachable.
+* Agents only make *outbound* connections. They send changes every 15 s and keep unsent data in the queue on disk
+  (see above) while the master is unreachable.
 * **The ingest port speaks the same HTTPS as the console** (the DENIS local CA or your own certificate; see
   [HTTPS](#reaching-the-ui-securely-https-is-on-by-default)), and the agent pins the master's CA with
   `--master-ca` / `--master-ca-pem`. Across the Internet, a firewall rule limiting the port to the agents'
@@ -564,7 +616,10 @@ box or in Docker on the site's network.
   after the site's first hour (its first full sync), at most 2,000 new devices a minute. A site that is close to the
   50,000 (90 %) gets room back by itself: once an hour DENIS removes devices of that site that were not seen for 30
   days and that nothing refers to (no name, owner, status or note, no alert or event, no enforcement action, not part of
-  a device with several interfaces, not named by a rule, exception, watch or the hands-off list). Such a device comes
+  a device with several interfaces, not named by a rule, exception, watch or the hands-off list). A device that was
+  seen once only (for at most a minute) goes after 7 days, also when it has its new-device alert and nothing else (since 4.10.1;
+  the alert goes with it): invented hardware addresses leave such devices, and before they kept a site full until their
+  alerts reached the end of the retention. A device with any other alert stays. Such a device comes
   back as a new device if it is seen again. A site below that mark is never touched.
 * **Deleting a site does not revoke its agent's token.** If the agent keeps running, its next report registers the
   site again; DENIS then writes `agent.site_recreated` to the audit log and the log, and holds the site's new devices
@@ -620,6 +675,18 @@ DENIS_BACKUP_TOKEN=dat_… denis run --backup-upstream https://YOUR-MSP:8081
   backups, named the same way, but with their own retention: **how many of a given customer's
   uploads you keep** is your own setting (*Settings → Data → Backup schedule*, "Customers' backups to keep",
   default 10; the uploads themselves are listed in the *Backups* card), unrelated to that customer's local `keep`.
+  The newest upload of each day (UTC) is kept first, for as many days as the number allows, and only the places left over go
+  to further uploads of those days (4.10.1). So many uploads on one day never remove the only backup of an earlier day
+  while there are places for both. With the default of 10 and one upload a day you have ten days; with a number of 1 there
+  is only the newest one, so keep at least a few.
+* **Not for a customer on PostgreSQL.** You take SQLite backups only. An install on PostgreSQL started with
+  `--backup-upstream` says so in its log at the start and on its Health page and sends nothing (4.10.1; earlier versions
+  tried, and the MSP refused each upload). Its PostgreSQL server needs a backup of its own to another place.
+* The address must start with `https://` (4.10.1), or be this computer. When your master serves the certificate of its own
+  local authority, give the customer its `ca.pem` and add `--backup-upstream-ca <file>`; this is the only authority then
+  trusted for the upload. With a plain `http://` address DENIS starts, sends no backup and says so in its log and on
+  Health; `--backup-upstream-allow-plain-http` accepts it when a VPN or tunnel you trust carries it. A redirect is not
+  followed.
 * A customer with `--backup-upstream` set but no reachable MSP just logs a warning and keeps its
   local backup; nothing about their own install depends on you being reachable.
 * This is independent of whether that customer also reports live as an agent (`denis agent`) —
@@ -880,7 +947,7 @@ thread drops the second copy of a packet seen within the window (2 ms by default
 * A copy is the same IP packet (addresses, ports, sequence numbers, the first 64 bytes of content); the TTL,
   DSCP and VLAN may differ. A real retransmission usually arrives hundreds of milliseconds later. Packets whose
   bytes cannot prove they are copies are counted but never removed: every IPv6 packet (IPv6 has no packet ID, so a
-  fast retransmission or a repeated datagram looks the same), IPv4 packets with ID 0, TCP segments without payload
+  fast retransmission or a repeated datagram looks the same), IPv4 packets with ID 0, UDP datagrams without a checksum that carry more than 64 bytes, TCP segments without payload
   (duplicate acknowledgements) and IP fragments. In practice removal applies to IPv4 packets.
 * Industrial messages (GOOSE, Sampled Values, PROFINET, TCP and UDP on an industrial port) are never removed:
   no industrial command is lost to duplicate removal. They are counted apart.
@@ -949,7 +1016,8 @@ the kernel puts the packets into memory DENIS shares with it, in blocks of 256 K
 time instead of asking for each packet. It is faster than libpcap (measured on virtual interfaces, see below; on a real adapter at very low traffic no difference in speed showed) and the
 base for reading one busy interface with several workers in a later release. libpcap remains: on macOS and Windows
 always, and on Linux whenever the ring does not open (an interface that is not Ethernet, a kernel older than 3.19, a
-container that refuses it) or fails three times within ten minutes while running; DENIS then logs a warning once per
+container that refuses it) or fails three times within ten minutes while running (an interface that is
+switched off or taken away does not count, and all workers of one interface failing together count once); DENIS then logs a warning once per
 interface and uses libpcap for it until the next start.
 
 **What is the same** (documented: libpcap 1.10's `pcap-linux.c`, read for this; verified where a test is named):
@@ -1234,7 +1302,7 @@ HTTP, FTP, SMTP, IMAP, POP3, Telnet, SIP, RTSP, MQTT, Redis, TFTP, SMB, RDP, Ker
 OpenVPN, WireGuard, IKE and QUIC, the industrial protocols listed below, and (4.10.0) VNC, RDP over UDP, L2TP, PPTP,
 STUN, DTLS, RustDesk, TeamViewer (on port 5938 only) and NetSupport Manager's HTTP transport, with their evidence and
 limits in [connection protocols](connection-protocols.md#remote-access-tunnels-and-peer-to-peer-media-4100). The port is never the decision: a flow
-whose first packets match none of these stays **not decided**. The answer is kept with the flow record (`protocol`,
+whose first packets match none of these stays **not decided**, and so does DNS, which DENIS recognises but does not name here. The answer is kept with the flow record (`protocol`,
 with `protocol_basis` `content`). Nothing of the payload is stored or sent. The 4.10.0 signatures cost little (measured on 2026-12-21 on a Lenovo M80q, i5-10500T,
 with frames generated in memory by the flood tool, five alternating rounds against the program without them, medians):
 between 0.8 percent fewer and 1.8 percent more frames analysed per second with every rule on at 1, 2 and 4 capture
@@ -1317,15 +1385,20 @@ checked against recordings of real traffic of every protocol.
 Configure **Slack, Teams, Discord, PagerDuty, Pushover, ntfy, e-mail, Jira, ServiceNow and signed webhooks** in the console (*Settings → Notifications*, see [Alerting](alerting.md)); no restart, per-channel thresholds, a Test button. The simple command-line webhook below is the older way and still works:
 
 ```bash
-denis run --webhook https://hooks.slack.com/services/… --webhook-min-score 60
-# or: DENIS_WEBHOOK=… denis run
+# in /etc/denis/env (mode 600), then: sudo systemctl restart denis
+DENIS_WEBHOOK=https://hooks.slack.com/services/…
 ```
+
+The address of a webhook is a secret: whoever has it can post there. `--webhook <address>` works too, but a program's
+command line can be read by every user of the computer, so keep the address in the environment file. The minimum score is
+`--webhook-min-score 60`.
 
 The payload is JSON with `text` (Slack) and `content` (Discord) plus the full event, so standard incoming-webhook
 URLs work. Since 4.4 the alerts wait in the database and are retried for up to 24 hours (they survive a restart);
 each request carries an `Idempotency-Key` and an `X-Denis-Event-Id` header. It never blocks detection. Only alerts at or
-above `--webhook-min-score` are sent, and not during maintenance mode or for a muted device. `--webhook-volatile`
-(*env* `DENIS_WEBHOOK_VOLATILE`) keeps the old behaviour (three tries from memory, lost on a restart) for one more release. (Keep the URL in the environment variable; command-line arguments are visible
+above `--webhook-min-score` are sent, and not during maintenance mode or for a muted device. The option
+`--webhook-volatile` does nothing since 4.10.1: DENIS still accepts it, says so in its log at every start (also for the
+environment variable `DENIS_WEBHOOK_VOLATILE`), and the next release removes it, so take it out of the service's options. (Keep the URL in the environment variable; command-line arguments are visible
 to other local users.)
 
 ## Data, backup and retention
@@ -1334,7 +1407,7 @@ Everything is in one SQLite file (`denis.db` in the working directory by default
 **Back it up** while running with `denis backup` (a verified, owner-only copy; see [Operations](operations.md#backup-and-restore)):
 
 ```bash
-denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/denis.db
+sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/denis.db
 ```
 
 Restore by stopping DENIS and copying the backup over the database file. Events, alerts and trend samples are
@@ -1401,7 +1474,8 @@ nodes share that database with one of them as leader and the other on standby. I
   whose key differs refuses to start when it becomes leader, and the other node's Health page names it
   ([High availability](high-availability.md#what-both-nodes-must-share)). Give both the same certificate, ideally your own (`--tls-cert`), because
   each node otherwise makes its own authority.
-* Backups made while a node was leader exist only on that node's disk: use `--backup-upstream`.
+* Backups made while a node was leader exist only on that node's disk, and `--backup-upstream` does not send
+  the backups of a PostgreSQL installation: back up the PostgreSQL server itself to another place.
 * Every PostgreSQL connection carries keepalive, connect, statement, lock-wait and idle-in-transaction limits, and the
   leader proves its leadership once a second, so a database link that fails silently ends the old leader's side effects
   within about three seconds and the process within about ten. The defaults and the `DENIS_PG_*` variables that change them
@@ -1431,7 +1505,7 @@ lab, not on managed or clustered PostgreSQL and not in production; high availabi
 |---|---|
 | `denis interfaces` | list usable interfaces (`*` = default) |
 | `denis list` / `denis alerts` | inventory / alerts as a table, straight from the database (`alerts --all` also shows info-level events) |
-| `denis report --days 7 -o report.html` | printable report (`--format assets-csv|alerts-csv`) |
+| `denis report --days 7 -o report.html` | printable report (`--format assets-csv\|alerts-csv`) |
 | `denis user …`, `denis agent-token …` | access management (see above) |
 | `denis backup FILE` | verified copy of the database, while running |
 | `denis replay FILE.pcap` | run a packet capture through the decoders and rules and print what was found (nothing is stored) |
@@ -1464,7 +1538,7 @@ stays out of the process list).
 | `--flows` | yes | off | account traffic to and from outside the subnet and decode industrial protocols |
 | `--profile it\|ot` | yes | `it` | `ot` listens only and turns on traffic analysis; see the [OT guide](ot-guide.md) |
 | `--active` | yes | off | with `--profile ot`, allow a gentle, slow ARP sweep |
-| `--exclude` | yes | none | never probe this range (repeatable); still observed passively |
+| `--exclude` | yes | none | never probe this range (repeatable); still observed passively. With `--ipv6`, a device whose IPv4 address is in the range gets no IPv6 probe either, and no all-nodes echo is sent. A device DENIS knows by an IPv6 address only cannot be excluded |
 | `--no-extended-banners` | yes | off | do not read Telnet, MySQL/MariaDB, SMB and MSSQL banners |
 | `--no-port-scan` | yes | off | do not port-scan (and so no banner reads); console setting overrides on `run` ([Security tools](security-tools.md#port-scan-and-ping-switches)) |
 | `--no-ping` | yes | off | do not ping the hosts that answered the ARP sweep; console setting overrides on `run` |
@@ -1477,24 +1551,23 @@ stays out of the process list).
 | `-l`, `--listen` | run | `127.0.0.1:8080` | web console address (*env* `DENIS_LISTEN`) |
 | `--db` | yes | `denis.db` / `denis-agent.db` | database file |
 | `--data-dir` | run | the database's folder | backups, uploaded agent backups, GeoIP database (*env* `DENIS_DATA_DIR`) |
-| `--database-url` | run | none (SQLite) | PostgreSQL URL; the password only through `DENIS_DATABASE_PASSWORD`; needs a build with PostgreSQL (*env* `DENIS_DATABASE_URL`) |
+| `--database-url` | run | none (SQLite) | PostgreSQL URL; the password only through `DENIS_DATABASE_PASSWORD`; needs a build with PostgreSQL (*env* `DENIS_DATABASE_URL`). `DENIS_DATABASE_CA_FILE` (4.10.1, only as an environment variable): the PEM file of the authority that signed the database server's certificate; `DENIS_PG_BIN_DIR` (4.10.1, the same): the folder with `pg_dump` and `pg_restore`; see [High availability](high-availability.md) |
 | `--ingest-listen` | run | off | accept remote agents on this address |
-| `--insecure-no-auth` | run | off | no sign-in; development only, refused unless the console is on loopback |
+| `--insecure-no-auth` | run | off | no sign-in; development only, refused unless the console is on loopback and, since 4.10.1, together with `--public-url`, `--allowed-host` or `--trusted-proxy`; every such start is in the audit log (`auth.no_sign_in`) |
 | `--public-url` | run | none | the address people type; passkeys are bound to it (*env* `DENIS_PUBLIC_URL`) |
 | `--allowed-host` | run | none | public host name a local reverse proxy forwards (repeatable) (*env* `DENIS_ALLOWED_HOSTS`) |
 | `--no-tls` | run | off | plain HTTP, for a TLS-terminating proxy or an SSH tunnel (*env* `DENIS_NO_TLS`) |
 | `--tls-name`, `--tls-dir`, `--tls-cert`, `--tls-key` | run | | names in the generated certificate, its folder, or your own certificate and key (*env* `DENIS_TLS_*`) |
-| `--secure-cookies` | run | off | mark the session cookie `Secure` behind a TLS proxy (its name is then `__Host-denis_session`, an MSP operator's `__Host-denis_operator`, 4.10.0) |
+| `--secure-cookies` | run | off | mark the session cookie `Secure` behind a TLS proxy (its name is then `__Host-denis_session`, an MSP operator's `__Host-denis_operator`, 4.10.0) (*env* `DENIS_SECURE_COOKIES`, 4.10.1). DENIS warns at the start when a console on plain HTTP is reachable from the network without it |
 | `--learning-minutes` | run | 1440 | how long a device or site is observed before new things count as anomalies |
 | `--min-score` | run | 30 | scores below this are logged as info, not raised |
 | `--rule-weight RULE=WEIGHT` | run | none | scale a rule's score (0 disables); repeatable |
 | `--bucket-secs`, `--min-volume-mb`, `--min-samples` | run | 300, 5, 12 | volume rule: bucket length, smallest bucket considered, buckets needed before a baseline is trusted |
 | `--hours-learning-days` | run | 7 | unusual-hours rule: days observed before a daily pattern is judged |
 | `--silent-minutes` | run | 120 | silent-device rule; needs active sweeps |
-| `--retention-days` | run | 90 | delete trend samples older than this |
+| `--retention-days` | run | 90 | delete history older than this: trend samples, alerts, incidents, events, connections, the history of actions and of switch ports |
 | `--threat-list` | run | none | text file of known-bad IPv4 addresses and networks; needs `--flows` (*env* `DENIS_THREAT_LIST`) |
 | `--webhook`, `--webhook-min-score` | run | none, 60 | post alerts as JSON (*env* `DENIS_WEBHOOK`) |
-| `--webhook-volatile` | run | off | keep `--webhook` in memory as before 4.4 (*env* `DENIS_WEBHOOK_VOLATILE`); removed in 4.5 |
 | `--syslog` | run | none | send alerts as syslog/CEF; only seeds the console setting (*env* `DENIS_SYSLOG`) |
 | `--openobserve-url`, `-org`, `-prefix`, `-interval` | run | none, `default`, `denis`, 15 | export to OpenObserve; credentials from `DENIS_OPENOBSERVE_USER` and `DENIS_OPENOBSERVE_PASSWORD` |
 | `--license-file` | run | none | signed commercial license (*env* `DENIS_LICENSE_FILE`) |
@@ -1504,8 +1577,8 @@ stays out of the process list).
 | `--auto-rollback on\|off` | run, agent | on | return to the previous version by itself when a new version fails to start twice (*env* `DENIS_AUTO_ROLLBACK`); `off` keeps the update marker and a note and starts nothing automatically, for operators who restore by hand; see [Updates](updates.md#turning-the-automatic-return-off) |
 | `--update-repo` | run | the project's | `owner/repo` whose releases DENIS updates from (*env* `DENIS_UPDATE_REPO`) |
 | `--update-mirror` | run | `https://usedenis.com` | the fallback host tried only when GitHub cannot be reached; an empty value removes the fallback (*env* `DENIS_UPDATE_MIRROR`); see [Updates](updates.md#if-github-cannot-be-reached) |
-| `--backup-upstream`, `--backup-upstream-token-env` | run | none, `DENIS_BACKUP_TOKEN` | push this install's backups to an MSP; see above |
-| `--report-to`, `--report-to-token-env`, `--report-to-interval`, `--report-to-ca`, `--report-to-allow-plain-http` | run | none, `DENIS_REPORT_TOKEN`, 60, none, off | relay devices and alerts to an MSP; see above. A refused address is logged and the relay skipped |
+| `--backup-upstream`, `--backup-upstream-token-env`, `--backup-upstream-ca`, `--backup-upstream-allow-plain-http` | run | none, `DENIS_BACKUP_TOKEN`, none, off | push this install's backups to an MSP; see above. A refused address is logged, shown on Health, and nothing is sent |
+| `--report-to`, `--report-to-token-env`, `--report-to-interval`, `--report-to-ca`, `--report-to-allow-plain-http` | run | none, `DENIS_REPORT_TOKEN`, 60, none, off | relay devices and alerts to an MSP; see above. A refused address, a missing token and an unusable CA file are logged and the relay skipped |
 | `--no-msp-management` | run | off (`DENIS_NO_MSP_MANAGEMENT`) | no remote management by an MSP in this process, whatever the console says; see [MSP management](msp-management.md) |
 | `--no-msp-console-admin` | run | off (`DENIS_NO_MSP_CONSOLE_ADMIN`) | 4.10.0: the console administrator cannot make or change the MSP's technicians (Settings, MSP, Technicians); they are changed only with `denis operator` on this computer. For an MSP that wants the host to stay the only root of trust. Shown in Health; see [MSP management](msp-management.md#technicians-4100) |
 | `--master`, `--token`, `--master-ca`, `--master-ca-pem`, `--allow-plain-http`, `--id`, `--name`, `--site`, `--report-interval` | agent | `--report-interval` 15 | where and how an agent reports; see [Multiple sites](#multiple-sites-agents). `--token` can come from `DENIS_AGENT_TOKEN` |
@@ -1521,8 +1594,11 @@ industrial protocol and no industrial device seen, the card *Industrial protocol
 (one button; DENIS never switches it off by itself; "Keep it on" holds the suggestion back for 30 days); see
 [the OT guide](ot-guide.md).
 
-One more flag is hidden from `--help`: `--ot-l2=false` stops decoding layer-2 industrial protocols (GOOSE, PROFINET
-DCP Set). It is on by default and only exists as an escape hatch.
+Some more flags are left out of `--help`. `--ot-l2=false` stops decoding layer-2 industrial protocols (GOOSE, PROFINET
+DCP Set); it is on by default and only exists as an escape hatch. `--update-mirror` is in the table above.
+`--update-api-base` (*env* `DENIS_UPDATE_API_BASE`) and `--update-download-prefix` (*env*
+`DENIS_UPDATE_DOWNLOAD_PREFIX`) name the API address and the download address of a GitHub Enterprise server that
+holds the releases of `--update-repo`; leave them alone otherwise.
 
 ## Details from the console
 

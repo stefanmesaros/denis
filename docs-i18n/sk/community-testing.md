@@ -13,9 +13,8 @@ telemetriu. Okrem kontroly aktualizácií (`api.github.com` každých 6 hodín a
 vypína ju `--no-update-check`) sťahuje niekoľko dátových zoznamov a vyhľadáva názvy vonkajších adries; nič z toho neoznamuje,
 ako DENIS používate. Pozri [Bezpečnosť](security.md#model-hrozieb).
 
-**Poctivý stav.** [Tabuľka stavu integrácií v README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validated-and-what-is-not) hovorí, čo je overené a čo nie. Integrácie s firewallmi, switchmi, cloudom a adresárovými službami boli postavené
-podľa dokumentácie výrobcov a testovacích dát. Žiadna z nich zatiaľ nebola nezávisle overená proti
-skutočnému zariadeniu alebo službe. Ak nejaké máte, presne o tom chceme počuť a hlásenie „nefunguje“
+**Poctivý stav.** [Tabuľka stavu integrácií v README](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-verified-and-what-is-not) hovorí, čo je overené a čo nie. Integrácie s firewallmi, switchmi, cloudom a adresárovými službami boli postavené
+podľa dokumentácie výrobcov a testovacích dát. Niektoré akcie odvtedy overil správca projektu na skutočných zariadeniach ([Overenie](nac/validation.md) menuje každú z nich); nikto nezávislý zatiaľ neoveril žiadnu. Ak nejaké zariadenie máte, presne o tom chceme počuť a hlásenie „nefunguje“
 je rovnako užitočné ako „funguje“.
 
 ## 1. Inštalácia
@@ -28,9 +27,7 @@ Existuje aj [Docker obraz](docker.md). Zabalený kolektor pre Windows zatiaľ ne
 * **Trvalá služba na Linuxe:** podpísaný inštalátor, pozri [Nasadenie](deployment.md):
 
   ```bash
-  curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-  less install.sh        # read it first if you like
-  sudo bash install.sh
+  sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
   ```
 
 * **Docker:** `docker compose up demo` pre demo; skutočné zachytávanie vyžaduje sieť hostiteľa, pozri
@@ -146,4 +143,4 @@ Tip: nahraďte hodnoty textom `<redacted>` namiesto zmazania riadka, aby štrukt
 * Povedzte nám, čo vás zmiatlo. Problémy pri prvej inštalácii sú platná chyba.
 * Pridajte sa do [komunity na Discorde](https://discord.gg/QznSz2tCn) a povedzte ostatným testerom, čo fungovalo na vašom hardvéri.
 
-<!-- source-sha256: 949e176be39f4c743cf27394c41259e35fcf27b68dca3661a1012a614c069752 -->
+<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->

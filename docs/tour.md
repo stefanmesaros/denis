@@ -53,8 +53,8 @@ own real data or real documentation — never from what the model already "knows
   week"* — a plain-language stand-in for the Alerts page's own filters.
 * **Hunt for a destination across every device's history.** *"Has anything ever talked to 203.0.113.9?"*, *"which
   devices have contacted 10.0.5.0/24?"* — searches every device's own learned baseline and its recorded
-  [relationships](concepts.md#relationships-and-the-investigate-section), not just recent alerts. An exact IP
-  address or a CIDR range only: DENIS does not keep which domain names a device looked up.
+  [relationships](concepts.md#relationships-and-the-investigate-section), not just recent alerts. An IP
+  address, a CIDR range or, where passive DNS is on, a domain name ([the domain hunt](passive-dns.md#the-domain-hunt)).
 * **Navigate.** *"Take me to the network map"*, *"open the SSO settings"*, *"show me the OT devices"* — jumps straight
   there, the same as typing the address, with nothing to read afterwards.
 * **Answer how-to and configuration questions** from this very documentation. *"How do I add a switch?"*, *"how do
@@ -223,7 +223,7 @@ The icon row shows the current icon with **Change…** right beside it; that ope
 ![The Alerts page on demo data: its own page in the Alerts menu item, with the open alerts, their score, type, device and what happened, and a link to the incident an alert belongs to](img/alerts.png)
 
 **Alerts** is the list of every signal; the number beside it in the menu is the open alerts (not acknowledged, not
-quiet), in plain colour, because an alert alone is not a call for a person. The head of the page says how many
+quiet; old ones too, up to 1,000, then the page says that there are more), in plain colour, because an alert alone is not a call for a person. The head of the page says how many
 are open and how many of them belong to an incident, with a link to [Incidents](#incidents). Each alert is **one row of two lines** (54 px): severity and score,
 the one sentence (with the *Incident #N* chip), then the device, the kind and the time, and **Acknowledge**; the reasons behind the score are in the alert
 dialog, not in the row. *Compact rows* (a switch in the control row, kept per person) makes it one line of 36 px. The sort is a menu in the control row
@@ -274,7 +274,8 @@ An alert dialog for an alert that belongs to an incident starts with **Part of i
 **Open the incident**. **Show these N alerts in the Alerts list** in an incident (address `#alerts/incident/<id>`)
 cuts the list to that incident's alerts, acknowledged ones shown too, with a chip **Incident #N** (**×** clears it).
 The addresses `#alerts/<id>` and `#incidents/<id>` are short forms of `#alert/<id>` and `#incident/<id>`; every address
-that worked before still works.
+that worked before still works. An alert that is not in the loaded list is looked up among the newest 10,000; when it is
+not found there, a message says so (4.10.1).
 
 **Investigate**, a collapsible section in the same dialog, shows the alert in context: the device's other events an
 hour either side, what DENIS recorded between the device and the alert's other party, which other devices contacted
@@ -400,6 +401,7 @@ removes noise (nothing is deleted); search, filters and a minimap keep a large s
 window. Click a box for its details, its ports and the actions you may take on it. Each cable says how DENIS knows it: confirmed (the
 equipment announces it over LLDP or CDP), a best guess from the forwarding tables, or set by hand ([details](switches.md)).
 Administrators save the layout for everyone (it saves by itself); everyone else can rearrange the map for their own view.
+A search shows a device that is in a closed group or on a hidden box only for now: the saved layout does not change.
 The picture shows a generated example network with its groups: the box *18 Wi-Fi clients* is selected, under the access
 point they are on, and the side panel lists them.
 
@@ -772,7 +774,8 @@ added one, their password no longer opens a session).
 
 ![Audit log](img/audit.png)
 
-Every sign-in, change, user, token, channel and rule edit with who did it, filterable, the last 100 to 1000 entries.
+Every sign-in, change, user, token, channel and rule edit with who did it, filterable by text and by range. The newest 2,000 entries of the
+range are read at once; **Read older entries** under the table reads the next 2,000 (4.10.1).
 
 ## My account
 
@@ -786,13 +789,13 @@ and an **authenticator app** as a second step after the password, with recovery 
 
 ![Reports](img/reports.png)
 
-The **Reports** page (Analyze) keeps snapshots of your network on the DENIS server. A report is a self-contained
+The **Reports** page (*Governance*) keeps snapshots of your network on the DENIS server. A report is a self-contained
 page: summary, compliance overview, findings, accepted risks, trends, devices by risk, alerts and lifecycle. It
 carries your branding. **Open** it, **Download** it as one HTML file, or print it (or save it as PDF) to hand to a
 client or an auditor.
 
 * **Make a report now** (editors and administrators) for the last 7 days up to a year. The report is stored, so
-  last month's is still there next month, exactly as it was.
+  last month's is still there next month, exactly as it was. When it is ready the page says so with an **Open** button; no window opens by itself.
 * **Schedule** (administrators): every week or every month, covering a period you choose, optionally e-mailed as a
   link when ready. The list says under each scheduled report whether it was e-mailed ("E-mailed to 3") or why not
   (no public URL, no e-mail channel, or the mail server's error); one attempt is made per report. DENIS keeps the newest N scheduled reports and removes older ones; of the reports you made by

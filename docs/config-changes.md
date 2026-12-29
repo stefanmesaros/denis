@@ -62,6 +62,7 @@ The events:
 | `changed` | the running configuration changed since the reading before | the switch's own time stamp, or "seen between two readings" when it gave none |
 | `saved` | the start-up configuration was written | the same |
 | `restart_unsaved` | the switch restarted while changes were not saved | seen between two readings |
+| `log_reset` (4.10.1) | the audit log of an Omada site was cleared or went back, or a MikroTik router restarted: a change made just before it cannot be seen | seen between two readings |
 
 **Saved or not.** DENIS says the running configuration is *saved* when the start-up configuration was written at or after
 the last change of the running one. It also counts it as saved when the running configuration last changed within five
@@ -123,6 +124,7 @@ All in the category *infrastructure*, for editors and administrators (verified):
 | `config_saved` | the start-up configuration was written | bell only |
 | `config_unsaved` / `config_unsaved_cleared` | changes have been unsaved for the chosen hours / were saved | bell and channels |
 | `config_restart_unsaved` | the switch restarted with unsaved changes | bell and channels, high severity |
+| `config_log_reset` (4.10.1) | the same for an Omada audit log or a MikroTik router; at most one row an hour of repeats | bell and channels, warning |
 
 A notice says when, and how sure the time is ("the switch's own time stamp" or "seen between two readings"). When DENIS
 itself changed a port on that switch in that time (from its own record of actions), the notice says so, so that you can
@@ -314,6 +316,8 @@ Nothing is written to the router.
   second test uses the DENIS server's clock: a step of that clock forward can look like a restart, which only makes a
   new baseline (a change may be missed, none is invented). The history is compared only in a reading that also read
   the running time.
+  Since 4.10.1 it is the event `log_reset` with a notice of its own: a change made between the last reading and
+  the restart cannot be seen.
 * **DENIS's own changes.** When DENIS applied or released an action through this connector between the two readings,
   the event and the notice say so; the event is still shown.
 * **A refused or failed read never becomes a change.** HTTP 401 or 403 stops the reading at once, without a retry; HTTP
@@ -412,6 +416,8 @@ everything DENIS stores and answers). Nothing is written to the controller.
 * **A log that was pruned or cleared.** When the newest time goes back, or the log becomes empty, DENIS takes a new
   starting point and does **not** call it a change (a change may be missed, none is invented; verified in DENIS's
   tests). **How long the controller keeps its audit log was not measured.**
+  Since 4.10.1 it is the event `log_reset` with a notice of its own: newer entries are gone, so a change recorded
+  before cannot be told.
 * **DENIS's own blocks and unblocks** are written to the same log (verified). When DENIS applied or released an action
   through this connector between the two readings, the event and the notice say "DENIS itself made a change through
   this connector in that time"; the event is still shown, because a person may have changed something in the same

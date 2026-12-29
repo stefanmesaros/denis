@@ -2,11 +2,11 @@
 
 *Traducción automática, no revisada por un hablante nativo; prevalece la [página en inglés](../../../docs/nac/ciscowlc.md).*
 
-Lee para el mapa los clientes y los puntos de acceso de un controlador inalámbrico Cisco Catalyst 9800 (IOS XE), y puede terminar la sesión de un cliente inalámbrico. **No** bloquea un cliente de forma permanente: para eso, use el [conector RADIUS CoA](../nac/radius_coa.md) o un cortafuegos.
+Lee para el mapa los clientes y los puntos de acceso de un controlador inalámbrico Cisco Catalyst 9800 (IOS XE), y puede terminar la sesión de un cliente inalámbrico. **No** bloquea un cliente de forma permanente: para eso, rechace el cliente en la política del servidor que lo identifica (RADIUS), o bloquéelo en un cortafuegos. El [conector RADIUS CoA](../nac/radius_coa.md) también termina una sesión; no deja fuera a un cliente.
 
 Estado: **Experimental.** Nada de lo que hay aquí figura como validado en hardware (vea [Validación de la aplicación](../nac/validation.md)).
 
-Uso de laboratorio: terminar una sesión solo se permite mientras un administrador tenga activados tanto *Permitir conectores no validados en equipos reales (uso de laboratorio)* como *Allow experimental enforcement actions* en *Ajustes → Política de respuesta*. Este conector es nuevo en la 4.4 y no tiene ningún botón de bloqueo antiguo. Todo pasa por el diálogo Responder: un plan que usted lee, una confirmación y un registro en el libro. Terminar una sesión no deja nada que devolver, así que liberarla no escribe nada.
+Uso de laboratorio: terminar una sesión solo se permite mientras un administrador tenga activados tanto *Permitir conectores experimentales (uso de laboratorio)* como *Permitir acciones experimentales (uso de laboratorio)* en *Ajustes → Política de respuesta*. Este conector es nuevo en la 4.4 y no tiene ningún botón de bloqueo antiguo. Todo pasa por el diálogo Responder: un plan que usted lee, una confirmación y un registro en el libro. Terminar una sesión no deja nada que devolver, así que liberarla no escribe nada.
 
 Además de los rechazos propios del conector, toda acción a través de él se rechaza para una dirección de bucle local, sin especificar, de difusión o multicast, para el propio DENIS y para la puerta de enlace, para cualquier cosa de la lista «No tocar» y de *No actuar nunca sobre estas direcciones MAC*, y para una dirección en una alerta `arp_conflict` abierta (salvo que el administrador marque una casilla para aceptarlo), antes de que se envíe nada. El conector añade: se rechaza un punto de acceso del controlador, así como un cliente que no aparezca como cliente inalámbrico (se rechazan los clientes cableados y de la LAN de invitados), un cliente que el controlador no enumere y un cliente que tenga la propia dirección del controlador o una de las direcciones del propio DENIS.
 
@@ -14,9 +14,9 @@ Además de los rechazos propios del conector, toda acción a través de él se r
 
 Cada afirmación de esta página sobre la interfaz o el equipo de Cisco lleva una de estas tres etiquetas:
 
-* **documented**: comprobado en una página o un archivo que Cisco publica (leído el 2 de noviembre de 2026): los archivos YANG públicos `vendor/cisco/xe/17151` del repositorio YangModels y el capítulo RESTCONF de la *Programmability Configuration Guide, Cisco IOS XE 17.18.x*.
-* **best guess**: de memoria, de informes de campo o del código de otras personas; no comprobado en nada que Cisco publique.
-* **verified**: comprobado en equipo real, con la fecha. **Nada de este conector está verificado todavía.**
+* **documentado**: comprobado en una página o un archivo que Cisco publica (leído el 2 de noviembre de 2026): los archivos YANG públicos `vendor/cisco/xe/17151` del repositorio YangModels y el capítulo RESTCONF de la *Programmability Configuration Guide, Cisco IOS XE 17.18.x*.
+* **mejor estimación**: de memoria, de informes de campo o del código de otras personas; no comprobado en nada que Cisco publique.
+* **verificado**: comprobado en equipo real, con la fecha. **Nada de este conector está verificado todavía.**
 
 ## Qué puede hacer DENIS en un Catalyst 9800
 
@@ -31,7 +31,7 @@ Después de la llamada, DENIS lee una vez la entrada del cliente en la tabla de 
 
 ## Qué no se ofrece y por qué
 
-* **Un bloqueo permanente.** En un Catalyst 9800, un bloqueo duradero por MAC es un cambio de la configuración del controlador (una entrada de exclusión o denegación guardada con la configuración en ejecución); la única llamada por cliente que Cisco publica en los modelos que DENIS comprobó es la eliminación anterior. DENIS no escribe la configuración del controlador. **Para mantener fuera a un cliente, use el [conector RADIUS CoA](../nac/radius_coa.md)** (el 9800 acepta Disconnect y CoA de RFC 5176 de un cliente dynamic-author configurado: mejor estimación) junto con una política RADIUS que rechace al cliente, o bloquéelo en un cortafuegos.
+* **Un bloqueo permanente.** En un Catalyst 9800, un bloqueo duradero por MAC es un cambio de la configuración del controlador (una entrada de exclusión o denegación guardada con la configuración en ejecución); la única llamada por cliente que Cisco publica en los modelos que DENIS comprobó es la eliminación anterior. DENIS no escribe la configuración del controlador. **Para mantener fuera a un cliente, ponga en el servidor RADIUS una política que lo rechace, o bloquéelo en un cortafuegos.** El [conector RADIUS CoA](../nac/radius_coa.md) solo termina la sesión en curso (el 9800 acepta Disconnect de RFC 5176 de un cliente dynamic-author configurado: mejor estimación); sin esa política el cliente puede iniciar sesión de nuevo enseguida.
 * **La CLI.** `clear wireless client mac-address <mac>` existe como orden, pero DENIS nunca construye una línea de órdenes ni envía texto a un intérprete: si no hay ninguna llamada en los modelos, la función no se construye. En IOS XE anterior a 17.14, el RPC no está en los modelos públicos (documentado: la revisión del módulo 2024-03-01, versión 1.3.0, «Added RPC for client deauthentication», aparece por primera vez en los archivos de 17.14.1), así que esos controladores se leen pero no se desconectan, y *Probar conexión* lo dice.
 * **Cuarentena, flujos, puertos.** DENIS no cambia la VLAN ni la política de un cliente en el controlador, no escribe reglas en él, y un controlador inalámbrico no tiene un puerto de switch que apagar a través de él.
 
@@ -73,13 +73,13 @@ Todas las lecturas son `GET /restconf/data/<module>:<container>/<list>` (raíz y
 
 | Datos | Por qué | Etiqueta |
 |---|---|---|
-| `Cisco-IOS-XE-wireless-access-point-oper`: `ap-name-mac-map` (`wtp-name`, `wtp-mac`, `eth-mac`) | Los puntos de acceso, sus MAC de radio y Ethernet; DENIS nunca actúa sobre uno. | documented |
-| mismo módulo: `capwap-data` (`wtp-mac`, `name`, `wtp-ip`, `ap-state`, `device-detail/static-info/ap-models/model`) | Nombre, dirección y modelo de cada punto de acceso. | documented |
-| mismo módulo: `lldp-neigh` (`wtp-mac`, `neigh-mac`, `port-id`) | El switch y el puerto del que cuelga un punto de acceso. | documented (significado de `neigh-mac`: best guess) |
-| `Cisco-IOS-XE-wireless-client-oper`: `common-oper-data` (`client-mac`, `ap-name`, `client-type`, `co-state`, `username`) | Los clientes, su punto de acceso y su estado. | documented |
-| mismo módulo: `dot11-oper-data` (`vap-ssid`, `ap-mac-address`), `traffic-stats` (`most-recent-rssi`), `policy-data` (`res-vlan-id`), `sisf-db-mac` (`ipv4-binding/ip-key/ip-addr`) | SSID, señal, VLAN y dirección de un cliente. | documented |
-| `Cisco-IOS-XE-native:native/version`, `/hostname` | La versión y el nombre de host para *Probar conexión* y la versión mostrada. Opcional: un usuario que no pueda leerlos funciona igualmente. | best guess |
-| `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` | El único cambio (vea más arriba). | RPC y entradas documented; forma de la URL y respuesta 204 best guess |
+| `Cisco-IOS-XE-wireless-access-point-oper`: `ap-name-mac-map` (`wtp-name`, `wtp-mac`, `eth-mac`) | Los puntos de acceso, sus MAC de radio y Ethernet; DENIS nunca actúa sobre uno. | documentado |
+| mismo módulo: `capwap-data` (`wtp-mac`, `name`, `wtp-ip`, `ap-state`, `device-detail/static-info/ap-models/model`) | Nombre, dirección y modelo de cada punto de acceso. | documentado |
+| mismo módulo: `lldp-neigh` (`wtp-mac`, `neigh-mac`, `port-id`) | El switch y el puerto del que cuelga un punto de acceso. | documentado (significado de `neigh-mac`: mejor estimación) |
+| `Cisco-IOS-XE-wireless-client-oper`: `common-oper-data` (`client-mac`, `ap-name`, `client-type`, `co-state`, `username`) | Los clientes, su punto de acceso y su estado. | documentado |
+| mismo módulo: `dot11-oper-data` (`vap-ssid`, `ap-mac-address`), `traffic-stats` (`most-recent-rssi`), `policy-data` (`res-vlan-id`), `sisf-db-mac` (`ipv4-binding/ip-key/ip-addr`) | SSID, señal, VLAN y dirección de un cliente. | documentado |
+| `Cisco-IOS-XE-native:native/version`, `/hostname` | La versión y el nombre de host para *Probar conexión* y la versión mostrada. Opcional: un usuario que no pueda leerlos funciona igualmente. | mejor estimación |
+| `POST /restconf/operations/Cisco-IOS-XE-wireless-client-rpc:apf-ms-delete-all` | El único cambio (vea más arriba). | RPC y entradas documentado; forma de la URL y respuesta 204 mejor estimación |
 
 Una lista se lee con el selector documentado `fields` cuando la respuesta sería grande; si el controlador responde HTTP 400, se le vuelve a preguntar sin él. Los parámetros de consulta `offset` y `limit` **no están documentados** para IOS XE y no se usan: una lista se lee en una sola petición, limitada a 16 MB y a 6000 filas, y una lista cortada por un límite es una lectura parcial, nunca una suposición.
 
@@ -104,9 +104,9 @@ DENIS no crea nada en el controlador. Retire el usuario que creó y, si ya no ne
 
 ## Verificado y no verificado
 
-* **documented**: la raíz RESTCONF y el tipo de medio JSON; `restconf` e `ip http secure-server`; AAA como requisito; los parámetros `fields` y `depth`; los modelos, listas y hojas de la tabla anterior; el RPC `apf-ms-delete-all` con sus entradas (`mac-addr`, `ip-addr` o `user-name`, y `zone-id`), y que está en los modelos desde los archivos de 17.14.1.
-* **best guess**: `ip http authentication local`; que un usuario de privilegio 1 (solo lectura) pueda leer los datos inalámbricos; la URL, el cuerpo y la respuesta exactos de la llamada RPC; que `native/version` y `native/hostname` se puedan leer; que se respete el selector `fields` con esas rutas; el significado de `neigh-mac`; que los vecinos CDP y LLDP estén presentes cuando los puntos de acceso los tienen activados; el comportamiento de `ip http access-class`.
-* **verified**: nada. No se ha usado ningún Catalyst 9800 real.
+* **documentado**: la raíz RESTCONF y el tipo de medio JSON; `restconf` e `ip http secure-server`; AAA como requisito; los parámetros `fields` y `depth`; los modelos, listas y hojas de la tabla anterior; el RPC `apf-ms-delete-all` con sus entradas (`mac-addr`, `ip-addr` o `user-name`, y `zone-id`), y que está en los modelos desde los archivos de 17.14.1.
+* **mejor estimación**: `ip http authentication local`; que un usuario de privilegio 1 (solo lectura) pueda leer los datos inalámbricos; la URL, el cuerpo y la respuesta exactos de la llamada RPC; que `native/version` y `native/hostname` se puedan leer; que se respete el selector `fields` con esas rutas; el significado de `neigh-mac`; que los vecinos CDP y LLDP estén presentes cuando los puntos de acceso los tienen activados; el comportamiento de `ip http access-class`.
+* **verificado**: nada. No se ha usado ningún Catalyst 9800 real.
 * **Comprobado contra un controlador local simulado sobre TLS, en el conjunto de pruebas**: inicio de sesión Basic en cada petición, una contraseña errónea, una redirección que no se sigue, un selector `fields` rechazado, una lista ausente, vacía, prohibida, hostil o demasiado larga, la lectura de clientes, puntos de acceso y enlace ascendente LLDP, los rechazos que no deben enviar nada (un punto de acceso, un cliente cableado, un cliente desconocido, la propia dirección del controlador, una MAC protegida, una dirección IP), la desconexión con su nota sobre la tabla de clientes, un controlador sin la llamada, un controlador que dice que no, una respuesta perdida, y que la contraseña no está en ninguna ruta, fila ni paso.
 
 ## Qué hardware lo verificaría
@@ -135,4 +135,4 @@ Documentado a partir del código; no probado en un controlador. Una respuesta 20
 es un error: la comprobación de puntos de acceso rechaza en lugar de leer «no hay puntos de acceso», y la mirada tras la desconexión dice
 que no se pudo leer la tabla en lugar de «el cliente ya no está».
 
-<!-- source-sha256: 89c87535faf70b1b0dae9b2e267853242c71d1f235fcaa29f09eec1748896153 -->
+<!-- source-sha256: fb2e15e25a387dbe11448c6e3165c76ffa2ee9df2a7f55d7f99c5254f6210895 -->

@@ -151,13 +151,14 @@ one up under *Settings → Capture → Network interface* and start with `--flow
 port, prints the address and the one-time admin password):
 
 ```bash
-curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-sudo bash install.sh
+sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
 ```
 
-Details, uninstalling and upgrading: [Deployment](docs/deployment.md). Prefer to read a script before running it as
-root? See [Manual installation](docs/deployment.md#without-the-installer) — `less install.sh` first works too, it
-just isn't the default above.
+Details, uninstalling and upgrading: [Deployment](docs/deployment.md). The one line downloads the installer, checks
+it against the release's signed list with the release keys written in the line itself (it needs OpenSSL 3), and only then
+runs it. Prefer to read the script before running it as root? See
+[Check the installer by hand](docs/deployment.md#installing-on-a-linux-server-a-permanent-service), or
+[Manual installation](docs/deployment.md#without-the-installer).
 
 **Or with Docker** (a demo, no real capture; see [docs/docker.md](docs/docker.md) for monitoring a real network,
 which needs host networking and two Linux capabilities — spelled out there, not hidden in a flag):
@@ -271,7 +272,7 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Communications matrix | Who talks to whom, which protocol, reads/writes/control commands |
 | Zones & segmentation policies | Group devices into zones (by subnet, type, tag or a pin), write allow-list and zone-boundary policies, and a live `segmentation_violation` rule that judges every observed flow against them — a zone × zone matrix shows what's actually covered, honestly separating "nothing seen" from "not covered" when east-west recording is off. A new policy starts in a silent record-only mode; "freeze this device's behaviour" turns its own observed traffic into a reviewable draft, never saved until confirmed |
 | Control coverage | Which devices your directory, device-management, scanning and endpoint-protection tools do and do not reach, shown per device as managed / scanned / protected, with "no match" and "not managed" kept separate, tracked over time against goals you set — see [docs/coverage.md](docs/coverage.md) |
-| One workflow for alerts, incidents and findings | Acknowledge, resolve or reopen an alert, incident or finding with a required reason, every decision written to a log; an incident's decision reaches its own alerts only, never findings or other incidents — see ALERT_INCIDENT_FINDING.md |
+| One workflow for alerts, incidents and findings | Acknowledge, resolve or reopen an alert, incident or finding with a required reason, every decision written to a log; an incident's decision reaches its own alerts only, never findings or other incidents |
 | Dashboard | The home screen, everything on one page: six numbers that each open their list (open incidents, open alerts, high risk devices, findings, needs review, devices), a short summary, one **Needs attention** list in groups (an open security incident first, then faults, monitoring, data gaps and notes; at most three lines per group and seven in all), one panel of top exposures, recent alerts and findings, and the trends; a bar of New devices or Alerts raised opens that list cut to that time. Each line says how DENIS knows; an empty list says what is watched and what is not, not "all good" |
 | SNMP topology | Switch ports, LLDP neighbours, MAC-to-port physical map, over SNMPv2c or SNMPv3 (a read-only user; Cisco switches are read per VLAN). Tried on two real switches (a Cisco Catalyst and a D-Link), not per vendor. New in 4.3: any managed switch with standard SNMP can be read, and its port control is Experimental ([switches](docs/switches.md)) |
 | Network section | *Network* has, since 4.6, **Map** (zoom, search, groups, cables that DENIS marks confirmed, best guess or set by hand), **Equipment** (one table of every switch, firewall and controller, with a product-first *Add equipment*), **Service checks**, **Sign-ins**, **Configuration changes**, **Response** and a guided **Network setup** in seven steps. UniFi and Meraki controllers can show the clients they see on the map, read only (Meraki is Experimental). The **Health** page has five fixed parts: the verdict, problems grouped, one monitoring row per function (also for one that is off), this server, and background work |
@@ -322,7 +323,7 @@ Only what is actually implemented is listed above — see [ROADMAP.md](ROADMAP.m
 
 * **Small IT teams** who need a real device inventory without buying an enterprise platform.
 * **Small and medium-sized businesses** who want to know what is on their network without hiring a security team.
-* **MSPs** managing several customer sites from one place (per-site access, white-label), opening a customer's own console remotely at the level the customer allows, and sending a set of detection rules that the customer accepts, tries in a trial and can take back ([MSP management](docs/msp-management.md)).
+* **MSPs** managing several customer sites from one place (per-site access, white-label), opening a customer's own console remotely at the level the customer allows, and sending a set of detection rules that the customer accepts, turns on and can take back ([MSP management](docs/msp-management.md)).
 * **Manufacturing / building automation** that needs OT visibility without touching production traffic.
 * **Security-conscious teams** who want explainable detection they can audit, not a black box.
 * **Homelabs and researchers** — free for personal, non-commercial use.
@@ -331,7 +332,7 @@ Only what is actually implemented is listed above — see [ROADMAP.md](ROADMAP.m
 
 DENIS is security software; its own trustworthiness matters. Here is the honest state, not a marketing gloss.
 
-**Verified today:** more than 6,000 unit and integration tests and an end-to-end replay of a simulated industrial network
+**Verified today:** about 10,000 unit and integration tests and an end-to-end replay of a simulated industrial network
 through the whole pipeline; fuzz tests of every parser; `cargo audit` clean; a master and agent talking over HTTP;
 the UI exercised in a browser (sign-in, forced password change, editing, users, OT, topology, trends, reports); a
 real Linux server running DENIS as a permanent `systemd` service, including a real one-click self-update (backup,
@@ -402,10 +403,9 @@ Ollama instance.
   script exist but are unverified — neither has run on a real Windows machine yet — and there is still no
   signed release for Windows or a CI job that links it (see [docs/deployment.md](docs/deployment.md#windows-and-macos)).
 * Two collectors on the same network segment (say the master's own capture plus an agent on the same
-  LAN) list every device twice; joining them into one site fixes it (`PUT /api/agents/{id}/join`,
-  shipped in v2.57.0), but only through the API so far — there is still no UI for it, no preview of
-  what a join will affect, and no drift detection (MULTI_AGENT_DEDUP.md). Run one collector per
-  segment, or join via the API, until the UI lands.
+  LAN) list every device twice; joining them into one site fixes it (the Sites page, with a
+  preview of what the join changes; it also says when two sites look like the same network). Without a
+  join, run one collector per segment.
 * **An independent penetration test.** Required, and not yet done, before relying on DENIS in a commercial
   production setting. It is planned, by independent people, after the feature set is frozen. If you are able to run one, please [get in touch](SECURITY.md).
 

@@ -110,6 +110,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
   quand l’objet ou la règle de DENIS est sur FDM comme prévu mais non déployé : l’action reste active et non confirmée
   (« La modification de DENIS est sur FDM comme prévu mais pas encore déployée sur le FTD »), et est confirmée une fois le déploiement
   exécuté. Une mise à jour de groupe que DENIS a laissée en attente après le retrait d’une autre action n’est pas prise pour celle de ce blocage.
+  Une suppression qui attend son déploiement, qui qu’en soit l’auteur, n’est pas non plus « disparue » (4.10.1).
 * **Une règle que quelqu’un a déplacée.** Une règle de flux qui est toujours là mais plus en premier, ou plus telle que DENIS l’a définie, garde
   l’action active avec un avis ; la levée la retire. Seule une règle qui a disparu clôt l’action.
 * **Un arrêt pendant l’attente du déploiement.** DENIS enregistre « deploy started » avec l’identifiant de tâche avant d’attendre. Après une
@@ -120,7 +121,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : groupes renommés, objets modifiés et preuve de déploiement
 
-Documented à partir du code ; non essayé sur un FTD.
+Documenté à partir du code ; non essayé sur un FTD.
 
 * Un groupe de blocage non trouvé sous son nom alors que l’objet de DENIS est toujours là est « impossible à dire » pour la vérification et la levée
   (rien n’est retiré). L’objet de DENIS dans le groupe avec une autre adresse ou une description modifiée est un écart, et non une disparition ;
@@ -135,5 +136,10 @@ Documented à partir du code ; non essayé sur un FTD.
 * Une règle de refus d’un blocage de flux renommée sur l’appareil (elle nomme toujours les propres objets de l’action) est un écart, jamais « disparu » ;
   la levée la retire. Un objet du flux dont la description a été modifiée est laissé par la levée et ne retient plus sa
   relecture.
+* **Un objet réseau renommé est trouvé par le marqueur de DENIS.** Quand l’objet créé par DENIS a été renommé sur
+  l’appareil, la vérification montre un écart et la levée le retire du groupe sous le nom qu’il a maintenant.
+* **Un retrait qui n’est pas déployé n’est pas « disparu ».** Tant que le retrait d’un blocage attend son déploiement,
+  ou que DENIS ne peut pas lire les modifications en attente, la vérification répond « impossible à dire » : le
+  pare-feu peut encore appliquer le blocage.
 
-<!-- source-sha256: 47bfd5d20a3f418449efd742b1ca6cef7a1c5aabe9243f083fd5371e1eace235 -->
+<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->

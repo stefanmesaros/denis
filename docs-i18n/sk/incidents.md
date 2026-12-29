@@ -22,23 +22,28 @@ Spustiť ho môžu tri rôzne veci a DENIS podľa obsahu incidentu povie, ktorá
 
 * **Rozpoznaný viacfázový vzor.** Určité postupnosti upozornení z toho istého zariadenia (alebo tej istej lokality pri
   problémoch celej siete) v zodpovedajúcom časovom okne sú dosť konkrétne na pomenovanie:
-  * *Someone is trying to become the network's gateway or DNS server*: stupňujúca sa činnosť falošného DHCP/RA,
+  * *Niekto sa snaží stať sa bránou alebo DNS serverom siete*: stupňujúca sa činnosť falošného DHCP/RA,
     teraz doplnená aj o zariadenia, ktoré naozaj prešli na nový resolver (`dns_resolver_changed`, pozri
     [Pasívne DNS](passive-dns.md)), čo z falošného ohlásenia robí skutočné presmerovanie.
-  * *An unauthorised station is talking to, then changing, an industrial controller.*
-  * *A device is mapping the network and spraying a worm-signature port outward.*
-  * *A device swept the network, then used something new for the first time.*
-  * *A device swept the network, then crossed into a zone it is not allowed in* (`lateral_movement`:
+  * *Neautorizovaná stanica komunikuje s priemyselným kontrolérom a následne ho mení*
+  * *Zariadenie mapuje sieť a rozosiela smerom von port typický pre červa*
+  * *Zariadenie preskenovalo sieť a potom prvýkrát použilo niečo nové*
+  * *Zariadenie prehľadalo sieť a potom prekročilo do zóny, do ktorej nemá povolený prístup* (`lateral_movement`:
     sken alebo ARP sweep, po ktorom na tom istom zariadení nasleduje `segmentation_violation`, pozri
     [Zóny a politiky](segmentation.md)).
-  * *A device contacted known-bad infrastructure and shows other signs of compromise.*
-  * *A device that just joined immediately probed or impersonated the network.*
-  * *Several reliably-online devices went quiet together.*
+  * *Zariadenie kontaktovalo známu škodlivú infraštruktúru a vykazuje ďalšie známky kompromitácie*
+  * *Zariadenie, ktoré sa práve pripojilo, okamžite preskúmalo sieť alebo sa za ňu vydávalo*
+  * *Viacero spoľahlivo online zariadení naraz prestalo komunikovať*
+
+  Jedno upozornenie môže byť krokom viacerých z nich (sken patrí do štyroch): od 4.10.1 sa každý vzor posudzuje sám, s
+  vlastným časovým limitom, a upozornenie sa počíta iba ako jeden krok.
 
   Každý má vlastnú logiku priority (nižšie); názov na stránke Incidenty je presne uvedený zrozumiteľný
   opis, nie je čo dekódovať.
-* **Jedno samostatné upozornenie s vysokou závažnosťou**, pre druh upozornenia dosť závažný na to, aby nikdy nepotreboval druhé upozornenie na
-  odôvodnenie vlastného incidentu (kontakt so známou škodlivou adresou, falošný server DHCP, konflikt ARP na bráne…).
+* **Jedno samostatné upozornenie s vysokou závažnosťou**, pre druh upozornenia dosť závažný na to, aby nikdy
+  nepotreboval druhé upozornenie na odôvodnenie vlastného incidentu (kontakt so známou škodlivou adresou, falošný
+  server DHCP, konflikt ARP na bráne…). Platí to aj vtedy, keď to isté zariadenie už malo skorší nesúvisiaci znak,
+  ktorý ešte čakal na druhý (4.10.1): incident potom obsahuje oba.
 * **Viacero nesúvisiacich druhov upozornení o tom istom zariadení krátko po sebe**: aj keď ani jedno z nich samo
   nezodpovedá pomenovanému vzoru vyššie, dva a viac skutočne rôznych druhov upozornení o jednom zariadení v krátkom okne samy
   stoja za pozretie, preto DENIS preň otvorí obyčajný incident „súvisiacich upozornení“.
@@ -120,6 +125,10 @@ zariadenie). Kombinácia sa mapuje na:
 | 🟡 | **Skontrolovať** | stojí za pozretie, keď sa k tomu dostanete |
 | ⚪ | **Môže počkať** | nízka istota a malé dôsledky: pravdepodobne šum, ale zaznamenané pre prípad, že nie |
 
+Od 4.10.1 je dopad najvyšší z dopadov zariadenia, ktoré to urobilo, **a zariadenia, ktorému sa to stalo**: notebook,
+ktorý zapisuje do riadiaceho systému na úrovni Purdue 1, je *Konať hneď*, hoci na samotnom notebooku veľmi nezáleží.
+Incident spred 4.10.1 sa prehodnotí, keď sa k nemu pripojí ďalšie upozornenie.
+
 Zoznam incidentov sa zoraďuje najprv podľa priority, takže *Konať hneď* a *Preskúmať dnes* sú vždy navrchu bez ohľadu na to,
 kedy prišli; odznak pri **Incidentoch** v bočnom paneli počíta len tieto dve. Kliknutím na incident uvidíte celý obraz:
 časovú os všetkých členských upozornení v poradí, ktoré zariadenia sú dotknuté, a tie isté faktory skóre/istoty/dopadu
@@ -145,7 +154,7 @@ za všetky incidenty, takže odhad AI vidíte hneď po otvorení závažného in
 
 ## Vypnutie a posielanie incidentov von
 
-**Nastavenia → Upozornenia → Zoskupovať súvisiace upozornenia do incidentov** (predvolene zapnuté) je jediný prepínač pre
+**Nastavenia → Oznámenia → Zoskupovať súvisiace upozornenia do incidentov** (predvolene zapnuté) je jediný prepínač pre
 všetko vyššie: vypnutím sa novú koreláciu okamžite zastaví; samotné upozornenia a ich doručovanie do
 vašich kanálov to v žiadnom prípade neovplyvní; existujúce incidenty zostanú, ako sú.
 
@@ -164,17 +173,19 @@ popri toku jednotlivých upozornení alebo namiesto neho; pozri [Export](export.
 
 ## API
 
-`GET /api/incidents` ich vypisuje (filtrované podľa lokality ako všetko ostatné); `GET /api/incidents/{id}` vráti jeden s
-úplnou časovou osou a súvisiacimi zisteniami; `POST /api/incidents/{id}/ack`, `/resolve` (s povinným `reason`) a
-`/reopen` vykonajú vyššie uvedené rozhodnutia; `GET /api/incidents/{id}/log` a `GET /api/events/{id}/log` čítajú históriu. História má vlastnú dobu uchovávania (predvolene 3 roky, správcovia ju môžu zmeniť alebo ju uchovávať navždy
-v *Nastavenia → Dáta → Retencia dát*) a prežíva upozornenia aj incidenty: každý riadok upozornenia zaznamenáva druh,
-závažnosť, skóre, zariadenie a lokalitu upozornenia, takže na otázku „kto uzavrel upozornenie 123, kedy a prečo“ sa dá odpovedať aj po jeho vyradení.
-`PUT /api/incidents/settings` prepína vyššie uvedený prepínač zoskupovania. Pozri [referenciu API](api.md).
+`GET /api/incidents` ich vypisuje (filtrované podľa lokality ako všetko ostatné; po stranách s `?limit=`); `GET
+/api/incidents/{id}` vráti jeden s úplnou časovou osou a súvisiacimi zisteniami; `POST /api/incidents/{id}/ack`,
+`/resolve` (s povinným `reason`) a `/reopen` vykonajú vyššie uvedené rozhodnutia; `GET /api/incidents/{id}/log` a `GET
+/api/events/{id}/log` čítajú históriu. História má vlastnú dobu uchovávania (predvolene 3 roky, správcovia ju môžu
+zmeniť alebo ju uchovávať navždy v *Nastavenia → Dáta → Retencia dát*) a prežíva upozornenia aj incidenty: každý
+riadok upozornenia zaznamenáva druh, závažnosť, skóre, zariadenie a lokalitu upozornenia, takže na otázku „kto uzavrel
+upozornenie 123, kedy a prečo“ sa dá odpovedať aj po jeho vyradení. `PUT /api/incidents/settings` prepína vyššie
+uvedený prepínač zoskupovania. Pozri [referenciu API](api.md).
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; odkaz „Viac v dokumentácii“ v ňom vedie sem.
 
 * DENIS na pozadí koreluje súvisiace upozornenia do incidentov s pomenovanými vzormi (stránka Incidenty). Vypnutím sa korelácia okamžite zastaví; upozornenia a ich doručovanie to v žiadnom prípade neovplyvní.
 
-<!-- source-sha256: ed6660f4b0e8b023bea9fae2bd77ebacd3fb67bb162ba8ee1d5903417eb4c5e7 -->
+<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->

@@ -105,8 +105,8 @@ un autre commutateur exige que ce commutateur soit aussi ajouté. Le trafic n’
 5. **Essayez sur un appareil sans risque.** Ouvrez le panneau d’un client de test, *Réagir…* → *Désactiver le port*, durée **5 minutes**, tapez
    le nom du port (par exemple `Gi1/0/5`), votre motif et votre mot de passe. Résultat attendu : le client perd son lien ;
    `show interfaces Gi1/0/5 status` indique *disabled* ; `show running-config interface Gi1/0/5` montre `shutdown`. Après les cinq
-   minutes (plus environ 30 secondes), le port revient de lui-même. Essayez ensuite **Lever** avant la fin, et **Prolonger…** (la
-   nouvelle durée compte **à partir de maintenant**). Pour la quarantaine : *Réagir…* → déplacez le port dans le VLAN de quarantaine ;
+   minutes (plus environ 30 secondes), le port revient de lui-même. Essayez ensuite **Lever** avant la fin, et **Prolonger…** (ajoutez
+   du temps à ce qui reste, ou fixez une nouvelle fin à partir de maintenant). Pour la quarantaine : *Réagir…* → déplacez le port dans le VLAN de quarantaine ;
    `show vlan id 99` liste le port ; la levée le remet dans son VLAN exactement comme il était.
 
 **Si quelque chose échoue**
@@ -131,7 +131,7 @@ un autre commutateur exige que ce commutateur soit aussi ajouté. Le trafic n’
 * *Un port est refusé :* le port derrière lequel se trouve DENIS ou la passerelle, le chemin vers le commutateur lui-même, `Fa0`, un port miroir ; pour le
   déplacement de VLAN aussi un trunk, un membre d’EtherChannel, plus d’un appareil, un VLAN voix, l’authentification 802.1X ou MAC. Le
   plan nomme le motif. Une liaison montante, un trunk, un membre d’EtherChannel ou un port avec un voisin CDP peut être coupé
-  **à la main seulement**, avec un avertissement à cocher pour chacun (voir [Commutateurs](../switches.md#les-ports-qui-ne-sont-pas-de-simples-ports-daccès--à-la-main-seulement-avec-des-avertissements-à-cocher)).
+  **à la main uniquement**, avec un avertissement à cocher pour chacun (voir [Commutateurs](../switches.md#les-ports-qui-ne-sont-pas-de-simples-ports-daccès--à-la-main-seulement-avec-des-avertissements-à-cocher)).
 * *Un port est revenu après un redémarrage du commutateur :* DENIS ne modifie que la configuration en cours et ne l’enregistre jamais ; un rechargement remet
   le port dans son état enregistré. DENIS note la durée de fonctionnement du commutateur (`sysUpTime`) au moment de l’application ; quand la relecture constate que la
   modification a disparu et que la durée de fonctionnement est plus petite, l’action est fermée comme retirée avec le motif *l’appareil a redémarré* (le journal des états
@@ -183,14 +183,14 @@ moins de lignes (ce commutateur le fait).
 
 | Action | Ce que DENIS écrit | Annulation | Comment c’est vérifié |
 |---|---|---|---|
-| **Désactiver le port** | `ifAdminStatus` d’**un seul** port à *down*, après le nom du port saisi, le mot de passe et une lecture fraîche du commutateur. | Le port est remis à *up* à la fin du temps, à la **levée**, ou par **Activer**. Seul un port que DENIS a coupé est jamais rallumé. | DENIS relit le port après l’écriture ; la tâche horaire le relit. |
+| **Désactiver le port** | `ifAdminStatus` d’**un seul** port à *down*, après le nom du port saisi, le mot de passe et une lecture fraîche du commutateur. | Le port est remis à *up* à la fin du temps, à la **levée**, ou par **Activer**. DENIS ne rallume que les ports qu’il a lui-même coupés. | DENIS relit le port après l’écriture ; la tâche horaire le relit. |
 | **Déplacer le port dans le VLAN de quarantaine** (Cisco) | `vmVlan` d’**un seul** port d’accès vers votre VLAN de quarantaine. Sur un commutateur qui n’est pas Cisco : `dot1qPvid`, uniquement par le [contrôle SNMP générique expérimental](#expérimental--contrôle-snmp-générique-tout-commutateur-qui-nest-pas-sous-cisco-ios) (non essayé sur du matériel réel). | L’ancien VLAN du port est enregistré et réécrit **seulement si le port est toujours dans le VLAN de quarantaine**. | Même relecture et même vérification horaire. |
 | Bloquer un appareil, bloquer un flux, terminer les sessions | Non proposé : un commutateur ne peut pas le faire. | | |
 
 * **Une durée** (minutes, heures, jours ou permanente ; la valeur par défaut est une heure). Une action permanente exige une case cochée. Quand
   le temps est écoulé, DENIS remet le port, même si le contrôle des ports est désactivé ; la tâche d’expiration attend 30 secondes de plus
   que le temps fixé et ne s’exécute que sur le nœud HA actif.
-* **Prolonger** fixe la nouvelle fin **à partir de maintenant** (non ajoutée à l’ancienne fin) et exige votre mot de passe. **Lever** n’exige aucun mot de passe.
+* **Prolonger** ajoute du temps à ce qui reste ou fixe une nouvelle fin à partir de maintenant ([comment](../enforcement.md#réponses-actives)) et exige votre mot de passe. **Lever** n’exige aucun mot de passe.
 * **Dérive :** un port que quelqu’un a modifié entre-temps (`no shutdown`, un autre VLAN) est enregistré comme *retiré ailleurs* et
   n’est jamais remis par DENIS. Une réponse qui n’est pas arrivée laisse l’action *non confirmée* : utilisez **Vérifier maintenant**.
 * **Persistance :** la modification n’est que dans la configuration en cours ; DENIS ne l’enregistre jamais. Un redémarrage du commutateur remet le port dans
@@ -272,10 +272,11 @@ lu régulièrement.
 
 ### Désactiver le port (`if_admin_status`)
 
-Les mêmes refus, la même relecture de la table de transfert et les mêmes avertissements à cocher (plusieurs appareils, un voisin
-qui n’est pas un commutateur, rien de vu) que l’ancien bouton. Il est validé sur le Catalyst 2960-X et avait été validé auparavant
-pour le SET et la relecture sur le commutateur D-Link (2026-10-01). Données d’annulation : le port était **actif** (DENIS ne désactive jamais un
-port déjà coupé).
+Les mêmes refus, la même relecture de la table de transfert et les mêmes avertissements à cocher (plusieurs appareils,
+un voisin qui n’est pas un commutateur, rien de vu) que l’ancien bouton, et depuis la 4.10.1 un pour un serveur DNS ou
+d’annuaire derrière le port. Il est validé sur le Catalyst 2960-X et avait été validé auparavant pour le SET et la
+relecture sur le commutateur D-Link (2026-10-01). Données d’annulation : le port était **actif** (DENIS ne désactive
+jamais un port déjà coupé).
 
 ### Quarantaine par VLAN (`access_vlan`)
 
@@ -317,7 +318,10 @@ avec sa propre activation, son test d’écriture, ses preuves et la relecture d
 * un port **déjà dans le VLAN de quarantaine** ;
 * aucun VLAN de quarantaine défini pour le commutateur, ou la case *testé* manquante.
 
-Un avertissement que vous devez cocher : un appareil **OT** derrière le port (profil de bruit OT), et les cas ci-dessus marqués comme avertissements.
+Un avertissement que vous devez cocher : un appareil **OT** derrière le port (profil de discrétion OT), et les cas
+ci-dessus marqués comme avertissements. Un **serveur DNS ou d’annuaire** derrière le port est aussi un tel
+avertissement, pour la quarantaine et pour *Désactiver le port* (4.10.1, code `server_behind_port`) : il quitte le
+réseau avec le port.
 
 **Rebond** (désactivé par défaut). La boîte de dialogue peut couper et rallumer le port une fois après le déplacement (`ifAdminStatus` down, puis up)
 pour que l’appareil redemande une adresse, et fait de même après le retour. Laissez-le désactivé pour un appareil avec une
@@ -360,7 +364,7 @@ commutateur réel.
   `eth0`, `oobm` et `mgmt-intf` sont le port de gestion du commutateur et sont refusés. De même le port qui porte l’adresse à laquelle DENIS
   atteint le commutateur (`ipAdEntIfIndex`, IPv4 uniquement), un port routé.
 * **Une séquence d’écritures par commutateur à la fois.** Un blocage, une levée et le test d’écriture standard d’un commutateur s’attendent les uns les
-  autres (un blocage ou une levée attend jusqu’à 30 secondes, puis continue). Le test d’écriture ne choisit jamais un port qui fait l’objet d’une action active de
+  autres (un blocage ou une levée attend jusqu’à 30 secondes, puis est refusé avant tout envoi ; avant la 4.6.1, il continuait). Le test d’écriture ne choisit jamais un port qui fait l’objet d’une action active de
   DENIS.
 * **Une seconde action sur un port** est refusée avec ce que DENIS y fait : désactivé, déplacé vers le VLAN de quarantaine, ou un test
   d’écriture en cours.
@@ -368,8 +372,7 @@ commutateur réel.
   aussi le protocole d’authentification, le protocole de confidentialité et le mot de passe de confidentialité. Après la mise à jour vers la 4.5, relancez le
   test d’écriture générique sur un commutateur SNMPv3 qui utilise le contrôle générique.
 
-Inchangé : DENIS ne remarque toujours pas en tant que tel un redémarrage du commutateur (la relecture suivante signale la modification comme faite
-ailleurs), et ne regarde pas si quelqu’un a enregistré la configuration en cours.
+DENIS remarque un redémarrage du commutateur à la relecture suivante (voir plus haut, *Un port est revenu après un redémarrage du commutateur*) ; il ne regarde pas si quelqu’un a enregistré la configuration en cours.
 
 ### Ce qui est vérifié, et ce qui ne l’est pas
 
@@ -412,8 +415,8 @@ Tout ceci, vérifié quand le plan est fait et de nouveau juste avant l’écrit
    `nac.generic.control`.
 2. **Le test d’écriture générique a réussi** sur ce commutateur tel qu’il est maintenant (ci-dessous). Une nouvelle adresse, un nouvel identifiant d’écriture, ou une
    marque ou un modèle différent dans les réponses du commutateur rendent le test périmé, et DENIS refuse jusqu’à ce qu’il réussisse de nouveau.
-3. **Les actions expérimentales sont autorisées** (*Réglages → Application des mesures*, *Autoriser les actions expérimentales (usage en laboratoire)*), sauf si le
-   modèle figure dans la table des validations (vide aujourd’hui).
+3. **Les actions expérimentales sont autorisées** (*Réglages → Politique de réponse*, *Autoriser les actions
+   expérimentales (usage en laboratoire)*), sauf si le modèle figure dans la table des validations (vide aujourd’hui).
 4. **Une personne le demande.** Une règle ou Autopilot n’utilise jamais le contrôle générique.
 5. **DENIS peut prouver que le port est un port d’accès**, d’après ce que le commutateur lui-même répond (voir
    [switches.md](../switches.md#tout-commutateur-administrable-avec-snmp-standard-expérimental-43)) :
@@ -498,7 +501,26 @@ l’auto-exclusion, les avertissements à cocher pour les liaisons montantes et 
 Le test d’écriture standard écrit la valeur qu’un port libre a déjà, relire le port ne permet donc pas de distinguer une écriture appliquée d’une
 écriture à laquelle le commutateur n’a jamais répondu (un agent SNMPv2c reste silencieux sur une mauvaise communauté). Depuis la 4.6.2, le test ne réussit que quand le
 commutateur a répondu au SET sans erreur ; aucune réponse, ou une réponse qui ne confirme pas la valeur, est « non confirmé » avec la
-phrase propre du SET (documented à partir du code ; qu’une mauvaise communauté reçoive le silence est un comportement SNMP documenté, best guess
+phrase propre du SET (documenté à partir du code ; qu’une mauvaise communauté reçoive le silence est un comportement SNMP documenté, meilleure estimation
 pour un commutateur donné).
 
-<!-- source-sha256: 5525405a9f5316981ef0b52799fe65fa476f065fc802b0f8227a5b51d238fdef -->
+## 4.10.1 : une coupure et remise en marche du port qui n’est pas allée au bout
+
+Documenté d’après le code ; pas essayé en arrêtant DENIS avec un vrai commutateur.
+
+Une quarantaine ou sa levée peut couper puis remettre le port. Quand DENIS s’arrête, ou perd son bail, entre les deux
+moitiés, le port reste coupé à cause de DENIS. C’est désormais reconnu pour une levée comme pour la quarantaine :
+l’action n’est pas « levée » tant que le port est coupé, la vérification régulière le montre comme un écart, et la
+levée suivante remet le port en marche. Un port qu’une personne a coupé après une coupure et remise terminées reste
+coupé, comme avant. Quand le commutateur ne dit pas si le port est en marche, une étape le dit ; ce n’est pas
+enregistré comme « coupé ».
+
+## 4.10.1 : un serveur DNS ou d’annuaire derrière le port
+
+Couper un port et le déplacer vers le VLAN de quarantaine avertissent quand un serveur DNS ou d’annuaire (Active
+Directory) est derrière le port : un serveur dont une personne a défini le type, ou un appareil qui n’en a l’air que
+par un port ouvert ou un type deviné. Vous cochez l’avertissement pour continuer ; l’automatisation ne le fait jamais.
+Quand les détails d’un appareil derrière le port ne peuvent pas être lus, le plan refuse. Un serveur devenu connu
+entre le plan et l’application arrête l’application, et rien n’est envoyé au commutateur.
+
+<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->

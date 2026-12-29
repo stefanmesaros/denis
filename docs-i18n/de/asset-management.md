@@ -70,9 +70,9 @@ es.
 
 **Was eine Verbindung war.** Im Abschnitt **Datenverkehr** nennen die Liste *Letzte Verbindungen* (vor 4.8.0 *Letzte Ziele*) und unter
 **Netzwerk** *Spricht in diesem Netz mit* das Protokoll jeder Verbindung auf einer von drei Stufen, die nie vermischt werden:
-**durch Inhalt bestätigt** (DENIS hat es in den ersten Paketen erkannt, auf jedem Port), **Port-Vermutung** (die Portnummer gehört meist
+**durch Inhalt bestätigt** (DENIS hat es in den ersten Paketen erkannt, auf jedem Port), **Portvermutung** (die Portnummer gehört meist
 zu einem Protokoll; ein Hinweis, nie ein Protokoll) und **nicht entschieden**. Warnungen, die ein nur vom Port bekanntes Protokoll nennen,
-tragen die Markierung *(Port-Vermutung)*. Die Stufen, die Gründe und die Grenzen stehen auf [Was eine Verbindung war](connection-protocols.md).
+tragen die Markierung *(Port-Schätzung)*. Die Stufen, die Gründe und die Grenzen stehen auf [Was eine Verbindung war](connection-protocols.md).
 
 ## Ein Gerät bearbeiten
 
@@ -120,13 +120,15 @@ ein Gerät, von dem Sie wissen, dass es kommt. Die MAC-Adresse ist optional:
 * Ohne MAC gibt DENIS ihm eine private Platzhalteradresse (`02:54:42:…`); Sie können später einen neuen Eintrag mit
   der echten MAC anlegen.
 
-Von Hand angelegte Geräte sind als **manuell** markiert; ein *admin* kann sie löschen. Seit 4.5 kann ein *admin* auch ein
-entdecktes Gerät löschen, auf das nichts verweist (keine Regel, Ausnahme oder Überwachung nennt es, es steht nicht auf der Nicht-anfassen-Liste und ist nicht
-Teil eines Geräts mit mehreren Schnittstellen, und keine Durchsetzungsaktion, Warnung oder kein Ereignis betrifft es); wird es erneut gesehen, kommt es
-als neues Gerät zurück. Ein entdecktes Gerät, auf das etwas verweist, wird abgelehnt (`409`, die Antwort sagt was): Setzen Sie stattdessen seinen Status
-auf `retired`. Das Gerätefenster bietet einem Administrator **Löschen** (unter **Mehr**) für jedes Gerät außer dem von DENIS selbst an und zeigt
-diesen Grund im Dialog, wenn das Löschen abgelehnt wird. Das Löschen entfernt das Gerät auch aus dem Speicher der laufenden Erkennung, sodass ihr nächstes Speichern
-nicht über die fehlende Zeile stolpert.
+Von Hand angelegte Geräte sind als **manuell** markiert. Ein *admin* kann ein Gerät löschen, von Hand angelegt oder
+entdeckt, auf das nichts verweist (keine Regel, Ausnahme, Überwachung, Zone oder Segmentierungsrichtlinie nennt es, es
+ist nicht als Gateway bestätigt, steht nicht auf der Nicht-anfassen-Liste und ist nicht Teil eines Geräts mit mehreren
+Schnittstellen, und keine Durchsetzungsaktion, keine Warnung und kein Ereignis betrifft es); ein entdecktes Gerät, das
+erneut gesehen wird, kommt als neues Gerät zurück. Ein Gerät, auf das etwas verweist, wird abgelehnt (`409`, die
+Antwort sagt was): Setzen Sie stattdessen seinen Status auf `retired`. Das Gerätefenster bietet einem Administrator
+**Löschen** (unter **Mehr**) für jedes Gerät außer dem von DENIS selbst an und zeigt diesen Grund im Dialog, wenn das
+Löschen abgelehnt wird. Das Löschen entfernt das Gerät auch aus dem Speicher der laufenden Erkennung, sodass ihr
+nächstes Speichern nicht über die fehlende Zeile stolpert.
 
 ## Geplante Geräte
 
@@ -215,12 +217,13 @@ den Geräten desselben Standorts, nie über Standorte hinweg:
   Hardwareadresse, genau ein Gerät des Standorts hat sie, dieses Gerät ist mit keinem anderen Eintrag verknüpft, das Paar wurde nie
   abgelehnt, und das Gerät zeigt dort, wo der Plan einen Wert hat, keinen anderen (IP-Adresse, Hostname, Seriennummer,
   Inventarnummer).
-* Alles andere ist ein **Vorschlag**, den ein Administrator annimmt oder ablehnt: dieselbe Hardwareadresse mit einem abweichenden
-  Wert (`mac_conflict`), eine erwartete IP-Adresse, die jetzt genau ein Gerät hat (`ip`), ein erwarteter Hostname (der volle Name,
-  sonst das erste Label, wenn es auf beiden Seiten eindeutig ist, `hostname`), eine Seriennummer, die kein Platzhalter ist und der des
-  Geräts entspricht (`serial`), eine Inventarnummer, die der des Geräts entspricht (`asset_tag`). Der Vorschlag behält den Wert des Plans, den Wert des Geräts,
-  woher der Wert des Geräts kam (beobachtet, vom Gerät angekündigt oder eingetippt) und wann. Ein Eintrag hat höchstens 10
-  offene Vorschläge.
+* Alles andere ist ein **Vorschlag**, den ein Administrator annimmt oder ablehnt: dieselbe Hardwareadresse mit einem
+  abweichenden Wert (`mac_conflict`), eine erwartete IP-Adresse, die jetzt genau ein Gerät hat (`ip`), ein erwarteter
+  Hostname (der volle Name, sonst das erste Label, wenn es auf beiden Seiten eindeutig ist, `hostname`), eine
+  Seriennummer, die kein Platzhalter ist und der des Geräts entspricht (`serial`), eine Inventarnummer, die der des
+  Geräts entspricht (`asset_tag`). Der Vorschlag behält den Wert des Plans, den Wert des Geräts, woher der Wert des
+  Geräts kam (beobachtet, vom Gerät angekündigt oder eingetippt), wann, und jeden Wert des Plans, dem das Gerät
+  widerspricht (4.10.1, bei jedem dieser Gründe). Ein Eintrag hat höchstens 10 offene Vorschläge.
 * Eine lokal verwaltete Hardwareadresse (dazu gehört der Platzhalter `02:54:42:...` eines ohne eine hinzugefügten
   Geräts) oder eine, die ein Administrator als von mehreren Geräten verwendet markiert hat, ist nie ein Beleg. Eine Seriennummer, die ein
   Platzhalter ist (`N/A`, `0000`, ...), nie.
@@ -259,18 +262,27 @@ expected_hostname, expected_date, notice, notes`, durch Kommas getrennt, UTF-8);
 seit der Vorschau geändert, antwortet es `planned_import_preview_stale` und schreibt nichts, und Sie erstellen erneut eine Vorschau. Zeilen, die
 eine Entscheidung brauchen oder einen Fehler haben, werden ausgelassen; der Rest wird angewendet.
 
-*Erneutes Importieren ändert nichts zweimal.* Eine Zeile benennt ihren Eintrag über `uid`, sonst über Ihre Referenz (`external_ref`), sonst über
-die Seriennummer (ein Platzhalter wie `N/A` zählt nicht), sonst über die Inventarnummer, jeweils innerhalb des Standorts der Zeile. Dieselbe
-zweimal importierte Datei erzeugt also keine Duplikate, und eine geänderte Zelle aktualisiert nur dieses Feld. Eine leere Zelle löscht nie ein Feld (löschen
-Sie es im Eintrag selbst), und eine in der Datei fehlende Spalte ändert nichts. Jeder Schlüssel, den eine Zeile trägt, muss übereinstimmen: Eine neue Referenz mit einer Seriennummer oder Inventarnummer, die schon zu einem Eintrag gehört, braucht eine Entscheidung (es wäre ein zweiter Eintrag desselben Geräts). Eine Zeile ohne einen dieser Schlüssel würde bei
-jedem Import erneut hinzugefügt: Sie braucht eine Entscheidung, und Sie können für alle solchen Zeilen oder für benannte „Trotzdem anlegen“ wählen. Zwei
-Zeilen für einen Eintrag oder eine Seriennummer oder ein Tag, die sich zwei Einträge des Standorts teilen, brauchen ebenfalls eine Entscheidung (geben Sie die `uid` an).
-Eine `uid`, die DENIS nicht kennt oder die zu einem Standort gehört, den Sie nicht ändern dürfen, ist ein Fehler, mit derselben Antwort für beides.
-Die Spalte site nimmt `local`, einen Standortnamen oder eine Standort-ID; eine leere Standortzelle bedeutet den lokalen Standort (eine Zeile mit `uid` behält den Standort des Eintrags), sodass jemand, der den lokalen Standort nicht lesen darf, sie ausfüllen muss. Sie importieren nur in Standorte, die Sie ändern dürfen; eine Zeile, die an einem Standort, den Sie nur lesen dürfen, nichts ändert, ist einfach *unchanged*. Höchstens 5.000 Zeilen (und 64 Zellen je Zeile, 5 MiB) je
-Datei und 25.000 geplante Geräte je Mandant; die Zeilennummer ist die Zeile der Datei mit der Kopfzeile als Zeile 1, leere Zeilen nicht mitgezählt, sodass sie bei Leerzeilen von der Nummer abweichen kann, die eine Tabellenkalkulation anzeigt. Zellen, die eine Tabellenkalkulation als Formel ausführen würde (beginnend mit `=`, `+`, `-` oder
-`@`), werden mit einem vorangestellten Apostroph exportiert, den der Import wieder entfernt. Ein Import wird als eine Zeile `planned.import`
-mit Zahlen und Digests im Audit erfasst, nie mit dem Inhalt, und weckt den Abgleich. So erstellte Einträge haben die Herkunft `csv`. Der
-vorhandene **CSV importieren** der Geräte (er braucht eine Spalte `mac`) ist unverändert.
+*Erneutes Importieren ändert nichts zweimal.* Eine Zeile benennt ihren Eintrag über `uid`, sonst über Ihre Referenz
+(`external_ref`), sonst über die Seriennummer (ein Platzhalter wie `N/A` zählt nicht), sonst über die Inventarnummer,
+jeweils innerhalb des Standorts der Zeile. Dieselbe zweimal importierte Datei erzeugt also keine Duplikate, und eine
+geänderte Zelle aktualisiert nur dieses Feld. Eine leere Zelle löscht nie ein Feld (löschen Sie es im Eintrag selbst),
+und eine in der Datei fehlende Spalte ändert nichts. Jeder Schlüssel, den eine Zeile trägt, muss übereinstimmen: Eine
+neue Referenz mit einer Seriennummer oder Inventarnummer, die schon zu einem Eintrag gehört, braucht eine Entscheidung
+(es wäre ein zweiter Eintrag desselben Geräts). Eine Zeile ohne einen dieser Schlüssel würde bei jedem Import erneut
+hinzugefügt: Sie braucht eine Entscheidung, und Sie können für alle solchen Zeilen oder für benannte „Trotzdem
+anlegen“ wählen. Zwei Zeilen für einen Eintrag oder eine Seriennummer oder ein Tag, die sich zwei Einträge des
+Standorts teilen, brauchen ebenfalls eine Entscheidung (geben Sie die `uid` an). Eine `uid`, die DENIS nicht kennt
+oder die zu einem Standort gehört, den Sie nicht ändern dürfen, ist ein Fehler, mit derselben Antwort für beides. Die
+Spalte site nimmt `local`, einen Standortnamen oder eine Standort-ID; eine leere Standortzelle bedeutet den lokalen
+Standort (eine Zeile mit `uid` behält den Standort des Eintrags), sodass jemand, der den lokalen Standort nicht lesen
+darf, sie ausfüllen muss. Sie importieren nur in Standorte, die Sie ändern dürfen; eine Zeile, die an einem Standort,
+den Sie nur lesen dürfen, nichts ändert, ist einfach *unchanged*. Höchstens 5.000 Zeilen (und 64 Zellen je Zeile, 5
+MiB) je Datei und 25.000 geplante Geräte je Mandant; die Zeilennummer ist die Zeile, die eine Tabellenkalkulation
+anzeigt (leere Zeilen zählen mit). Zellen, die eine Tabellenkalkulation als Formel ausführen würde (beginnend mit `=`,
+`+`, `-` oder `@`), werden mit einem vorangestellten Apostroph exportiert, den der Import wieder entfernt. Ein Import
+wird als eine Zeile `planned.import` mit Zahlen und Digests im Audit erfasst, nie mit dem Inhalt, und weckt den
+Abgleich. So erstellte Einträge haben die Herkunft `csv`. Der vorhandene **CSV importieren** der Geräte (er braucht
+eine Spalte `mac`) ist unverändert.
 
 ## Adressen Ihrer Netze
 
@@ -418,4 +430,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Wer seit Beginn seiner Verkehrs-Baseline am meisten gesendet und empfangen hat — eine Live-Rangliste, kein Diagramm über die Zeit. Das Gateway und dieser Überwachungsrechner werden automatisch ausgelassen; klicken Sie bei einem Gerät auf ×, um es auch aus diesen drei Listen auszublenden.
 * Gleicht die eigene Erkennung von DENIS mit dem aus diesen Quellen geholten Inventar ab — nach Hostname zugeordnet, als zusätzlicher Kontext angezeigt, nie zurückgeschrieben und nie verwendet, um die eigene per Fingerabdruck erkannte Identität eines Geräts zu überschreiben.
 
-<!-- source-sha256: 5679af2d4e77afd45b3fc25d60b2e6b6d42dfc635f261aefb53e2e86587a1d8b -->
+<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->

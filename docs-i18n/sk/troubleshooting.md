@@ -43,7 +43,7 @@ veci učia, neupozorňuje sa na ne.
 Upraviť zariadenie → Typ zariadenia / Operačný systém. Vaša hodnota sa použije všade. *Prečo tento odhad* na stránke zariadenia
 ukáže, čo DENIS videl.
 
-**Každé zariadenie je dvakrát v Lokalitách (alebo v zozname zariadení „All sites“)**
+**Každé zariadenie je dvakrát v Lokalitách (alebo v zozname zariadení „Všetky lokality“)**
 Dva kolektory v tom istom segmente siete, z ktorých každý hlási tie isté zariadenia pod vlastnou lokalitou. Lokality →
 *Rovnaká sieť ako…* na riadku agenta (správca; stránka Lokality to aj navrhne, keď agent vidí
 väčšinu tých istých zariadení ako miestne zachytávanie) zobrazí náhľad toho, čo pripojenie urobí, a potom posiela budúce
@@ -78,7 +78,8 @@ za dvadsaťpäť minút (najlepší odhad podľa tempa, nemerané). Ak je disk a
 [Lokalita ďalej zbiera, kým je hlavný server preč](deployment.md#lokalita-zbiera-ďalej-aj-keď-je-master-preč).
 
 **Problémy s databázou**
-Zastavte DENIS a obnovte poslednú zálohu (súbor `.backup`) cez databázový súbor. Nikdy ho neupravujte za behu.
+Obnovte poslednú zálohu cez `denis restore` alebo skopírovaním súboru presne tak, ako to opisuje [Prevádzka](operations.md#zálohovanie-a-obnova): musia zmiznúť aj dva súbory
+vedľa databázy, inak obnovenú kópiu poškodia. Databázu nikdy neupravujte.
 
 **Prihlásenie hlási „too many attempts“ alebo je účet zamknutý**
 Päť nesprávnych hesiel alebo kódov z jednej adresy zamkne daný účet pre tú adresu: na 30 sekúnd, s zdvojnásobením po každých
@@ -191,7 +192,7 @@ DENIS používa HTTPS s certifikátom, ktorý si vytvoril sám a prehliadače ho
 
 ## Diagnostický balík (4.8.0)
 
-Keď vám niekto pomáha, dajte mu namiesto opisu problému diagnostický balík: **Nastavenia, Systém, Diagnostický
+Keď vám niekto pomáha, dajte mu namiesto opisu problému diagnostický balík: **Nastavenia, Tento počítač, Diagnostický
 balík** (správcovia celej inštalácie). Je to jeden súbor, `denis-diagnostics-<date>.json.gz`, vytvorený na tomto
 počítači a nikam neodoslaný; kto ho dostane, rozhodujete vy. **Zobraziť, čo súbor obsahuje** ukáže presne ten JSON, ktorý
 uloží **Stiahnuť súbor**.
@@ -224,4 +225,4 @@ Rozhranie: `GET /api/diagnostics/preview`, `POST /api/diagnostics/bundle` ([API]
 prezrite. Ako sme si istí: *overené* pre tajomstvá (test zostaví balík z úložiska so všetkými druhmi tajomstiev, ktoré DENIS
 uchováva), *najlepší odhad* pre súkromné názvy, ktoré nie sú názvami hostiteľov (voľný text, ktorý ste napísali sami, sa nerozpozná).
 
-<!-- source-sha256: 13936d9c5bea56e8848c953de4fdbb1addd64b843ef9a96e29c8f478638c3ccf -->
+<!-- source-sha256: eb735c7fd3666b1915132dbdd5365c7dbdf719be8312e50463f172eb0ccf2596 -->

@@ -50,7 +50,9 @@ Prüfen Sie diese Punkte anhand der Dokumentation von SonicWall für Ihre Firmwa
 
 ## Was DENIS festhält
 
-Die Journalzeile wird geschrieben, bevor sich etwas ändert (`unconfirmed`), der Audit-Eintrag, bevor der Konnektor angefasst wird, und jede Anfrage, die etwas ändert, ist ein Schritt (Sitzung übernommen, Objekt angelegt, Gruppe geschrieben, Commit, Verwerfen, Sitzung beendet). Ein Aufheben oder ein automatisches Ende entfernt anhand des Namens und committet; lehnt SonicOS ab oder stehen ausstehende Änderungen im Weg, bleibt die Aktion aktiv, und DENIS versucht es erneut, mit wachsenden Pausen, und sagt es Ihnen. Das Aufheben einer Aktion, deren Commit-Antwort verloren ging, lehnt nicht wegen ausstehender Änderungen ab, da diese die eigenen sein können.
+Die Journalzeile wird geschrieben, bevor sich etwas ändert (`unconfirmed`), der Audit-Eintrag, bevor der Konnektor angefasst wird, und jede Anfrage, die etwas ändert, ist ein Schritt (Sitzung übernommen, Objekt angelegt, Gruppe geschrieben, Commit, Verwerfen, Sitzung beendet). Ein Aufheben oder ein automatisches Ende entfernt anhand des Namens und committet; lehnt SonicOS ab oder stehen ausstehende Änderungen im Weg, bleibt die Aktion aktiv, und DENIS versucht es erneut, mit wachsenden Pausen, und sagt es Ihnen. Das Aufheben einer Aktion, deren Commit-Antwort verloren ging, lehnt nicht wegen ausstehender Änderungen ab, da diese die eigenen sein können; sobald DENIS die Änderung zurückgelesen hat und nichts mehr aussteht, endet das, und ausstehende Änderungen eines anderen Administrators halten das Aufheben wie üblich auf (4.10.1).
+
+Bekommt der Commit eines Aufhebens keine Antwort, sendet das nächste Aufheben den Commit erneut, wenn die Liste des Ausstehenden das Objekt von DENIS oder die Gruppe nennt. Solange etwas aussteht, ist eine Sperre, die nicht mehr in der Gruppe ist, „nicht feststellbar“, nicht „verschwunden“, und eine Sperre, die noch in der Gruppe ist, wird nie als entfernt gelesen. Wenn DENIS die ausstehenden Änderungen nicht liest oder nicht lesen kann, zählt ein Entfernen nur, wenn der Commit, der darauf folgte, angenommen wurde (4.10.1; aus dem Code dokumentiert, nicht auf einer echten SonicWall ausprobiert).
 
 Adressobjekte, die den Tag Ihrer DENIS-Installation tragen, aber zu keiner aktiven Aktion gehören (zum Beispiel nach einer Datenbankwiederherstellung), werden als verwaiste Objekte aufgeführt, mit einer Schaltfläche zum Entfernen. Das Entfernen nimmt das Objekt aus der Block- und der Quarantänegruppe, löscht es und committet. Objekte mit dem Tag einer anderen Installation, Objekte ohne Tag und die alten `denis-block-<ip>`-Objekte werden nie als die von DENIS aufgeführt und dadurch nie entfernt.
 
@@ -97,13 +99,16 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   Antwort.
 * **Die Gruppe wird innerhalb der Konfigurationssitzung erneut gelesen**, unmittelbar vor dem Schreiben der ganzen Liste, sodass ein Commit eines Administrators
   seit dem ersten Lesen von DENIS nicht überschrieben wird; die Regel zum letzten Mitglied wird auch bei diesem Lesen geprüft.
-* Jeder Schreibweg nimmt dieselbe Gerätesperre wie FortiGate und PAN-OS (je Firewall-Adresse, nicht je Konnektor-
-  Instanz).
+* Jeder Schreibweg nimmt dieselbe Gerätesperre wie FortiGate und PAN-OS (je Firewall-Adresse, nicht je Konnektor-Instanz).
 
 ## 4.6.2: eine umbenannte Gruppe und ein geändertes Adressobjekt
 
 Aus dem Code dokumentiert. Eine Sperrgruppe, die unter ihrem Namen nicht gefunden wird, während das Adressobjekt von DENIS noch vorhanden ist, ist „nicht
 feststellbar“: Das Aufheben entfernt nichts und bleibt offen. Die regelmäßige Prüfung unterscheidet ein geändertes Mitglied von einem entfernten: Der Name von DENIS
-in der Gruppe mit einer anderen Adresse ist eine Abweichung, verschwunden erst, wenn der Name nicht in der Gruppe ist.
+in der Gruppe mit einer anderen Adresse ist eine Abweichung, verschwunden erst, wenn der Name nicht in der Gruppe ist. Seit 4.10.1 gilt dasselbe für ein
+umbenanntes Adressobjekt: Enthält die Gruppe ein anderes Objekt mit derselben Adresse, entfernt das Aufheben nichts, nennt dieses Objekt und
+bleibt offen, bis Sie es aus der Gruppe nehmen oder ihm den Namen von DENIS zurückgeben. Zwei Arten von Mitgliedern werden nicht
+dafür gehalten und bleiben unberührt in der Gruppe: eines, das die Adresse schon vor der Sperre hatte (beim Setzen der Sperre notiert), und jedes, das
+noch da ist, nachdem DENIS sein eigenes Objekt selbst herausgenommen hat. Solange ein solches Objekt in der Gruppe ist, bleibt die Adresse durch es gesperrt.
 
-<!-- source-sha256: 30ddc2ee5df88b8f2aa1d12ba2891800eb33f0c01be84d454b8e6068d4ed9164 -->
+<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->

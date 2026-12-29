@@ -51,6 +51,8 @@ on with `--passive-dns`.
   feature existed — looks exactly as it always did. `dns_resolver_changed` itself (below)
   deliberately never includes names: the rule is about the resolver, and a sample of looked-up
   names in that one alert would export browsing data for no detection value.
+* **Health** lists the devices DENIS treats as DNS servers of other devices (three or more devices got answers from
+  them). Their own lookups are not recorded, so look at the list: a device that is no DNS server should not be on it.
 * **The device window's own "Looked up names" block (Traffic section)**: every name recorded for that one device,
   most recently seen first, each tagged **contacted** or **looked up only** (see below).
 * **Ask DENIS and `GET /api/relationships/contacted?name=`** — the domain hunt, below.
@@ -100,7 +102,9 @@ Scoring, in words — base 40 points for a resolver this device has never used, 
 | the DNS server your own DHCP server currently hands out (probably just a lease renewal) | −30 |
 | already used by at least 3 other devices here (an established resolver) | −20 |
 
-One alert per device every six hours; three or more devices switching to the *same* new resolver
+One alert per device every six hours. Another new resolver that the device uses within those six hours is not
+forgotten (since 4.10.1): it is reported when the device uses it again after they have passed, and each resolver is
+reported once. Three or more devices switching to the *same* new resolver
 within an hour are all recorded, but only the first three raise an alert — the rest get a note that
 this looks like a deliberate network-wide change, alongside `dhcp_options_changed`. Firing this rule
 suppresses the matching `new_destination` alert on port 53 for ten minutes, so one resolver change
@@ -141,6 +145,8 @@ Since 4.10.0 a recorded name also says, in the detail of its record on the [Traf
   the query came from, so one device on the network cannot plant fake answers for another. A query and its answer seen on
   different interfaces of one DENIS (a TAP with one interface per direction) are matched. Each client can have at most
   256 queries waiting for an answer.
+* The answering resolvers of a site are remembered for 24 hours after their last answer (4.10.1), so a computer that
+  answered DNS for others once does not stay left out of recording for good.
 * **Threat lists (4.5).** With passive DNS on, a lookup of a name that one of your [threat lists](threat-lists.md) holds raises
   [`threat_list_domain`](detection-rules.md). While a list with names exists, DENIS also keeps in memory, per device, the addresses it
   was answered with for ten minutes (at most 128 per device, 50,000 in all; never written to the database, gone on a restart) so that

@@ -12,8 +12,8 @@ telemetry. Besides the update check (`api.github.com` every 6 hours, and `useden
 how you use DENIS. See [Security](security.md#threat-model).
 
 **Honest status.** The [README's integration status table](https://github.com/stefanmesaros/denis/blob/main/README.md#integration-status-what-is-validated-and-what-is-not) says what is validated and what is not. The integrations with firewalls, switches, cloud and directory services were built
-against vendor documentation and test fixtures. None of them has been independently validated against a
-real device or service yet. If you have one, that is exactly what we want to hear about, and a "did not
+against vendor documentation and test fixtures. Some actions were then checked by the maintainer on real equipment
+([Validation](nac/validation.md) names each one); nobody independent has validated any of them yet. If you have a device, that is exactly what we want to hear about, and a "did not
 work" report is as useful as a "worked".
 
 ## 1. Install
@@ -26,9 +26,7 @@ There is also a [Docker image](docker.md). A packaged Windows collector does not
 * **Permanent Linux service:** the signed installer, see [Deployment](deployment.md):
 
   ```bash
-  curl -fLO https://github.com/stefanmesaros/denis/releases/latest/download/install.sh
-  less install.sh        # read it first if you like
-  sudo bash install.sh
+  sudo bash -c 'u=https://github.com/stefanmesaros/denis/releases/latest/download; d=$(mktemp -d) || exit 1; c() { rm -rf "$d"; }; trap c EXIT; no() { echo "DENIS: $1. Nothing was installed." >&2; exit 1; }; echo "DENIS: downloading the installer"; for f in install.sh SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o "$d/$f" "$u/$f" || no "$f could not be downloaded"; done; echo "DENIS: verifying the signature of the release"; s=$(tr -d " \r\n" < "$d/SHA256SUMS.sig"); [[ $s =~ ^[0-9a-f]{128}$ ]] || no "the signature file is not a signature"; for ((i = 0; i < 128; i += 2)); do printf "\x${s:i:2}"; done > "$d/sig"; for k in q+dUYsit+x1MWqOdJeRDd9AMd0QvQjwvAc1R/sQOk44= J3j6PnAAWL0hkRaV4m0JYAyCfJAHXGw+3panexIOuvw=; do echo MCowBQYDK2VwAyEA$k | openssl base64 -d > "$d/key"; openssl pkeyutl -verify -pubin -inkey "$d/key" -keyform DER -rawin -in "$d/SHA256SUMS" -sigfile "$d/sig" > /dev/null 2>&1 && break; done || no "the signature is wrong, or OpenSSL 3 is missing here to check it"; r=$(sed -n "1s/^# denis-release //p" "$d/SHA256SUMS"); h=$(sha256sum < "$d/install.sh"); grep -qxF "${h%% *}  install.sh" "$d/SHA256SUMS" || no "the installer is not the one in the signed list"; echo "DENIS: OK, the installer of release $r is signed with the DENIS release key"; echo "DENIS: installing"; bash "$d/install.sh" "$@"' denis-install
   ```
 
 * **Docker:** `docker compose up demo` for the demo; real capture needs host networking, see

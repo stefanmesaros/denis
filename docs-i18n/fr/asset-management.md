@@ -72,7 +72,7 @@ ferment.
 **Réseau**, *Communique sur ce réseau avec* nomment le protocole de chaque connexion à l’un de trois niveaux qui ne sont jamais mélangés :
 **confirmé par le contenu** (DENIS l’a reconnu dans les premiers paquets, sur n’importe quel port), **déduit du port** (le numéro de port appartient généralement
 à un protocole ; un indice, jamais un protocole) et **non déterminé**. Les alertes qui nomment un protocole connu par le seul port
-portent l’étiquette *(port guess)*. Les niveaux, les raisons et les limites figurent dans [Ce qu’était une connexion](connection-protocols.md).
+portent l’étiquette *(estimation d’après le port)*. Les niveaux, les raisons et les limites figurent dans [Ce qu’était une connexion](connection-protocols.md).
 
 ## Modifier un appareil
 
@@ -120,13 +120,16 @@ un appareil dont vous savez qu’il arrive. L’adresse MAC est facultative :
 * Sans MAC, DENIS lui donne une adresse privée de substitution (`02:54:42:…`) ; vous pourrez créer plus tard un nouvel enregistrement avec
   la vraie MAC.
 
-Les actifs créés à la main sont marqués **manuel** ; un *administrateur* peut les supprimer. Depuis la 4.5, un *administrateur* peut aussi supprimer un
-appareil découvert auquel rien ne fait référence (aucune règle, exception ou surveillance ne le nomme, il n’est pas sur la liste des appareils auxquels ne jamais toucher ni
-ne fait partie d’un appareil à plusieurs interfaces, et aucune action d’application, alerte ou événement ne le concerne) ; revu, il revient
-comme un nouvel appareil. Un appareil découvert auquel quelque chose fait référence est refusé (`409`, la réponse dit quoi) : passez plutôt son statut
-à `retired`. La fenêtre de l’appareil propose **Supprimer** (sous **Plus**) à un administrateur pour chaque appareil sauf celui de DENIS lui-même, et affiche
-cette raison dans la boîte de dialogue quand la suppression est refusée. La suppression retire aussi l’appareil de la mémoire de la découverte en cours, pour que son prochain enregistrement ne
-trébuche pas sur la ligne manquante.
+Les actifs créés à la main sont marqués **manuel**. Un *administrateur* peut supprimer un appareil, créé à la main ou
+découvert, auquel rien ne fait référence (aucune règle, exception, surveillance, zone ou politique de segmentation ne
+le nomme, il n’est pas confirmé comme passerelle, n’est pas sur la liste des appareils auxquels ne jamais toucher ni
+ne fait partie d’un appareil à plusieurs interfaces, et aucune action d’application, alerte ou événement ne le
+concerne) ; un appareil découvert qui est revu revient comme un nouvel appareil. Un appareil auquel quelque chose fait
+référence est refusé (`409`, la réponse dit quoi) : passez plutôt son statut à `retired`. La fenêtre de l’appareil
+propose **Supprimer** (sous **Plus**) à un administrateur pour chaque appareil sauf celui de DENIS lui-même, et
+affiche cette raison dans la boîte de dialogue quand la suppression est refusée. La suppression retire aussi
+l’appareil de la mémoire de la découverte en cours, pour que son prochain enregistrement ne trébuche pas sur la ligne
+manquante.
 
 ## Appareils prévus
 
@@ -215,12 +218,13 @@ les appareils du même site, jamais entre sites :
   attendue, exactement un appareil du site l’a, cet appareil n’est pas lié à un autre enregistrement, la paire n’a jamais été
   rejetée, et l’appareil ne montre pas une valeur différente là où le plan en a une (adresse IP, nom d’hôte, numéro de série,
   numéro d’inventaire).
-* Tout le reste est une **suggestion** qu’un administrateur accepte ou rejette : la même adresse matérielle avec une valeur
-  différente (`mac_conflict`), une adresse IP attendue détenue par exactement un appareil maintenant (`ip`), un nom d’hôte attendu (le nom complet,
-  sinon la première partie quand elle est unique des deux côtés, `hostname`), un numéro de série qui n’est pas un substitut et égale celui
-  de l’appareil (`serial`), un numéro d’inventaire égal à celui de l’appareil (`asset_tag`). La suggestion conserve la valeur du plan, la valeur de
-  l’appareil, d’où vient la valeur de l’appareil (observée, annoncée par l’appareil ou saisie) et quand. Un enregistrement a au plus 10
-  suggestions ouvertes.
+* Tout le reste est une **suggestion** qu’un administrateur accepte ou rejette : la même adresse matérielle avec une
+  valeur différente (`mac_conflict`), une adresse IP attendue détenue par exactement un appareil maintenant (`ip`), un
+  nom d’hôte attendu (le nom complet, sinon la première partie quand elle est unique des deux côtés, `hostname`), un
+  numéro de série qui n’est pas un substitut et égale celui de l’appareil (`serial`), un numéro d’inventaire égal à
+  celui de l’appareil (`asset_tag`). La suggestion conserve la valeur du plan, la valeur de l’appareil, d’où vient la
+  valeur de l’appareil (observée, annoncée par l’appareil ou saisie), quand, et chaque valeur du plan que l’appareil
+  contredit (4.10.1, pour chacune de ces raisons). Un enregistrement a au plus 10 suggestions ouvertes.
 * Une adresse matérielle administrée localement (cela comprend le substitut `02:54:42:...` d’un appareil ajouté sans
   adresse), ou qu’un administrateur a marquée comme utilisée par plusieurs appareils, n’est jamais un élément de preuve. Un numéro de série qui est un
   substitut (`N/A`, `0000`, ...) non plus.
@@ -259,18 +263,27 @@ L’**application** envoie le même fichier avec cette empreinte et écrit tout 
 a changé depuis l’aperçu, elle répond `planned_import_preview_stale` et n’écrit rien, et vous refaites un aperçu. Les lignes qui
 demandent une décision ou ont une erreur sont omises ; le reste est appliqué.
 
-*Réimporter ne change rien deux fois.* Une ligne désigne son enregistrement par `uid`, sinon par votre référence (`external_ref`), sinon par
-le numéro de série (un substitut tel que `N/A` ne compte pas), sinon par le numéro d’inventaire, chacun au sein du site de la ligne. Le même
-fichier importé deux fois ne crée donc pas de doublons, et une cellule modifiée ne met à jour que ce champ. Une cellule vide n’efface jamais un champ (effacez-le
-sur l’enregistrement lui-même), et une colonne que le fichier n’a pas ne change rien. Chaque clé portée par une ligne doit concorder : une nouvelle référence avec un numéro de série ou un numéro d’inventaire qui appartient déjà à un enregistrement nécessite une décision (ce serait un second enregistrement du même appareil). Une ligne sans aucune de ces clés serait ajoutée
-de nouveau à chaque import : elle nécessite une décision, et vous pouvez choisir « créer quand même » pour toutes les lignes de ce type ou pour des lignes nommées. Deux
-lignes pour un même enregistrement, ou un numéro de série ou d’inventaire que deux enregistrements du site partagent, nécessitent aussi une décision (donnez l’`uid`).
-Un `uid` que DENIS ne connaît pas, ou qui appartient à un site que vous ne pouvez pas modifier, est une erreur, avec la même réponse dans les deux cas.
-La colonne site accepte `local`, un nom de site ou un identifiant de site ; une cellule de site vide signifie le site local (une ligne avec un `uid` conserve le site de l’enregistrement) ; quelqu’un qui ne peut pas lire le site local doit donc la remplir. Vous n’importez que dans des sites que vous pouvez modifier ; une ligne qui ne change rien dans un site que vous ne pouvez que lire est simplement *inchangée*. Au plus 5 000 lignes (et 64 cellules par ligne, 5 MiB) par
-fichier et 25 000 appareils prévus par locataire ; le numéro de ligne est la rangée du fichier, l’en-tête étant la rangée 1, les lignes vides non comptées ; avec des lignes vides, il peut donc différer du numéro qu’affiche un tableur. Les cellules qu’un tableur exécuterait comme une formule (commençant par `=`, `+`, `-` ou
-`@`) sont exportées avec une apostrophe initiale, que l’import retire. Un import est consigné dans le journal d’audit en une ligne `planned.import`
-avec des comptages et des empreintes, jamais le contenu, et réveille la correspondance. Les enregistrements créés ainsi ont l’origine `csv`. L’
-**Importer un CSV** existant des appareils (il exige une colonne `mac`) est inchangé.
+*Réimporter ne change rien deux fois.* Une ligne désigne son enregistrement par `uid`, sinon par votre référence
+(`external_ref`), sinon par le numéro de série (un substitut tel que `N/A` ne compte pas), sinon par le numéro
+d’inventaire, chacun au sein du site de la ligne. Le même fichier importé deux fois ne crée donc pas de doublons, et
+une cellule modifiée ne met à jour que ce champ. Une cellule vide n’efface jamais un champ (effacez-le sur
+l’enregistrement lui-même), et une colonne que le fichier n’a pas ne change rien. Chaque clé portée par une ligne doit
+concorder : une nouvelle référence avec un numéro de série ou un numéro d’inventaire qui appartient déjà à un
+enregistrement nécessite une décision (ce serait un second enregistrement du même appareil). Une ligne sans aucune de
+ces clés serait ajoutée de nouveau à chaque import : elle nécessite une décision, et vous pouvez choisir « créer quand
+même » pour toutes les lignes de ce type ou pour des lignes nommées. Deux lignes pour un même enregistrement, ou un
+numéro de série ou d’inventaire que deux enregistrements du site partagent, nécessitent aussi une décision (donnez
+l’`uid`). Un `uid` que DENIS ne connaît pas, ou qui appartient à un site que vous ne pouvez pas modifier, est une
+erreur, avec la même réponse dans les deux cas. La colonne site accepte `local`, un nom de site ou un identifiant de
+site ; une cellule de site vide signifie le site local (une ligne avec un `uid` conserve le site de l’enregistrement)
+; quelqu’un qui ne peut pas lire le site local doit donc la remplir. Vous n’importez que dans des sites que vous
+pouvez modifier ; une ligne qui ne change rien dans un site que vous ne pouvez que lire est simplement *inchangée*. Au
+plus 5 000 lignes (et 64 cellules par ligne, 5 MiB) par fichier et 25 000 appareils prévus par locataire ; le numéro
+de ligne est la rangée qu’affiche un tableur (les lignes vides comptent). Les cellules qu’un tableur exécuterait comme
+une formule (commençant par `=`, `+`, `-` ou `@`) sont exportées avec une apostrophe initiale, que l’import retire. Un
+import est consigné dans le journal d’audit en une ligne `planned.import` avec des comptages et des empreintes, jamais
+le contenu, et réveille la correspondance. Les enregistrements créés ainsi ont l’origine `csv`. L’ **Importer un CSV**
+existant des appareils (il exige une colonne `mac`) est inchangé.
 
 ## Adresses de vos réseaux
 
@@ -324,7 +337,7 @@ combine plusieurs conditions à la fois (type, emplacement, fabricant et respons
 registre) plus une sous-chaîne de la supposition de système d’exploitation ; « type : ordinateur, emplacement : Bureau 11, système contenant Unix » restreint donc
 exactement à cela. Les deux sont propres à chaque navigateur et ne changent que ce qui est *affiché* ; **Exporter en CSV** exporte toujours tout.
 
-**Première apparition {from} – {to}** : une barre de **Nouveaux appareils** sur le Tableau de bord ouvre la liste réduite aux appareils vus pour la première fois
+**Vu pour la première fois {from} – {to}** : une barre de **Nouveaux appareils** sur le Tableau de bord ouvre la liste réduite aux appareils vus pour la première fois
 pendant ce temps, avec une pastille qui le dit ; **×** sur la pastille affiche de nouveau toute la liste. La même liste a sa propre adresse,
 `#assets/first/<from>-<to>` (secondes Unix, la fin non incluse), ce qui permet de la mettre en favori ou de l’envoyer à un collègue. Un
 appareil supprimé ou fusionné depuis n’est ni dans la barre ni dans la liste.
@@ -418,4 +431,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Qui a le plus envoyé et reçu depuis le début de sa référence de trafic : un classement vivant, pas un graphique dans le temps. La passerelle et cet hôte de surveillance sont automatiquement exclus ; cliquez sur × sur un appareil pour le masquer aussi de ces trois listes.
 * Recoupe la découverte propre de DENIS avec l’inventaire tiré de ces sources : mis en correspondance par nom d’hôte, affiché comme contexte supplémentaire, jamais réécrit et jamais utilisé pour remplacer l’identité établie par l’empreinte propre d’un appareil.
 
-<!-- source-sha256: 5679af2d4e77afd45b3fc25d60b2e6b6d42dfc635f261aefb53e2e86587a1d8b -->
+<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->

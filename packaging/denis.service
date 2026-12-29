@@ -5,7 +5,7 @@
 #   sudo useradd --system --no-create-home --shell /usr/sbin/nologin denis
 #   sudo install -d -o denis -g denis /usr/local/lib/denis
 #   sudo install -m755 -o denis -g denis target/release/denis /usr/local/lib/denis/denis
-#   sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: denis backup, denis user reset, ...
+#   sudo ln -sf /usr/local/lib/denis/denis /usr/local/bin/denis   # convenience: sudo -u denis denis backup, ... (not as root: the user denis can replace the program)
 #   sudo cp packaging/denis.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now denis
 # /usr/local/lib/denis is owned by the denis user on purpose: with ReadWritePaths below, the console's
@@ -21,8 +21,10 @@
 # Optional settings live in /etc/denis/env (mode 0600, root-owned), e.g.:
 #   (nothing required: remote agents use per-agent tokens, see `denis agent-token`)
 #   DENIS_WEBHOOK=https://hooks.slack.com/... # alert notifications
-# To accept remote agents add:  --ingest-listen 0.0.0.0:8081   (see README: no TLS)
-# To enable the traffic rules add:  --flows   (see README: what it can see)
+#   DENIS_FLOWS=true                          # the traffic rules (see README: what they can see)
+# To accept remote agents (HTTPS too, like the console) add --ingest-listen 0.0.0.0:8081 to the start command. Put a
+# changed command into a drop-in (systemctl edit denis: a line "ExecStart=" alone, then the whole ExecStart line), never
+# into this file: packaging/install.sh rewrites it, and stops when the command here is not the shipped one.
 # device_silent needs active sweeps: do not combine this unit with --passive-only.
 [Unit]
 Description=denis network asset discovery
@@ -59,6 +61,17 @@ PrivateTmp=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_PACKET AF_UNIX AF_NETLINK
+# what a program that only watches the network never needs
+LimitCORE=0
+LockPersonality=true
+# no ProtectClock: it also blocks reading the clock's state (adjtimex), which Health shows; without CAP_SYS_TIME
+# in the bounding set the clock cannot be set anyway
+ProtectKernelLogs=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

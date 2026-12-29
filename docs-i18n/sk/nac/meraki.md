@@ -35,7 +35,7 @@ Blokovanie toku (zakazujúce pravidlo pre dvoch hostiteľov) je na Meraki **nepo
 1. **API kľúč.** V Dashboarde vytvorte API kľúč pre **vyhradený administrátorský účet** (Organization → Settings → Dashboard API access, potom vlastný profil používateľa → API access). Rola je *Network admin* (čítanie a zápis) na tej jednej sieti, ktorú DENIS spravuje. *Read-only* stačí na testovanie a čítanie, ale blokovať nevie. Nepoužívajte administrátora organizácie. Kľúč nedávajte nikam okrem DENIS: posiela sa v hlavičke `X-Cisco-Meraki-API-Key` pri každom volaní a ukladá sa len do šifrovaného úložiska tajomstiev (`nac.meraki.api_key`).
 2. **Organizácia a sieť.** Poznačte si **id organizácie** a **id siete** (obe sú v URL Dashboardu; id siete vyzerá ako `L_646829496481099333`). DENIS kontroluje, že sieť patrí organizácii (`GET /networks/{id}` vracia `organizationId`), a nové akcie odmietne, ak nie, a akcia s portom potrebuje sieť, ktorá má switche.
 3. **Karanténna skupinová politika (voliteľná).** V Dashboarde vytvorte skupinovú politiku (Network-wide → Group policies) a nastavte, čo smie klient v karanténe: DHCP, DNS, nápravný server, nič iné. DENIS ju nikdy nevytvára ani neupravuje. Jej **meno alebo id** zadajte do *Quarantine group policy*. Ak ho necháte prázdne, karanténa je pre túto sieť vypnutá.
-4. *Sieť → Zariadenia* → **Cisco Meraki** → **Pridať…**: adresa Dashboard API (`https://api.meraki.com`; regionálny shard ako `api.meraki.cn` alebo `api.gov-meraki.com` len vtedy, keď tam žije vaša organizácia), id organizácie, id siete, API kľúč, MAC adresy, ktoré sa nikdy neblokujú (samotný DENIS, brána, vaše prístupové body a switche), a karanténna skupinová politika.
+4. *Sieť → Sieťové prvky* → **Cisco Meraki** → **Pridať…**: adresa Dashboard API (`https://api.meraki.com`; regionálny shard ako `api.meraki.cn` alebo `api.gov-meraki.com` len vtedy, keď tam žije vaša organizácia), id organizácie, id siete, API kľúč, MAC adresy, ktoré sa nikdy neblokujú (samotný DENIS, brána, vaše prístupové body a switche), a karanténna skupinová politika.
 5. **Pri akcii s portom:** cieľom je **sériové číslo** switcha a **id portu**, ako ho ukazuje Dashboard (napríklad `7`). Prijíma sa len switch MS nakonfigurovanej siete.
 
 ## Limity rýchlosti
@@ -91,6 +91,7 @@ Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[ver
 * `GET /networks/{id}` vracia `productTypes`; `GET /networks/{id}/groupPolicies` vypisuje `groupPolicyId` a `name` (to, že sa vracia `organizationId` a že sa zoznam dá čítať, je overené vyššie).
 * `GET /devices/{serial}` vracia `networkId` a `model` (`MS...` pre switch).
 * `GET` a `PUT /devices/{serial}/switch/ports/{portId}` čítajú a menia `enabled` a `type` (`access` alebo `trunk`) a `PUT` odpovie portom, aký je teraz. `PUT`, ktorý odpovie bez portu, DENIS berie ako neznámy, nie ako hotový.
+* `GET /devices/{serial}/clients?timespan=86400` vypíše klientov, ktorých switch videl za posledný deň, každého s jeho `mac` a `switchport`. DENIS to číta pred akciou s portom, aby vedel, ktoré zariadenia sú za portom ([zariadenia Nezasahovať](../enforcement.md#zariadenia-nezasahovať)). Keď Dashboard pre switch taký zoznam nemá alebo na porte nemenuje žiadneho klienta, plán má upozornenie na zaškrtnutie.
 * `GET /devices/{serial}/switch/ports/statuses` hlási pre každý port `isUplink`, `lldp` a `cdp`. Port bez `isUplink` je neznámy a odmietnutý.
 * `GET /networks/{id}/switch/linkAggregations` vypisuje `serial` a `portId` členov každej agregácie.
 * Či politika klienta `Blocked` ukončí už otvorené spojenie, závisí od produktového radu: prístupový bod zablokovaného klienta odstráni zo SSID, switch alebo appliance uplatní politiku prevádzky, ktorá zastaví novú prevádzku, ale nie je zdokumentovaná ako rušiaca otvorenú reláciu.
@@ -112,7 +113,7 @@ Jeden API kľúč Dashboardu (`nac.meraki.api_key`), posielaný v hlavičke `X-C
 So zaškrtnutým **Čítať klientov, ktorých vidí táto sieť (len čítanie, experimentálne)** (pre nový konektor Meraki predvolene zapnuté) DENIS vypisuje klientov
 jedinej siete konektora a ukazuje ich na *Sieť → Mapa* (klienta Wi-Fi pod jeho prístupovým bodom s jeho SSID
 a VLAN, drôtového klienta na jeho switchi MS a porte, keď ho žiadny switch, ktorý DENIS číta, neumiestňuje), v paneli zariadenia na mape a ako
-*{n} videných klientov · Experimentálny* v riadku Zariadenia. **Nikdy nezapisuje**: každá požiadavka je `GET`, v Dashboarde sa nič
+*N videných klientov · Experimentálny* v riadku Zariadenia. **Nikdy nezapisuje**: každá požiadavka je `GET`, v Dashboarde sa nič
 neblokuje ani nemení a nič z toho, čo prečíta, nerozhoduje o reakcii ani ju neuvoľňuje.
 
 * **Čo sa číta**, každých 5 minút (Dashboard aktualizuje zoznam klientov najviac každých päť minút), len vedúcim
@@ -129,8 +130,8 @@ neblokuje ani nemení a nič z toho, čo prečíta, nerozhoduje o reakcii ani ju
   Pre každý switch (najviac 20 na čítanie, po prístupových bodoch) sa číta `GET /api/v1/devices/{serial}/switch/ports/statuses`
   a použije sa len port s `isUplink` true: rodičom je jeho sused LLDP alebo CDP, keď je to presne jedno iné zariadenie
   siete. Žiadny port označený, dva a viac označených (agregácia, dvojitý uplink) alebo neznámy sused nenakreslí nič;
-  DENIS nikdy nevezme downlink za uplink. Documented: odpoveď má `isUplink`, `lldp` a `cdp` pre port (nemá
-  pole s menom `uplink`). Best guess: že sused označeného portu je vždy vyplnený. Ak sa nejaký switch nedal
+  DENIS nikdy nevezme downlink za uplink. Zdokumentované: odpoveď má `isUplink`, `lldp` a `cdp` pre port (nemá
+  pole s menom `uplink`). Najlepší odhad: že sused označeného portu je vždy vyplnený. Ak sa nejaký switch nedal
   opýtať (limit volaní, časový rozpočet, odmietnutá odpoveď), snímka nesie poznámku, že čítanie bolo čiastočné.
   **Neoverené** na skutočnej organizácii.
 * **Oprávnenia:** na čítanie stačí API kľúč administrátora organizácie s prístupom **len na čítanie**.
@@ -163,5 +164,8 @@ Zdokumentované z kódu; na Dashboarde nevyskúšané.
   klienta, ktorý je v skupinovej politike.
 * Blokovanie klienta, ktorého politiku DENIS nevie zapísať späť v pôvodnej podobe (čokoľvek okrem Normal, Whitelisted alebo skupinovej politiky, napríklad
   politika pre každé SSID), je odmietnuté v pláne, takže uvoľnenie nikdy nezlyhá natrvalo.
+* Port, ktorý DENIS vypol, sa nájde podľa sériového čísla switcha (4.10.1), takže jeho uvoľnenie funguje aj po tom, čo
+  sa konektor nasmeroval na inú sieť alebo sa switch do inej presunul. Nová akcia stále vyžaduje, aby bol switch v
+  sieti konektora.
 
-<!-- source-sha256: 38d75c8dd3df01cb23ecd9d47d7aed709cc5d5b44343fc79371077cff8644aee -->
+<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->

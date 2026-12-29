@@ -28,6 +28,7 @@ Une ACL étendue n’a ni nom ni commentaire, DENIS ne peut donc pas y écrire s
 * Une VM qui détient sa propre ACL avec un poids de 65000 ou plus est aussi refusée : Hyper-V peut l’évaluer avant l’ACL de refus de DENIS **[verify]**. Gardez vos propres ACL en dessous de 60000.
 * Une ACL de refus dans la bande qu’aucune action active n’explique est un **orphelin** (par exemple après la perte d’un enregistrement) : la tâche de réconciliation la liste, et un administrateur peut la retirer. La tâche de réconciliation ne liste que les ACL de refus de la bande et ne retire que ce qu’elle a listé, par ses champs exacts.
 * Un appareil qui stocke la nouvelle ACL avec un autre poids que celui envoyé par DENIS est détecté par la relecture : l’action échoue et DENIS retire l’ACL par les champs que l’appareil a montrés.
+* **Ne laissez qu’une seule installation DENIS gérer un hôte Hyper-V.** La plage et les numéros sont les mêmes dans chaque installation, un second DENIS voit donc les ACL du premier comme ses propres orphelins.
 
 ## Comment une VM est trouvée
 
@@ -48,14 +49,14 @@ Une VM qui détient une adresse de DENIS lui-même, de la passerelle, d’un ser
 
 1. **WinRM.** Activez WinRM sur l’hôte Hyper-V, en **HTTPS** (port 5986). **DENIS ne parle que l’authentification Basic de WinRM**, ni NTLM ni Kerberos : activez-la sur l’hôte (`Set-Item WSMan:\localhost\Service\Auth\Basic $true`). HTTP (5985) ne fonctionne que si l’hôte a activé séparément `AllowUnencrypted`, ce qui enverrait le mot de passe en clair à chaque action : ne le faites pas. Kerberos et NTLM sont la bonne réponse à long terme et constituent une limite connue de ce connecteur.
 2. **Un compte Windows pour DENIS** qui peut gérer les cartes réseau de VM : un membre de Hyper-V Administrators, ou un compte délégué plus restreint qui peut lire les VM et leurs cartes réseau et écrire leurs ACL de port, ACL étendues, réglages de VLAN et connexions (`Get-VM`, `Get-VMNetworkAdapter*`, `Add/Remove-VMNetworkAdapterAcl`, `Add/Remove-VMNetworkAdapterExtendedAcl`, `Set-VMNetworkAdapterVlan`, `Disconnect/Connect-VMNetworkAdapter`). Avec l’authentification Basic, ce doit être un compte **local** de l’hôte, ou un compte de domaine que l’hôte accepte en Basic **[verify]**.
-3. **Réglages du connecteur** sous *Réseau → Équipements* → **Microsoft Hyper-V** → **Ajouter** : l’**Hôte WinRM**, le **Port**, le **nom d’utilisateur** (par exemple `Administrator`), le **Mot de passe**, **utiliser HTTPS** ou non, **vérifier le certificat TLS** ou non (un certificat d’écouteur WinRM auto-signé est le cas courant), et *Ne jamais mettre en quarantaine ces noms de VM* : les noms tels que Hyper-V les montre, ou les identifiants de VM. **Mettez sur cette liste la VM dans laquelle DENIS lui-même s’exécute, ainsi que toute VM routeur ou pare-feu.**
+3. **Réglages du connecteur** sous *Réseau → Équipements* → **Microsoft Hyper-V** → **Ajouter** : l’**Hôte WinRM**, le **Port**, le **nom d’utilisateur** (par exemple `Administrator`), le **Mot de passe**, **utiliser HTTPS** ou non, **vérifier le certificat TLS** ou non (un certificat d’écouteur WinRM auto-signé est le cas courant : collez-le en PEM dans *Certificat épinglé* et laissez la vérification cochée), et *Ne jamais mettre en quarantaine ces noms de VM* : les noms tels que Hyper-V les montre, ou les identifiants de VM. **Mettez sur cette liste la VM dans laquelle DENIS lui-même s’exécute, ainsi que toute VM routeur ou pare-feu.**
 4. **VLAN de quarantaine (facultatif).** Construisez le VLAN vous-même, avec son étendue DHCP, sa passerelle et ses ACL : autorisez ce dont une VM en quarantaine a besoin (DHCP, DNS, NTP, un serveur de remédiation) et refusez le reste. DENIS n’en crée rien. Saisissez son identifiant (1 à 4094) dans *Identifiant du VLAN de quarantaine*. Laissez vide pour désactiver la quarantaine. Le commutateur virtuel doit porter ce VLAN sur son port externe.
-5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur cet hôte Hyper-V* uniquement si vous acceptez que DENIS écrive des ACL sur vos VM. C’est désactivé par défaut, et DENIS ne créera ni ne supprimera aucune ACL tant que c’est désactivé. Le modifier demande votre mot de passe. Une mauvaise ACL de refus peut couper du trafic.
+5. **Blocages de flux :** cochez *Autoriser DENIS à créer des règles de refus sur cet hôte Hyper-V* uniquement si vous acceptez que DENIS écrive des ACL sur vos VM. C’est désactivé par défaut, et DENIS ne créera aucune ACL tant que c’est désactivé ; une ACL créée auparavant est quand même retirée à la levée de son action. Le modifier demande votre mot de passe. Une mauvaise ACL de refus peut couper du trafic.
 
 ## Les refus qui protègent la VM et l’hôte
 
 * La quarantaine et la déconnexion refusent une carte qui n’est **pas connectée** à un commutateur (il n’y a rien à faire), une quarantaine refuse une carte qui est un **trunk** ou utilise un **VLAN privé** (elle appartient à une VM qui transporte plusieurs réseaux), ainsi qu’une carte déjà dans le VLAN de quarantaine.
-* Une levée ne déplace jamais un VLAN ou un commutateur que quelqu’un d’autre a modifié : si la carte n’est pas dans l’état dans lequel DENIS l’a laissée (un troisième VLAN, un autre commutateur), DENIS n’y touche pas et la levée reste ouverte. Si quelqu’un l’a déjà remise, la levée ne fait que clore l’enregistrement.
+* Une levée ne déplace jamais un VLAN ou un commutateur que quelqu’un d’autre a modifié : si la carte n’est pas dans l’état dans lequel DENIS l’a laissée (un troisième VLAN, un autre commutateur), la modification de DENIS n’est plus là. DENIS laisse la carte telle quelle, le dit et clôt l’action. Si quelqu’un l’a déjà remise, la levée ne fait que clore l’enregistrement.
 * Une seule action DENIS détient une carte réseau virtuelle à la fois.
 
 ## Ce qui est vérifié
@@ -92,9 +93,9 @@ Les instances des versions antérieures continuent de fonctionner : le même nom
 
 Avec **Lire les machines virtuelles de cet hôte (lecture seule)** coché (coché pour un nouveau connecteur ; un connecteur créé avant la 4.4 reste désactivé tant que vous ne le cochez pas), DENIS exécute une seule commande PowerShell fixe et en lecture seule par le canal WinRM propre à ce connecteur (mêmes hôte, utilisateur, mot de passe, règle HTTPS et politique sortante) et dessine chaque machine virtuelle sous l’hôte, avec le commutateur virtuel de chaque carte réseau comme port et son VLAN quand c’est un unique VLAN d’accès. La commande ne contient aucune cmdlet qui écrit et aucun texte provenant d’un utilisateur ou d’un appareil. Un compte qui peut exécuter `Get-VM` et `Get-VMNetworkAdapter` (le groupe Hyper-V Administrators, ou un droit de lecture délégué) suffit. Étiquettes de preuve :
 
-* `documented` (vérifié le 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter) : le pipeline `Get-VM | Get-VMNetworkAdapter` (la VM est acceptée depuis le pipeline) et `ConvertTo-Json`.
-* `best guess` (la page Learn ne liste pas les propriétés de sortie ; les scripts antérieurs du connecteur s’appuient sur les mêmes noms) : `VMId`, `VMName`, `Name`, `MacAddress` sous forme de 12 chiffres hexadécimaux sans séparateurs, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` et `VlanSetting.AccessVlanId`, et le `State` de la VM. Le fait que `ConvertTo-Json` écrit un objet, et non un tableau, pour un seul élément : la commande enveloppe la liste dans un objet et l’analyseur accepte les deux.
-* `verified` : rien pour l’instant. Aucun hôte Hyper-V n’a répondu à cette commande pour DENIS.
+* **documenté** (vérifié le 2026-11-02, Microsoft Learn, Get-VMNetworkAdapter) : le pipeline `Get-VM | Get-VMNetworkAdapter` (la VM est acceptée depuis le pipeline) et `ConvertTo-Json`.
+* **meilleure estimation** (la page Learn ne liste pas les propriétés de sortie ; les scripts antérieurs du connecteur s’appuient sur les mêmes noms) : `VMId`, `VMName`, `Name`, `MacAddress` sous forme de 12 chiffres hexadécimaux sans séparateurs, `SwitchName`, `Connected`, `IPAddresses`, `VlanSetting.OperationMode` et `VlanSetting.AccessVlanId`, et le `State` de la VM. Le fait que `ConvertTo-Json` écrit un objet, et non un tableau, pour un seul élément : la commande enveloppe la liste dans un objet et l’analyseur accepte les deux.
+* **vérifié** : rien pour l’instant. Aucun hôte Hyper-V n’a répondu à cette commande pour DENIS.
 
 Limites et ce qui est laissé de côté :
 
@@ -133,7 +134,7 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : la liste d’ACL de port, la moitié d’un blocage et le registre des actions
 
-Documented à partir du code ; un passage en laboratoire sur l’hôte établira ce que `ConvertTo-Json` imprime pour les deux champs.
+Documenté à partir du code ; un passage en laboratoire sur l’hôte établira ce que `ConvertTo-Json` imprime pour les deux champs.
 
 * La liste d’ACL de port est lue avec ses deux champs d’énumération convertis en texte, et une réponse que DENIS ne peut pas lire est une erreur, jamais « aucune
   entrée » : la levée ne retire alors rien et le dit, et la vérification régulière est « impossible à dire ».
@@ -141,4 +142,57 @@ Documented à partir du code ; un passage en laboratoire sur l’hôte établira
 * Quand DENIS ne peut pas lire son propre registre des actions, les vérifications « déjà détenu » refusent et la liste des orphelins échoue au lieu de
   désigner chaque ACL DENIS comme orpheline.
 
-<!-- source-sha256: 1ad9f2880527bc1b318c1cbec6cb93e8f939eb6de0810eb09cc48823c6ca9712 -->
+## 4.10.1 : réponses perdues, plusieurs cartes
+
+Documenté d’après le code ; pas essayé sur un hôte Hyper-V.
+
+* Une réponse qui arrive en plusieurs parties est décodée partie par partie. Une réponse qui ne peut pas être décodée,
+  une commande qui se termine sans code de sortie et un hôte qui ne liste aucune VM sont « impossible à dire », jamais
+  « disparu » ni « refusé ».
+* Un blocage qui a échoué après que la première de plusieurs cartes a pris l’entrée est *Non confirmé* et peut être
+  levé ; avant, il était enregistré comme refusé.
+* Une levée retire chaque entrée qu’elle peut et nomme celle qu’elle n’a pas pu retirer.
+* Une quarantaine ou une déconnexion dont la carte a été retirée de la VM peut être levée : il n’y a rien à remettre.
+  Tant qu’une autre carte de la VM est déconnectée ou dans le VLAN de quarantaine, DENIS ne peut pas dire si c’est la
+  même, et l’action reste ouverte pour une personne.
+* L’isolement est jugé carte par carte : une carte sur laquelle le blocage a été fait et qui a perdu ses entrées est
+  un écart, car la VM peut communiquer par elle. La levée retire les entrées des cartes qui les ont. Cela demande
+  l’identifiant de la carte dans la réponse à la lecture des ACL de port (meilleure estimation pour un hôte réel) ;
+  sans lui, et pour les actions faites avant la 4.10.1, la VM est jugée dans son ensemble.
+
+### Entrées de refus que DENIS n’a pas créées (4.10.1)
+
+Une ACL de port n’a ni nom ni commentaire, une entrée à vous qui refuse tout le trafic ressemble donc exactement à
+celle de DENIS. DENIS se fonde sur son propre enregistrement et sur la carte, et ne retire que ce dont il peut montrer
+que c’est le sien. Documenté d’après le code ; pas essayé sur un hôte Hyper-V.
+
+* **Avant le blocage**, DENIS relit les entrées. Si la VM a reçu une telle entrée, ou une autre carte réseau, depuis
+  le plan, le blocage est refusé et rien n’est modifié. Un blocage de flux est refusé de la même façon quand une ACL
+  avec son poids et ses champs est déjà là.
+* **L’étape de chaque entrée est dans l’enregistrement**, y compris le fait qu’elle a été vue disparue après son
+  retrait. Si l’autre entrée n’a pas pu être retirée et que vous créez entre-temps une entrée à vous, l’essai suivant
+  laisse la vôtre.
+* **Une entrée sur une carte ajoutée après le blocage** est à vous : la levée la laisse, ne l’attend pas, et dit que
+  la VM peut encore être coupée.
+* **Quand DENIS ne peut pas le dire**, il ne retire rien de cette entrée et l’action reste ouverte : l’enregistrement
+  ne montre pas que DENIS l’a envoyée, une carte la liste deux fois, ou la carte sur laquelle le blocage a été fait
+  n’est plus là et une carte inconnue l’a. Vérifiez les ACL de port de la VM, puis fermez l’action avec *Résolu à la
+  main*.
+* Un cas ne peut pas être distingué : vous retirez à la main l’entrée de DENIS et créez la même sur la même carte
+  pendant que le blocage est en vigueur. La levée la retire. Levez d’abord l’action, puis créez votre propre entrée.
+
+### Deux machines virtuelles avec un même nom (4.10.1)
+
+* DENIS n’autorise qu’un blocage avec entrées d’accès par machine virtuelle à la fois, car un second mélangerait ses
+  données d’annulation. Il distingue désormais les machines par leur identifiant. Avant, le nom seul suffisait : un
+  blocage de `WEB01` sur un hôte faisait refuser le blocage d’une autre `WEB01` sur un autre hôte.
+* L’identifiant est aussi comparé entre hôtes : une machine virtuelle passée sur un autre hôte par migration à chaud
+  reste la même. Une copie importée avec l’identifiant de l’originale compte comme l’originale, et est refusée tant
+  que l’originale est bloquée.
+* **Actions faites avant.** Rien n’est converti. Toute action faite dans la boîte de réponse depuis la 4.1, et avec
+  l’ancien bouton de blocage depuis la 4.6.2, a déjà l’identifiant. Une action de l’ancien bouton d’avant la 4.6.2 n’a
+  que le nom : elle compte pour l’hôte sur lequel elle a été faite, et pour un autre connecteur seulement quand son
+  propre connecteur n’est plus connu (DENIS ne peut alors pas le dire et refuse le second blocage). Levez cette action
+  pour continuer.
+
+<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->

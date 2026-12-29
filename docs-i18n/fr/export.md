@@ -63,11 +63,17 @@ L’exporteur est testé contre un point d’accès OpenObserve simulé (chemins
 Entièrement configuré depuis la console — **Réglages → Intégrations → SIEM / Export des journaux** — sans redémarrage : activez-le, choisissez un format et un transport, choisissez les flux à envoyer, et utilisez **Envoyer un message de test** pour vérifier une cible avant de l’enregistrer.
 
 * **Format** : **CEF** (ArcSight ; Splunk, QRadar, Wazuh, Microsoft Sentinel, Graylog et d’autres l’analysent nativement), **LEEF** (le format propre d’IBM QRadar), ou **JSON** simple (un objet par message, pour tout le reste — un collecteur sur mesure, …). Les trois partagent la même enveloppe syslog RFC 5424 ; seul le corps diffère. Pour Elasticsearch/OpenSearch en particulier, utilisez le transport **Elasticsearch (API Bulk)** ci-dessous au lieu de faire passer du JSON par un collecteur syslog.
-* **Transport** : **UDP** (un datagramme par message, envoyé sans attendre), **TCP** (délimité par des retours à la ligne, réessayé après un échec pour que l’arriéré arrive dans l’ordre), ou **TLS** (TCP chiffré — le choix habituel pour traverser autre chose qu’un LAN de confiance ou un VPN). Le certificat auto-signé d’un collecteur peut être accepté sans vérification (un refus explicite de la vérification dans les réglages) quand il n’existe pas d’autorité publique pour le contrôler.
+* **Transport** : **UDP** (un datagramme par message, envoyé sans attendre), **TCP** (délimité par des retours à la ligne, réessayé après un échec pour que l’arriéré arrive dans l’ordre), ou **TLS** (TCP chiffré — le choix habituel pour traverser autre chose qu’un LAN de confiance ou un VPN). DENIS vérifie le certificat du collecteur avec sa liste intégrée d’autorités publiques, pas avec la liste du système d’exploitation. Pour un collecteur dont le certificat vient de **votre propre autorité**, ou qu’il a signé lui-même, collez ce certificat (PEM) dans les réglages (4.10.1) : lui seul est alors reconnu, et le nom inscrit dans le certificat est toujours vérifié. Ne rien vérifier du tout est le dernier recours, un refus explicite de la vérification. Les deux ne valent que pour le syslog sur TLS : le certificat d’Elasticsearch est toujours vérifié.
+* **Envoyer la longueur avant chaque message** (4.10.1, TCP et TLS) : l’octet counting, le découpage que la RFC 5425
+  demande sur TLS. Désactivé par défaut, un collecteur existant reçoit donc ce qu’il recevait avant. Activez-le pour
+  un collecteur qui refuse sur TLS les messages terminés par un saut de ligne, par exemple l’[entrée
+  syslog](syslog-input.md) d’un autre DENIS.
 * **Flux**, chacun activé ou désactivé indépendamment :
   * **Événements et alertes** — tout ce que le détecteur a levé (comme chaque version de DENIS avant celle-ci l’envoyait) ; les événements de niveau `info` sont ignorés comme du bruit pour un SIEM.
-  * **Constats** — les faiblesses permanentes (logiciels hors support, vulnérabilités connues comme exploitées, ports risqués ouverts, …). Elles n’ont pas de suite naturelle, chacune est donc envoyée une fois, la première fois qu’elle est vue, puis de nouveau si elle disparaît et revient plus tard.
-  * **Journal d’audit** — qui a changé quoi dans la console.
+  * **Constats** — les faiblesses permanentes (logiciels hors support, vulnérabilités connues comme exploitées, ports risqués ouverts, …). Elles n’ont pas de suite naturelle, chacune est donc envoyée une fois, la première fois qu’elle est vue, puis de nouveau si elle disparaît et revient plus tard. Depuis la 4.10.1, ce sont les constats ouverts de la page Constats (examinés toutes les cinq minutes) : un risque que quelqu’un a accepté n’est pas envoyé, et les constats de couverture des contrôles le sont. Les lignes individuelles d’un scanner de vulnérabilités importé ne sont pas envoyées.
+  * **Journal d’audit** — qui a changé quoi dans la console. Depuis la 4.10.1, chaque enregistrement a aussi le champ
+    `detail` : les détails de la modification en texte JSON, au plus 1 024 caractères. Ils peuvent nommer des
+    personnes, des appareils et des adresses, jamais un mot de passe ni une clé.
   * **Incidents** — un enregistrement par [incident](incidents.md) ouvert, escaladé, acquitté, résolu ou rouvert, chacun avec son `status` après le changement (et, une fois résolu, sa `disposition`) ; jamais de répétition pour chaque alerte déjà envoyée ci-dessus par **Événements et alertes**. Depuis la 4.4, ce flux passe par la même file de livraison que les canaux de notification ([Alertes](alerting.md#ce-quest-devenue-une-notification)) : un SIEM arrêté un moment reçoit les enregistrements à son retour (pendant 24 heures au plus), et un enregistrement qui ne peut pas être envoyé est listé sous *Réglages → Notifications → Envois*. La livraison est au moins une fois : après un plantage entre l’envoi et sa notation, un enregistrement peut arriver deux fois, dédoublonnez donc sur `incidentId` avec l’action et l’heure.
 
 Un message CEF ressemble à ceci (LEEF et JSON portent les mêmes champs, dans leur propre format) :
@@ -82,6 +88,7 @@ Un message CEF ressemble à ceci (LEEF et JSON portent les mêmes champs, dans l
 * **Sur quoi repose une alerte (4.10.0) :** une alerte de `remote_access_tool`, `vpn_tunnel_start` ou `ot_remote_access_path` porte `basis=<value>` (JSON : `"basis"` ; ECS : `labels.basis`) avec l’une des valeurs `content`, `content_best_guess`, `name`, `protocol_number` ou `port`. `port` est une supposition : seul le numéro de port a été vu. `content_best_guess` est une correspondance avec une signature qui est une meilleure estimation, pas encore vérifiée sur du trafic réel. Les mêmes mots figurent dans le résumé, par exemple « (port guess, content not seen) ». Une alerte écrite avant la 4.10.0 n’a pas de `basis`. `basis` n’est pas un champ du dictionnaire CEF ; un SIEM qui analyse le CEF strictement le conserve comme extension. Les autres types d’alerte ne le portent pas.
 * Les alertes des données de démonstration ne sont jamais envoyées (4.9.0).
 * **Alertes relevées (4.9.0) :** une alerte envoyée auparavant et relevée depuis est renvoyée une fois comme enregistrement de mise à jour : le même `eventId`, les nouveaux gravité et score (`cs1`), les raisons avec la ligne ajoutée, et le champ ajouté `update=raised` (JSON : `"update": "raised"` ; ECS : `labels.update`). Remplacez votre copie par l’enregistrement qui porte la marque. Une alerte relevée avant d’avoir été envoyée part une fois, déjà relevée, sans la marque (confirmé par des tests dans le processus avec un récepteur UDP). Les enregistrements de mise à jour suivent le flux des événements : ils ne sont envoyés que tant qu’il est activé.
+* LEEF porte la phrase de l’enregistrement dans `summary` et indique son format d’heure dans `devTimeFormat` (4.10.1).
 * Le texte provenant du réseau (noms d’appareils, noms d’hôtes) est échappé pour qu’il ne puisse pas forger un champ CEF/LEEF ni un enregistrement supplémentaire, dans les trois formats.
 * L’état s’affiche dans l’en-tête (`syslog ok …` / `FAILING`). Depuis la 4.5, une cible en échec affiche `FAILING` avec l’erreur (une connexion refusée, un certificat expiré) et conserve l’heure du dernier succès ; auparavant, la ligne continuait à dire `ok` avec une heure de plus en plus ancienne. Le compte des enregistrements envoyés part du démarrage de DENIS.
 * La première fois que l’export est activé, chaque flux commence au début de ce qui est stocké : tout l’historique des événements et le journal d’audit sont envoyés, jusqu’à 20 000 enregistrements toutes les 15 secondes (documenté ; un choix « commencer maintenant » n’est pas proposé).
@@ -114,7 +121,15 @@ Les groupes de champs ECS d’un document : `event.*` (kind, action, reason, gra
 {"@timestamp":"2026-09-20T21:42:48Z","ecs":{"version":"8.11"},"event":{"kind":"event","category":["network"],"action":"arp_conflict","reason":"192.0.2.10 claimed by two devices","severity":3,"risk_score":85},"message":"192.0.2.10 claimed by two devices","source":{"ip":"192.0.2.130","mac":"02:00:5e:10:00:01"},"host":{"name":"Laptop-42"},"observer":{"product":"DENIS","vendor":"DENIS","type":"network-monitor","version":"2.9.0","hostname":"denis-host"},"labels":{"eventId":"7"}}
 ```
 
-Les erreurs en masse propres à Elasticsearch, document par document (un document isolé mal formé ou rejeté dans une réponse par ailleurs en 200), ne sont pas examinées — un document défectueux ne doit pas faire réessayer tout l’export indéfiniment ; consultez les journaux d’Elasticsearch si des documents semblent manquer alors que l’exporteur signale `ok`.
+La réponse de l’API Bulk est lue pour chaque document (4.10.1 ; avant, une requête à laquelle il était répondu 200
+comptait comme livrée, quoi que soient devenus ses documents). Un document qu’Elasticsearch refuse pour lui-même (400,
+par exemple un champ qui ne correspond pas au mapping de l’index) est ignoré, inscrit dans le journal de DENIS avec la
+raison et compté dans la ligne d’état de l’export (`refused` dans l’API). Quand certains documents n’ont pas été pris
+pour une autre raison (429 surcharge, 401, 403, 5xx), quand tous ont été refusés, ou quand la réponse n’est pas une
+réponse de l’API Bulk, l’export s’affiche en échec et rien n’est ignoré : les documents sont renvoyés. Chacun a un
+identifiant tiré de son propre contenu (`create` avec `_id`), un document déjà arrivé n’est donc pas stocké deux fois
+dans un index. Dans un data stream, cela vaut au sein de son index sous-jacent actuel. La clé d’API a besoin du
+privilège `create_doc` pour l’index.
 
 ## Détails provenant de la console
 
@@ -122,4 +137,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Un rapport est un instantané de votre réseau à un moment donné : appareils, constats, risques acceptés, alertes, tendances, la synthèse de conformité et, à partir de la 4.8.0, la section Usage de l’IA (voir [Visibilité de l’IA](ai-visibility.md#dans-un-rapport-enregistré)). Les rapports sont conservés ici, sur le serveur DENIS, vous pouvez donc rouvrir, télécharger ou imprimer à nouveau celui du mois dernier, pour un auditeur ou un client.
 
-<!-- source-sha256: cb8c1d1f9bf506d91b9ab9e979ac322025ba4cebf75f5450e50d3ce28848c829 -->
+<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->

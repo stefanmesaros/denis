@@ -91,6 +91,7 @@ Comportamientos que son datos del fabricante no demostrados (marcados como **[ve
 * `GET /networks/{id}` devuelve `productTypes`; `GET /networks/{id}/groupPolicies` enumera `groupPolicyId` y `name` (que se devuelve `organizationId` y que la lista se puede leer está verificado arriba).
 * `GET /devices/{serial}` devuelve `networkId` y `model` (`MS...` para un switch).
 * `GET` y `PUT /devices/{serial}/switch/ports/{portId}` leen y cambian `enabled` y `type` (`access` o `trunk`), y un `PUT` responde el puerto tal como está ahora. DENIS trata un `PUT` que responde sin el puerto como desconocido, no como hecho.
+* `GET /devices/{serial}/clients?timespan=86400` enumera los clientes que un switch vio en el último día, cada uno con su `mac` y su `switchport`. DENIS lo lee antes de una acción de puerto para saber qué dispositivos hay detrás del puerto ([dispositivos «No tocar»](../enforcement.md#dispositivos-no-tocar)). Cuando el Dashboard no tiene esa lista para el switch, o no nombra ningún cliente en el puerto, el plan tiene una advertencia que marcar.
 * `GET /devices/{serial}/switch/ports/statuses` informa `isUplink`, `lldp` y `cdp` por puerto. Un puerto sin `isUplink` es desconocido y se rechaza.
 * `GET /networks/{id}/switch/linkAggregations` enumera el `serial` y el `portId` de los miembros de cada agregación.
 * Que la directiva de cliente `Blocked` termine una conexión que ya está abierta depende de la línea de producto: un punto de acceso retira del SSID a un cliente bloqueado, y un switch o un appliance aplican una directiva de tráfico que detiene el tráfico nuevo pero no está documentado que derribe una sesión abierta.
@@ -149,7 +150,7 @@ ni se cambia en el Dashboard, y nada de lo que lee decide ni afloja una respuest
 
 La consola muestra una línea corta bajo cada campo y una nota breve tras su (i). La explicación completa de cada campo está aquí.
 
-- **Directiva de grupo de cuarentena (nombre o identificador, opcional)**: la directiva de grupo que usted creó en el Dashboard para la cuarentena. DENIS pone como directiva de un cliente esa y vuelve a poner la anterior, y nada más: lo que permite la directiva de grupo es su propia definición, y DENIS nunca crea ni edita una directiva de grupo. Déjelo vacío para desactivar la cuarentena en esta red.
+- **Política de grupo de cuarentena (nombre o identificador, opcional)**: la directiva de grupo que usted creó en el Dashboard para la cuarentena. DENIS pone como directiva de un cliente esa y vuelve a poner la anterior, y nada más: lo que permite la directiva de grupo es su propia definición, y DENIS nunca crea ni edita una directiva de grupo. Déjelo vacío para desactivar la cuarentena en esta red.
 
 ## 4.6.2: la red del bloqueo, clientes desconocidos y directivas que no se pueden devolver
 
@@ -163,5 +164,8 @@ Documentado a partir del código; no probado en un Dashboard.
   cliente que está en una directiva de grupo.
 * Un bloqueo de un cliente cuya directiva DENIS no puede volver a escribir tal como está (cualquiera que no sea Normal, Whitelisted o una directiva de grupo,
   como una directiva por SSID) se rechaza en el plan, para que una liberación nunca falle para siempre.
+* Un puerto que DENIS apagó se encuentra por el número de serie del switch (4.10.1), así que su liberación funciona
+  después de que el conector se apunte a otra red o el switch se mueva a una. Una acción nueva sigue necesitando que
+  el switch esté en la red del conector.
 
-<!-- source-sha256: 38d75c8dd3df01cb23ecd9d47d7aed709cc5d5b44343fc79371077cff8644aee -->
+<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->

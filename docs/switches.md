@@ -27,9 +27,15 @@ infrastructure (by hand only, with warnings to tick); nothing else draws on them
 With port health on for a switch (Experimental, 4.6.0), the same reading also takes the traffic and error counters of
 its ports and the switch's uptime, read only: see [Port health](#port-health-traffic-errors-and-restarts-experimental-460).
 
-A poll only ever reads, always with the read community (SNMPv2c) or the read user (SNMPv3). DENIS sends **one kind of
-SET**: `ifAdminStatus` of **one port**, only for a switch you gave a separate **write community** or **write user**, only when an **administrator asks and confirms** with
-their password (see [Disabling a port](#disabling-a-port)). A switch without a write community is never written to.
+A poll only ever reads, always with the read community (SNMPv2c) or the read user (SNMPv3). DENIS writes **three objects** and
+nothing else: `ifAdminStatus` of **one port** (switch it off and on) and, for the quarantine VLAN, `vmVlan` (Cisco IOS) or `dot1qPvid`
+(other switches, Experimental) of **one port**. Only for a switch you gave a separate **write community** or **write user**, and only when an
+**administrator asks and confirms** with their password (see [Disabling a port](#disabling-a-port)), when a time you set ends, or when
+you let [automation](enforcement.md#automation) do it. A switch without a write community is never written to.
+SNMPv2c neither encrypts nor signs its answers (documented, RFC 3584 and RFC 3414): whoever is on the path between DENIS and
+the switch can read and change them, the tables of who is plugged in where included. For a switch whose ports DENIS may
+switch off, use SNMPv3 with authentication and privacy, or keep its management on a network of its own. The plan of a port action on
+a switch read over SNMPv2c says so too (4.10.1).
 A table a switch does not implement is simply left out; only a switch that does not answer at all is an error, shown on
 the switch's line with the reason.
 
@@ -194,8 +200,8 @@ For the two switches tested on real equipment there is a step-by-step quick setu
    community**, and allow **only the DENIS server's address** to use it (an access list on the switch). In v2c the
    community travels unencrypted, so give it a long random name and treat it as a password that anybody who can watch
    that link could learn.
-2. *Network* → *Equipment* → **+ Add a switch…**: a name, the switch's address (`192.168.1.2`, or `192.168.1.2:1161`
-   for another port), the **SNMP version** and the community, or for SNMPv3 the user and its passwords. The community
+2. *Network* → *Equipment* → **+ Add equipment…**, *Add a switch*: a name, the switch's address (`192.168.1.2`, or `192.168.1.2:1161`
+   for another port), the **SNMP version** (a new switch starts at SNMPv3, 4.10.1) and the community, or for SNMPv3 the user and its passwords. The community
    and the passwords are stored encrypted, are never shown again (leave them blank when editing to keep them) and never
    appear in the audit log.
 3. Press **Read now**. It says how many ports, neighbours and MAC addresses were read, or why not ("no answer from the
@@ -218,7 +224,7 @@ logged, announced on every alerting channel, and listed until someone undoes it.
 
 ### Turning it on (twice)
 
-1. *Settings* → **Enforcement**: *Allow administrators to block devices from DENIS* (off by default; this one switch also covers
+1. *Settings* → **Response policy**: *Allow administrators to block devices from DENIS* (off by default; this one switch also covers
    the firewall and cloud connectors, see [Zones and policies](segmentation.md#enforcement-connectors)), and the most blocks
    per hour across all administrators (10 by default). Switching it off stops new blocks at once; it does not enable
    ports that are already off, and enabling them from DENIS keeps working.
@@ -277,7 +283,9 @@ change). Then it sends the SET and **reads the port back**:
   port: `own_session`);
 * a **forwarding table read only in part** (`snapshot_truncated`): a Q-BRIDGE or BRIDGE walk that stopped at a limit, or
   a Cisco switch's per-VLAN tables cut off (the row limit, VLAN contexts that did not answer, or a VLAN not reached that
-  no poll has read yet). VLANs not reached that are carried over from the poll that last read them are complete. The
+  no poll has read yet). A table the switch returns out of order, stops answering, or does not answer although it did at
+  an earlier poll counts as read in part too; a Q-BRIDGE table that does not answer is never replaced by the shorter
+  BRIDGE-MIB one. VLANs not reached that are carried over from the poll that last read them are complete. The
   read right before a port action pages a Cisco switch's
   VLANs like the regular poll (its own *VLANs per poll*, continuing where the last poll stopped);
 * a list DENIS cannot read (the register, the address-conflict alerts, the active actions, the confirmed gateways, the
@@ -303,7 +311,7 @@ change). Then it sends the SET and **reads the port back**:
 * more than the hourly limit, another action on the same switch in progress, a switch without a write community, or one
   that is not read regularly (DENIS could not notice the port coming back).
 
-Allowed, but only after ticking *I understand this also cuts off the devices listed above*: **several MACs** behind the
+Allowed, but only after ticking that you understand what else is cut off (for example *I understand that this cuts off everything behind this port.*): **several MACs** behind the
 port (a desk phone with a PC behind it, a small switch under a desk), an **LLDP neighbour that is not a switch** (an
 access point: every wireless client behind it), or **nothing seen** on the port right now.
 
@@ -323,7 +331,7 @@ off cuts:
 | `trunk_port` | the switch says the port is an **802.1Q trunk** (Cisco IOS), even with one MAC behind it |
 | `lag_member` | the port is a member of an **EtherChannel/LAG** (on any switch that reports it) |
 | `cdp_neighbour` | a Cisco device announces itself on the port over **CDP** (a switch, an access point, a router, a Cisco IP phone) |
-| `class_unknown` | a Cisco IOS port whose trunk mode the switch did not report, unless exactly one device and no neighbour is behind it |
+| `class_unknown` | a Cisco IOS port whose trunk mode the switch did not report, unless exactly one device and no neighbour is behind it; or any port while the switch gave only a part of a table that names neighbours, trunks or link aggregation (when DENIS cannot show that its own way to the switch goes through another port, a neighbour table read in part refuses with `denis_path`) |
 | `behind_port` | any port the one port rule does not call a plain access port (an uplink, a trunk, network equipment learned there, spanning tree, a port marked as unmanaged equipment), with the count and the names of what is behind it |
 
 These ports are **never proposed** by DENIS (the Respond dialog lists them under *By hand only*, with the warning, never as
@@ -437,7 +445,10 @@ The same two actions, the write test and reading the ports, MAC and VLAN tables 
   DENIS never disables it again on its own.
 * **Restarts**: on many switches a port disabled over SNMP is only off in the running configuration and comes back
   on when the switch restarts, unless someone saves the configuration. **A block by DENIS is not guaranteed to survive a
-  switch restart.**
+  switch restart.** The other way round: when somebody saves the switch's configuration while DENIS holds a port off (or in the
+  quarantine VLAN), the saved configuration holds that too. DENIS puts back the running configuration only, so after a
+  later restart the port can be off (or in the quarantine VLAN) again. Save the configuration again once DENIS has released
+  the port. (Best guess: from how switches keep their configuration, not tried on one.)
 * Every block, enable, *not confirmed* outcome and drift goes to **every enabled alerting channel**, regardless of its
   minimum score and of maintenance mode. While any action of DENIS is in force, **Health** shows a warning that counts them. Ports that the first port control (4.0 and 4.1, before 4.2) switched off have no end of their own: **Health** names them in a second note, "actions made by DENIS through a route it no longer uses have no end time", with the count of switch ports (and of blocks made through a connector's own Block request, the other such kind), and `GET /api/nac` carries the counts as `without_end`, over the sites the reader may see (the note counts every site). Everyone who
   can see *Network* sees the list of ports DENIS switched off (who, when); only administrators see the reason and can enable.
@@ -509,6 +520,10 @@ is an error, never an empty list: nothing is forgotten, and the poll loop waits 
 * **Port found by number only (4.5).** When an LLDP announcement names no port DENIS can match by name and the port is found
   only by LLDP's local port number (the ifIndex only on some switches), the device is shown there but never as a placement
   DENIS is sure of (`via: lldp_number`, reason `location_by_number`).
+* **Learned on a port the switch did not name (4.10.1).** When a second switch, read recently, has the device alone on a port
+  it did not tie to an interface, the device may be plugged in there: the placement on the first switch is shown, but it is
+  not one DENIS is sure of (reason `no_ifindex`). An unnamed port with other devices on it too leads elsewhere and does not
+  count.
 * **Cisco VLANs carried over (4.5).** The entries of a VLAN one poll did not reach are taken over from the previous poll only
   when that poll read the same device (chassis id, name, sysObjectID) and is at most three hours old. Otherwise the VLAN counts
   as not read, and port actions on its ports are refused.
@@ -626,7 +641,7 @@ Some switches cannot say which MAC address is on which port. The **D-Link DGS-11
 An administrator can say "this device is on port N" instead:
 
 * **Where.** On the device's panel, in *Place & response*, **Place it manually…** (a switch, a port from the list of plain access ports that have a link, shown with their role, and a note). The panel then shows **placed by hand** with who made it and when it ends, and **Change**, **Confirm again** and **Clear**. *Network → Equipment* shows **Placed by hand…** (in the row's **⋯** menu and its detail) on a switch without a forwarding table, with the list of its placements (confirm again, clear). The API is `GET/PUT /api/switches/{id}/manual-ports` and `DELETE …/{entry}`; setting one needs an administrator who may act, and every change is audited (`nac.manual_port.set`, `nac.manual_port.clear`).
-* **Only where DENIS has no better word.** A placement is refused when the switch reports a forwarding table (it is never overridden; if one appears later the placement is ignored), when the switch was not read lately, when the port is not a plain access port with a link and nothing announcing itself (not an uplink, trunk, link aggregation, management port, or a port with an LLDP or CDP neighbour), when the device is DENIS itself, the gateway, a DNS or directory server or hands-off, or when a switch that knows better says the device is elsewhere. Two devices on one port need the administrator to say that sharing it is meant.
+* **Only where DENIS has no better word.** A placement is refused when the switch reports a forwarding table (it is never overridden; if one appears later the placement is ignored), when the switch was not read lately, when the port is not a plain access port with a link and nothing announcing itself (not an uplink, trunk, link aggregation, management port, or a port with an LLDP or CDP neighbour), when the device is DENIS itself, the gateway, a DNS or directory server (by the type you gave it) or hands-off, or when a switch that knows better says the device is elsewhere. Two devices on one port need the administrator to say that sharing it is meant.
 * **What it allows.** Only switching the port **off**. A VLAN move is refused for such a port (it needs what the switch says about the port's VLAN). In the plan the refusal "no forwarding table" becomes **one warning that must be ticked** ("{who} placed a device on this port by hand on {date}. DENIS cannot verify what is on this port."), the typed port name stays, and the placed device counts in "what this cuts off", so DENIS itself, the gateway and hands-off devices are refused as for any port.
 * **How long it holds.** 30 days (the end is shown; one click confirms it again), and not past a change of the port's link: DENIS reads `ifLastChange` and refuses a placement made before the link last changed, or when the switch does not say. It is refused when the port has no link, and when DENIS itself is behind the switch (another switch learns DENIS on a port that leads to it), because then any port could be the way to DENIS. It is **Experimental**: it needs the second lab switch like every new action, and the kill switch, the hourly limit and the password as always.
 * **Right before the write.** The switch is read again; the link, the neighbours, the age and the link change are judged again, and `ifAdminStatus` is read and read back as for every port action. There is no forwarding table to compare, so the usual "the same devices are still behind the port" comparison is replaced by those checks.
@@ -815,7 +830,7 @@ of any one table). Which of these a given switch offers is **best guess**: the i
 | Figure | Asked in this order | Object |
 |---|---|---|
 | Processor load | only of a switch DENIS recognises as Cisco: `cpmCPUTotal5minRev` (CISCO-PROCESS-MIB, `1.3.6.1.4.1.9.9.109.1.1.1.1.8`); then `hrProcessorLoad` (HOST-RESOURCES-MIB, mean over the processors); then `100 - ssCpuIdle` (UCD-SNMP-MIB) | percent |
-| Memory use | only of a Cisco switch: pool 1, "Processor", of CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` and `Free`; on IOS XE it may describe only one process's pool, best guess); then the `hrStorageRam` rows of `hrStorageTable`; then `memTotalReal` and `memAvailReal` (UCD-SNMP-MIB) | percent of the total |
+| Memory use | only of a Cisco switch: pool 1, "Processor", of CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` and `Free`; on IOS XE it may describe only one process's pool, best guess); then the `hrStorageRam` rows of `hrStorageTable`; then `memTotalReal` and `memAvailReal` (UCD-SNMP-MIB). A switch that runs Linux with net-snmp counts buffers and cache as used; DENIS takes them off where the switch lists them (`Memory buffers`, `Cached memory`, `memBuffer`, `memCached`; since 4.10.1, best guess) | percent of the total |
 | Running time | `sysUpTime` and `hrSystemUptime`, which every reading already took | shown as a figure since 4.6.0 |
 
 The console shows the figure with the source that answered (`GET /api/switches/{id}/device-health` names it under
@@ -838,10 +853,13 @@ detection status and class.
 * **State and class, not watts.** The standard MIB has no figure for the power of one port, so DENIS shows a PoE port's
   state (disabled, searching, delivering power, fault, test, other fault) and class, and says so (documented).
 * **`poe_fault`** (a mark, bell only): a port reports a fault while its power is switched on, in 2 readings in a row.
-  **`poe_budget`** (a mark, bell only): the supply reports a fault, or its use is at or above the switch's own threshold
-  (90 % of its power when it gives none) in 3 of the last 4 readings.
+  **`poe_budget`** (a mark, bell only): the supply reports a fault, or the use of one PoE group (often one member of a
+  stack) is at or above that group's own threshold (90 % of its power when it gives none) in 3 of the last 4 readings. The
+  watts shown are the sum of the groups; the mark is judged by group, so a full member is not hidden by the others. Groups
+  that share their power are judged one by one too (best guess).
 * **Which port is it?** RFC 3621 does not say how a PoE port (group and number) relates to an interface. DENIS maps one
-  only when exactly one physical interface's name ends in `/<port>` within that module, or when the switch has one group
+  only when exactly one physical interface's name ends in `/<port>` within that module (of several, the one of the
+  built-in ports, `1/0/5` and not `1/1/5`), or when the switch has one group
   and as many PoE ports as physical ports; otherwise the PoE port is listed by its own number and not mapped. Every
   answer says how it was mapped (`name` or `position`), and it is **best guess** (verified only against a stand-in).
 * A switch with no PoE answers "not offered", not an error. `GET /api/switches/{id}/poe` answers `200` with
@@ -856,7 +874,8 @@ A link that bounced three times between two readings is **one** recorded change,
 
 * The port's card shows the **number of link changes in the last 24 hours**.
 * For a link you watch, the condition **`flapping`** opens at 3 recorded changes in 60 minutes and closes when 60 minutes
-  pass without one (bell and channels). Before 4.6.0 a link that bounced between readings opened nothing; whether the
+  pass without one (bell and channels). A switch that is read less often than every 10 minutes is judged over its last
+  6 readings instead, because one reading records one change. Before 4.6.0 a link that bounced between readings opened nothing; whether the
   count matches what a person would call flapping on a real switch is best guess.
 
 ### History and its size
@@ -909,11 +928,11 @@ only.
 | `link_down` | a watched link | the link is down, not present or lower layer down while the port is switched on | the link is up | 2 | 2 | bell and channels |
 | `errors` | a port with a history | errors in or out in at least 3 of the last 4 good samples | no error in the last 4 good samples | 1 | 1 | bell only |
 | `busy` | a port with a history and a known speed | use at or above 90 % in at least 3 of the last 4 good samples | use below 80 % in the last 4 good samples | 1 | 1 | bell only |
-| `flapping` | a watched link | 3 or more recorded link changes in the last 60 minutes | no link change in the last 60 minutes | 1 | 1 | bell and channels |
+| `flapping` | a watched link | 3 or more recorded link changes in the last 60 minutes (6 readings, when they take longer) | no link change in that time | 1 | 1 | bell and channels |
 | `cpu_high` | a switch that offers its processor load | processor at or above 90 % in at least 3 of the last 4 readings that knew it | below 80 % in the last 4 readings that knew it | 1 | 1 | bell only |
 | `mem_high` | a switch that offers its memory use | memory use at or above 90 % in at least 3 of the last 4 readings that knew it | below 85 % in the last 4 readings that knew it | 1 | 1 | bell only |
 | `poe_fault` | a PoE port | the port reports a fault while its power is switched on | the port delivers power, searches or is disabled | 2 | 2 | bell only |
-| `poe_budget` | a switch that offers its PoE supply | the supply is faulty, or its use is at or above the switch's own threshold (else 90 % of its power) in at least 3 of the last 4 readings | below that in the last 4 readings | 1 | 1 | bell only |
+| `poe_budget` | a switch that offers its PoE supply | the supply is faulty, or the use of one PoE group is at or above its own threshold (else 90 % of its power) in at least 3 of the last 4 readings | below that in the last 4 readings | 1 | 1 | bell only |
 
 | From | Bad | Good | Neither | Not known | Nothing to judge |
 |---|---|---|---|---|---|
@@ -955,7 +974,7 @@ never says that the switch, or a device behind it, is down or offline.
 
 **The state of a switch** (Health, Network -> Equipment, the map, a device's page) is judged from its newest attempt.
 A switch whose newest attempt was not allowed by the tenant's outbound policy is *Not known* (reason `not_allowed`:
-nothing was asked), never *Healthy*. After a failed attempt that has not yet made it "cannot be read" (fewer than three
+nothing was asked), never *Healthy*; its open conditions (a link that was down) are *not known* until it is read again, and no notice says that they ended. After a failed attempt that has not yet made it "cannot be read" (fewer than three
 in a row), the switch keeps its last state as of the last reading that read it, and that state goes stale on its own
 when no reading succeeds for three intervals and two minutes. A condition kind this version does not know (written by
 a newer version) is *Not known*, never left out. Health's "not allowed" warning stays while the refused rows keep
@@ -1071,7 +1090,7 @@ strongest protocols the switch offers: the **Catalyst 2960-X on IOS 15.2 offers 
 SHA-1 and AES-128 for it; that is still far better than SNMPv2c.
 
 **Two users, as with the two communities.** The **read user** is used for every poll and needs read access only. The
-**write user** is used only when an administrator disables or enables a port (see [Disabling a port](#disabling-a-port));
+**write user** is used only to switch a port off and on, and to move a port into the quarantine VLAN and back (see [Disabling a port](#disabling-a-port));
 give it write access to `ifAdminStatus` only (on a Cisco switch also `vmVlan` for the quarantine VLAN, see below), and
 keep it a different user, so that polling never carries write rights.
 Leave the write user's name empty and DENIS stays read-only on that switch. Port control over SNMPv3 is validated on the

@@ -26,6 +26,10 @@ través de un puerto publicado no lo es. Reiniciar el contenedor no recarga ni b
 carga la demostración la primera vez que el volumen está vacío): elimine el volumen `denis-demo-data` para empezar de
 nuevo.
 
+La demostración se publica solo en este equipo (`127.0.0.1:8080`), porque habla HTTP sin cifrar. Para abrirla desde
+otro equipo, use un túnel SSH o cambie la línea del puerto en `docker-compose.yml` en una red de confianza. Un primer
+arranque que se interrumpió mientras se cargaban los datos de demostración vuelve a empezar la carga (4.10.1).
+
 Este camino no necesita ningún modo de red especial ni capacidades de Linux: red puente corriente, no se toca nada de
 una red real.
 
@@ -35,9 +39,38 @@ una red real.
 DENIS_LISTEN=0.0.0.0:8443 docker compose up -d denis
 ```
 
-El servicio pasa al contenedor `DENIS_LISTEN` (predeterminado `0.0.0.0:8443`) y `DENIS_NO_TLS` (predeterminado vacío, así
-que HTTPS con el certificado incluido). Use `DENIS_LISTEN=127.0.0.1:8443` para que la consola sea solo local, o
-`DENIS_NO_TLS=true` detrás de un proxy inverso.
+El servicio pasa al contenedor `DENIS_LISTEN` (predeterminado `0.0.0.0:8443`) y `DENIS_NO_TLS` (predeterminado vacío,
+así que HTTPS con el certificado incluido). Use `DENIS_LISTEN=127.0.0.1:8443` para que la consola sea solo local, o
+`DENIS_NO_TLS=true` detrás de un proxy inverso. Con un `docker run` simple se aplican los valores predeterminados de
+la propia imagen: HTTP sin cifrar en todas las direcciones. Ponga también `DENIS_NO_TLS=` (vacío) siempre que el
+contenedor use la red del host, o las contraseñas cruzarán su red sin cifrar: `docker run --network host -e
+DENIS_NO_TLS= -e DENIS_LISTEN=0.0.0.0:8443 …`.
+
+**Solo x86-64.** La imagen publicada (`ghcr.io/stefanmesaros/denis`) está compilada para x86-64 (amd64). En una
+máquina ARM64 (una Raspberry Pi, un Mac con chip de Apple) use el
+[instalador](deployment.md#instalación-en-un-servidor-linux-un-servicio-permanente), que tiene programas ARM64, o [compile
+usted mismo la imagen](#compilarlo-usted-mismo) en esa máquina.
+
+**Comprobar la imagen (4.10.1).** Desde la 4.10.1, cada imagen publicada la firma el workflow que compila la versión,
+con [cosign](https://docs.sigstore.dev/) y sin clave almacenada. Con cosign 3:
+
+```bash
+cosign verify \
+  --certificate-identity https://github.com/stefanmesaros/denis-src/.github/workflows/release.yml@refs/tags/v4.10.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/stefanmesaros/denis:4.10.1
+```
+
+Termina con un error cuando la imagen no está firmada o la firmó otra cosa. Ponga su versión en los dos sitios. Para
+`latest`, indique en la identidad la versión que espera: la comprobación falla cuando `latest` es otra. `denis-src` es
+el repositorio de código (privado) cuyo workflow de publicación firma; la firma queda registrada en el registro
+público de Sigstore. Una etiqueta se puede mover más tarde; para estar seguro de lo que arranca, compruebe y arranque
+el digest que imprime `docker pull` (`ghcr.io/stefanmesaros/denis@sha256:…`) en lugar de la etiqueta. Es un ancla de
+confianza distinta de la de los programas descargados: Sigstore y GitHub responden del workflow, no la clave de
+publicación de DENIS. Las imágenes anteriores a la 4.10.1 no están firmadas.
+
+El servicio vuelve a arrancar solo tras un fallo y tras un reinicio del host (`restart: unless-stopped`); `docker
+compose stop denis` lo mantiene detenido.
 
 Este es el que exige compromisos reales, expuestos aquí en lugar de ocultos en una opción:
 
@@ -119,7 +152,7 @@ docker run -d --name denis-agent --restart unless-stopped --no-healthcheck \
   -e DENIS_AGENT_ID=branch-1 -e DENIS_AGENT_NAME="Branch office" -e DENIS_AGENT_SITE=Branch \
   -e DENIS_FLOWS=true \
   -e DENIS_MASTER_CA_PEM="$(cat ca.pem)" \
-  ghcr.io/stefanmesaros/denis:4.4.0 agent
+  ghcr.io/stefanmesaros/denis:latest agent
 ```
 
 O con Compose, desde una copia de trabajo de este repositorio (compila la imagen en local):
@@ -164,9 +197,8 @@ el recolector.
   establecer la variable de entorno no hacía nada en silencio, y la consola seguía escuchando en `127.0.0.1` dentro del
   contenedor, inaccesible a través del puerto publicado. Se corrigió en `src/main.rs` para seguir la convención que ya
   tenía `Run`.
-* `DENIS_NO_TLS=1` no es un valor válido: clap analiza una variable de entorno `bool` simple con el propio
-  `bool::from_str` de Rust, que solo acepta las cadenas literales `true`/`false`. `denis run` se negaba a arrancar hasta
-  que el Dockerfile usó `true`.
+* `DENIS_NO_TLS=1` no era un valor válido: `denis run` se negó a arrancar hasta que el Dockerfile usó `true`. Desde la 4.10.1 todo
+  ajuste de activado o desactivado admite `true`, `1`, `yes` u `on`, y `false`, `0`, `no`, `off` o nada.
 
 Ninguno de estos se habría detectado leyendo el Dockerfile; los tres solo aparecieron al compilar de verdad la imagen y
 arrancar un contenedor a partir de ella.
@@ -193,4 +225,4 @@ En varias etapas, usando [`cargo-chef`](https://github.com/LukeMathWalker/cargo-
 propio de DENIS no obligue a recompilar desde cero todo su árbol de dependencias cada vez: solo la primera compilación (o
 un cambio en `Cargo.lock`) paga ese coste.
 
-<!-- source-sha256: a60eca2def800bf03b27d2252d9c2806dbf4c490e1ead0022d23afd8e62a2496 -->
+<!-- source-sha256: 5bc392d36ef889ab056520dba92cc648cd1e0cd2e66a2c00524307c01a53e919 -->

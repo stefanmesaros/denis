@@ -6,7 +6,7 @@
 
 **SonicOS Gen7 / SonicOSX 7.x uniquement.** Tous les exemples d’objets d’adresse et de groupes d’adresses fonctionnels publiés par SonicWall sont marqués pour le micrologiciel 7.X. Gen6 n’est pas mis en œuvre et n’est pas supposé fonctionner.
 
-Usage en laboratoire : l’ancien blocage (*Bloquer l’appareil*, le groupe d’adresses) n’est autorisé que tant qu’un administrateur a activé *Autoriser les connecteurs expérimentaux (usage en laboratoire)* sous *Réglages → Politique de réponse*. La quarantaine est nouvelle en 4.1 et demande cet interrupteur ainsi que *Autoriser les actions expérimentales*. Tester, lire et lever fonctionnent toujours.
+Usage en laboratoire : l’ancien blocage (*Bloquer l’appareil*, le groupe d’adresses) n’est autorisé que tant qu’un administrateur a activé *Autoriser les connecteurs expérimentaux (usage en laboratoire)* sous *Réglages → Politique de réponse*. La quarantaine est nouvelle en 4.1 et demande cet interrupteur ainsi que *Autoriser les actions expérimentales (usage en laboratoire)*. Tester, lire et lever fonctionnent toujours.
 
 En plus des refus propres au connecteur, toute action passant par lui est refusée pour une adresse de boucle locale, non spécifiée, de diffusion ou de multidiffusion, pour DENIS lui-même et pour la passerelle, pour les serveurs DNS et d’annuaire, pour tout ce qui figure dans *Ne jamais bloquer ces adresses IP*, et pour l’adresse que vous utilisez pour atteindre la console. La levée n’est jamais refusée pour ces raisons.
 
@@ -50,7 +50,9 @@ Vérifiez ceci avec la documentation de SonicWall pour votre version de microlog
 
 ## Ce que DENIS enregistre
 
-La ligne du registre est écrite avant tout changement (`unconfirmed`), l’entrée d’audit avant que le connecteur soit touché, et chaque requête qui change quelque chose est une étape (session prise, objet créé, groupe écrit, commit, abandon, session terminée). Une levée ou une fin automatique retire par le nom et fait un commit ; si SonicOS refuse, ou si des modifications en attente gênent, l’action reste active et DENIS réessaie, avec des attentes croissantes, et vous le dit. La levée d’une action dont la réponse au commit a été perdue ne refuse pas à cause de modifications en attente, puisqu’elles peuvent être les siennes.
+La ligne du registre est écrite avant tout changement (`unconfirmed`), l’entrée d’audit avant que le connecteur soit touché, et chaque requête qui change quelque chose est une étape (session prise, objet créé, groupe écrit, commit, abandon, session terminée). Une levée ou une fin automatique retire par le nom et fait un commit ; si SonicOS refuse, ou si des modifications en attente gênent, l’action reste active et DENIS réessaie, avec des attentes croissantes, et vous le dit. La levée d’une action dont la réponse au commit a été perdue ne refuse pas à cause de modifications en attente, puisqu’elles peuvent être les siennes ; une fois que DENIS a relu la modification sans rien en attente, cela prend fin, et les modifications en attente d’un autre administrateur retiennent la levée comme d’habitude (4.10.1).
+
+Quand le commit d’une levée ne reçoit pas de réponse, la levée suivante renvoie le commit si la liste des modifications en attente nomme l’objet de DENIS ou le groupe. Tant que quoi que ce soit est en attente, un blocage qui n’est plus dans le groupe est « impossible à dire », pas « disparu », et un blocage encore dans le groupe n’est jamais lu comme retiré. Quand DENIS ne lit pas les modifications en attente ou ne peut pas les lire, une suppression ne compte que si le commit qui l’a suivie a été accepté (4.10.1 ; documenté d’après le code, pas essayé sur un vrai SonicWall).
 
 Les objets d’adresse qui portent l’étiquette de votre installation DENIS mais n’appartiennent à aucune action active (par exemple après une restauration de base de données) sont listés comme orphelins, avec un bouton pour les retirer. Retirer l’un d’eux le sort des groupes de blocage et de quarantaine, le supprime et fait un commit. Les objets portant l’étiquette d’une autre installation, les objets sans étiquette et les anciens objets `denis-block-<ip>` ne sont jamais listés comme étant de DENIS et ne sont jamais retirés ainsi.
 
@@ -65,7 +67,7 @@ Dans SonicOS, *Object | Match Objects | Addresses* : retirez d’abord le membre
 ## Vérifié et non vérifié
 
 * **Vérifié (contre un faux SonicWall local en TLS, dans la suite de tests) :** la suite des requêtes et le fait qu’elle est la même pour les anciennes routes, un commit après toutes les modifications, le refus tant que les modifications d’un autre administrateur sont en attente (et quand la liste ne peut pas être lue, et avec la vérification désactivée), l’abandon après une modification ou un commit refusé pour que rien ne reste en attente, pas d’abandon après une réponse de commit perdue, une réponse vide lue comme inconnue, une relecture qui exige que la modification soit validée par un commit, la levée après une réponse perdue, un objet restant après une suppression refusée, le fait que le dernier membre n’est jamais retiré, que les membres et objets propres d’un administrateur ne sont pas touchés, le listage et le retrait des orphelins uniquement par étiquette, que la quarantaine n’envoie que des appels d’appartenance, qu’aucune règle d’accès n’est jamais envoyée, et que les refus n’envoient rien.
-* **Non vérifié : rien sur un vrai SonicWall.** En particulier, les comportements qui sont des faits du fournisseur non prouvés (marqués **[verify]** dans le code) :
+* **Non vérifié : tout ce qui se passe sur un vrai SonicWall.** En particulier, les comportements qui sont des faits du fournisseur non prouvés (marqués **[verify]** dans le code) :
   * `POST auth` avec `{"override": true}` ouvre l’unique session de configuration et répond `success: true` quelque part dans le corps (DENIS parcourt tout le corps) ; `DELETE auth` y met fin.
   * **`GET config/pending` répond les modifications en attente sous la même forme que la configuration, et rien d’autre que `status` quand rien n’est en attente.** DENIS traite tout autre contenu comme des modifications en attente et refuse (le sens sûr). Si votre version répond différemment, DENIS refuse toute action tant que vous ne cochez pas l’option ci-dessus.
   * **`DELETE config/pending` abandonne les modifications en attente** de la session.
@@ -102,8 +104,12 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 
 ## 4.6.2 : un groupe renommé et un objet d’adresse modifié
 
-Documented à partir du code. Un groupe de blocage non trouvé sous son nom alors que l’objet d’adresse de DENIS est toujours là est « impossible
+Documenté à partir du code. Un groupe de blocage non trouvé sous son nom alors que l’objet d’adresse de DENIS est toujours là est « impossible
 à dire » : la levée ne retire rien et reste ouverte. La vérification régulière distingue un membre modifié d’un membre retiré : le nom de DENIS
-dans le groupe avec une autre adresse est un écart, et n’est « disparu » que quand le nom n’est pas dans le groupe.
+dans le groupe avec une autre adresse est un écart, et n’est « disparu » que quand le nom n’est pas dans le groupe. Depuis la 4.10.1, il en va de même pour
+un objet d’adresse renommé : quand le groupe contient un autre objet avec la même adresse, la levée ne retire rien, nomme cet objet et reste
+ouverte, jusqu’à ce que vous le sortiez du groupe ou lui rendiez le nom de DENIS. Deux sortes de membres ne sont pas prises pour lui et restent
+dans le groupe sans être touchées : celui qui avait l’adresse avant le blocage (noté quand le blocage est posé), et tout membre encore là une fois que
+DENIS a lui-même sorti son propre objet. Tant qu’un tel objet est dans le groupe, l’adresse reste bloquée par lui.
 
-<!-- source-sha256: 30ddc2ee5df88b8f2aa1d12ba2891800eb33f0c01be84d454b8e6068d4ed9164 -->
+<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->

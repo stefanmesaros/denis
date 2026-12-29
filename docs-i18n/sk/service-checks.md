@@ -9,24 +9,24 @@ vlastnými testami DENIS. **V sieti zákazníka sa zatiaľ nespustilo.**
 
 Ako isté je každé tvrdenie na tejto stránke:
 
-* **documented**: hovorí to RFC alebo dokument výrobcu (s menom);
-* **verified**: prečítané v zdrojovom kóde DENIS alebo skontrolované vlastnými testami DENIS na 127.0.0.1, nikdy na skutočnom vybavení;
-* **best guess**: ani jedno; ešte to treba skontrolovať v skutočnej sieti.
+* **zdokumentované**: hovorí to RFC alebo dokument výrobcu (s menom);
+* **overené**: prečítané v zdrojovom kóde DENIS alebo skontrolované vlastnými testami DENIS na 127.0.0.1, nikdy na skutočnom vybavení;
+* **najlepší odhad**: ani jedno; ešte to treba skontrolovať v skutočnej sieti.
 
 ## Čo robí a čo nie
 
 * **Iba to, čo administrátor napíše.** DENIS sa pýta hostiteľa, portu alebo servera DNS zapísaného v kontrole a nič iné.
   Nikdy neprehľadáva sieť, nikdy si neberie cieľ z inventára, z webovej stránky, z presmerovania ani z odpovede DNS
-  okrem prekladu napísaného názvu (verified).
+  okrem prekladu napísaného názvu (overené).
 * **Iba z tohto servera.** Každý stav je „ako ho vidí server DENIS“. Kontrola nehovorí, čo vidí používateľ na inom
-  mieste (verified). Čítanie vzdialeným agentom nie je súčasťou 4.6.0.
+  mieste (overené). Čítanie vzdialeným agentom nie je súčasťou 4.6.0.
 * **Iba na čítanie, bez prihlasovacích údajov.** Webová kontrola pošle jeden `GET`, bez tela, bez ďalších hlavičiek a bez prihlásenia; URL s
-  menom používateľa alebo heslom sa odmietne. Kontrola, ktorá vyžaduje prihlásenie, v 4.6.0 nie je možná (verified).
+  menom používateľa alebo heslom sa odmietne. Kontrola, ktorá vyžaduje prihlásenie, v 4.6.0 nie je možná (overené).
 * **Žiadne upozornenie, žiadny incident, žiadna akcia.** Zlyhávajúca kontrola je oznámenie (zvonček a vaše oznamovacie kanály), nikdy
-  bezpečnostné upozornenie, a nespúšťa sa z nej žiadne pravidlo, reakcia ani Autopilot (verified).
-* **Iba hlavná inštalácia.** Hosťovaný tenant dostane `404 not_available_here` (verified).
-* **Nespúšťajú sa s `--passive-only`.** Server spustený iba pasívne kontroly nevykonáva a stránka Stav to uvádza (verified).
-  V dvojici s vysokou dostupnosťou ich spúšťa iba aktívny uzol; záložný sa nepýta nič (verified).
+  bezpečnostné upozornenie, a nespúšťa sa z nej žiadne pravidlo, reakcia ani Autopilot (overené).
+* **Iba hlavná inštalácia.** Hosťovaný tenant dostane `404 not_available_here` (overené).
+* **Nespúšťajú sa s `--passive-only`.** Server spustený iba pasívne kontroly nevykonáva a stránka Stav to uvádza (overené).
+  V dvojici s vysokou dostupnosťou ich spúšťa iba aktívny uzol; záložný sa nepýta nič (overené).
 
 ## Štyri stavy a „tento server nemôže kontrolovať“
 
@@ -38,25 +38,28 @@ Kontrola je vždy v jednom zo štyroch stavov opísaných v časti [Čo znamenaj
 | Služba odpovedala podľa očakávania | V poriadku | |
 | Odpovedala, ale pomalšie ako „pomalé nad“, so stavom, ktorý ste nečakali, bez textu, o ktorý ste žiadali, s certifikátom, ktorý vypršal, čoskoro vyprší alebo nie je dôveryhodný, alebo s odpoveďou DNS bez očakávanej hodnoty | Zhoršený | tomuto serveru odpovedala a na odpovedi niečo nie je v poriadku |
 | Nič neodpovedalo: žiadna echo odpoveď, spojenie vypršalo alebo bolo odmietnuté, žiadny stavový riadok HTTP, žiadna odpoveď DNS alebo názov neexistuje | Z tohto servera nedostupné | otázka tento server opustila a nič sa nevrátilo. Nikdy sa nehovorí „vypnuté“ ani „offline“ |
-| Tento server sa nemohol opýtať: nemá oprávnenie poslať ping, jeho vlastný resolver zlyhal, hlavné sieťové rozhranie je v poruchovom stave, lokálny sieťový zásobník odmietol odoslať alebo cieľová adresa nie je povolená | Nie je známe | žiadna otázka neodišla, alebo DENIS vie, že chyba je na jeho strane, takže o službe nič nehovorí |
+| Tento server sa nemohol opýtať: nemá oprávnenie poslať ping, jeho vlastný resolver zlyhal, hlavné sieťové rozhranie nemá linku alebo chýba, lokálny sieťový zásobník odmietol odoslať alebo cieľová adresa nie je povolená | Nie je známe | žiadna otázka neodišla, alebo DENIS vie, že chyba je na jeho strane, takže o službe nič nehovorí |
 
-**„Z tohto servera nedostupné“ a „Tento server teraz nemôže kontrolovať“ sú dve rôzne veci** (verified).
-Prvé znamená, že otázka bola poslaná a nič sa nevrátilo. Druhé znamená, že žiadna otázka poslaná nebola, alebo tento server vie,
-že chyba je na jeho strane; stav je potom *Nie je známe* a DENIS vyvolá **jedno** oznámenie „Tento server momentálne nemôže vykonávať svoje
-kontroly“ namiesto jedného pre každú kontrolu. DENIS o tom rozhoduje iba na základe pozitívneho dôkazu o lokálnej poruche (chyba
-sieťového zásobníka tohto servera, stav jeho hlavného rozhrania, jeho vlastný resolver). Neháda, že „všetko
-zlyhalo naraz, takže to musí byť tento server“: presne tak vyzerá aj skutočný výpadok cieľovej siete.
-Iba porucha tohto servera ako celku (hlavné rozhranie v poruchovom stave, zlyhávajúci vlastný resolver) vyvolá to
-jedno oznámenie. Porucha cesty k jednému cieľu (žiadna trasa na tú adresu, napríklad cieľ IPv6 na serveri bez
-IPv6, alebo odoslanie, ktoré sieťový zásobník odmietol) spraví iba tú jednu kontrolu *Nie je známe* s jej dôvodom, aby
-jedna taká kontrola neotvárala a nezatvárala oznámenie za všetky ostatné.
+**„Z tohto servera nedostupné“ a „Tento server teraz nemôže kontrolovať“ sú dve rôzne veci** (overené). Prvé znamená,
+že otázka bola poslaná a nič sa nevrátilo. Druhé znamená, že žiadna otázka poslaná nebola, alebo tento server vie, že
+chyba je na jeho strane; stav je potom *Nie je známe* a DENIS vyvolá **jedno** oznámenie „Tento server momentálne
+nemôže vykonávať svoje kontroly“ namiesto jedného pre každú kontrolu. DENIS o tom rozhoduje iba na základe pozitívneho
+dôkazu o lokálnej poruche (chyba sieťového zásobníka tohto servera, stav jeho hlavného rozhrania, jeho vlastný
+resolver). Neháda, že „všetko zlyhalo naraz, takže to musí byť tento server“: presne tak vyzerá aj skutočný výpadok
+cieľovej siete. Iba porucha tohto servera ako celku (hlavné rozhranie bez linky alebo chýbajúce, zlyhávajúci vlastný
+resolver) vyvolá to jedno oznámenie. Resolver sa počíta ako zlyhávajúci, keď zlyhal pri dvoch rôznych menách a
+medzitým neprišla odpoveď na žiadne meno; pri jedinom mene môže ísť o vlastné servery tej domény a iba jej kontrola je
+*Nie je známe* (4.10.1). Zlyhávajúce zachytávanie je vec stránky Stav, nie kontrol: tie sa pýtajú ďalej. Porucha cesty
+k jednému cieľu (žiadna trasa na tú adresu, napríklad cieľ IPv6 na serveri bez IPv6, alebo odoslanie, ktoré sieťový
+zásobník odmietol) spraví iba tú jednu kontrolu *Nie je známe* s jej dôvodom, aby jedna taká kontrola neotvárala a
+nezatvárala oznámenie za všetky ostatné.
 
 Kontrola, ktorá je vypnutá alebo ešte neprebehla, je *Nie je známe*, zobrazuje sa sivo ako „Nemonitorované“ alebo „Nie je známe“, nikdy ako
-porucha a nikdy ako offline (verified). Kontrola, ktorej posledné posúdenie je staršie ako tri intervaly plus jej limit čakania,
-sa tiež číta ako *Nie je známe*, takže zastavená úloha nikdy neukazuje staré „V poriadku“ (verified).
+porucha a nikdy ako offline (overené). Kontrola, ktorej posledné posúdenie je staršie ako tri intervaly plus jej limit čakania,
+sa tiež číta ako *Nie je známe*, takže zastavená úloha nikdy neukazuje staré „V poriadku“ (overené).
 
 Na otvorenie stavu treba **dva zlé behy po sebe** a na zatvorenie **dva dobré behy po sebe**, rovnaké pravidlo ako pri zdraví portov
-(verified). Certifikát pred vypršaním sa otvorí po jednom behu, pretože dátum nekolíše.
+(overené). Certifikát pred vypršaním sa otvorí po jednom behu, pretože dátum nekolíše.
 
 ## Štyri druhy kontrol
 
@@ -71,17 +74,17 @@ Pri webovej stránke cez HTTPS DENIS číta certifikát servera z toho istého s
 ukazuje dátum konca, subjekt a vydavateľa (očistené a skrátené na 200 znakov). Bez „overovať certifikát“ sa prijme akýkoľvek
 certifikát a posudzuje sa iba dátum konca; s ním o tom, či je dôveryhodný a či sa zhoduje názov, rozhodujú verejné
 koreňové certifikáty, ktoré DENIS nesie. Súkromná certifikačná autorita je preto v 4.6.0 „nedôveryhodná“
-(verified v kóde; ako sa to správa so skutočnou internou autoritou, je best guess).
+(overené v kóde; ako sa to správa so skutočnou internou autoritou, je najlepší odhad).
 
 DENIS si neuchováva nič, čo cieľ zapísal, okrem toho textu certifikátu. Beh ukladá čísla a jeden kód dôvodu.
 
 ## Limity
 
-Všetko sú to konštanty v programe, ktoré konzole ukazuje `GET /api/checks` (`limits`) (verified):
+Všetko sú to konštanty v programe, ktoré konzole ukazuje `GET /api/checks` (`limits`) (overené):
 
 | Limit | Hodnota |
 |---|---|
-| Kontroly v inštalácii | 100 (best guess pre jeden server, nemerané) |
+| Kontroly v inštalácii | 100 (najlepší odhad pre jeden server, nemerané) |
 | Interval | 30 sekúnd až 24 hodín; predvolene 5 minút |
 | Čas čakania (timeout) | 1 až 10 sekúnd, nikdy viac ako tretina intervalu; predvolene 5 sekúnd. Počíta sa od začiatku behu vrátane vyhľadania názvu a obmedzuje každý jeho krok (aj TLS handshake a odpoveď, ktoré prichádzajú po bajtoch); ping toľko čaká na každé echo |
 | Súbežné behy | spolu 8, 1 na kontrolu, 2 na cieľ tak, ako je napísaný (názov a jeho adresa sa počítajú ako dva ciele) |
@@ -92,14 +95,14 @@ Všetko sú to konštanty v programe, ktoré konzole ukazuje `GET /api/checks` (
 | „Spustiť teraz“ | odmietnuté 30 sekúnd po poslednom behu (`409 too_soon`) a pri kontrole, ktorá je vypnutá (`409 check_disabled`) |
 | Reťazec závislostí | najviac 4 úrovne |
 
-Pri najkratšom intervale je 100 kontrol asi 3 behy za sekundu (aritmetika, verified). Kontroly uložené spolu sa nespúšťajú všetky
+Pri najkratšom intervale je 100 kontrol asi 3 behy za sekundu (aritmetika, overené). Kontroly uložené spolu sa nespúšťajú všetky
 naraz: rozvrh každej kontroly dostane malý posun do 10 % jej intervalu a nová kontrola sa prvý raz spustí do
-10 sekúnd (verified).
+10 sekúnd (overené).
 
 ## Ktorých adries sa smie kontrola pýtať
 
 Súkromné adresy sú zmyslom tejto funkcie, takže sú povolené. Pravidlá sa uplatňujú pri uložení kontroly a
-znova **pri každom behu, na každej adrese, na ktorú sa názov preloží** (názov sa môže zmeniť) (verified):
+znova **pri každom behu, na každej adrese, na ktorú sa názov preloží** (názov sa môže zmeniť) (overené):
 
 * Nikdy, nech je zaškrtnuté čokoľvek: vlastné adresy tohto počítača, loopback, link-local (s adresou cloudových metadát),
   ostatné adresy cloudových metadát, nešpecifikovaná, multicast, broadcast, `0.0.0.0/8` a `240.0.0.0/4`. To isté platí
@@ -119,7 +122,7 @@ cieli nič nehovorí.
 ## Priemyselné siete: vypnuté, kým ich nezapnete
 
 Kontrola je aktívna sonda a DENIS drží aktívnu prevádzku ďalej od priemyselného vybavenia. Kontrola sa považuje za
-priemyselnú a **zadrží sa**, keď (verified):
+priemyselnú a **zadrží sa**, keď (overené):
 
 * jej cieľová adresa patrí zariadeniu, ktoré DENIS identifikoval ako priemyselné, alebo
 * vlastná úroveň Purdue zariadenia alebo úroveň jeho zóny je 3 alebo nižšia (úroveň 3.5 podľa tohto pravidla priemyselná nie je), alebo
@@ -146,10 +149,16 @@ controllera, ktorý DENIS zatiaľ nevidel.
 
 Bez pomoci by server DNS, ktorý prestane odpovedať, vyvolal jedno oznámenie za seba a po jednom za každú z tridsiatich kontrol,
 ktoré ho potrebujú. Kontrola preto môže uviesť **jedného** rodiča: inú kontrolu tej istej lokality alebo switch, ktorý DENIS číta
-(verified: žiadna slučka, najviac štyri úrovne; zmazanie rodiča vyprázdni pole u jeho závislých).
+(overené: žiadna slučka, najviac štyri úrovne; zmazanie rodiča vyprázdni pole u jeho závislých).
 
 * Závislá kontrola, ktorá zlyhá, **kým zlyháva jej rodič**, nevyvolá vlastné oznámenie. Stále prechádza vlastnými
   stavmi, takže jej história je pravdivá, a konzola pri nej ukazuje „Ovplyvnené kontrolou *rodič*“.
+* Nadradená kontrola, ktorá **odpovedala**, len pomaly alebo s certifikátom, ktorý končí, skončil alebo nie je
+  dôveryhodný, nie je príčinou: závislé od nej vyvolajú vlastné oznámenia (4.10.1). Nadradená kontrola s nesprávnym
+  stavom HTTP alebo textom, nesprávnou odpoveďou DNS alebo neúspešným TLS handshakom príčinou byť môže a svoje závislé
+  zdrží rovnako ako tá, ktorá neodpovedá.
+* Závislá kontrola, ktorá zlyhá, kým jej nadradená **nezlyháva**, čaká na najbližšiu odpoveď nadradenej. DENIS kvôli
+  tomu spustí nadradenú kontrolu hneď, nech je jej interval akýkoľvek (4.10.1).
 * Oznámenie rodiča a jeho položka v konzole uvádzajú, koľko kontrol je ovplyvnených.
 * Závislá kontrola, ktorá zlyháva ďalej aj **po** zotavení rodiča, vyvolá potom vlastné oznámenie.
 * DENIS nikdy nezisťuje závislosti sám: použije sa iba to, čo ste vyhlásili. Dve kontroly, ktoré zlyhajú pre spoločnú príčinu, ktorú nikto
@@ -179,12 +188,15 @@ formulár s týmto druhom. Formulár odmietne hodnoty mimo limitov skôr, než i
 * **Graf histórie** každej kontroly: 24 hodín, 7, 30 a 90 dní a rok, najviac 300 intervalov. Stav nesie farba aj slovo.
   Krátke rozsahy sa kreslia zo surových behov a dlhšie z hodinových údajov; odpoveď hovorí, z ktorých
   (`source`) a od kedy údaje existujú (`kept_from`).
+* **Služba, ktorá bola pomalá a potom prestane odpovedať** (4.10.1): keď je už oznámený miernejší stav (*Zhoršený*,
+  certifikát) a dva behy za sebou nedostanú odpoveď, vyvolá sa `check_not_reachable` a miernejšie oznámenie sa zavrie.
+  Za nadradenou kontrolou, ktorá zlyháva tiež, čaká ako každá iná závislá.
 * **Oznámenia** (kategória *services*): `check_not_reachable` (vysoká), `check_degraded` (varovanie), `check_cert_expiring` (varovanie,
   pre editorov a administrátorov), `check_recovered` (informácia, tým istým čitateľom ako oznámenie, ktoré zatvára; žiadne, keď
   nebolo otvorené žiadne oznámenie), `checks_vantage_cannot_check` a `checks_vantage_can_check`.
   Každé nesie názov kontroly a hovorí „z tohto servera“. Oznámenie sa deduplikuje podľa id kontroly a
   druhu problému, nikdy podľa názvu alebo adresy. Oznámenie sa vyvolá aspoň raz, aj keď sa DENIS zastaví medzi zápisom
-  a oznámením (verified).
+  a oznámením (overené).
 * **Stav** (tak ako v konzole): jedna sekcia pre kontroly služieb s varovaniami nižšie.
 
 ### Varovania stavu kontrol služieb
@@ -203,7 +215,7 @@ Každé varovanie má stabilný kód. Prvé štyri sú poruchy; posledné dve s�
 ### Metriky
 
 `/metrics` nesie `denis_checks_runs_total{outcome}`, `denis_checks_state{state}` (počty kontrol, žiadny štítok pre jednotlivú kontrolu),
-`denis_checks_skipped_total` a `denis_checks_last_pass_seconds` (verified v kóde; pozri
+`denis_checks_skipped_total` a `denis_checks_last_pass_seconds` (overené v kóde; pozri
 [Prevádzka](operations.md#monitorovanie-samotného-denis-prometheus)).
 
 ## História a retencia
@@ -223,14 +235,14 @@ adresu alebo priemyselné nastavenie sa nikdy neukladá, nezapisuje do protokolu
 
 ## Čo je overené a čo nie
 
-Verified (vlastnými testami DENIS voči náhradným službám na 127.0.0.1): stráž na každej preloženej adrese a
+Overené (vlastnými testami DENIS voči náhradným službám na 127.0.0.1): stráž na každej preloženej adrese a
 odmietnutie názvu, ktorý sa medzi kontrolou a spojením zmení; priemyselné zadržanie; pravidlo dva a dva; jedno oznámenie pre
 rodiča a jeho závislých; že zlyhávajúca lokálna strana otvorí jedno oznámenie a žiadne pre jednotlivé kontroly; vyššie uvedené medze.
 
 **Neoverené:** akýkoľvek beh v sieti zákazníka; pingová kontrola na serveri bez práva posielať echo požiadavky
-(varovanie je postavené, správanie na jednotlivých operačných systémoch je best guess); reťazec certifikátov od súkromnej
-autority; sieť iba s IPv6; ako 100 kontrol pri spodnej hranici 30 sekúnd zaťaží malý server (best guess, nemerané);
+(varovanie je postavené, správanie na jednotlivých operačných systémoch je najlepší odhad); reťazec certifikátov od súkromnej
+autority; sieť iba s IPv6; ako 100 kontrol pri spodnej hranici 30 sekúnd zaťaží malý server (najlepší odhad, nemerané);
 ako firewall alebo systém prevencie prienikov reaguje na ping, spojenie TCP a požiadavku `DENIS-check` (pozri
 [Bezpečnostné nástroje, ktoré môžu DENIS označiť](security-tools.md)).
 
-<!-- source-sha256: 5417830f2a3b927b96c5051b6399ee8b30d3ca9afd30be9aa25148829b4f5d3d -->
+<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->

@@ -6,7 +6,7 @@ Status: **Block device through the network group is verified in the Cisco DevNet
 
 This page is for an FTD that you manage **locally with FDM** (the on-box manager). An FTD managed by a Firewall Management Center (FMC) is a different connector.
 
-Lab use: block device through the network group needs neither lab switch. The quarantine group and the flow block (deny rule) are allowed only while an administrator has switched on both *Allow Experimental connectors (lab use)* and *Allow experimental enforcement actions* under *Settings → Response policy*, and they carry the Experimental mark. This connector is new in 4.1 and has no older block button. Everything goes through the Respond dialog: a plan you read, a confirmation, a time limit (one hour by default), and a release that DENIS also makes on its own when the time is up.
+Lab use: block device through the network group needs neither lab switch. The quarantine group and the flow block (deny rule) are allowed only while an administrator has switched on both *Allow Experimental connectors (lab use)* and *Allow experimental actions (lab use)* under *Settings → Response policy*, and they carry the Experimental mark. This connector is new in 4.1 and has no older block button. Everything goes through the Respond dialog: a plan you read, a confirmation, a time limit (one hour by default), and a release that DENIS also makes on its own when the time is up.
 
 Besides the connector's own refusals, every action through it is refused for a loopback, unspecified, broadcast or multicast address, for DENIS itself and for the gateway, for DNS and directory servers, for anything in the connector's *protected networks* and in *Never block these IP addresses*, for the address you are using to reach the console, for the address in the connector's Base URL, and for every address of the FTD itself (its interfaces and the standby address of a high availability pair, which DENIS reads from FDM each time).
 
@@ -20,7 +20,7 @@ Besides the connector's own refusals, every action through it is refused for a l
 | End sessions | **Not possible through FDM's REST API.** | DENIS does not run the command line to do it. |
 | Disable port | Not possible on a firewall. | |
 
-Every object DENIS makes carries the marker in its description, so removal is exact: DENIS removes only what carries its own marker, by name, and an object with another install's tag is never touched. An access rule has no description in FDM, so a flow rule is recognised by its name `denis-<tag>-...` together with the fact that it refers only to DENIS's own objects. Text you typed (the reason) is never written to the FTD: the marker holds only DENIS's own tag, the action number, your login name and the planned end time.
+Every object DENIS makes carries the marker in its description, so removal is exact: DENIS removes only what carries its own marker, by name, and an object with another install's tag is never touched. An access rule has no description in FDM, so a flow rule is recognised by its name `denis-<tag>-...` together with the fact that it refers only to DENIS's own objects. A rule somebody renamed is still DENIS's when it refers to exactly the action's own two address objects (4.10.1); a release removes it under its new name. Text you typed (the reason) is never written to the FTD: the marker holds only DENIS's own tag, the action number, your login name and the planned end time.
 
 ## The deployment is part of the action
 
@@ -108,6 +108,7 @@ The console shows a short line under each field and a short note behind its (i).
   more" when DENIS's object or rule is on FDM as planned but not deployed: the action stays active and unconfirmed
   ("DENIS's change is on FDM as planned but not deployed to the FTD yet"), and is confirmed once the deployment has
   run. A group update DENIS left pending after another action was withdrawn is not taken as this block's.
+  A removal that waits for its deployment, whoever made it, is not "gone" either (4.10.1).
 * **A rule someone moved.** A flow rule that is still there but no longer first, or no longer as DENIS set it, keeps
   the action active with a notice; the release removes it. Only a rule that is gone closes the action.
 * **A stop during the deployment wait.** DENIS records "deploy started" with the job id before it waits. After an
@@ -133,3 +134,12 @@ Documented from the code; not tried on an FTD.
 * A deny rule of a flow block renamed on the device (it still names the action's own objects) is a deviation, never "gone";
   the release removes it. An object of the flow whose description was edited is left by the release and no longer holds back
   its read-back.
+* **An object that something of yours still uses is left (4.10.1).** When your own access rule (for example a copy of DENIS's
+  deny rule) uses an object of the action, or FDM refuses to delete it, the release removes DENIS's own rule or group member,
+  deploys that and ends. The object stays and is listed as an orphan. Your copy of a deny rule keeps blocking the flow until
+  you remove it. Tried against the test suite's fake FDM only; that a real FDM refuses to delete an object in use is a best
+  guess.
+* **A renamed network object is found by DENIS's marker.** When the object DENIS made was renamed on the device, the check
+  shows a deviation and the release takes it out of the group under the name it has now.
+* **A removal that is not deployed is not "gone".** While the removal of a block waits for its deployment, or DENIS cannot
+  read the pending changes, the check answers "cannot tell": the firewall may still enforce the block.

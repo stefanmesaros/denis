@@ -4,14 +4,14 @@
 
 *Sieť* → **Mapa** je jedna mapa: vaše zariadenia (switche, firewally, routery, prístupové body, kontroléry) s káblami
 medzi nimi, z ktorých každý je označený ako potvrdený, najlepší odhad alebo nastavený ručne (pozri nižšie), a keď si ich vyžiadate, zariadenia pod
-každým portom switcha. Kliknutím na switch zobrazíte jeho porty a čo je do každého zapojené; **Zariadenia** majú tie isté porty ako mriežku. Potrebujú,
+každým portom switcha. Kliknutím na switch zobrazíte jeho porty a čo je do každého zapojené; **Sieťové prvky** majú tie isté porty ako mriežku. Potrebujú,
 aby vaše switche odpovedali na SNMP, preto DENIS poviete, ktoré má čítať.
 
-![Sieť → Zariadenia: switche, ktoré DENIS číta, a otvorený riadok kontroléra UniFi](../../docs/img/network-equipment.png)
+![Sieť → Sieťové prvky: switche, ktoré DENIS číta, a otvorený riadok kontroléra UniFi](../../docs/img/network-equipment.png)
 
 ## Čo DENIS číta
 
-Z každého switcha, ktorý pridáte (*Sieť* → **Zariadenia** → **Pridať zariadenie…**), DENIS každých pár minút číta, a iba číta:
+Z každého switcha, ktorý pridáte (*Sieť* → **Sieťové prvky** → **Pridať zariadenie…**), DENIS každých pár minút číta, a iba číta:
 
 | MIB | Na čo |
 |---|---|
@@ -29,16 +29,22 @@ infraštruktúre (len ručne, s upozorneniami na zaškrtnutie); nič iné z nich
 So zapnutým zdravím portov na switchi (experimentálne, 4.6.0) to isté čítanie berie aj počítadlá prevádzky a chýb
 jeho portov a dobu behu switcha, len na čítanie: pozri [Zdravie portov](#zdravie-portov-prevádzka-chyby-a-reštarty-experimentálne-460).
 
-Čítanie vždy len číta, vždy s komunitou na čítanie (SNMPv2c) alebo používateľom na čítanie (SNMPv3). DENIS posiela **jeden druh
-SET**: `ifAdminStatus` **jedného portu**, len pre switch, ktorému ste dali samostatnú **komunitu na zápis** alebo **používateľa na zápis**, len keď o to **administrátor požiada a potvrdí**
-heslom (pozri [Vypnutie portu](#vypnutie-portu)). Na switch bez komunity na zápis sa nikdy nezapisuje.
-Tabuľka, ktorú switch neimplementuje, sa jednoducho vynechá; chybou je len switch, ktorý vôbec neodpovedá, zobrazený
-na riadku switcha s dôvodom.
+Čítanie vždy len číta, vždy s komunitou na čítanie (SNMPv2c) alebo používateľom na čítanie (SNMPv3). DENIS zapisuje
+**tri objekty** a nič iné: `ifAdminStatus` **jedného portu** (vypnutie a zapnutie) a pre karanténnu VLAN `vmVlan`
+(Cisco IOS) alebo `dot1qPvid` (iné switche, experimentálne) **jedného portu**. Len na switch, ktorému ste dali
+samostatnú **komunitu na zápis** alebo **používateľa na zápis**, a len keď o to **administrátor požiada a potvrdí**
+heslom (pozri [Vypnutie portu](#vypnutie-portu)), keď uplynie trvanie, ktoré ste nastavili, alebo keď to necháte robiť
+[automatizáciu](enforcement.md#automatizácia). Na switch bez komunity na zápis sa nikdy nezapisuje. SNMPv2c svoje odpovede nešifruje ani
+nepodpisuje (zdokumentované, RFC 3584 a RFC 3414): kto je na ceste medzi DENIS a switchom, môže ich čítať aj meniť,
+vrátane tabuliek o tom, kto je kde zapojený. Pri switchi, ktorého porty smie DENIS vypínať, použite SNMPv3 s
+autentifikáciou a šifrovaním, alebo nechajte jeho správu vo vlastnej sieti. Hovorí to aj plán akcie s portom na
+switchi čítanom cez SNMPv2c (4.10.1). Tabuľka, ktorú switch neimplementuje, sa jednoducho vynechá; chybou je len
+switch, ktorý vôbec neodpovedá, zobrazený na riadku switcha s dôvodom.
 
 ## Akýkoľvek spravovateľný switch so štandardným SNMP (experimentálny, 4.3)
 
 Switch, ktorý nie je Cisco IOS, nepotrebuje na **čítanie** žiadnu osobitnú podporu. DENIS číta štandardné tabuľky uvedené vyššie pre
-každú značku, značku pomenuje a v podrobnostiach switcha (*Sieť* → *Zariadenia*, otvorte riadok switcha) povie, čo
+každú značku, značku pomenuje a v podrobnostiach switcha (*Sieť* → *Sieťové prvky*, otvorte riadok switcha) povie, čo
 zistil a čo s týmto switchom nevie. Nič v tomto kroku na switch nezapisuje.
 
 **Značka** pochádza zo `sysObjectID` (číslo za `1.3.6.1.4.1.` je podnikové číslo výrobcu v SNMP) a
@@ -64,7 +70,7 @@ Značka nemení správanie; len sa zobrazuje.
 port mosta sa dal priradiť k rozhraniu, sa zaznamená ako nie trunk. Jedna tagovaná VLAN na trunk nestačí, lebo
 port telefónu vyzerá rovnako. Všetko ostatné zostáva neznáme ako predtým.
 
-**Limity.** Každá požiadavka je ohraničená rovnako ako zvyšok čítania (riadky, čas a bajty na tabuľku; zoznamy portov
+**Obmedzenia.** Každá požiadavka je ohraničená rovnako ako zvyšok čítania (riadky, čas a bajty na tabuľku; zoznamy portov
 VLAN sa režú po 1 024 bajtoch, na 2 000 portoch a 4 094 VLAN). Tabuľka, ktorú switch neponúka, sa vynechá a uvedie v
 podrobnostiach switcha, nikdy ako chyba; tabuľka useknutá na limite sa ukáže ako neúplná a tabuľka, ktorá je len čiastočne (napríklad zoznamy
 portov, ktoré sa nedajú zviazať s rozhraniami, lebo switch nedáva mapu portov mosta), sa počíta ako čiastočná: DENIS to potom povie a
@@ -97,9 +103,9 @@ nikdy neobsahuje komunitu.
 
 ### Čo DENIS vie zo switcha prečítať
 
-Po každom čítaní podrobnosti switcha (*Sieť* → *Zariadenia*, otvorte riadok) jednoduchými slovami vypíšu, čo tento switch odpovedal
+Po každom čítaní podrobnosti switcha (*Sieť* → *Sieťové prvky*, otvorte riadok) jednoduchými slovami vypíšu, čo tento switch odpovedal
 a čo nie, pre každú značku, uvedenú aj neuvedenú. Značka, ktorú nikto neuviedol, sa číta cez štandardné tabuľky rovnako, je
-označená **SNMP port reading: Experimental** a nedostane ovládanie portov. Značka sa neukazuje na routeri ani firewalle, ktorý DENIS nepoužíva ako switch, na
+označená **Čítanie portov cez SNMP: Experimentálne** a nedostane ovládanie portov. Značka sa neukazuje na routeri ani firewalle, ktorý DENIS nepoužíva ako switch, na
 zariadení, ktoré má vlastný konektor, ani na D-Link DGS-1100, ktorého vypnutie a zapnutie portu je overené. Riadok sa ukazuje len pre to, čo switch naozaj odpovedal:
 
 * **Porty** (IF-MIB): meno, linka, rýchlosť, zapnutý alebo vypnutý.
@@ -109,9 +115,9 @@ zariadení, ktoré má vlastný konektor, ani na D-Link DGS-1100, ktorého vypnu
 * **Napájanie cez Ethernet** (POWER-ETHERNET-MIB): či switch odpovedá. Len na čítanie.
 
 Keď tabuľka chýba, namiesto nej sa zobrazí krátky dôvod (napríklad *no forwarding table over SNMP*, *LLDP is off or not
-offered*, *the VLAN table answered only in part*). Dôkaz: `documented` (názvy tabuliek a OID sú štandardné MIB, RFC 4188,
-RFC 4363, RFC 3621, IEEE 802.1AB); `verified` (2026-10: Cisco Catalyst 2960-X a D-Link DGS-1100-08V2, pozri nižšie); každá iná značka
-`best guess`, kým neodpovie skutočný switch tej značky.
+offered*, *the VLAN table answered only in part*). Dôkaz: **zdokumentované** (názvy tabuliek a OID sú štandardné MIB, RFC 4188,
+RFC 4363, RFC 3621, IEEE 802.1AB); **overené** (2026-10: Cisco Catalyst 2960-X a D-Link DGS-1100-08V2, pozri nižšie); každá iná značka
+**najlepší odhad**, kým neodpovie skutočný switch tej značky.
 
 ### Spojenie portu: port prístupového bodu alebo switcha, ktorý kontrolér neuviedol
 
@@ -126,11 +132,11 @@ už je prečítané (bez dodatočného dopytovania), a len keď je odpoveď ist�
   kontrolér už port dal; keď je linka Wi-Fi mesh; alebo keď nadradený uzol nie je switch, ktorý DENIS číta (port iného
   switcha by bol nesprávna krabica).
 * **Na mape:** linka ukazuje port a riadok hovorí *port learned from <switch> by LLDP* (alebo *by the MAC table*) namiesto
-  *reported by the controller*. Je to len zobrazenie; kvôli nemu sa nič neblokuje ani nemení a zmizne, keď
+  *hlásené controllerom*. Je to len zobrazenie; kvôli nemu sa nič neblokuje ani nemení a zmizne, keď
   switch zariadenie už neukazuje. `GET /api/topology/controller-clients` to nesie ako `infra[].uplink.port`, s
   `uplink.via` nastaveným na `learned from <switch> by lldp` alebo `learned from <switch> by mac table`.
-* **Limity:** `best guess`: MAC adresa, ktorú kontrolér pre prístupový bod uvádza, je tá, ktorú sa jeho switch naučí. Niektoré prístupové
-  body používajú na ethernetovom porte inú základnú MAC adresu; vtedy sa nič nenájde a port zostane prázdny. `verified`: zatiaľ
+* **Limity:** **najlepší odhad**: MAC adresa, ktorú kontrolér pre prístupový bod uvádza, je tá, ktorú sa jeho switch naučí. Niektoré prístupové
+  body používajú na ethernetovom porte inú základnú MAC adresu; vtedy sa nič nenájde a port zostane prázdny. **overené**: zatiaľ
   nie na skutočnom zariadení (testované len so zaznamenanými dátami).
 
 ### Overené s
@@ -138,7 +144,7 @@ už je prečítané (bez dodatočného dopytovania), a len keď je odpoveď ist�
 **Na skutočnom zariadení neoverené.** Všeobecné čítanie switcha je testované so simulovaným switchom a len so zaznamenanými odpoveďami:
 simulované switche v štýle HPE ProCurve, Juniper EX, MikroTik CRS a D-Link DGS-1100 (vrátane takého, ktorý implementuje len
 časť Q-BRIDGE-MIB), ručne postavená kópia odpovedí D-Link DGS-1100-08V2 a nepriateľské odpovede (nezmysly, príliš veľké zoznamy,
-nesprávne typy). Riadok switcha preto nesie značku **SNMP port reading: Experimental** pre každú značku, ktorá nie je Cisco IOS (okrem D-Link DGS-1100, ktorého čítanie portov je overené, a routerov a firewallov, ktoré DENIS nepoužíva ako switche). Skutočné čítania Cisco
+nesprávne typy). Riadok switcha preto nesie značku **Čítanie portov cez SNMP: Experimentálne** pre každú značku, ktorá nie je Cisco IOS (okrem D-Link DGS-1100, ktorého čítanie portov je overené, a routerov a firewallov, ktoré DENIS nepoužíva ako switche). Skutočné čítania Cisco
 Catalyst 2960-X a D-Link DGS-1100-08V2 opísané v časti [Čo je overené a čo nie](#čo-je-overené-a-čo-nie)
 sú staršie a týkajú sa čítania špecifického pre Cisco a portov toho D-Link; zoznamy portov VLAN, tabuľka značiek a
 pravidlo pre trunk vyššie zatiaľ neboli videné na žiadnom skutočnom switchi. Experimentálny všeobecný presun VLAN a jeho test zápisu sú testované
@@ -151,35 +157,35 @@ nie je overený. Nahláste, prosím, čo ukazuje váš switch.
 Malé zariadenia TP-Link (prístupové body Omada EAP v samostatnom režime, switche Easy Smart a JetStream, routery Archer) nemajú žiadne
 rozhranie REST, o ktorom by DENIS vedel, a **DENIS si ho nevymýšľa**. S nimi robí to, čo s každým zariadením:
 štandardné SNMP, kde ho zariadenie ponúka, LLDP a to, čo vidí na drôte. Každé tvrdenie na tejto stránke má štítok
-**documented** (na stránke, ktorú TP-Link zverejňuje, prečítanej 2. novembra 2026), **best guess** (pamäť, hlásenia z terénu, názvy výrobkov:
-neoverené) alebo **verified** (na skutočnom zariadení, s dátumom). **Nič tu nie je overené: DENIS neprečítal žiadny switch ani prístupový bod
+**zdokumentované** (na stránke, ktorú TP-Link zverejňuje, prečítanej 2. novembra 2026), **najlepší odhad** (pamäť, hlásenia z terénu, názvy výrobkov:
+neoverené) alebo **overené** (na skutočnom zariadení, s dátumom). **Nič tu nie je overené: DENIS neprečítal žiadny switch ani prístupový bod
 TP-Link.**
 
 | Čo | Štítok | Zdroj a podrobnosti |
 |---|---|---|
-| Podnikové číslo TP-Link v SNMP je 11863. | documented | TP-Link FAQ 1330 (objekty CPU a pamäte switchov T1600/T2600, `1.3.6.1.4.1.11863.6.4...`). DENIS pomenuje zariadenie `TP-Link` podľa `sysObjectID` pod `1.3.6.1.4.1.11863` (`src/snmp_profile/vendors.tsv`). |
-| Switche JetStream ponúkajú SNMP v1/v2c (Maintenance, SNMP), s komunitami len na čítanie alebo na čítanie aj zápis. | documented | TP-Link FAQ 3282 (VLAN cez SNMP na switchi JetStream). SNMP v3 sa tam len spomína, s odkazom na príručku. |
-| To isté FAQ číta VLAN switcha JetStream vlastnými súbormi MIB od TP-Link, stiahnutými podľa modelu. | documented | DENIS namiesto toho číta štandardný Q-BRIDGE-MIB; či ho model JetStream vypĺňa, je **best guess**. |
-| Samostatný EAP má medzi funkciami správy stránku SNMP (menované sú EAP225 3.0 a EAP245 3.0). | documented | Rýchla príručka TP-Link pre samostatný EAP. Na ktoré MIB odpovedá, **nie je zdokumentované** v tom, čo DENIS mohol skontrolovať. |
-| Modely JetStream odpovedajú na štandardné tabuľky preposielania IF-MIB, BRIDGE-MIB/Q-BRIDGE-MIB a LLDP-MIB. | best guess | Testovacie dáta DENIS sú postavené z názvov výrobkov TP-Link, nie zachytené. DENIS číta každú tabuľku, ktorá odpovie, a v podrobnostiach switcha povie, ktoré odpovedali. |
-| Switche Easy Smart (`TL-SG105E`, `TL-SG108E`, `TL-SG1016DE`, ...) cez SNMP odpovedajú málo alebo vôbec. | best guess | Ponuky obchodov a jedno hlásenie používateľa si odporujú. DENIS číta, čo odpovie; switch, ktorý odpovie len na `ifTable`, sa číta ako „len porty“, bez umiestnenia. |
-| Samostatný EAP nie je switch SNMP; DENIS ho vidí pasívnym zachytávaním, DHCP a LLDP. | best guess | Pozri nižšie. |
-| Zápis `ifAdminStatus` (vypnutie portu) funguje na niektorom modeli TP-Link. | **not documented** | Žiadna stránka TP-Link, ktorú DENIS našiel, to nehovorí. Ovládanie portov cez všeobecnú cestu zostáva **experimentálne** pre každý model TP-Link. |
+| Podnikové číslo TP-Link v SNMP je 11863. | zdokumentované | TP-Link FAQ 1330 (objekty CPU a pamäte switchov T1600/T2600, `1.3.6.1.4.1.11863.6.4...`). DENIS pomenuje zariadenie `TP-Link` podľa `sysObjectID` pod `1.3.6.1.4.1.11863` (`src/snmp_profile/vendors.tsv`). |
+| Switche JetStream ponúkajú SNMP v1/v2c (Maintenance, SNMP), s komunitami len na čítanie alebo na čítanie aj zápis. | zdokumentované | TP-Link FAQ 3282 (VLAN cez SNMP na switchi JetStream). SNMP v3 sa tam len spomína, s odkazom na príručku. |
+| To isté FAQ číta VLAN switcha JetStream vlastnými súbormi MIB od TP-Link, stiahnutými podľa modelu. | zdokumentované | DENIS namiesto toho číta štandardný Q-BRIDGE-MIB; či ho model JetStream vypĺňa, je **najlepší odhad**. |
+| Samostatný EAP má medzi funkciami správy stránku SNMP (menované sú EAP225 3.0 a EAP245 3.0). | zdokumentované | Rýchla príručka TP-Link pre samostatný EAP. Na ktoré MIB odpovedá, **nie je zdokumentované** v tom, čo DENIS mohol skontrolovať. |
+| Modely JetStream odpovedajú na štandardné tabuľky preposielania IF-MIB, BRIDGE-MIB/Q-BRIDGE-MIB a LLDP-MIB. | najlepší odhad | Testovacie dáta DENIS sú postavené z názvov výrobkov TP-Link, nie zachytené. DENIS číta každú tabuľku, ktorá odpovie, a v podrobnostiach switcha povie, ktoré odpovedali. |
+| Switche Easy Smart (`TL-SG105E`, `TL-SG108E`, `TL-SG1016DE`, ...) cez SNMP odpovedajú málo alebo vôbec. | najlepší odhad | Ponuky obchodov a jedno hlásenie používateľa si odporujú. DENIS číta, čo odpovie; switch, ktorý odpovie len na `ifTable`, sa číta ako „len porty“, bez umiestnenia. |
+| Samostatný EAP nie je switch SNMP; DENIS ho vidí pasívnym zachytávaním, DHCP a LLDP. | najlepší odhad | Pozri nižšie. |
+| Zápis `ifAdminStatus` (vypnutie portu) funguje na ktoromkoľvek modeli TP-Link. | **nezdokumentované** | Žiadna stránka TP-Link, ktorú DENIS našiel, to nehovorí. Ovládanie portov cez všeobecnú cestu zostáva **experimentálne** pre každý model TP-Link. |
 
 **Ako sa zariadenie TP-Link rozpozná.** Tri nezávislé náznaky, každý hlas, žiadny príkaz: **značka** zo `sysObjectID` a
 `sysDescr` (riadky pre podnik 11863: `t1600`, `t2600` a `t3700` JetStream, `sg3` JetStream spravovaný, `sg2` JetStream smart,
-`sg10` Easy Smart, `eap` samostatný prístupový bod, `archer` router: slová sú **best guess** z názvov výrobkov); **hardvérová
+`sg10` Easy Smart, `eap` samostatný prístupový bod, `archer` router: slová sú **najlepší odhad** z názvov výrobkov); **hardvérová
 adresa** (dodávateľ podľa OUI, „TP-LINK TECHNOLOGIES“ je slabý náznak „sieťové zariadenie“, „TP-Link Systems“ je podnik domácej automatizácie Kasa/Tapo
 a číta sa ako IoT); a **meno hostiteľa**, ktoré zariadenie oznamuje, keď si berie adresu (`EAP245`, `TL-SG3428`,
-`Archer_C7`: model nasledovaný číslom, **best guess**). Samotné `eap` alebo `tl-` v mene nestačí.
+`Archer_C7`: model nasledovaný číslom, **najlepší odhad**). Samotné `eap` alebo `tl-` v mene nestačí.
 
 **EAP v samostatnom režime.** Bez Omady DENIS preň nemá zoznam klientov: samostatný EAP vypisuje klientov len na vlastnej webovej
-stránke (**best guess**; TP-Link dokumentuje, že samostatná webová stránka spravuje samotný prístupový bod a počas správy kontrolérom je nedostupná). DENIS vidí prístupový bod ako
+stránke (**najlepší odhad**; TP-Link dokumentuje, že samostatná webová stránka spravuje samotný prístupový bod a počas správy kontrolérom je nedostupná). DENIS vidí prístupový bod ako
 zariadenie (adresu z DHCP alebo zachytávania, model z mena), vidí klientov, ako sa objavujú na drôte, a vidí jeho
 polohu, keď prístupový bod alebo switch, na ktorom visí, oznamuje LLDP. Nevie vypísať klientov Wi-Fi tohto prístupového bodu,
 nevie povedať, ktoré SSID klient používa, a nevie cezeň klienta zablokovať ani odpojiť. Na to prijmite prístupový bod do
 kontroléra Omada a použite [konektor Omada](nac/omada.md). Ak prístupový bod odpovedá na SNMP, štandardné tabuľky, ktoré ponúka, sa
-čítajú ako pri každom switchi; či to robí, je **best guess**.
+čítajú ako pri každom switchi; či to robí, je **najlepší odhad**.
 
 **Modely TP-Link, o ktorých sa vie, že odpovedajú / neskúšané.** *Známe, že odpovedajú:* žiadne. Žiadne zariadenie TP-Link nebolo dopytované; testy používajú postavené
 dáta. *Zdokumentované, že ponúkajú SNMP:* switche JetStream (FAQ 3282: T1600/T2600 menované pri objektoch CPU a pamäte v FAQ 1330) a samostatné EAP (EAP225 3.0, EAP245 3.0 menované v rýchlej príručke). *Vôbec neskúšané:* každý model, najmä
@@ -195,17 +201,17 @@ Pre dva switche otestované na skutočnom zariadení existuje rýchle nastavenie
    SNMP v2c len na čítanie** a dovoľte ju používať **len adrese servera DENIS** (zoznam prístupu na switchi). Pri v2c
    komunita putuje nešifrovaná, preto jej dajte dlhé náhodné meno a zaobchádzajte s ňou ako s heslom, ktoré sa môže dozvedieť ktokoľvek, kto vie sledovať
    túto linku.
-2. *Sieť* → *Zariadenia* → **+ Pridať prepínač…**: meno, adresa switcha (`192.168.1.2`, alebo `192.168.1.2:1161`
-   pre iný port), **verzia SNMP** a komunita, alebo pri SNMPv3 používateľ a jeho heslá. Komunita
-   a heslá sa ukladajú šifrované, nikdy sa už nezobrazia (pri úprave ich nechajte prázdne, aby sa zachovali) a nikdy sa
-   neobjavia v auditnom zázname.
+2. *Sieť* → *Sieťové prvky* → **+ Pridať zariadenie…**, *Pridať switch*: meno, adresa switcha (`192.168.1.2`, alebo `192.168.1.2:1161` pre
+   iný port), **verzia SNMP** (nový switch začína na SNMPv3, 4.10.1) a komunita, alebo pri SNMPv3 používateľ a jeho
+   heslá. Komunita a heslá sa ukladajú šifrované, nikdy sa už nezobrazia (pri úprave ich nechajte prázdne, aby sa
+   zachovali) a nikdy sa neobjavia v auditnom zázname.
 3. Stlačte **Načítať teraz**. Povie, koľko portov, susedov a MAC adries sa prečítalo, alebo prečo nie („no answer from the
    device“: skontrolujte, že SNMP je zapnuté, komunitu a že UDP 161 je zo servera DENIS dosiahnuteľné).
-4. Otvorte **Sieť** → *Mapa*, aby ste videli switche a káble, a **Sieť** → *Zariadenia* (otvorte riadok switcha), aby ste videli, čo sa prečítalo. Panel zariadenia má blok **Miesto a reakcia**, ktorý hovorí, do ktorého portu je zapojené. *Sieť* → *Nastavenie* prejde tieto kroky pre viac switchov a firewall.
+4. Otvorte **Sieť** → *Mapa*, aby ste videli switche a káble, a **Sieť** → *Sieťové prvky* (otvorte riadok switcha), aby ste videli, čo sa prečítalo. Panel zariadenia má blok **Miesto a reakcia**, ktorý hovorí, do ktorého portu je zapojené. *Sieť* → *Nastavenie* prejde tieto kroky pre viac switchov a firewall.
 
 ![Pridanie zariadenia: vyberte výrobok a DENIS sa opýta len na to, čo potrebuje](../../docs/img/network-add-equipment.png)
 
-Dopytovanie beží zo zberača DENIS (nie v prehliadači `denis serve`). Predvolený interval je 5 minút (60 až 3600 sekúnd).
+Dopytovanie beží zo zberača DENIS (nie v zobrazovači `denis serve`). Predvolený interval je 5 minút (60 až 3600 sekúnd).
 
 ## Vypnutie portu
 
@@ -219,13 +225,13 @@ zaznamená, oznámi na každom výstražnom kanáli a uvedie, kým ho niekto nev
 
 ### Zapnutie (dvakrát)
 
-1. *Nastavenia* → **Vynucovanie**: *Allow administrators to block devices from DENIS* (predvolene vypnuté; tento jeden prepínač pokrýva aj
+1. *Nastavenia* → **Politika reakcie**: *Správcom povoliť blokovanie zariadení z DENIS* (predvolene vypnuté; tento jeden prepínač pokrýva aj
    konektory firewallov a cloudov, pozri [Zóny a politiky](segmentation.md#konektory-vynucovania)) a najviac blokovaní
    za hodinu za všetkých administrátorov (predvolene 10). Jeho vypnutie hneď zastaví nové blokovania; porty, ktoré
    sú už vypnuté, nezapne a ich zapnutie z DENIS funguje naďalej.
-2. Pre každý switch: *Sieť* → *Zariadenia* → switch → *Upraviť* → **Povoliť DENIS vypínať porty na tomto prepínači** a zadajte
-   **komunitu na zápis**. Riadok každého switcha potom hovorí *Port control* (alebo *Port control (off)*, kým je krok 1 vypnutý)
-   namiesto *Read only*. Ako komunita na čítanie sa už nikdy nezobrazí, nikdy sa nezapíše do logu ani auditu (auditný záznam
+2. Pre každý switch: *Sieť* → *Sieťové prvky* → switch → *Upraviť* → **Povoliť DENIS vypínať porty na tomto switchi** a zadajte
+   **komunitu na zápis**. Riadok každého switcha potom hovorí *Ovládanie portov* (alebo *Port control (off)*, kým je krok 1 vypnutý)
+   namiesto *Iba na čítanie*. Ako komunita na čítanie sa už nikdy nezobrazí, nikdy sa nezapíše do logu ani auditu (auditný záznam
    hovorí len `port_control: true`); nechajte ju prázdnu, aby sa zachovala, alebo zaškrtnite *Remove the write community*, aby sa vymazala. Môže
    byť rovnaká ako komunita na čítanie (niektoré lacné switche majú len jednu), ale potom každé pravidelné čítanie posiela
    komunitu, ktorá smie zapisovať, a formulár to povie.
@@ -241,7 +247,7 @@ SNMP v2c posiela komunitu na zápis **nešifrovanú** pri každom vypnutí alebo
 
 ### Kto môže a ako
 
-Len prihlásený **administrátor** s oprávnením vypínať porty: nikdy prehliadač ani editor, nikdy API token,
+Len prihlásený **administrátor** s oprávnením vypínať porty: nikdy čitateľ ani editor, nikdy API token,
 nikdy pod `--insecure-no-auth`. Port sa vypína z ponuky **Reagovať** (panel zariadenia, alebo port z tabuľky
 portov switcha), cez dialóg reakcie a API akcií (`POST /api/nac/actions/plan`, potom
 `/api/nac/actions/apply`). Cesty spred 4.2 (`POST /api/nac/plan` a `/api/nac/apply`) sú zrušené: odpovedajú
@@ -276,11 +282,14 @@ prečíslujú). Potom pošle SET a **port prečíta späť**:
   možný ručne s upozorneniami (D-Link za Catalystom, keď je DENIS zapojený do Catalystu);
 * port **zariadenia, ktoré používate** práve na túto požiadavku (adresa vašej relácie patrí zariadeniu za
   portom: `own_session`);
-* **tabuľka preposielania prečítaná len čiastočne** (`snapshot_truncated`): prechod Q-BRIDGE alebo BRIDGE, ktorý sa zastavil na limite, alebo
-  orezané tabuľky po VLAN switcha Cisco (limit riadkov, kontexty VLAN, ktoré neodpovedali, alebo VLAN, ku ktorej sa nedošlo a ktorú
-  ešte žiadne čítanie neprečítalo). VLAN, ku ktorým sa nedošlo a ktoré sú prenesené z čítania, ktoré ich čítalo naposledy, sú úplné.
-  Čítanie tesne pred akciou s portom prechádza VLAN switcha Cisco ako pravidelné čítanie (vlastné *VLAN na jedno čítanie*, pokračuje tam, kde
-  skončilo posledné čítanie);
+* **tabuľka preposielania prečítaná len čiastočne** (`snapshot_truncated`): prechod Q-BRIDGE alebo BRIDGE, ktorý sa
+  zastavil na limite, alebo orezané tabuľky po VLAN switcha Cisco (limit riadkov, kontexty VLAN, ktoré neodpovedali,
+  alebo VLAN, ku ktorej sa nedošlo a ktorú ešte žiadne čítanie neprečítalo). Ako čiastočne prečítaná sa počíta aj
+  tabuľka, ktorú switch vracia mimo poradia, pri ktorej prestane odpovedať alebo na ktorú neodpovie, hoci pri skoršom
+  čítaní odpovedal; tabuľku Q-BRIDGE, ktorá neodpovedá, nikdy nenahradí kratšia z BRIDGE-MIB. VLAN, ku ktorým sa
+  nedošlo a ktoré sú prenesené z čítania, ktoré ich čítalo naposledy, sú úplné. Čítanie tesne pred akciou s portom
+  prechádza VLAN switcha Cisco ako pravidelné čítanie (vlastné *VLAN na jedno čítanie*, pokračuje tam, kde skončilo
+  posledné čítanie);
 * zoznam, ktorý DENIS nedokáže prečítať (register, upozornenia na konflikt adries, aktívne akcie, potvrdené brány,
   značky portov a rozhrania zariadenia: `unreadable`): nikdy sa nečíta ako prázdny. Na upozornenia na konflikt adries
   sa pýta len o zariadeniach za portom (jeho tabuľka preposielania, susedia LLDP, ručne umiestnené zariadenie):
@@ -304,9 +313,9 @@ prečíslujú). Potom pošle SET a **port prečíta späť**:
 * viac než hodinový limit, iná akcia na tom istom switchi v chode, switch bez komunity na zápis, alebo switch,
   ktorý sa pravidelne nečíta (DENIS by si nemohol všimnúť, že sa port vrátil).
 
-Povolené, ale len po zaškrtnutí *I understand this also cuts off the devices listed above*: **viac MAC** za
+Povolené, ale len po zaškrtnutí, že rozumiete, čo sa odreže navyše (napríklad *Rozumiem, že to odreže všetko za týmto portom.*): **viac MAC** za
 portom (stolový telefón s PC za ním, malý switch pod stolom), **sused LLDP, ktorý nie je switch** (prístupový
-bod: každý bezdrôtový klient za ním), alebo práve teraz **nič videné** na porte.
+bod: každý bezdrôtový klient za ním), alebo práve teraz **nič nezaznamenané** na porte.
 
 ### Porty, ktoré nie sú obyčajné prístupové porty: len ručne, s upozorneniami na zaškrtnutie
 
@@ -324,7 +333,7 @@ vypnutie odreže:
 | `trunk_port` | switch hovorí, že port je **trunk 802.1Q** (Cisco IOS), aj s jednou MAC za ním |
 | `lag_member` | port je členom **EtherChannel/LAG** (na každom switchi, ktorý to hlási) |
 | `cdp_neighbour` | zariadenie Cisco sa na porte ohlasuje cez **CDP** (switch, prístupový bod, router, IP telefón Cisco) |
-| `class_unknown` | port Cisco IOS, ktorého režim trunku switch neuviedol, pokiaľ za ním nie je práve jedno zariadenie a žiadny sused |
+| `class_unknown` | port Cisco IOS, ktorého režim trunku switch neuviedol, pokiaľ za ním nie je práve jedno zariadenie a žiadny sused; alebo ktorýkoľvek port, keď switch dal iba časť tabuľky, ktorá menuje susedov, trunky alebo agregáciu liniek (keď DENIS nevie ukázať, že jeho vlastná cesta k switchu ide cez iný port, čiastočne prečítaná tabuľka susedov odmieta s `denis_path`) |
 | `behind_port` | každý port, ktorý jediné pravidlo portu nenazýva obyčajným prístupovým portom (uplink, trunk, tam naučené sieťové zariadenia, spanning tree, port označený ako nespravované zariadenie), s počtom a menami toho, čo je za ním |
 
 Tieto porty DENIS **nikdy nenavrhuje** (dialóg reakcie ich uvádza pod *Iba ručne*, s upozornením, nikdy ako
@@ -342,9 +351,9 @@ Cisco IOS poskytuje BRIDGE-MIB po VLAN: komunita `public@20` ukazuje tabuľku VL
 tabuľku VLAN 1 (a IOS neposkytuje tabuľky Q-BRIDGE). Keď switch povie, že je Cisco IOS (`sysObjectID` pod
 1.3.6.1.4.1.9 a `sysDescr` pomenúvajúci IOS, nie NX-OS ani ASA), DENIS vypíše VLAN (CISCO-VTP-MIB, inak prístupové
 VLAN portov) a mapu portov mosta a tabuľku preposielania prečíta raz pre každú, s `<community>@<vlan>`.
-Číta najviac 64 VLAN na čítanie (nastavuje sa pre switch pod *VLAN čítaných na jedno čítanie*, 2 až 512) a najviac 30 sekúnd,
+Číta najviac 64 VLAN na čítanie (nastavuje sa pre switch pod *VLAN prečítané na jedno čítanie*, 2 až 512) a najviac 30 sekúnd,
 zastaví sa po dvoch VLAN za sebou bez odpovede (zariadenie neindexuje podľa komunity) a to, čo vynechalo,
-zaznamená v podrobnostiach switcha (Sieť → Zariadenia) ako neúplné čítanie; obyčajná tabuľka sa používa vždy, keď čítanie po VLAN nič nedá.
+zaznamená v podrobnostiach switcha (Sieť → Sieťové prvky) ako neúplné čítanie; obyčajná tabuľka sa používa vždy, keď čítanie po VLAN nič nedá.
 **Switch s viacerými VLAN sa číta naprieč čítaniami:** VLAN 1 sa číta zakaždým (naposledy, po ostatných: jeho obyčajná tabuľka
 sa číta aj tak, takže mu nikdy neberie čas z čítania pred nimi) a ostatné striedavo, každé čítanie pokračuje tam, kde
 skončilo predchádzajúce (limit alebo 30 sekúnd), takže každá VLAN sa prečíta do niekoľkých čítaní. VLAN, ku ktorým čítanie
@@ -353,7 +362,7 @@ tam, kde je teraz), a podrobnosti switcha hovoria, ktoré VLAN to sú. Keď kaž
 switcha sa počíta ako úplná (poznámka v podrobnostiach switcha, nie neúplné čítanie): akcie s portom a karanténa cez VLAN kvôli tomu
 neodmietajú. Dovtedy (prvé čítania po pridaní switcha alebo aktualizácii) je to neúplné čítanie. Nastavenie
 pre switch vo formulári switcha (`cisco_per_vlan`):
-*Automatic* (predvolené), *Always* alebo *Never*. Ostatné switche sa takto nikdy nečítajú. Otestované na
+*Automaticky* (predvolené), *Always* alebo *Never*. Ostatné switche sa takto nikdy nečítajú. Otestované na
 Catalyst WS-C2960X-48TS-L (IOS 15.2(7)E4) s SNMPv2c a SNMPv3.
 
 ### Cisco IOS: čo switch potrebuje na akcie s portmi
@@ -361,11 +370,11 @@ Catalyst WS-C2960X-48TS-L (IOS 15.2(7)E4) s SNMPv2c a SNMPv3.
 * **SNMPv3:** používateľ na zápis v skupine, ktorej pohľad na zápis obsahuje **oboje**, `ifAdminStatus` (`1.3.6.1.2.1.2.2.1.7`) a
   `vmVlan` (`1.3.6.1.4.1.9.9.68.1.2.2.1.2`), pozri [kroky SNMPv3](#nastavenie-snmpv3-na-switchi-cisco-ios-catalyst-2960-x).
   Len s `ifAdminStatus` v pohľade *Vypnúť port* funguje a *Presunúť port do karanténnej VLAN* na switchi zlyhá.
-* **SNMPv2c:** **SNMP komunita na zápis** vo formulári switcha (*Povoliť DENIS vypínať porty na tomto prepínači*), s
+* **SNMPv2c:** **Zapisovacia SNMP community** vo formulári switcha (*Povoliť DENIS vypínať porty na tomto switchi*), s
   pohľadom na zápis, ktorý obsahuje tie isté dva objekty. **Bez komunity na zápis switch neponúka žiadne akcie s portmi:**
   *Vypnúť port* a *Presunúť port do karanténnej VLAN* jednoducho v dialógu reakcie chýbajú, bez chyby.
   Ak akcie chýbajú, skontrolujte najprv komunitu na zápis.
-* Pre karanténnu VLAN aj samotnú VLAN a zaškrtnutie *I tested this VLAN* (pozri
+* Pre karanténnu VLAN aj samotnú VLAN a zaškrtnutie *Túto VLAN som otestoval* (pozri
   [dialóg reakcie](#dialóg-reakcie-a-karanténa-cez-vlan-41)).
 
 ### Cisco IOS: VLAN, ktoré mlčia
@@ -385,10 +394,10 @@ Niektoré VLAN nedajú tabuľku preposielania, aj keď všetko ostatné funguje.
   snmp-server group <group> v3 priv context vlan- match prefix read <view>
   ```
 
-  **Verified** na Catalyst 2960-X, IOS 15.2(7)E4, SNMPv3, 3. novembra 2026: skupiny `DENIS-RO` a `DENIS-RW` nemali
+  **Overené** na Catalyst 2960-X, IOS 15.2(7)E4, SNMPv3, 3. novembra 2026: skupiny `DENIS-RO` a `DENIS-RW` nemali
   kontext `vlan-`. Po pridaní riadka do nich čítania po VLAN fungovali: čítanie narástlo z 20 na 29 MAC adries
   a VLAN každého zariadenia bola k dispozícii. Pri SNMPv2c je ekvivalentom to, že komunita sa prijíma s
-  `<community>@<vlan>` (documented, neoverené).
+  `<community>@<vlan>` (zdokumentované, neoverené).
 
 Čo DENIS potom robí: prečíta zvyšok. VLAN, ktoré odpovedali, sa používajú ako zvyčajne a podrobnosti switcha pomenúvajú VLAN,
 ktoré neodpovedali. Od 4.2.4 sa akcia s portom odmietne len na porte, ktorý nesie VLAN, ktorú DENIS nevedel prečítať (DENIS
@@ -399,15 +408,15 @@ nevie povedať, čo je tam za ním); každý iný port switcha sa dá vypnúť a
 Príkazy switcha spúšťajte v privilegovanom režime switcha. V príkladoch VLAN 20 zastupuje dotknutú VLAN a
 `192.0.2.2` switch.
 
-| Text v podrobnostiach switcha (Sieť → Zariadenia) | Príčina | Kontrola | Riešenie |
+| Text v podrobnostiach switcha (Sieť → Sieťové prvky) | Príčina | Kontrola | Riešenie |
 |---|---|---|---|
 | „VLANs 20, 30 did not answer their per-VLAN read; the others were read.“ | VLAN nemajú zapnutý port, alebo používateľ na čítanie pre ne nemá kontext | `show vlan brief` (je tam VLAN, ktoré porty), `show interfaces status` (je niektorý z tých portov *connected*), `show spanning-tree vlan 20` (existuje inštancia) | Žiadny zapnutý port: nie je čo opravovať, VLAN sa prečíta, keď v nej bude zariadenie. Porty zapnuté: pridajte riadok `context vlan- match prefix` do skupiny na čítanie (SNMPv3) |
 | „The switch did not answer the per-VLAN reads (VLANs ...)“ | Žiadny kontext VLAN pre tohto používateľa alebo komunitu nefunguje | `show snmp group` (skupina na čítanie potrebuje druhý riadok s `context vlan-`), `show snmp user` (používateľ je v tej skupine) | Pridajte `snmp-server group <RO group> v3 priv context vlan- match prefix read <read view>`; pri SNMPv2c overte, že komunita sa prijíma s `@<vlan>` (test nižšie) |
-| Vypnúť port a Presunúť port do karanténnej VLAN chýbajú v dialógu reakcie | Vo formulári switcha nie je používateľ na zápis (SNMPv3) ani komunita na zápis (SNMPv2c) | Formulár switcha, *Povoliť DENIS vypínať porty na tomto prepínači* | Zadajte používateľa na zápis alebo komunitu na zápis |
+| Vypnúť port a Presunúť port do karanténnej VLAN chýbajú v dialógu reakcie | Vo formulári switcha nie je používateľ na zápis (SNMPv3) ani komunita na zápis (SNMPv2c) | Formulár switcha, *Povoliť DENIS vypínať porty na tomto switchi* | Zadajte používateľa na zápis alebo komunitu na zápis |
 | Presun do karantény zlyhá, Vypnúť port funguje | Pohľad na zápis neobsahuje `vmVlan` | `show snmp view \| include DENIS` (pre pohľad na zápis musia byť uvedené `1.3.6.1.2.1.2.2.1.7` aj `1.3.6.1.4.1.9.9.68.1.2.2.1.2`), `show snmp group` (ktorý pohľad používa skupina na zápis) | Pridajte `snmp-server view <write view> 1.3.6.1.4.1.9.9.68.1.2.2.1.2 included` |
 | „The switch rejected the authentication ...“ | Protokol alebo heslo sa medzi switchom a DENIS líši | `show snmp user` (protokol overovania a súkromia používateľa) | IOS 15.2: SHA-1 a AES-128 v DENIS; zadajte heslá znova |
 | „No answer from the device“ | UDP 161 blokované, zoznam prístupu, nesprávny používateľ alebo komunita, nesprávne heslo súkromia | `show snmp user`, `show snmp group`, zoznam prístupu v nich menovaný | Povoľte adresu servera DENIS v zozname prístupu; skontrolujte používateľa a heslá |
-| *Engine ID changed* | Switch bol vymenený alebo jeho konfigurácia SNMP zresetovaná | `show snmp engineID` | Potvrďte nové engine ID v *Sieť → Zariadenia* (ak sa engine ID zmenilo zámerne, vytvorte používateľov znova) |
+| *Engine ID changed* | Switch bol vymenený alebo jeho konfigurácia SNMP zresetovaná | `show snmp engineID` | Potvrďte nové engine ID v *Sieť → Sieťové prvky* (ak sa engine ID zmenilo zámerne, vytvorte používateľov znova) |
 
 **Test z iného počítača.** Zoznam prístupu povoľuje len server DENIS, preto test spustite tam, alebo do zoznamu prístupu na čas testu pridajte
 adresu testovacieho počítača a potom ju odstráňte. Prechod číta tabuľku preposielania VLAN
@@ -428,7 +437,7 @@ Tie isté dve akcie, test zápisu a čítanie tabuliek portov, MAC a VLAN boli o
 
 ### Vrátenie späť, odchýlka a čo sa oznamuje
 
-* **Povoliť** (*Sieť* → *Reakcia* → *Momentálne blokované systémom DENIS*, alebo karta portu v *Zariadenia*) chce jedno obyčajné potvrdenie a žiadne heslo a
+* **Povoliť** (*Sieť* → *Reakcia* → *Momentálne blokované systémom DENIS*, alebo karta portu v *Sieťové prvky*) chce jedno obyčajné potvrdenie a žiadne heslo a
   funguje, aj keď je ovládanie portov vypnuté. DENIS zapína len porty, ktoré vypol **on** (vlastná účtovná kniha), po kontrole, že
   index stále nesie to isté meno portu.
 * Odstránenie switcha alebo jeho komunity na zápis, kým sú porty, ktoré DENIS vypol, stále vypnuté, si najprv pýta potvrdenie:
@@ -438,8 +447,10 @@ Tie isté dve akcie, test zápisu a čítanie tabuliek portov, MAC a VLAN boli o
   DENIS ho sám nikdy nevypne znova.
 * **Reštarty**: na mnohých switchoch je port vypnutý cez SNMP vypnutý len v bežiacej konfigurácii a po reštarte switcha sa
   zapne, pokiaľ niekto konfiguráciu neuloží. **Blokovanie od DENIS nie je zaručené, že reštart switcha
-  prežije.**
-
+  prežije.** Platí to aj naopak: ak niekto uloží konfiguráciu switcha, kým DENIS drží port vypnutý (alebo v karanténnej
+  VLAN), je to aj v uloženej konfigurácii. DENIS vracia len bežiacu konfiguráciu, takže po neskoršom reštarte môže byť port
+  znova vypnutý (alebo v karanténnej VLAN). Keď DENIS opatrenie uvoľní, konfiguráciu uložte znova. (Najlepší odhad: podľa toho,
+  ako switche uchovávajú konfiguráciu, na switchi neskúšané.)
 * Každé blokovanie, zapnutie, výsledok *nepotvrdené* a odchýlka idú do **každého povoleného výstražného kanála**, bez ohľadu na jeho
   minimálne skóre a režim údržby. Kým platí akákoľvek akcia DENIS, **Stav** zobrazuje upozornenie s ich počtom. Porty, ktoré prvé ovládanie portov (4.0 a 4.1, pred 4.2) vypli, nemajú vlastný koniec: **Stav** ich pomenúva v druhej poznámke, „actions made by DENIS through a route it no longer uses have no end time“, s počtom portov switchov (a blokovaní vytvorených cez vlastnú požiadavku Block konektora, iného takého druhu), a `GET /api/nac` nesie počty ako `without_end`, za lokality, ktoré čitateľ vidí (poznámka počíta každú lokalitu). Každý, kto
   vidí *Sieť*, vidí zoznam portov, ktoré DENIS vypol (kto, kedy); dôvod vidia a zapínať môžu len administrátori.
@@ -455,8 +466,8 @@ Každý switch sa ponúka aj v dialógu reakcie (tlačidlo Reagovať), s dvoma a
   DENIS port znova zapne a uvoľnenie urobí to isté. Je to jedna akcia na fyzický port, na potvrdenie napíšete meno
   portu, port sa tesne pred zmenou prečíta znova a port, ktorý medzitým niekto zapol, sa
   zaznamená ako *removed elsewhere* a znova sa nevypne.
-* **Presunúť port do karanténnej VLAN**. Vo formulári switcha pod *Quarantine by VLAN* zadajte
-  VLAN, ktorú ste postavili pre karanténu (2 až 4094, nie 1002 až 1005), a zaškrtnite *I tested this VLAN*. Bez zaškrtnutia switch
+* **Presunúť port do karanténnej VLAN**. Vo formulári switcha pod *Karanténa cez VLAN* zadajte
+  VLAN, ktorú ste postavili pre karanténu (2 až 4094, nie 1002 až 1005), a zaškrtnite *Túto VLAN som otestoval*. Bez zaškrtnutia switch
   karanténu neponúka. DENIS doň presunie **jeden prístupový port** a späť (Cisco IOS: `vmVlan`; ostatné switche:
   `dot1qPvid`, čo je experimentálne); nikdy nevytvára VLAN, jej DHCP, bránu ani žiadne pravidlo. Zariadenie so statickou adresou a každé
   zariadenie OT sa jednoducho odreže, kým sa port neobnoví. Odmietnuté, nech potvrdíte čokoľvek: trunk alebo člen
@@ -502,7 +513,7 @@ je chyba, nikdy prázdny zoznam: nič sa nezabudne a dopytovacia slučka čaká,
   registru podľa MAC chassis.
 * MAC na prístupových portoch, ktoré **nie sú v registri**, sa len počítajú (mapa povie koľko).
 * **Tabuľka prečítaná napoly (4.5).** Keď switch prestane odpovedať uprostred tabuľky (zaneprázdnený, strata paketov po
-  opakovaniach), tabuľka sa označí ako prečítaná len čiastočne (štítok *Incomplete data*), každá akcia s portom na tomto switchi je
+  opakovaniach), tabuľka sa označí ako prečítaná len čiastočne (štítok *Neúplné údaje*), každá akcia s portom na tomto switchi je
   kvôli nej odmietnutá a zariadenie z nej umiestnené nie je isté. Tabuľka preposielania Q-BRIDGE, ktorá zlyhala napoly, sa
   nenahradí BRIDGE-MIB (ktorý mnohé takéto switche vyplnia len pre jednu VLAN). Čítanie sa aj tak uloží.
 * **Switch, ktorý sa chvíľu nečítal (4.5).** Keď switch, ktorý DENIS čítal nedávno, vidí zariadenie, switch naposledy čítaný viac ako
@@ -511,12 +522,16 @@ je chyba, nikdy prázdny zoznam: nič sa nezabudne a dopytovacia slučka čaká,
 * **Port nájdený len podľa čísla (4.5).** Keď oznámenie LLDP neuvádza port, ktorý DENIS vie spárovať podľa mena, a port sa nájde
   len podľa lokálneho čísla portu LLDP (ifIndex len na niektorých switchoch), zariadenie sa tam ukáže, ale nikdy ako umiestnenie,
   o ktorom je DENIS istý (`via: lldp_number`, dôvod `location_by_number`).
+* **Naučené na porte, ktorý switch nepomenoval (4.10.1).** Keď má druhý, nedávno čítaný switch zariadenie samotné na
+  porte, ktorý nepriradil k rozhraniu, zariadenie môže byť zapojené tam: umiestnenie na prvom switchi sa ukáže, ale
+  DENIS si ním nie je istý (dôvod `no_ifindex`). Nepomenovaný port, na ktorom sú aj iné zariadenia, vedie inam a
+  nepočíta sa.
 * **Prenesené VLAN Cisco (4.5).** Položky VLAN, ku ktorej jedno čítanie nedošlo, sa preberajú z predchádzajúceho čítania len vtedy,
   keď to čítanie čítalo to isté zariadenie (chassis id, meno, sysObjectID) a je najviac tri hodiny staré. Inak sa VLAN
   počíta ako neprečítaná a akcie s portom na jej portoch sú odmietnuté.
 * **Tiché zariadenie, ktoré switch zabudol (4.6.0).** Switch po čase starnutia (často
   päť minút) zahodí MAC adresu, ktorá nič neposiela, takže televízor alebo prijímač, ktorý je zapnutý, ale tichý, by stratil svoj port na mape a nakreslil by sa pod
-  bránou ako „neumiestnený“. Mapa ho potom nakreslí na porte, na ktorom bol naposledy naozaj videný, označený *last seen on this port*
+  bránou ako „neumiestnený“. Mapa ho potom nakreslí na porte, na ktorom bol naposledy naozaj videný, označený *naposledy videné na tomto porte*
   (`via: "remembered"` v `GET /api/topology`), keď platí všetko toto:
   * DENIS sám videl zariadenie v sieti za posledných 15 minút (zachytávanie, ARP, DHCP alebo agent). Pamäť nikdy
     zariadenie nerobí prítomným; zariadenie, ktoré DENIS za posledných 15 minút nevidel, sa tam nenakreslí.
@@ -600,12 +615,12 @@ len farbou):
   sa kreslí za krabičkou značky (od 4.6.2; predtým sa to z mapy stratilo).
 
 Firewall, ktorý DENIS číta aj ako switch, alebo ktorého rozhrania sú v registri jedno zariadenie, je jedna krabička. Kde si DENIS nie je istý, povie
-to pod **Kde si DENIS nie je istý** a ponúkne voľby (*Áno, to je správne*, *Vyberiem kábel sám…*, *Switch alebo
+to pod **Kde si DENIS nie je istý** a ponúkne voľby (*Áno, je to správne*, *Vybrať kábel sám…*, *Switch alebo
 prístupový bod, ktorý DENIS nečíta*, *Zdieľaný stolový switch alebo hub*); odhad nikdy nepredkladá ako fakt.
 
 **Oprava kábla** (administrátori): na mape stlačte **Pridať kábel…** (alebo ťahajte z bodky pod krabičkou), kliknite na prvé zariadenie, kliknite
 na druhé; dialóg uprostred mapy, *Ktoré porty sú prepojené?*, si vypýta dva porty (zo zoznamu switcha) a
-poznámku a vy stlačíte *Potvrdiť kábel* (Esc alebo *Zrušiť* kábel znova odstráni). Krok 5 nastavenia, *Káble, o ktorých si DENIS nie je istý*, vás pošle na mapu
+poznámku a vy stlačíte *Potvrdiť kábel* (Esc alebo *Zrušiť* kábel znova odstráni). Krok 5 nastavenia, *Káble, ktorými si DENIS nie je istý*, vás pošle na mapu
 a späť. Ručne nakreslený kábel vždy vyhráva nad každým odhadom medzi tým istým zariadením alebo na tom istom porte, uloží sa pre každého
 administrátora, prežije reštart, zapíše sa do auditného záznamu so starou a novou hodnotou a vracia sa späť cez **Odstrániť kábel**
 na paneli kábla. Keď zariadenie samo oznamuje
@@ -617,19 +632,19 @@ Od 4.5 je každá zmena káblov, značiek portov (nespravovaný, zrkadlový), po
 vrstiev jeden krok čítaj-zmeň-zapíš: dvaja administrátori meniaci rôzne položky si obaja ponechajú zmenu a uložený
 zoznam, ktorý sa nedá prečítať, zmenu odmietne (500), namiesto aby všetko prepísal prázdnym zoznamom.
 
-Nastavenie (Sieť → Nastavenie siete, krok 5, *Káble, o ktorých si DENIS nie je istý*) z nich kladie otázky a vypisuje *Siete a firewally* (ktorý firewall smeruje ktorú
+Nastavenie (Sieť → Nastavenie siete, krok 5, *Káble, ktorými si DENIS nie je istý*) z nich kladie otázky a vypisuje *Siete a firewally* (ktorý firewall smeruje ktorú
 sieť a či DENIS tiež vidí, že je bránou tejto siete). API je `GET /api/topology/relations`, `POST /api/topology/links`
 a `DELETE /api/topology/links/{id}` (pozri referenciu API).
 
 ### Ručné umiestnenie portu (experimentálne)
 
-Niektoré switche nevedia povedať, ktorá MAC adresa je na ktorom porte. **D-Link DGS-1100-08V2** (firmvér 1.00.015) je jeden taký: cez SNMP sprístupňuje len skupinu system a `ifTable`/`ifXTable`. Neodpovedá na BRIDGE-MIB, Q-BRIDGE-MIB (žiadna tabuľka preposielania, žiadne objekty VLAN) ani LLDP, hoci zápis `ifAdminStatus` funguje. Je to obmedzenie modelu, nie DENIS. DENIS potom na ňom odmieta každú akciu s portom („no forwarding table“), čo je správne a predtým to nechávalo administrátora bez možností.
+Niektoré switche nevedia povedať, ktorá MAC adresa je na ktorom porte. **D-Link DGS-1100-08V2** (firmvér 1.00.015) je jeden taký: cez SNMP sprístupňuje len skupinu system a `ifTable`/`ifXTable`. Neodpovedá na BRIDGE-MIB, Q-BRIDGE-MIB (žiadna tabuľka preposielania, žiadne objekty VLAN) ani LLDP, hoci zápis `ifAdminStatus` funguje. Je to obmedzenie modelu, nie DENIS. DENIS potom na ňom odmieta každú akciu s portom („bez tabuľky preposielania“), čo je správne a predtým to nechávalo administrátora bez možností.
 
 Administrátor môže namiesto toho povedať „toto zariadenie je na porte N“:
 
-* **Kde.** V paneli zariadenia, v *Miesto a reakcia*, **Umiestniť ručne…** (switch, port zo zoznamu obyčajných prístupových portov s linkou, zobrazených s rolou, a poznámka). Panel potom ukazuje **umiestnené ručne** s tým, kto to urobil a kedy to skončí, a **Zmeniť**, **Potvrdiť znova** a **Zmazať**. *Sieť → Zariadenia* ukazuje **Umiestnené ručne…** (v ponuke **⋯** riadka a v jeho podrobnostiach) pri switchi bez tabuľky preposielania, so zoznamom jeho umiestnení (potvrdiť znova, zmazať). API je `GET/PUT /api/switches/{id}/manual-ports` a `DELETE …/{entry}`; nastavenie vyžaduje administrátora, ktorý smie konať, a každá zmena sa audituje (`nac.manual_port.set`, `nac.manual_port.clear`).
-* **Len kde DENIS nemá lepšie slovo.** Umiestnenie je odmietnuté, keď switch hlási tabuľku preposielania (nikdy sa neprepíše; ak sa neskôr objaví, umiestnenie sa ignoruje), keď sa switch nedávno nečítal, keď port nie je obyčajný prístupový port s linkou a ničím, čo by sa ohlasovalo (nie uplink, trunk, agregácia liniek, port pre správu ani port so susedom LLDP či CDP), keď je zariadením samotný DENIS, brána, DNS či adresárový server alebo Nezasahovať, alebo keď switch, ktorý vie viac, hovorí, že zariadenie je inde. Pri dvoch zariadeniach na jednom porte musí administrátor povedať, že zdieľanie je zamýšľané.
-* **Čo dovoľuje.** Len **vypnutie** portu. Presun VLAN je pri takom porte odmietnutý (potrebuje to, čo o VLAN portu hovorí switch). V pláne sa odmietnutie „no forwarding table“ zmení na **jedno upozornenie, ktoré treba zaškrtnúť** („{who} placed a device on this port by hand on {date}. DENIS cannot verify what is on this port.“), napísaný názov portu zostáva a umiestnené zariadenie sa počíta v „čo to odreže“, takže sám DENIS, brána a zariadenia Nezasahovať sú odmietnuté ako pri každom porte.
+* **Kde.** V paneli zariadenia, v *Miesto a reakcia*, **Umiestniť ručne…** (switch, port zo zoznamu obyčajných prístupových portov s linkou, zobrazených s rolou, a poznámka). Panel potom ukazuje **umiestnené ručne** s tým, kto to urobil a kedy to skončí, a **Zmeniť**, **Potvrdiť znova** a **Zmazať**. *Sieť → Sieťové prvky* ukazuje **Umiestnené ručne…** (v ponuke **⋯** riadka a v jeho podrobnostiach) pri switchi bez tabuľky preposielania, so zoznamom jeho umiestnení (potvrdiť znova, zmazať). API je `GET/PUT /api/switches/{id}/manual-ports` a `DELETE …/{entry}`; nastavenie vyžaduje administrátora, ktorý smie konať, a každá zmena sa audituje (`nac.manual_port.set`, `nac.manual_port.clear`).
+* **Len kde DENIS nemá lepšie slovo.** Umiestnenie je odmietnuté, keď switch hlási tabuľku preposielania (nikdy sa neprepíše; ak sa neskôr objaví, umiestnenie sa ignoruje), keď sa switch nedávno nečítal, keď port nie je obyčajný prístupový port s linkou a ničím, čo by sa ohlasovalo (nie uplink, trunk, agregácia liniek, port pre správu ani port so susedom LLDP či CDP), keď je zariadením samotný DENIS, brána, DNS či adresárový server (podľa typu, ktorý ste mu dali) alebo Nezasahovať, alebo keď switch, ktorý vie viac, hovorí, že zariadenie je inde. Pri dvoch zariadeniach na jednom porte musí administrátor povedať, že zdieľanie je zamýšľané.
+* **Čo dovoľuje.** Len **vypnutie** portu. Presun VLAN je pri takom porte odmietnutý (potrebuje to, čo o VLAN portu hovorí switch). V pláne sa odmietnutie „bez tabuľky preposielania“ zmení na **jedno upozornenie, ktoré treba zaškrtnúť** („{who} placed a device on this port by hand on {date}. DENIS cannot verify what is on this port.“), napísaný názov portu zostáva a umiestnené zariadenie sa počíta v „čo to odreže“, takže sám DENIS, brána a zariadenia Nezasahovať sú odmietnuté ako pri každom porte.
 * **Ako dlho platí.** 30 dní (koniec sa ukazuje; jedným kliknutím sa potvrdí znova) a nie po zmene linky portu: DENIS číta `ifLastChange` a odmietne umiestnenie urobené pred poslednou zmenou linky, alebo keď ho switch neuvádza. Odmietne sa, keď port nemá linku a keď je sám DENIS za switchom (iný switch učí DENIS na porte, ktorý vedie k nemu), pretože potom by ktorýkoľvek port mohol byť cestou k DENIS. Je **experimentálne**: ako každá nová akcia potrebuje druhý laboratórny prepínač a ako vždy núdzový vypínač, hodinový limit a heslo.
 * **Tesne pred zápisom.** Switch sa prečíta znova; linka, susedia, vek a zmena linky sa posúdia znova a `ifAdminStatus` sa prečíta a prečíta späť ako pri každej akcii s portom. Nie je s čím porovnať tabuľku preposielania, preto obvyklé porovnanie „za portom sú stále tie isté zariadenia“ nahrádzajú tieto kontroly.
 
@@ -639,7 +654,7 @@ Administrátor môže namiesto toho povedať „toto zariadenie je na porte N“
 
 DENIS drží ohraničenú históriu toho, kde bola ktorá MAC videná (po switchi, porte a VLAN), a záznam zmien a zmene verí
 len vtedy, keď sa **dve po sebe idúce čítania zhodnú**, takže jedno nestabilné čítanie nikdy nič nevyvolá. Port alebo VLAN možno
-**sledovať** (*Sledovať* na karte portu v *Sieť* → *Zariadenia*; len administrátori, najviac 64 z každého, porty podľa ifIndex, takže sa ponúka
+**sledovať** (*Sledovať* na karte portu v *Sieť* → *Sieťové prvky*; len administrátori, najviac 64 z každého, porty podľa ifIndex, takže sa ponúka
 len pri switchoch, ktoré odpovedali mapou portov mosta). Čítajú to štyri detekčné pravidlá, pozri
 [Detekčné pravidlá](detection-rules.md): `port_move`, `new_on_port` (len sledované porty a VLAN), `vlan_change` a
 `fingerprint_changed` (ktoré switch vôbec nepotrebuje). Zmeny konfigurácie na úrovni portu (PVID, administratívny stav zmenený
@@ -654,22 +669,22 @@ už nedá prečítať. Je **experimentálne**: bolo testované len proti náhrad
 skutočnému (pozri [Čo je overené a čo nie](#čo-je-overené-a-čo-nie)). V tejto verzii to znamená:
 
 * **Vypnuté pre switch, ktorý tam bol pred aktualizáciou**, kým ho administrátor nezapne. Jeho riadok v *Sieť* →
-  *Zariadenia* hovorí „Off. DENIS reads the ports of this switch but not how busy they are.“ s **Zapnúť**. Karta nad
+  *Sieťové prvky* hovorí „Vypnuté. DENIS číta porty tohto prepínača, ale nie ich vyťaženie.“ s **Zapnúť**. Karta nad
   tabuľkou (*Prevádzka a chyby*, len administrátori celej inštalácie) ponúka **Zapnúť pre všetky**, **Vybrať…**
   a **Nechať vypnuté** pre každý switch, o ktorom ešte nikto nerozhodol, a [sprievodca nastavením](quickstart.md#2a-sprievodca-nastavením-váš-prvý-pohľad-na-sieť)
-  ukazuje krok *Turn on traffic and error counters*, kým nejaký je. *Nechať vypnuté* je tiež rozhodnutie: tieto
+  ukazuje krok *Zapnúť počítadlá prevádzky a chýb*, kým nejaký je. *Nechať vypnuté* je tiež rozhodnutie: tieto
   switche kartu opustia a každý sa dá neskôr zapnúť vo svojom riadku.
-* **Zapnuté pre switch pridaný neskôr**: zaškrtnutie *Čítať počítadlá prevádzky a chýb (len čítanie)* je vo formulári pridania
+* **Zapnuté pre switch pridaný neskôr**: zaškrtnutie *Čítať počítadlá prevádzky a chýb (len na čítanie)* je vo formulári pridania
   už nastavené. Odškrtnite ho, aby počítadlá tohto switcha zostali vypnuté.
-* **Len čítanie.** DENIS posiela len požiadavky na čítanie (`GET`, `GETNEXT`, `GETBULK`) s komunitou na čítanie alebo používateľom na čítanie;
+* **Iba na čítanie.** DENIS posiela len požiadavky na čítanie (`GET`, `GETNEXT`, `GETBULK`) s komunitou na čítanie alebo používateľom na čítanie;
   na switch sa pre to nič nezapisuje a prístupové údaje na zápis sa nikdy nepoužijú.
-* **Asi o 30 požiadaviek na čítanie viac na čítanie** (best guess: závisí od počtu portov a od toho, koľko riadkov
+* **Asi o 30 požiadaviek na čítanie viac na čítanie** (najlepší odhad: závisí od počtu portov a od toho, koľko riadkov
   switch dá do jednej odpovede), len na adresu správy switcha, vnútri obyčajného čítania a s vlastným časovým
   limitom 5 sekúnd.
 * **Číta tento server DENIS**, zo správcovskej siete, nikdy agent vzdialenej lokality. Switch na vzdialenej
   lokalite sa prečíta, len ak má tento server trasu alebo VPN k jeho adrese správy (a firewall medzi nimi prepúšťa UDP
   port 161 z tohto servera). Konzola to hovorí ako „Read from this DENIS server“ pri každom switchi a, pri switchi
-  viazanom na vzdialenú lokalitu, „This server needs a route or a VPN to the switch's management address.“
+  viazanom na vzdialenú lokalitu, „Tento server potrebuje trasu alebo VPN k správcovskej adrese prepínača.“
 * **Predvolene história 8 dní** vzoriek (1 až 30) a od 4.6.0 hodinové údaje až na rok, pozri
   [História a jej veľkosť](#história-a-jej-veľkosť).
 * **Prahy sú v tejto verzii pevné** a nie sú nastaveniami: chyby v 3 z posledných 4 dobrých čítaní, využitie na
@@ -680,7 +695,7 @@ skutočnému (pozri [Čo je overené a čo nie](#čo-je-overené-a-čo-nie)). V 
 ### Čo sa číta
 
 Štandardný IF-MIB cez SNMP v2c a v3 (RFC 2863) s dobou behu switcha (RFC 3418 a RFC 2790, kde ju switch
-má). Identifikátory sú tie z textov MIB (documented); ktoré z nich daný model naozaj ponúka, sa nevie,
+má). Identifikátory sú tie z textov MIB (zdokumentované); ktoré z nich daný model naozaj ponúka, sa nevie,
 kým sa neprečíta skutočný switch.
 
 | Objekt | Na čo |
@@ -703,13 +718,13 @@ staré asi 4 minúty (pozri *Jedna cesta pre každé čítanie*), takže **Nač�
 **32-bitové počítadlá.** 32-bitové bajtové počítadlo sa po 4 GiB začína znova od nuly a DENIS nevidí, ako často sa
 to medzi dvoma čítaniami stalo. Takému počítadlu verí len vtedy, keď je čas medzi dvoma čítaniami pod polovicou
 toho, čo port potrebuje pri plnej rýchlosti na dopočítanie po vrchol. Pri predvolenom intervale 5 minút to platí len pre
-port 10 Mbit/s; rýchlejší port s 32-bitovými počítadlami hlási iba „Not offered by this switch“ (vypočítané z pravidla v
-kóde, documented). Väčšina spravovateľných switchov má 64-bitové počítadlá (best guess).
+port 10 Mbit/s; rýchlejší port s 32-bitovými počítadlami hlási iba „Tento prepínač to neponúka“ (vypočítané z pravidla v
+kóde, zdokumentované). Väčšina spravovateľných switchov má 64-bitové počítadlá (najlepší odhad).
 
 ### Čo port ukazuje
 
 Otvorený riadok switcha vypisuje jeho rozhrania v štyroch skupinách: **Porty** (fyzické), **Agregácie liniek**,
-**Rozhrania VLAN** a **Ostatné rozhrania** (most, tunel, loopback a každý typ, ktorý DENIS nepozná). Porty a agregácie
+**Rozhrania VLAN** a **Iné rozhrania** (most, tunel, loopback a každý typ, ktorý DENIS nepozná). Porty a agregácie
 liniek si držia históriu; VLAN a ostatné rozhrania ukazujú len aktuálne čítanie. Port bez popisu na
 switchi ukazuje len meno (bez prázdnych zátvoriek). *Zobraziť ako tabuľku* dáva to isté ako tabuľku s triediteľnými stĺpcami.
 
@@ -722,8 +737,8 @@ keď sa nevie rýchlosť). Chyby a zahodenia sú počty medzi dvoma čítaniami.
 Kliknutím na port sa otvorí jeho karta: aktuálne hodnoty (pod „Teraz“ alebo „Posledné známe hodnoty (nie aktuálne)“), grafy
 **Posledných 24 hodín** a **Posledných 7 dní**, zmeny, ktoré DENIS na porte videl (linka hore a dole, zapnutý a vypnutý, rýchlosť),
 zapojené zariadenia (tiché zariadenie, ktoré si mapa na tomto porte len pamätá, je uvedené zvlášť pod **Naposledy videné tu**:
-switch ho teraz neuvádza a ovládanie vypnutia portu nad ním koná na tom, čo je zapojené teraz) a **Upozorni ma, keď
-táto linka vypadne**.
+switch ho teraz neuvádza a ovládanie vypnutia portu nad ním koná na tom, čo je zapojené teraz) a **Upozorniť ma, keď sa táto linka
+preruší**.
 
 ### Keď hodnota nie je známa
 
@@ -753,12 +768,12 @@ za ním sú dole: tento server nedostal odpoveď a to je všetko, čo vie.
 počítadlá začali odznova, zoznam portov sa zmenil, nevierohodné, priveľa času od predchádzajúceho čítania, prečítané čiastočne, preskočené,
 neponúka sa, meria sa) a čas posledného platného merania pred ním. Port bez linky je nameraná
 nula, nie medzera („Bez linky“). Úsek dlhší ako tri kroky grafu, v ktorom sa switch vôbec nečítal, je
-„Loss of monitoring: the switch was not read from this server“. 24-hodinový graf má kroky po 5 minútach, 7-dňový graf
+„Výpadok sledovania: prepínač sa z tohto servera nečítal“. 24-hodinový graf má kroky po 5 minútach, 7-dňový graf
 po 35 minútach.
 
 ### Sledovanie linky
 
-Na karte portu administrátor celej inštalácie zaškrtne **Upozorni ma, keď táto linka vypadne** (najviac 64 liniek
+Na karte portu administrátor celej inštalácie zaškrtne **Upozorniť ma, keď sa táto linka preruší** (najviac 64 liniek
 na switch; fyzické porty a agregácie liniek, vrátane uplinkov). DENIS potom povie, že linka je dole, pri dvoch
 čítaniach za sebou, a znova, že je hore, pri dvoch čítaniach za sebou („Obnovené po …“). Port, ktorý niekto vypol,
 nie je porucha: otvorené oznámenie preň sa stiahne bez „obnovené“. Sledovanie sa drží čísla a mena portu:
@@ -772,7 +787,7 @@ sú samostatný zoznam.
 Zvončekom a vašimi kanálmi idú tri udalosti, rovnako ako pri rozhraní zachytávania, ktoré vypadne: **sledovaná
 linka je dole**, **switch sa reštartoval** (raz za reštart, len keď sa doba behu vrátila dozadu a dôkazy sú silné, pozri
 nižšie) a **switch sa nedá prečítať z tohto servera** (po troch naplánovaných zlyhaných čítaniach za sebou; zavrie sa
-prvým dobrým čítaním). Dve značky, **chyby** a **vyťaženie**, sa ukazujú v Zariadeniach a na Prehľade a idú len do
+prvým dobrým čítaním). Dve značky, **chyby** a **silne vyťažený**, sa ukazujú v Sieťových prvkoch a na Prehľade a idú len do
 zvončeka, pre editorov a administrátorov. Čísla a celá tabuľka sú v [Podmienkach zdravia
 portov](#podmienky-zdravia-portov-460).
 
@@ -789,7 +804,7 @@ a značky portov. Položky sú v skupinách, vždy v tomto poradí: bezpečnostn
 a poznámky (neúplné správy lokality sú medzera v údajoch, switch, ktorý tento server nevie prečítať, je monitorovanie). Na
 skupinu sa ukazujú najviac tri riadky a celkovo sedem; **Zobraziť všetko** pod skupinou otvorí jej zvyšok. Každý riadok hovorí
 závažnosť, čo sa stalo, jeho stav, odkedy a **Otvoriť**; kliknutím na riadok sa ukážu podrobnosti: kde, odkedy,
-ako to DENIS vie („Read over SNMP from this DENIS server“, posledný pokus a posledné platné čítanie) a ďalší
+ako to DENIS vie („Čítané cez SNMP z tohto servera DENIS“, posledný pokus a posledné platné čítanie) a ďalší
 krok. Switch, ktorý tento server nevie prečítať, je **Loss of monitoring**: stav samotného switcha sa nevie a podmienky portov toho
 switcha sa zbalia do tohto jedného riadka. Prázdny zoznam hovorí, čo sa sleduje a čo nie (prečítané switche, koľko
 s počítadlami, sledované linky, hlásiace lokality), nie „všetko v poriadku“. Každý vidí len lokality, ktoré smie čítať. Odpoveď
@@ -802,7 +817,7 @@ dôsledkom alebo šumom; incident označený „na kontrolu“ je stále taký, 
 ktorý je pozastavený alebo má vypnuté zdravie portov, sa nevypisujú: taký switch je „Nemonitorovaný“. Keď sa zoznam kontrol služieb
 nedá prečítať, hovorí to jeden riadok, namiesto toho, aby neukázal žiadnu kontrolu.
 
-Stránka **Stav** má tabuľku **Čítania switchov**: pre každý switch posledné čítanie, posledné dobré, ako meškajú
+Stránka **Stav** má tabuľku **Čítania prepínačov**: pre každý switch posledné čítanie, posledné dobré, ako meškajú
 čítania, zlyhania za sebou, čo sa stalo s počítadlami a posledných 24 hodín v číslach, s upozorneniami, keď sa switch nedá
 prečítať, keď čítania meškajú, keď sa počítadlá preskakujú alebo neponúkajú a keď politika čítanie nedovolí
 ([Prevádzka](operations.md#varovania-stavu-ktoré-ukazujú-na-údaje-ktoré-nevidíte)).
@@ -811,55 +826,60 @@ prečítať, keď čítania meškajú, keď sa počítadlá preskakujú alebo ne
 
 So zapnutým zdravím portov čítanie žiada aj vlastné údaje switcha (len na čítanie, v tom istom čítaní, vo vlastnej fáze
 s limitom 3 sekundy, ktorý je vnútri času, ktorý počítadlá už mali, jedno opakovanie na požiadavku a najviac 256 riadkov
-z ktorejkoľvek tabuľky). Ktoré z nich daný switch ponúka, je **best guess**: identifikátory sú tie z textov MIB
-(documented) a nič nebolo prečítané zo skutočného switcha.
+z ktorejkoľvek tabuľky). Ktoré z nich daný switch ponúka, je **najlepší odhad**: identifikátory sú tie z textov MIB
+(zdokumentované) a nič nebolo prečítané zo skutočného switcha.
 
 | Údaj | Pýta sa v tomto poradí | Objekt |
 |---|---|---|
 | Zaťaženie procesora | len od switcha, ktorý DENIS rozpozná ako Cisco: `cpmCPUTotal5minRev` (CISCO-PROCESS-MIB, `1.3.6.1.4.1.9.9.109.1.1.1.1.8`); potom `hrProcessorLoad` (HOST-RESOURCES-MIB, priemer cez procesory); potom `100 - ssCpuIdle` (UCD-SNMP-MIB) | percentá |
-| Využitie pamäte | len od switcha Cisco: pool 1, „Processor“, z CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` a `Free`; na IOS XE môže opisovať len pool jedného procesu, best guess); potom riadky `hrStorageRam` z `hrStorageTable`; potom `memTotalReal` a `memAvailReal` (UCD-SNMP-MIB) | percentá z celku |
+| Využitie pamäte | len od switcha Cisco: pool 1, „Procesor“, z CISCO-MEMORY-POOL-MIB (`ciscoMemoryPoolUsed` a `Free`; na IOS XE môže opisovať len pool jedného procesu, najlepší odhad); potom riadky `hrStorageRam` z `hrStorageTable`; potom `memTotalReal` a `memAvailReal` (UCD-SNMP-MIB). Switch, na ktorom beží Linux s net-snmp, počíta vyrovnávacie pamäte a cache ako použité; DENIS ich odčíta tam, kde ich switch uvádza (`Memory buffers`, `Cached memory`, `memBuffer`, `memCached`; od 4.10.1, najlepší odhad) | percentá z celku |
 | Doba behu | `sysUpTime` a `hrSystemUptime`, ktoré už bralo každé čítanie | od 4.6.0 zobrazovaná ako údaj |
 
 Konzola ukazuje údaj so zdrojom, ktorý odpovedal (`GET /api/switches/{id}/device-health` ho uvádza pod
-`sources`). Údaj, ktorý switch neponúka, je „Not offered by this switch“ a nič sa neposudzuje. Údaj, ktorý
+`sources`). Údaj, ktorý switch neponúka, je „Tento prepínač to neponúka“ a nič sa neposudzuje. Údaj, ktorý
 sa tentoraz nepodarilo prečítať (vypršal čas, switch zmĺkol), je „neznámy“: otvorená značka zosivie a zhasnutá
 zostane zhasnutá. Ani jedno sa nikdy neukáže ako 0 % a ani jedno nehovorí, že switch je dole.
 
 **Čítanie tabuľky zvyšuje zaťaženie procesora switcha** (Cisco to dokumentuje pre veľké tabuľky SNMP; pre ostatné
-značky best guess), takže údaj odobratý počas čítania zahŕňa aj vlastné čítanie DENIS. Preto sa uprednostňuje 5-minútový údaj a
+značky najlepší odhad), takže údaj odobratý počas čítania zahŕňa aj vlastné čítanie DENIS. Preto sa uprednostňuje 5-minútový údaj a
 preto je `cpu_high` **značka** (len zvonček, nikdy správa do kanála): procesor na alebo nad 90 % v 3 z posledných 4
 čítaní, ktoré ho poznali, končí, keď sú všetky 4 pod 80 %. `mem_high` je rovnaký s 90 % a 85 %. Prahy sú
 v 4.6.0 pevné.
 
 ### Napájanie cez Ethernet (4.6.0)
 
-Ak switch ponúka POWER-ETHERNET-MIB (RFC 3621, documented; ktoré modely ho implementujú, je best guess), čítanie žiada
+Ak switch ponúka POWER-ETHERNET-MIB (RFC 3621, zdokumentované; ktoré modely ho implementujú, je najlepší odhad), čítanie žiada
 aj výkon, stav, spotrebu a prah využitia každej skupiny PoE a, len keď nejaká skupina je, stav detekcie a triedu
 každého portu PoE.
 
 * **Stav a trieda, nie watty.** Štandardný MIB nemá údaj o výkone jedného portu, preto DENIS ukazuje stav portu PoE
-  (vypnutý, hľadá, dodáva napájanie, porucha, test, iná porucha) a triedu a povie to (documented).
+  (vypnutý, hľadá, dodáva napájanie, porucha, test, iná porucha) a triedu a povie to (zdokumentované).
 * **`poe_fault`** (značka, len zvonček): port hlási poruchu, kým je jeho napájanie zapnuté, pri 2 čítaniach za sebou.
-  **`poe_budget`** (značka, len zvonček): napájací zdroj hlási poruchu, alebo je jeho využitie na alebo nad vlastným prahom
-  switcha (90 % výkonu, keď žiadny nedáva) v 3 z posledných 4 čítaní.
-* **Ktorý port to je?** RFC 3621 nehovorí, ako port PoE (skupina a číslo) súvisí s rozhraním. DENIS ho priradí
-  len vtedy, keď práve jeden názov fyzického rozhrania končí na `/<port>` v rámci daného modulu, alebo keď má switch jednu skupinu
-  a toľko portov PoE ako fyzických portov; inak sa port PoE uvedie pod vlastným číslom a nepriradí sa. Každá
-  odpoveď hovorí, ako bol priradený (`name` alebo `position`), a je to **best guess** (overené len proti náhrade).
+  **`poe_budget`** (značka, len zvonček): napájací zdroj hlási poruchu, alebo je využitie jednej skupiny PoE (často
+  jeden člen stohu) na alebo nad vlastným prahom tej skupiny (90 % jej výkonu, keď žiadny nedáva) v 3 z posledných 4
+  čítaní. Zobrazené watty sú súčtom skupín; značka sa posudzuje po skupinách, takže plného člena neskryjú ostatné. Po
+  jednej sa posudzujú aj skupiny, ktoré výkon zdieľajú (najlepší odhad).
+* **Ktorý port to je?** RFC 3621 nehovorí, ako port PoE (skupina a číslo) súvisí s rozhraním. DENIS ho priradí len
+  vtedy, keď práve jeden názov fyzického rozhrania končí na `/<port>` v rámci daného modulu (z viacerých ten, ktorý
+  patrí vstavaným portom, `1/0/5`, a nie `1/1/5`), alebo keď má switch jednu skupinu a toľko portov PoE ako fyzických
+  portov; inak sa port PoE uvedie pod vlastným číslom a nepriradí sa. Každá odpoveď hovorí, ako bol priradený (`name`
+  alebo `position`), a je to **najlepší odhad** (overené len proti náhrade).
 * Switch bez PoE odpovedá „neponúka sa“, nie chybou. `GET /api/switches/{id}/poe` odpovedá `200` s
   `"offered": false`.
 
 ### Linka, ktorá sa stále mení (4.6.0)
 
 Čítanie zaznamená **zmenu linky** portu, keď sa jeho stav linky líši od predchádzajúceho čítania, alebo keď sa vlastný
-čas „poslednej zmeny“ posunul a switch sa pritom nereštartoval (oba stĺpce sú IF-MIB, RFC 2863, documented). Porovnávajú sa surové čísla
-hodín switcha, takže reštart alebo pretečené počítadlo doby behu je „žiadny dôkaz“, nikdy zmena (verified).
+čas „poslednej zmeny“ posunul a switch sa pritom nereštartoval (oba stĺpce sú IF-MIB, RFC 2863, zdokumentované). Porovnávajú sa surové čísla
+hodín switcha, takže reštart alebo pretečené počítadlo doby behu je „žiadny dôkaz“, nikdy zmena (overené).
 Linka, ktorá medzi dvoma čítaniami trikrát odskočila, je **jedna** zaznamenaná zmena, viac čítanie nevidí.
 
 * Karta portu ukazuje **počet zmien linky za posledných 24 hodín**.
-* Pre linku, ktorú sledujete, sa podmienka **`flapping`** otvorí pri 3 zaznamenaných zmenách za 60 minút a zavrie, keď 60 minút
-  prejde bez jedinej (zvonček a kanály). Pred 4.6.0 linka, ktorá medzi čítaniami odskakovala, neotvorila nič; či
-  počet zodpovedá tomu, čo by človek na skutočnom switchi nazval flapovaním, je best guess.
+* Pre linku, ktorú sledujete, sa podmienka **`flapping`** otvorí pri 3 zaznamenaných zmenách za 60 minút a zavrie, keď
+  60 minút prejde bez jedinej (zvonček a kanály). Switch, ktorý sa číta zriedkavejšie než každých 10 minút, sa
+  namiesto toho posudzuje podľa posledných 6 čítaní, lebo jedno čítanie zaznamená jednu zmenu. Pred 4.6.0 linka, ktorá
+  medzi čítaniami odskakovala, neotvorila nič; či počet zodpovedá tomu, čo by človek na skutočnom switchi nazval
+  flapovaním, je najlepší odhad.
 
 ### História a jej veľkosť
 
@@ -867,7 +887,7 @@ Drží sa dvojaká história.
 
 * **Vzorky**, čísla prevádzky a chýb z každého čítania a záznam každého čítania: predvolene **8 dní**, 1 až
   30, každú hodinu premazávané vlastnou dobou (nezávislou od doby pre udalosti a upozornenia). Doba je
-  `port_history_days`, nastavuje sa pod *Uchovávanie údajov* v konzole alebo cez `PUT /api/retention`.
+  `port_history_days`, nastavuje sa pod *Retencia dát* v konzole alebo cez `PUT /api/retention`.
 * **Hodinové údaje** (4.6.0), pre dlhú históriu, ktorá nestojí riadok na port a čítanie: `port_hourly` a
   `switch_hourly` držia jeden riadok na port a hodinu (prevádzka, chyby, koľko sekúnd bolo dobrých alebo neznámych, zmeny linky
   a najvyššie využitie) a jeden na switch a hodinu (procesor, pamäť, PoE). Uchovávajú sa `port_rollup_days` (30 až 400,
@@ -877,16 +897,16 @@ Drží sa dvojaká história.
 Hodina sa zosumarizuje, keď je stará aspoň dve hodiny (viac pri dlhom intervale čítania), najviac 48 hodín na switch
 a prechod, takže dlhé zastavenie sa dobehne za niekoľko prechodov. Hodina, v ktorej port nemá čítanie, pre ten
 port nezapíše žiadny riadok: graf tam ukazuje dieru, nikdy uhádnuté „dole“. **Surové vzorky sa odstraňujú len pre hodiny, ktoré už sú zosumarizované**, takže
-zosumarizovanie, ktoré zlyhá alebo zaostane, nestratí nič z toho, čo nastavenia uchovávajú (verified). Zosumarizovanie rozloží čítanie, ktoré
+zosumarizovanie, ktoré zlyhá alebo zaostane, nestratí nič z toho, čo nastavenia uchovávajú (overené). Zosumarizovanie rozloží čítanie, ktoré
 presahuje hodinu, presne tak ako graf, takže graf z hodín sa rovná grafu zo vzoriek za ten istý rozsah až na
-zaokrúhlenie (verified).
+zaokrúhlenie (overené).
 
 Graf portu a graf údajov switcha ponúkajú **24 hodín, 7 dní, 30 dní, 90 dní a rok**
 (`?range=24h|7d|30d|90d|1y`), najviac 300 košov. Odpoveď hovorí, odkiaľ údaje sú (`source`: `samples`,
 `hourly` alebo `mixed`) a odkedy údaje existujú (`kept_from`); rozsah dlhší, než sa uchováva, sa kreslí od `kept_from`,
 nedopĺňa sa.
 
-**Veľkosť** (best guess, nemerané): pri 50 switchoch so 48 portami čítaných každých 5 minút je 8 dní vzoriek asi o 200 až
+**Veľkosť** (najlepší odhad, nemerané): pri 50 switchoch so 48 portami čítaných každých 5 minút je 8 dní vzoriek asi o 200 až
 400 MB viac v databáze. Hodinové údaje jedného 48-portového switcha so všetkými portmi aktívnymi sú 48 x 24 = 1 152 riadkov za
 deň, asi 104 000 za 90 dní (aritmetika). Switch odstránený zo zoznamu si berie svoje riadky so sebou; riadky portu, ktorý
 switch už neuvádza, zmiznú, keď jeho história vyprší. *Vymazať všetky údaje* ich zmaže tiež.
@@ -910,11 +930,11 @@ značky ako „neznámej“ by ho, aj celý switch, nechalo sivé, kým port zos
 | `link_down` | sledovaná linka | linka je dole, neprítomná alebo dole nižšia vrstva, kým je port zapnutý | linka je hore | 2 | 2 | zvonček a kanály |
 | `errors` | port s históriou | chyby dnu alebo von v aspoň 3 z posledných 4 dobrých vzoriek | žiadna chyba v posledných 4 dobrých vzorkách | 1 | 1 | len zvonček |
 | `busy` | port s históriou a známou rýchlosťou | využitie na alebo nad 90 % v aspoň 3 z posledných 4 dobrých vzoriek | využitie pod 80 % v posledných 4 dobrých vzorkách | 1 | 1 | len zvonček |
-| `flapping` | sledovaná linka | 3 alebo viac zaznamenaných zmien linky za posledných 60 minút | žiadna zmena linky za posledných 60 minút | 1 | 1 | zvonček a kanály |
+| `flapping` | sledovaná linka | 3 alebo viac zaznamenaných zmien linky za posledných 60 minút (6 čítaní, keď trvajú dlhšie) | žiadna zmena linky za ten čas | 1 | 1 | zvonček a kanály |
 | `cpu_high` | switch, ktorý ponúka zaťaženie procesora | procesor na alebo nad 90 % v aspoň 3 z posledných 4 čítaní, ktoré ho poznali | pod 80 % v posledných 4 čítaniach, ktoré ho poznali | 1 | 1 | len zvonček |
 | `mem_high` | switch, ktorý ponúka využitie pamäte | využitie pamäte na alebo nad 90 % v aspoň 3 z posledných 4 čítaní, ktoré ho poznali | pod 85 % v posledných 4 čítaniach, ktoré ho poznali | 1 | 1 | len zvonček |
 | `poe_fault` | port PoE | port hlási poruchu, kým je jeho napájanie zapnuté | port dodáva napájanie, hľadá alebo je vypnutý | 2 | 2 | len zvonček |
-| `poe_budget` | switch, ktorý ponúka napájací zdroj PoE | zdroj má poruchu, alebo je jeho využitie na alebo nad vlastným prahom switcha (inak 90 % výkonu) v aspoň 3 z posledných 4 čítaní | pod tým v posledných 4 čítaniach | 1 | 1 | len zvonček |
+| `poe_budget` | switch, ktorý ponúka napájací zdroj PoE | zdroj má poruchu, alebo je využitie jednej skupiny PoE na alebo nad jej vlastným prahom (inak 90 % jej výkonu) v aspoň 3 z posledných 4 čítaní | pod tým v posledných 4 čítaniach | 1 | 1 | len zvonček |
 
 | Z | Zlé | Dobré | Ani jedno | Neznáme | Nie je čo posúdiť |
 |---|---|---|---|---|---|
@@ -953,21 +973,22 @@ neuspeje (úspešné **Načítať teraz** ho hneď vráti na obyčajný rozvrh).
 úspešné ho zavrie. Oznámenie hovorí, čo videl tento server: „DENIS could not read switch … from this server“. Nikdy
 nehovorí, že switch alebo zariadenie za ním je dole alebo offline.
 
-**Stav switcha** (Stav, Sieť -> Zariadenia, mapa, stránka zariadenia) sa posudzuje podľa jeho najnovšieho pokusu.
-Switch, ktorého najnovší pokus nedovolila odchádzajúca politika tenanta, je *Neznámy* (dôvod `not_allowed`:
-nič sa nepýtalo), nikdy *V poriadku*. Po zlyhanom pokuse, ktorý ho ešte neurobil „nedá sa prečítať“ (menej ako tri
-za sebou), si switch ponecháva posledný stav z posledného čítania, ktoré ho prečítalo, a ten stav sám zostarne,
-keď žiadne čítanie neuspeje tri intervaly a dve minúty. Druh podmienky, ktorý táto verzia nepozná (zapísaný
-novšou verziou), je *Neznámy*, nikdy sa nevynechá. Upozornenie „nedovolené“ v Stave zostáva, kým prichádzajú odmietnuté riadky
-(aj keď sa switch po zlyhaniach skúša v každom druhom intervale), a switch, ktorý nie je dovolený, sa
-neuvádza ako „nepodarilo sa prečítať N-krát“.
+**Stav switcha** (Stav, Sieť -> Sieťové prvky, mapa, stránka zariadenia) sa posudzuje podľa jeho najnovšieho pokusu.
+Switch, ktorého najnovší pokus nedovolila odchádzajúca politika tenanta, je *Nie je známe* (dôvod `not_allowed`: nič sa
+nepýtalo), nikdy *V poriadku*; jeho otvorené stavy (linka, ktorá bola dole) sú *nezistené*, kým sa znova neprečíta, a
+žiadne oznámenie nehovorí, že sa skončili. Po zlyhanom pokuse, ktorý ho ešte neurobil „nedá sa prečítať“ (menej ako
+tri za sebou), si switch ponecháva posledný stav z posledného čítania, ktoré ho prečítalo, a ten stav sám zostarne,
+keď žiadne čítanie neuspeje tri intervaly a dve minúty. Druh podmienky, ktorý táto verzia nepozná (zapísaný novšou
+verziou), je *Nie je známe*, nikdy sa nevynechá. Upozornenie „nedovolené“ v Stave zostáva, kým prichádzajú odmietnuté
+riadky (aj keď sa switch po zlyhaniach skúša v každom druhom intervale), a switch, ktorý nie je dovolený, sa neuvádza
+ako „nepodarilo sa prečítať N-krát“.
 
 **Keď sa hodiny servera posunú dozadu.** DENIS označí každé čítanie hodinami tohto servera. Keď tieto hodiny išli
 dopredu a potom sa opravili (NTP napraví nesprávne hardvérové hodiny, virtuálny stroj sa obnoví zo snímky), uložené
 pečiatky ležia v budúcnosti. Pečiatka viac ako dva intervaly a aspoň 10 minút pred hodinami sa berie ako taký
 skok: naplánované čítania a **Načítať teraz** pokračujú, akoby posledné čítanie neexistovalo, snímka switcha sa
 uloží znova, počítadlá sú na rade, nové riadky sa označia opraveným časom a stav posúdený z takej pečiatky
-znie *Neznámy* (zastaraný), kým nepríde nové čítanie. Prečo: inak by sa nič nečítalo a zastavená úloha by
+znie *Nie je známe* (zastaraný), kým nepríde nové čítanie. Prečo: inak by sa nič nečítalo a zastavená úloha by
 stále ukazovala *V poriadku* tak dlho, ako išli hodiny dopredu. Malá oprava (pár sekúnd) nie je skok. Budúce
 riadky zostávajú v histórii, kým ich reálny čas neprejde, takže graf môže končiť krátkou medzerou.
 
@@ -1004,7 +1025,7 @@ medzi dvoma naplánovanými čítaniami (`port_link`), reštart switcha (`switch
 (`snmp_restart`, bez oznámenia) a pretečenie doby behu po 497 dňoch (`uptime_wrap`).
 
 **História.** Vzorky a riadky čítaní sa uchovávajú predvolene 8 dní (1 až 30 dní, `port_history_days` cez
-`PUT /api/retention` alebo stránku *Uchovávanie údajov* v konzole) a každú hodinu sa premazávajú; riadky
+`PUT /api/retention` alebo stránku *Retencia dát* v konzole) a každú hodinu sa premazávajú; riadky
 portu, ktorý switch už neuvádza, zmiznú, keď zmizne jeho história ([História a jej veľkosť](#história-a-jej-veľkosť)).
 
 ## Čo je overené a čo nie
@@ -1024,7 +1045,7 @@ Ovládanie portov na D-Link (jeden prázdny port, ručne, vlastným kódom konek
 komunitou na zápis bol prijatý a prečítal sa späť ako vypnutý; port sa zapol SET späť na zapnutý; SET s
 komunitou na **čítanie** nedostal **žiadnu odpoveď** (ticho, nie chybový stav) a nič nezmenil; port zapnutý zvonku
 DENIS (`snmpset`) si ďalšie čítanie všimlo ako odchýlku. Plán cez konzolu je na každom porte tohto
-switcha odmietnutý („no forwarding table“), ako má byť. Odmietnutie uplinku bolo videné na Catalyst 2960-X, ktorý tabuľku preposielania má (od 4.2 je uplink namiesto toho upozornenie, ktoré sa zaškrtne ručne; to na switchi zatiaľ skúšané nebolo). **Zatiaľ neoverené:** či blokovanie
+switcha odmietnutý („bez tabuľky preposielania“), ako má byť. Odmietnutie uplinku bolo videné na Catalyst 2960-X, ktorý tabuľku preposielania má (od 4.2 je uplink namiesto toho upozornenie, ktoré sa zaškrtne ručne; to na switchi zatiaľ skúšané nebolo). **Zatiaľ neoverené:** či blokovanie
 prežije reštart switcha (s uložením konfigurácie aj bez) a odmietnutie samozamknutia na skutočnom hardvéri;
 tie sú testované len proti náhradným switchom.
 
@@ -1071,7 +1092,7 @@ najsilnejšie protokoly, ktoré switch ponúka: **Catalyst 2960-X s IOS 15.2 pon
 SHA-1 a AES-128; aj to je oveľa lepšie než SNMPv2c.
 
 **Dvaja používatelia, ako pri dvoch komunitách.** **Používateľ na čítanie** sa používa pri každom čítaní a potrebuje len prístup na čítanie.
-**Používateľ na zápis** sa používa, len keď administrátor vypína alebo zapína port (pozri [Vypnutie portu](#vypnutie-portu));
+**Používateľ na zápis** sa používa len na vypnutie a zapnutie portu a na jeho presun do karanténnej VLAN a späť (pozri [Vypnutie portu](#vypnutie-portu));
 dajte mu prístup na zápis len do `ifAdminStatus` (na switchi Cisco aj `vmVlan` pre karanténnu VLAN, pozri nižšie) a
 nech je to iný používateľ, aby čítanie nikdy nenieslo práva na zápis.
 Nechajte meno používateľa na zápis prázdne a DENIS zostane na tom switchi len na čítanie. Ovládanie portov cez SNMPv3 je overené na
@@ -1097,7 +1118,7 @@ mnohí agenti to, čo nevedia rozšifrovať, jednoducho zahodia.
 za iný switch. Preto prvé čítanie, ktorého odpoveď je overená, pripne engine ID switcha a ovládanie portov sa
 posiela len na tento engine (switch pridaný pred 4.1.2 sa pripne pri ďalšom čítaní). Ak switch neskôr odpovie
 iným engine ID (bol vymenený alebo jeho konfigurácia SNMP zresetovaná, alebo zaň odpovedá niekto), čítania pokračujú,
-riadok switcha v *Sieť → Zariadenia* sa označí *engine ID changed* a v podrobnostiach sa ukážu obe ID, a vypnutie či zapnutie portu je odmietnuté, kým
+riadok switcha v *Sieť → Sieťové prvky* sa označí *ID enginu sa zmenilo* a v podrobnostiach sa ukážu obe ID, a vypnutie či zapnutie portu je odmietnuté, kým
 administrátor nestlačí **Potvrdiť nové engine ID**. Zmena adresy switcha pripnutie zruší. Dajte každému switchu
 vlastné heslo používateľa na zápis: kľúč lokalizovaný pre jeden switch potom nikdy nebude fungovať na inom.
 
@@ -1129,9 +1150,9 @@ snmp-server user denis-ro DENIS-RO v3 auth sha <auth password> priv aes 128 <pri
 snmp-server user denis-rw DENIS-RW v3 auth sha <auth password> priv aes 128 <privacy password> access DENIS-SNMP
 ```
 
-Potom v DENIS: *Sieť* → *Zariadenia* → pridajte alebo upravte switch → **Verzia SNMP: SNMPv3** → používateľ `denis-ro`,
-úroveň `authPriv`, overovanie **SHA-1**, súkromie **AES-128** a obe heslá. Pre ovládanie portov otvorte *Povoliť
-DENIS vypínať porty na tomto prepínači* a zadajte `denis-rw` a jeho heslá.
+Potom v DENIS: *Sieť* → *Sieťové prvky* → pridajte alebo upravte switch → **Verzia SNMP: SNMPv3** → používateľ `denis-ro`,
+úroveň `authPriv`, overovanie **SHA-1**, súkromie **AES-128** a obe heslá. Pre ovládanie portov otvorte *Povoliť DENIS vypínať porty na tomto
+switchi* a zadajte `denis-rw` a jeho heslá.
 
 **Pohľad na zápis potrebuje oba riadky.** `1.3.6.1.2.1.2.2.1.7` (`ifAdminStatus`) je to, čo zapisuje *Vypnúť port*;
 `1.3.6.1.4.1.9.9.68.1.2.2.1.2` (`vmVlan`, CISCO-VLAN-MEMBERSHIP-MIB `vmMembershipEntry.2`) je to, čo zapisuje *Presunúť port do
@@ -1172,8 +1193,8 @@ AES-128, `authPriv`). Na inej značke vyskúšané nebolo, preto prvé čítania
 
 ## Podrobnosti z konzoly
 
-Vysvetlenia, ktoré bývali vytlačené na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; „More in the docs“ v ňom vedie sem.
+Vysvetlenia, ktoré bývali vytlačené na obrazovkách konzoly. Konzola ukazuje krátku verziu za malým tlačidlom (i) za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 
 * Zakrivené čiary ukazujú, za ktorou bránou zariadenie sedí, nie kto s kým komunikuje: jediný zberač nevidí bežnú prevádzku medzi zariadeniami. Čiarkované šípky sú skutočné konverzácie, ktoré DENIS dekódoval pre priemyselné (OT) protokoly, zobrazované na lokalitách do 60 zariadení. Bodkované oblúky zoskupujú zariadenia jedného typu. Farba je úroveň rizika; vyblednuté uzly neboli nedávno videné; červená bodka označuje nepotvrdené upozornenia. Ťahaním posúvate; Ctrl alebo ⌘ + posúvanie (alebo štipnutie) približuje.
 
-<!-- source-sha256: 8482343667f1e200613a2c596c3f56038fdaeaa747546513528be17c4c2cf076 -->
+<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->

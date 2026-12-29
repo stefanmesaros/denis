@@ -73,7 +73,7 @@ Fortsetzen). Er wurde **noch nicht gegen einen echten OpenObserve-Server ausprob
 
 # SIEM-Export (Syslog: CEF, LEEF oder JSON)
 
-*Damit werden die eigenen Ereignisse von DENIS hinausgesendet. Die andere Richtung, DENIS empfängt die Protokollzeilen Ihrer Geräte, ist der [Syslog-Eingang](syslog-input.md).*
+*Damit werden die eigenen Ereignisse von DENIS hinausgesendet. Die andere Richtung, DENIS empfängt die Protokollzeilen Ihrer Geräte, ist der [Syslog-Empfang](syslog-input.md).*
 
 Vollständig in der Konsole konfigurierbar — **Einstellungen → Integrationen → SIEM / Protokollexport** —, ohne Neustart:
 Schalten Sie ihn ein, wählen Sie ein Format und eine Übertragung, wählen Sie die zu sendenden Streams und prüfen Sie ein Ziel
@@ -83,18 +83,23 @@ mit **Testnachricht senden**, bevor Sie speichern.
   eigene Format von IBM QRadar) oder schlichtes **JSON** (ein Objekt je Nachricht, für alles andere — ein eigener Sammler, …).
   Alle drei teilen denselben RFC-5424-Syslog-Umschlag; nur der Inhalt unterscheidet sich. Für Elasticsearch/OpenSearch
   verwenden Sie die Übertragung **Elasticsearch (Bulk API)** unten, statt JSON durch einen Syslog-Sammler zu leiten.
-* **Übertragung**: **UDP** (ein Datagramm je Nachricht, abgeschickt und vergessen), **TCP** (durch Zeilenumbrüche getrennt,
-  nach einem Fehler wiederholt, sodass der Rückstand in Reihenfolge ankommt) oder **TLS** (TCP in Verschlüsselung gehüllt —
-  die übliche Wahl, sobald etwas anderes als ein vertrauenswürdiges LAN oder ein VPN durchquert wird). Dem selbstsignierten
-  Zertifikat eines Sammlers kann ohne Prüfung vertraut werden (eine ausdrückliche Abwahl in den Einstellungen), wenn es keine
-  öffentliche CA zum Prüfen gibt.
+* **Übertragung**: **UDP** (ein Datagramm je Nachricht, abgeschickt und vergessen), **TCP** (durch Zeilenumbrüche getrennt, nach einem Fehler wiederholt, sodass der Rückstand in Reihenfolge ankommt) oder **TLS** (TCP in Verschlüsselung gehüllt — die übliche Wahl, sobald etwas anderes als ein vertrauenswürdiges LAN oder ein VPN durchquert wird). DENIS prüft das Zertifikat des Sammlers gegen seine eingebaute Liste öffentlicher Zertifizierungsstellen, nicht gegen die Liste des Betriebssystems. Für einen Sammler mit einem Zertifikat **Ihrer eigenen Zertifizierungsstelle** oder einem selbstsignierten fügen Sie dieses Zertifikat (PEM) in die Einstellungen ein (seit 4.10.1): Dann wird nur diesem vertraut, und der Name im Zertifikat wird weiterhin geprüft. Gar nicht zu prüfen ist der letzte Ausweg, eine ausdrückliche Abwahl. Beides gilt nur für Syslog über TLS: Das Zertifikat von Elasticsearch wird immer geprüft.
+* **Die Länge vor jeder Nachricht senden** (4.10.1, TCP und TLS): Octet Counting, die Rahmung, die RFC 5425 über TLS
+  verlangt. Standardmäßig aus, sodass ein bestehender Kollektor bekommt, was er vorher bekam. Schalten Sie es für
+  einen Kollektor ein, der über TLS Nachrichten ablehnt, die mit einem Zeilenvorschub enden, zum Beispiel den
+  [Syslog-Empfang](syslog-input.md) eines anderen DENIS.
 * **Streams**, jeder unabhängig ein oder aus:
   * **Ereignisse und Warnungen** — alles, was der Detektor ausgelöst hat (dasselbe, was jede DENIS-Version vor dieser
     gesendet hat); Ereignisse auf Stufe `info` werden als Rauschen für ein SIEM übersprungen.
-  * **Befunde** — stehende Schwachstellen (Software am Support-Ende, bekannte ausgenutzte Schwachstellen, riskante offene
-    Ports, …). Sie haben keine natürliche Reihenfolge, deshalb wird jeder einmal gesendet, wenn er erstmals gesehen wird, und
-    erneut, wenn er verschwindet und später wiederkehrt.
-  * **Audit-Protokoll** — wer in der Konsole was geändert hat.
+  * **Befunde** — stehende Schwachstellen (Software am Support-Ende, bekannte ausgenutzte Schwachstellen, riskante
+    offene Ports, …). Sie haben keine natürliche Reihenfolge, deshalb wird jeder einmal gesendet, wenn er erstmals
+    gesehen wird, und erneut, wenn er verschwindet und später wiederkehrt. Seit 4.10.1 sind es die offenen Befunde der
+    Seite Befunde (alle fünf Minuten angesehen): Ein Risiko, das jemand akzeptiert hat, wird nicht gesendet, die
+    Befunde zur Kontrollabdeckung schon. Die einzelnen Zeilen eines importierten Schwachstellenscanners werden nicht
+    gesendet.
+  * **Audit-Protokoll** — wer in der Konsole was geändert hat. Seit 4.10.1 hat jeder Eintrag auch das Feld `detail`:
+    die Einzelheiten der Änderung als JSON-Text, höchstens 1.024 Zeichen. Sie können Personen, Geräte und Adressen
+    nennen, nie ein Passwort oder einen Schlüssel.
   * **Vorfälle** — ein Datensatz je [Vorfall](incidents.md), der eröffnet, eskaliert, bestätigt, gelöst oder wieder geöffnet
     wird, jeweils mit seinem `status` nach der Änderung (und, wenn gelöst, seiner `disposition`); nie eine Wiederholung für
     jede schon oben über **Ereignisse und Warnungen** gesendete Warnung. Seit 4.4 geht dieser Stream durch dieselbe
@@ -131,6 +136,7 @@ Eine CEF-Nachricht sieht so aus (LEEF und JSON tragen dieselben Felder in ihrem 
   Ersetzen Sie Ihre Kopie durch den Datensatz, der die Markierung trägt. Eine Warnung, die vor dem Senden höher eingestuft
   wurde, geht einmal hinaus, schon höher eingestuft, ohne die Markierung (durch prozessinterne Tests mit einem UDP-Empfänger
   verifiziert). Die Aktualisierungsdatensätze folgen dem Ereignis-Stream: Sie werden nur gesendet, solange er an ist.
+* LEEF führt den Satz des Eintrags als `summary` mit und nennt sein Zeitformat als `devTimeFormat` (4.10.1).
 * Text aus dem Netzwerk (Gerätenamen, Hostnamen) wird maskiert, sodass er in keinem der drei Formate ein CEF-/LEEF-Feld oder
   einen zusätzlichen Datensatz fälschen kann.
 * Der Zustand erscheint in der Kopfzeile (`syslog ok …` / `FAILING`). Seit 4.5 zeigt ein fehlschlagendes Ziel `FAILING` mit
@@ -192,10 +198,15 @@ freie Erweiterungsdaten, statt neue Feldgruppen auf oberster Ebene zu erfinden.
 {"@timestamp":"2026-09-20T21:42:48Z","ecs":{"version":"8.11"},"event":{"kind":"event","category":["network"],"action":"arp_conflict","reason":"192.0.2.10 claimed by two devices","severity":3,"risk_score":85},"message":"192.0.2.10 claimed by two devices","source":{"ip":"192.0.2.130","mac":"02:00:5e:10:00:01"},"host":{"name":"Laptop-42"},"observer":{"product":"DENIS","vendor":"DENIS","type":"network-monitor","version":"2.9.0","hostname":"denis-host"},"labels":{"eventId":"7"}}
 ```
 
-Die eigenen Fehler von Elasticsearch je Dokument bei Bulk-Anfragen (ein fehlerhaftes oder abgelehntes einzelnes Dokument in
-einer sonst mit 200 beantworteten Anfrage) werden nicht geprüft — ein schlechtes Dokument darf nicht den ganzen Export ewig
-wiederholen lassen; prüfen Sie die eigenen Protokolle von Elasticsearch, falls Dokumente zu fehlen scheinen, obwohl der
-Exporter `ok` meldet.
+Die Antwort der Bulk API wird für jedes Dokument gelesen (4.10.1; vorher zählte eine mit 200 beantwortete Anfrage als
+zugestellt, was auch immer aus ihren Dokumenten wurde). Ein Dokument, das Elasticsearch um seiner selbst willen
+ablehnt (400, zum Beispiel ein Feld, das nicht zum Index-Mapping passt), wird übersprungen, mit dem Grund in das Log
+von DENIS geschrieben und in der Zustandszeile des Exports gezählt (`refused` in der API). Wurden einige Dokumente aus
+einem anderen Grund nicht angenommen (429 überlastet, 401, 403, 5xx), wurde jedes Dokument abgelehnt oder ist die
+Antwort keine der Bulk API, zeigt der Export einen Fehler und nichts wird übersprungen: Die Dokumente werden erneut
+gesendet. Jedes hat eine aus seinem eigenen Inhalt gebildete ID (`create` mit `_id`), sodass eines, das schon
+angekommen war, in einem Index nicht zweimal gespeichert wird. In einem Data Stream gilt das innerhalb seines
+aktuellen Backing-Index. Der API-Schlüssel braucht das Privileg `create_doc` für den Index.
 
 ## Details aus der Konsole
 
@@ -207,4 +218,4 @@ kleinen Schaltfläche (i) nach der Beschriftung, die sie erklärt; „Mehr in de
   [KI-Sichtbarkeit](ai-visibility.md#in-einem-gespeicherten-bericht)). Berichte werden hier auf dem DENIS-Server aufbewahrt,
   sodass Sie den vom letzten Monat erneut öffnen, herunterladen oder drucken können, für einen Prüfer oder einen Kunden.
 
-<!-- source-sha256: cb8c1d1f9bf506d91b9ab9e979ac322025ba4cebf75f5450e50d3ce28848c829 -->
+<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->

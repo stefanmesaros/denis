@@ -43,10 +43,10 @@ Nunca se actúa sobre una plantilla. Nunca se actúa sobre un invitado de la lis
    * `VM.Config.Network` para cambiar las opciones y reglas de cortafuegos de un invitado y el enlace de un dispositivo de red (el aislamiento antiguo también lo necesita),
    * `VM.Monitor` (Proxmox 7) o `VM.GuestAgent.Audit` (Proxmox 8) para que DENIS pueda preguntar direcciones al agente de invitado (opcional; sin él, un invitado solo se encuentra por las direcciones de su configuración) **[verify]**.
    Para el conjunto de IP de cuarentena y para las comprobaciones de que el cortafuegos está activado, el token necesita además `Sys.Audit` en `/` (para leer las opciones del cortafuegos del clúster y los conjuntos de IP) y `Sys.Modify` en `/` (para cambiar un conjunto de IP). Proxmox no tiene un privilegio más restringido para el cortafuegos del clúster **[verify]**. Si no usa la cuarentena, basta `Sys.Audit`. Desmarque *Privilege Separation* o dé al token el propio rol.
-2. **Ajustes del conector** en *Red → Equipos* → **Proxmox VE** → **Añadir…**: la **URL base** (`https://<host>:8006`), el **usuario del token** (`user@realm`, por ejemplo `denis@pve`), el **identificador del token**, el **secreto del token**, si **verificar el certificado TLS** (Proxmox incluye un certificado autofirmado en cada nodo, así que déjelo desactivado solo si no lo ha sustituido) y *No poner nunca en cuarentena estos invitados*: `100`, `qemu/100`, `pve1/100` o `pve1/lxc/100`. **Ponga en esta lista el invitado en el que se ejecuta el propio DENIS.**
+2. **Ajustes del conector** en *Red → Equipos* → **Proxmox VE** → **Añadir…**: la **URL base** (`https://<host>:8006`), el **usuario del token** (`user@realm`, por ejemplo `denis@pve`), el **identificador del token**, el **secreto del token**, si **verificar el certificado TLS** (déjelo marcado; Proxmox incluye un certificado autofirmado en cada nodo, así que pegue la CA del clúster, `/etc/pve/pve-root-ca.pem`, en *Certificado fijado*, o desmarque la comprobación en un laboratorio) y *No poner nunca en cuarentena estos invitados*: `100`, `qemu/100`, `pve1/100` o `pve1/lxc/100`. El nodo de una entrada es solo una nota para usted: el número es único en el clúster, y un invitado que pasó a otro nodo sigue protegido. **Ponga en esta lista el invitado en el que se ejecuta el propio DENIS.**
 3. **Conjunto de IP de cuarentena (opcional).** Cree un conjunto de IP del clúster (Datacenter, Firewall, IPSet) y **sus propias reglas** que lo usen: por ejemplo, un grupo de seguridad que permita lo que necesita un invitado en cuarentena (DHCP, DNS, NTP, un servidor de remediación) y descarte el resto, incluido en el cortafuegos de los invitados, o reglas de datacenter. DENIS nunca las crea. Escriba el nombre del conjunto en *Nombre del conjunto de IP de cuarentena*. Déjelo vacío para desactivar la cuarentena.
 4. **El cortafuegos debe estar activado.** Proxmox aplica los ajustes de cortafuegos de un invitado solo cuando el cortafuegos está activado para el datacenter (Datacenter, Firewall, Options), para el nodo y para el invitado, y un dispositivo de red se filtra solo cuando *Firewall* está marcado en ese dispositivo. Para las acciones nuevas, DENIS lo comprueba y rechaza si no es así (un bloqueo de flujo necesita además el cortafuegos propio del invitado activado; DENIS nunca activa un cortafuegos para ello). El aislamiento antiguo no comprueba nada, como antes: establece las opciones propias del invitado y nada más.
-5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este Proxmox* solo si acepta que DENIS escriba reglas en los cortafuegos de sus invitados. Está desactivado de forma predeterminada, y DENIS no creará ni eliminará ninguna regla mientras esté desactivado. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
+5. **Bloqueos de flujo:** marque *Permitir que DENIS cree reglas de denegación en este Proxmox* solo si acepta que DENIS escriba reglas en los cortafuegos de sus invitados. Está desactivado de forma predeterminada, y DENIS no creará ninguna regla mientras esté desactivado; una regla creada antes se retira igualmente al liberar su acción. Cambiarlo necesita su contraseña. Una regla de denegación equivocada puede cortar tráfico.
 
 ## Cómo se coloca un bloqueo de flujo
 
@@ -70,7 +70,11 @@ Comportamientos que son datos del fabricante no demostrados (marcados como **[ve
 * Una regla o política nueva detiene las conexiones nuevas. El filtro de paquetes acepta los paquetes en los estados de seguimiento de conexiones `ESTABLISHED` y `RELATED` antes que la política, así que una conexión que ya está abierta puede seguir activa. La API no tiene ninguna llamada que vacíe la tabla de seguimiento de un invitado. La relectura confirma la configuración guardada; `pve-firewall` recompila el conjunto de reglas con su propio calendario y ninguna llamada confirma que se haya puesto al día.
 * Cambiar las opciones del cortafuegos o una regla solo necesita `VM.Config.Network` sobre el invitado.
 
+* `GET /nodes` lista los nodos con su `status` (`online`, `offline` o `unknown`; documentado en el visor de la API, no comprobado en un clúster).
+
 ## Límites
+
+* Mientras un nodo del clúster está caído, no se pueden leer sus invitados. DENIS los deja fuera solo cuando el propio clúster informa de que el nodo está offline y exactamente un invitado que sí se puede leer tiene la dirección (4.10.1); el plan nombra el nodo. Cuando ningún invitado legible tiene la dirección, o un invitado no se puede leer por otro motivo, rechaza.
 
 * Una dirección por petición: se aceptan tanto IPv4 como IPv6 para las acciones sobre hosts y los flujos.
 * El tráfico entre dos invitados del mismo puente se filtra solo cuando el cortafuegos está activado para ambos, y una regla en uno no cubre al otro.
@@ -90,9 +94,9 @@ Las instancias de versiones anteriores siguen funcionando y nada cambia para ell
 
 Con **Leer las máquinas virtuales de este host (solo lectura)** marcado (marcado en un conector nuevo; un conector creado antes de la 4.4 permanece desactivado hasta que lo marque), DENIS lee las máquinas virtuales y los contenedores del clúster y dibuja cada uno bajo el host (nodo) en el que se ejecuta, con el puente de su dispositivo de red como puerto. Solo se envían peticiones `GET`, con el mismo token, dirección y ajuste de certificado que el resto de este conector. Basta un token con el rol PVEAuditor en `/` (solo lectura). Etiquetas de evidencia:
 
-* `documented` (comprobado el 2026-11-02): `GET /api2/json/cluster/resources?type=vm` y sus campos `node`, `vmid`, `name`, `status`, `type` (`qemu` o `lxc`) y `template`, leídos del cliente del esquema de API generado (la página oficial del visor de API era demasiado grande para leerla entera); el sobre de respuesta `{"data": ...}` y la cabecera `PVEAPIToken=user@realm!tokenid=secret` (wiki de Proxmox); la línea de dispositivo de red `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` y el `ipconfigN: ip=10.1.2.3/24` de cloud-init (manual `qm.conf` de Proxmox).
-* `best guess` (no comprobado en un clúster): la forma de contenedor `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...`, y que `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` se la responda a ese token.
-* `verified`: nada todavía. Ningún clúster Proxmox ha respondido estas llamadas para DENIS.
+* **documentado** (comprobado el 2026-11-02): `GET /api2/json/cluster/resources?type=vm` y sus campos `node`, `vmid`, `name`, `status`, `type` (`qemu` o `lxc`) y `template`, leídos del cliente del esquema de API generado (la página oficial del visor de API era demasiado grande para leerla entera); el sobre de respuesta `{"data": ...}` y la cabecera `PVEAPIToken=user@realm!tokenid=secret` (wiki de Proxmox); la línea de dispositivo de red `netN: virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0,tag=10` y el `ipconfigN: ip=10.1.2.3/24` de cloud-init (manual `qm.conf` de Proxmox).
+* **mejor estimación** (no comprobado en un clúster): la forma de contenedor `netN: name=eth0,bridge=vmbr0,hwaddr=...,ip=...`, y que `GET /api2/json/nodes/{node}/{qemu|lxc}/{vmid}/config` se la responda a ese token.
+* **verificado**: nada todavía. Ningún clúster Proxmox ha respondido estas llamadas para DENIS.
 
 Límites y lo que se deja fuera:
 
@@ -118,11 +122,16 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
   rechaza con una frase que dice por qué.
 * **Una liberación encuentra el invitado por su identificador y una dirección de hardware registrada**: un dispositivo de red añadido o regenerado
   desde entonces ya no hace que la liberación falle para siempre; el resultado lo dice. El plan y la aplicación mantienen la comprobación exacta.
-* **La liberación del aislamiento mira primero.** Vuelve a poner las opciones antiguas del cortafuegos solo mientras el invitado todavía tenga el
-  aislamiento de DENIS (`enable=1`, `DROP`, `DROP`). Las opciones que alguien haya puesto desde entonces se dejan como están y el resultado lo dice;
-  DENIS nunca desactiva un cortafuegos de invitado que alguien haya activado entretanto.
+* **La liberación del aislamiento mira primero.** Vuelve a poner las opciones antiguas del cortafuegos solo mientras
+  el invitado todavía tenga el aislamiento de DENIS (`enable=1`, `DROP`, `DROP`). Las opciones que alguien haya puesto
+  desde entonces se dejan como están y el resultado lo dice; DENIS nunca desactiva un cortafuegos de invitado que
+  alguien haya activado entretanto. Desde la 4.10.1 la acción sigue abierta mientras algunas de ellas sigan como las
+  puso DENIS (más abajo).
 * **Un dispositivo de red cuyo cortafuegos no está marcado** (añadido o cambiado tras un aislamiento) mantiene la acción activa con
   un aviso: el tráfico que pasa por él no se filtra.
+* **Una cuarentena de un invitado que no filtra nada** (el cortafuegos del invitado o del nodo desactivado, o un
+  dispositivo de red sin la marca) se advierte en el plan. La entrada se crea y la acción está *sin confirmar* hasta que
+  el cortafuegos esté activado.
 * **La cuarentena por conjunto de IP sigue a la dirección.** La entrada es la dirección del invitado en el momento del bloqueo. Cuando la
   configuración o el agente del invitado muestran que ya no tiene esa dirección, la acción sigue activa con un aviso;
   la entrada puede alcanzar ahora a otra máquina. Libérela y vuelva a poner al invitado en cuarentena.
@@ -140,4 +149,24 @@ Documentado a partir del código; una ejecución en laboratorio aclara qué sign
   del invitado (vuelven a actuar cuando se activa), son desviaciones, nunca algo «desaparecido».
 * Cuando DENIS no puede leer su propio registro de acciones, las comprobaciones de «ya retenido» rechazan.
 
-<!-- source-sha256: 7c3894488c2d5453ea651114832e93b1fc0cc01a6ca6a6c2dd71c8c8549d5c30 -->
+## 4.10.1: reglas propias del invitado y opciones cambiadas después
+
+Documentado a partir del código; no probado en un clúster real.
+
+* **Un invitado con reglas de cortafuegos propias activadas que dejan pasar tráfico no se puede aislar.** Proxmox
+  aplica una regla antes que la política, así que una regla `ACCEPT` o un grupo de seguridad seguiría dejando pasar
+  tráfico a través del aislamiento. El plan se rechaza, enumera las reglas y no cambia nada en el invitado. Desactive
+  las reglas en Proxmox y planifique de nuevo.
+* **La comprobación pregunta si el bloqueo funciona, no solo si están los ajustes de DENIS.** Un aislamiento o un
+  bloqueo de flujo es una desviación cuando el cortafuegos se desactivó para el centro de datos, el nodo (ambos también para una cuarentena), el invitado
+  (bloqueo de flujo) o un dispositivo de red, y un aislamiento también cuando desde entonces se añadió una regla que
+  deja pasar tráfico.
+* **Alguien cambió solo algunas de las opciones que puso DENIS** (*Firewall*, *Input Policy*, *Output Policy*), por
+  ejemplo desactivó el cortafuegos del invitado y dejó las dos políticas `DROP`. La liberación las deja todas, nombra
+  las que siguen como las puso DENIS, y la acción sigue abierta; la comprobación periódica lo comunica como
+  desviación. Ponga las opciones como las quiera en Proxmox VE y libere la acción de nuevo: se cierra cuando no queda
+  nada de lo que puso DENIS. Cuando lo que queda es lo que usted quiere, elija *Resuelto a mano…* y confirme que lo
+  asume ([Aplicación](../enforcement.md)).
+* **Alguien las cambió todas**: las opciones son suyas, la liberación las deja, lo dice y cierra, como antes.
+
+<!-- source-sha256: e14c9d7e0da4f018a6fdb9d4f0937bea1d986e4b1fa63021ea1a125ff2168de7 -->

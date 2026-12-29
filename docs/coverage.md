@@ -22,13 +22,18 @@ source card). What was checked, and against what, is in [what was verified](nac/
 
 | Control | Answered by | Covered when the matched record… | Failing when… | Applies to |
 |---|---|---|---|---|
-| **MDM** | Intune, Jamf Pro | exists and is fresh | Intune reports it as not compliant | computers, laptops, mini PCs, thin clients, phones, tablets |
+| **MDM** | Intune, Jamf Pro | exists and is fresh | Intune reports it as not compliant (a device Intune has not judged yet, or that is in its grace period, is not counted) | computers, laptops, mini PCs, thin clients, phones, tablets |
 | **Directory** | Entra ID, Active Directory | exists and is fresh | the Entra record is only *registered*, not joined | computers, laptops, mini PCs, thin clients, servers, virtual machines, database servers, hypervisors |
 | **Vulnerability scanning** | Nessus / Tenable.io | the scanner has a recent scan of the device's address | the newest scan is older than the limit (30 days by default) | every device with an address, except industrial devices (below) |
 | **Endpoint protection (EDR)** | Microsoft Defender for Endpoint | exists, fresh and onboarded | the sensor is not active | computers, laptops, mini PCs, thin clients, servers, virtual machines, database servers |
 
 Cloud inventory (Azure, AWS, GCP) is shown as context on a device but is not a control. A device's
 owner and review state stay findings (`critical_no_owner`, `unreviewed`), not matrix columns.
+
+**Defender and the shared sign-in (4.10.1).** When the Defender import uses the Entra ID source's sign-in, its API address
+must be a Microsoft Defender host (`*.securitycenter.microsoft.com`, `*.security.microsoft.com`, or the same names under
+`microsoft.us`); a stored setting with another address stops syncing and says so. With credentials of its own any `https://`
+address may be used.
 
 **How the imports run (4.5.0).** Each import (Active Directory, Jamf Pro, Defender for Endpoint, Azure, AWS, GCP, and
 from 4.6.2 the Entra ID / Intune import too, also for *Sync now* and on the HA leader only)
@@ -85,7 +90,10 @@ scanning can upset fragile controllers. The same box sets how old a scan may be 
 One matcher serves the coverage view and every import, so the CMDB page, the device panel and the
 matrix agree. The first rule that decides wins:
 
-1. **Address** (for records that carry one, such as a scanner host): exactly one device currently has it.
+1. **Address** (for records that carry one, such as a scanner host): exactly one device currently has it. Defender
+   records are different since 4.10.1: their address is where the computer was last, which may be a home network, so
+   their names decide first, and the address counts only when no name finds a device and Defender saw the computer
+   there within the last day.
 2. **Full name**, exactly (case and a trailing dot ignored): exactly one device and exactly one record in that tool.
 3. **Short name**: the first label of a name (`reception-pc` of `reception-pc.contoso.local`), when it
    is held by exactly one device and one record. A match this way is labelled "matched by short name".
@@ -125,7 +133,9 @@ counted as *risk accepted*; an accepted problem report still means a tool has th
 
 Each device has an evidence card (in the list, and at the top of the device panel): since when and how DENIS saw it
 (DHCP, mDNS, address, switch port with how long ago, VLAN, active scan), what it looks like and why, who it talks to
-(or that DENIS has no record, which is not the same as "nobody"), one line per control saying what was looked up
+(or that DENIS has no record, which is not the same as "nobody"; the newest 500 connections are read, so for a device
+with more the number is "at least" and an internet contact that was not among them is "not known", an empty
+`talks_to_internet` in the CSV), one line per control saying what was looked up
 and when, what could manage it (which tools to connect, and whether the device can be read as network equipment),
 and its owner. Assign an owner to the selected devices from the list; it is the ordinary owner field. The list can be
 filtered by answer, text, owner (or no owner), site and reviewed, and exported to CSV for a ticket.
@@ -149,7 +159,9 @@ fix, so the finding is not resolved (and a work item on it is not verified) unti
 Likewise, any finding a work item is waiting on stays open while its device is not seen for a week: a
 device that was switched off is not a fixed device. (Without a work item, a finding of a device not
 seen for a week resolves as before.) Since 4.5 also: a work item checked against the register is verified only while its device is online
-(an offline device stays *pending*, as the behaviour check already did); a banner read that brings nothing back while
+(an offline device stays *pending*, as the behaviour check already did); since 4.10.1 a behaviour check of a contact
+with another local device is verified only when DENIS recorded traffic of the device with local devices in the last
+day, because traffic to the internet says nothing about it; a banner read that brings nothing back while
 the banner port is still open (a timeout) keeps the banners read before, so `eol_software`, `kev_software` and the
 like do not resolve on a failed read; and a device with several known-exploited CVEs has one `kev_software` instance
 per CVE (each opens and is fixed on its own; the instances of 4.4 and earlier, one per device, resolve once and the
@@ -160,8 +172,12 @@ The Entra ID / Intune import is due by its own last sync: Active Directory, Jamf
 clouds keep their rows in the same table but sync on their own intervals and do not delay it. The
 vulnerability scanner import fetches everything first and stores it only when the whole download
 worked, so a sync that fails part-way keeps the previous rows (and is tried again at the next hourly
-check); for each host it keeps the findings of the newest completed scan that lists the host, so a
-plugin fixed in the newest scan is gone even while an older scan still lists it.
+check); a finding is closed only when **the same scan** has run again and no longer lists
+it (4.10.1; before, the newest scan of any kind that listed the host replaced everything). A discovery scan, or a scan of
+one plugin, therefore no longer makes the results of a full scan look fixed. The consequence: a problem you have fixed stays
+open until the scan that found it runs again, or until you delete that scan on the scanner. A finding several scans list is
+shown once, with the date of the latest. DENIS reads the 20 scans that completed last; the findings of a listed scan that is
+running or was not read stay as they were.
 
 ## Posture history
 

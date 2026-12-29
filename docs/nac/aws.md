@@ -8,7 +8,7 @@ Besides the connector's own refusals, every action through it is refused for a l
 
 ## What the old "block" really is
 
-Before 4.1 this connector's block moved every network interface of one EC2 instance into one security group you made for quarantine. That was always a **quarantine of the instance**, not a block of one address, and DENIS now calls it that (*Quarantine*, method `security_group_swap`). The old *Block…* and *Unblock…* buttons still do exactly this, by instance id, and old records keep working. Since 4.5.0 the old routes refuse an instance id that DENIS's device list does not know (the AWS cloud import has not listed it): without it DENIS cannot check that the instance is not DENIS itself, the gateway or a protected device. Run the cloud import for the account first.
+Before 4.1 this connector's block moved every network interface of one EC2 instance into one security group you made for quarantine. That was always a **quarantine of the instance**, not a block of one address, and DENIS now calls it that (*Quarantine*, method `security_group_swap`). The old routes are gone (*Block…* since 4.7.0, *Unblock…* since 4.9.0). An action refuses an instance id that DENIS's device list does not know (the AWS cloud import has not listed it): without it DENIS cannot check that the instance is not DENIS itself, the gateway or a protected device. Run the cloud import for the account first.
 
 ## What DENIS can do on AWS
 
@@ -52,6 +52,8 @@ instance away and then cannot bring it back (AWS answers `UnauthorizedOperation`
 account, 3 November 2026, region eu-central-1). If you do not want `security-group/*`, list every group your instances may carry. Never limit this
 statement to the two DENIS groups.
 
+**Undoing a half-done action (4.10.1).** When AWS refuses the change of a later interface, DENIS puts back only the interfaces it changed in that action, and only while they have the group DENIS gave them or their earlier ones: a change somebody else made in between stays. When the interfaces of the instance cannot be listed, the regular check says "cannot tell", never "in force".
+
 **DENIS checks this before it isolates anything.** For every network interface of the instance it sends a *dry run* of the change (`ModifyNetworkInterfaceAttribute` with `DryRun`: AWS answers `DryRunOperation` when the call would be allowed and changes nothing), once for putting the interface back into the groups it has now and once for giving it the quarantine or isolation group. If AWS would refuse either, DENIS says so in plain words and does not touch the instance: it never isolates an instance it could not release. The dry runs are two extra requests per interface, only when an action is applied, and they count against the account's request rate like any other call (a throttled one is waited out as described below).
 
 `DescribeNetworkInterfaces` cannot be limited to resources in EC2. **[verify]** the exact resource ARNs `ModifyNetworkInterfaceAttribute` is checked against (the interface, and each security group it is given) in your account. `ec2:CreateTags` and `ec2:DeleteTags` are needed by the new actions only (the old routes write no tags): without `CreateTags` a new action is refused and takes its swap back, so there is never a swap without a mark. DENIS never needs `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` or any network ACL permission, and a test pins that the code never calls them. A condition on the tag `denis-owner` can narrow `DeleteTags` further.
@@ -62,7 +64,7 @@ The old routes take an instance id. The new actions take the instance's **privat
 
 ## Marks on the network interfaces
 
-Each interface DENIS changes through the new actions gets four tags: `denis-owner` (this install's owner tag), `denis-action` (the action id), `denis-prior-groups` (the groups it had, comma separated, or `unknown` when they do not fit the 256 characters a tag value may have) and `denis-sg` (the group DENIS put there). Your own tags are kept. DENIS removes its own when the action ends. The tags make a swap visible in the console and let DENIS find a swap whose record was lost (an orphan, listed under *Health* and removed there): an orphan is put back to its prior groups only while it still carries only the group DENIS swapped in, and never guessed when the prior groups are `unknown`: then its tags stay for a person to read, and the groups are fixed by hand.
+Each interface DENIS changes through the new actions gets four tags: `denis-owner` (this install's owner tag), `denis-action` (the action id), `denis-prior-groups` (the groups it had, comma separated, or `unknown` when they do not fit the 256 characters a tag value may have) and `denis-sg` (the group DENIS put there). Your own tags are kept. DENIS removes its own when the action ends. The tags make a swap visible in the console and let DENIS find a swap whose action has ended or whose record was lost (an orphan, listed under *Health*). DENIS puts an orphan back only from its own record of the action, and only while it still carries the group DENIS swapped in. If the record is lost, DENIS refuses and shows what the tag `denis-prior-groups` says: check it and put it back yourself, because anyone who may write tags can change it.
 
 **A restore never overwrites someone else's change.** When an action ends, DENIS puts an interface back only while it still carries only the group DENIS swapped in. If an administrator gave it other groups meanwhile, DENIS leaves it alone, takes off only its own tags, and says so in the result of the release: which interface, which groups it carried instead of the group DENIS had set (the `denis-sg` tag), and that DENIS did not change them back. Such a release is never reported as a plain "removed": the person is told to look at that interface in AWS.
 
@@ -142,3 +144,12 @@ Documented from the code. A successful answer that does not list a recorded inte
 shape) is "cannot tell"; only EC2's `InvalidNetworkInterfaceID.NotFound`, asked where the action was made, proves it gone. An
 answer without the interface set is an error, never an empty list. The action also records the endpoint it was made through;
 when the connector uses another one, "not found" is "cannot tell" as well.
+
+## 4.10.1: gateway errors and releases
+
+Documented from the code.
+
+* An error without an EC2 error code (a gateway's `502` or `504`) leaves the outcome of a change open: the action is not
+  confirmed and can be released. Before, it was recorded as refused.
+* A release tries every interface of the instance. One that cannot be put back (its earlier security group was deleted, the
+  key may not remove tags) keeps the action open and is named; the others are put back.

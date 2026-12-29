@@ -97,11 +97,12 @@ Skórovanie slovami: základných 40 bodov za resolver, ktorý toto zariadenie n
 | DNS server, ktorý teraz rozdáva váš vlastný DHCP server (pravdepodobne iba obnova prenájmu) | −30 |
 | už ho tu používajú aspoň 3 iné zariadenia (zavedený resolver) | −20 |
 
-Jedno upozornenie na zariadenie za šesť hodín; keď na *ten istý* nový resolver počas hodiny prejdú tri a viac
-zariadení, zaznamenajú sa všetky, ale upozornenie vyvolajú iba prvé tri, ostatné dostanú poznámku, že to vyzerá ako
-zámerná zmena v celej sieti, spolu s `dhcp_options_changed`. Spustenie tohto pravidla na desať minút potlačí
-zodpovedajúce upozornenie `new_destination` na porte 53, takže jedna zmena resolvera vytvorí jedno upozornenie, nie
-dve a k tomu falošný spojený incident.
+Jedno upozornenie na zariadenie za šesť hodín. Ďalší nový resolver, ktorý zariadenie použije počas tých šiestich
+hodín, sa nezabudne (od 4.10.1): nahlási sa, keď ho zariadenie použije znova po ich uplynutí, a každý resolver sa
+nahlási raz. Keď na *ten istý* nový resolver počas hodiny prejdú tri a viac zariadení, zaznamenajú sa všetky, ale
+upozornenie vyvolajú iba prvé tri, ostatné dostanú poznámku, že to vyzerá ako zámerná zmena v celej sieti, spolu s
+`dhcp_options_changed`. Spustenie tohto pravidla na desať minút potlačí zodpovedajúce upozornenie `new_destination` na
+porte 53, takže jedna zmena resolvera vytvorí jedno upozornenie, nie dve a k tomu falošný spojený incident.
 
 *Typický falošný poplach:* vy (alebo používateľ) ste zmenili poskytovateľa DNS, zapli klienta VPN alebo vymenili
 smerovač. Upozornenie to vo svojom texte „bezpečne ignorovať, ak“ povie otvorene a keď sa stalo práve toto, netreba
@@ -115,7 +116,7 @@ pripája k vzoru „niekto sa snaží stať bránou alebo DNS serverom siete“ 
 Od 4.10.0 zaznamenané meno v podrobnosti svojho záznamu na stránke [Prevádzka](traffic.md) a v
 [spojeniach uchovaných s upozornením](alerting.md#spojenia-za-upozornením) hovorí aj:
 
-* **čas životnosti DNS**: koľko sekúnd smie zariadenie odpoveď používať, kým sa musí opýtať znova. Je to najmenšia
+* **Doba platnosti DNS**: koľko sekúnd smie zariadenie odpoveď používať, kým sa musí opýtať znova. Je to najmenšia
   hodnota spomedzi adresových záznamov odpovedí v najnovšom 10-sekundovom okne, v ktorom sa meno zodpovedalo.
   Resolver, ktorý odpovedá z vlastnej vyrovnávacej pamäte, odpočítava, takže hodnota sa líši od jedného
   vyhľadania k druhému; 0 je skutočná hodnota;
@@ -139,6 +140,8 @@ vlastný čas životnosti.
   prišla, takže jedno zariadenie v sieti nemôže podstrčiť falošné odpovede inému. Otázka a jej odpoveď videné na
   rôznych rozhraniach jedného DENIS (TAP s jedným rozhraním na smer) sa spárujú. Každý klient môže mať najviac 256
   otázok čakajúcich na odpoveď.
+* Odpovedajúce resolvery lokality sa pamätajú 24 hodín od ich poslednej odpovede (4.10.1), takže počítač, ktorý raz
+  odpovedal na DNS iným, nezostane navždy vynechaný zo zaznamenávania.
 * **Zoznamy hrozieb (4.5).** So zapnutým pasívnym DNS vyhľadanie mena, ktoré drží niektorý z vašich
   [zoznamov hrozieb](threat-lists.md), vyvolá [`threat_list_domain`](detection-rules.md). Kým existuje
   zoznam s menami, DENIS v pamäti desať minút drží pre každé zariadenie aj adresy, ktorými mu bolo odpovedané
@@ -154,7 +157,7 @@ vlastný čas životnosti.
   3 600 sekúnd, predvolene 300; zmena sa prejaví hneď a vyrovnávaciu pamäť vyprázdni. Odpoveď sa ponechá od jej
   druhého videnia (prvé iba zapíše odtlačok, takže odpovede, ktoré sa neopakujú, nič navyše nestoja); každé
   zachytávacie vlákno drží najviac 8 192 odpovedí a 2 MiB plus pevnú tabuľku 192 KiB. Namerané na Macu vývojára
-  (best guess pre iné stroje): nájdená odpoveď sa prečíta asi o štvrtinu rýchlejšie a prvé videnie stojí asi o 4 %
+  (najlepší odhad pre iné stroje): nájdená odpoveď sa prečíta asi o štvrtinu rýchlejšie a prvé videnie stojí asi o 4 %
   viac, takže zisk je najviac asi 2 % zachytávacieho vlákna a iba tam, kde sa väčšina odpovedí opakuje. Stav ukazuje
   uchovávané odpovede a koľko vyhľadaní sa našlo (`passive_dns.answer_cache`).
 * Retencia: 1–90 dní, podľa vašej voľby, ohraničená všeobecnou retenciou konzoly. Orezáva sa každú hodinu ako
@@ -195,4 +198,4 @@ prijateľné a že ľudia, ktorých zariadenia sú v sieti, boli informovaní, r
 ktoré zavádzate. Krátka retencia a vypnutie (alebo vymazanie zaznamenaného), keď už nie je potrebné, sú dva
 najjednoduchšie spôsoby, ako obmedziť, koľko takých údajov zostáva uložených.
 
-<!-- source-sha256: b9cad84afb98a5a07936d46717bb44335427aeb87d400b7c4f90e2d37ba24c08 -->
+<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->

@@ -45,11 +45,11 @@ Režim si vyberáte v **Nastavenia → Autopilot** (karta *Režim*; ostatné kar
 |---|---|---|
 | **Vypnuté** (predvolené pri každej inštalácii) | Nič. | O ničom nerozhoduje, nič nenavrhuje, nič neposiela. |
 | **Tieň** | Sleduje a zaznamenáva, čo *by bol* urobil: kvôli ktorým upozorneniam by vás vyrušil, ktoré by dal do prehľadu, čo by navrhol. Ukáže vám správu. | Nič nemení, nič neodkladá, neposiela žiadnu správu a tieňový návrh nemožno použiť. |
-| **Aktívny** | Koná v rámci povolených tried akcií (nižšie). | Nikdy neblokuje, ak ste nezapli aj [Autopilot smie blokovať](#autopilot-smie-blokovať-experimentálne). Každá akcia má možnosť vrátenia späť a záznam v audite. |
+| **Aktívny** | Koná v rámci povolených tried akcií (nižšie). | Nikdy neblokuje, ak ste nezapli aj [Autopilot smie blokovať](#autopilot-smie-blokovať-experimentálne). Každá akcia má záznam v audite a možnosť vrátenia späť, ak iba nepotvrdila fakt (tabuľka nižšie). |
 
 Zapnutie Autopilota sa vždy začína v tieňovom režime. Na prechod z tieňa do aktívneho režimu potrebujete všetko z tohto:
 
-* aspoň **7 dní** v tieni (pre firmu sa odporúča 14; minimum možno zvýšiť, nie znížiť),
+* aspoň **7 dní** v tieni, počas ktorých DENIS naozaj sledoval (pozastavenie a zastavená služba sa nepočítajú; pre firmu sa odporúča 14; minimum možno zvýšiť, nie znížiť),
 * **otvorenie tieňovej správy** počas tohto tieňového obdobia (počíta sa, a s ňou aj jej údaj o zhode pre
   automatické odkladanie, iba ak ju otvorí administrátor, ktorý smie rozhodovať za celú inštaláciu: nie cez API
   token, pripojenie MSP ani účet obmedzený na niektoré lokality),
@@ -75,14 +75,16 @@ Nechajte ho v tieni aspoň týždeň. Tieňová správa porovnáva, čo by Autop
 * otázky, ktoré by bol položil, a či ste neskôr urobili to isté ručne,
 * koľko stála umelá inteligencia a ako často boli jej odpovede odmietnuté.
 
-Automatické odkladanie (nižšie) sa nedá zapnúť, kým zhoda nedosiahne **95 %** alebo viac.
+Automatické odkladanie (nižšie) sa nedá zapnúť, kým zhoda nedosiahne **95 %** alebo viac pri aspoň 10 upozorneniach,
+ktoré ste sami uzavreli, v prehľade za celé obdobie tieňa (nie za kratšie okno, ktoré ste si zvolili). Keď neskorší
+prehľad ukáže menej, automatické odkladanie neodloží nič, kým sa hodnota znova nedosiahne.
 
 ## O čom rozhoduje: štyri priečinky
 
 Každé upozornenie alebo skupina súvisiacich upozornení o jednom zariadení ide do jedného z týchto:
 
-1. **Upozorniť hneď**: správa na váš telefón, okamžite.
-2. **Denný prehľad**: jedna správa denne v čase vášho prehľadu (predvolene 08:00).
+1. **Upozorniť hneď**: správa na váš telefón, približne do minúty.
+2. **Denný prehľad**: jedna správa denne v čase vášho prehľadu (predvolene 08:00). Pokrýva čas od predchádzajúceho prehľadu (najmenej 24 hodín, najviac 7 dní), takže neskorý alebo zmeškaný prehľad nič nevynechá.
 3. **Týždenná správa**: časť týždennej správy.
 4. **Odložené**: potvrdené s dôvodom, viditeľné a vrátiteľné (iba so zapnutým automatickým odkladaním, pozri nižšie).
 
@@ -102,16 +104,16 @@ zadržia všetko okrem toho, čo musí upozorniť.
 
 ## Čo smie robiť: triedy akcií
 
-Autopilot vždy iba navrhuje akcie z uzavretého zoznamu, ktoré DENIS zostavuje z faktov, ktoré má. Každá má
-triedu, ktorá určuje, koľko dôkazu od vás potrebuje.
+Autopilot vždy iba navrhuje akcie z uzavretého zoznamu, ktoré DENIS zostavuje z faktov, ktoré má. Každá má triedu,
+ktorá určuje, koľko dôkazu od vás potrebuje. V tomto vydaní Autopilot navrhuje: potvrdenie zariadenia, povolenie
+poskytovateľa pre zariadenie, odloženie nízkych upozornení, potvrdenie zhluku ako očakávaného a odkaz na návrh
+blokovania.
 
 | Trieda | Čo | Kto rozhoduje | Z telefónu | Vrátenie späť |
 |---|---|---|---|---|
 | 1 Odložiť | potvrdiť `low` upozornenia, ktoré ste už označili ako očakávané, na bežných druhoch zariadení | Autopilot, **iba ak** je zapnuté automatické odkladanie a bola splnená brána zhody | nevzťahuje sa | 30 dní, uvedené v prehľade |
-| 2 Potvrdiť fakty | „Je toto zariadenie vaše?“; označiť zariadenie ako citlivé | vy | jedno ťuknutie | upraviť zariadenie |
-| 3a Sledovať pozornejšie | zapnúť pasívne DNS; pozastaviť Autopilota | vy | jedno ťuknutie | jedno kliknutie |
-| 3b Prijať ako bežné | povoliť jedného poskytovateľa pre jedno zariadenie; tichú výnimku pre jedno pravidlo na jednom zariadení; potvrdiť zhluk ako očakávaný | vy | ťuknutie **a** vaše heslo alebo passkey na telefóne | 30 dní; samotná výnimka trvá 180 dní, potom sa opýta znova |
-| 3c Doladiť | existujúci koncept nastavení pravidla; stíšiť profil šumu zariadenia | vy | passkey (alebo vaše heslo) na telefóne | 30 dní |
+| 2 Potvrdiť fakty | „Je toto zariadenie vaše?“ | vy | jedno ťuknutie | upraviť zariadenie |
+| 3b Prijať ako bežné | povoliť jedného poskytovateľa pre jedno zariadenie; potvrdiť zhluk ako očakávaný | vy | ťuknutie **a** vaše heslo alebo passkey na telefóne | 30 dní |
 | 4 Vynútiť | **žiadne**: Autopilot iba odkáže na kontrolu zablokovania v konzole (ak nie je zapnutá samostatná, predvolene vypnutá voľba [Autopilot smie blokovať](#autopilot-smie-blokovať-experimentálne)) | administrátor v konzole | iba odkaz, žiadne tlačidlo schválenia | vlastné odblokovanie v kontrole zablokovania |
 
 **Zoznam odmietnutí** sa kontroluje pri zostavovaní možnosti aj pri jej použití. Autopilot okrem iného
@@ -119,9 +121,8 @@ nikdy nestíši, neodloží ani nepovolí: druh, ktorý nikdy nie je rutinný, u
 prípad (rizikový port, veľký prvý prenos k novému poskytovateľovi, zhoda so zoznamom hrozieb), upozornenie, ktoré
 patrí k incidentu vyžadujúcemu pozornosť, bránu, hostiteľa DENIS ani priemyselné zariadenie; nikdy
 neodloží nič nad úrovňou `low`; nikdy nepracuje na viac ako jednom zariadení naraz; nikdy nevytvorí výnimku,
-ktorá upozornenia zahadzuje; nikdy nevypne pravidlo, nenastaví váhu na nulu ani nezvýši minimálne skóre; a nevykoná
-žiadnu akciu pri zariadení, ktorého názov vyzerá ako pokyn pre systém umelej inteligencie (okrem toho, že ho označí ako citlivé
-alebo ho potvrdí).
+ktorá upozornenia zahadzuje; nikdy nevypne pravidlo, nenastaví váhu na nulu, nezníži skóre pravidla ani nezvýši minimálne skóre; a nevykoná
+žiadnu akciu pri zariadení, ktorého názov vyzerá ako pokyn pre systém umelej inteligencie (okrem toho, že ho potvrdí).
 
 Skôr než sa schválená akcia použije, Autopilot znova skontroluje, že upozornenia stále existujú a sú stále
 otvorené, že sa k nim nepripojilo nič vážnejšie, že zariadenie stále existuje a že akcia je
@@ -159,7 +160,7 @@ ho zapnete, zvolíte si pre každý druh údajov, čo smie odísť:
 
 | Údaje | Cloud predvolene | Posiela sa ako |
 |---|---|---|
-| úloha zariadenia, profil šumu, príznak citlivosti | zapnuté | `camera`, `iot_cloud` ... |
+| úloha zariadenia, profil ticha, príznak citlivosti | zapnuté | `camera`, `iot_cloud` ... |
 | fakty o upozorneniach (druh, závažnosť, skóre, počty, vek, kódy dôvodov, bajty) | zapnuté | čísla a kódy |
 | identita poskytovateľa (číslo AS a organizácia) | zapnuté | číslo AS a jeho názov |
 | **názvy zariadení** | **vypnuté** | pri vypnutí číslo: „device D3“ |
@@ -198,20 +199,27 @@ tento administrátor, takže funguje iba vtedy, kým je tento účet povolený a
 inak sa každé ťuknutie odmietne a nič sa nespotrebuje. Správy bez tokenov (prehľad,
 vyrušenie) stále idú do každej nainštalovanej webovej aplikácie.
 
-* Triedy 2 a 3a: stačí samotný token (jedno ťuknutie).
+* Trieda 2: stačí samotný token (jedno ťuknutie).
 * Trieda 3b: token **a** vaše heslo alebo passkey na telefóne.
-* Trieda 3c: passkey viazaný na túto jednu otázku (alebo vaše heslo, ak passkey nemáte).
 * Trieda 4: nikdy z telefónu.
 
-Telefóny sa párujú jednorazovým kódom z konzoly. Cesty: ntfy (funguje za NAT, netreba
-otvorený port), nainštalovaná webová aplikácia s Web Push a bot pre Telegram. Správy ntfy s akciami potrebujú
-tému s riadeným prístupom.
+Telefóny sa párujú jednorazovým kódom z konzoly. Zrušenie telefónov účtu mu vezme aj právo schvaľovať z telefónu;
+opätovné spárovanie telefónu ho vráti (4.10.1). Cesty: ntfy (funguje za NAT, netreba otvorený port), nainštalovaná
+webová aplikácia s Web Push a bot pre Telegram. Správy ntfy majú tlačidlá len v téme
+s riadeným prístupom a s vlastným **tokenom na odpovede** (4.10.1): druhým prístupovým tokenom vytvoreným na vašom serveri
+ntfy, ktorý smie iba zapisovať do témy odpovedí (*Spárovať telefón*, *Zadať token odpovedí*). Token v tlačidlách vie
+prečítať každý, kto vie prečítať správu, preto DENIS do nich nikdy nedáva vlastný token kanála. Bez tokenu na odpovede
+správa nesie iba odkaz Podrobnosti; spárovanie vytvorené pred 4.10.1 ho nemá, kým ho nezadáte.
 
-Správy sa posielajú do spárovaných tém ntfy, odberov Web Push a chatov Telegramu a do každého
-kanála, ktorého politika je *autopilot*. Keď niektorý z týchto kanálov hodinu nedoručil,
-vyrušenie ide aj do ostatných kanálov, ktoré prijímajú dôležité upozornenia alebo upozornenia Autopilota, takže jeden pokazený
-kanál nikdy neznamená ticho. Doručovanie sa testuje voči lokálnym simuláciám ntfy, Web Push a
-API botov Telegramu; spätné cesty so skutočnými telefónmi zatiaľ overené nie sú (pozri nižšie).
+Keď sa účet vypne alebo odstráni, alebo stratí rolu administrátora, spárovania ntfy a Telegram, ktoré vytvoril, sa
+odstránia spolu s jeho odbermi webovej aplikácie (4.10.1). Spárovanie vytvorené pred 4.10.1 nehovorí, kto ho vytvoril,
+a vtedy sa odstráni tiež: spárujte znova.
+
+Správy sa posielajú do spárovaných tém ntfy, odberov Web Push a chatov Telegramu a do každého kanála, ktorého politika
+je *autopilot*. Keď niektorý z týchto kanálov hodinu nedoručil, vyrušenie ide aj do ostatných kanálov, ktoré prijímajú
+dôležité upozornenia alebo upozornenia Autopilota, takže jeden pokazený kanál nikdy neznamená ticho. Bot pre Telegram
+píše iba po anglicky. Doručovanie sa testuje voči lokálnym simuláciám ntfy, Web Push a API botov Telegramu; spätné
+cesty so skutočnými telefónmi zatiaľ overené nie sú (pozri nižšie).
 
 ## Otázky v čase
 
@@ -220,6 +228,9 @@ API botov Telegramu; spätné cesty so skutočnými telefónmi zatiaľ overené 
   platnom režime; v tieňovom režime nemožno nič schváliť.
 * Keď zhluk dostane nové upozornenia, nová otázka o tých istých upozorneniach nahradí staršiu (staršia
   je *superseded*), takže čaká iba jedna.
+* Keď upozornenia zhluk iba opúšťajú (jedno potvrdíte, jedno je staršie, než kam Autopilot pozerá, skončí sa okno
+  incidentu), to, čo zostalo, už bolo povedané: druhá správa nepríde a otázka, ktorá stále čaká, zostáva tak, ako bola
+  položená (4.10.1). Nové upozornenie, vyššia priorita alebo zmena incidentu je nová správa.
 * Návrh zablokovania, ktorý sa stále zhoduje, je jedno rozhodnutie a jedna správa, nie jedna na každé pozorovanie.
 * Schválený návrh, ktorého použitie sa v polovici zastavilo (reštart, stratený lease), sa po 10 minútach označí ako *failed*
   (zlyhalo) s poznámkou „stopped while being applied: check“ (zastavené počas použitia: skontrolujte); ak sa to, čo urobil, dá
@@ -268,8 +279,8 @@ rovnaké kontroly, núdzový vypínač, hodinový limit, účtovná kniha a prot
 
 **Čo nikdy nerobí.**
 
-* Nikdy nekoná iba na základe názoru modelu: spúšťačom je závažnosť z pravidla alebo detektora. Model ju môže iba znížiť:
-  odpoveď „pravdepodobne neškodné“ vec ukončí.
+* Nikdy nekoná na základe názoru modelu: spúšťačom je závažnosť z pravidla alebo detektora a modelu AI sa DENIS na
+  upozornenie, ktoré musí vyrušiť, nepýta, takže jeho odpoveď nemôže automatické blokovanie ani spustiť, ani zastaviť.
 * Nikdy nekoná na OT zariadeniach, sieťovej alebo serverovej infraštruktúre, bráne, samotnom DENIS, zariadení, ktoré ste označili
   ako citlivé, ani na ničom, čo odmietnu ochrany (uplinky, chránené adresy, adresa, z ktorej ste prihlásení).
 * Návrh zablokovania od pravidla sa vykoná iba v takom rozsahu, v akom by konalo samotné pravidlo (4.6.1): jeho reakcia je nastavená na
@@ -371,4 +382,4 @@ prehrávanie nesmie prehliadnuť. Skutočný export nikdy nezdieľajte tak, ako 
 schvaľovací protokol, [API](api.md) pre cesty `/api/autopilot`, [Pravidlá detekcie](detection-rules.md)
 pre výnimky a pravidlá, ktoré upozornenia vyvolávajú.
 
-<!-- source-sha256: a1b0f06db0b0d8d02800ad190c0101e674bc72c7a127dd9828c9f23645279c0f -->
+<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->
