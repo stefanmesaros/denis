@@ -185,7 +185,9 @@ Aus der Ferne, auf keiner Stufe (die Anfrage wird abgelehnt, bevor sie ausgefüh
    nächsten Bereinigung den älteren Verlauf (`403`, `code` `msp_retention_shorter`).
 8. DENIS eine Möglichkeit geben, einen Switch zu ändern, oder sie ihm nehmen (4.6.2): Das Hinzufügen, Ändern oder Löschen der Schreib-Community oder des SNMPv3-Schreibbenutzers eines Switches, das Entfernen eines Switches, der einen hat, oder das Vergeben einer anderen Adresse wird auf jeder
    Stufe abgelehnt (`403`, `code` `msp_switch_write`). Ihr Administrator bestätigt „DENIS kann seine eigenen Sperren auf diesem
-   Switch nicht mehr rückgängig machen“; der MSP nie. Der MSP darf weiterhin Switches hinzufügen, die DENIS nur liest, und ihre anderen Einstellungen bearbeiten.
+   Switch nicht mehr rückgängig machen“; der MSP nie. Der MSP darf weiterhin Switches hinzufügen, die DENIS nur liest, und ihre anderen Einstellungen bearbeiten. Das
+   Quarantäne-VLAN eines Switches und seine Markierung „getestet“ gehören zur Quarantäne (4.10.1): Sie zu ändern braucht Full mit
+   dem Häkchen *Quarantäne* und einen frischen zweiten Faktor (`403`, `code` `msp_enforce`, oder `401`, `code` `msp_stepup_required`).
 9. Gespeicherte Geheimnisse lesen oder ein Geheimnis zwischen Installationen verschieben. Dazu gehört auch, eine Integration auf eine andere
    Adresse zu richten und dabei ihren gespeicherten Schlüssel zu behalten: Die lokale Adresse des KI-Anbieters und die Adresse eines Connectors müssen mit
    jedem Zugang erneut gesendet werden, oder ein Administrator hier tut es.
@@ -923,4 +925,4 @@ Siehe auch [Sicherheit](security.md#msp-verwaltung) und [Bereitstellung](deploym
 | `denis msp-link mirror on\|off` | Kunde | Der Spiegel der Geräte und Warnungen beim MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | beide | Die Funktion für den Prozess abschalten |
 
-<!-- source-sha256: 5902d3415c3ebc6197140e3f4b7395a1933e90ce3230dc6c31505e5af896d244 -->
+<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->

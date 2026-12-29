@@ -24,7 +24,7 @@ Zwei weitere Dinge, beide auf **MS-Switches**:
 
 | Aktion | Was DENIS schreibt | Was es nicht tut |
 |---|---|---|
-| **Port deaktivieren** | `PUT /devices/{serial}/switch/ports/{portId}` mit `enabled = false` auf einem Port eines MS-Switches im konfigurierten Netzwerk, dann liest es den Port zurück. Aufgehoben mit `enabled = true`, nur wenn der Port noch ausgeschaltet ist. | Nie ein Uplink (der Port, über den das Dashboard den Switch erreicht), ein Trunk, ein Mitglied einer Link-Aggregation, ein Port mit einem LLDP- oder CDP-Nachbarn oder ein Port, für den DENIS nicht zeigen kann, dass er ein einfacher Access-Port ist. Es wird auch abgelehnt, wenn der Port bereits aus ist. |
+| **Port deaktivieren** | `PUT /devices/{serial}/switch/ports/{portId}` mit `enabled = false` auf einem Port eines MS-Switches im konfigurierten Netzwerk, dann liest es den Port zurück. Aufgehoben mit `enabled = true`, nur wenn der Port noch ausgeschaltet ist und der Switch noch in dem Netzwerk ist, in dem er abgeschaltet wurde (4.10.1; sonst prüft ein Mensch den Port und markiert die Aktion als *von Hand erledigt*). | Nie ein Uplink (der Port, über den das Dashboard den Switch erreicht), ein Trunk, ein Mitglied einer Link-Aggregation, ein Port mit einem LLDP- oder CDP-Nachbarn oder ein Port, für den DENIS nicht zeigen kann, dass er ein einfacher Access-Port ist. Es wird auch abgelehnt, wenn der Port bereits aus ist. |
 | Quarantäne per VLAN (`access_vlan`) | In dieser Version nicht gebaut. | |
 | Sitzungen beenden | Nicht verfügbar: Meraki dokumentiert keinen Weg, eine Sitzung auf einem MX oder MS zu beenden. | |
 
@@ -167,4 +167,4 @@ Aus dem Code dokumentiert; nicht auf einem Dashboard ausprobiert.
   Aufheben auch funktioniert, nachdem der Konnektor auf ein anderes Netzwerk gerichtet oder der Switch in eines
   verschoben wurde. Eine neue Aktion verlangt weiterhin, dass der Switch im Netzwerk des Konnektors ist.
 
-<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->
+<!-- source-sha256: 0f4918ed6de44a0a6c99b9f7ba9144196b66764a058b1692c9b7a5049a66b4be -->

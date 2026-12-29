@@ -237,7 +237,8 @@ paquete de la versión.
 
 Cuando DENIS bloquea, pone en cuarentena, libera o prorroga algo, o un bloqueo termina según lo programado, cada canal activado
 recibe un mensaje, sea cual sea su puntuación mínima e incluso en modo de mantenimiento. El título dice lo que ocurrió
-(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Check: …` cuando no se pudo
+(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`,
+`Block ended later than planned: …`, `Check: …` cuando no se pudo
 confirmar el cambio). Las líneas indican:
 
 * el dispositivo: su nombre, el nombre de host que DENIS aprendió en su red, su dirección IP y su dirección MAC;
@@ -533,4 +534,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Activado (recomendado): lo rutinario, como una dirección nueva de un proveedor que un dispositivo ya usa, se guarda como sucesos silenciosos, se cuenta en el resumen diario y nunca se envía, en lugar de convertirse en alertas. No se elimina nada, y los sucesos de riesgo (coincidencias con la lista de amenazas, DHCP no autorizado, escaneos de puertos, escrituras industriales y similares) nunca se mantienen en silencio. Desactivado: cada suceso se genera como alerta, como antes.
 * Desactivado de forma predeterminada. Cuando está activado, una alerta baja sin confirmar que no ha vuelto a ocurrir (mismo dispositivo, mismo tipo, mismo proveedor) durante el número de días elegido la confirma el sistema, queda anotada en su historial como cerrada automáticamente y se puede deshacer. Las alertas medias y altas, los tipos de riesgo y las alertas de un incidente abierto nunca se cierran así.
 
-<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->
+<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->

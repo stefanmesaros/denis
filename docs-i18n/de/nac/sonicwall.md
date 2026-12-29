@@ -111,4 +111,11 @@ bleibt offen, bis Sie es aus der Gruppe nehmen oder ihm den Namen von DENIS zur�
 dafür gehalten und bleiben unberührt in der Gruppe: eines, das die Adresse schon vor der Sperre hatte (beim Setzen der Sperre notiert), und jedes, das
 noch da ist, nachdem DENIS sein eigenes Objekt selbst herausgenommen hat. Solange ein solches Objekt in der Gruppe ist, bleibt die Adresse durch es gesperrt.
 
-<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->
+## 4.10.1: Commits eines Aufhebens
+
+Nach einem Commit, dessen Antwort verloren ging, committet ein Aufheben nur, wenn jede Änderung, die auf der SonicWall wartet, das eigene
+Objekt von DENIS oder die Gruppe nennt. Eine Änderung von jemand anderem hält das Aufheben zurück und wird weder committet noch verworfen.
+Eine Antwort über ausstehende Änderungen, die DENIS nicht lesen kann, ist „nicht feststellbar“, nie „nichts wartet“. Ist die Prüfung
+ausstehender Änderungen in den Einstellungen ausgeschaltet, fragt DENIS nicht.
+
+<!-- source-sha256: e02238abe939a97e506ed90c4548f3610d1dd274063d3af7e02de10e9c98e803 -->

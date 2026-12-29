@@ -22,7 +22,7 @@ En plus des refus propres au connecteur, toute action passant par lui est refus�
 | Terminer les sessions | **Impossible par l’API REST de FDM.** | DENIS n’exécute pas la ligne de commande pour le faire. |
 | Désactiver le port | Impossible sur un pare-feu. | |
 
-Chaque objet que DENIS crée porte la marque dans sa description, le retrait est donc exact : DENIS ne retire que ce qui porte sa propre marque, par son nom, et un objet avec l’étiquette d’une autre installation n’est jamais touché. Une règle d’accès n’a pas de description dans FDM, une règle de flux est donc reconnue par son nom `denis-<tag>-...` et par le fait qu’elle ne se réfère qu’aux propres objets de DENIS. Le texte que vous avez tapé (le motif) n’est jamais écrit sur le FTD : la marque ne contient que l’étiquette propre à DENIS, le numéro de l’action, votre nom de connexion et l’heure de fin prévue.
+Chaque objet que DENIS crée porte la marque dans sa description, le retrait est donc exact : DENIS ne retire que ce qui porte sa propre marque, par son nom, et un objet avec l’étiquette d’une autre installation n’est jamais touché. Une règle d’accès n’a pas de description dans FDM, une règle de flux est donc reconnue par son nom `denis-<tag>-...` et par le fait qu’elle ne se réfère qu’aux propres objets de DENIS. Une règle que quelqu’un a renommée reste celle de DENIS quand elle se réfère exactement aux deux objets d’adresse propres à l’action (4.10.1) ; une levée la retire sous son nouveau nom. Le texte que vous avez tapé (le motif) n’est jamais écrit sur le FTD : la marque ne contient que l’étiquette propre à DENIS, le numéro de l’action, votre nom de connexion et l’heure de fin prévue.
 
 ## Le déploiement fait partie de l’action
 
@@ -136,10 +136,15 @@ Documenté à partir du code ; non essayé sur un FTD.
 * Une règle de refus d’un blocage de flux renommée sur l’appareil (elle nomme toujours les propres objets de l’action) est un écart, jamais « disparu » ;
   la levée la retire. Un objet du flux dont la description a été modifiée est laissé par la levée et ne retient plus sa
   relecture.
+* **Un objet que quelque chose à vous utilise encore est laissé (4.10.1).** Quand une règle d’accès à vous (par exemple une copie de la
+  règle de refus de DENIS) utilise un objet de l’action, ou que FDM refuse de le supprimer, la levée retire la règle ou le membre de
+  groupe propre à DENIS, déploie cela et se termine. L’objet reste et est listé comme orphelin. Votre copie d’une règle de refus
+  continue de bloquer le flux jusqu’à ce que vous la retiriez. Essayé seulement contre le faux FDM de la suite de tests ; qu’un vrai
+  FDM refuse de supprimer un objet utilisé est une meilleure estimation.
 * **Un objet réseau renommé est trouvé par le marqueur de DENIS.** Quand l’objet créé par DENIS a été renommé sur
   l’appareil, la vérification montre un écart et la levée le retire du groupe sous le nom qu’il a maintenant.
 * **Un retrait qui n’est pas déployé n’est pas « disparu ».** Tant que le retrait d’un blocage attend son déploiement,
   ou que DENIS ne peut pas lire les modifications en attente, la vérification répond « impossible à dire » : le
   pare-feu peut encore appliquer le blocage.
 
-<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->
+<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->

@@ -306,13 +306,16 @@ das Gerät aus dem Register entfernt hat. Prüfen Sie eine Adresse, bevor Sie si
 * in dieser Zeit wurde in dem Netz kein Gerät gesehen, also hört DENIS es wahrscheinlich nicht;
 * die Aufzeichnung ist jünger als die gewählten Tage: DENIS oder die Überwachung dieses Netzes begann später, oder seine ältesten Geräte wurden
   entfernt. Der Beginn ist die früheste noch gespeicherte Sichtung in diesem Netz, er kann also nur zu spät sein, nie zu früh;
+* DENIS war in dieser Zeit mehr als 24 Stunden ausgeschaltet oder hat so lange gar kein Paket gehört (die eigenen Netze dieser
+  Installation; höchstens die letzten 90 Tage);
 * eine Erfassungsschnittstelle funktioniert nicht, der Agent meldet sich nicht, oder seit 24 Stunden wurde kein Gerät des ganzen Standorts gesehen;
 * ein Gerät in dem Netz hat in dieser Zeit mehr als etwa 20 Adressen verwendet: DENIS behält die letzten 20 jedes Geräts;
 * der Standort hält fast so viele Geräte, wie DENIS behält (45.000 von 50.000);
 * IPv6: Ein Netz hat zu viele Adressen, um sie zu zählen, daher werden nur die gesehenen aufgeführt.
 
 Ein Netz, das DENIS nur über gespiegelten Verkehr sieht, ist als solches markiert: Hinter einem Router sieht DENIS die Hardwareadresse des Routers
-und kann die Geräte verpassen. Was DENIS hier nicht bemerken kann: Tage, an denen es mitten im Zeitraum ausgeschaltet war.
+und kann die Geräte verpassen. Was DENIS hier nicht bemerken kann: Tage mitten im
+Zeitraum, an denen ein Agent nicht lief.
 
 **Die Zahlen.** *Adressen* ist, was Geräte in dem Netz haben können (IPv4 ohne die Netz- und die Broadcast-Adresse). Es ist die Summe
 von *Gesehen* und *Ohne Eintrag*. Zwei mit einer Adresse gesehene Geräte zählen als eine Adresse; beide werden aufgeführt, das neueste zuerst. Überlappende
@@ -430,4 +433,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Wer seit Beginn seiner Verkehrs-Baseline am meisten gesendet und empfangen hat — eine Live-Rangliste, kein Diagramm über die Zeit. Das Gateway und dieser Überwachungsrechner werden automatisch ausgelassen; klicken Sie bei einem Gerät auf ×, um es auch aus diesen drei Listen auszublenden.
 * Gleicht die eigene Erkennung von DENIS mit dem aus diesen Quellen geholten Inventar ab — nach Hostname zugeordnet, als zusätzlicher Kontext angezeigt, nie zurückgeschrieben und nie verwendet, um die eigene per Fingerabdruck erkannte Identität eines Geräts zu überschreiben.
 
-<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->
+<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->

@@ -51,6 +51,8 @@ Braucht die Verkehrserfassung (`--flows`) oder eine Mirror-Schnittstelle, diesel
   eine Installation mit ausgeschalteter Funktion — oder eine Warnung von vor dieser Funktion — genauso aussieht wie immer.
   `dns_resolver_changed` selbst (unten) enthält bewusst nie Namen: Die Regel handelt vom Resolver, und eine Stichprobe
   nachgeschlagener Namen in dieser einen Warnung würde Browserdaten ohne Erkennungswert exportieren.
+* **Zustand** führt die Geräte auf, die DENIS als DNS-Server anderer Geräte behandelt (drei oder mehr Geräte bekamen Antworten von
+  ihnen). Ihre eigenen Abfragen werden nicht aufgezeichnet, sehen Sie sich die Liste also an: Ein Gerät, das kein DNS-Server ist, sollte nicht darauf stehen.
 * **Der eigene Block „Nachgeschlagene Namen“ im Gerätefenster (Abschnitt Datenverkehr)**: jeder für dieses eine Gerät
   aufgezeichnete Name, zuletzt gesehene zuerst, jeweils mit **kontaktiert** oder **nur nachgeschlagen** (siehe unten).
 * **DENIS fragen und `GET /api/relationships/contacted?name=`** — die Domainsuche, unten.
@@ -206,4 +208,4 @@ wurden, wie bei jeder anderen Überwachung, die Sie einführen. Die Aufbewahrung
 Aufgezeichnete zu löschen), wenn es nicht mehr gebraucht wird, sind die beiden einfachsten Wege, die Menge dieser Daten zu
 begrenzen.
 
-<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->
+<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->

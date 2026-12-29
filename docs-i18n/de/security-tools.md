@@ -81,7 +81,7 @@ ganz stoppen. Portscan und Ping lassen sich auch in der Konsole ausschalten, fü
 |---|---|
 | Gar nichts senden | `--passive-only`. DENIS hört dann nur mit: ARP, DHCP, mDNS, SSDP, LLDP/CDP und dergleichen. Geräte, die sich nie ankündigen, Portlisten, Banner und die Zertifikatsprobe fehlen dann im Inventar |
 | In einem Industrie- oder sensiblen Netz nur mithören | `--profile ot` (kein Sweep, kein Ping, kein Portscan, keine Banner-Abrufe). `--active` fügt wieder einen langsamen, getakteten ARP-Sweep hinzu |
-| Nichts senden, aus der Konsole | Einstellungen → Erfassung → Aktive Abfragen, **ARP-Sweep** aus (4.4; das *Nein, nur mithören* des Schnellstarts tut dasselbe). Ping und Portscan folgen dem Sweep und stoppen also auch. Geräte erscheinen dann, wenn sie sprechen. Wirkt beim nächsten Sweep, ohne Neustart |
+| Nichts senden, aus der Konsole | Einstellungen → Erfassung → Aktive Abfragen, **ARP-Sweep** aus (4.4; das *Nein, nur mithören* des Schnellstarts tut dasselbe). Ping, Portscan und die Zertifikats- und Webseitenprobe folgen dem Sweep und stoppen also auch. Geräte erscheinen dann, wenn sie sprechen. Wirkt beim nächsten Sweep, ohne Neustart |
 | Den Portscan stoppen, ARP-Sweep und Ping behalten | Einstellungen → Erfassung → Aktive Abfragen, **Portscan** aus, oder `--no-port-scan`. Die Banner-Abrufe stoppen damit. Portlisten und Banner werden dann nicht mehr aufgefrischt |
 | Den Ping stoppen, den ARP-Sweep behalten | **Ping** an derselben Stelle aus, oder `--no-ping` |
 | Eines davon nur für ein Netz stoppen | Einstellungen → Erfassung → Überwachte Netze, **Abfragen…** bei diesem Netz: Portscan und Ping jeweils *wie die globale Einstellung*, *an* oder *aus* |
@@ -146,7 +146,8 @@ Zustandsseite sagen das, bis die Einstellung erneut gespeichert ist.
 ### Andere Abfragen, die den Schaltern folgen
 
 Die **Zertifikats- und Webseitenprobe** (eigener Opt-in-Schalter, Einstellungen → Erfassung → Zertifikate und Webseiten)
-gehorcht dem Portscan-Schalter: Sie verbindet sich nicht zu einem Host in einem Netz, dessen Portscan aus ist. Der
+gehorcht dem Portscan-Schalter: Sie verbindet sich nicht zu einem Host in einem Netz, dessen Portscan aus ist. Ist der ARP-Sweep aus,
+verbindet sie sich mit gar nichts (4.10.1). Der
 **Verbindungsstabilitätstest** sendet keine Pings, wenn Ping für das Netz seines Ziels (das Gateway oder den öffentlichen
 Resolver) aus ist, mit `--passive-only` oder auf einer Konsole, die selbst nicht mitschneidet (ein Betrachter oder die Konsole
 eines Mandanten, die von Agenten gespeist wird); der Test meldet dann einen leeren WAN-Abschnitt und bewertet nur den
@@ -190,4 +191,4 @@ Etikett oder auf seiner Verwaltungsseite.
 [Schnellstart](quickstart.md) · [Bereitstellung](deployment.md) · [OT-Leitfaden](ot-guide.md) · [Konzepte](concepts.md) ·
 [Fehlerbehebung](troubleshooting.md)
 
-<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->
+<!-- source-sha256: 13b7ba15997408e650df7d8d152b27158b23cb850e5c9f9e8f89959d206d5ff9 -->

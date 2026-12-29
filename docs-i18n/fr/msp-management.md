@@ -81,7 +81,9 @@ Abaisser le niveau, ne rien cocher, ajouter une limite de sites ou bloquer un te
 5. Modifier l’authentification unique ou toute règle de connexion.
 6. Modifier le certificat TLS, les adresses d’écoute, les hôtes autorisés, l’adresse publique ou les interfaces de capture.
 7. Télécharger, téléverser ou restaurer des sauvegardes, exporter un locataire, effacer des données ou basculer en mode démonstration. Il peut augmenter le nombre de sauvegardes conservées, mais jamais le réduire (le réduire supprime aussitôt les plus anciennes). De la même façon (4.6.2), il peut allonger une durée de conservation (*Réglages → Conservation des données*), jamais la raccourcir : une durée plus courte supprime l’historique le plus ancien au prochain nettoyage (`403`, `code` `msp_retention_shorter`).
-8. Donner à DENIS un moyen de modifier un commutateur, ou le lui retirer (4.6.2) : ajouter, modifier ou effacer la communauté d’écriture ou l’utilisateur d’écriture SNMPv3 d’un commutateur, retirer un commutateur qui en a un, ou lui donner une autre adresse, est refusé à tous les niveaux (`403`, `code` `msp_switch_write`). Votre administrateur confirme « DENIS ne peut plus annuler ses propres blocages sur ce commutateur » ; le MSP ne le fait jamais. Le MSP peut toujours ajouter des commutateurs que DENIS se contente de lire, et modifier leurs autres réglages.
+8. Donner à DENIS un moyen de modifier un commutateur, ou le lui retirer (4.6.2) : ajouter, modifier ou effacer la communauté d’écriture ou l’utilisateur d’écriture SNMPv3 d’un commutateur, retirer un commutateur qui en a un, ou lui donner une autre adresse, est refusé à tous les niveaux (`403`, `code` `msp_switch_write`). Votre administrateur confirme « DENIS ne peut plus annuler ses propres blocages sur ce commutateur » ; le MSP ne le fait jamais. Le MSP peut toujours ajouter des commutateurs que DENIS se contente de lire, et modifier leurs autres réglages. Le VLAN de quarantaine
+   d’un commutateur et sa marque « testé » font partie de la quarantaine (4.10.1) : les modifier demande Full avec la case
+   *quarantaine* et un second facteur récent (`403`, `code` `msp_enforce`, ou `401`, `code` `msp_stepup_required`).
 9. Lire des secrets stockés, ou déplacer un secret d’une installation à une autre. Cela inclut le fait de pointer une intégration vers une autre adresse en gardant sa clé enregistrée : l’adresse locale du fournisseur d’IA et l’adresse d’un connecteur doivent être envoyées à nouveau avec tous les identifiants, ou un administrateur d’ici le fait.
 10. Changer l’endroit où ce maître envoie ses données (`--report-to`, `--backup-upstream`), ou, à partir de la 4.10.1,
     à qui les rapports planifiés sont envoyés par e-mail (`403`, `code` `msp_report_recipients`). Les rapports
@@ -414,4 +416,4 @@ Voir aussi [Sécurité](security.md#gestion-par-un-msp) et [Déploiement](deploy
 | `denis msp-link mirror on\|off` | client | Le miroir des appareils et des alertes chez le MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | les deux | Désactiver la fonction pour le processus |
 
-<!-- source-sha256: 5902d3415c3ebc6197140e3f4b7395a1933e90ce3230dc6c31505e5af896d244 -->
+<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->

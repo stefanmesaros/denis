@@ -1145,15 +1145,16 @@ a `recognition` (jedna položka na druh; `protocol_why` hovorí, prečo sa obsah
 v jednom okne sa na všetkých troch miestach menuje tým silnejším (obsah, potom číslo protokolu, potom port), vrátane
 riadku dôkazov; dôkazy majú jeden riadok na druh, v pevnom poradí, takže rovnaká prevádzka dá zakaždým rovnaký text. Keď DENIS prečítal prvé pakety na tunelovom porte a tie hovoria, že to nie je ten tunel, **upozornenie sa nevyvolá** a
 nič sa nenaučí: iný protokol rozpoznaný na akomkoľvek tunelovom porte, prvé pakety, ktoré nezodpovedajú ničomu na porte
-WireGuardu (každý paket štandardného WireGuardu je rozpoznateľný), alebo na TCP 1194 OpenVPN či TCP 1723 PPTP po videnom
+WireGuardu (každý paket štandardného WireGuardu je rozpoznateľný), na UDP 1701 protokolu L2TP (4.10.1: na jeho porte sa rozpozná každá
+správa L2TP verzie 2 a verzie 3 cez UDP, aj uprostred tunela), alebo na TCP 1194 OpenVPN či TCP 1723 PPTP po videnom
 handshaku. Platí to, keď záznam obsahuje jedno spojenie (jeden port klienta a od 4.10.1 ani druhé spojenie z neho otvorené); pri viacerých v tom istom okne, alebo z agenta, ktorý
 to nehovorí, ostáva upozornenie ako odhad podľa portu, formulovaný „by port, perhaps not every connection was read“ (`partly_read`). Len štandardný WireGuard: variant, ktorý zapisuje do troch rezervovaných bajtov za typom (najlepší odhad:
 Cloudflare WARP to robí) alebo používa iné dĺžky handshaku, sa nezhoduje, takže na UDP 51820 nevyvolá nič; DENIS takýto
 variant nedokáže odlíšiť od inej prevádzky. Správne vytvorená správa DNS sa nikdy nepovažuje za tunel, nech má akékoľvek ID transakcie (4.10.1;
-predtým mohol bežný dopyt náhodou vyvolať „OpenVPN (podľa obsahu)“); skutočný handshake OpenVPN alebo WireGuardu na porte 53 ním stále je. Dátový prúd OpenVPN na UDP 1194, L2TP na UDP 1701 po prvej správe a
+predtým mohol bežný dopyt náhodou vyvolať „OpenVPN (podľa obsahu)“); skutočný handshake OpenVPN alebo WireGuardu na porte 53 ním stále je. Dátový prúd OpenVPN na UDP 1194 a
 ESP vnútri UDP 4500 rozpoznať nemožno, takže tam „žiadna zhoda“ ostáva odhadom podľa portu. „Žiadna zhoda“ sa počíta len vtedy, keď
-program, ktorý pakety čítal, podpis obsahuje: agent starší než 4.10.0 nemá podpis L2TP ani PPTP, takže jeho
-„žiadna zhoda“ na 1723 je odhad podľa portu (aktualizujte agentov). Druh videný len podľa portu
+program, ktorý pakety čítal, podpis obsahuje: agent starší než 4.10.0 nemá podpis L2TP ani PPTP (agent 4.10.0 pozná len prvú správu L2TP), takže jeho
+„žiadna zhoda“ na 1723 alebo 1701 je odhad podľa portu (aktualizujte agentov). Druh videný len podľa portu
 má skóre 40 namiesto 55 (od 4.10.0 každý druh; predtým len OpenVPN).
 
 *Učenie:* každé zariadenie sa učí druhy tunelov, ktoré používa: potichu, kým sa lokalita učí, a ešte jedno obdobie učenia
@@ -2035,6 +2036,10 @@ Podrobnosti a príklady sú v [príručke OT](ot-guide.md). V skratke:
   pre toto zistenie a priemyselný faktor `inbound_from_public` (+25): DENIS tieto protokoly nedekóduje
   a miestnu konverzáciu po nich nikdy nepomenuje. UDP 34962-34964 protokolu PROFINET uvedené nie sú: ležia v
   linuxovom rozsahu náhodných klientskych portov, takže zistenie len podľa portu by bolo väčšinou nesprávne.
+  *Obsah (4.10.1):* keď DENIS prečítal prvé pakety a tie sú jasne iný protokol (SSH, HTTP a každý ďalší, ktorý rozpoznáva
+  podľa zdokumentovaného podpisu), zistenie má skóre 35 (nízke) bez ohľadu na stupeň vyššie, jeho text hovorí, čo je obsahom, a
+  `tier` je `content_other` s protokolom v `content`. Priemyselné protokoly ho neznižujú a neznižuje ho ani TLS a DTLS (čo beží
+  vnútri, nevidno), záznam viacerých spojení ani obsah, ktorý nezodpovedá žiadnemu protokolu, ktorý DENIS pozná.
 * `ot_purdue_skip`: dve priemyselné zariadenia komunikujú cez **viac než jednu úroveň Purdue** (riadiaca jednotka priamo s
   kancelárskym počítačom; L1 ↔ L4, L2 ↔ L4, L3.5 ↔ L1…). Potrebuje úroveň Purdue pri oboch zariadeniach v registri. Skóre 50, +15 pri
   zapisovacích či riadiacich príkazoch. Susedné úrovne a DMZ (3.5) vedľa 3 alebo 4 sú v poriadku. Raz na dvojicu za šesť hodín.
@@ -2202,7 +2207,8 @@ len pri zariadeniach, ktoré boli skenované (nikdy pri priemyselných zariadeni
 V *Nastavenia* → **Sieť** → **Certifikáty a webové stránky** môže správca zapnúť **sondu služieb**
 (predvolene vypnutá; denne alebo týždenne). Pripája sa len na porty, ktoré sken portov **už našiel otvorené** — nikdy nehľadá
 nové — na miestnych zariadeniach, ktorých sa sken smie dotknúť: nikdy priemyselné zariadenie, vylúčený rozsah, zariadenie videné
-len cez vzdialeného agenta ani vôbec nič, keď DENIS beží s `--passive-only`.
+len cez vzdialeného agenta ani vôbec nič, keď DENIS beží s `--passive-only` alebo je jeho ARP sweep
+vypnutý (*iba počúvať*).
 
 * **Porty TLS** (443, 465, 636, 993, 995, 2376, 5001, 5986, 6443, 8006, 8443, 9443, 10250): jeden bežný handshake TLS 1.2/1.3
   prečíta certifikát (subjekt, vydavateľ, platnosť, či sa podpísal sám) a protokol a šifru; dva
@@ -2398,6 +2404,9 @@ existuje len, kým existuje problém: ak je zariadenie opravené, položka hovor
 
 * **Varovania pred koncom**: udalosť `risk_expiring` (nízka závažnosť, takže môže ísť do vašich kanálov notifikácií) 14 dní
   a znova 3 dni pred koncom rozhodnutia a `risk_expired`, keď skončilo a znova sa počíta.
+* **Niečo nové pod starým rozhodnutím**: rozhodnutie platí pre celé zistenie na danom zariadení, aj pre zraniteľnosť alebo
+  produkt, ktorý sa tam objaví neskôr. Keď sa to stane, udalosť `risk_changed` (stredná závažnosť) a záznam v audite
+  (`risk.changed`, vykonal *system*) raz pomenujú, čo je nové; samotné rozhodnutie zostáva, kým ho nezmení človek.
 * **Opätovné kontroly**: raz denne DENIS znova oskenuje akceptované zistenia *otvorených portov* (len tieto zariadenia, nikdy priemyselné
   a len keď konzola vie skenovať), takže oprava sa všimne bez toho, aby niekto stlačil *Overiť*.
 * **Problém zmizol**: udalosť `info` `risk_gone` a auditný záznam (`risk.gone`, od *system*), keď problém už
@@ -2732,4 +2741,4 @@ volanie**: používajú sa zoznamy, ktoré prišli s verziou, bez ohľadu na to,
   nezapnete, a nedotýka sa Auth-Key abuse.ch (drží sa len pre ThreatFox a URLhaus, zobrazuje sa v Nastaveniach, Dáta, Zdroje zoznamov
   hrozieb).
 
-<!-- source-sha256: b2d2d7e2fa6db03ca6024374e47f99e9e2ae9c59dce505d652ee385f7526b56f -->
+<!-- source-sha256: 01af90bf3ef21370d90a4de0be0028a427bfdcfc68a539e9eeec65fc5a40d00f -->

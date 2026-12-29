@@ -215,9 +215,9 @@ Všetko ostatné na týchto protokoloch sa počíta ako zahodené, nikdy sa neod
   táto predpona.)
 - **Hranice**: zrkadlený rámec musí mať najmenej 14 a najviac 9 216 bajtov (`inner_size`); každé pole dĺžky sa
   kontroluje proti paketu a proti dĺžke na linke, ktorú zachytávanie hlási („klamúca“ dĺžka je `malformed`); vonkajší
-  paket, ktorý je IP **fragment**, sa neskladá (`fragment`; neskoršie fragmenty datagramu nehovoria, čo nesú, takže
-  pri zapnutom tuneli sa preskočí každý neskorší fragment GRE alebo UDP okrem tých, ktoré idú z adries alebo na adresy
-  mimo zoznamov vyššie); na paket sa nič nealokuje.
+  paket, ktorý je IP **fragment**, sa neskladá (`fragment`; neskoršie fragmenty datagramu nehovoria, čo nesú: so zoznamom zdrojov alebo cieľov vyššie
+  sa preskočí každý neskorší fragment GRE alebo UDP z adries a na adresy v zoznamoch; bez zoznamu iba fragmenty datagramu,
+  ktorého prvý fragment bol tunelový paket, a ostatné sa čítajú ako bežná prevádzka (4.10.1)); na paket sa nič nealokuje.
 
 ### Počítadlá, Stav a metriky
 
@@ -403,4 +403,4 @@ za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v nej vedie sem.
 
 * Zrkadlové rozhrania sú voliteľné a iba na zachytávanie: nikdy sa nesondujú a nikdy sa nepoužívajú na objavovanie. Jedno použite na zrkadlovom alebo SPAN porte switcha, aby ste videli prevádzku medzi inými zariadeniami. Ukladá sa tlačidlom Uložiť vyššie.
 
-<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->
+<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->

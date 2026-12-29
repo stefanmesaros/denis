@@ -136,7 +136,9 @@ als *Risiko akzeptiert* gezählt; ein akzeptierter Problembericht bedeutet weite
 
 Jedes Gerät hat eine Belegkarte (in der Liste und oben im Gerätepanel): seit wann und wie DENIS es gesehen hat
 (DHCP, mDNS, Adresse, Switch-Port mit Alter, VLAN, aktiver Scan), wonach es aussieht und warum, mit wem es spricht
-(oder dass DENIS keinen Datensatz hat, was nicht dasselbe wie „niemand“ ist), eine Zeile je Kontrolle, die sagt, wonach wann
+(oder dass DENIS keinen Datensatz hat, was nicht dasselbe wie „niemand“ ist; gelesen werden die neuesten 500 Verbindungen, bei
+einem Gerät mit mehr ist die Zahl also „mindestens“, und ein Internetkontakt, der nicht darunter war, ist „nicht bekannt“, ein leeres
+`talks_to_internet` in der CSV-Datei), eine Zeile je Kontrolle, die sagt, wonach wann
 gesucht wurde, was es verwalten könnte (welche Werkzeuge zu verbinden sind und ob das Gerät als Netzwerkgerät gelesen werden kann)
 und seinen Besitzer. Weisen Sie den ausgewählten Geräten aus der Liste einen Besitzer zu; es ist das gewöhnliche Besitzerfeld. Die Liste lässt sich
 nach Antwort, Text, Besitzer (oder ohne Besitzer), Standort und geprüft filtern und für ein Ticket als CSV exportieren.
@@ -159,7 +161,9 @@ Behebung, deshalb wird der Befund nicht gelöst (und eine Aufgabe dazu nicht ver
 Ebenso bleibt jeder Befund, auf den eine Aufgabe wartet, offen, solange sein Gerät eine Woche lang nicht gesehen wird: Ein
 abgeschaltetes Gerät ist kein repariertes Gerät. (Ohne Aufgabe wird ein Befund eines seit
 einer Woche nicht gesehenen Geräts wie zuvor gelöst.) Seit 4.5 außerdem: Eine gegen das Register geprüfte Aufgabe wird nur verifiziert, solange ihr Gerät online ist
-(ein Offline-Gerät bleibt *ausstehend*, wie es die Verhaltensprüfung schon tat); ein Banner-Lesen, das nichts zurückbringt, während
+(ein Offline-Gerät bleibt *ausstehend*, wie es die Verhaltensprüfung schon tat); seit 4.10.1 wird eine Verhaltensprüfung eines
+Kontakts mit einem anderen lokalen Gerät nur verifiziert, wenn DENIS im letzten Tag Verkehr des Geräts mit lokalen Geräten
+aufgezeichnet hat, weil Verkehr ins Internet darüber nichts sagt; ein Banner-Lesen, das nichts zurückbringt, während
 der Banner-Port noch offen ist (ein Timeout), behält die zuvor gelesenen Banner, sodass `eol_software`, `kev_software` und
 dergleichen nicht durch ein fehlgeschlagenes Lesen gelöst werden; und ein Gerät mit mehreren bekanntermaßen ausgenutzten CVEs hat eine `kev_software`-Instanz
 je CVE (jede öffnet und wird einzeln behoben; die Instanzen von 4.4 und früher, eine je Gerät, werden einmal gelöst, und die
@@ -233,4 +237,4 @@ Die Endpunkte sind in [der API-Referenz](api.md) aufgeführt: `GET /api/coverage
 `GET /api/posture`, `POST /api/posture/sample` und die Ziel-Endpunkte unter `/api/posture/goals`.
 Die Erkennungsbefunde sind in [Erkennungsregeln](detection-rules.md) aufgeführt.
 
-<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->
+<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->

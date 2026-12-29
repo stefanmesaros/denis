@@ -412,7 +412,8 @@ Všetko z tohto, kontrolované pri tvorbe plánu a znova tesne pred zápisom:
    svoje heslo. Viaže sa na adresu switcha. Vypnutie je jedno kliknutie a nič viac nepotrebuje. Audituje sa ako
    `nac.generic.control`.
 2. **Všeobecný test zápisu prešiel** na tomto switchi, ako je teraz (nižšie). Nová adresa, nové zapisovacie údaje alebo
-   iná značka či model v odpovediach switcha test zneplatnia a DENIS odmieta, kým znova neprejde.
+   iná značka či model v odpovediach switcha test zneplatnia a DENIS odmieta, kým znova neprejde. Nový
+   test, ktorý sa nedokončí alebo ktorého výsledok sa nedá uložiť, pozastaví aj staršie úspešné absolvovanie (4.10.1).
 3. **Experimentálne akcie sú povolené** (*Nastavenia → Politika reakcie*, *Povoliť experimentálne akcie (laboratórne
    použitie)*), pokiaľ model nie je v tabuľke validovaných (dnes prázdna).
 4. **Žiada o to osoba.** Pravidlo ani Autopilot všeobecné ovládanie nikdy nepoužijú.
@@ -519,4 +520,4 @@ odhadnutého typu. Ak chcete pokračovať, upozornenie zaškrtnete; automatizác
 zariadenia za portom nedajú prečítať, plán odmietne. Server, ktorý sa stal známym medzi plánom a použitím, použitie
 zastaví a switchu sa nič nepošle.
 
-<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->
+<!-- source-sha256: 07a813d13f10a13efee0019fec5bd332cedabeb8cfc08de8b0a11e045608fbde -->

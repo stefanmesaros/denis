@@ -210,7 +210,8 @@ macht einen Export sicher zum Weitergeben. Keines ist Teil des Release-Pakets.
 
 Wenn DENIS etwas blockiert, unter Quarantäne stellt, freigibt oder verlängert oder eine Blockierung planmäßig endet, erhält jeder aktivierte Kanal
 eine Nachricht, unabhängig von seiner Mindestbewertung und auch im Wartungsmodus. Der Titel sagt, was geschah
-(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Check: …`, wenn die
+(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`,
+`Block ended later than planned: …`, `Check: …`, wenn die
 Änderung nicht bestätigt werden konnte). Die Zeilen nennen:
 
 * das Gerät: seinen Namen, den Hostnamen, den DENIS in Ihrem Netzwerk gelernt hat, seine IP-Adresse und MAC-Adresse;
@@ -493,4 +494,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * An (empfohlen): Routinedinge wie eine neue Adresse eines Anbieters, den ein Gerät schon nutzt, werden als leise Ereignisse gespeichert, in der täglichen Zusammenfassung gezählt und nie gesendet, statt Warnungen zu werden. Nichts wird gelöscht, und riskante Ereignisse (Treffer in Bedrohungslisten, Rogue-DHCP, Portscans, industrielle Schreibbefehle und dergleichen) werden nie ruhig gehalten. Aus: Jedes Ereignis wird wie bisher als Warnung ausgelöst.
 * Standardmäßig aus. Wenn an, wird eine unbestätigte niedrige Warnung, die die gewählte Zahl von Tagen lang nicht wieder aufgetreten ist (gleiches Gerät, gleiche Art, gleicher Anbieter), vom System bestätigt, in ihrem Verlauf als automatisch geschlossen vermerkt und kann rückgängig gemacht werden. Mittlere und hohe Warnungen, riskante Arten und Warnungen in einem offenen Vorfall werden nie auf diese Weise geschlossen.
 
-<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->
+<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->

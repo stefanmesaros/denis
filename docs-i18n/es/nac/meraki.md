@@ -24,7 +24,7 @@ Dos cosas más, ambas en **switches MS**:
 
 | Acción | Qué escribe DENIS | Qué no hace |
 |---|---|---|
-| **Desactivar puerto** | `PUT /devices/{serial}/switch/ports/{portId}` con `enabled = false` en un puerto de un switch MS de la red configurada, y después vuelve a leer el puerto. Se libera con `enabled = true`, solo cuando el puerto sigue apagado. | Nunca un enlace ascendente (el puerto por el que el Dashboard llega al switch), un troncal, un miembro de una agregación de enlaces, un puerto con un vecino LLDP o CDP, ni un puerto que DENIS no pueda demostrar que es un puerto de acceso simple. También se rechaza cuando el puerto ya está apagado. |
+| **Desactivar puerto** | `PUT /devices/{serial}/switch/ports/{portId}` con `enabled = false` en un puerto de un switch MS de la red configurada, y después vuelve a leer el puerto. Se libera con `enabled = true`, solo cuando el puerto sigue apagado y el switch sigue en la red en la que se apagó (4.10.1; si no, una persona comprueba el puerto y marca la acción como *resuelta a mano*). | Nunca un enlace ascendente (el puerto por el que el Dashboard llega al switch), un troncal, un miembro de una agregación de enlaces, un puerto con un vecino LLDP o CDP, ni un puerto que DENIS no pueda demostrar que es un puerto de acceso simple. También se rechaza cuando el puerto ya está apagado. |
 | Cuarentena por VLAN (`access_vlan`) | No construida en esta versión. | |
 | Finalizar sesiones | No disponible: Meraki no documenta ninguna forma de terminar una sesión en un MX o MS. | |
 
@@ -168,4 +168,4 @@ Documentado a partir del código; no probado en un Dashboard.
   después de que el conector se apunte a otra red o el switch se mueva a una. Una acción nueva sigue necesitando que
   el switch esté en la red del conector.
 
-<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->
+<!-- source-sha256: 0f4918ed6de44a0a6c99b9f7ba9144196b66764a058b1692c9b7a5049a66b4be -->

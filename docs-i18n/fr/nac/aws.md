@@ -54,6 +54,8 @@ l’instance ailleurs et ne peut ensuite plus la ramener (AWS répond `Unauthori
 AWS, le 3 novembre 2026, région eu-central-1). Si vous ne voulez pas de `security-group/*`, listez chaque groupe que vos instances peuvent porter. Ne limitez jamais cette
 instruction aux deux groupes de DENIS.
 
+**Annuler une action faite à moitié (4.10.1).** Quand AWS refuse la modification d’une interface suivante, DENIS ne remet que les interfaces qu’il a modifiées dans cette action, et seulement tant qu’elles ont le groupe que DENIS leur a donné ou leurs groupes antérieurs : une modification faite entre-temps par quelqu’un d’autre reste. Quand les interfaces de l’instance ne peuvent pas être listées, la vérification régulière dit « impossible à dire », jamais « en vigueur ».
+
 **DENIS le vérifie avant d’isoler quoi que ce soit.** Pour chaque interface réseau de l’instance, il envoie un *essai à blanc* de la modification (`ModifyNetworkInterfaceAttribute` avec `DryRun` : AWS répond `DryRunOperation` quand l’appel serait autorisé et ne change rien), une fois pour remettre l’interface dans les groupes qu’elle a maintenant et une fois pour lui donner le groupe de quarantaine ou d’isolement. Si AWS refusait l’un ou l’autre, DENIS le dit en clair et ne touche pas à l’instance : il n’isole jamais une instance qu’il ne pourrait pas libérer. Les essais à blanc sont deux requêtes supplémentaires par interface, uniquement quand une action est appliquée, et ils comptent dans le débit de requêtes du compte comme n’importe quel autre appel (une requête limitée est attendue comme décrit ci-dessous).
 
 `DescribeNetworkInterfaces` ne peut pas être limité à des ressources dans EC2. **[verify]** les ARN de ressources exacts contre lesquels `ModifyNetworkInterfaceAttribute` est vérifié (l’interface, et chaque groupe de sécurité qu’elle reçoit) dans votre compte. `ec2:CreateTags` et `ec2:DeleteTags` ne sont nécessaires qu’aux nouvelles actions (les anciennes routes n’écrivent aucune étiquette) : sans `CreateTags`, une nouvelle action est refusée et reprend son échange, il n’y a donc jamais d’échange sans marque. DENIS n’a jamais besoin de `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` ni d’aucune autorisation de liste de contrôle d’accès réseau, et un test garantit que le code ne les appelle jamais. Une condition sur l’étiquette `denis-owner` peut restreindre davantage `DeleteTags`.
@@ -155,4 +157,4 @@ Documenté d’après le code.
   antérieur a été supprimé, la clé ne peut pas retirer d’étiquettes) garde l’action ouverte et est nommée ; les autres
   sont remises.
 
-<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->
+<!-- source-sha256: 2be8184a0450821c892b0a3eace237a37cbd423371ab55a564a77f85692d0f4d -->

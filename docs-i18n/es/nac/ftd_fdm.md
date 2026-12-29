@@ -22,7 +22,7 @@ Además de los rechazos propios del conector, toda acción a través de él se r
 | Finalizar sesiones | **No es posible mediante la API REST de FDM.** | DENIS no ejecuta la línea de órdenes para hacerlo. |
 | Desactivar puerto | No es posible en un cortafuegos. | |
 
-Cada objeto que DENIS crea lleva el marcador en su descripción, de modo que la retirada es exacta: DENIS solo retira lo que lleva su propio marcador, por nombre, y nunca toca un objeto con la etiqueta de otra instalación. Una regla de acceso no tiene descripción en FDM, así que una regla de flujo se reconoce por su nombre `denis-<tag>-...` junto con el hecho de que se refiere solo a objetos propios de DENIS. El texto que usted escribió (el motivo) nunca se escribe en el FTD: el marcador contiene solo la etiqueta propia de DENIS, el número de la acción, su nombre de inicio de sesión y la hora de fin prevista.
+Cada objeto que DENIS crea lleva el marcador en su descripción, de modo que la retirada es exacta: DENIS solo retira lo que lleva su propio marcador, por nombre, y nunca toca un objeto con la etiqueta de otra instalación. Una regla de acceso no tiene descripción en FDM, así que una regla de flujo se reconoce por su nombre `denis-<tag>-...` junto con el hecho de que se refiere solo a objetos propios de DENIS. Una regla que alguien renombró sigue siendo de DENIS cuando se refiere exactamente a los dos objetos de dirección propios de la acción (4.10.1); una liberación la retira con su nuevo nombre. El texto que usted escribió (el motivo) nunca se escribe en el FTD: el marcador contiene solo la etiqueta propia de DENIS, el número de la acción, su nombre de inicio de sesión y la hora de fin prevista.
 
 ## El despliegue forma parte de la acción
 
@@ -136,6 +136,11 @@ Documentado a partir del código; no probado en un FTD.
 * Una regla de denegación de un bloqueo de flujo renombrada en el dispositivo (todavía nombra los objetos propios de la acción) es una desviación, nunca algo «desaparecido»;
   la liberación la retira. Un objeto del flujo cuya descripción se editó lo deja la liberación y ya no frena
   su relectura.
+* **Un objeto que algo suyo todavía usa se deja (4.10.1).** Cuando una regla de acceso suya (por ejemplo, una copia de la regla de
+  denegación de DENIS) usa un objeto de la acción, o FDM se niega a eliminarlo, la liberación retira la regla o el miembro de grupo
+  propios de DENIS, despliega eso y termina. El objeto se queda y se enumera como huérfano. Su copia de una regla de denegación sigue
+  bloqueando el flujo hasta que usted la retire. Probado solo contra el FDM simulado del conjunto de pruebas; que un FDM real se
+  niegue a eliminar un objeto en uso es la mejor estimación.
 * **Un objeto de red renombrado se encuentra por la marca de DENIS.** Cuando el objeto que creó DENIS se renombró en
   el dispositivo, la comprobación muestra una desviación y la liberación lo saca del grupo con el nombre que tiene
   ahora.
@@ -143,4 +148,4 @@ Documentado a partir del código; no probado en un FTD.
   despliegue, o DENIS no puede leer los cambios pendientes, la comprobación responde «no determinable»: el cortafuegos
   puede seguir aplicando el bloqueo.
 
-<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->
+<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->

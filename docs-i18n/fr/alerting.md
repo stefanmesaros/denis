@@ -223,7 +223,8 @@ rend un export partageable en toute sécurité. Aucun des deux ne fait partie du
 
 Quand DENIS bloque, met en quarantaine, lève ou prolonge quelque chose, ou qu’un blocage se termine à l’échéance, chaque canal activé
 reçoit un message, quel que soit son score minimum et même en mode maintenance. Le titre dit ce qui s’est passé
-(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Check: …` quand le
+(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`,
+`Block ended later than planned: …`, `Check: …` quand le
 changement n’a pas pu être confirmé). Les lignes nomment :
 
 * l’appareil : son nom, le nom d’hôte que DENIS a appris sur votre réseau, son adresse IP et son adresse MAC ;
@@ -511,4 +512,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Activé (recommandé) : les choses courantes, comme une nouvelle adresse d’un fournisseur qu’un appareil utilise déjà, sont enregistrées comme des événements discrets, comptées dans le résumé quotidien et jamais poussées, au lieu de devenir des alertes. Rien n’est supprimé, et les événements risqués (correspondances avec des listes de menaces, DHCP pirate, balayages de ports, écritures industrielles et autres) ne sont jamais gardés discrets. Désactivé : chaque événement est levé comme une alerte, comme avant.
 * Désactivé par défaut. Quand il est activé, une alerte faible non acquittée qui ne s’est pas reproduite (même appareil, même type, même fournisseur) pendant le nombre de jours choisi est acquittée par le système, notée comme fermée automatiquement dans son historique, et peut être annulée. Les alertes moyennes et élevées, les types risqués et les alertes d’un incident ouvert ne sont jamais fermés ainsi.
 
-<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->
+<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->

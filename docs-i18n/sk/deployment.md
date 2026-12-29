@@ -1569,4 +1569,4 @@ popisku, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 * Umožní iným agentom DENIS v iných sieťach hlásiť tejto inštancii cez internet alebo VPN. Pre samostatnú inštaláciu (bežný prípad) nechajte prázdne. Uloží sa tlačidlom Uložiť vyššie.
 * S (auto) si DENIS rozhranie vyberie sám: to, ktoré nesie predvolenú trasu. Sami ho vyberte, len keď DENIS sleduje nesprávnu sieť.
 
-<!-- source-sha256: 64705f509ea3fd83054718262b31cc8bbeb12c43a43b0643b985c4685e851dba -->
+<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->

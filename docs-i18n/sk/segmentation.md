@@ -64,7 +64,8 @@ a históriou, do ktorej sa len pridáva (takže „politika 17 v revízii 3“ j
 či nie (409):
 
 * **`zone_rule`** — „prevádzka zo zóny A do zóny B je povolená / zakázaná“, voliteľne len pre uvedené
-  služby (protokol a porty). Na jednej strane je povolené `any`. `bidirectional: true` pokrýva oba
+  služby (protokol a porty; `tcp` alebo `udp` bez portov pokrýva aj priemyselné protokoly na tomto
+  transporte). Na jednej strane je povolené `any`. `bidirectional: true` pokrýva oba
   smery jedným pravidlom.
 * **`allow_list`** — „tieto zariadenia komunikujú **len** s týmito protistranami a službami“: prípad kamier a
   záznamníka, a to, čo raz vytvorí *zmrazenie správania zariadenia* (plánovaný doplnok, pozri „Čo ešte
@@ -238,7 +239,9 @@ priemyselné protokoly je viditeľná len tam, kde je zapnuté účtovanie vých
 zachytávania; predvolene vypnuté). Dvojica zón tej istej lokality, ktorej jediným možným dôkazom je prevádzka východ-západ
 a ktorej lokalita ho nemá zapnutý, ukazuje *nepokryté* — nikdy *nič nezaznamenané* a nikdy *zamietnuté, nič
 nezaznamenané* — lebo DENIS naozaj nemá dôkaz ani jedným smerom. Záhlavie matice to hovorí
-jednoduchými slovami vždy, keď niektorá lokalita nie je pokrytá. Dvojica naprieč zónami, ktorú by sa cez dvojicu zariadení tej istej
+jednoduchými slovami vždy, keď niektorá lokalita nie je pokrytá. Okno sa počíta ako pokryté iba vtedy, keď sa táto prevádzka zaznamenávala
+počas celého okna: vypnuté účtovanie alebo DENIS či agent, ktorý viac než deň nebežal, ho začne odznova
+a dlhšie okno ukazuje *nepokryté*, kým neprejde dosť dní. Dvojica naprieč zónami, ktorú by sa cez dvojicu zariadení tej istej
 lokality nikdy nedalo pozorovať (žiadna lokalita nemá členov v oboch zónach), tejto bráne nepodlieha: ukazuje
 svoj obyčajný stav, keďže nebolo nikdy čo skrývať.
 
@@ -352,4 +355,4 @@ Zóny a politiky samy nič neblokujú. Napájajú blokovanie dvoma spôsobmi:
   DENIS, bráne, priemyselných (OT) zariadeniach ani sieťovej infraštruktúre a každá automatická akcia je časovo
   obmedzená a auditovaná. Pozri [Vynucovanie, automatizácia](enforcement.md#automatizácia).
 
-<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->
+<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->

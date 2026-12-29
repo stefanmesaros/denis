@@ -112,4 +112,11 @@ abierta, hasta que usted lo saque del grupo o le devuelva el nombre de DENIS. Do
 sin tocarse: el que ya tenía la dirección antes del bloqueo (se anota al hacer el bloqueo) y cualquiera que siga ahí cuando DENIS ha sacado él mismo
 su propio objeto. Mientras un objeto así esté en el grupo, la dirección sigue bloqueada por él.
 
-<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->
+## 4.10.1: los commits de una liberación
+
+Después de un commit cuya respuesta se perdió, una liberación solo hace un commit cuando cada cambio que espera en el SonicWall nombra el
+objeto propio de DENIS o el grupo. Un cambio de otra persona retiene la liberación, y ni se confirma ni se descarta. Una respuesta sobre
+los cambios pendientes que DENIS no puede leer es «no determinable», nunca «no hay nada en espera». Con la comprobación de cambios
+pendientes desactivada en los ajustes, DENIS no pregunta.
+
+<!-- source-sha256: e02238abe939a97e506ed90c4548f3610d1dd274063d3af7e02de10e9c98e803 -->

@@ -414,7 +414,8 @@ Tout ceci, vérifié quand le plan est fait et de nouveau juste avant l’écrit
    votre mot de passe. Il est lié à l’adresse du commutateur. Le désactiver se fait en un clic et ne demande rien d’autre. Audité sous
    `nac.generic.control`.
 2. **Le test d’écriture générique a réussi** sur ce commutateur tel qu’il est maintenant (ci-dessous). Une nouvelle adresse, un nouvel identifiant d’écriture, ou une
-   marque ou un modèle différent dans les réponses du commutateur rendent le test périmé, et DENIS refuse jusqu’à ce qu’il réussisse de nouveau.
+   marque ou un modèle différent dans les réponses du commutateur rendent le test périmé, et DENIS refuse jusqu’à ce qu’il réussisse de nouveau. Un nouveau
+   test qui ne se termine pas, ou dont le résultat ne peut pas être enregistré, suspend aussi l’ancienne réussite (4.10.1).
 3. **Les actions expérimentales sont autorisées** (*Réglages → Politique de réponse*, *Autoriser les actions
    expérimentales (usage en laboratoire)*), sauf si le modèle figure dans la table des validations (vide aujourd’hui).
 4. **Une personne le demande.** Une règle ou Autopilot n’utilise jamais le contrôle générique.
@@ -523,4 +524,4 @@ par un port ouvert ou un type deviné. Vous cochez l’avertissement pour contin
 Quand les détails d’un appareil derrière le port ne peuvent pas être lus, le plan refuse. Un serveur devenu connu
 entre le plan et l’application arrête l’application, et rien n’est envoyé au commutateur.
 
-<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->
+<!-- source-sha256: 07a813d13f10a13efee0019fec5bd332cedabeb8cfc08de8b0a11e045608fbde -->

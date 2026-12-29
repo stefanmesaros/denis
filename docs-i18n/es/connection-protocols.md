@@ -136,7 +136,7 @@ No había ninguna captura pública de RustDesk ni de NetSupport.
 |---|---|---|---|
 | VNC (`vnc`) | el mensaje de versión de 12 bytes `RFB xxx.yyy` que el servidor envía primero y el cliente repite | TCP, cualquier puerto | documentado (RFC 6143) |
 | RDP sobre UDP (`rdp`, el mismo id que RDP sobre TCP) | el datagrama SYN del cliente: cuatro bytes `FF`, la marca SYN sin ACK, dos valores de MTU de 1132 a 1232 y el datagrama rellenado hasta el menor | UDP, cualquier puerto | documentado (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | la petición de conexión de control: versión 2, túnel y sesión 0, el tipo de mensaje primero | UDP, cualquier puerto | documentado (RFC 2661) |
+| L2TP (`l2tp`) | la petición de conexión de control: versión 2, túnel y sesión 0, el tipo de mensaje primero; en UDP 1701 todos los mensajes (4.10.1), de control y de datos, de la versión 2 y de la versión 3 | UDP, cualquier puerto | documentado (RFC 2661, RFC 3931) |
 | PPTP (`pptp`) | la petición o respuesta de conexión de control: 156 bytes, la cookie mágica, versión 1.0 | TCP, cualquier puerto | documentado (RFC 2637) |
 | STUN (`stun`) | la cookie mágica y una longitud que encaja en el paquete; sobre TCP también tras la longitud de dos bytes que las conexiones entre pares (ICE) ponen delante, que debe encajar con el mensaje | UDP y TCP, cualquier puerto | documentado (RFC 8489; RFC 4571 y RFC 6544 para la longitud delantera) |
 | DTLS (`dtls`) | un registro ClientHello de DTLS 1.0, 1.2 o 1.3 en la época 0; también de la versión `01 00` anterior a la norma (OpenSSL 0.9.8, Cisco AnyConnect), en una sola pieza que llena su registro | UDP, cualquier puerto | documentado (RFC 6347, RFC 9147; `01 00`: el código fuente de OpenSSL y openconnect) |
@@ -161,7 +161,7 @@ cuentan como «otro protocolo»: UDP 5938 que resulte ser STUN no es TeamViewer.
   **transporte propio de NetSupport** en el puerto 5405: solo por nombre y puerto.
 * **Túneles SSH** (`-R`, `-L`, `-D`): la petición está dentro del cifrado; la conexión es SSH.
 * **Cualquier cosa dentro de TLS**: VPN SSL (SSTP, AnyConnect, FortiClient SSL) y toda herramienta a la que se llega por
-  el puerto 443 cuando su propio puerto está cerrado. El STUN clásico sin la cookie mágica (RFC 3489) y L2TP versión 3
+  el puerto 443 cuando su propio puerto está cerrado. El STUN clásico sin la cookie mágica (RFC 3489) y L2TP versión 3 en un puerto distinto del 1701
   tampoco se reconocen; L2TP casi siempre va dentro de IPsec, donde solo se ven IKE y ESP.
 * **Un mensaje repartido en dos paquetes**: cada paquete se lee por separado, así que un primer mensaje que llega en dos
   segmentos TCP queda sin determinar.
@@ -229,4 +229,4 @@ unos 0,74 MB sin servicios; una prueba lo mantiene por debajo de 2,4 MB
 línea base, así que un servidor muy activo que de verdad alcance estos límites escribe unos pocos MB por volcado. Los
 dispositivos típicos tienen muchos menos destinos y servicios.
 
-<!-- source-sha256: acdc2fd42aa5573dc13139eaf5bdce97a7073c5649ba72c7a26f4464c6ad10d0 -->
+<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->

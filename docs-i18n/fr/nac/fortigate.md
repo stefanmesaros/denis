@@ -307,9 +307,12 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 * **L’objet de DENIS encore dans le groupe avec une autre adresse ou un autre type, ou l’un des deux objets d’un
   blocage par nom retiré, est un écart :** l’action reste ouverte avec un avis. Seul un groupe qui ne contient aucun
   des objets de l’action la ferme.
-* Un blocage de flux qui a perdu une de ses deux politiques est aussi un écart, pas « impossible à dire ».
+* Un blocage de flux qui a perdu une de ses deux politiques est aussi un écart, pas « impossible à dire ». De même un blocage dont les objets d’adresse ou
+  le service ne contiennent plus les deux adresses et le port.
+* **Une copie n’est pas touchée.** Une copie de la politique de DENIS sous un autre nom n’est pas supprimée tant que celle de DENIS est là, ni
+  après que la levée l’a supprimée. L’autre n’est prise pour la politique renommée que quand le nom de DENIS manque.
 * **Un objet renommé est trouvé par le marqueur de DENIS.** Quand la politique ou l’objet d’adresse créé par DENIS a
   été renommé sur le FortiGate, la vérification régulière montre un écart et la levée le retire sous le nom qu’il a
   maintenant. Que FortiOS montre le nouveau nom dans le groupe est documenté, pas vérifié.
 
-<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->
+<!-- source-sha256: 15ca4a6d9c364820910c7b0d378134603b9193d33df34dbd2bdbac8625bd5a16 -->

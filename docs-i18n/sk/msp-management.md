@@ -175,7 +175,9 @@ Vzdialene, na žiadnej úrovni (požiadavka sa odmietne skôr, než sa vykoná, 
    community prepínača alebo zapisovacieho používateľa SNMPv3, odstránenie prepínača, ktorý ho má, alebo zmena jeho
    adresy sa odmietne na každej úrovni (`403`, `code` `msp_switch_write`). Váš administrátor potvrdí „DENIS už nemôže
    zrušiť vlastné blokovania na tomto prepínači“; MSP to nikdy neurobí. MSP stále smie pridávať prepínače, ktoré DENIS len
-   číta, a upravovať ich ostatné nastavenia.
+   číta, a upravovať ich ostatné nastavenia. Karanténna VLAN prepínača a jeho
+   označenie „otestované“ patria ku karanténe (4.10.1): ich zmena potrebuje Full so zaškrtnutou *karanténou* a čerstvý druhý
+   faktor (`403`, `code` `msp_enforce`, alebo `401`, `code` `msp_stepup_required`).
 9. Čítať uložené tajomstvá ani presúvať tajomstvo medzi inštaláciami. To zahŕňa nasmerovanie integrácie na inú adresu pri
    ponechaní uloženého kľúča: lokálnu adresu poskytovateľa AI a adresu konektora treba poslať spolu so všetkými
    prihlasovacími údajmi znova, alebo to urobí administrátor u vás.
@@ -931,4 +933,4 @@ Pozri aj [Bezpečnosť](security.md#správa-msp) a [Nasadenie](deployment.md#msp
 | `denis msp-link mirror on\|off` | zákazník | Zrkadlo zariadení a upozornení u MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | ktorýkoľvek | Vypnúť funkciu pre proces |
 
-<!-- source-sha256: 5902d3415c3ebc6197140e3f4b7395a1933e90ce3230dc6c31505e5af896d244 -->
+<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->

@@ -409,7 +409,8 @@ All dies, geprüft beim Erstellen des Plans und erneut direkt vor dem Schreiben:
    Ihr Passwort ein. Sie ist an die Adresse des Switches gebunden. Das Ausschalten ist ein Klick und braucht nichts weiter. Protokolliert als
    `nac.generic.control`.
 2. **Der generische Schreibtest wurde bestanden** auf diesem Switch, wie er jetzt ist (unten). Eine neue Adresse, neue Schreib-Zugangsdaten oder ein
-   anderes Fabrikat oder Modell in den Antworten des Switches machen den Test veraltet, und DENIS lehnt ab, bis er wieder bestanden ist.
+   anderes Fabrikat oder Modell in den Antworten des Switches machen den Test veraltet, und DENIS lehnt ab, bis er wieder bestanden ist. Ein neuer
+   Test, der nicht zu Ende läuft oder dessen Ergebnis nicht gespeichert werden kann, setzt auch das ältere Bestehen aus (4.10.1).
 3. **Experimentelle Aktionen sind erlaubt** (*Einstellungen → Reaktionsrichtlinie*, *Experimentelle Aktionen erlauben
    (Laborbetrieb)*), sofern das Modell nicht in der Tabelle der validierten ist (heute leer).
 4. **Eine Person verlangt es.** Eine Regel oder der Autopilot verwendet die generische Steuerung nie.
@@ -518,4 +519,4 @@ offenen Ports oder eines geratenen Typs so aussieht. Um weiterzumachen, haken Si
 tut das nie. Können die Angaben eines Geräts hinter dem Port nicht gelesen werden, lehnt der Plan ab. Ein Server, der
 zwischen Plan und Anwenden bekannt wurde, hält das Anwenden an, und an den Switch wird nichts gesendet.
 
-<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->
+<!-- source-sha256: 07a813d13f10a13efee0019fec5bd332cedabeb8cfc08de8b0a11e045608fbde -->

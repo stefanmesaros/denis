@@ -47,7 +47,7 @@ Les drapeaux sont des options de `denis run` et `denis agent` ([Déploiement](de
 |---|---|
 | Ne rien envoyer du tout | `--passive-only`. DENIS n’écoute alors que : ARP, DHCP, mDNS, SSDP, LLDP/CDP et autres. Les appareils qui ne s’annoncent jamais, les listes de ports, les bannières et la sonde de certificat manquent alors à l’inventaire |
 | Écouter seulement sur un réseau industriel ou sensible | `--profile ot` (pas de balayage, pas de ping, pas de scan de ports, pas de lecture de bannières). `--active` remet un balayage ARP lent et cadencé |
-| Ne rien envoyer, depuis la console | Réglages → Capture → Sondage actif, **Balayage ARP** désactivé (4.4 ; le *Non, seulement écouter* du démarrage rapide fait de même). Le ping et le scan de ports suivent le balayage, ils s’arrêtent donc aussi. Les appareils apparaissent alors quand ils parlent. Prend effet au prochain balayage, sans redémarrage |
+| Ne rien envoyer, depuis la console | Réglages → Capture → Sondage actif, **Balayage ARP** désactivé (4.4 ; le *Non, seulement écouter* du démarrage rapide fait de même). Le ping, le scan de ports et la sonde de certificat et de page web suivent le balayage, ils s’arrêtent donc aussi. Les appareils apparaissent alors quand ils parlent. Prend effet au prochain balayage, sans redémarrage |
 | Arrêter le scan de ports, garder le balayage ARP et le ping | Réglages → Capture → Sondage actif, **Scan de ports** désactivé, ou `--no-port-scan`. Les lectures de bannières s’arrêtent avec lui. Les listes de ports et les bannières ne sont alors plus rafraîchies |
 | Arrêter le ping, garder le balayage ARP | **Ping** désactivé au même endroit, ou `--no-ping` |
 | Arrêter l’un ou l’autre pour un seul réseau | Réglages → Capture → Réseaux surveillés, **Sondage…** sur ce réseau : scan de ports et ping chacun *comme le réglage global*, *activé* ou *désactivé* |
@@ -83,7 +83,7 @@ Un réglage enregistré qui ne peut pas être lu (une valeur endommagée, une er
 
 ### Autres sondes qui suivent les interrupteurs
 
-La **sonde de certificat et de page web** (son propre interrupteur à activer, Réglages → Capture → Certificats et pages web) obéit à l’interrupteur du scan de ports : elle ne se connecte pas à un hôte d’un réseau dont le scan de ports est désactivé. Le **test de stabilité de la connexion** n’envoie aucun ping quand le ping est désactivé pour le réseau de sa cible (la passerelle ou le résolveur public), avec `--passive-only`, ou sur une console qui ne capture pas elle-même (une visionneuse, ou la console d’un locataire alimentée par des agents) ; le test signale alors une jambe WAN vide et n’évalue que la jambe navigateur.
+La **sonde de certificat et de page web** (son propre interrupteur à activer, Réglages → Capture → Certificats et pages web) obéit à l’interrupteur du scan de ports : elle ne se connecte pas à un hôte d’un réseau dont le scan de ports est désactivé. Avec le balayage ARP désactivé, elle ne se connecte à rien (4.10.1). Le **test de stabilité de la connexion** n’envoie aucun ping quand le ping est désactivé pour le réseau de sa cible (la passerelle ou le résolveur public), avec `--passive-only`, ou sur une console qui ne capture pas elle-même (une visionneuse, ou la console d’un locataire alimentée par des agents) ; le test signale alors une jambe WAN vide et n’évalue que la jambe navigateur.
 
 ### Ce que les interrupteurs ne couvrent pas
 
@@ -107,4 +107,4 @@ DENIS surveille la même chose (la règle `arp_conflict`), et il peut montrer un
 
 [Démarrage rapide](quickstart.md) · [Déploiement](deployment.md) · [Guide OT](ot-guide.md) · [Concepts](concepts.md) · [Dépannage](troubleshooting.md)
 
-<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->
+<!-- source-sha256: 13b7ba15997408e650df7d8d152b27158b23cb850e5c9f9e8f89959d206d5ff9 -->

@@ -1459,4 +1459,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 * Lässt andere DENIS-Agenten in anderen Netzwerken über das Internet oder ein VPN an diese Instanz berichten. Für eine eigenständige Installation (der Normalfall) leer lassen. Wird mit dem Speichern-Knopf oben gespeichert.
 * Bei (auto) wählt DENIS die Schnittstelle selbst: die mit der Standardroute. Wählen Sie nur dann selbst eine, wenn DENIS das falsche Netzwerk überwacht.
 
-<!-- source-sha256: 64705f509ea3fd83054718262b31cc8bbeb12c43a43b0643b985c4685e851dba -->
+<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->

@@ -116,7 +116,7 @@ Tout le reste sur ces protocoles est compté comme abandonné, jamais deviné.
 - **VXLAN** : octet de drapeaux 0x08 (VNI valide), ou 0x88 (avec le bit de politique de groupe) ; les octets réservés sont ignorés comme l’exige la RFC 7348 ; tout le reste (VXLAN-GPE, bits de drapeau réservés) est `unsupported`. La somme de contrôle UDP n’est pas vérifiée (les émetteurs VXLAN envoient couramment 0).
 - **Geneve** : version 0, type de protocole 0x6558, options sautées d’après leur longueur ; une trame OAM ou une avec le bit des options critiques est `unsupported` (leur signification n’est pas comprise, la trame n’est donc pas devinée).
 - **Paquets marqueurs ERSPAN** (UDP 8880, premiers octets 00 40 22 eb) qu’un commutateur Cisco Nexus envoie à côté de ses sessions portent un horodatage, pas une trame mise en miroir : comptés comme `marker`. (Reconnus d’après les deux captures Nexus du wiki de Wireshark ; l’agencement des champs n’est documenté nulle part où DENIS pourrait le vérifier, seul ce préfixe est donc apparié.)
-- **Bornes** : la trame mise en miroir doit faire au moins 14 et au plus 9 216 octets (`inner_size`) ; chaque champ de longueur est vérifié par rapport au paquet et à la longueur sur le câble que rapporte la capture (une longueur « mensongère » est `malformed`) ; un paquet externe qui est un **fragment** IP n’est pas réassemblé (`fragment` ; les fragments suivants d’un datagramme ne disent pas ce qu’ils portent, donc avec un tunnel activé chaque fragment GRE ou UDP suivant est ignoré, sauf ceux depuis ou vers des adresses absentes des listes ci-dessus) ; rien n’est alloué par paquet.
+- **Bornes** : la trame mise en miroir doit faire au moins 14 et au plus 9 216 octets (`inner_size`) ; chaque champ de longueur est vérifié par rapport au paquet et à la longueur sur le câble que rapporte la capture (une longueur « mensongère » est `malformed`) ; un paquet externe qui est un **fragment** IP n’est pas réassemblé (`fragment` ; les fragments suivants d’un datagramme ne disent pas ce qu’ils portent : avec une liste de sources ou de destinations ci-dessus, chaque fragment GRE ou UDP suivant depuis et vers des adresses des listes est ignoré ; sans liste, seulement ceux d’un datagramme dont le premier fragment était un paquet de tunnel, et les autres sont lus comme du trafic ordinaire (4.10.1)) ; rien n’est alloué par paquet.
 
 ### Compteurs, Santé et métriques
 
@@ -246,4 +246,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les interfaces miroir sont facultatives et en capture seule : jamais sondées, jamais utilisées pour la découverte. Utilisez-en une sur un miroir de commutateur ou un port SPAN pour voir le trafic entre d’autres appareils. Enregistrées avec le bouton Enregistrer ci-dessus.
 
-<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->
+<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->

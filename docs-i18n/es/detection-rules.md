@@ -1212,15 +1212,16 @@ por qué no se vio el contenido) al lado. Un tipo visto de dos maneras en una ve
 protocolo, luego puerto) en los tres lugares, incluida su línea de evidencia; la evidencia tiene una línea por tipo, en un orden fijo, así que el
 mismo tráfico da siempre el mismo texto. Cuando DENIS leyó los primeros paquetes en un puerto de túnel y dicen que no es ese túnel, **no se
 genera ninguna alerta** ni se aprende nada: otro protocolo reconocido en cualquier puerto de túnel, primeros paquetes que no coinciden con nada en
-el puerto de WireGuard (todos los paquetes de WireGuard estándar son reconocibles), o en TCP 1194 de OpenVPN o TCP 1723 de PPTP tras un protocolo
+el puerto de WireGuard (todos los paquetes de WireGuard estándar son reconocibles), en el UDP 1701 de L2TP (4.10.1: en su puerto se
+reconocen todos los mensajes de L2TP versión 2, y de la versión 3 sobre UDP, también en mitad de un túnel), o en TCP 1194 de OpenVPN o TCP 1723 de PPTP tras un protocolo
 de enlace visto. Esto vale cuando el registro es de una sola conexión (un solo puerto de cliente y, desde la 4.10.1, sin una segunda conexión abierta desde él); con varias en la misma ventana, o de un agente que no lo dice, la alerta
 queda como conjetura por el puerto, redactada «by port, perhaps not every connection was read» (`partly_read`). Solo WireGuard estándar: una
 variante que escribe en los tres bytes reservados que siguen al tipo (mejor estimación: Cloudflare WARP lo hace) o usa otras longitudes de
 protocolo de enlace no coincide, así que en UDP 51820 no genera nada; DENIS no puede distinguir esa variante de otro tráfico. Un mensaje DNS bien formado nunca se toma por un túnel, sea cual sea su id de transacción (4.10.1;
 antes, una consulta corriente podía generar por casualidad «OpenVPN (by content)»); un protocolo de enlace real de OpenVPN o WireGuard en el puerto 53 sigue siéndolo. Un flujo de datos
-OpenVPN en UDP 1194, L2TP en UDP 1701 después de su primer mensaje y ESP dentro de UDP 4500 no son reconocibles, así que allí «no coincide» sigue
+OpenVPN en UDP 1194 y ESP dentro de UDP 4500 no son reconocibles, así que allí «no coincide» sigue
 siendo una conjetura por el puerto. «No coincide» cuenta solo cuando el programa que leyó los paquetes lleva la firma: un agente anterior a la
-4.10.0 no tiene firma de L2TP ni de PPTP, así que su «no coincide» en 1723 es una conjetura por el puerto (actualice los agentes). Un tipo visto
+4.10.0 no tiene firma de L2TP ni de PPTP (uno de la 4.10.0 solo conoce el primer mensaje de L2TP), así que su «no coincide» en 1723 o 1701 es una conjetura por el puerto (actualice los agentes). Un tipo visto
 solo por el puerto puntúa 40 en lugar de 55 (todos los tipos desde la 4.10.0; antes solo OpenVPN).
 
 *Aprendizaje:* cada dispositivo aprende los tipos de túnel que usa: en silencio mientras el sitio aprende y durante un periodo de aprendizaje
@@ -2130,6 +2131,11 @@ Los detalles y ejemplos están en la [guía de OT](ot-guide.md). En resumen:
   no se juzga). Cada uno se juzga solo en su propio transporte, y solo para este hallazgo y el factor industrial de `inbound_from_public` (+25):
   DENIS no decodifica estos protocolos y nunca da su nombre a una conversación local. Los UDP 34962-34964 de PROFINET no figuran: están en el rango
   de Linux de puertos de cliente aleatorios, así que un hallazgo basado solo en el puerto sería casi siempre erróneo.
+  *Contenido (4.10.1):* cuando DENIS leyó los primeros paquetes y son claramente otro protocolo (SSH, HTTP y cualquier otro que
+  reconoce por una firma documentada), el hallazgo puntúa 35 (bajo) sea cual sea el nivel de arriba, su texto dice cuál es el
+  contenido, y `tier` es `content_other` con el protocolo en `content`. Los protocolos industriales no lo bajan, ni tampoco TLS
+  y DTLS (lo que va dentro no es visible), un registro de varias conexiones, ni un contenido que no coincide con ningún
+  protocolo que DENIS conozca.
 * `ot_purdue_skip`: dos dispositivos industriales hablan a través de **más de un nivel Purdue** (un controlador directamente con un PC de oficina;
   L1 ↔ L4, L2 ↔ L4, L3.5 ↔ L1…). Necesita el nivel Purdue en ambos dispositivos en el registro. Puntuación 50, +15 con comandos de
   escritura/control. Los niveles adyacentes y la DMZ (3.5) junto a 3 o 4 son correctos. Una vez por par cada seis horas.
@@ -2292,7 +2298,8 @@ dispositivos que se han escaneado (nunca para dispositivos industriales).
 En *Ajustes* → **Red** → **Certificados y páginas web** un administrador puede activar la **sonda de servicios** (desactivada de forma
 predeterminada; diaria o semanal). Solo se conecta a puertos que el escaneo de puertos **ya encontró abiertos** (nunca busca nuevos), en
 dispositivos locales que el escaneo tiene permiso para tocar: nunca un dispositivo industrial, un rango excluido, un dispositivo visto solo a
-través de un agente remoto, ni nada en absoluto cuando DENIS se ejecuta con `--passive-only`.
+través de un agente remoto, ni nada en absoluto cuando DENIS se ejecuta con `--passive-only` o su barrido
+ARP está desactivado (*solo escuchar*).
 
 * **Puertos TLS** (443, 465, 636, 993, 995, 2376, 5001, 5986, 6443, 8006, 8443, 9443, 10250): un protocolo de enlace TLS 1.2/1.3 corriente lee el
   certificado (sujeto, emisor, caducidad, si se firmó a sí mismo) y el protocolo y el cifrado; dos protocolos de enlace cortos adicionales preguntan
@@ -2481,6 +2488,9 @@ dispositivo se corrige, la entrada dice *the problem is gone*.
 
 * **Avisos antes del final**: un evento `risk_expiring` (gravedad baja, para que pueda ir a sus canales de notificación) 14 días y otra vez 3 días
   antes de que termine una decisión, y `risk_expired` cuando ha terminado y vuelve a contar.
+* **Algo nuevo bajo una decisión antigua**: una decisión cubre todo el hallazgo en ese dispositivo, también una vulnerabilidad o un
+  producto que aparezca allí más tarde. Cuando eso ocurre, un evento `risk_changed` (gravedad media) y una entrada de auditoría
+  (`risk.changed`, por *system*) nombran una vez lo que es nuevo; la decisión en sí permanece hasta que una persona la cambie.
 * **Nuevas comprobaciones**: una vez al día, DENIS vuelve a escanear los hallazgos de *puerto abierto* aceptados (solo esos dispositivos, nunca los
   industriales, y solo cuando la consola puede escanear), así que una corrección se detecta sin que nadie pulse *Verificar*.
 * **Problema desaparecido**: un evento `info` `risk_gone` y una entrada de auditoría (`risk.gone`, por *system*) cuando el problema ya no está. La
@@ -2816,4 +2826,4 @@ ninguna llamada para esto**: las listas en uso son las que venían con la versi�
   una, y no toca la Auth-Key de abuse.ch (que se guarda solo para ThreatFox y URLhaus y se muestra en Ajustes, Datos, Fuentes de listas de
   amenazas).
 
-<!-- source-sha256: b2d2d7e2fa6db03ca6024374e47f99e9e2ae9c59dce505d652ee385f7526b56f -->
+<!-- source-sha256: 01af90bf3ef21370d90a4de0be0028a427bfdcfc68a539e9eeec65fc5a40d00f -->

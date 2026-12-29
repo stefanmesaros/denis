@@ -54,6 +54,8 @@ presunie preč a potom ju nevie vrátiť (AWS odpovie `UnauthorizedOperation` na
 AWS, 3. novembra 2026, región eu-central-1). Ak nechcete `security-group/*`, vymenujte každú skupinu, ktorú vaše inštancie môžu niesť. Toto
 vyhlásenie nikdy neobmedzujte na dve skupiny DENIS.
 
+**Vrátenie napoly vykonanej akcie (4.10.1).** Keď AWS odmietne zmenu niektorého ďalšieho rozhrania, DENIS vráti iba rozhrania, ktoré v tejto akcii zmenil, a iba kým majú skupinu, ktorú im dal DENIS, alebo svoje skoršie: zmena, ktorú medzitým urobil niekto iný, zostáva. Keď sa rozhrania inštancie nedajú vypísať, pravidelná kontrola povie „nevie určiť“, nikdy „platí“.
+
 **DENIS to skontroluje skôr, než čokoľvek izoluje.** Pre každé sieťové rozhranie inštancie pošle *skúšobný beh* zmeny (`ModifyNetworkInterfaceAttribute` s `DryRun`: AWS odpovie `DryRunOperation`, keď by volanie bolo povolené, a nič nezmení), raz pre vrátenie rozhrania do skupín, ktoré má teraz, a raz pre pridelenie karanténnej alebo izolačnej skupiny. Ak by AWS niektoré z nich odmietlo, DENIS to povie jasnými slovami a inštancie sa nedotkne: nikdy neizoluje inštanciu, ktorú by nevedel uvoľniť. Skúšobné behy sú dve požiadavky navyše na rozhranie, len keď sa akcia používa, a počítajú sa do limitu požiadaviek účtu ako každé iné volanie (obmedzované sa prečká, ako je opísané nižšie).
 
 `DescribeNetworkInterfaces` sa v EC2 nedá obmedziť na prostriedky. **[verify]** presné ARN prostriedkov, proti ktorým sa `ModifyNetworkInterfaceAttribute` vo vašom účte kontroluje (rozhranie a každá bezpečnostná skupina, ktorú dostáva). `ec2:CreateTags` a `ec2:DeleteTags` potrebujú len nové akcie (staré cesty žiadne tagy nezapisujú): bez `CreateTags` sa nová akcia odmietne a svoju výmenu vezme späť, takže výmena bez značky nikdy neexistuje. DENIS nikdy nepotrebuje `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` ani žiadne oprávnenie na network ACL a test zaručuje, že ich kód nikdy nevolá. Podmienka na tag `denis-owner` môže `DeleteTags` ešte zúžiť.
@@ -154,4 +156,4 @@ Zdokumentované podľa kódu.
 * Uvoľnenie skúsi každé rozhranie inštancie. Rozhranie, ktoré sa nedá vrátiť (jeho skoršia bezpečnostná skupina bola
   zmazaná, kľúč nesmie odstraňovať tagy), nechá akciu otvorenú a pomenuje sa; ostatné sa vrátia.
 
-<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->
+<!-- source-sha256: 2be8184a0450821c892b0a3eace237a37cbd423371ab55a564a77f85692d0f4d -->

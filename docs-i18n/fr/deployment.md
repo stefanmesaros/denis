@@ -801,4 +801,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Permet à d’autres agents DENIS sur d’autres réseaux de rapporter à cette instance par Internet ou un VPN. Laissez vide pour une installation autonome (le cas normal). Enregistré avec le bouton Enregistrer ci-dessus.
 * Avec (auto), DENIS choisit l’interface de lui-même : celle qui détient la route par défaut. Choisissez-en une vous-même seulement quand DENIS surveille le mauvais réseau.
 
-<!-- source-sha256: 64705f509ea3fd83054718262b31cc8bbeb12c43a43b0643b985c4685e851dba -->
+<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->

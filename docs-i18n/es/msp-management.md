@@ -193,7 +193,9 @@ De forma remota, en cualquier nivel (la petición se rechaza antes de ejecutarse
    usuario de escritura SNMPv3 de un switch, eliminar un switch que tenga uno, o darle otra dirección, se rechaza en todos
    los niveles (`403`, `code` `msp_switch_write`). Su administrador confirma «DENIS ya no puede deshacer sus propios
    bloqueos en este switch»; el MSP nunca. El MSP puede seguir añadiendo switches que DENIS solo lee y editar sus demás
-   ajustes.
+   ajustes. La VLAN de cuarentena de un switch y su marca de «probado» forman parte de la cuarentena (4.10.1):
+   cambiarlas necesita Full con la casilla *cuarentena* y un segundo factor reciente (`403`, `code` `msp_enforce`, o `401`,
+   `code` `msp_stepup_required`).
 9. Leer secretos almacenados, o mover un secreto entre instalaciones. Eso incluye apuntar una integración a otra dirección
    conservando su clave guardada: la dirección local del proveedor de IA y la dirección de un conector deben enviarse de
    nuevo con todas las credenciales, o lo hace un administrador de aquí.
@@ -999,4 +1001,4 @@ Consulte también [Seguridad](security.md#gestión-por-un-msp) e
 | `denis msp-link mirror on\|off` | cliente | El espejo de dispositivos y alertas en el MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | cualquiera | Desactivar la función para el proceso |
 
-<!-- source-sha256: 5902d3415c3ebc6197140e3f4b7395a1933e90ce3230dc6c31505e5af896d244 -->
+<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->

@@ -74,7 +74,7 @@ Sken portov a ping sa dajú vypnúť aj v konzole, pre každú sieť alebo pre j
 |---|---|
 | Neposielať vôbec nič | `--passive-only`. DENIS potom iba počúva: ARP, DHCP, mDNS, SSDP, LLDP/CDP a podobne. V inventári potom chýbajú zariadenia, ktoré sa nikdy neohlásia, zoznamy portov, bannery a sonda certifikátov |
 | Iba počúvať v priemyselnej alebo citlivej sieti | `--profile ot` (žiadny sweep, ping, sken portov ani čítanie bannerov). `--active` pridá späť pomalý, odstupovaný ARP sweep |
-| Neposielať nič, z konzoly | Nastavenia → Zachytávanie → Aktívne sondovanie, **ARP sweep** vypnuté (4.4; rovnaké robí *Nie, iba počúvať* v rýchlom štarte). Ping a sken portov nasledujú sweep, takže sa zastavia tiež. Zariadenia sa potom objavia, keď komunikujú. Prejaví sa od ďalšieho prechodu, bez reštartu |
+| Neposielať nič, z konzoly | Nastavenia → Zachytávanie → Aktívne sondovanie, **ARP sweep** vypnuté (4.4; rovnaké robí *Nie, iba počúvať* v rýchlom štarte). Ping, sken portov a sonda certifikátov a webových stránok nasledujú sweep, takže sa zastavia tiež. Zariadenia sa potom objavia, keď komunikujú. Prejaví sa od ďalšieho prechodu, bez reštartu |
 | Zastaviť sken portov, ARP sweep a ping ponechať | Nastavenia → Zachytávanie → Aktívne sondovanie, **Sken portov** vypnutý, alebo `--no-port-scan`. S ním sa zastaví čítanie bannerov. Zoznamy portov a bannery sa potom už neobnovujú |
 | Zastaviť ping, ARP sweep ponechať | **Ping** vypnutý na tom istom mieste alebo `--no-ping` |
 | Zastaviť jedno z nich iba pre jednu sieť | Nastavenia → Zachytávanie → Sledované siete, **Sondovanie…** pri tej sieti: sken portov a ping každé *ako globálne nastavenie*, *zapnuté* alebo *vypnuté* |
@@ -138,6 +138,7 @@ neuloží znova.
 
 **Sonda certifikátov a webových stránok** (vlastný voliteľný prepínač, Nastavenia → Zachytávanie → Certifikáty a
 webové stránky) poslúcha prepínač skenu portov: nepripája sa na hostiteľa v sieti, ktorej sken portov je vypnutý.
+Pri vypnutom ARP sweepe sa nepripája na nič (4.10.1).
 **Test stability pripojenia** neposiela pingy, keď je ping vypnutý pre sieť jeho cieľa (brána alebo verejný
 resolver), s `--passive-only` alebo na konzole, ktorá sama nezachytáva (prehliadač, alebo konzola tenanta napájaná
 agentmi); test potom hlási prázdny úsek WAN a hodnotí iba úsek prehliadača.
@@ -177,4 +178,4 @@ prístupovému bodu, napríklad na jeho štítku alebo stránke správy.
 [Rýchly štart](quickstart.md) · [Nasadenie](deployment.md) · [Sprievodca OT](ot-guide.md) · [Koncepty](concepts.md) ·
 [Riešenie problémov](troubleshooting.md)
 
-<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->
+<!-- source-sha256: 13b7ba15997408e650df7d8d152b27158b23cb850e5c9f9e8f89959d206d5ff9 -->

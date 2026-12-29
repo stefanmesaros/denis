@@ -305,10 +305,12 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
   Objekte einer Namenssperre, das herausgenommen wurde, ist eine Abweichung:** Die Aktion bleibt mit einer Meldung
   offen. Nur eine Gruppe, die keines der Objekte der Aktion enthält, schließt sie.
 * Auch eine Datenflusssperre, die eine ihrer beiden Richtlinien verloren hat, ist eine Abweichung, nicht „nicht
-  feststellbar“.
+  feststellbar“. Ebenso eine, deren Adressobjekte oder Dienst nicht mehr die zwei Adressen und den Port enthalten.
+* **Eine Kopie bleibt unberührt.** Eine Kopie der Richtlinie von DENIS unter einem anderen Namen wird nicht gelöscht, solange die eigene
+  von DENIS da ist oder nachdem das Aufheben sie gelöscht hat. Nur wenn der Name von DENIS fehlt, gilt die andere als die umbenannte Richtlinie.
 * **Ein umbenanntes Objekt wird über das Kennzeichen von DENIS gefunden.** Wurde die Richtlinie oder das Adressobjekt
   von DENIS auf dem FortiGate umbenannt, zeigt die regelmäßige Prüfung eine Abweichung, und das Aufheben entfernt es
   unter dem Namen, den es jetzt hat. Dass FortiOS den neuen Namen in der Gruppe zeigt, ist dokumentiert, nicht
   verifiziert.
 
-<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->
+<!-- source-sha256: 15ca4a6d9c364820910c7b0d378134603b9193d33df34dbd2bdbac8625bd5a16 -->

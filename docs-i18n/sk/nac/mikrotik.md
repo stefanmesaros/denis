@@ -358,7 +358,7 @@ Vo formulári konektora zaškrtnite *Čítať Wi-Fi klientov a prístupové body
 3. Odstráni riadok klienta z registračnej tabuľky, takže sa klient odpojí (zdokumentované). Samotná nová položka už asociovanú stanicu neodpojí, preto je tento krok súčasťou blokovania.
 4. **Spätné čítanie:** položka je v zozname a MAC už nie je v registračných tabuľkách. **Uvoľnenie** (alebo koniec času) odstráni len položky, ktoré nesú značku DENIS pre tú akciu; každú inú položku, aj s menom ako od DENIS, nechá na pokoji.
 
-Položka reject vždy začne platiť: nový zásobník nemá implicitné pravidlo reject, vyhráva prvé zodpovedajúce pravidlo a DENIS dáva svoju položku ako prvú. Ak prístupový zoznam už má pre tú MAC nejakú položku, ktorú DENIS nevytvoril, plán je odmietnutý. Telefón so súkromnou (náhodnou) MAC adresou dostane upozornenie, ktoré zaškrtnete: môže sa znova pripojiť s inou adresou.
+Položka reject vždy začne platiť: nový zásobník nemá implicitné pravidlo reject, vyhráva prvé zodpovedajúce pravidlo a DENIS dáva svoju položku ako prvú. Ak sa akcia položky neskôr zmení alebo sa nad ňu dá položka, ktorá môže klienta pustiť dnu, kontrola povie, že blokovanie je oslabené (4.10.1); uvoľnenie položku aj tak odstráni. Ak prístupový zoznam už má pre tú MAC nejakú položku, ktorú DENIS nevytvoril, plán je odmietnutý. Telefón so súkromnou (náhodnou) MAC adresou dostane upozornenie, ktoré zaškrtnete: môže sa znova pripojiť s inou adresou.
 
 **Odmietnuté** (plán povie prečo a nič sa nezapíše): MAC na zozname konektora *Nikdy neblokovať tieto adresy MAC (Wi-Fi klienti)*, niektoré z vlastných rozhraní routera, prístupový bod CAPsMAN alebo sused, ktorého router vidí, klient s adresou DENIS alebo routera, MAC, ktorá nie je pripojeným Wi-Fi klientom (drôtový klient alebo ten, ktorý tam nie je), IP adresa bez jedinej MAC a čokoľvek, čo DENIS nedokázal prečítať.
 
@@ -437,4 +437,4 @@ reťazec mien). Skontrolujte to na routeri a potom akciu označte ako vyriešen�
   pravidla, lebo RouterOS nedokumentuje, že id zostane po reštarte alebo obnove zálohy rovnaké (najlepší odhad:
   zostane). Zdokumentované podľa kódu; neskúšané na routeri.
 
-<!-- source-sha256: 5f675c49ead3d685483b8e4f491ccf2ccada8f3fec6367ea5f0e86de623fb154 -->
+<!-- source-sha256: 7a104a43fdc19400e0fabeac0a7352d6db83529a750a29b5a6bc4cb84568a034 -->

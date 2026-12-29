@@ -143,7 +143,9 @@ mostrados como conocidos») sale de la lista y se cuenta aparte; «incluir revis
 
 Cada dispositivo tiene una ficha de pruebas (en la lista y en la parte superior del panel del dispositivo): desde
 cuándo y cómo lo vio DENIS (DHCP, mDNS, dirección, puerto de switch con cuánto hace, VLAN, análisis activo), qué
-parece y por qué, con quién habla (o que DENIS no tiene registro, lo que no es lo mismo que «con nadie»), una línea
+parece y por qué, con quién habla (o que DENIS no tiene registro, lo que no es lo mismo que «con nadie»; se leen las 500
+conexiones más recientes, así que para un dispositivo con más el número es «al menos» y un contacto con Internet que no
+estaba entre ellas es «no se sabe», un `talks_to_internet` vacío en el CSV), una línea
 por control que dice qué se buscó y cuándo, qué podría gestionarlo (qué herramientas conectar y si el dispositivo se
 puede leer como equipo de red) y su responsable. Asigne un responsable a los dispositivos seleccionados desde la
 lista; es el campo de responsable habitual. La lista se puede filtrar por respuesta, texto, responsable (o sin
@@ -169,7 +171,9 @@ sincronización reciente lo diga. Del mismo modo, cualquier hallazgo al que espe
 mientras su dispositivo no se vea durante una semana: un dispositivo apagado no es un dispositivo corregido. (Sin
 elemento de trabajo, un hallazgo de un dispositivo que no se ve durante una semana se resuelve como antes.) Desde 4.5,
 además: un elemento de trabajo comprobado contra el registro solo se verifica mientras su dispositivo está en línea
-(un dispositivo fuera de línea sigue *pendiente*, como ya hacía la comprobación de comportamiento); una lectura de
+(un dispositivo fuera de línea sigue *pendiente*, como ya hacía la comprobación de comportamiento); desde la 4.10.1, una comprobación de comportamiento de un
+contacto con otro dispositivo local solo se verifica cuando DENIS registró tráfico del dispositivo con dispositivos locales en el
+último día, porque el tráfico hacia Internet no dice nada al respecto; una lectura de
 banner que no devuelve nada mientras el puerto del banner sigue abierto (un tiempo de espera agotado) conserva los
 banners leídos antes, de modo que `eol_software`, `kev_software` y similares no se resuelven por una lectura fallida;
 y un dispositivo con varios CVE de explotación conocida tiene una instancia de `kev_software` por CVE (cada una se
@@ -244,4 +248,4 @@ Los puntos de conexión se enumeran en [la referencia de la API](api.md): `GET /
 `GET /api/posture`, `POST /api/posture/sample` y los puntos de conexión de objetivos en `/api/posture/goals`.
 Los hallazgos de detección se enumeran en [Reglas de detección](detection-rules.md).
 
-<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->
+<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->

@@ -1481,4 +1481,4 @@ lleva aquí.
 * Permite que otros agentes de DENIS de otras redes informen a esta instancia por internet o por una VPN. Déjelo en blanco para una instalación independiente (el caso normal). Se guarda con el botón Guardar de arriba.
 * Con (auto), DENIS elige la interfaz por sí mismo: la que tiene la ruta predeterminada. Elija una usted mismo solo cuando DENIS esté vigilando la red equivocada.
 
-<!-- source-sha256: 64705f509ea3fd83054718262b31cc8bbeb12c43a43b0643b985c4685e851dba -->
+<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->

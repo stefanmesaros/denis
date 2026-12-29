@@ -361,7 +361,7 @@ La lecture a besoin de la politique `read` pour l’utilisateur. Les données ut
 3. Il retire la ligne du client de la table d’enregistrement, le client est donc déconnecté (documenté). Une nouvelle entrée seule ne fait pas tomber une station déjà associée, c’est pourquoi cette étape fait partie du blocage.
 4. **Relecture :** l’entrée est dans la liste et le MAC n’est plus dans les tables d’enregistrement. **La levée** (ou la fin du temps) retire uniquement les entrées qui portent la marque de DENIS pour cette action ; toute autre entrée, même au nom semblable à DENIS, est laissée tranquille.
 
-L’entrée de rejet prend toujours effet : la nouvelle pile n’a pas de règle de rejet implicite et la première règle qui correspond l’emporte, et DENIS met son entrée en premier. Si la liste d’accès a déjà pour ce MAC une entrée que DENIS n’a pas faite, le plan est refusé. Un téléphone avec une adresse MAC privée (aléatoire) reçoit un avertissement que vous cochez : il peut se reconnecter avec une autre adresse.
+L’entrée de rejet prend toujours effet : la nouvelle pile n’a pas de règle de rejet implicite et la première règle qui correspond l’emporte, et DENIS met son entrée en premier. Si l’action de l’entrée est modifiée plus tard, ou si une entrée qui peut laisser entrer le client est placée au-dessus, la vérification dit que le blocage est affaibli (4.10.1) ; la levée retire quand même l’entrée. Si la liste d’accès a déjà pour ce MAC une entrée que DENIS n’a pas faite, le plan est refusé. Un téléphone avec une adresse MAC privée (aléatoire) reçoit un avertissement que vous cochez : il peut se reconnecter avec une autre adresse.
 
 **Refusés** (le plan dit pourquoi, et rien n’est écrit) : un MAC de la liste *Ne jamais bloquer ces adresses MAC (clients Wi-Fi)* du connecteur, l’une des interfaces propres du routeur, un point d’accès CAPsMAN ou un voisin que le routeur voit, un client avec une adresse de DENIS ou du routeur, un MAC qui n’est pas un client Wi-Fi connecté (un client filaire, ou qui n’est pas là), une adresse IP sans MAC unique, et tout ce que DENIS n’a pas pu lire.
 
@@ -444,4 +444,4 @@ chaîne de noms reste aussi). Vérifiez-la sur le routeur, puis marquez l’acti
   qu’un identifiant reste le même après un redémarrage ou la restauration d’une sauvegarde (meilleure estimation : il
   le reste). Documenté d’après le code ; pas essayé sur un routeur.
 
-<!-- source-sha256: 5f675c49ead3d685483b8e4f491ccf2ccada8f3fec6367ea5f0e86de623fb154 -->
+<!-- source-sha256: 7a104a43fdc19400e0fabeac0a7352d6db83529a750a29b5a6bc4cb84568a034 -->

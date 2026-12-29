@@ -22,7 +22,7 @@ Neben den eigenen Ablehnungen des Konnektors wird jede Aktion über ihn abgelehn
 | Sitzungen beenden | **Über die REST-API von FDM nicht möglich.** | DENIS führt dafür nicht die Befehlszeile aus. |
 | Port deaktivieren | Auf einer Firewall nicht möglich. | |
 
-Jedes Objekt, das DENIS anlegt, trägt die Markierung in seiner Beschreibung, daher ist das Entfernen exakt: DENIS entfernt anhand des Namens nur, was seine eigene Markierung trägt, und ein Objekt mit dem Tag einer anderen Installation wird nie angefasst. Eine Zugriffsregel hat in FDM keine Beschreibung, daher wird eine Datenflussregel an ihrem Namen `denis-<tag>-...` zusammen damit erkannt, dass sie nur auf die eigenen Objekte von DENIS verweist. Von Ihnen eingetippter Text (die Begründung) wird nie auf die FTD geschrieben: Die Markierung enthält nur den eigenen Tag von DENIS, die Aktionsnummer, Ihren Anmeldenamen und die geplante Endzeit.
+Jedes Objekt, das DENIS anlegt, trägt die Markierung in seiner Beschreibung, daher ist das Entfernen exakt: DENIS entfernt anhand des Namens nur, was seine eigene Markierung trägt, und ein Objekt mit dem Tag einer anderen Installation wird nie angefasst. Eine Zugriffsregel hat in FDM keine Beschreibung, daher wird eine Datenflussregel an ihrem Namen `denis-<tag>-...` zusammen damit erkannt, dass sie nur auf die eigenen Objekte von DENIS verweist. Eine Regel, die jemand umbenannt hat, gehört weiterhin DENIS, wenn sie auf genau die zwei eigenen Adressobjekte der Aktion verweist (4.10.1); ein Aufheben entfernt sie unter ihrem neuen Namen. Von Ihnen eingetippter Text (die Begründung) wird nie auf die FTD geschrieben: Die Markierung enthält nur den eigenen Tag von DENIS, die Aktionsnummer, Ihren Anmeldenamen und die geplante Endzeit.
 
 ## Das Deployment ist Teil der Aktion
 
@@ -132,6 +132,11 @@ Aus dem Code dokumentiert; nicht auf einer FTD ausprobiert.
 * Eine auf dem Gerät umbenannte Sperrregel einer Datenflusssperre (sie nennt noch die eigenen Objekte der Aktion) ist eine Abweichung, nie „verschwunden“;
   das Aufheben entfernt sie. Ein Objekt des Datenflusses, dessen Beschreibung bearbeitet wurde, wird vom Aufheben stehen gelassen und hält
   sein Zurücklesen nicht mehr zurück.
+* **Ein Objekt, das etwas von Ihnen noch verwendet, bleibt stehen (4.10.1).** Wenn eine eigene Zugriffsregel von Ihnen (zum Beispiel eine
+  Kopie der Sperrregel von DENIS) ein Objekt der Aktion verwendet oder FDM das Löschen ablehnt, entfernt das Aufheben die eigene Regel
+  oder das eigene Gruppenmitglied von DENIS, stellt das bereit und endet. Das Objekt bleibt und wird als verwaistes Objekt aufgeführt.
+  Ihre Kopie einer Sperrregel sperrt den Datenfluss weiter, bis Sie sie entfernen. Nur gegen das nachgebildete FDM der Testsuite
+  ausprobiert; dass ein echtes FDM das Löschen eines verwendeten Objekts ablehnt, ist eine beste Vermutung.
 * **Ein umbenanntes Netzwerkobjekt wird über das Kennzeichen von DENIS gefunden.** Wurde das Objekt von DENIS auf dem
   Gerät umbenannt, zeigt die Prüfung eine Abweichung, und das Aufheben nimmt es unter dem Namen, den es jetzt hat, aus
   der Gruppe.
@@ -139,4 +144,4 @@ Aus dem Code dokumentiert; nicht auf einer FTD ausprobiert.
   Deployment wartet oder DENIS die ausstehenden Änderungen nicht lesen kann, antwortet die Prüfung „nicht
   feststellbar“: Die Firewall kann die Sperre noch durchsetzen.
 
-<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->
+<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->

@@ -64,7 +64,8 @@ modification, suppression ou restauration s’annule en un clic). Depuis la 4.5,
 ou non (409) :
 
 * **`zone_rule`** — « le trafic de la zone A vers la zone B est autorisé / refusé », facultativement seulement pour des
-  services listés (protocole et ports). `any` est permis d’un côté. `bidirectional: true` couvre les deux
+  services listés (protocole et ports ; `tcp` ou `udp` sans ports couvre aussi les protocoles industriels sur ce
+  transport). `any` est permis d’un côté. `bidirectional: true` couvre les deux
   sens avec une seule règle.
 * **`allow_list`** — « ces appareils ne parlent **qu’**à ces pairs et services » : le cas des caméras vers
   l’enregistreur, et ce que produira à terme le *figeage du comportement d’un appareil* (un ajout prévu, voir « Ce qui n’est pas encore
@@ -242,7 +243,9 @@ industriels décodés n’est visible que là où la comptabilisation est-ouest 
 de capture ; désactivée par défaut). Une paire de zones d’un même site dont la seule preuve possible est le trafic est-ouest,
 et dont le site ne l’a pas activée, affiche *non couvert* — jamais *rien observé* et jamais *refusé, rien
 observé* — parce que DENIS n’a réellement aucune preuve dans un sens ou dans l’autre. L’en-tête de la matrice le dit en
-mots simples dès qu’un site n’est pas couvert. Une paire entre zones qui ne pourrait jamais être observée par une
+mots simples dès qu’un site n’est pas couvert. Une fenêtre ne compte comme couverte que si ce trafic a été enregistré
+pendant toute sa durée : une comptabilisation désactivée, ou DENIS ou un agent qui n’a pas fonctionné pendant plus d’un jour, la fait
+repartir de zéro, et une fenêtre plus longue affiche *non couvert* jusqu’à ce qu’assez de jours soient passés. Une paire entre zones qui ne pourrait jamais être observée par une
 paire d’appareils d’un même site (aucun site n’a de membres dans les deux zones) n’est pas soumise à cette condition : elle
 affiche son état ordinaire, puisqu’il n’y avait jamais rien à cacher.
 
@@ -357,4 +360,4 @@ Les zones et les politiques ne bloquent rien d’elles-mêmes. Elles alimentent 
   lui-même, la passerelle, les appareils industriels (OT) ou l’infrastructure réseau, et chaque action automatique est limitée dans le temps
   et auditée. Voir [Application des mesures, automatisation](enforcement.md#automatisation).
 
-<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->
+<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->

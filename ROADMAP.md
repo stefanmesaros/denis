@@ -1,7 +1,7 @@
 # Roadmap and known gaps
 
 DENIS aims to be an honest, self-hostable alternative to the asset-visibility products that cost six figures a
-year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.10.0.
+year. What is still missing is under "Future releases". Pull requests welcome. The current release is 4.10.1.
 
 ## 4.1.0: delivered; what is in, what is experimental, what is not built
 
@@ -571,12 +571,22 @@ then built in small packages.
 * **Sealing and hardening:** recovery codes in a new form, no credentials in integration addresses, cookies another site of the same domain cannot set.
 * **MSP:** shorter pairing, invitation links, and the mirror switched on at pairing.
 
+## 4.10.1 (delivered; the release notes are in CHANGELOG.md)
+
+* **Many security and reliability fixes,** especially in blocking and releasing on network equipment. Where DENIS cannot read the result back, it says so.
+* **Check Point and Proxmox:** a gateway missing from the management server, or a firewall that is switched off, is reported instead of counted as done.
+* **Clearer map, switch and device views,** a faster incident list, and more in the demo data.
+* **"This is normal"** says why an alert cannot be marked as normal.
+* **Older manufacturer advisories** are kept when DENIS is updated.
+* **A second, offline release key,** so a lost signing key can be replaced by an ordinary update.
+* **Before upgrading,** read "Before you upgrade" in CHANGELOG.md: single sign-on, MSP addresses, API tokens and some start options need a look.
+
 ## Future releases
 
 Nothing here has a version number or a date, except where one is named. Roughly in this order:
 
 * **Signed backups (4.11).** A backup carries a signature, so a restore refuses a file that was changed after it was made.
-* **Translations of the documentation and the release notes.** The console is available in English, German, French, Spanish and Slovak. The website (usedenis.com) is now available in German, French, Spanish and Slovak for the main pages, the guides and the solution pages; the legal pages and the individual comparison pages are English only, and the German, French and Spanish texts have not been reviewed by a native speaker. Still open: the documentation pages and the customer part of the release notes, with the same wording rules (evidence words, only "Experimental" as a label). Needs a decision on how the translations are kept in step with the English text (a check in `tools/` that flags a page whose English changed since its translation).
+* **Translations of the documentation and the release notes.** The console is available in English, German, French, Spanish and Slovak. The website (usedenis.com) is now available in German, French, Spanish and Slovak for the main pages, the guides and the solution pages; the legal pages and the individual comparison pages are English only, and the German, French and Spanish texts have not been reviewed by a native speaker. The documentation pages are translated into German, French, Spanish and Slovak (machine translation, not reviewed by a native speaker). Still open: the customer part of the release notes.
 * **A buffer for short bursts on a dedicated NVMe disk (Experimental, switched on by choice).** The sensor receives the full
   rate while the analysis keeps up with a lower one; when the analysis falls behind, frames go in order into short
   sequential segments on a reserved disk and the analysis continues from the oldest unprocessed one, then returns to the

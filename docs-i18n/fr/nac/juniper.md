@@ -30,7 +30,7 @@ Junos garde une configuration **candidate** à côté de la configuration en cou
 2. Il **modifie** la candidate et **vérifie** le résultat (`commit check`), une modification que le SRX refuserait est donc refusée sans que rien soit validé. Un échec après la modification laisse la candidate telle qu’elle était (`discard-changes`, aussi depuis une seconde session quand la première a été perdue, et seulement quand la différence mentionne les noms propres à DENIS).
 3. Une modification qui **ajoute** quelque chose (un membre d’ensemble, une politique) est validée avec **`commit confirmed 2`** : sauf si DENIS la confirme, le SRX reprend la modification de lui-même après deux minutes. Ainsi, si DENIS plante, perd la session ou constate que la configuration en cours n’est pas celle prévue, une mauvaise politique ne reste pas.
 4. DENIS relit la configuration **en cours** (la politique est là, en premier dans sa paire, comme prévu) et n’envoie qu’alors le **commit de confirmation**, enregistré comme l’étape *confirm the commit*. La relecture de l’action ne compte la modification comme en vigueur que lorsque cette étape est terminée. Une confirmation refusée ou perdue laisse l’action *non confirmée* (ou *partiellement appliquée* quand le nettoyage ne peut pas non plus être validé), active et visible, et le SRX reprend la modification.
-5. Une modification qui **retire** quelque chose est un commit simple : lever un blocage ne peut enfermer personne dehors.
+5. Une modification qui **retire** quelque chose est un commit simple : lever un blocage ne peut enfermer personne dehors. Sous le verrou, DENIS relit la configuration en cours ; si ce n’est pas celle à partir de laquelle le retrait a été préparé, rien n’est retiré et l’action dit de réessayer (4.10.1).
 6. Le verrou est toujours libéré.
 
 DENIS n’utilise pas la confirmation de commit comme sa propre annulation : il retire ce qu’il a créé par nom et par étiquette de propriétaire.
@@ -137,4 +137,4 @@ Documenté à partir du code ; non essayé sur un SRX.
   confirmation est arrivé, le SRX peut encore reprendre la modification ; tant que ce délai n’est pas écoulé, la
   vérification répond « impossible à dire ».
 
-<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->
+<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->

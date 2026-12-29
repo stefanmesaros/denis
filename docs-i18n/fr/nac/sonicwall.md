@@ -112,4 +112,11 @@ ouverte, jusqu’à ce que vous le sortiez du groupe ou lui rendiez le nom de DE
 dans le groupe sans être touchées : celui qui avait l’adresse avant le blocage (noté quand le blocage est posé), et tout membre encore là une fois que
 DENIS a lui-même sorti son propre objet. Tant qu’un tel objet est dans le groupe, l’adresse reste bloquée par lui.
 
-<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->
+## 4.10.1 : les commits d’une levée
+
+Après un commit dont la réponse s’est perdue, une levée ne fait un commit que quand chaque modification en attente sur le SonicWall nomme
+l’objet propre à DENIS ou le groupe. Une modification de quelqu’un d’autre retient la levée ; elle n’est ni validée ni abandonnée. Une réponse
+sur les modifications en attente que DENIS ne peut pas lire est « impossible à dire », jamais « rien n’attend ». Quand la vérification des
+modifications en attente est désactivée dans les réglages, DENIS ne pose pas la question.
+
+<!-- source-sha256: e02238abe939a97e506ed90c4548f3610d1dd274063d3af7e02de10e9c98e803 -->

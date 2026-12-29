@@ -414,7 +414,8 @@ Todo esto, comprobado cuando se hace el plan y de nuevo justo antes de la escrit
    su contraseña. Queda ligado a la dirección del switch. Desactivarlo es un clic y no necesita nada más. Se audita como
    `nac.generic.control`.
 2. **La prueba de escritura genérica se ha superado** en este switch tal como está ahora (más abajo). Una dirección nueva, una credencial de escritura nueva o una
-   marca o modelo distintos en las respuestas del switch dejan la prueba obsoleta, y DENIS rechaza hasta que vuelva a superarse.
+   marca o modelo distintos en las respuestas del switch dejan la prueba obsoleta, y DENIS rechaza hasta que vuelva a superarse. Una prueba nueva
+   que no termina, o cuyo resultado no se puede guardar, suspende también la superada antes (4.10.1).
 3. **Se permiten las acciones experimentales** (*Ajustes → Política de respuesta*, *Permitir acciones experimentales
    (uso de laboratorio)*), salvo que el modelo esté en la tabla de validados (hoy vacía).
 4. **Lo pide una persona.** Una regla o Autopilot nunca usan el control genérico.
@@ -523,4 +524,4 @@ deducido. Para seguir, marque la advertencia; la automatización nunca lo hace. 
 de un dispositivo detrás del puerto, el plan rechaza. Un servidor que se conoció entre el plan y la aplicación detiene
 la aplicación, y no se envía nada al switch.
 
-<!-- source-sha256: 297c8ce164be7ca5a8955d26c71f1041ccb6e4c6aa348b2e342e4de234843164 -->
+<!-- source-sha256: 07a813d13f10a13efee0019fec5bd332cedabeb8cfc08de8b0a11e045608fbde -->

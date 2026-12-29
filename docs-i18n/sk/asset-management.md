@@ -302,13 +302,16 @@ zariadenie odstránil z registra. Adresu pred pridelením zariadeniu overte. Zoz
 * v tomto čase nebolo v sieti videné žiadne zariadenie, takže DENIS ju pravdepodobne nepočuje;
 * záznam je mladší než zvolený počet dní: DENIS alebo sledovanie tejto siete sa začalo neskôr, alebo boli jej najstaršie zariadenia
   odstránené. Začiatok je najstaršie videnie, ktoré sa v tejto sieti ešte uchováva, takže môže byť len príliš neskorý, nikdy príliš skorý;
+* DENIS bol v tomto čase viac než 24 hodín vypnutý alebo tak dlho nepočul žiadny paket (vlastné siete tejto inštalácie;
+  najviac za posledných 90 dní);
 * nefunguje rozhranie zachytávania, agent nehlási alebo z celej lokality nebolo 24 hodín videné žiadne zariadenie;
 * zariadenie v sieti použilo v tomto čase viac než asi 20 adries: DENIS uchováva z každého zariadenia 20 najnovších;
 * lokalita má takmer toľko zariadení, koľko DENIS uchováva (45 000 z 50 000);
 * IPv6: sieť má priveľa adries na počítanie, takže sa vypisujú len tie, ktoré boli videné.
 
 Sieť, ktorú DENIS vidí len cez zrkadlenú prevádzku, je tak označená: za routerom DENIS vidí hardvérovú adresu routera
-a zariadenia mu môžu ujsť. Čo DENIS v tomto prípade nevie zaznamenať: dni, keď bol uprostred obdobia vypnutý.
+a zariadenia mu môžu ujsť. Čo DENIS v tomto prípade nevie zaznamenať: dni
+uprostred obdobia, v ktorých nebežal agent.
 
 **Čísla.** *Adresy* je to, čo môžu mať zariadenia v sieti (IPv4 bez adresy siete a broadcastu). Je to súčet
 *Videné* a *Bez záznamu*. Dve zariadenia videné s jednou adresou sa počítajú ako jedna adresa; obe sa vypíšu, najnovšie prvé. Siete, ktoré
@@ -426,4 +429,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Kto od začiatku svojej základnej línie prevádzky odoslal a prijal najviac: živý rebríček, nie graf v čase. Brána a tento monitorovací hostiteľ sa vynechávajú automaticky; kliknutím na × pri zariadení ho skryjete aj z týchto troch zoznamov.
 * Krížovo porovnáva vlastné objavovanie DENIS s inventárom stiahnutým z týchto zdrojov: páruje podľa názvu hostiteľa, zobrazuje ako doplnkový kontext, nikdy nezapisuje späť a nikdy sa nepoužije na prepísanie vlastnej identity zariadenia podľa odtlačku.
 
-<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->
+<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->

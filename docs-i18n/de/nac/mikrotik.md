@@ -354,7 +354,7 @@ Das Lesen braucht die Richtlinie `read` für den Benutzer. Die Daten verwenden d
 3. Es entfernt die Zeile des Clients aus der Registrierungstabelle, sodass der Client getrennt wird (dokumentiert). Ein neuer Eintrag allein trennt eine bereits verbundene Station nicht, deshalb ist dieser Schritt Teil der Sperre.
 4. **Zurücklesen:** Der Eintrag steht in der Liste, und die MAC ist nicht mehr in den Registrierungstabellen. **Aufheben** (oder das Ende der Zeit) entfernt nur die Einträge, die die Markierung von DENIS für diese Aktion tragen; jeder andere Eintrag, auch einer mit DENIS-ähnlichem Namen, bleibt in Ruhe.
 
-Der reject-Eintrag wirkt immer: Der neue Stack hat keine implizite reject-Regel, die erste passende Regel gewinnt, und DENIS setzt seinen Eintrag an die erste Stelle. Hat die Zugriffsliste bereits irgendeinen Eintrag für diese MAC, den DENIS nicht angelegt hat, wird der Plan abgelehnt. Ein Telefon mit einer privaten (zufälligen) MAC-Adresse bekommt eine Warnung, die Sie abhaken: Es kann sich mit einer anderen Adresse wieder verbinden.
+Der reject-Eintrag wirkt immer: Der neue Stack hat keine implizite reject-Regel, die erste passende Regel gewinnt, und DENIS setzt seinen Eintrag an die erste Stelle. Wird die Aktion des Eintrags später geändert oder ein Eintrag darüber gesetzt, der den Client hereinlassen kann, sagt die Prüfung, dass die Sperre geschwächt ist (4.10.1); das Aufheben entfernt den Eintrag trotzdem. Hat die Zugriffsliste bereits irgendeinen Eintrag für diese MAC, den DENIS nicht angelegt hat, wird der Plan abgelehnt. Ein Telefon mit einer privaten (zufälligen) MAC-Adresse bekommt eine Warnung, die Sie abhaken: Es kann sich mit einer anderen Adresse wieder verbinden.
 
 **Abgelehnt** (der Plan sagt warum, und nichts wird geschrieben): eine MAC auf der Liste *Diese MAC-Adressen nie sperren (WLAN-Clients)* des Konnektors, eine der eigenen Schnittstellen des Routers, ein CAPsMAN-Access-Point oder ein Nachbar, den der Router sieht, ein Client mit einer Adresse von DENIS oder des Routers, eine MAC, die kein verbundener WLAN-Client ist (ein kabelgebundener Client oder einer, der nicht da ist), eine IP-Adresse ohne eindeutige MAC und alles, was DENIS nicht lesen konnte.
 
@@ -439,4 +439,4 @@ Namenskette bleibt ebenfalls). Prüfen Sie es auf dem Router und markieren Sie d
   wiederhergestelltes Backup gleich bleibt (beste Vermutung: Sie bleibt es). Aus dem Code dokumentiert; nicht auf
   einem Router ausprobiert.
 
-<!-- source-sha256: 5f675c49ead3d685483b8e4f491ccf2ccada8f3fec6367ea5f0e86de623fb154 -->
+<!-- source-sha256: 7a104a43fdc19400e0fabeac0a7352d6db83529a750a29b5a6bc4cb84568a034 -->

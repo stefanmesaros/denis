@@ -219,8 +219,9 @@ Alles andere auf diesen Protokollen wird als verworfen gezählt, nie erraten.
 - **Grenzen**: Der gespiegelte Frame muss mindestens 14 und höchstens 9.216 Bytes groß sein (`inner_size`); jedes
   Längenfeld wird gegen das Paket und gegen die vom Mitschnitt gemeldete Leitungslänge geprüft (eine „lügende“ Länge
   ist `malformed`); ein äußeres Paket, das ein IP-**Fragment** ist, wird nicht zusammengesetzt (`fragment`; die
-  späteren Fragmente eines Datagramms sagen nicht, was sie tragen, daher wird bei eingeschaltetem Tunnel jedes spätere
-  GRE- oder UDP-Fragment übersprungen, außer solchen von oder an Adressen, die nicht auf den Listen oben stehen); je
+  späteren Fragmente eines Datagramms sagen nicht, was sie tragen: Mit einer Quell- oder Zielliste oben wird jedes spätere GRE- oder UDP-Fragment
+  von und an Adressen auf den Listen übersprungen; ohne Liste nur die eines Datagramms, dessen erstes Fragment ein
+  Tunnelpaket war, und die anderen werden als gewöhnlicher Verkehr gelesen (4.10.1)); je
   Paket wird nichts alloziert.
 
 ### Zähler, Zustand und Metriken
@@ -411,4 +412,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen abgedruckt waren. Die Kon
 
 * Spiegelschnittstellen sind optional und dienen nur dem Mitschnitt: nie angesprochen, nie zur Erkennung verwendet. Verwenden Sie eine an einem Switch-Mirror- oder SPAN-Port, um Verkehr zwischen anderen Geräten zu sehen. Gespeichert mit der Schaltfläche „Speichern“ oben.
 
-<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->
+<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->

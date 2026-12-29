@@ -307,9 +307,12 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 * **Objekt DENIS, ktorý je stále v skupine s inou adresou alebo typom, alebo vybratý jeden z dvoch objektov blokovania
   podľa mena, je odchýlka:** akcia zostane otvorená s oznámením. Zavrie ju iba skupina, v ktorej nie je žiadny z
   objektov akcie.
-* Aj blokovanie toku, ktoré prišlo o jednu zo svojich dvoch politík, je odchýlka, nie „nevie určiť“.
+* Aj blokovanie toku, ktoré prišlo o jednu zo svojich dvoch politík, je odchýlka, nie „nevie určiť“. Rovnako aj také, ktorého objekty adries alebo
+  služba už neobsahujú tie dve adresy a port.
+* **Kópia sa nechá tak.** Kópia politiky DENIS pod iným menom sa nezmaže, kým je tam vlastná politika DENIS, ani po tom, čo ju
+  uvoľnenie zmazalo. Iba keď meno od DENIS chýba, považuje sa tá druhá za premenovanú politiku.
 * **Premenovaný objekt sa nájde podľa značky DENIS.** Keď sa politika alebo objekt adresy, ktorý vytvoril DENIS, na
   FortiGate premenoval, pravidelná kontrola ukáže odchýlku a uvoľnenie ho odstráni pod menom, ktoré má teraz. To, že
   FortiOS ukazuje nové meno v skupine, je zdokumentované, nie overené.
 
-<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->
+<!-- source-sha256: 15ca4a6d9c364820910c7b0d378134603b9193d33df34dbd2bdbac8625bd5a16 -->

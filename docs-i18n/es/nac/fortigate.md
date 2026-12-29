@@ -307,9 +307,12 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 * **El objeto de DENIS que sigue en el grupo con otra dirección u otro tipo, o uno de los dos objetos de un bloqueo
   por nombre que se sacó, es una desviación:** la acción sigue abierta con un aviso. Solo la cierra un grupo que no
   contiene ninguno de los objetos de la acción.
-* Un bloqueo de flujo que perdió una de sus dos políticas también es una desviación, no «no determinable».
+* Un bloqueo de flujo que perdió una de sus dos políticas también es una desviación, no «no determinable». También lo es uno cuyos objetos de dirección o
+  cuyo servicio ya no contienen las dos direcciones y el puerto.
+* **Una copia no se toca.** Una copia de la política de DENIS con otro nombre no se elimina mientras la propia de DENIS esté ahí, ni
+  después de que la liberación la haya eliminado. Solo cuando falta el nombre de DENIS se toma la otra por la política renombrada.
 * **Un objeto renombrado se encuentra por la marca de DENIS.** Cuando la política o el objeto de dirección que creó
   DENIS se renombró en el FortiGate, la comprobación periódica muestra una desviación y la liberación lo quita con el
   nombre que tiene ahora. Que FortiOS muestre el nombre nuevo en el grupo está documentado, no verificado.
 
-<!-- source-sha256: bb8e2d4805ff653da9c1483c7699859b8f08230ad777001355795977ba3dfcf9 -->
+<!-- source-sha256: 15ca4a6d9c364820910c7b0d378134603b9193d33df34dbd2bdbac8625bd5a16 -->

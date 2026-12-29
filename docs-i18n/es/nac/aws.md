@@ -54,6 +54,8 @@ instancia y después no puede devolverla (AWS responde `UnauthorizedOperation` s
 real de AWS, el 3 de noviembre de 2026, región eu-central-1). Si no quiere `security-group/*`, enumere todos los grupos que puedan llevar sus instancias. Nunca limite esta
 sentencia a los dos grupos de DENIS.
 
+**Deshacer una acción a medias (4.10.1).** Cuando AWS rechaza el cambio de una interfaz posterior, DENIS solo devuelve las interfaces que cambió en esa acción, y solo mientras tengan el grupo que DENIS les dio o los que tenían antes: un cambio que otra persona hizo entretanto se queda. Cuando no se pueden enumerar las interfaces de la instancia, la comprobación periódica dice «no determinable», nunca «en vigor».
+
 **DENIS lo comprueba antes de aislar nada.** Para cada interfaz de red de la instancia envía un *ensayo* del cambio (`ModifyNetworkInterfaceAttribute` con `DryRun`: AWS responde `DryRunOperation` cuando la llamada estaría permitida y no cambia nada), una vez para devolver la interfaz a los grupos que tiene ahora y otra para darle el grupo de cuarentena o de aislamiento. Si AWS fuera a rechazar cualquiera de los dos, DENIS lo dice con palabras sencillas y no toca la instancia: nunca aísla una instancia que no podría liberar. Los ensayos son dos peticiones adicionales por interfaz, solo cuando se aplica una acción, y cuentan para el ritmo de peticiones de la cuenta como cualquier otra llamada (una limitada se espera como se describe más abajo).
 
 `DescribeNetworkInterfaces` no se puede limitar a recursos en EC2. **[verify]** en su cuenta los ARN de recurso exactos contra los que se comprueba `ModifyNetworkInterfaceAttribute` (la interfaz y cada grupo de seguridad que se le da). `ec2:CreateTags` y `ec2:DeleteTags` solo los necesitan las acciones nuevas (las rutas antiguas no escriben etiquetas): sin `CreateTags`, una acción nueva se rechaza y deshace su intercambio, de modo que nunca hay un intercambio sin marca. DENIS nunca necesita `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` ni ningún permiso de ACL de red, y una prueba fija que el código nunca los llama. Una condición sobre la etiqueta `denis-owner` puede restringir más `DeleteTags`.
@@ -155,4 +157,4 @@ Documentado a partir del código.
   anterior se borró, la clave no puede quitar etiquetas) mantiene la acción abierta y se nombra; las demás se
   devuelven.
 
-<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->
+<!-- source-sha256: 2be8184a0450821c892b0a3eace237a37cbd423371ab55a564a77f85692d0f4d -->

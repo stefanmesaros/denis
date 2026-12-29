@@ -26,9 +26,9 @@ Una ACL extendida no tiene nombre ni comentario, así que DENIS no puede escribi
 
 * Se rechaza una VM que ya tenga una ACL con un peso de 60000 a 64999 que ninguna acción activa de DENIS explique (*«Those weights are reserved for DENIS»*). Dé a sus propias ACL otro peso.
 * También se rechaza una VM que tenga una ACL propia con un peso de 65000 o más: Hyper-V puede evaluarla antes que la ACL de denegación de DENIS **[verify]**. Mantenga sus propias ACL por debajo de 60000.
-* Una ACL de denegación de la banda que ninguna acción activa explique es un **huérfano** (por ejemplo, tras un registro perdido): el trabajo de conciliación la enumera, y un administrador puede retirarla. El trabajo de conciliación solo enumera ACL de denegación de la banda y solo retira lo que enumeró, por sus campos exactos.
+* Una ACL de denegación de la banda que ninguna acción activa explique es un **huérfano** cuando los registros propios de DENIS, incluidos los terminados, muestran que un bloqueo de flujo la creó en esa VM entre esos dos extremos (4.10.1): el trabajo de conciliación la enumera, y un administrador puede retirarla, por sus campos exactos. Una ACL de la banda que ningún registro explique (tras un registro perdido, o una a la que un administrador dio ese peso) no se enumera ni se retira: retírela en Hyper-V.
 * Un dispositivo que guarde la ACL nueva con un peso distinto del que envió DENIS se detecta en la relectura: la acción falla y DENIS retira la ACL por los campos que mostró el dispositivo.
-* **Deje que solo una instalación de DENIS gestione un host Hyper-V.** El rango y los números son los mismos en todas las instalaciones, así que un segundo DENIS ve las ACL del primero como huérfanas suyas.
+* **Deje que solo una instalación de DENIS gestione un host Hyper-V.** El rango y los números son los mismos en todas las instalaciones, así que un segundo DENIS rechaza una VM que tiene ACL del primero.
 
 ## Cómo se encuentra una VM
 
@@ -56,7 +56,7 @@ Nunca se actúa sobre una VM que tenga una dirección del propio DENIS, de la pu
 ## Rechazos que protegen la VM y el host
 
 * La cuarentena y la desconexión rechazan un adaptador que **no está conectado** a un switch (no hay nada que hacer), y una cuarentena rechaza un adaptador que es un **troncal** o usa una **VLAN privada** (pertenece a una VM que transporta varias redes), y uno que ya esté en la VLAN de cuarentena.
-* Una liberación nunca mueve una VLAN o un switch que otra persona cambió: si el adaptador no está en el estado en que DENIS lo dejó (una tercera VLAN, otro switch), el cambio de DENIS ya no está. DENIS deja el adaptador como está, lo dice y cierra la acción. Si alguien ya lo ha devuelto a su estado, la liberación solo cierra el registro.
+* Una liberación nunca mueve una VLAN o un switch que otra persona cambió: si el adaptador no está en el estado en que DENIS lo dejó (una tercera VLAN, otro switch), el cambio de DENIS ya no está. DENIS deja el adaptador como está, lo dice y cierra la acción. Si alguien ya lo ha devuelto a su estado, la liberación solo cierra el registro. Un adaptador que todavía tiene la VLAN de DENIS pero ahora está en otro switch virtual también se deja como está, y la liberación se rechaza y lo dice (4.10.1): la VLAN anterior pertenece al switch anterior. Un switch que solo se renombró se reconoce por su id, y la VLAN se devuelve; para una cuarentena puesta antes de la 4.10.1, o cuando el host no informa el id, solo se compara el nombre.
 * Solo una acción de DENIS retiene un adaptador de red virtual cada vez.
 
 ## Qué está verificado
@@ -66,7 +66,7 @@ Solo contra el servidor WinRM simulado de `src/nac_hyperv/connector/tests.rs` (l
 Comportamientos que son datos del fabricante no demostrados (marcados como **[verify]** en el código):
 
 * `Get-VM -Id '<guid>' | Add-VMNetworkAdapterAcl ...` (la VM desde la canalización) se comporta como `-VMName`, y sin nombrar un adaptador las ACL se aplican a todos los adaptadores de red de la VM. (El módulo antiguo suponía un adaptador por VM.)
-* `Get-VMNetworkAdapter` informa `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `Connected` e `IPAddresses`; `IPAddresses` solo se rellena para una VM en ejecución con servicios de integración.
+* `Get-VMNetworkAdapter` informa `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `SwitchId` (mejor estimación: el mismo id después de renombrar el switch), `Connected` e `IPAddresses`; `IPAddresses` solo se rellena para una VM en ejecución con servicios de integración.
 * `Add-VMNetworkAdapterExtendedAcl` acepta `-Action Deny -Direction Inbound|Outbound -LocalIPAddress -RemoteIPAddress -Protocol -LocalPort -RemotePort -Weight -Stateful`, y `Remove-VMNetworkAdapterExtendedAcl` con los mismos parámetros retira exactamente esa ACL. Una ACL con **mayor peso se evalúa primero**. `Get-VMNetworkAdapterExtendedAcl` devuelve los campos, escribiendo «any» como `*` o dejándolo vacío.
 * `Set-VMNetworkAdapterVlan -Access -VlanId` y `-Untagged` dejan un adaptador como estaba; `Get-VMNetworkAdapterVlan` informa `OperationMode`, `AccessVlanId`, `NativeVlanId` y la lista permitida.
 * `Disconnect-VMNetworkAdapter` conserva los ajustes de VLAN y ACL del adaptador, y `Connect-VMNetworkAdapter -SwitchName` lo vuelve a conectar.
@@ -194,4 +194,4 @@ demostrar que es suyo. Documentado a partir del código; no probado en un host H
   el nombre: cuenta para el host en el que se hizo, y para otro conector solo cuando su propio conector ya no se
   conoce (DENIS no puede determinarlo entonces y rechaza el segundo bloqueo). Libere esa acción para continuar.
 
-<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->
+<!-- source-sha256: 28b345e52ec33ec19d452bb2220b73379cafbd9d6800ea26ecefa0f55e5f59b7 -->

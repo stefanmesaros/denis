@@ -524,7 +524,9 @@ devices and AI visibility. 4.9.0 adds the Traffic page, backups that include the
 command, tunnel alerts that say how a tunnel was recognised, a choice of processor cores for capture, and a more careful
 release of blocks. 4.10.0 adds how a remote-access tool or tunnel was recognised, the connections kept with an alert in more detail,
 fewer repeated alerts, a page of the addresses seen in each network, and (Experimental) backups and data on another disk and ending one
-RADIUS network sign-in.
+RADIUS network sign-in. 4.10.1 is mostly security and reliability fixes, especially in blocking and releasing on network
+equipment (where DENIS cannot read the result back, it says so), with clearer map, switch and device views, a faster incident
+list and more demo data; read "Before you upgrade" in the [changelog](CHANGELOG.md) first.
 Next, without a version number yet: synthetic scale measurements up to 25,000 devices and a test round on real equipment
 for every connector kind; the rest of 802.1X access control and storing configurations with their differences come later
 (ROADMAP.md, "Future releases"). Still owed before a

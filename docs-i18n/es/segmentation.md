@@ -63,7 +63,8 @@ restauración se deshace con un clic). Desde 4.5 una zona no se puede borrar mie
 activada o no (409):
 
 * **`zone_rule`**: «el tráfico de la zona A a la zona B está permitido / denegado», opcionalmente solo para los servicios
-  indicados (protocolo y puertos). Se permite `any` en un lado. `bidirectional: true` cubre ambos sentidos con una sola
+  indicados (protocolo y puertos; `tcp` o `udp` sin puertos cubre también los protocolos industriales de ese
+  transporte). Se permite `any` en un lado. `bidirectional: true` cubre ambos sentidos con una sola
   regla.
 * **`allow_list`**: «estos dispositivos hablan **solo** con estos pares y servicios»: el caso de las cámaras hacia el
   grabador, y lo que *congelar el comportamiento de un dispositivo* (una adición prevista, vea «Lo que aún no está
@@ -245,7 +246,9 @@ industriales decodificados solo es visible donde está activada la contabilidad 
 captura; desactivada de forma predeterminada). Un par de zonas del mismo sitio cuya única evidencia posible es el tráfico
 este-oeste, y cuyo sitio no la tiene activada, muestra *sin cobertura* (nunca *nada observado* ni *denegado, nada
 observado*) porque DENIS realmente no tiene evidencia en ningún sentido. La cabecera de la matriz lo dice en palabras
-claras siempre que algún sitio no esté cubierto. Un par entre zonas que nunca podría observarse a través de un par de
+claras siempre que algún sitio no esté cubierto. Una ventana cuenta como cubierta solo cuando ese tráfico se registró
+durante toda ella: una contabilidad desactivada, o DENIS o un agente que no funcionó durante más de un día, la hace empezar de
+nuevo, y una ventana más larga muestra *sin cobertura* hasta que hayan pasado días suficientes. Un par entre zonas que nunca podría observarse a través de un par de
 dispositivos del mismo sitio (ningún sitio tiene miembros en ambas zonas) no está sujeto a esta condición: muestra su
 estado ordinario, porque nunca hubo nada que ocultar.
 
@@ -369,4 +372,4 @@ Las zonas y políticas no bloquean nada por sí solas. Alimentan el bloqueo de d
   infraestructura de red, y toda acción automática tiene un límite de tiempo y se audita. Vea
   [Aplicación, automatización](enforcement.md#automatización).
 
-<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->
+<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->

@@ -30,7 +30,7 @@ Junos führt neben der laufenden Konfiguration eine **Kandidatenkonfiguration**,
 2. Es **bearbeitet** den Kandidaten und **prüft** das Ergebnis (`commit check`), sodass eine Änderung, die die SRX ablehnen würde, abgelehnt wird, ohne dass etwas committet ist. Ein Fehler nach der Bearbeitung lässt den Kandidaten so, wie er war (`discard-changes`, auch aus einer zweiten Sitzung, wenn die erste verloren ging, und nur, wenn der Unterschied die eigenen Namen von DENIS nennt).
 3. Eine Änderung, die etwas **hinzufügt** (ein Satzmitglied, eine Richtlinie), wird mit **`commit confirmed 2`** committet: Sofern DENIS nicht bestätigt, nimmt die SRX die Änderung nach zwei Minuten selbst zurück. Stürzt DENIS also ab, verliert die Sitzung oder findet die laufende Konfiguration nicht wie geplant vor, bleibt keine fehlerhafte Richtlinie bestehen.
 4. DENIS liest die **laufende** Konfiguration zurück (die Richtlinie ist da, an erster Stelle in ihrem Paar, wie geplant) und sendet erst dann den **bestätigenden Commit**, festgehalten als Schritt *Commit bestätigen*. Das Zurücklesen der Aktion zählt die Änderung nur dann als in Kraft, wenn dieser Schritt abgeschlossen ist. Eine abgelehnte oder verlorene Bestätigung lässt die Aktion *nicht bestätigt* (oder *teilweise angewendet*, wenn sich auch das Aufräumen nicht committen lässt), aktiv und sichtbar, und die SRX nimmt die Änderung zurück.
-5. Eine Änderung, die etwas **entfernt**, ist ein einfacher Commit: Das Wegnehmen einer Sperre kann niemanden aussperren.
+5. Eine Änderung, die etwas **entfernt**, ist ein einfacher Commit: Das Wegnehmen einer Sperre kann niemanden aussperren. Unter der Sperre der Konfiguration liest DENIS die laufende Konfiguration erneut; ist sie nicht die, aus der das Entfernen vorbereitet wurde, wird nichts entfernt, und die Aktion sagt, dass Sie es erneut versuchen sollen (4.10.1).
 6. Die Sperre wird immer aufgehoben.
 
 DENIS nutzt die Commit-Bestätigung nicht als eigenes Rückgängigmachen: Es entfernt, was es angelegt hat, anhand von Name und Eigentümer-Tag.
@@ -138,4 +138,4 @@ Aus dem Code dokumentiert; nicht auf einer SRX ausprobiert.
   angekommen ist, kann die SRX die Änderung noch zurücknehmen; bis diese Zeit vorbei ist, antwortet die Prüfung „nicht
   feststellbar“.
 
-<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->
+<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->

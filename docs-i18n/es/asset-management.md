@@ -336,6 +336,8 @@ junto a la red:
 * el registro es más reciente que los días que eligió: DENIS, o la supervisión de esta red, empezó más tarde, o se quitaron sus
   dispositivos más antiguos. El inicio es el avistamiento más antiguo que todavía se guarda en esta red, así que solo puede ser
   demasiado tardío, nunca demasiado temprano;
+* DENIS estuvo apagado, o no oyó ningún paquete, durante más de 24 horas de este tiempo (las redes propias de esta
+  instalación; de los últimos 90 días como máximo);
 * una interfaz de captura no funciona, el agente no informa o no se ha visto ningún dispositivo de todo el sitio desde hace 24
   horas;
 * un dispositivo de la red usó más de unas 20 direcciones en este tiempo: DENIS guarda las 20 últimas de cada dispositivo;
@@ -343,8 +345,8 @@ junto a la red:
 * IPv6: una red tiene demasiadas direcciones para contarlas, así que solo se enumeran las que se vieron.
 
 Una red que DENIS ve solo a través de tráfico replicado se marca como tal: detrás de un router DENIS ve la dirección de
-hardware del router y puede que se le escapen los dispositivos. Lo que DENIS no puede notar aquí: los días en que estuvo
-apagado en mitad del periodo.
+hardware del router y puede que se le escapen los dispositivos. Lo que DENIS no puede notar aquí: los días en mitad
+del periodo en que un agente no funcionó.
 
 **Las cifras.** *Direcciones* es lo que pueden tener los dispositivos en la red (IPv4 sin la dirección de red ni la de
 difusión). Es la suma de *Visto* y *Sin registro*. Dos dispositivos vistos con una dirección cuentan como una dirección; se
@@ -470,4 +472,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Quién ha enviado y recibido más desde que empezó su línea base de tráfico: una clasificación en vivo, no un gráfico en el tiempo. La pasarela y este host de supervisión se excluyen automáticamente; haga clic en × en un dispositivo para ocultarlo también de estas tres listas.
 * Contrasta el descubrimiento propio de DENIS con el inventario obtenido de estas fuentes: emparejado por nombre de host, mostrado como contexto adicional, nunca escrito de vuelta y nunca usado para sustituir la identidad que un dispositivo ha obtenido por su propia huella.
 
-<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->
+<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->

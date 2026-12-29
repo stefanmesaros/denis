@@ -22,7 +22,7 @@ Okrem vlastných odmietnutí konektora je každá akcia cez neho odmietnutá pre
 | Ukončiť relácie | **Nie je možné cez REST API FDM.** | DENIS na to nespúšťa príkazový riadok. |
 | Vypnúť port | Na firewalle nie je možné. | |
 
-Každý objekt, ktorý DENIS vytvorí, nesie značku vo svojom popise, takže odstránenie je presné: DENIS odstraňuje len to, čo nesie jeho vlastnú značku, podľa mena, a objektu s tagom inej inštalácie sa nikdy nedotkne. Prístupové pravidlo v FDM nemá popis, takže pravidlo toku sa rozpoznáva podľa mena `denis-<tag>-...` spolu s tým, že odkazuje len na vlastné objekty DENIS. Text, ktorý ste napísali (dôvod), sa na FTD nikdy nezapisuje: značka obsahuje len vlastný tag DENIS, číslo akcie, vaše prihlasovacie meno a plánovaný čas konca.
+Každý objekt, ktorý DENIS vytvorí, nesie značku vo svojom popise, takže odstránenie je presné: DENIS odstraňuje len to, čo nesie jeho vlastnú značku, podľa mena, a objektu s tagom inej inštalácie sa nikdy nedotkne. Prístupové pravidlo v FDM nemá popis, takže pravidlo toku sa rozpoznáva podľa mena `denis-<tag>-...` spolu s tým, že odkazuje len na vlastné objekty DENIS. Pravidlo, ktoré niekto premenoval, stále patrí DENIS, keď odkazuje presne na dva vlastné objekty adries akcie (4.10.1); uvoľnenie ho odstráni pod novým menom. Text, ktorý ste napísali (dôvod), sa na FTD nikdy nezapisuje: značka obsahuje len vlastný tag DENIS, číslo akcie, vaše prihlasovacie meno a plánovaný čas konca.
 
 ## Nasadenie je súčasťou akcie
 
@@ -136,9 +136,13 @@ Zdokumentované z kódu; na FTD nevyskúšané.
 * Zakazujúce pravidlo blokovania toku premenované na zariadení (stále pomenúva vlastné objekty akcie) je odchýlka, nikdy „preč“;
   uvoľnenie ho odstráni. Objekt toku, ktorého popis bol upravený, uvoľnenie nechá a už nezadržiava
   jeho spätné čítanie.
+* **Objekt, ktorý niečo vaše ešte používa, sa nechá (4.10.1).** Keď vaše vlastné prístupové pravidlo (napríklad kópia zakazujúceho
+  pravidla DENIS) používa objekt akcie alebo ho FDM odmietne zmazať, uvoľnenie odstráni vlastné pravidlo alebo člena skupiny od
+  DENIS, nasadí to a skončí. Objekt zostane a je uvedený ako osirelý. Vaša kópia zakazujúceho pravidla blokuje tok ďalej, kým ju
+  neodstránite. Vyskúšané len proti napodobenému FDM z testovacej sady; že skutočný FDM odmietne zmazať používaný objekt, je najlepší odhad.
 * **Premenovaný sieťový objekt sa nájde podľa značky DENIS.** Keď sa objekt, ktorý vytvoril DENIS, na zariadení
   premenoval, kontrola ukáže odchýlku a uvoľnenie ho zo skupiny vyberie pod menom, ktoré má teraz.
 * **Odstránenie, ktoré nie je nasadené, nie je „preč“.** Kým odstránenie blokovania čaká na nasadenie alebo DENIS
   nevie prečítať čakajúce zmeny, kontrola odpovedá „nevie určiť“: firewall môže blokovanie stále vynucovať.
 
-<!-- source-sha256: f5c9525956834f0a3e420e5f08284bed2c1abde6c36ebb8fa2c860505f8c4f76 -->
+<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->

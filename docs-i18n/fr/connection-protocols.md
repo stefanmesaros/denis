@@ -72,7 +72,7 @@ DENIS 4.10.0 reconnaît aussi ceux-ci par le contenu des premiers paquets. Ils n
 |---|---|---|---|
 | VNC (`vnc`) | la bannière de version de 12 octets `RFB xxx.yyy` que le serveur envoie d’abord et que le client répète | TCP, tout port | documenté (RFC 6143) |
 | RDP sur UDP (`rdp`, le même identifiant que RDP sur TCP) | le datagramme SYN du client : quatre octets `FF`, le drapeau SYN sans ACK, deux valeurs de MTU de 1132 à 1232 et le datagramme complété jusqu’à la plus petite | UDP, tout port | documenté (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | la demande de connexion de contrôle : version 2, tunnel et session 0, le type de message en premier | UDP, tout port | documenté (RFC 2661) |
+| L2TP (`l2tp`) | la demande de connexion de contrôle : version 2, tunnel et session 0, le type de message en premier ; sur UDP 1701 chaque message (4.10.1), de contrôle et de données, de la version 2 et de la version 3 | UDP, tout port | documenté (RFC 2661, RFC 3931) |
 | PPTP (`pptp`) | la demande ou la réponse de connexion de contrôle : 156 octets, le cookie magique, version 1.0 | TCP, tout port | documenté (RFC 2637) |
 | STUN (`stun`) | le cookie magique et une longueur qui tient dans le paquet ; sur TCP aussi derrière la longueur de deux octets que les connexions pair à pair (ICE) placent devant, qui doit correspondre au message | UDP et TCP, tout port | documenté (RFC 8489 ; RFC 4571 et RFC 6544 pour la longueur placée devant) |
 | DTLS (`dtls`) | un enregistrement ClientHello de DTLS 1.0, 1.2 ou 1.3 à l’époque 0 ; aussi de la version `01 00` d’avant la norme (OpenSSL 0.9.8, Cisco AnyConnect), d’un seul tenant qui remplit son enregistrement | UDP, tout port | documenté (RFC 6347, RFC 9147 ; `01 00` : le code source d’OpenSSL et d’openconnect) |
@@ -89,7 +89,7 @@ STUN et DTLS ne sont ni des outils ni des tunnels : ils désignent du média pai
 * **Splashtop et ScreenConnect** : TLS ou leur propre protocole chiffré sans description publique. Par le nom et le port seulement.
 * **TeamViewer hors du port 5938** (sur 443 c’est du TLS, son repli HTTP n’a pas de description publique) et **le transport propre à NetSupport** sur le port 5405 : par le nom et le port seulement.
 * **Les tunnels SSH** (`-R`, `-L`, `-D`) : la demande est à l’intérieur du chiffrement ; la connexion est du SSH.
-* **Tout ce qui est dans du TLS** : les VPN SSL (SSTP, AnyConnect, FortiClient SSL), et tout outil atteint sur le port 443 quand son propre port est fermé. Le STUN classique sans le cookie magique (RFC 3489) et L2TP version 3 ne sont pas reconnus non plus ; L2TP est presque toujours transporté dans IPsec, où seuls IKE et ESP sont vus.
+* **Tout ce qui est dans du TLS** : les VPN SSL (SSTP, AnyConnect, FortiClient SSL), et tout outil atteint sur le port 443 quand son propre port est fermé. Le STUN classique sans le cookie magique (RFC 3489) et L2TP version 3 sur un autre port que 1701 ne sont pas reconnus non plus ; L2TP est presque toujours transporté dans IPsec, où seuls IKE et ESP sont vus.
 * **Un message réparti sur deux paquets** : chaque paquet est lu à part, un premier message qui arrive en deux segments TCP reste donc non déterminé.
 * **NetSupport derrière une longue ligne de requête** : quand la requête nomme une adresse complète (`POST http://.../`), l’en-tête User-Agent se trouve au-delà des 64 octets lus et la connexion reste de l’HTTP ; sur le port 5405 de NetSupport, c’est une estimation d’après le port qui dit que le contenu est du HTTP.
 * **Variantes des formes documentées** (documentation seulement dans la 4.10.0) : les variantes de WireGuard qui utilisent les octets réservés (meilleure estimation : Cloudflare WARP) ne sont pas reconnues.
@@ -127,4 +127,4 @@ Une ligne de destination de `GET /api/assets/{id}/baseline`, une ligne de relati
 
 **Taille d’une ligne de référence (mesurée).** Les services grossissent la ligne de référence d’un appareil. La pire ligne que les limites autorisent (2 000 destinations par famille d’adresses, le `max_destinations` par défaut, chacune avec 4 services portant tous un protocole) fait environ 2,3 Mo de JSON (3,8 Mo avec 8 services), contre environ 0,74 Mo sans services ; un test la fixe sous 2,4 Mo (`model::tests::the_worst_baseline_row_with_services_is_bounded`). La ligne est réécrite chaque fois que la référence a changé, un serveur très sollicité qui atteint réellement ces limites écrit donc quelques Mo par vidage. Les appareils ordinaires ont beaucoup moins de destinations et de services.
 
-<!-- source-sha256: acdc2fd42aa5573dc13139eaf5bdce97a7073c5649ba72c7a26f4464c6ad10d0 -->
+<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->

@@ -30,7 +30,7 @@ Junos mantiene una configuración **candidata** junto a la que está en ejecuci�
 2. **Edita** la candidata y **comprueba** el resultado (`commit check`), de modo que un cambio que el SRX rechazaría se rechaza sin nada confirmado. Un fallo posterior a la edición deja la candidata como estaba (`discard-changes`, también desde una segunda sesión cuando la primera se perdió, y solo cuando la diferencia menciona nombres propios de DENIS).
 3. Un cambio que **añade** algo (un miembro de un conjunto, una política) se confirma con **`commit confirmed 2`**: salvo que DENIS lo confirme, el SRX revierte el cambio por sí mismo a los dos minutos. Así, si DENIS se cae, pierde la sesión o encuentra que la configuración en ejecución no es como se planeó, una política mala no se queda.
 4. DENIS vuelve a leer la configuración **en ejecución** (la política está ahí, la primera en su par, como se planeó) y solo entonces envía el **commit de confirmación**, registrado como el paso *confirm the commit*. La relectura de la acción cuenta el cambio como vigente solo cuando ese paso terminó. Una confirmación rechazada o perdida deja la acción como *no confirmado* (o *aplicada parcialmente* cuando tampoco se puede confirmar la limpieza), activa y visible, y el SRX revierte el cambio.
-5. Un cambio que **retira** algo es un commit normal: quitar un bloqueo no puede dejar a nadie fuera.
+5. Un cambio que **retira** algo es un commit normal: quitar un bloqueo no puede dejar a nadie fuera. Con el bloqueo de la configuración puesto, DENIS vuelve a leer la configuración en ejecución; cuando no es aquella con la que se preparó la retirada, no se retira nada y la acción dice que se intente de nuevo (4.10.1).
 6. El bloqueo de la candidata siempre se libera.
 
 DENIS no usa la confirmación del commit como su propio deshacer: retira lo que creó por nombre y etiqueta de propietario.
@@ -137,4 +137,4 @@ Documentado a partir del código; no probado en un SRX.
   confirmación, el SRX todavía puede revertir el cambio; hasta que pase ese tiempo, la comprobación responde «no
   determinable».
 
-<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->
+<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->

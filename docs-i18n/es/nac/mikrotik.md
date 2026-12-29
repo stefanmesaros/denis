@@ -361,7 +361,7 @@ La lectura necesita la política `read` para el usuario. Los datos usan los mism
 3. Elimina la fila del cliente de la tabla de registro, así que el cliente se desconecta (documentado). Una entrada nueva sola no expulsa a una estación que ya está asociada, por eso este paso forma parte del bloqueo.
 4. **Relectura:** la entrada está en la lista y la MAC ya no está en las tablas de registro. **Liberar** (o el final del tiempo) elimina solo las entradas que llevan el marcador de DENIS para esa acción; cualquier otra entrada, aunque tenga un nombre parecido al de DENIS, se deja en paz.
 
-La entrada reject siempre surte efecto: la nueva pila no tiene ninguna regla de rechazo implícita y gana la primera regla que coincide, y DENIS pone su entrada la primera. Si la lista de acceso ya tiene para esa MAC alguna entrada que DENIS no haya creado, el plan se rechaza. Un teléfono con una dirección MAC privada (aleatoria) recibe una advertencia que usted marca: puede volver a unirse con otra dirección.
+La entrada reject siempre surte efecto: la nueva pila no tiene ninguna regla de rechazo implícita y gana la primera regla que coincide, y DENIS pone su entrada la primera. Si más tarde se cambia la acción de la entrada, o se pone por encima una entrada que puede dejar entrar al cliente, la comprobación dice que el bloqueo está debilitado (4.10.1); la liberación retira la entrada de todos modos. Si la lista de acceso ya tiene para esa MAC alguna entrada que DENIS no haya creado, el plan se rechaza. Un teléfono con una dirección MAC privada (aleatoria) recibe una advertencia que usted marca: puede volver a unirse con otra dirección.
 
 **Rechazados** (el plan dice por qué, y no se escribe nada): una MAC de la lista *No bloquear nunca estas direcciones MAC (clientes Wi-Fi)* del conector, una de las interfaces propias del router, un punto de acceso CAPsMAN o un vecino que ve el router, un cliente con una dirección de DENIS o del router, una MAC que no es un cliente Wi-Fi conectado (un cliente cableado, o uno que no está), una dirección IP sin una única MAC y todo lo que DENIS no pudo leer.
 
@@ -442,4 +442,4 @@ cadena de nombres se queda también). Compruébelo en el router y después marqu
   tras un reinicio o una copia restaurada (mejor estimación: sí lo es). Documentado a partir del código; no probado en
   un router.
 
-<!-- source-sha256: 5f675c49ead3d685483b8e4f491ccf2ccada8f3fec6367ea5f0e86de623fb154 -->
+<!-- source-sha256: 7a104a43fdc19400e0fabeac0a7352d6db83529a750a29b5a6bc4cb84568a034 -->

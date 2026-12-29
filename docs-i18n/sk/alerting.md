@@ -223,7 +223,8 @@ upraví export tak, aby sa dal bezpečne zdieľať. Ani jeden nie je súčasťou
 
 Keď DENIS niečo zablokuje, dá do karantény, uvoľní alebo predĺži, alebo keď blokovanie skončí podľa plánu, každý zapnutý kanál
 dostane správu, bez ohľadu na minimálne skóre a aj v režime údržby. Titulok hovorí, čo sa stalo
-(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`, `Check: …`, keď sa
+(`Blocked: laptop-anna`, `Released: …`, `Block extended: …`, `Block ended on schedule: …`,
+`Block ended later than planned: …`, `Check: …`, keď sa
 zmenu nepodarilo potvrdiť). Riadky menujú:
 
 * zariadenie: názov, názov hostiteľa, ktorý sa DENIS naučil vo vašej sieti, IP adresu a MAC adresu;
@@ -512,4 +513,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Zapnuté (odporúčané): bežné veci, napríklad nová adresa poskytovateľa, ktorého zariadenie už používa, sa ukladajú ako tiché udalosti, počítajú v dennom prehľade a nikdy sa neposielajú, namiesto toho, aby sa stali upozorneniami. Nič sa nemaže a rizikové udalosti (zhody so zoznamom hrozieb, falošný DHCP, skeny portov, priemyselné zápisy a podobne) sa nikdy nenechávajú potichu. Vypnuté: každá udalosť sa vyvolá ako upozornenie, ako predtým.
 * Predvolene vypnuté. Po zapnutí systém potvrdí nepotvrdené nízke upozornenie, ktoré sa znova nestalo (rovnaké zariadenie, rovnaký druh, rovnaký poskytovateľ) zvolený počet dní, v histórii ho označí ako automaticky uzavreté a dá sa to vrátiť. Stredné a vysoké upozornenia, rizikové druhy a upozornenia v otvorenom incidente sa takto nikdy neuzatvárajú.
 
-<!-- source-sha256: 047df8057d36494d784084e1a55b00d59fe0fbae765dbe2c9b0fb6b9afbbee3c -->
+<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->

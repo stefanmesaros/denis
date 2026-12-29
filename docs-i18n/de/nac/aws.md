@@ -53,6 +53,8 @@ zurückzusetzen, braucht die Gruppe, die sie vorher hatte**, und das ist jede Gr
 Instanz weg und kann sie dann nicht zurückbringen (AWS antwortet mit `UnauthorizedOperation` auf die alte Gruppe; beim ersten Lauf gegen ein echtes AWS-Konto gefunden, 3. November 2026, Region eu-central-1). Wenn Sie `security-group/*` nicht wollen, führen Sie jede Gruppe auf, die Ihre Instanzen tragen können. Beschränken Sie diese
 Anweisung nie auf die zwei DENIS-Gruppen.
 
+**Eine halb ausgeführte Aktion rückgängig machen (4.10.1).** Lehnt AWS die Änderung einer späteren Schnittstelle ab, setzt DENIS nur die Schnittstellen zurück, die es in dieser Aktion geändert hat, und nur, solange sie die von DENIS gegebene Gruppe oder ihre früheren haben: Eine Änderung, die jemand anderes dazwischen gemacht hat, bleibt. Lassen sich die Schnittstellen der Instanz nicht auflisten, sagt die regelmäßige Prüfung „nicht feststellbar“, nie „in Kraft“.
+
 **DENIS prüft das, bevor es irgendetwas isoliert.** Für jede Netzwerkschnittstelle der Instanz sendet es einen *Probelauf* der Änderung (`ModifyNetworkInterfaceAttribute` mit `DryRun`: AWS antwortet mit `DryRunOperation`, wenn der Aufruf erlaubt wäre, und ändert nichts), einmal für das Zurücksetzen der Schnittstelle in die Gruppen, die sie jetzt hat, und einmal für das Geben der Quarantäne- oder Isolationsgruppe. Würde AWS eines davon ablehnen, sagt DENIS das in klaren Worten und fasst die Instanz nicht an: Es isoliert nie eine Instanz, die es nicht wieder aufheben könnte. Die Probeläufe sind zwei zusätzliche Anfragen je Schnittstelle, nur wenn eine Aktion angewendet wird, und sie zählen wie jeder andere Aufruf gegen die Anfragerate des Kontos (eine gedrosselte wird wie unten beschrieben abgewartet).
 
 `DescribeNetworkInterfaces` lässt sich in EC2 nicht auf Ressourcen beschränken. **[verify]** in Ihrem Konto die genauen Ressourcen-ARNs, gegen die `ModifyNetworkInterfaceAttribute` geprüft wird (die Schnittstelle und jede ihr gegebene Sicherheitsgruppe). `ec2:CreateTags` und `ec2:DeleteTags` brauchen nur die neuen Aktionen (die alten Wege schreiben keine Tags): Ohne `CreateTags` wird eine neue Aktion abgelehnt und nimmt ihren Tausch zurück, sodass es nie einen Tausch ohne Markierung gibt. DENIS braucht nie `AuthorizeSecurityGroup*`, `RevokeSecurityGroup*`, `CreateSecurityGroup`, `DeleteSecurityGroup` oder irgendeine Netzwerk-ACL-Berechtigung, und ein Test stellt fest, dass der Code sie nie aufruft. Eine Bedingung auf den Tag `denis-owner` kann `DeleteTags` weiter einengen.
@@ -153,4 +155,4 @@ Aus dem Code dokumentiert.
   Sicherheitsgruppe wurde gelöscht, der Schlüssel darf keine Tags entfernen), hält die Aktion offen und wird genannt;
   die anderen werden zurückgesetzt.
 
-<!-- source-sha256: 1f7b06335839dfea696304aebf82689be7e779a571c1ed6a7a7adfd7c3aae988 -->
+<!-- source-sha256: 2be8184a0450821c892b0a3eace237a37cbd423371ab55a564a77f85692d0f4d -->

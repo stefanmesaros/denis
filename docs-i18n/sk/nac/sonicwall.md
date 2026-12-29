@@ -111,4 +111,11 @@ obsahuje iný objekt s tou istou adresou, uvoľnenie nič neodstráni, tento obj
 nevrátite meno od DENIS. Dva druhy členov sa zaň nepovažujú a zostanú v skupine nedotknuté: člen, ktorý mal adresu už pred blokovaním (zapíše sa pri
 blokovaní), a každý, ktorý tam je po tom, čo DENIS svoj vlastný objekt sám odstránil. Kým je taký objekt v skupine, adresa ním zostáva blokovaná.
 
-<!-- source-sha256: b7cd59259bc15849553393a335ad22602eca3b10753399062cafefa87e9389a5 -->
+## 4.10.1: commity pri uvoľnení
+
+Po commite, ktorého odpoveď sa stratila, urobí uvoľnenie commit iba vtedy, keď každá zmena čakajúca na SonicWall pomenúva vlastný
+objekt DENIS alebo skupinu. Zmena niekoho iného uvoľnenie zadrží a ani sa nepotvrdí, ani nezahodí. Odpoveď o čakajúcich zmenách,
+ktorú DENIS nevie prečítať, je „nevie určiť“, nikdy „nič nečaká“. Keď je kontrola čakajúcich zmien v nastaveniach vypnutá,
+DENIS sa nepýta.
+
+<!-- source-sha256: e02238abe939a97e506ed90c4548f3610d1dd274063d3af7e02de10e9c98e803 -->

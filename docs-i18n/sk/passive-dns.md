@@ -50,6 +50,8 @@ Potrebuje účtovanie prevádzky (`--flows`) alebo zrkadlové rozhranie, rovnak�
   vypnutou funkciou (alebo upozornenie spred existencie tejto funkcie) vyzerá presne ako vždy. Samotné
   `dns_resolver_changed` (nižšie) mená zámerne nikdy neobsahuje: pravidlo je o resolveri a vzorka vyhľadaných mien v
   tom jednom upozornení by vyviezla údaje o prehliadaní bez hodnoty pre detekciu.
+* **Stav** uvádza zariadenia, ktoré DENIS považuje za servery DNS iných zariadení (odpovede od nich dostali tri zariadenia alebo
+  viac). Ich vlastné vyhľadávania sa nezaznamenávajú, preto si zoznam pozrite: zariadenie, ktoré nie je serverom DNS, by v ňom nemalo byť.
 * **Vlastný blok okna zariadenia „Vyhľadané názvy“ (sekcia Prevádzka)**: každé meno zaznamenané pre to jedno
   zariadenie, naposledy videné ako prvé, každé označené **kontaktované** alebo **len vyhľadané** (pozri nižšie).
 * **Spýtať sa DENIS a `GET /api/relationships/contacted?name=`**: lov domény, nižšie.
@@ -198,4 +200,4 @@ prijateľné a že ľudia, ktorých zariadenia sú v sieti, boli informovaní, r
 ktoré zavádzate. Krátka retencia a vypnutie (alebo vymazanie zaznamenaného), keď už nie je potrebné, sú dva
 najjednoduchšie spôsoby, ako obmedziť, koľko takých údajov zostáva uložených.
 
-<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->
+<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->

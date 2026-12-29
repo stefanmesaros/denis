@@ -136,7 +136,9 @@ compté comme *risque accepté* ; un signalement de problème accepté signifie 
 
 Chaque appareil a une fiche de preuves (dans la liste, et en haut du panneau de l’appareil) : depuis quand et comment DENIS l’a vu
 (DHCP, mDNS, adresse, port de commutateur avec son ancienneté, VLAN, analyse active), à quoi il ressemble et pourquoi, à qui il parle
-(ou que DENIS n’a aucun enregistrement, ce qui n’est pas la même chose que « personne »), une ligne par contrôle disant ce qui a été cherché
+(ou que DENIS n’a aucun enregistrement, ce qui n’est pas la même chose que « personne » ; les 500 connexions les plus récentes sont lues,
+donc pour un appareil qui en a davantage le nombre est « au moins » et un contact Internet qui n’en faisait pas partie est « inconnu », un
+`talks_to_internet` vide dans le CSV), une ligne par contrôle disant ce qui a été cherché
 et quand, ce qui pourrait le gérer (quels outils connecter, et si l’appareil peut être lu comme équipement réseau),
 et son propriétaire. Attribuez un propriétaire aux appareils sélectionnés depuis la liste ; c’est le champ propriétaire ordinaire. La liste peut être
 filtrée par réponse, texte, propriétaire (ou sans propriétaire), site et examiné, et exportée en CSV pour un ticket.
@@ -160,7 +162,9 @@ correction, le constat n’est donc pas résolu (et un élément de travail sur 
 De même, tout constat qu’un élément de travail attend reste ouvert tant que son appareil n’a pas été vu depuis une semaine : un
 appareil qui a été éteint n’est pas un appareil réparé. (Sans élément de travail, un constat d’un appareil non
 vu depuis une semaine se résout comme avant.) Depuis la 4.5 aussi : un élément de travail vérifié par rapport au registre n’est vérifié que tant que son appareil est en ligne
-(un appareil hors ligne reste *en attente*, comme le faisait déjà la vérification du comportement) ; une lecture de bannière qui ne ramène rien alors que
+(un appareil hors ligne reste *en attente*, comme le faisait déjà la vérification du comportement) ; depuis la 4.10.1, un contrôle de comportement portant sur un contact
+avec un autre appareil local n’est vérifié que si DENIS a enregistré du trafic de l’appareil avec des appareils locaux au cours du
+dernier jour, car le trafic vers Internet n’en dit rien ; une lecture de bannière qui ne ramène rien alors que
 le port de la bannière est toujours ouvert (un délai dépassé) conserve les bannières lues auparavant, `eol_software`, `kev_software` et
 similaires ne se résolvent donc pas sur une lecture échouée ; et un appareil avec plusieurs CVE activement exploitées a une instance `kev_software`
 par CVE (chacune s’ouvre et se corrige à part ; les instances de la 4.4 et antérieures, une par appareil, se résolvent une fois et les
@@ -234,4 +238,4 @@ Les points de terminaison sont listés dans [la référence de l’API](api.md) 
 `GET /api/posture`, `POST /api/posture/sample` et les points de terminaison des objectifs sous `/api/posture/goals`.
 Les constats de détection sont listés dans [Règles de détection](detection-rules.md).
 
-<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->
+<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->

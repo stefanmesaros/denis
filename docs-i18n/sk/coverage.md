@@ -135,7 +135,9 @@ počíta sa ako *riziko akceptované*; akceptované hlásenie problému stále z
 
 Každé zariadenie má kartu dôkazov (v zozname a na vrchu panela zariadenia): odkedy a ako ho DENIS videl
 (DHCP, mDNS, adresa, port switcha s údajom, ako dávno, VLAN, aktívny sken), ako vyzerá a prečo, s kým komunikuje
-(alebo že DENIS nemá žiadny záznam, čo nie je to isté ako „s nikým“), jeden riadok na kontrolu s tým, čo sa hľadalo
+(alebo že DENIS nemá žiadny záznam, čo nie je to isté ako „s nikým“; číta sa najnovších 500 spojení,
+takže pri zariadení, ktoré ich má viac, je počet „najmenej“ a kontakt s internetom, ktorý medzi nimi nebol, je „nie je známe“,
+prázdne `talks_to_internet` v CSV), jeden riadok na kontrolu s tým, čo sa hľadalo
 a kedy, čo by ho mohlo spravovať (ktoré nástroje pripojiť a či sa zariadenie dá čítať ako sieťové zariadenie)
 a jeho vlastník. Vybraným zariadeniam priraďte vlastníka priamo zo zoznamu; je to bežné pole vlastníka. Zoznam možno
 filtrovať podľa odpovede, textu, vlastníka (alebo bez vlastníka), lokality a skontrolovaných a exportovať do CSV pre lístok.
@@ -159,7 +161,9 @@ oprava, takže zistenie sa nevyrieši (a položka práce naň sa neoverí), kým
 Podobne každé zistenie, na ktoré čaká položka práce, zostáva otvorené, kým jeho zariadenie týždeň nevidno: vypnuté
 zariadenie nie je opravené zariadenie. (Bez položky práce sa zistenie zariadenia, ktoré týždeň
 nevidno, vyrieši ako predtým.) Od 4.5 tiež: položka práce kontrolovaná voči registru sa overí iba vtedy, keď je jej zariadenie online
-(offline zariadenie zostáva *čakajúce*, ako to už robila kontrola správania); čítanie bannera, ktoré nič neprinesie, kým
+(offline zariadenie zostáva *čakajúce*, ako to už robila kontrola správania); od 4.10.1 sa kontrola správania pri kontakte
+s iným miestnym zariadením overí iba vtedy, keď DENIS za posledný deň zaznamenal prevádzku zariadenia s miestnymi zariadeniami,
+lebo prevádzka do internetu o tom nič nehovorí; čítanie bannera, ktoré nič neprinesie, kým
 je port s bannerom stále otvorený (vypršanie času), ponechá predtým prečítané bannery, takže `eol_software`, `kev_software`
 a podobné sa pri neúspešnom čítaní nevyriešia; a zariadenie s viacerými známymi zneužívanými CVE má jednu inštanciu `kev_software`
 pre každé CVE (každá sa otvára a opravuje samostatne; inštancie z verzie 4.4 a starších, jedna na zariadenie, sa raz vyriešia a
@@ -232,4 +236,4 @@ Koncové body sú uvedené v [referencii API](api.md): `GET /api/coverage`,
 `GET /api/posture`, `POST /api/posture/sample` a koncové body cieľov pod `/api/posture/goals`.
 Detekčné zistenia sú uvedené v [Pravidlách detekcie](detection-rules.md).
 
-<!-- source-sha256: 6b49656318b57fa04d29d774e8ddeb6e1c7f4ee0015a3f903202c8c0e46d9833 -->
+<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->

@@ -54,6 +54,8 @@ Necesita contabilidad de tráfico (`--flows`) o una interfaz espejo, el mismo re
   exactamente como siempre. La propia `dns_resolver_changed` (abajo) nunca incluye nombres a propósito: la regla trata
   del resolutor, y una muestra de nombres buscados en esa única alerta exportaría datos de navegación sin ningún valor
   para la detección.
+* **Estado** enumera los dispositivos que DENIS trata como servidores DNS de otros dispositivos (tres o más dispositivos recibieron
+  respuestas de ellos). Sus propias búsquedas no se registran, así que mire la lista: un dispositivo que no es servidor DNS no debería estar en ella.
 * **El bloque «Nombres buscados» de la ventana del dispositivo (sección Tráfico)**: todos los nombres registrados para
   ese dispositivo, los vistos más recientemente primero, cada uno marcado como **contactado** o **solo buscado** (vea
   más abajo).
@@ -212,4 +214,4 @@ en la red, igual que con cualquier otra supervisión que introduzca. Mantener co
 borrar lo registrado) cuando ya no haga falta son las dos formas más sencillas de limitar cuántos de esos datos quedan
 por ahí.
 
-<!-- source-sha256: f932e38a8534ba3f987333abdcc152b039ab662884599a41011347f005e39f0c -->
+<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->

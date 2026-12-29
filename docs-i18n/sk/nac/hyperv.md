@@ -26,9 +26,9 @@ Rozšírené ACL nemá meno ani komentár, takže do neho DENIS nemôže zapísa
 
 * VM, ktorá už má ACL s váhou od 60000 do 64999, za ktorým nestojí žiadna aktívna akcia DENIS, je odmietnutá (*"Those weights are reserved for DENIS"*). Dajte svojim vlastným ACL inú váhu.
 * VM, ktorá má vlastné ACL s váhou 65000 alebo vyššou, je tiež odmietnutá: Hyper-V ho môže vyhodnotiť pred zakazujúcim ACL DENIS **[verify]**. Svoje vlastné ACL držte pod 60000.
-* Zakazujúce ACL v pásme, za ktorým nestojí žiadna aktívna akcia, je **osirelé** (napríklad po stratenom zázname): úloha zosúladenia ho vypíše a administrátor ho môže odstrániť. Úloha zosúladenia vypisuje len zakazujúce ACL v pásme a odstraňuje len to, čo vypísala, podľa presných polí.
+* Zakazujúce ACL v pásme, za ktorým nestojí žiadna aktívna akcia, je **osirelé**, keď vlastné záznamy DENIS vrátane ukončených ukazujú, že ho na tej VM medzi týmito dvoma koncami vytvorilo blokovanie toku (4.10.1): úloha zosúladenia ho vypíše a administrátor ho môže odstrániť, podľa presných polí. ACL v pásme, za ktorým nestojí žiadny záznam (po stratenom zázname, alebo také, ktorému takú váhu dal administrátor), sa nevypisuje ani neodstraňuje: odstráňte ho v Hyper-V.
 * Zariadenie, ktoré nové ACL uloží s inou váhou, než DENIS poslal, sa odhalí spätným čítaním: akcia zlyhá a DENIS ACL odstráni podľa polí, ktoré zariadenie ukázalo.
-* **Jedného hostiteľa Hyper-V nech spravuje iba jedna inštalácia DENIS.** Pásmo a čísla sú v každej inštalácii rovnaké, takže druhý DENIS vidí ACL prvého ako vlastné osirelé položky.
+* **Jedného hostiteľa Hyper-V nech spravuje iba jedna inštalácia DENIS.** Pásmo a čísla sú v každej inštalácii rovnaké, takže druhý DENIS odmietne VM, ktorá má ACL prvého.
 
 ## Ako sa hľadá VM
 
@@ -56,7 +56,7 @@ Na VM, ktorá má adresu samotného DENIS, brány, DNS alebo adresárového serv
 ## Odmietnutia, ktoré chránia VM a hostiteľa
 
 * Karanténa a odpojenie odmietnu adaptér, ktorý **nie je pripojený** k switchu (nie je čo robiť), a karanténa odmietne adaptér, ktorý je **trunk** alebo používa **privátnu VLAN** (patrí VM, ktorá nesie viac sietí), a adaptér, ktorý už v karanténnej VLAN je.
-* Uvoľnenie nikdy nepresunie VLAN ani switch, ktoré zmenil niekto iný: ak adaptér nie je v stave, v ktorom ho DENIS nechal (tretia VLAN, iný switch), zmena DENIS tam už nie je. DENIS nechá adaptér, ako je, povie to a akciu zavrie. Ak ho už niekto vrátil, uvoľnenie len zavrie záznam.
+* Uvoľnenie nikdy nepresunie VLAN ani switch, ktoré zmenil niekto iný: ak adaptér nie je v stave, v ktorom ho DENIS nechal (tretia VLAN, iný switch), zmena DENIS tam už nie je. DENIS nechá adaptér, ako je, povie to a akciu zavrie. Ak ho už niekto vrátil, uvoľnenie len zavrie záznam. Adaptér, ktorý má stále VLAN od DENIS, ale je teraz na inom virtuálnom switchi, sa tiež nechá, ako je, a uvoľnenie sa odmietne a povie to (4.10.1): skoršia VLAN patrí skoršiemu switchu. Switch, ktorý bol iba premenovaný, sa rozpozná podľa id a VLAN sa vráti; pri karanténe nastavenej pred 4.10.1, alebo keď hostiteľ id nehlási, sa porovnáva iba názov.
 * Virtuálny sieťový adaptér drží naraz len jedna akcia DENIS.
 
 ## Čo je overené
@@ -66,7 +66,7 @@ Len proti simulovanému serveru WinRM v `src/nac_hyperv/connector/tests.rs` (ob�
 Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[verify]**):
 
 * `Get-VM -Id '<guid>' | Add-VMNetworkAdapterAcl ...` (VM z rúry) sa správa ako `-VMName` a bez uvedeného adaptéra sa ACL vzťahujú na každý sieťový adaptér VM. (Starý modul predpokladal jeden adaptér na VM.)
-* `Get-VMNetworkAdapter` hlási `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `Connected` a `IPAddresses`; `IPAddresses` je vyplnené len pre bežiacu VM s integračnými službami.
+* `Get-VMNetworkAdapter` hlási `VMId`, `VMName`, `Name`, `Id`, `MacAddress`, `SwitchName`, `SwitchId` (najlepší odhad: po premenovaní switcha to isté id), `Connected` a `IPAddresses`; `IPAddresses` je vyplnené len pre bežiacu VM s integračnými službami.
 * `Add-VMNetworkAdapterExtendedAcl` prijíma `-Action Deny -Direction Inbound|Outbound -LocalIPAddress -RemoteIPAddress -Protocol -LocalPort -RemotePort -Weight -Stateful` a `Remove-VMNetworkAdapterExtendedAcl` s tými istými parametrami odstráni presne to ACL. ACL s **vyššou váhou sa vyhodnocuje prvé**. `Get-VMNetworkAdapterExtendedAcl` hlási polia späť a „any“ píše ako `*` alebo ho necháva prázdne.
 * `Set-VMNetworkAdapterVlan -Access -VlanId` a `-Untagged` vrátia adaptér, ako bol; `Get-VMNetworkAdapterVlan` hlási `OperationMode`, `AccessVlanId`, `NativeVlanId` a zoznam povolených.
 * `Disconnect-VMNetworkAdapter` zachováva nastavenia VLAN a ACL adaptéra a `Connect-VMNetworkAdapter -SwitchName` ho znova pripojí.
@@ -190,4 +190,4 @@ podľa kódu; neskúšané na hostiteľovi Hyper-V.
   vznikla, a pre iný konektor iba vtedy, keď jej vlastný konektor už nie je známy (DENIS vtedy nevie určiť a druhé
   blokovanie odmietne). Aby ste mohli pokračovať, tú akciu uvoľnite.
 
-<!-- source-sha256: bbc1ef7129a0db1b308f11d89509e348e3a5f39f311fe93df9d41918add7a7b2 -->
+<!-- source-sha256: 28b345e52ec33ec19d452bb2220b73379cafbd9d6800ea26ecefa0f55e5f59b7 -->

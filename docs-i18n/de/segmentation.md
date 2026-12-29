@@ -64,7 +64,8 @@ Bearbeitung, Löschung oder Wiederherstellung mit einem Klick rückgängig gemac
 oder nicht (409):
 
 * **`zone_rule`** — „Datenverkehr von Zone A nach Zone B ist erlaubt / verboten“, optional nur für aufgeführte
-  Dienste (Protokoll und Ports). `any` ist auf einer Seite erlaubt. `bidirectional: true` deckt beide
+  Dienste (Protokoll und Ports; `tcp` oder `udp` ohne Ports deckt auch die Industrieprotokolle auf diesem
+  Transport ab). `any` ist auf einer Seite erlaubt. `bidirectional: true` deckt beide
   Richtungen mit einer Regel ab.
 * **`allow_list`** — „diese Geräte sprechen **nur** mit diesen Gegenstellen und Diensten“: der Fall
   Kameras-zum-Rekorder, und was das *Einfrieren des Verhaltens eines Geräts* (eine geplante Ergänzung, siehe „Was noch nicht
@@ -238,7 +239,9 @@ Zeitfenster ist nichts übergegangen), *nichts beobachtet* (leer — keine Regel
 industriellen Protokollen ist nur sichtbar, wo die Ost-West-Erfassung eingeschaltet ist (Einstellungen → Erfassungsschnittstellen; standardmäßig aus). Ein Zonenpaar am selben Standort, dessen einzig mögliche Belege Ost-West-Verkehr sind
 und dessen Standort sie nicht eingeschaltet hat, zeigt *nicht abgedeckt* — nie *nichts beobachtet* und nie *verweigert,
 nichts beobachtet* —, weil DENIS tatsächlich keine Belege in die eine oder andere Richtung hat. Die Kopfzeile der Matrix sagt das in
-klaren Worten, wann immer ein Standort nicht abgedeckt ist. Ein zonenübergreifendes Paar, das nie über ein Gerätepaar am selben Standort
+klaren Worten, wann immer ein Standort nicht abgedeckt ist. Ein Zeitraum gilt nur dann als abgedeckt, wenn dieser Verkehr
+über den ganzen Zeitraum aufgezeichnet wurde: Eine ausgeschaltete Erfassung, oder ein DENIS oder ein Agent, das bzw. der länger als einen Tag nicht lief, lässt ihn
+neu beginnen, und ein längerer Zeitraum zeigt *nicht abgedeckt*, bis genug Tage vergangen sind. Ein zonenübergreifendes Paar, das nie über ein Gerätepaar am selben Standort
 beobachtet werden könnte (kein Standort hat Mitglieder in beiden Zonen), unterliegt dieser Schranke nicht: Es
 zeigt seinen gewöhnlichen Zustand, da nie etwas zu verbergen war.
 
@@ -352,4 +355,4 @@ Zonen und Richtlinien blockieren von selbst nichts. Sie fließen auf zwei Arten 
   selbst, dem Gateway, industriellen (OT) Geräten oder Netzwerkinfrastruktur, und jede automatische Aktion ist zeitlich
   begrenzt und protokolliert. Siehe [Durchsetzung, Automatisierung](enforcement.md#automatisierung).
 
-<!-- source-sha256: ed9562aab87858b0c1726eb62d39ff7a144af2d61bd26473f22b84c64d1fb017 -->
+<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->

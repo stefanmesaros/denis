@@ -130,7 +130,7 @@ nie. Verejné zachytenie pre RustDesk ani NetSupport nebolo.
 |---|---|---|---|
 | VNC (`vnc`) | 12-bajtový banner verzie `RFB xxx.yyy`, ktorý server pošle prvý a klient ho zopakuje | TCP, ktorýkoľvek port | zdokumentované (RFC 6143) |
 | RDP cez UDP (`rdp`, rovnaké id ako RDP cez TCP) | datagram SYN klienta: štyri bajty `FF`, príznak SYN bez ACK, dve hodnoty MTU 1132 až 1232 a datagram vyplnený na menšiu z nich | UDP, ktorýkoľvek port | zdokumentované (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | požiadavka na riadiace spojenie: verzia 2, tunel a relácia 0, typ správy prvý | UDP, ktorýkoľvek port | zdokumentované (RFC 2661) |
+| L2TP (`l2tp`) | požiadavka na riadiace spojenie: verzia 2, tunel a relácia 0, typ správy prvý; na UDP 1701 každá správa (4.10.1), riadiaca aj dátová, verzie 2 aj verzie 3 | UDP, ktorýkoľvek port | zdokumentované (RFC 2661, RFC 3931) |
 | PPTP (`pptp`) | požiadavka alebo odpoveď riadiaceho spojenia: 156 bajtov, magic cookie, verzia 1.0 | TCP, ktorýkoľvek port | zdokumentované (RFC 2637) |
 | STUN (`stun`) | magic cookie a dĺžka, ktorá sa zmestí do paketu; cez TCP aj za dvojbajtovou dĺžkou, ktorú pred ne dávajú peer-to-peer spojenia (ICE) a ktorá musí sedieť so správou | UDP a TCP, ktorýkoľvek port | zdokumentované (RFC 8489; RFC 4571 a RFC 6544 pre dĺžku vpredu) |
 | DTLS (`dtls`) | záznam ClientHello DTLS 1.0, 1.2 alebo 1.3 v epoche 0; aj verzie `01 00` spred štandardu (OpenSSL 0.9.8, Cisco AnyConnect), v jednom kuse, ktorý vyplní svoj záznam | UDP, ktorýkoľvek port | zdokumentované (RFC 6347, RFC 9147; `01 00`: zdrojový kód OpenSSL a openconnect) |
@@ -154,7 +154,7 @@ počítajú ako „iný protokol“: UDP 5938, z ktorého sa vykľuje STUN, nie 
   NetSupport** na porte 5405: iba podľa názvu a portu.
 * **SSH tunely** (`-R`, `-L`, `-D`): požiadavka je vnútri šifrovania; spojenie je SSH.
 * **Čokoľvek vnútri TLS**: SSL VPN (SSTP, AnyConnect, FortiClient SSL) a každý nástroj dosiahnutý na porte 443, keď
-  je jeho vlastný port zatvorený. Klasický STUN bez magic cookie (RFC 3489) ani L2TP verzie 3 sa tiež
+  je jeho vlastný port zatvorený. Klasický STUN bez magic cookie (RFC 3489) ani L2TP verzie 3 na inom porte než 1701 sa tiež
   nerozpoznávajú; L2TP sa takmer vždy prenáša vnútri IPsec, kde vidno iba IKE a ESP.
 * **Správa rozdelená na dva pakety**: každý paket sa číta samostatne, takže prvá správa, ktorá príde v dvoch TCP
   segmentoch, ostane neurčená.
@@ -219,4 +219,4 @@ nesú protokol), má asi 2,3 MB JSON (s 8 službami mal 3,8 MB), oproti asi 0,74
 základnej línie, takže rušný server, ktorý tie limity skutočne dosiahne, zapisuje pri každom zápise niekoľko MB.
 Bežné zariadenia majú cieľov a služieb oveľa menej.
 
-<!-- source-sha256: acdc2fd42aa5573dc13139eaf5bdce97a7073c5649ba72c7a26f4464c6ad10d0 -->
+<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->

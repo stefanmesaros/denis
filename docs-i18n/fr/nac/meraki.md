@@ -24,7 +24,7 @@ Deux choses de plus, toutes deux sur les **commutateurs MS** :
 
 | Action | Ce que DENIS écrit | Ce qu’elle ne fait pas |
 |---|---|---|
-| **Désactiver le port** | `PUT /devices/{serial}/switch/ports/{portId}` avec `enabled = false` sur un port d’un commutateur MS du réseau configuré, puis relit le port. Levé avec `enabled = true`, seulement quand le port est toujours coupé. | Jamais une liaison montante (le port par lequel le Dashboard atteint le commutateur), un trunk, un membre d’agrégation de liens, un port avec un voisin LLDP ou CDP, ou un port dont DENIS ne peut pas montrer que c’est un simple port d’accès. Il est aussi refusé quand le port est déjà désactivé. |
+| **Désactiver le port** | `PUT /devices/{serial}/switch/ports/{portId}` avec `enabled = false` sur un port d’un commutateur MS du réseau configuré, puis relit le port. Levé avec `enabled = true`, seulement quand le port est toujours coupé et que le commutateur est toujours dans le réseau où il a été coupé (4.10.1 ; sinon une personne vérifie le port et marque l’action comme *résolue à la main*). | Jamais une liaison montante (le port par lequel le Dashboard atteint le commutateur), un trunk, un membre d’agrégation de liens, un port avec un voisin LLDP ou CDP, ou un port dont DENIS ne peut pas montrer que c’est un simple port d’accès. Il est aussi refusé quand le port est déjà désactivé. |
 | Quarantaine par VLAN (`access_vlan`) | Non construit dans cette version. | |
 | Terminer les sessions | Pas disponible : Meraki ne documente aucun moyen de mettre fin à une session sur un MX ou un MS. | |
 
@@ -168,4 +168,4 @@ Documenté à partir du code ; non essayé sur un Dashboard.
   que le connecteur a été pointé vers un autre réseau ou que le commutateur y a été déplacé. Une nouvelle action exige
   toujours que le commutateur soit dans le réseau du connecteur.
 
-<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->
+<!-- source-sha256: 0f4918ed6de44a0a6c99b9f7ba9144196b66764a058b1692c9b7a5049a66b4be -->

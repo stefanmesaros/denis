@@ -81,7 +81,7 @@ todas las redes o para una (vea
 |---|---|
 | No enviar nada en absoluto | `--passive-only`. DENIS entonces solo escucha: ARP, DHCP, mDNS, SSDP, LLDP/CDP y similares. Faltarán en el inventario los dispositivos que nunca se anuncian, las listas de puertos, los banners y el sondeo de certificados |
 | Solo escuchar en una red industrial o sensible | `--profile ot` (sin barrido, sin ping, sin escaneo de puertos, sin lectura de banners). `--active` vuelve a añadir un barrido ARP lento y espaciado |
-| No enviar nada, desde la consola | Ajustes → Captura → Sondeo activo, **Barrido ARP** desactivado (4.4; el inicio rápido hace lo mismo con *No, solo escuchar*). El ping y el escaneo de puertos dependen del barrido, así que también se detienen. Los dispositivos aparecen entonces cuando hablan. Surte efecto en el siguiente barrido, sin reinicio |
+| No enviar nada, desde la consola | Ajustes → Captura → Sondeo activo, **Barrido ARP** desactivado (4.4; el inicio rápido hace lo mismo con *No, solo escuchar*). El ping, el escaneo de puertos y el sondeo de certificados y páginas web dependen del barrido, así que también se detienen. Los dispositivos aparecen entonces cuando hablan. Surte efecto en el siguiente barrido, sin reinicio |
 | Detener el escaneo de puertos, mantener el barrido ARP y el ping | Ajustes → Captura → Sondeo activo, **Escaneo de puertos** desactivado, o `--no-port-scan`. La lectura de banners se detiene con él. Las listas de puertos y los banners dejan de actualizarse |
 | Detener el ping, mantener el barrido ARP | **Ping** desactivado en el mismo sitio, o `--no-ping` |
 | Detener uno u otro solo en una red | Ajustes → Captura → Redes supervisadas, **Sondeo…** en esa red: escaneo de puertos y ping, cada uno *como el ajuste global*, *activado* o *Desactivado* |
@@ -147,7 +147,7 @@ El registro y la página Estado lo indican hasta que el ajuste se vuelva a guard
 
 El **sondeo de certificados y páginas web** (con su propio interruptor de activación, Ajustes → Captura → Certificados
 y páginas web) obedece al interruptor de escaneo de puertos: no conecta a un host de una red cuyo escaneo de puertos
-está desactivado. La **prueba de estabilidad de la conexión** no envía pings cuando el ping está desactivado para la
+está desactivado. Con el barrido ARP desactivado no conecta a nada (4.10.1). La **prueba de estabilidad de la conexión** no envía pings cuando el ping está desactivado para la
 red de su destino (la puerta de enlace o el resolutor público), con `--passive-only` o en una consola que no captura
 ella misma (un lector, o la consola de un inquilino alimentada por agentes); la prueba informa entonces de un tramo WAN
 vacío y valora solo el tramo del navegador.
@@ -191,4 +191,4 @@ etiqueta o en su página de administración.
 [Inicio rápido](quickstart.md) · [Instalación y despliegue](deployment.md) · [Guía de OT](ot-guide.md) · [Conceptos](concepts.md) ·
 [Solución de problemas](troubleshooting.md)
 
-<!-- source-sha256: 34e704a42b41f4c892b52c66d82a626e1442e0d2b836b60a881c0980212e8540 -->
+<!-- source-sha256: 13b7ba15997408e650df7d8d152b27158b23cb850e5c9f9e8f89959d206d5ff9 -->

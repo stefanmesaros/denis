@@ -24,7 +24,7 @@ Ešte dve veci, obe na **switchoch MS**:
 
 | Akcia | Čo DENIS zapíše | Čo nerobí |
 |---|---|---|
-| **Vypnúť port** | `PUT /devices/{serial}/switch/ports/{portId}` s `enabled = false` na jednom porte switcha MS v nakonfigurovanej sieti, potom port prečíta späť. Uvoľňuje sa cez `enabled = true`, len keď je port stále vypnutý. | Nikdy uplink (port, cez ktorý sa Dashboard dostáva k switchu), trunk, člen agregácie liniek, port so susedom LLDP alebo CDP ani port, o ktorom DENIS nevie ukázať, že je obyčajný prístupový. Odmietne sa aj vtedy, keď je port už vypnutý. |
+| **Vypnúť port** | `PUT /devices/{serial}/switch/ports/{portId}` s `enabled = false` na jednom porte switcha MS v nakonfigurovanej sieti, potom port prečíta späť. Uvoľňuje sa cez `enabled = true`, len keď je port stále vypnutý a switch je stále v sieti, v ktorej bol vypnutý (4.10.1; inak port skontroluje človek a akciu označí ako *vyriešenú ručne*). | Nikdy uplink (port, cez ktorý sa Dashboard dostáva k switchu), trunk, člen agregácie liniek, port so susedom LLDP alebo CDP ani port, o ktorom DENIS nevie ukázať, že je obyčajný prístupový. Odmietne sa aj vtedy, keď je port už vypnutý. |
 | Karanténa cez VLAN (`access_vlan`) | V tomto vydaní nepostavená. | |
 | Ukončiť relácie | Nedostupné: Meraki nedokumentuje žiadny spôsob, ako ukončiť reláciu na MX alebo MS. | |
 
@@ -168,4 +168,4 @@ Zdokumentované z kódu; na Dashboarde nevyskúšané.
   sa konektor nasmeroval na inú sieť alebo sa switch do inej presunul. Nová akcia stále vyžaduje, aby bol switch v
   sieti konektora.
 
-<!-- source-sha256: 19bdfd1ed307d4d1b0a142b43b1da7f6f23f4cda2c2d520ff986b82c4c2b650c -->
+<!-- source-sha256: 0f4918ed6de44a0a6c99b9f7ba9144196b66764a058b1692c9b7a5049a66b4be -->

@@ -307,13 +307,16 @@ a retiré l’appareil du registre. Vérifiez une adresse avant de la donner à 
 * aucun appareil n’a été vu dans le réseau pendant cette période ; DENIS ne l’entend donc probablement pas ;
 * la trace est plus récente que le nombre de jours choisi : DENIS, ou la surveillance de ce réseau, a commencé plus tard, ou ses plus anciens appareils ont été
   supprimés. Le début est la plus ancienne observation encore conservée dans ce réseau ; il ne peut donc être que trop tardif, jamais trop précoce ;
+* DENIS a été éteint, ou n’a entendu aucun paquet, pendant plus de 24 heures de cette période (les propres réseaux de cette
+  installation ; des 90 derniers jours au plus) ;
 * une interface de capture ne fonctionne pas, l’agent ne rapporte pas, ou aucun appareil de tout le site n’a été vu depuis 24 heures ;
 * un appareil du réseau a utilisé plus d’environ 20 adresses pendant cette période : DENIS conserve les 20 dernières de chaque appareil ;
 * le site détient presque autant d’appareils que DENIS en conserve (45 000 sur 50 000) ;
 * IPv6 : un réseau a trop d’adresses pour les compter ; seules celles qui ont été vues sont donc listées.
 
 Un réseau que DENIS ne voit qu’à travers du trafic mis en miroir est marqué comme tel : derrière un routeur, DENIS voit l’adresse matérielle du routeur
-et peut manquer les appareils. Ce que DENIS ne peut pas remarquer ici : les jours où il était éteint au milieu de la période.
+et peut manquer les appareils. Ce que DENIS ne peut pas remarquer ici : les jours au milieu de la
+période où un agent n’a pas fonctionné.
 
 **Les chiffres.** *Adresses* est ce que les appareils peuvent avoir dans le réseau (IPv4 sans l’adresse de réseau ni l’adresse de diffusion). C’est la somme
 de *Vu* et de *Sans trace*. Deux appareils vus avec une même adresse comptent pour une adresse ; les deux sont listés, le plus récent d’abord. Les réseaux qui
@@ -431,4 +434,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Qui a le plus envoyé et reçu depuis le début de sa référence de trafic : un classement vivant, pas un graphique dans le temps. La passerelle et cet hôte de surveillance sont automatiquement exclus ; cliquez sur × sur un appareil pour le masquer aussi de ces trois listes.
 * Recoupe la découverte propre de DENIS avec l’inventaire tiré de ces sources : mis en correspondance par nom d’hôte, affiché comme contexte supplémentaire, jamais réécrit et jamais utilisé pour remplacer l’identité établie par l’empreinte propre d’un appareil.
 
-<!-- source-sha256: 8337146a81be4a2a40ed036f3e04a4a94fe21239a84aeb3c50c449ca6841d7ae -->
+<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->

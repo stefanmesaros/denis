@@ -227,8 +227,9 @@ Todo lo demás en estos protocolos se cuenta como descartado, nunca se adivina.
 - **Límites**: la trama espejada debe tener al menos 14 y como máximo 9216 bytes (`inner_size`); cada campo de
   longitud se comprueba contra el paquete y contra la longitud en el cable que informa la captura (una longitud que
   «miente» es `malformed`); un paquete exterior que sea un **fragmento** IP no se reensambla (`fragment`; los
-  fragmentos posteriores de un datagrama no dicen qué llevan, así que con un túnel activado se omite todo fragmento
-  GRE o UDP posterior, salvo los que van desde o hacia direcciones que no están en las listas de arriba); no se
+  fragmentos posteriores de un datagrama no dicen qué llevan: con una lista de orígenes o destinos de las de arriba se omite todo fragmento
+  GRE o UDP posterior desde y hacia direcciones de las listas; sin lista, solo los de un datagrama cuyo primer fragmento
+  fue un paquete de túnel, y los demás se leen como tráfico normal (4.10.1)); no se
   reserva memoria por paquete.
 
 ### Contadores, Estado y métricas
@@ -420,4 +421,4 @@ Explicaciones que antes se mostraban impresas en las pantallas de la consola. La
 
 * Las interfaces espejo son opcionales y solo de captura: nunca se sondean ni se usan para el descubrimiento. Use una en un espejo de switch o puerto SPAN para ver el tráfico entre otros dispositivos. Se guardan con el botón Guardar de arriba.
 
-<!-- source-sha256: 140cf40607afa33fde513f87a083978834a9717ed4ec3fc00aca498eb50bee38 -->
+<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->

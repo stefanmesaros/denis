@@ -30,7 +30,7 @@ Junos drží vedľa bežiacej konfigurácie **kandidátsku** konfiguráciu a **c
 2. **Upraví** kandidáta a **skontroluje** výsledok (`commit check`), takže zmenu, ktorú by SRX odmietol, odmietne bez toho, aby sa čokoľvek potvrdilo. Zlyhanie po úprave necháva kandidáta, ako bol (`discard-changes`, aj z druhej relácie, keď sa prvá stratila, a len vtedy, keď rozdiel spomína vlastné mená DENIS).
 3. Zmena, ktorá niečo **pridáva** (člen množiny, politika), sa potvrdzuje cez **`commit confirmed 2`**: ak ju DENIS nepotvrdí, SRX zmenu po dvoch minútach sám vezme späť. Ak teda DENIS spadne, stratí reláciu alebo zistí, že bežiaca konfigurácia nie je podľa plánu, zlá politika nezostane.
 4. DENIS prečíta **bežiacu** konfiguráciu späť (politika tam je, prvá vo svojej dvojici, podľa plánu) a až potom pošle **potvrdzujúci commit**, zaznamenaný ako krok *confirm the commit*. Spätné čítanie akcie počíta zmenu za platnú len vtedy, keď tento krok skončil. Odmietnuté alebo stratené potvrdenie necháva akciu *nepotvrdenú* (alebo *čiastočne použitú*, keď sa nedá potvrdiť ani upratanie), aktívnu a viditeľnú, a SRX zmenu vezme späť.
-5. Zmena, ktorá niečo **odstraňuje**, je obyčajný commit: odobratie blokovania nikoho nemôže vymknúť.
+5. Zmena, ktorá niečo **odstraňuje**, je obyčajný commit: odobratie blokovania nikoho nemôže vymknúť. Pod zámkom DENIS prečíta bežiacu konfiguráciu znova; keď to nie je tá, z ktorej sa odstránenie pripravilo, nič sa neodstráni a akcia povie, aby ste to skúsili znova (4.10.1).
 6. Zámok sa vždy uvoľní.
 
 DENIS nepoužíva potvrdenie commitu ako vlastné vrátenie: to, čo vytvoril, odstraňuje podľa mena a tagu vlastníka.
@@ -135,4 +135,4 @@ Zdokumentované z kódu; na SRX nevyskúšané.
 * **Kontrola počas času na potvrdenie nič nepotvrdzuje.** Keď DENIS nevie, či jeho potvrdzujúci commit dorazil, SRX
   môže zmenu ešte vziať späť; kým ten čas neuplynie, kontrola odpovedá „nevie určiť“.
 
-<!-- source-sha256: 0588ee8ef7e76bc519dd514e4acc379595c51a759c859fbf64672504b4711c0f -->
+<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->

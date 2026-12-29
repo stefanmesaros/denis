@@ -133,7 +133,7 @@ Versionen. Nur dieser Header über TCP ist verifiziert; andere Versionen und UDP
 |---|---|---|---|
 | VNC (`vnc`) | das 12-Byte-Versionsbanner `RFB xxx.yyy`, das der Server zuerst sendet und der Client wiederholt | TCP, jeder Port | dokumentiert (RFC 6143) |
 | RDP über UDP (`rdp`, dieselbe ID wie RDP über TCP) | das SYN-Datagramm des Clients: vier `FF`-Bytes, das SYN-Flag ohne ACK, zwei MTU-Werte von 1132 bis 1232 und das Datagramm auf den kleineren aufgefüllt | UDP, jeder Port | dokumentiert (Microsoft MS-RDPEUDP) |
-| L2TP (`l2tp`) | die Anfrage der Steuerverbindung: Version 2, Tunnel und Sitzung 0, der Nachrichtentyp zuerst | UDP, jeder Port | dokumentiert (RFC 2661) |
+| L2TP (`l2tp`) | die Anfrage der Steuerverbindung: Version 2, Tunnel und Sitzung 0, der Nachrichtentyp zuerst; auf UDP 1701 jede Nachricht (4.10.1), Steuerung und Daten, von Version 2 und von Version 3 | UDP, jeder Port | dokumentiert (RFC 2661, RFC 3931) |
 | PPTP (`pptp`) | Anfrage oder Antwort der Steuerverbindung: 156 Bytes, das Magic Cookie, Version 1.0 | TCP, jeder Port | dokumentiert (RFC 2637) |
 | STUN (`stun`) | das Magic Cookie und eine zum Paket passende Länge; über TCP auch hinter der Zwei-Byte-Länge, die Peer-to-Peer-Verbindungen (ICE) voranstellen, die zur Nachricht passen muss | UDP und TCP, jeder Port | dokumentiert (RFC 8489; RFC 4571 und RFC 6544 für die vorangestellte Länge) |
 | DTLS (`dtls`) | ein ClientHello-Record von DTLS 1.0, 1.2 oder 1.3 in Epoche 0; auch der Version `01 00` von vor dem Standard (OpenSSL 0.9.8, Cisco AnyConnect), in einem Stück, das seinen Record füllt | UDP, jeder Port | dokumentiert (RFC 6347, RFC 9147; `01 00`: der Quellcode von OpenSSL und openconnect) |
@@ -159,7 +159,7 @@ zählen sie als „anderes Protokoll“: UDP 5938, das sich als STUN erweist, is
   **eigene Transport von NetSupport** auf Port 5405: nur nach Name und Port.
 * **SSH-Tunnel** (`-R`, `-L`, `-D`): Die Anfrage steckt in der Verschlüsselung; die Verbindung ist SSH.
 * **Alles innerhalb von TLS**: SSL-VPNs (SSTP, AnyConnect, FortiClient SSL) und jedes Werkzeug, das über Port 443 erreicht wird,
-  wenn sein eigener Port gesperrt ist. Klassisches STUN ohne das Magic Cookie (RFC 3489) und L2TP Version 3 werden ebenfalls nicht
+  wenn sein eigener Port gesperrt ist. Klassisches STUN ohne das Magic Cookie (RFC 3489) und L2TP Version 3 auf einem anderen Port als 1701 werden ebenfalls nicht
   erkannt; L2TP wird fast immer innerhalb von IPsec getragen, wo nur IKE und ESP gesehen werden.
 * **Eine über zwei Pakete verteilte Nachricht**: Jedes Paket wird für sich gelesen, sodass eine erste Nachricht, die in zwei
   TCP-Segmenten ankommt, nicht entschieden bleibt.
@@ -225,4 +225,4 @@ tragen), ist etwa 2,3 MB JSON groß (mit 8 Diensten waren es 3,8 MB), gegenüber
 die Baseline geändert hat, sodass ein ausgelasteter Server, der diese Grenzen wirklich erreicht, je Flush ein paar MB schreibt.
 Typische Geräte haben weit weniger Ziele und Dienste.
 
-<!-- source-sha256: acdc2fd42aa5573dc13139eaf5bdce97a7073c5649ba72c7a26f4464c6ad10d0 -->
+<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->
