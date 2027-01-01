@@ -26,7 +26,7 @@ carte de source). Ce qui a été vérifié, et contre quoi, se trouve dans [ce q
 |---|---|---|---|---|
 | **MDM** | Intune, Jamf Pro | existe et est à jour | Intune le signale comme non conforme (un appareil qu’Intune n’a pas encore jugé, ou qui est dans son délai de grâce, n’est pas compté) | ordinateurs, portables, mini-PC, clients légers, téléphones, tablettes |
 | **Annuaire** | Entra ID, Active Directory | existe et est à jour | l’enregistrement Entra est seulement *enregistré* (registered), pas joint | ordinateurs, portables, mini-PC, clients légers, serveurs, machines virtuelles, serveurs de base de données, hyperviseurs |
-| **Analyse des vulnérabilités** | Nessus / Tenable.io | le scanner a une analyse récente de l’adresse de l’appareil | l’analyse la plus récente est plus ancienne que la limite (30 jours par défaut) | tout appareil avec une adresse, sauf les appareils industriels (ci-dessous) |
+| **Analyse des vulnérabilités** | Nessus / Tenable.io | le scanner a une analyse récente de l’adresse de l’appareil, même une qui n’a rien trouvé (4.11.0) | l’analyse la plus récente est plus ancienne que la limite (30 jours par défaut) | tout appareil avec une adresse, sauf les appareils industriels (ci-dessous) |
 | **Protection des terminaux (EDR)** | Microsoft Defender for Endpoint | existe, à jour et intégré | le capteur n’est pas actif | ordinateurs, portables, mini-PC, clients légers, serveurs, machines virtuelles, serveurs de base de données |
 
 L’inventaire cloud (Azure, AWS, GCP) est montré comme contexte sur un appareil mais n’est pas un contrôle. Le
@@ -71,7 +71,7 @@ Jugés dans cet ordre ; le premier qui s’applique l’emporte.
 |---|---|
 | **s.o.** | le contrôle ne s’applique pas à cette sorte d’appareil (une caméra n’a pas de MDM) |
 | **Désactivé** | aucun outil pour ce contrôle n’est activé, ou aucun d’eux ne gère la plateforme de cet appareil |
-| **Inconnu** | tous les outils activés pour le contrôle sont périmés (rien synchronisé depuis deux fois leur intervalle plus une heure) ou n’ont jamais synchronisé. La cellule dit depuis quand |
+| **Inconnu** | tous les outils activés pour le contrôle sont périmés (rien synchronisé depuis deux fois leur intervalle plus une heure) ou n’ont jamais synchronisé. La cellule dit depuis quand. Pour l’analyse, aussi quand le scanner a l’appareil mais ne donne pas la date de l’analyse (4.11.0) : importer à nouveau le même résultat ne rend pas l’analyse récente |
 | **Couvert** | un outil à jour a un enregistrement qui correspond à l’appareil |
 | **En défaut** | couvert, mais l’outil dit que quelque chose ne va pas (voir le tableau ci-dessus). Quand plusieurs outils correspondent (Intune et Jamf), un seul Couvert l’emporte |
 | **Exempté** | un administrateur a accepté le risque du constat que cette cellule lèverait, la cellule est donc affichée comme telle et comptée à part |
@@ -164,8 +164,12 @@ appareil qui a été éteint n’est pas un appareil réparé. (Sans élément d
 vu depuis une semaine se résout comme avant.) Depuis la 4.5 aussi : un élément de travail vérifié par rapport au registre n’est vérifié que tant que son appareil est en ligne
 (un appareil hors ligne reste *en attente*, comme le faisait déjà la vérification du comportement) ; depuis la 4.10.1, un contrôle de comportement portant sur un contact
 avec un autre appareil local n’est vérifié que si DENIS a enregistré du trafic de l’appareil avec des appareils locaux au cours du
-dernier jour, car le trafic vers Internet n’en dit rien ; une lecture de bannière qui ne ramène rien alors que
-le port de la bannière est toujours ouvert (un délai dépassé) conserve les bannières lues auparavant, `eol_software`, `kev_software` et
+dernier jour, car le trafic vers Internet n’en dit rien ; depuis la 4.11.0, les jours d’une vérification de
+comportement ne comptent que le temps où l’appareil était en ligne et où DENIS enregistrait son trafic, et une
+nouvelle analyse d’une adresse que l’appareil n’a plus ne prouve rien (elle est refaite à la nouvelle) ; une lecture
+de bannière qui ne ramène rien alors que
+le port de la bannière est toujours ouvert (un délai dépassé) conserve les bannières lues auparavant, `eol_software`,
+`kev_software`, `ai_server_open` et
 similaires ne se résolvent donc pas sur une lecture échouée ; et un appareil avec plusieurs CVE activement exploitées a une instance `kev_software`
 par CVE (chacune s’ouvre et se corrige à part ; les instances de la 4.4 et antérieures, une par appareil, se résolvent une fois et les
 instances par CVE s’ouvrent à leur place). La date « depuis » de la page Constats est le début de l’instance ouverte la plus ancienne de cette
@@ -238,4 +242,4 @@ Les points de terminaison sont listés dans [la référence de l’API](api.md) 
 `GET /api/posture`, `POST /api/posture/sample` et les points de terminaison des objectifs sous `/api/posture/goals`.
 Les constats de détection sont listés dans [Règles de détection](detection-rules.md).
 
-<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->
+<!-- source-sha256: cd5cf80f70ccfbc831f6e41c9da3059fa39adfe35e2f83bff439d93c04e02a9f -->

@@ -116,7 +116,7 @@ archivo usted mismo cuando esté seguro. En una instalación PostgreSQL (`--data
 esquema y el rol del inquilino con todo lo que contienen, definitivamente. `default` no se puede borrar. Desde la
 4.10.1 también se renombran las carpetas del inquilino (sus copias y las de sus agentes, en cada lugar para copias), a
 `acme.deleted-<time>`; un lugar cuyo disco no está se nombra y le queda a usted por limpiar. El borrado consta en el
-registro de auditoría de la instalación (`tenant.delete`).
+registro de auditoría de la instalación (`tenant.delete`; uno que falló a medias es `tenant.delete_failed`, 4.11.0).
 
 Cuando hay acciones de aplicación del inquilino aún en vigor en sus equipos (bloqueos, cuarentenas, puertos), DENIS
 nunca las libera una vez que el inquilino ya no está, así que desde la 4.10.1 la orden se detiene y le pide que elija:
@@ -273,7 +273,8 @@ instalación; más funciona, pero estos límites empiezan a importar.
   actualización cubre la base de datos de **todos** los inquilinos, y una vuelta atrás automática los restaura todos (los
   archivos más nuevos se conservan junto a ellos), así que el programa antiguo nunca se encuentra con una base de datos
   que rechaza.
-* **Limitadores compartidos.** La compuerta de comprobación de contraseñas (Argon2) y el freno a los tokens de agente
+* **Limitadores compartidos.** La compuerta de comprobación de contraseñas (Argon2; como máximo cuatro comprobaciones
+  a la vez, con un puesto reservado para quienes ya han iniciado sesión) y el freno a los tokens de agente
   erróneos (por dirección de origen) son compartidos, así que una avalancha de inicios de sesión o un intento de adivinar
   tokens de un inquilino puede ralentizar o bloquear a otro. La propia ingesta de agentes tiene, por inquilino, bloqueos
   de aplicación, concurrencia, ritmo de peticiones y cuota de copias (arriba).
@@ -335,4 +336,4 @@ Explicaciones que antes se mostraban impresas en las pantallas de la consola. La
 * Una fila por sitio (número de dispositivos, alertas abiertas, último informe). Útil cuando gestiona más de un par de sitios: un MSP con varios clientes, o una empresa con varias oficinas.
 * Cuántas de las copias de seguridad subidas por cada cliente conserva esta instalación: primero la más reciente de cada día, después otras (4.10.1); lo que pasa del número se elimina automáticamente. Solo es relevante cuando los clientes envían copias aquí.
 
-<!-- source-sha256: c90cd1460945bb6e14a769fea5fba2d8e9d3fee8aa26b276112091ce16857bf6 -->
+<!-- source-sha256: 06dc3c4fe1def62abd29c6267f03325951e8c8cb79858a37d12a60e282a145be -->

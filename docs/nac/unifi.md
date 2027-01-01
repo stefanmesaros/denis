@@ -153,9 +153,12 @@ The console's firewall policies can match a **domain** as the destination (docum
   and mark the action as resolved.
 * **A port DENIS cannot see behind.** If the controller's answer lacks the port's address table, the list of the site's
   devices, or the switch itself in that list, the port is refused: DENIS cannot tell what is behind it.
-* **An answer without the port override list.** DENIS writes that list back whole. If the controller sends none, the plan
-  says so as a warning to tick; if it is missing only when the change is made, nothing is written. A release without the
-  list fails and can be tried again, unless the port itself already shows another profile.
+* **An answer without the port override list.** DENIS writes that list back whole. If the controller sends none, a
+  port action is always refused (`port_list_missing`, 4.11.0; before, it was a warning to tick), in the plan and again
+  right before the write: the settings of the other ports would be lost. An empty list is an answer and is written to. A
+  release without the list says that DENIS cannot tell whether the port is still as DENIS set it; the action stays in
+  force and can be released again, by hand or by DENIS, once the controller sends the list. Only when the port itself
+  already shows another profile does the release end, as for a port that somebody changed.
 * **One lock per console and site** for the port override list, as for the firewall order: two connector instances of
   one site never interleave their read and their write.
 * **DENIS's own way to the controller.** A port with one of this machine's own hardware addresses behind it is refused,

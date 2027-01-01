@@ -102,14 +102,17 @@ Das DENIS Ihres MSP erzeugt einen `dml3.`-Code, es sei denn, Ihr Master hat ein 
 einem MSP über einen `dml3.`-Code gekoppelt hat, wird hier ein älterer Code (`dml2.` oder ein `dml1.`-Kopplungscode)
 desselben MSP oder für dieselbe Verbindung abgelehnt (`code_downgrade`), auch nach einem Trennen und nach dem Koppeln
 mit einem anderen MSP (dieser Master merkt sich seine letzten 32 solchen Kopplungen), und die Konsole des MSP erzeugt
-Ihnen keinen. **Ein mit 4.10.1 oder neuer installiertes DENIS koppelt nur mit einem `dml3.`-Code**: Ein älterer Code
-wird mit `code_too_old` abgelehnt, in der Konsole und aus der Shell; eine Installation, die es vorher schon gab, nimmt
-die älteren Codes weiterhin an. Ein DENIS älter als 4.6.2 kann einen `dml3.`-Code nicht prüfen: Seine Konsole sagt,
+Ihnen keinen. **Ab 4.11.0 koppelt ein DENIS nur mit einem `dml3.`-Code** (in 4.10.1 galt das für neue Installationen):
+Ein älterer Code wird mit `code_too_old` abgelehnt, in der Konsole und aus der Shell. Eine Verbindung, die mit einem
+solchen Code hergestellt wurde, funktioniert weiter. **Ebenfalls ab 4.11.0 geht keine neue Verbindung zu einer reinen
+`http://`-Adresse** (`msp_link_plain_http`, außer zu dieser Maschine), auch nicht mit `--allow-plain-http`; eine
+ältere solche Verbindung funktioniert weiter, und der Zustand bittet Sie, neu zu koppeln. Ein DENIS älter als 4.6.2
+kann einen `dml3.`-Code nicht prüfen: Seine Konsole sagt,
 der Code sei nicht gültig (oder übernimmt ihn, als Link geöffnet, nicht). Ab 4.6.2 wird ein Code einer neueren
 Version, als dieses DENIS kennt, mit *Aktualisieren Sie DENIS, um mit diesem Code zu koppeln* beantwortet
 (`newer_code`).
 
-**Mit einem Kopplungscode (`dml1.`; nur auf einer Installation von vor 4.10.1).**
+**Mit einem Kopplungscode (`dml1.`; nur auf einem DENIS älter als 4.11.0, das vor 4.10.1 installiert wurde).**
 
 1. Ihr MSP gibt Ihnen einen **Kopplungscode** (er beginnt mit `dml1.`) und nennt Ihnen am Telefon oder persönlich seinen
    **Schlüssel-Fingerabdruck**.
@@ -138,7 +141,7 @@ Sie wählen, was der MSP darf. Die Rolle, die der MSP einem Techniker auf seiner
 | Aus | Nichts. Auch der Spiegel der Geräte und Warnungen (von der Verbindung gesteuert, 4.10.0, oder mit `--report-to` gestartet) stoppt, solange die Stufe Aus ist (4.6.2), und was währenddessen geschieht, wird nie später gesendet. |
 | Nur lesen | Alles ansehen, was die Konsole zeigt, außer den Konten, den API- und Agent-Tokens und der Anmelderichtlinie (4.10.1). Optional nur einige Ihrer entfernten Standorte. |
 | Lesen und Schreiben (`configure`) | Zusätzlich die Konten und Tokens sehen (nie ein Geheimnis) und Regeln, Richtlinien, Zonen, Integrationen, Warnungen, Vorfälle, Berichte, Aufbewahrung, Benachrichtigungskanäle, die Einstellungen Ihrer Standorte und den Aktualisierungsmodus Ihrer Agenten ändern. Geheimnisse können geschrieben, aber nie gelesen werden. |
-| Vollzugriff | Zusätzlich Benutzer verwalten, die keine Administratoren sind, **Administratoren anlegen**, Agenten-Token ausstellen, **diesen Master neu starten und aktualisieren** und, nur für die Aktionen, die Sie anhaken, die Durchsetzung. Jedes davon braucht beim MSP einen Nachweis mit zweitem Faktor aus den letzten 10 Minuten. |
+| Vollzugriff | Zusätzlich Benutzer verwalten, die keine Administratoren sind, **Administratoren anlegen**, Agenten-Token ausstellen, **diesen Master neu starten und aktualisieren**, **die gespeicherten [Konfigurationsdateien](config-files.md) Ihrer Ausstattung lesen, speichern und löschen, mit den Passwörtern darin** (4.11.0), und, nur für die Aktionen, die Sie anhaken, die Durchsetzung. Jedes davon braucht beim MSP einen Nachweis mit zweitem Faktor aus den letzten 10 Minuten. |
 
 **Durchsetzungskästchen** (Gerät sperren, Verbindung sperren, Quarantäne, Port abschalten, Sitzungen beenden) gibt es
 nur bei Vollzugriff, und sie sind aus, bis Sie sie anhaken. Ein MSP mit angehaktem Kästchen kann Geräte und Verkehr
@@ -188,7 +191,9 @@ Aus der Ferne, auf keiner Stufe (die Anfrage wird abgelehnt, bevor sie ausgefüh
    Switch nicht mehr rückgängig machen“; der MSP nie. Der MSP darf weiterhin Switches hinzufügen, die DENIS nur liest, und ihre anderen Einstellungen bearbeiten. Das
    Quarantäne-VLAN eines Switches und seine Markierung „getestet“ gehören zur Quarantäne (4.10.1): Sie zu ändern braucht Full mit
    dem Häkchen *Quarantäne* und einen frischen zweiten Faktor (`403`, `code` `msp_enforce`, oder `401`, `code` `msp_stepup_required`).
-9. Gespeicherte Geheimnisse lesen oder ein Geheimnis zwischen Installationen verschieben. Dazu gehört auch, eine Integration auf eine andere
+9. Gespeicherte Geheimnisse lesen oder ein Geheimnis zwischen Installationen verschieben. (Eine gespeicherte
+   [Konfigurationsdatei](config-files.md) steht nicht in dieser Liste: Mit Vollzugriff kann der MSP sie herunterladen,
+   mit jedem Passwort, das sie enthält.) Dazu gehört auch, eine Integration auf eine andere
    Adresse zu richten und dabei ihren gespeicherten Schlüssel zu behalten: Die lokale Adresse des KI-Anbieters und die Adresse eines Connectors müssen mit
    jedem Zugang erneut gesendet werden, oder ein Administrator hier tut es.
 10. Ändern, wohin dieser Master seine Daten sendet (`--report-to`, `--backup-upstream`), oder, ab 4.10.1, an wen
@@ -293,7 +298,8 @@ Neu in 4.5. Ein MSP kann die **Definition** einer Bedrohungsliste (siehe [Bedroh
 gilt: Der MSP sendet nur; **jede Entscheidung trifft der Kunde.**
 
 * **Die Zustimmung ist die für Regeln** (*Regeln von Ihrem MSP*: *Nicht erlaubt*, *Jedes Mal fragen*, *Neue sofort übernehmen*). *Nicht erlaubt* lehnt einen
-  Push ab, auch als Prüfung. *Jedes Mal fragen* behält ihn als **Angebot** unter Einstellungen, Bedrohungslisten, das ein Administrator des Kunden annimmt oder ablehnt (ein Techniker mit der
+  Push ab, auch als Prüfung. *Jedes Mal fragen* behält ihn als **Angebot** unter Einstellungen, Daten, Quellen für
+  Bedrohungslisten, das ein Administrator des Kunden annimmt oder ablehnt (ein Techniker mit der
   Administratorrolle darf es nur ablehnen, genau wie bei Regeln, und es steht im Audit-Protokoll). Solange
   die Zustimmung *Nicht erlaubt* ist, wird ein noch wartendes Angebot nicht über die Verbindung beantwortet; ein Administrator beim Kunden darf es weiterhin.
   *Neue sofort übernehmen* übernimmt **neue** Listen sofort (ausgeschaltet); eine Änderung einer Liste, die der Kunde **eingeschaltet** hat, wartet ebenfalls als
@@ -336,7 +342,8 @@ Auf der Operator-Seite des MSP, unter *Regeln an Kunden senden*: **Eine Bedrohun
 Die Handlungen des MSP werden jedem aktiven Benachrichtigungskanal sofort angekündigt (der Bewertungsfilter eines
 Kanals verbirgt sie nicht) und als `msp.notified` ins Audit-Protokoll geschrieben: ein vom MSP angelegtes Konto oder
 zurückgesetztes Passwort; die Stufe, die Kästchen oder die Standortbeschränkung geändert (von einer der Seiten); eine
-Anfrage, die auf Ihre Genehmigung wartet; eine ausgeführte Durchsetzungsanfrage. Jede davon steht in der Glocke und
+Anfrage, die auf Ihre Genehmigung wartet; eine ausgeführte Durchsetzungsanfrage (seit 4.11.0 kein Plan und keine
+Anfrage, die DENIS abgelehnt hat). Jede davon steht in der Glocke und
 im Audit-Protokoll. Der Versand an die Kanäle ist auf fünf je Art je zehn Minuten begrenzt: Die über der Grenze gehen
 nur in die Glocke, zu einer Zeile je zehn Minuten zusammengefasst („n-mal wiederholt“), und werden in der nächsten
 versandten Nachricht gezählt. Ein vom MSP angelegtes Administratorkonto wird immer versandt. Seit 4.10.1 wird ein
@@ -406,6 +413,11 @@ kann: Sie kennt die Startoptionen des Dienstes und seine letzte Kopie nicht). `G
 Port), `last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`, `alerts_refused` (seit 4.10.1: Warnungen, zu denen
 der MSP geantwortet hat, dass er sie nicht angenommen hat, meist weil er das Gerät nicht führt), `error` und `choice`
 (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` nimmt `{on, password}`.
+
+**Wenn der MSP keinen Platz für ein Gerät hat (4.11.0).** Der MSP nennt die Geräte, die er nicht angenommen hat (eine
+Grenze für Geräte oder Standorte). Das DENIS des Kunden bietet sie in jedem Zyklus erneut an und liest dafür seine ganze
+Geräteliste. Ihre Warnungen warten bis zu einem Tag auf das Gerät (nach einem Neustart von vorn gezählt) und werden dann
+in `alerts_refused` gezählt; Warnungen anderer Geräte gehen weiter. Schaffen Sie beim MSP Platz, um das zu beenden.
 
 | `state` / `reason` | Was es bedeutet |
 | --- | --- |
@@ -616,7 +628,8 @@ Konsole auszuliefern (`portal.example` neben `denis.example`), mit:
 
 * einem **Wildcard-Zertifikat** für `*.portal.example`. DENIS beschafft keine Zertifikate. Geben Sie der Konsole entweder ein
   Zertifikat, dessen Namen die eigene Adresse der Konsole und `*.portal.example` enthalten (`--tls-cert` und `--tls-key` oder
-  *Einstellungen, HTTPS-Zertifikat*; die erzeugte lokale CA deckt nur die eigenen Namen der Konsole ab), oder terminieren Sie TLS in einem
+  *Einstellungen, Anmeldung & Sicherheit, HTTPS-Zertifikat*; die erzeugte lokale CA deckt nur die eigenen Namen der
+  Konsole ab), oder terminieren Sie TLS in einem
   Reverse Proxy, der das Wildcard-Zertifikat hält und den ursprünglichen `Host`-Header weitergibt (siehe
   [Bereitstellung](deployment.md#die-oberfläche-sicher-erreichen-https-ist-standardmäßig-an));
 * einem **Wildcard-DNS-Eintrag** `*.portal.example`, der auf diesen Listener zeigt;
@@ -733,7 +746,7 @@ Aus einer Shell, mit derselben Wirkung:
 ```
 denis msp defaults set --ingest-url https://msp.example:9000 [--ca-sha256 <hex> --ca-url https://msp.example:8443]
 denis msp defaults show
-denis msp customer add acme --name "Acme" --host acme.portal.example --invite
+denis msp customer add acme --name "Acme" --host acme.portal.example
 denis msp customer invite acme [--replace] [--address https://denis.acme.example:8443] [--code dml3|dml2]
 denis msp customer list
 denis msp customer status acme
@@ -749,6 +762,12 @@ Kunden, einem Mandanten oder Ihrer eigenen Konsole gegeben, auch nicht, nachdem 
 seinen eigenen Namen zurücknehmen; ein Kunde, der entfernt und wieder hinzugefügt wird, ist ein neuer und braucht
 einen neuen Namen. Der Name eines Kunden, der nie verbunden war, ist wieder frei.
 
+`customer add` erzeugt ab 4.11.0 von selbst eine Einladung (`--invite` wird weiterhin angenommen und ändert nichts).
+Vorher gab es den früheren `dml1.`-Kopplungscode aus, wenn `--invite` nicht angegeben war: Ein Skript, das seine
+Ausgabe liest, findet jetzt einen `dml3.`-Code und die vier Wörter. Leitet der Kunde bereits mit `--report-to` weiter
+und Sie verwenden seine Relay-ID erneut, wird jenes Token ersetzt, wenn der Kunde die Einladung annimmt; geben Sie der
+Verwaltungsverbindung stattdessen eine eigene ID (`--relay-id acme-link`), damit beide weiter funktionieren.
+
 Beide geben die vier Wörter, den langen Fingerabdruck und den Code aus (und einen Link, wenn `--address` angegeben ist).
 
 **Welcher Code (4.6.2; 4.10.0).** Eine Einladung ist ein `dml3.`-Code, dessen vier Wörter auch die Adresse darin abdecken, sodass der
@@ -759,18 +778,15 @@ als 4.6.2* an (`--code dml2`): Lesen Sie dem Kunden dann auch die Adresse vor (d
 `dml3.`-Code gegeben wird, sagt, der Code sei nicht gültig, oder übernimmt ihn nicht aus dem Link. In der API behält `code: "auto"` seinen Namen;
 nur seine Bedeutung bei unbekannter Version hat sich geändert. Ein `dml2.`-Code wird für einen Kunden abgelehnt, der `dml3.` prüfen kann (`dml3_required`). Die Kundentabelle zeigt die Version der letzten Einladung jedes Kunden.
 
-**Der frühere Code, weiterhin verfügbar.** Auf der Operator-Seite (`/operator.html`), als Administrator des Standardmandanten mit einem
-in den letzten 10 Minuten nachgewiesenen zweiten Faktor: *Ihre Kunden verwalten, Kunden hinzufügen*; oder aus einer Shell:
-
-```
-denis msp customer add acme --name "Acme" --host acme.portal.example --url https://msp.example:9000
-```
-
-Beide geben den **Kopplungscode** einmal aus und den **Schlüssel-Fingerabdruck**. Geben Sie den Code dem Administrator des Kunden (er
-enthält ein Geheimnis) und **lesen Sie ihm den Fingerabdruck am Telefon oder persönlich vor**: Er vergleicht ihn vor dem Koppeln.
-`--ca-sha256` benennt eine private CA, der die Kunden vertrauen müssen; die Adresse, die sie veröffentlicht, ist die gespeicherte Einstellung *Adressen für Einladungen*. Leitet der Kunde bereits mit `--report-to` weiter und Sie
-verwenden seine Relay-ID erneut, wird kein neuer Code erzeugt (sein Token bleibt); geben Sie der Verwaltungsverbindung stattdessen eine eigene ID
-(`--relay-id acme-link`), sodass Relay und Kanal je ihr Token behalten.
+**Der frühere Code** ist nur für einen Kunden mit DENIS 4.10 oder älter: Ab 4.11.0 koppelt ein Kunde mit einer
+Einladung (`dml3.`) und lehnt diesen ab. Auf der Operator-Seite (`/operator.html`), als Administrator des
+Standardmandanten mit einem in den letzten 10 Minuten nachgewiesenen zweiten Faktor: *Ihre Kunden verwalten, Einen
+Kunden hinzufügen* (die Shell erzeugt ab 4.11.0 nur Einladungen). Sie zeigt den **Kopplungscode** einmal und den
+**Schlüssel-Fingerabdruck**. Geben Sie den Code dem Administrator des Kunden (er enthält ein Geheimnis) und **lesen
+Sie ihm den Fingerabdruck am Telefon oder persönlich vor**: Er vergleicht ihn vor dem Koppeln. Dieser Code kann keine
+private CA benennen: Verwenden Sie dafür eine Einladung (`dml2.` oder `dml3.`). Leitet der Kunde bereits mit
+`--report-to` weiter und Sie verwenden seine Relay-ID erneut, wird kein neuer Code erzeugt (sein Token bleibt); geben
+Sie der Verwaltungsverbindung stattdessen eine eigene ID (`acme-link`), sodass Relay und Kanal je ihr Token behalten.
 
 Dann geben Sie jedem Techniker eine Rolle bei dem Kunden (`denis msp customer grant alex acme editor` oder *Wer es öffnen darf* auf
 der Operator-Seite): `viewer`, `editor` oder `admin`. Die Rolle engt nur ein, was der Kunde gewährt hat.
@@ -873,7 +889,10 @@ so behandelt, als käme sie von der lokalen Maschine.
 * Ein Kunde, der offline ist, kann nicht geändert werden, und Anfragen werden nicht eingereiht.
 * Kundenkonsolen werden nicht verschachtelt: Ein MSP kann keinen Kunden verwalten, der selbst Fernkunde eines MSP ist, und eine
   Wiederverkäuferkette ist nicht gebaut.
-* Große Uploads (über 2 MiB) werden abgelehnt: Machen Sie sie in der eigenen Konsole des Kunden.
+* Große Uploads (über 2 MiB) werden abgelehnt: Machen Sie sie in der eigenen Konsole des Kunden. Die eine Ausnahme
+  ist, ab 4.11.0 auf beiden Seiten, eine [Konfigurationsdatei](config-files.md) von bis zu 8 MB (8 MiB), je Kunde eine
+  zur gleichen Zeit; an einen älteren Kunden wird sie mit `413` und dem `code` `upload_needs_newer_customer`
+  abgelehnt.
 * Ein MSP je Kunde und nur der Standardmandant des Kunden.
 * KI-Assistenten (MCP, Experimentell) gehen nie durch den Verwaltungskanal. Der eigene Administrator des Kunden schaltet
   MCP an der Konsole des Kunden ein und erstellt das Token des Assistenten; ein Assistent liest je Konversation einen Kunden,
@@ -902,7 +921,10 @@ vorherige Version werden verstanden). Ein Kunde, der älter als 4.1 ist, hat kei
   Wechsel des aktiven Knotens hinweg (die Quittung beweist die Annahme, nicht dass die Änderung vorgenommen wurde: siehe Hochverfügbarkeit).
 * Jede Route der Kundenkonsole hat eine Klasse (Read, Configure, Admin, Enforce oder Never); ein Vollständigkeitstest
   lässt den Build scheitern, wenn eine Route keine hat, und eine Route ohne Klasse wird zur Laufzeit abgelehnt.
-* Versiegelte Geheimnisse verlassen den Kunden nie: Keine API gibt sie zurück.
+* Versiegelte Geheimnisse verlassen den Kunden nie: Keine API gibt sie zurück. Gespeicherte
+  [Konfigurationsdateien](config-files.md) verlassen ihn, wenn ein Techniker mit Vollzugriff eine herunterlädt: Jedes
+  Herunterladen braucht einen zweiten Faktor aus den letzten 10 Minuten und steht im Audit-Protokoll des Kunden, bevor
+  die Datei gesendet wird.
 * Wird der Master des MSP übernommen, kann ein Angreifer bei jedem Kunden das tun, was dieser Kunde erlaubt hat, solange er online
   ist und innerhalb der Ratenbegrenzungen, und jede Handlung erscheint im Audit-Protokoll und Banner dieses Kunden. Der Kunde kann lokal trennen und
   sich erholen, weil seine Administratoren, Anmelderichtlinie, sein Audit-Protokoll und seine Backups nicht aus der Ferne angerührt werden können.
@@ -925,4 +947,4 @@ Siehe auch [Sicherheit](security.md#msp-verwaltung) und [Bereitstellung](deploym
 | `denis msp-link mirror on\|off` | Kunde | Der Spiegel der Geräte und Warnungen beim MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | beide | Die Funktion für den Prozess abschalten |
 
-<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->
+<!-- source-sha256: c8414c2dcee76c91b4121d03d2de85eea9993e332e715fcf0d68c07f0cabf5a8 -->

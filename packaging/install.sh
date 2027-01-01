@@ -109,6 +109,10 @@ REPO="stefanmesaros/denis"
 # standby one that replaces it if it is lost or leaked. A signature of either is good.
 RELEASE_PUBLIC_KEY_HEX="abe75462c8adfb1d4c5aa39d25e44377d00c77442f423c2f01cd51fec40e938e"
 STANDBY_PUBLIC_KEY_HEX="2778fa3e700058bd21911695e26d09600c827c90075c6c3ede96a77b120ebafc"
+# The keys of the second signature (SLH-DSA, from 4.11.0). The installed program checks it at every update; this script only
+# reports it: most systems have an OpenSSL that cannot check it, and this script is what repairs a program that cannot update.
+RELEASE_PQ_PUBLIC_KEY_HEX="aab260dc8afe567adfce1cd29a2e1921b23ec4764970def7059b6c00a65b1fa39b8f116302d094dd099858485a78f311c42655c01b9ae25384d9a373a5f2d595"
+STANDBY_PQ_PUBLIC_KEY_HEX="7cec8ca8b4fc34eb2a21154f41d26c4066bf5080c2172f42fdbe4f467ccc4a5fc3b7f0ce50ab3666f8e523dc73e8fad42b0405312d4a90e8341496971b70fd77"
 MIN_VERSION="0.1.3"          # the first release this installer's service layout fits
 LIBDIR=/usr/local/lib/denis  # owned by the service user, so it can update itself here (see below)
 BIN="$LIBDIR/denis"
@@ -1425,6 +1429,31 @@ for f in "denis-$TARGET" SHA256SUMS SHA256SUMS.sig; do
 done
 
 # ------------------------------------------------------------------------------ verify
+# The second signature (from 4.11.0): said, never required. It is there as soon as the release was signed a second time by hand,
+# and only OpenSSL 3.5 or newer can check it.
+second_signature() {
+  local key
+  [ -n "$RELEASE_PQ_PUBLIC_KEY_HEX" ] || return 0
+  if ! openssl list -signature-algorithms 2>/dev/null | grep -qi 'SLH-DSA-SHA2-256s'; then
+    say "Second signature: not checked (it needs OpenSSL 3.5 or newer); the installed program checks it at every update"
+    return 0
+  fi
+  if ! curl -fsSL --retry 3 --max-filesize 65536 -o "$TMP/SHA256SUMS.sig2" "$BASE/SHA256SUMS.sig2" 2>/dev/null; then
+    say "Second signature: this release has none (yet)"
+    return 0
+  fi
+  hex2bin "$(tr -cd '0-9a-fA-F' < "$TMP/SHA256SUMS.sig2")" > "$TMP/sig2.bin"
+  { printf 'denis-sig2 sums\n'; cat "$TMP/SHA256SUMS"; } > "$TMP/sums2"
+  for key in "$RELEASE_PQ_PUBLIC_KEY_HEX" "$STANDBY_PQ_PUBLIC_KEY_HEX"; do
+    [ -n "$key" ] || continue
+    hex2bin "3050300b0609608648016503040318034100$key" > "$TMP/key2.der"
+    if openssl pkeyutl -verify -pubin -inkey "$TMP/key2.der" -keyform DER -rawin -in "$TMP/sums2" -sigfile "$TMP/sig2.bin" >/dev/null 2>&1; then
+      say "Second signature OK"
+      return 0
+    fi
+  done
+  warn "the second signature of this release does not verify. The first one does, so the install goes on; please tell the DENIS project"
+}
 if [ "$NOSIG" = 1 ]; then
   warn "skipping the signature check: only the checksum is verified (it comes from the same place as the program)"
 else
@@ -1442,6 +1471,7 @@ else
   done
   [ "$signed" = 1 ] || die "THE SIGNATURE DOES NOT MATCH: the download is not from the DENIS project. Nothing was installed."
   say "Signature OK (signed with the DENIS release key)"
+  second_signature
 fi
 # the signed list must be the list of the release asked for: an older, correctly signed release served under a newer
 # number is refused here (4.6.1)

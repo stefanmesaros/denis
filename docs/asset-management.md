@@ -72,6 +72,32 @@ it.
 belongs to a protocol; a hint, never a protocol) and **not decided**. Alerts that name a protocol known from the port alone
 carry the tag *(port guess)*. The levels, the reasons and the limits are on [What a connection was](connection-protocols.md).
 
+## One device, several interfaces
+
+A laptop on Wi-Fi and in its dock, or a server with two network cards, has several hardware addresses. **This is the same
+device as...** (under **More**), a suggestion an administrator confirms, or the device's own report links them into one device:
+one row in the list, one risk, one set of findings. **Unlink** (or *(unmerge)* in the device's window) makes a hardware address a
+device of its own again.
+
+**What an unlink gives back** (from 4.11.0). The findings the interface had when it was linked go back to it, with the
+work on them: owner, notes, due date, state and ticket, including what was done since. When both had the same finding, the two
+work items were joined at the link; the unlink takes them apart: the device keeps its own item, and the interface gets its
+item as it was at the link, with its ticket. A finding that appeared on the device after the link stays with the device, and
+so does the work on it; if it belongs to the interface, DENIS finds it there again by itself. Alerts never move. For a link made before 4.11.0 DENIS did not record where the findings came
+from, so its findings and their work stay with the device, as before. *Merge* of two records of a device that changed its hardware address is something else and cannot be undone.
+
+**"This may be two devices"** (from 4.11.0). When a device of several interfaces was silent for at least 30 days and then only one
+of its interfaces shows up, with an IPv4 address that it got only then, its window shows a warning, with **Unmerge** for an
+administrator: another device may have taken over the address or the network adapter (a laptop that got the address of a server that
+was switched off). *Network → Network setup*, step *same device?*, lists the same devices. DENIS only warns; it never unmerges by
+itself. The warning ends when another interface of the device is seen again, when the active one is not seen for a day, when you
+unmerge it, or when you link the interfaces again.
+
+**What DENIS leaves out because of what the device shows** (from 4.11.0). A device that looks like industrial equipment (by its
+protocol, maker or type) is never pinged, port-scanned or probed. For a device that looks like a router DENIS does not report that its
+hardware address shows up in several networks; it is scanned like any other device. A device can pretend to be either, so the
+window says when one of the two applies, and why. For a router the notice is not shown when DENIS itself found it to be the gateway or a person set its type. The notice changes nothing about what is scanned.
+
 ## Editing a device
 
 Open a device (click its row) → **Edit asset** (needs the *editor* role).
@@ -210,10 +236,11 @@ expected date. Before the date it is "planned for ...", never a fault.
 the devices of the same site, never across sites:
 
 * A **clear match** is linked by itself (`linked_by` is `auto:mac`): exactly one record of the site has the expected
-  hardware address, exactly one device of the site has it, that device is not linked to another record, the pair was never
+  hardware address, exactly one device of the site has it, that device is not linked to another record and is not the match of a second one (two interfaces of one device), the pair was never
   rejected, and the device does not show a different value where the plan has one (IP address, host name, serial number,
   asset tag).
-* Everything else is a **suggestion** that an administrator accepts or rejects: the same hardware address with a different
+* Everything else is a **suggestion** that an administrator accepts or rejects: two records for two interfaces of one device
+  (`mac`, 4.11.0), the same hardware address with a different
   value (`mac_conflict`), an expected IP address held by exactly one device now (`ip`), an expected host name (the full name,
   else the first label when it is unique on both sides, `hostname`), a serial number that is not a placeholder and equals the
   device's (`serial`), an asset tag equal to the device's (`asset_tag`). The suggestion keeps the plan's value, the device's
@@ -361,6 +388,8 @@ Rules:
 * Dates are `YYYY-MM-DD`. `status`, `criticality`, `icon`, `purdue_level` must be valid values.
 * The file must be ≤ 5 MB and ≤ 5000 rows. A summary shows how many rows were created, updated, unchanged
   and which lines had problems (with the reason). Good rows are still applied.
+* Since 4.11.0 a row with more values than columns is an error (put a value that contains a comma in quotes; empty cells at
+  the end of a row do not count), and a file with the same column twice is refused.
 * Importing the same file twice changes nothing.
 
 **Safety:** names come from the network and can contain formulas. In exports, cells that start with `=`, `+`,

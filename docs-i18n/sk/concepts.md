@@ -167,7 +167,7 @@ zariadení). Body sú pevné:
 
 | Kotva (ktorákoľvek z nich dá zariadenie do zoznamu) | Body |
 |---|---|
-| Známa zneužívaná zraniteľnosť (CISA KEV), z bannera softvéru alebo zhodného CVE zo skenera | 40 |
+| Známa zneužívaná zraniteľnosť (CISA KEV alebo váš vlastný zoznam CVE; riadok hovorí, ktorý), z bannera softvéru alebo zhodného CVE zo skenera | 40 |
 | Otvorený incident so stavom *Konať hneď* alebo *Preskúmať dnes* | 35 |
 | Kritický výsledok skenera (ak už nie je započítaný ako zneužívaný) | 30 |
 | Otvorený incident so stavom *Skontrolovať* alebo *Môže počkať* | 20 |
@@ -194,6 +194,27 @@ Zobrazuje sa na Prehľade ako **Najväčšie expozície dnes** (najviac päť za
 expozícií** v časti Prehľad okna zariadenia so všetkými dôvodmi. Vidíte len zariadenia na lokalitách, ktoré smiete čítať. API:
 `GET /api/exposures` ([API](api.md)).
 
+## Poradie práce
+
+*Zistenia → Poradie práce* zoraďuje tie isté skutočnosti podľa toho, čo s nimi treba urobiť, jeden riadok na každú
+vec, ktorú treba opraviť, so zariadeniami, ktoré ju potrebujú. Zistenie je v prvej skupine, ktorá sedí:
+
+| Skupina | Čo v nej je |
+|---|---|
+| **Potvrdiť opravu** | Niekto označil jeho pracovnú úlohu za opravenú alebo DENIS opravu potvrdil pred menej než 30 dňami a ešte ju sleduje |
+| **Opraviť najprv** | Jeho CVE je na zozname zneužívaných zraniteľností (riadok hovorí, na čom zozname), **a** platí aspoň jedno z tohto: za posledných 30 dní sa nadviazalo spojenie z internetu na zariadenie; zariadenie je aktérom otvoreného incidentu; priemyselné zariadenie na úrovni Purdue 0-2, zariadenie ohodnotené ako *kritické* alebo *vysoké*, zariadenie triedy server alebo úroveň Purdue 3; CISA hovorí, že sa používa v ransomvérových kampaniach |
+| **Overiť** | Nie je isté, že sa to zariadenia týka: odporúčanie ICS-CERT priradené podľa mena výrobcu. Jeden riadok na každé odporúčanie |
+| **Naplánovať** | Všetko ostatné, čo by zariadenie dostalo medzi *Najväčšie expozície* |
+
+Pri softvéri prečítanom z bannera sa počíta iba spojenie na port danej služby. Výsledok skenera nehovorí, ktorej
+služby sa týka; tam sa počíta ľubovoľný port a riadok to povie. Keď sa uložený zoznam zneužívaných zraniteľností nedá
+prečítať, DENIS povie „nedá sa určiť“ a riadok nikdy nezaradí do *Opraviť najprv*. Riziko, ktoré ste prijali, nie je v
+žiadnej skupine. Riadky sa spoja, keď ich opraví jedna zmena: rovnaká kontrola skenera alebo rovnaké CVE v tom istom
+produkte.
+
+DENIS nemá model toho, čo sa dá odkiaľ dosiahnuť. Nadviazané spojenie z internetu je skutočnosť, ktorú videl; nie je
+to dôkaz, že sa služba dá zneužiť.
+
 ## Vzťahy a časť Preskúmať
 
 DENIS uchováva jeden **vzťah** pre zariadenie, partnera (iné zariadenie alebo vonkajšiu adresu), protokol a port s
@@ -211,7 +232,8 @@ patrí. Len číta; nič nemení. Ak je prevádzka východ–západ vypnutá, ko
 tam nebude a časť to povie.
 
 Otázka „komunikovalo niekedy niečo s…?“ v Spýtať sa DENIS prehľadáva aj vzťahy, takže nájde miestne ciele, ktoré základná línia
-nikdy neuvádza. Stále berie presnú IP adresu alebo rozsah CIDR, nie doménový názov.
+nikdy neuvádza. Berie IP adresu, rozsah CIDR alebo, kde je zapnuté pasívne DNS, názov domény ([lov
+domény](passive-dns.md#lov-domény)).
 
 ## Lokality, agenti a hlavný server
 
@@ -353,4 +375,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Zistenia, s ktorými sa niekto rozhodol žiť, a prečo. Počítajú sa znova, keď uplynie čas alebo keď správca rozhodnutie odvolá.
 * DENIS ich naďalej sleduje: upozorní 14 dní a 3 dni pred koncom rozhodnutia, raz za deň znova preskenuje tie o otvorených portoch a zapíše do protokolu udalostí, keď problém zmizne.
 
-<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->
+<!-- source-sha256: d6566e4ce0dbdefc86d886c22db19d163740b84a33b476ae07950cca1403b896 -->

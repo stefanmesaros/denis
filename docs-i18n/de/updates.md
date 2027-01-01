@@ -10,7 +10,7 @@ seit 4.2 standardmäßig an, mit einem Schalter abschaltbar): siehe
 ## So funktioniert es für Sie
 
 1. Alle paar Stunden fragt DENIS GitHub, ob es ein neueres **Release** gibt. Falls ja, erscheint unter der Kopfzeile eine Leiste:
-   *„DENIS 2.52.0 ist verfügbar. Was ist neu“* (jeder sieht sie; installieren können nur Administratoren).
+   *„DENIS 4.11.0 ist verfügbar. Was ist neu“* (jeder sieht sie; installieren können nur Administratoren).
 2. **Was ist neu** öffnet das Änderungsprotokoll und Ihre Wahlmöglichkeiten:
    * **Jetzt installieren**: Eine Fortschrittsliste zeigt jeden Schritt; die Seite lädt mit der neuen Version neu.
    * **Planen**: Wählen Sie einen Zeitpunkt (zum Beispiel heute Nacht um 03:00); DENIS installiert dann.
@@ -26,6 +26,30 @@ seit 4.2 standardmäßig an, mit einem Schalter abschaltbar): siehe
 | Sichern | **Ab 4.6.0 gehört auf SQLite die Kopie zur Migration:** Das neue Programm schreibt bei seinem ersten Start und bevor es etwas ändert eine geprüfte Kopie jeder Datenbank, die es aktualisieren wird, in den Ordner `backups` (`denis-before-<version>-<time>.db`, nur für den Eigentümer; die neuesten fünf je Ordner bleiben; Mandanten in `backups/tenants/<id>/`). Das deckt jeden Weg der Aktualisierung ab (diesen Knopf, ein Paket, ein Container-Image, eine Person, die das Programm ersetzt), und zwischen Kopie und Upgrade kann nichts geschrieben werden. Das Installationsprogramm prüft vorher nur, ob die Kopien hineinpassen, und beginnt die Aktualisierung sonst nicht: das Doppelte der Größe jeder Datenbank (mit ihrem Write-Ahead-Log), die das neue Programm aktualisiert, addiert über alle Datenbanken, deren Kopien auf dieselbe Platte gehen; eine Datenbank, die das neue Programm nicht aktualisiert, braucht keinen Platz. Das neue Programm prüft vor jeder Kopie erneut: das Doppelte der Datenbankgröße oder das Einfache, wenn eine von 4.5.x installierte Aktualisierung bereits eine Kopie dieser Datenbank besitzt (siehe [Freier Speicherplatz für eine Aktualisierung](#freier-speicherplatz-für-eine-aktualisierung)). Lässt sich die Kopie beim Start nicht erstellen, wird die Datenbank **nicht** aktualisiert, und der Start scheitert (das vorherige Programm öffnet die unberührte Datei weiterhin); `DENIS_MIGRATE_WITHOUT_COPY=1` aktualisiert ohne die Kopie, auf eigenes Risiko (die Zustandsseite sagt es). Auf PostgreSQL macht das Installationsprogramm weiterhin vor dem Wechsel einen `pg_dump` (Mandanten: je ein Archiv daneben; schlägt eines davon fehl, beginnt die Aktualisierung nicht); eine außerhalb des eingebauten Updaters durchgeführte Aktualisierung macht dort keinen, machen Sie also selbst einen. Von 4.5.x installierte Aktualisierungen machten die Kopie wie bisher im alten Programm. |
 | Wechseln | Das alte Programm wird als `denis.previous` behalten, das neue nimmt seinen Platz ein, und DENIS startet **an Ort und Stelle** neu (derselbe Prozess, dieselben Argumente). |
 | Bestätigen | Die Aktualisierung gilt als erledigt, wenn die neue Version mindestens eine Minute gelaufen ist **und** ihre Pflichtbestandteile funktionieren (siehe [Wie eine Aktualisierung bestätigt wird](#wie-eine-aktualisierung-bestätigt-wird)); Zeit allein bestätigt sie nicht. Bis dahin (höchstens etwa elf Minuten, nachdem die neue Version fertig gestartet ist) startet DENIS von selbst keine automatische Reaktion; siehe [Nie mitten in einer Durchsetzungsaktion](#nie-mitten-in-einer-durchsetzungsaktion). Scheitert der Start der neuen Version zweimal, kommt **automatisch die vorherige Version zurück**. Ab 4.6.0 wird die Datenbank nur dann aus ihrer Kopie zurückgespielt, wenn die vorherige Version die aktualisierte nicht verwenden kann ([Zurückgehen ohne Wiederherstellung](#zurückgehen-ohne-wiederherstellung-ab-460)); die Konsole sagt Ihnen, was passiert ist. |
+
+### Zwei Signaturen (4.11.0)
+
+Ab 4.11.0 trägt eine Version **zwei** Signaturen auf ihrer Prüfsummenliste: die Ed25519-Signatur des Release-Ablaufs
+(`SHA256SUMS.sig`) und eine Post-Quanten-Signatur, **SLH-DSA-SHA2-256s** (FIPS 205; `SHA256SUMS.sig2`), die der
+Hersteller von DENIS auf einer eigenen Maschine hinzufügt, nachdem die Version gebaut wurde. Die signierten Listen und
+die Liste der Versionen auf usedenis.com bekommen eine Kopie mit beiden (`lists-v2.json`, `latest-v2.json`).
+
+* **In 4.11.0 entscheidet die erste Signatur, wie bisher.** DENIS prüft die zweite jeder Version, die es installiert,
+  und sagt das Ergebnis: unter *Einstellungen → System → Aktualisierungen*, im Protokoll und in `GET /api/update`
+  (`second_signature`: `good`, `missing`, `unread` oder `bad`). Eine Version, die sie noch nicht hat oder deren zweite
+  Signatur sich nicht verifizieren lässt, wird trotzdem installiert. Wenn DENIS sagt, dass eine sich nicht
+  verifizieren ließ, melden Sie es bitte dem DENIS-Projekt.
+* 4.11.0 prüft die erste Signatur der Listen und der Liste der Versionen und liest die Kopien mit beiden nicht.
+* **Eine spätere Version wird beide verlangen**, sodass weder ein bekannt gewordenes Build-Geheimnis noch das Brechen
+  eines Algorithmus genügt, um Ihnen ein Programm unterzuschieben. Geplant ist das für 4.11.1.
+* **Der Installer meldet die zweite Signatur und verlangt sie nie**, und er prüft sie nur, wenn die Maschine OpenSSL
+  3.5 oder neuer hat (ältere kennen den Algorithmus nicht). Die Installation von Hand bleibt daher immer möglich.
+* Solange der neuesten Version noch eine ihrer Dateien fehlt, bietet die Aktualisierungsprüfung die neueste
+  vollständige davor an, sodass eine Version, die gerade fertiggestellt wird, die installierbare nicht aufhält.
+* DENIS 4.10 und älter prüfen nur die erste Signatur und aktualisieren wie gewohnt auf 4.11.0.
+* **Eine eigene Kopie der Release-Dateien** (ein Spiegel in Ihrem Netzwerk) braucht für 4.11.0 nichts Neues. Fügen Sie
+  `SHA256SUMS.sig2`, `lists-v2.json` und `latest-v2.json` hinzu, bevor Sie eine Version installieren, die sie
+  verlangt.
 
 ### Die zwei Release-Schlüssel
 
@@ -145,6 +169,14 @@ zurücksetzen will und in welchem Format jede damals war, und der Wiederholungsv
 * Ist das neue Programm noch an seinem Platz (das alte ließ sich nicht zurücksetzen, zum Beispiel wegen voller Platte), läuft es
   weiter, statt sich neu zu starten; nach dem dritten gescheiterten Start wird die Rücknahme mit einer Notiz aufgegeben, wie eine
   Rücknahme ohne `denis.previous`.
+* **Wenn eine Datenbank nach einer Rücknahme nicht zurück ist** (4.11.0). Eine Datenbank, die beiseitegelegt wurde und deren Kopie noch
+  nicht an ihren Platz gebracht werden konnte (volle Platte, eine Kopie, die weg ist), verhindert jeden Start, auch wenn es die Datenbank
+  eines einzelnen Mandanten ist: DENIS würde dort eine leere anlegen. Die Notiz nennt den Platz und die Datei, als die die neuere
+  Datenbank aufbewahrt wird (`...failed-<time>`). Beheben Sie die Ursache (Platz schaffen, das Backup dorthin zurücklegen, wo die Notiz es
+  nennt) und starten Sie DENIS: Die Rücknahme geht weiter. Ist das Backup endgültig weg, stoppen Sie DENIS und legen Sie entweder ein
+  anderes, von der vorherigen Version erstelltes Backup an den Platz der Datenbank, oder machen Sie mit der neueren Version weiter:
+  Benennen Sie die aufbewahrte Datei zurück (und ihre `-wal`-Datei, falls es eine gibt) und installieren Sie das Programm der neueren
+  Version erneut.
 * **Rücknahme auf eine Version vor 4.5.2.** Diese Programme kennen die Marke „restoring“ nicht und entfernen sie bei ihrem
   ersten Start. Eine Datenbank, die sich nicht zurückschalten ließ (die Notiz nennt sie und ihr Backup), wird dann nicht erneut versucht: Stellen Sie
   sie von Hand aus dem in der Notiz genannten Backup wieder her, bevor Sie das ältere Programm starten.
@@ -181,7 +213,7 @@ laufende Version gezeigt hat, dass ihre Pflichtbestandteile funktionieren:
 
 | Modus | Bestätigt, wenn |
 |---|---|
-| Kollektor (Konsole) | die Konsole auf ihrer eigenen Adresse eine Anfrage beantwortet (seit 4.10.1; bis dahin genügte ein offener Port), die Datenbank ein Schreiben annimmt und der Mitschnitt nicht auf jeder Schnittstelle ausgefallen ist. Ein ruhiges Netzwerk ist gesund: Kein Verkehrszähler wird betrachtet. |
+| Kollektor (Konsole) | die Konsole auf ihrer eigenen Adresse eine Anfrage beantwortet (seit 4.10.1; bis dahin genügte ein offener Port) mit einer vollständigen HTTP-Antwort, über HTTPS, wenn sie das anbietet (ab 4.11.0; eine Verbindung, die nur geschlossen wird, ist keine Antwort), die Datenbank ein Schreiben annimmt und der Mitschnitt nicht auf jeder Schnittstelle ausgefallen ist. Ein ruhiges Netzwerk ist gesund: Kein Verkehrszähler wird betrachtet. |
 | Bereitschaftsknoten eines Paares | der Zustands-Antwortdienst antwortet. |
 | Agent | der erste Bericht dem Master zugestellt wurde. |
 
@@ -198,7 +230,9 @@ laufende Version gezeigt hat, dass ihre Pflichtbestandteile funktionieren:
   Mit `--auto-rollback off` wird nichts neu gestartet oder wiederhergestellt; entscheiden Sie von Hand, ob Sie zurückgehen (die Notiz nennt die Schritte).
   Eine Version, die sich später erholt, wird bestätigt.
 * Die Bestätigung ist an die Aktualisierung gebunden, für die sie begonnen wurde (beide Versionen und die festgehaltenen Digests des alten und des neuen
-  Programms); eine Marke einer anderen Aktualisierung wird von ihr nie entfernt.
+  Programms); eine Marke einer anderen Aktualisierung wird von ihr nie entfernt. Eine Marke, die da ist und nicht
+  gelesen werden kann, gilt nicht als abgeschlossene Aktualisierung (4.11.0): Sie bleibt und wird erneut angesehen.
+  Ein Zustand, der nicht in `update-status.json` geschrieben werden konnte, wird beim nächsten Nachsehen geschrieben.
 * **Bis zur Bestätigung startet DENIS von selbst keine automatische Reaktion** (Haltepunkt (b), siehe
   [Nie mitten in einer Durchsetzungsaktion](#nie-mitten-in-einer-durchsetzungsaktion)); Aufhebungen und Abläufe
   laufen, und eine Person kann weiterhin sperren, sofern das Zurückgehen von der Aktualisierung nicht die Datenbank aus ihrer Kopie zurückspielen würde (dann
@@ -370,6 +404,25 @@ kann sie nicht ändern). Die Agenten eines Kunden folgen ihr genauso wie die eig
 Administrator des Kunden in seiner Konsole einen Modus speichert; sein gespeicherter Modus hat immer Vorrang, und die Konsole zeigt, welchen
 Modus sie erben, solange keiner gespeichert ist.
 
+## Upgrade auf 4.11
+
+* **Machen Sie zuerst ein Backup.** Die Datenbank bekommt zwei neue Tabellen (Schema 92). Auf SQLite öffnen 4.6.0 und
+  neuer sie weiterhin ([Zurückgehen ohne Wiederherstellung](#zurückgehen-ohne-wiederherstellung-ab-460)); auf
+  PostgreSQL lehnt eine ältere Version sie ab, bis die Schritte in [Betrieb](operations.md#v92-zurückrollen) getan
+  sind.
+* **MSPs: zuerst Ihre eigene Konsole, dann die Kunden und die Agenten.** Ein Kunde mit 4.11.0 koppelt nur mit einer
+  Einladung (`dml3.`) und nur über `https://`. `denis msp customer add` erstellt jetzt eine Einladung: Ein Skript, das
+  die Ausgabe liest, findet einen anderen Code. Bestehende Verbindungen funktionieren weiter
+  ([MSP-Verwaltung](msp-management.md)).
+* **Ein MSP mit Vollzugriff kann gespeicherte [Konfigurationsdateien](config-files.md) lesen**, mit den Passwörtern
+  darin.
+* **Agenten:** Aktualisieren Sie auch sie, damit ihre Standorte die Erkennung von DNS und der anderen Protokolle am
+  Inhalt und die Beobachtung stiller Ziele bekommen.
+* **EPSS-Bewertungen kommen nicht mehr mit DENIS.** Bis zum ersten täglichen Abruf gibt es keine
+  ([Einzelheiten](detection-rules.md#softwareversionen-supportende-und-bekannte-exploits)).
+* **Aus, bis Sie es einschalten:** die Regel `bittorrent_use`, [stille Ziele](quiet-targets.md) (experimentell) und
+  [verschlüsselte Backups](operations.md#backup-und-wiederherstellung).
+
 ## Upgrade auf 4.4
 
 Sichern Sie vor der Aktualisierung die DENIS-Datenbank und die Datei `secrets.key`; die Aktualisierung macht zwar ein eigenes Backup, machen Sie aber
@@ -454,7 +507,9 @@ Produktivinstallation aktualisieren:
 
 ## Bekannte Grenzen in 4.3.0
 
-Was 4.3.0 nicht tut oder nicht nachgewiesen hat, damit hier nichts überrascht:
+Was 4.3.0 nicht tat oder nicht nachgewiesen hatte. Spätere Versionen haben mehreres davon geändert (der Konnektor für
+Cisco Catalyst 9800 und deklarierte Adressräume kamen zum Beispiel mit 4.4); die Seite jeder Funktion sagt, was jetzt
+gilt.
 
 * **Nicht in 4.3.0:** Cisco Catalyst 9800 und andere WLAN-Controller (nur UniFi und Meraki werden gelesen); Adressräume
   und VRF (dieselbe Adresse in zwei Routing-Domänen: *Getrennte Netze* deckt nur Erfassungsschnittstellen ab, und eine in zwei Netzen
@@ -671,4 +726,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 
 * Agenten in anderen Netzwerken sind eigene Programme. Bis Sie hier einen Modus wählen, folgen sie den automatischen Sicherheitsaktualisierungen dieses Masters: an, ein Agent in der Versionslinie dieses Masters wird auf dessen Version gebracht; aus, mit ihnen geschieht nichts, bis Sie unter Standorte bei einem Agenten auf Aktualisierung drücken. Ein Agent wird immer auf die Version dieses Masters gebracht, nie darüber hinaus, und prüft die Signatur jedes Releases selbst, bevor er etwas installiert.
 
-<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->
+<!-- source-sha256: f013a9a5813a87243a5ea4725d78ca5cf316137a34e71327f2cbb8660e2c0f51 -->

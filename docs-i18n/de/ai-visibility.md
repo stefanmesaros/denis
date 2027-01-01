@@ -358,7 +358,10 @@ Wie es funktioniert und was es nicht tut:
   Anfrage beantwortet), sagt die Warnung: **KI-Server ohne Passwort, aus dem Internet erreichbar**. Wo DENIS den Server nach
   einem Seitentitel benannt hat, sagt sie „Passwort: nicht feststellbar“; bei einer Port-Vermutung sagt sie nichts über ein
   Passwort.
+* Seit 4.11.0 ist ein bestätigter KI-Server auch ein stehender [Befund](detection-rules.md#ki-server-als-befunde) an
+  seinem Gerät: `ai_server_present` (niedrig) und `ai_server_open` (mittel), weil seine Startseite ohne Anmeldung
+  antwortet. Eine Vermutung aus dem Port oder ein Seitentitel allein ergibt keinen Befund.
 * Die Abhilfe liegt bei dem, der den Server betreibt: ihn nur auf der lokalen Adresse lauschen lassen oder hinter einen Proxy
   stellen, der ein Passwort verlangt. DENIS verändert den Server nicht.
 
-<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->
+<!-- source-sha256: 266a3be233c1d6874b80b1a2c7432280fae301472d073b480e05fa8c3da86f25 -->

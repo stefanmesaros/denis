@@ -51,6 +51,9 @@ procesu proti simulovanému koncovému bodu).
   to jednoducho doženie neskôr od uloženej pozície (drží sa v databáze, takže po reštarte pokračuje).
 * **Aspoň raz.** Po páde môže dávka prísť dvakrát. Udalosti a záznamy auditu nesú svoje `id`; ak na tom
   záleží pre vaše dashboardy, odstraňujte duplicity podľa neho.
+* **Počíta sa len potvrdená dávka** (4.11.0): keď odpoveď nepovie, koľko dokumentov sa uložilo a koľko sa odmietlo
+  (bola orezaná alebo proxy odpovedal vlastnou stránkou), export sa zobrazí ako zlyhávajúci a tá istá dávka sa pošle
+  znova.
 * **Stav je viditeľný**: hlavička zobrazuje `export ok 12s ago` alebo `FAILING` s dôvodom pod tým.
 * Dokumenty, ktoré OpenObserve odmietne (napríklad pole, ktorého typ je v rozpore so skoršou schémou), sa
   zalogujú a preskočia namiesto večného opakovania.
@@ -200,7 +203,10 @@ ktoré nesedí s mapovaním indexu), sa preskočí, zapíše sa s dôvodom do lo
 (`refused` v API). Keď sa niektoré dokumenty neprijali z iného dôvodu (429 preťaženie, 401, 403, 5xx), keď bol
 odmietnutý každý dokument, alebo keď odpoveď nie je odpoveďou Bulk API, export sa ukáže ako zlyhávajúci a nič sa
 nepreskočí: dokumenty sa pošlú znova. Každý má id vytvorené z vlastného obsahu (`create` s `_id`), takže ten, ktorý už
-dorazil, sa v indexe neuloží dvakrát. V data streame to platí v rámci jeho aktuálneho podkladového indexu. API kľúč
+dorazil, sa v indexe neuloží dvakrát. Id zistenia sa tvorí zo zistenia a z času, keď sa otvorilo (4.11.0), takže to,
+ktoré sa neskôr pošle znova, je ten istý dokument. Zistenia a incidenty idú v požiadavkách s najviac 500 dokumentmi a
+to, čo jedna požiadavka doručila, sa neposiela znova, keď ďalšia zlyhá. Počet odpovedí sa musí rovnať počtu poslaných
+dokumentov. V data streame to platí v rámci jeho aktuálneho podkladového indexu. API kľúč
 potrebuje pre index oprávnenie `create_doc`.
 
 ## Podrobnosti z konzoly
@@ -209,4 +215,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 
 * Report je snímka vašej siete v jednom okamihu: zariadenia, zistenia, prijaté riziká, upozornenia, trendy, prehľad súladu a od 4.8.0 sekcia o používaní AI (pozri [Viditeľnosť AI](ai-visibility.md#v-uloženom-reporte)). Reporty sa uchovávajú tu na serveri DENIS, takže môžete otvoriť, stiahnuť alebo vytlačiť ten z minulého mesiaca znova, pre audítora alebo zákazníka.
 
-<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->
+<!-- source-sha256: cfb4127cb448c39a55c023fe2823cada75356f0cf5bd72ea4e5c45e590580cef -->

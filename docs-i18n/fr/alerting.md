@@ -230,7 +230,8 @@ changement n’a pas pu être confirmé). Les lignes nomment :
 * l’appareil : son nom, le nom d’hôte que DENIS a appris sur votre réseau, son adresse IP et son adresse MAC ;
 * pour un flux ou une adresse hors de votre réseau : l’adresse, son nom DNS inversé, son pays (un drapeau et le
   code du pays dans les messages de discussion et push, le nom du pays dans les e-mails et les tickets) et le propriétaire du réseau. Ceux-ci
-  viennent de l’enrichissement IP que DENIS conserve déjà (Réglages → Capture → Enrichissement IP) : l’envoi d’un message n’attend jamais
+  viennent de l’enrichissement IP que DENIS conserve déjà (Réglages → Capture → Intelligence réseau) : l’envoi d’un
+  message n’attend jamais
   une recherche, et une adresse interne n’est jamais recherchée. Un nom inversé pas encore connu est demandé
   en arrière-plan (au plus 30 adresses par minute, seulement quand le DNS inversé est activé) ; il peut donc manquer dans le
   premier message ;
@@ -385,7 +386,9 @@ destinataires s’y trouvent. Un test refusé répond avec le code `outbound_loc
   ci-dessus sont plus capables et peuvent être modifiés sans redémarrage). Depuis la 4.4, il est conservé dans la base de données comme tout
   canal : les alertes survivent à un redémarrage et à une panne allant jusqu’à 24 heures, et chaque requête porte un en-tête `Idempotency-Key` et
   un en-tête `X-Denis-Event-Id` (le corps est inchangé). Comme les canaux, il est silencieux pendant le mode maintenance et
-  pour un appareil mis en sourdine. L’option `--webhook-volatile` (la file d’attente en mémoire de la 4.3) ne fait plus rien depuis la 4.10.1 et sera supprimée dans la prochaine version.
+  pour un appareil mis en sourdine. L’option `--webhook-volatile` (la file d’attente en mémoire de la 4.3) ne fait
+  plus rien depuis la 4.10.1. La 4.11.0 l’accepte encore ; une version ultérieure la supprimera, retirez-la donc des
+  options du service.
 * [Export SIEM (CEF/LEEF/JSON) et OpenObserve](export.md) pour les SIEM et les plateformes de journaux : il a son propre flux distinct
   des **Incidents**, à côté du regroupement par canal ci-dessus.
 * [Incidents](incidents.md) : comment les alertes liées sont regroupées au départ, et ce que signifie la priorité d’un message
@@ -433,7 +436,7 @@ La boîte de dialogue de l’alerte l’affiche sous **Éléments** comme **Conn
 |---|---|
 | `recorded` | au moins un figure dans l’enregistrement |
 | `none_found` | DENIS a enregistré toute la fenêtre et il n’y en a aucun |
-| `cannot_tell` | aucun n’a été trouvé, mais il a pu être manqué : l’historique commence plus tard (`history_starts_later`), des enregistrements ont été perdus (`records_lost`, avec les heures et les raisons), l’appareil avait plus de 20 000 lignes et seules les plus récentes ont été cherchées (`search_cut`), l’alerte venait d’un agent dont cette console ne connaît pas les réglages de capture (`agent_capture_not_known`), ou l’alerte est datée dans le futur (`clock_ahead`) |
+| `cannot_tell` | aucun n’a été trouvé, mais il a pu être manqué : l’historique commence plus tard (`history_starts_later`), aucune connexion n’est enregistrée (`no_history`), des enregistrements ont été perdus (`records_lost`, avec les heures et les raisons), l’appareil avait plus de 20 000 lignes et seules les plus récentes ont été cherchées (`search_cut`), l’alerte venait d’un agent dont cette console ne connaît pas les réglages de capture (`agent_capture_not_known`), ou l’alerte est datée dans le futur (`clock_ahead`) |
 | `not_recorded` | rien n’était enregistré au moment où l’enregistrement a été fait : les lignes de connexion sont désactivées, non confirmées, pas encore décidées ou en pause (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), cette console ne compte pas de flux (`flows_off`), le DNS passif est désactivé (`passive_dns_off`), ou l’alerte n’a pas d’adresse (`no_address`) |
 
 Le fait que l’enregistrement était activé est lu au moment où l’enregistrement est fait, deux minutes après l’alerte ; un interrupteur basculé entre-temps n’est pas vu.
@@ -512,4 +515,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Activé (recommandé) : les choses courantes, comme une nouvelle adresse d’un fournisseur qu’un appareil utilise déjà, sont enregistrées comme des événements discrets, comptées dans le résumé quotidien et jamais poussées, au lieu de devenir des alertes. Rien n’est supprimé, et les événements risqués (correspondances avec des listes de menaces, DHCP pirate, balayages de ports, écritures industrielles et autres) ne sont jamais gardés discrets. Désactivé : chaque événement est levé comme une alerte, comme avant.
 * Désactivé par défaut. Quand il est activé, une alerte faible non acquittée qui ne s’est pas reproduite (même appareil, même type, même fournisseur) pendant le nombre de jours choisi est acquittée par le système, notée comme fermée automatiquement dans son historique, et peut être annulée. Les alertes moyennes et élevées, les types risqués et les alertes d’un incident ouvert ne sont jamais fermés ainsi.
 
-<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->
+<!-- source-sha256: f6859243ad444a968c09384459d6ab71ac66becf8ac7772d1aaa06535f820140 -->

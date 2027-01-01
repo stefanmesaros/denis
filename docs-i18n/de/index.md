@@ -24,7 +24,7 @@ springen (es funktioniert auch ohne JavaScript als gewöhnliches Formular: `/doc
 | Sehen, welche Namen jedes Gerät nachgeschlagen hat (Passive DNS) | [Passive DNS](passive-dns.md) |
 | In einer Liste durchsuchen, womit alle Geräte gesprochen haben: nach Adresse, Port, Transport, Richtung oder nachgeschlagenem Namen | [Datenverkehr](traffic.md) |
 | Sehen, mit welchen KI-Diensten Ihr Netzwerk spricht, entscheiden, welche erlaubt sind, dies in gespeicherten Berichten sehen und sehen, auf welchen Geräten ein KI-Server läuft (nur Namen und Byte-Zahlen, niemals Inhalte) | [KI-Sichtbarkeit](ai-visibility.md) |
-| Sehen, was zuerst zu beheben ist (exponierte Dienste, ausgemusterte Geräte online, fehlende Besitzer …) | [Erkennungsregeln › Befunde](detection-rules.md#befunde-bestehende-probleme-mit-behebung) |
+| Sehen, was zuerst zu beheben ist (exponierte Dienste, ausgemusterte Geräte online, fehlende Besitzer …) | [Reihenfolge der Arbeit](concepts.md#reihenfolge-der-arbeit), [Erkennungsregeln › Befunde](detection-rules.md#befunde-bestehende-probleme-mit-behebung) |
 | Genau wissen, welche Erkennungen es gibt und wie man sie einstellt | [Erkennungsregeln](detection-rules.md) |
 | Einen zusammengefassten Vorfall bearbeiten statt eines Dutzends einzelner Warnungen, mit einer Priorität, die sagt, was zuerst zu tun ist | [Vorfälle](incidents.md) |
 | Beschreiben, wie Ihr Netzwerk aufgeteilt sein soll, und benachrichtigt werden, wenn Datenverkehr eine Grenze überschreitet, die er nicht überschreiten sollte | [Zonen und Richtlinien](segmentation.md) |
@@ -41,6 +41,8 @@ springen (es funktioniert auch ohne JavaScript als gewöhnliches Formular: `/doc
 | Sehen, an welchem Switch-Port jedes Gerät angeschlossen ist (SNMP) | [Switches](switches.md) |
 | Vom DENIS-Server aus prüfen, ob ein Dienst antwortet: ein Ping, ein TCP-Port, eine DNS-Anfrage oder eine Webseite, und wann sein Zertifikat abläuft (experimentell) | [Dienstprüfungen](service-checks.md) |
 | Benachrichtigt werden, wenn sich die Konfiguration eines Cisco-Switches geändert hat und ob sie gespeichert wurde, oder teilweise die eines FortiGate, Palo Alto, MikroTik, UniFi oder Omada (nicht was geändert wurde oder wer; experimentell) | [Konfigurationsänderungen](config-changes.md) |
+| Erfahren, wenn jemand nach einer Adresse fragt, die nichts verwenden sollte (experimentell) | [Stille Ziele](quiet-targets.md) |
+| Konfigurationsdateien von Switches, Firewalls und Controllern beim Gerät aufbewahren, verschlüsselt | [Konfigurationsdateien](config-files.md) |
 | Aus den Accounting-Datensätzen Ihrer Switches oder RADIUS-Server sehen, wer an welchem Gerät angemeldet ist (802.1X, experimentell) | [RADIUS-Accounting](radius-accounting.md) |
 | Die Protokollzeilen (Syslog) von Switches, Firewalls und Linux-Hosts empfangen, sie als das sehen, was der Absender gemeldet hat, und über wiederholte fehlgeschlagene Anmeldungen oder eine Konfigurationsänderung benachrichtigt werden (experimentell, standardmäßig aus) | [Syslog-Empfang](syslog-input.md) |
 | Sehen, wie ausgelastet meine Switch-Ports sind, ihre Fehler und Neustarts, und benachrichtigt werden, wenn eine ausgewählte Verbindung ausfällt (experimentell) | [Switches › Port-Zustand](switches.md#portzustand-datenverkehr-fehler-und-neustarts-experimentell-460) |
@@ -53,6 +55,7 @@ springen (es funktioniert auch ohne JavaScript als gewöhnliches Formular: `/doc
 | Sichern und wiederherstellen, Demodaten laden, DENIS selbst überwachen, eine Installation dimensionieren | [Betrieb](operations.md) |
 | Logo, Farben und Tag-/Nachtmodus des Kunden auf dem Portal anbringen | [Branding](branding.md) |
 | DENIS aktuell halten (Änderungsprotokoll, jetzt oder später installieren, automatische Sicherung, entfernte Agenten, wenn GitHub nicht erreichbar ist) | [Aktualisierungen](updates.md) |
+| Auf 4.11 aktualisieren (die Datenbank, Reihenfolge der Aktualisierungen beim MSP und Einladungen, zweite Signatur) | [Upgrade auf 4.11](updates.md#upgrade-auf-411) |
 | Auf 4.6 aktualisieren (die Kopie, bevor die Datenbank geändert wird, automatische Reaktionen zurückgehalten, bis die Aktualisierung bestätigt ist, Zurückgehen ohne Wiederherstellung) | [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460), [Nie mitten in einer Durchsetzungsaktion](updates.md#nie-mitten-in-einer-durchsetzungsaktion) |
 | Auf 4.4 aktualisieren (die einseitige Änderung gespeicherter Geheimnisse, der Weg zurück, neue Regeln, die ausgeschaltet ankommen) und sehen, was 4.4.0 nicht kann | [Upgrade auf 4.4](updates.md#upgrade-auf-44), [Bekannte Grenzen in 4.4.0](updates.md#bekannte-grenzen-in-440) |
 | Auf 4.3 aktualisieren (was sich für Administratoren ändert, der abuse.ch-Schlüssel) und sehen, was 4.3.0 nicht kann | [Upgrade auf 4.3](updates.md#upgrade-auf-43), [Bekannte Grenzen in 4.3.0](updates.md#bekannte-grenzen-in-430) |
@@ -93,4 +96,4 @@ springen (es funktioniert auch ohne JavaScript als gewöhnliches Formular: `/doc
   einen **Mirror-/SPAN-Port** oder auf das Gateway
   (siehe [Konzepte › Sichtbarkeit](concepts.md#sichtbarkeit-was-von-wo-aus-gesehen-werden-kann)).
 
-<!-- source-sha256: 24ca00290f13969638a767db7ff77d4afecc90c808500152db7e7cf3b1db52bb -->
+<!-- source-sha256: 9cf29d3a258c0402bb09c926af7bad9278588c577b74f820a56f203945fb317b -->

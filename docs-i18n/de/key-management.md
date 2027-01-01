@@ -24,6 +24,12 @@ durchgesickert sein könnte, ein Administrator, der einen Schlüssel kannte, geh
 | **Hauptschlüssel** | Die Datei `secrets.key` im Datenverzeichnis, Modus `0600`, außerhalb jeder Datenbank | Öffnet den Datenschlüssel jedes Mandanten und einige Werte, die er selbst versiegelt (Authenticator-Apps der Operatoren und MSP-Verbindungsschlüssel im Control Store, das Relay-Token der MSP-Verbindung) | Alle Zugangsdaten der Integrationen und alle Authenticator-Apps jedes Mandanten müssen neu eingegeben werden. Inventar und Verlauf sind nicht betroffen. |
 | **Datenschlüssel** (einer je Mandant) | In der eigenen Datenbank dieses Mandanten, mit dem Hauptschlüssel verschlüsselt | Jedes Geheimnis dieses Mandanten | Ohne den Hauptschlüssel lässt er sich nicht wiederherstellen; mit dem Hauptschlüssel liegt er in der Datenbank |
 
+Der Schlüssel der gespeicherten [Konfigurationsdateien](config-files.md) (4.11.0) ist eines dieser Geheimnisse: Ein
+Wechsel des Datenschlüssels oder des Hauptschlüssels verschlüsselt diesen einen Schlüssel neu und lässt die Dateien,
+wie sie sind. Lässt er sich mit der vorhandenen `secrets.key` nicht öffnen, behält DENIS ihn und die Dateien, sagt es
+dort, wo die Dateien gezeigt werden, und lehnt einen Wechsel der Schlüssel ab, bis die richtige `secrets.key` wieder
+da ist oder die Dateien gelöscht sind.
+
 Bewahren Sie `secrets.key` getrennt von Ihren Datenbanksicherungen auf (nicht am selben Ort und nicht im selben Archiv).
 Sein Verlust ist der eine Verlust, den DENIS nicht reparieren kann. Zu den Formaten siehe
 [Sicherheit](security.md#das-format-der-geheimnisse-aktualisieren-44).
@@ -116,7 +122,9 @@ Sie `--without-missing` hinzu, wenn dieser Mandant keine hat. Ein Mandant, desse
 aktuellen `secrets.key` nicht öffnen lässt, wird nicht geöffnet, und in seiner Datenbank wird nichts geändert.
 
 Bei SQLite werden `rotate-master`, `migrate` und `downgrade-envelope` abgelehnt, solange DENIS auf der Datenbank
-läuft, und DENIS startet nicht, bis sie fertig sind (4.10.1).
+läuft, und DENIS startet nicht, bis sie fertig sind (4.10.1). Ab 4.11.0 werden sie auch auf einem Dateisystem ohne
+Dateisperren abgelehnt (einige Netzwerkfreigaben), wo DENIS nicht sagen kann, ob es läuft: siehe
+[Betrieb](operations.md#demodaten-und-ein-sauberer-neustart-alle-daten-löschen).
 
 **Auf einem PostgreSQL-Paar** (das Paar ist experimentell, wie in [Hochverfügbarkeit](high-availability.md)):
 
@@ -202,4 +210,4 @@ Fehler mitten darin ändert nichts, die Rotation des Hauptschlüssels kann unter
 Zustände werden abgelehnt, bevor etwas geschrieben wird. Nicht getestet: eine Rotation einer sehr großen Installation
 (beste Vermutung: Sekunden), der Ablauf für das Paar auf zwei echten Knoten.
 
-<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->
+<!-- source-sha256: b976f462f0d68697c5a7fd893c948d8d5f5eefaa8aafe68b413929bf8f8aaee8 -->

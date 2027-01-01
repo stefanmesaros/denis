@@ -219,8 +219,9 @@ Shown in Settings, This computer while the host helper answers.
 force (`update_running`), no
 backup being written (`backup_running`), no action on the network ending within 20 minutes and none being set up or released now
 (`action_expiring`); an action whose release failed is shown as a warning and does not refuse. On an
-installation with several tenants the actions of all of them count, because a restart stops them all; a tenant whose
-actions cannot be read is a warning (`tenant_actions_unknown`). A failed check refuses the
+installation with several tenants the actions of all of them count, because a restart stops them all; when the
+actions of a tenant cannot be read and none of the others ends, the check does not say "passed" but **"Could not be
+checked"** (`unknown`, reason `tenant_actions_unknown`; 4.11.0), which does not refuse. A failed check refuses the
 job with every reason (`host_precheck_failed`) and nothing is asked of the computer. The host helper adds its own: one job
 at a time (`helper_busy`) and no other package manager at work (`package_manager_busy`: a dpkg lock held, or apt, dpkg or
 unattended-upgrades running as root; a process of another user with such a name does not count).
@@ -301,7 +302,8 @@ submit button with its reasons. Where a person may not ask now, one sentence say
 
 **Checks before** a restart (DENIS; all listed, ADR 0019 section 5): no update of DENIS under way (`update_running`), no
 backup being written (`backup_running`), no action on the network ending within 20 minutes and none being set up or released now
-(`action_expiring`; an action whose release failed is a warning, since a restart may be the cure), and on the leader of a
+(`action_expiring`; an action whose release failed is a warning, since a restart may be the cure; "Could not be checked" when a
+tenant's actions cannot be read), and on the leader of a
 PostgreSQL pair the tick **"the other node takes over"** (`ha_leader`). That tick is offered only when the standby was
 seen in the last 3 minutes; otherwise the restart is refused (`ha_no_standby`), because nothing would take over. A
 standby that could take over leaves a note saying so once a minute. A restart of the computer also lists the 24-hour

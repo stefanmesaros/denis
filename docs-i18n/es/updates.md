@@ -10,7 +10,7 @@ desactivarlo): consulte [Actualizaciones de seguridad automáticas](#actualizaci
 ## Cómo funciona para usted
 
 1. Cada pocas horas DENIS pregunta a GitHub si existe una **versión publicada** más nueva. Si la hay, aparece una barra
-   bajo la cabecera: *«DENIS 2.52.0 está disponible. Novedades»* (todos la ven; solo los administradores pueden instalar).
+   bajo la cabecera: *«DENIS 4.11.0 está disponible. Novedades»* (todos la ven; solo los administradores pueden instalar).
 2. **Novedades** abre el registro de cambios y sus opciones:
    * **Instalar ahora**: una lista de progreso muestra cada paso; la página se recarga con la versión nueva.
    * **Programar**: elija una hora (por ejemplo, esta noche a las 03:00); DENIS instala entonces.
@@ -26,6 +26,28 @@ desactivarlo): consulte [Actualizaciones de seguridad automáticas](#actualizaci
 | Copiar | **Desde la 4.6.0, en SQLite la copia forma parte de la migración:** el programa nuevo, en su primer arranque y antes de cambiar nada, escribe una copia verificada de cada base de datos que está a punto de actualizar en la carpeta `backups` (`denis-before-<version>-<time>.db`, solo para el propietario; se conservan las cinco más recientes por carpeta; los inquilinos en `backups/tenants/<id>/`). Eso cubre todas las formas de actualizar (este botón, un paquete, una imagen de contenedor, una persona que sustituye el programa), y nada puede escribirse entre la copia y la actualización. El instalador solo comprueba antes que las copias quepan y, si no, no inicia la actualización: el doble del tamaño de cada base de datos (con su registro de escritura anticipada) que actualiza el programa nuevo, sumado para todas las bases de datos cuyas copias van al mismo disco; una base de datos que el programa nuevo no actualiza no necesita espacio. El programa nuevo vuelve a comprobarlo antes de cada copia: el doble del tamaño de la base de datos, o una vez cuando una actualización instalada por la 4.5.x ya tiene una copia de esa base de datos (consulte [Espacio libre para una actualización](#espacio-libre-para-una-actualización)). Si la copia no puede hacerse al arrancar, la base de datos **no** se actualiza y el arranque falla (el programa anterior sigue abriendo el archivo intacto); `DENIS_MIGRATE_WITHOUT_COPY=1` actualiza sin la copia, por su cuenta y riesgo (Estado lo indica). En PostgreSQL el instalador sigue haciendo un `pg_dump` antes del cambio (inquilinos: un archivo cada uno al lado; si uno de ellos falla, la actualización no empieza); una actualización hecha fuera del actualizador integrado no lo hace, así que hágalo usted. Las actualizaciones instaladas por la 4.5.x hacían la copia en el programa antiguo, como antes. |
 | Cambiar | El programa antiguo se conserva como `denis.previous`, el nuevo ocupa su lugar y DENIS se reinicia **en el mismo sitio** (mismo proceso, mismos argumentos). |
 | Confirmar | La actualización se da por hecha cuando la versión nueva lleva al menos un minuto en ejecución **y** sus partes obligatorias funcionan (consulte [Cómo se confirma una actualización](#cómo-se-confirma-una-actualización)); el tiempo por sí solo no la confirma. Hasta entonces (como máximo unos once minutos después de que la versión nueva haya terminado de arrancar) DENIS no inicia ninguna respuesta automática por sí mismo; consulte [Nunca en mitad de una acción de aplicación](#nunca-en-mitad-de-una-acción-de-aplicación). Si la versión nueva no arranca dos veces, **la versión anterior vuelve automáticamente**. Desde la 4.6.0 la base de datos se restaura desde su copia solo cuando la versión anterior no puede usar la actualizada ([Volver atrás sin restaurar](#volver-atrás-sin-restaurar-desde-la-460)); la consola le dice qué ha pasado. |
+
+### Dos firmas (4.11.0)
+
+Desde la 4.11.0 una versión lleva **dos** firmas en su lista de sumas de comprobación: la firma Ed25519 del proceso de
+publicación (`SHA256SUMS.sig`) y una poscuántica, **SLH-DSA-SHA2-256s** (FIPS 205; `SHA256SUMS.sig2`), que el creador
+de DENIS añade en una máquina propia después de compilar la versión. Las listas firmadas y la lista de versiones de
+usedenis.com reciben una copia con ambas (`lists-v2.json`, `latest-v2.json`).
+
+* **En la 4.11.0 decide la primera firma, como antes.** DENIS comprueba la segunda de cada versión que instala y dice
+  el resultado: en *Ajustes → Sistema → Actualizaciones*, en el registro y en `GET /api/update` (`second_signature`:
+  `good`, `missing`, `unread` o `bad`). Una versión que aún no la tiene, o cuya segunda firma no se verifica, se
+  instala igualmente. Si DENIS dice que una no se verificó, avise por favor al proyecto DENIS.
+* La 4.11.0 comprueba la primera firma de las listas y de la lista de versiones, y no lee las copias con ambas.
+* **Una versión posterior exigirá ambas**, de modo que ni un secreto de compilación filtrado ni la ruptura de un
+  algoritmo basten para darle un programa. Está previsto para la 4.11.1.
+* **El instalador informa de la segunda firma y nunca la exige**, y solo la comprueba cuando la máquina tiene OpenSSL
+  3.5 o posterior (las anteriores no conocen el algoritmo). Por eso instalar a mano siempre sigue siendo posible.
+* Mientras a la versión más reciente le falta aún alguno de sus archivos, la comprobación de actualizaciones ofrece la
+  última completa anterior, de modo que una versión que se está terminando no retiene la que usted puede instalar.
+* DENIS 4.10 y anteriores comprueban solo la primera firma y se actualizan a la 4.11.0 como siempre.
+* **Una copia propia de los archivos de la versión** (un espejo dentro de su red) no necesita nada nuevo para la
+  4.11.0. Añada `SHA256SUMS.sig2`, `lists-v2.json` y `latest-v2.json` antes de instalar una versión que los exija.
 
 ### Las dos claves de publicación
 
@@ -158,6 +180,14 @@ formato que tenía cada una entonces, y el reintento se atiene a eso:
 * Si el programa nuevo sigue siendo el que está en su sitio (no se pudo restaurar el antiguo, por ejemplo por un disco
   lleno), sigue en ejecución en lugar de reiniciarse; tras el tercer arranque fallido la reversión se abandona con una
   nota, como una reversión sin `denis.previous`.
+* **Cuando una base de datos no ha vuelto tras una reversión** (4.11.0). Una base de datos que se apartó y cuya copia aún
+  no se pudo poner en su sitio (un disco lleno, una copia que ya no está) detiene todo arranque, también cuando es la base
+  de datos de un solo inquilino: DENIS crearía allí una vacía. La nota nombra el sitio y el archivo con el que se conserva
+  la base de datos más nueva (`...failed-<time>`). Elimine la causa (libere espacio, vuelva a poner la copia donde la nota
+  la nombra) e inicie DENIS: la reversión continúa. Si la copia se ha perdido definitivamente, detenga DENIS y, o bien
+  ponga otra copia hecha por la versión anterior en el sitio de la base de datos, o bien siga con la versión más nueva:
+  devuelva su nombre al archivo conservado (y a su archivo `-wal`, si lo hay) e instale de nuevo el programa de la versión
+  más nueva.
 * **Revertir a una versión anterior a la 4.5.2.** Esos programas no conocen el marcador «restaurando» y lo eliminan en su
   primer arranque. Una base de datos que no se pudo devolver (la nota la nombra junto con su copia) no se reintenta
   entonces: restáurela a mano desde la copia nombrada en la nota antes de iniciar el programa antiguo.
@@ -196,7 +226,7 @@ actualización queda confirmada) cuando la versión en ejecución ha demostrado 
 
 | Modo | Se confirma cuando |
 |---|---|
-| Recolector (consola) | la consola responde a una petición en su propia dirección (desde la 4.10.1; hasta entonces bastaba un puerto abierto), la base de datos acepta una escritura y la captura no está caída en todas las interfaces. Una red silenciosa está sana: no se mira ningún recuento de tráfico. |
+| Recolector (consola) | la consola responde a una petición en su propia dirección (desde la 4.10.1; hasta entonces bastaba un puerto abierto) con una respuesta HTTP completa, por HTTPS cuando la sirve (desde la 4.11.0; una conexión que solo se cierra no es una respuesta), la base de datos acepta una escritura y la captura no está caída en todas las interfaces. Una red silenciosa está sana: no se mira ningún recuento de tráfico. |
 | En espera de un par | responde el respondedor de estado. |
 | Agente | el primer informe se entregó al maestro. |
 
@@ -215,7 +245,9 @@ actualización queda confirmada) cuando la versión en ejecución ha demostrado 
   se restaura nada; decida a mano si volver atrás (la nota indica los pasos). Una versión que se recupera más tarde se
   confirma.
 * La confirmación está ligada a la actualización para la que se inició (ambas versiones y las sumas registradas del
-  programa antiguo y del nuevo); nunca elimina el marcador de otra actualización.
+  programa antiguo y del nuevo); nunca elimina el marcador de otra actualización. Un marcador que está ahí y no se
+  puede leer no se toma por una actualización terminada (4.11.0): se queda y se vuelve a mirar. Un estado que no se
+  pudo escribir en `update-status.json` se escribe la próxima vez que se mira.
 * **Hasta la confirmación, DENIS no inicia ninguna respuesta automática por sí mismo** (retención (b), consulte
   [Nunca en mitad de una acción de aplicación](#nunca-en-mitad-de-una-acción-de-aplicación)); las liberaciones y los
   vencimientos se ejecutan, y una persona puede seguir bloqueando salvo que volver atrás desde la actualización vaya a
@@ -405,6 +437,25 @@ cliente no puede cambiarlo). Los agentes de un cliente lo siguen igual que los a
 el administrador del cliente guarde un modo en su consola; su modo guardado siempre prevalece, y la consola muestra qué
 modo heredan mientras no haya ninguno guardado.
 
+## Actualizar a la 4.11
+
+* **Haga primero una copia de seguridad.** La base de datos recibe dos tablas nuevas (esquema 92). En SQLite la 4.6.0
+  y posteriores todavía la abren ([Volver atrás sin restaurar](#volver-atrás-sin-restaurar-desde-la-460)); en
+  PostgreSQL una versión más antigua la rechaza hasta que se hayan hecho los pasos de
+  [Operaciones](operations.md#volver-atrás-de-la-v92).
+* **MSP: primero su propia consola, después los clientes y los agentes.** Un cliente con la 4.11.0 empareja solo con
+  una invitación (`dml3.`) y solo por `https://`. `denis msp customer add` crea ahora una invitación: un script que
+  lea su salida encuentra otro código. Los vínculos que existen siguen funcionando ([Gestión de
+  MSP](msp-management.md)).
+* **Un MSP con Acceso completo puede leer los [archivos de configuración](config-files.md) guardados**, con las
+  contraseñas que contienen.
+* **Agentes:** actualícelos también, para que sus sitios tengan el reconocimiento de DNS y de los demás protocolos por
+  el contenido y la vigilancia de los objetivos silenciosos.
+* **Las puntuaciones EPSS ya no vienen con DENIS.** No hay ninguna hasta la primera descarga diaria
+  ([detalles](detection-rules.md#versiones-de-software-fin-de-soporte-y-exploits-conocidos)).
+* **Desactivado hasta que usted lo active:** la regla `bittorrent_use`, los [objetivos silenciosos](quiet-targets.md)
+  (Experimental) y las [copias cifradas](operations.md#copia-de-seguridad-y-restauración).
+
 ## Actualizar a la 4.4
 
 Haga una copia de la base de datos de DENIS y del archivo `secrets.key` antes de actualizar; la actualización hace también
@@ -496,7 +547,9 @@ actualización. Lea esto antes de actualizar una instalación de producción:
 
 ## Límites conocidos en la 4.3.0
 
-Lo que la 4.3.0 no hace, o no ha demostrado, para que nada de esto le sorprenda:
+Lo que la 4.3.0 no hacía o no había demostrado. Versiones posteriores cambiaron varias de estas cosas (el conector
+Cisco Catalyst 9800 y los espacios de direcciones declarados llegaron con la 4.4, por ejemplo); la página de cada
+función dice lo que vale ahora.
 
 * **No está en la 4.3.0:** Cisco Catalyst 9800 y otros controladores inalámbricos (solo se leen UniFi y Meraki); espacios
   de direcciones y VRF (la misma dirección en dos dominios de enrutamiento: *Redes separadas* cubre solo las interfaces de
@@ -745,4 +798,4 @@ pequeño botón (i) junto a la etiqueta que explica; «Más en la documentación
   desactivadas, no les pasa nada hasta que pulse Actualizar para un agente en Sitios. Un agente siempre se lleva a la
   versión de este maestro, nunca más allá, y comprueba él mismo la firma de cada versión antes de instalar nada.
 
-<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->
+<!-- source-sha256: f013a9a5813a87243a5ea4725d78ca5cf316137a34e71327f2cbb8660e2c0f51 -->

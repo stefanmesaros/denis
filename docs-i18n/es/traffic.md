@@ -356,8 +356,10 @@ En **Conexiones recientes**, la columna *Otro extremo* tiene tres líneas: la pr
 dirección, la bandera del país, la organización (por ejemplo, *Cloudflare, Inc.*) y el número de AS; debajo, los nombres
 de la dirección, cada uno **una sola vez**, con una pequeña etiqueta: *rDNS* (el nombre que su propietario publica para
 la dirección) o *consultado* (un nombre que este dispositivo preguntó al DNS y obtuvo esta dirección en la respuesta); un
-nombre que es ambas cosas se muestra una vez con las dos etiquetas. La tercera línea contiene **Block this
-connection...** e *Iniciada por*. Las columnas de esta tabla tienen anchos ajustables, el mismo control que en esta página
+nombre que es ambas cosas se muestra una vez con las dos etiquetas. La tercera línea contiene **Bloquear
+esta conexión…** e *Iniciada por*. **Bloquear esta conexión…** abre el plan con el protocolo y el puerto de la fila
+(4.11.0). Donde DENIS conoce un puerto pero no si es TCP o UDP, el plan dice que el puerto se omite y que se abarca
+cualquier puerto hasta que usted elija uno de los dos. Las columnas de esta tabla tienen anchos ajustables, el mismo control que en esta página
 (arrastre el borde derecho de un encabezado, doble clic para ajustar; se guardan para usted en este navegador).
 
 ## Datos de demostración
@@ -385,4 +387,4 @@ Faltan una columna de Duración y otra de Fin (el detalle del registro muestra a
 terminó una línea (la API tiene `end`) y para el protocolo por contenido (la API tiene `proto_name`), y las líneas de
 conexión en la sección Tráfico propia de un dispositivo.
 
-<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->
+<!-- source-sha256: 40e3a2d1a11e5378259ba9c508b868f02e36bdcdbd9ad6390a6583925789c874 -->

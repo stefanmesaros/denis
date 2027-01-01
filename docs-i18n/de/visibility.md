@@ -123,6 +123,12 @@ des Fensters, bei anderen Warnungen die Erfassungszeit, bis zu der DENIS analysi
 
 Eine Erfassungsquelle wird gemeldet, wenn mindestens 1 % ihrer Pakete betroffen sind und mindestens 100 Frames.
 
+## Promiscuous-Modus abgelehnt
+
+Lehnt der Treiber einer Mirror-Schnittstelle den Promiscuous-Modus ab, sieht DENIS dort nur Broadcasts und den Verkehr des eigenen
+Computers, und die Zustandsseite sagt das (4.11.0). Verwenden Sie eine andere Netzwerkkarte oder erlauben Sie bei einer virtuellen
+Maschine den Promiscuous-Modus auf ihrem virtuellen Switch.
+
 ## Receive-Offload
 
 Eine Netzwerkkarte mit Receive-Offload (GRO oder LRO) fasst mehrere Pakete zu einem großen Frame zusammen, bevor DENIS
@@ -247,4 +253,4 @@ warnt, wenn er seit mehr als 15 Minuten still ist.
 Netze, die VLANs, die Befunde mit Text, Werten und dem Link zu diesem Leitfaden sowie den Verlauf. Ein Token
 braucht den Bereich Netzwerk, um ihn zu lesen.
 
-<!-- source-sha256: 026d88d28c7d271cee70b384e6e2d095e10d4ab1a0e28b5184acf64c0a236796 -->
+<!-- source-sha256: 9eb00ec57570d3c1d1a9f9fb982b0928ddd62268198ce402a0ff58aed945897d -->

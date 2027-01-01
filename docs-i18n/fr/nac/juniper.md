@@ -73,7 +73,7 @@ Comportements qui sont des faits du fournisseur non prouvés (marqués **[verify
 * Seul le carnet d’adresses **global** est modifié.
 * Le trafic entre deux appareils du même sous-réseau ne passe pas par le pare-feu, et aucune politique sur celui-ci ne l’arrête.
 * La politique est placée uniquement en première position de la paire de zones. Aucun autre point d’ancrage n’est proposé.
-* La candidate est partagée : tant que DENIS détient le verrou, personne d’autre ne peut valider, et il la détient pendant la durée de la modification (de quelques secondes à une minute ou deux sur un commit lent).
+* La candidate est partagée : tant que DENIS détient le verrou, personne d’autre ne peut valider, et il la détient pendant la durée de la modification (de quelques secondes à une minute ou deux sur un commit lent). Une levée fait un commit aussi. La fenêtre Réagir, le plan et la levée le disent (4.11.0).
 * Dans un cluster de châssis, le commit va à tout le cluster ; DENIS ne regarde pas les nœuds.
 * NAT : Junos compare les politiques après le NAT statique et de destination et avant le NAT source.
 
@@ -137,4 +137,4 @@ Documenté à partir du code ; non essayé sur un SRX.
   confirmation est arrivé, le SRX peut encore reprendre la modification ; tant que ce délai n’est pas écoulé, la
   vérification répond « impossible à dire ».
 
-<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->
+<!-- source-sha256: c16a8c8c89ff6e0cba332541eef4647b10b5b5dc05d2a42891afdf89f788ce41 -->

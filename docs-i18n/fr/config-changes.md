@@ -12,7 +12,10 @@ Le degré de certitude de chaque affirmation de cette page :
 
 ## Ce qu’il fait et ce qu’il ne fait pas
 
-* **Niveau 1 : que cela a changé, pas quoi.** La console dit, sur chaque vue, « DENIS peut dire quand la configuration a changé, pas ce qui a changé. » (confirmé). Stocker les configurations et montrer la différence entre deux d’entre elles (niveau 2) **n’est pas développé** dans la 4.6.0.
+* **Niveau 1 : que cela a changé, pas quoi.** La console dit, sur chaque vue, « DENIS peut dire quand la configuration
+  a changé, pas ce qui a changé. » (confirmé). Récupérer les configurations sur un appareil et montrer la différence
+  entre deux d’entre elles (niveau 2) **n’est pas développé**. À partir de la 4.11.0, vous pouvez conserver un fichier
+  que vous avez enregistré vous-même : [Fichiers de configuration](config-files.md).
 * **Aucun texte de configuration, aucune commande, aucun nom d’utilisateur.** Rien de ce que l’appareil envoie au-delà de quelques horodatages n’est stocké. La table d’historique Cisco, qui nomme aussi l’utilisateur d’une modification, n’est pas lue, parce qu’un nom d’utilisateur est une donnée personnelle (confirmé : un événement ne contient que des nombres d’horodatage bruts et un indicateur disant si DENIS lui-même a modifié un port sur ce commutateur pendant ce temps).
 * **Lecture seule.** DENIS envoie des requêtes `GET` avec l’identifiant de lecture du commutateur, comme pour l’état des ports. Rien n’est écrit sur le commutateur (confirmé).
 * **Cisco uniquement parmi les commutateurs dans la 4.6.0.** Les horodatages ne sont demandés qu’à un commutateur que DENIS reconnaît comme Cisco. Une autre marque affiche « non pris en charge » et rien n’est affirmé (confirmé). Un FortiGate n’est surveillé **qu’en partie**, voir [FortiGate : une surveillance partielle](#fortigate--une-surveillance-partielle) ; un pare-feu Palo Alto par ses commits, voir [Palo Alto : les commits et les modifications qui en attendent un](#palo-alto--les-commits-et-les-modifications-qui-en-attendent-un) ; un routeur MikroTik par son propre historique, voir [MikroTik : l’historique des modifications du routeur](#mikrotik--lhistorique-des-modifications-du-routeur) ; un contrôleur UniFi **en partie**, par ce qu’il pousse à ses appareils, voir [UniFi : la configuration poussée vers un appareil](#unifi--la-configuration-poussée-vers-un-appareil) ; un contrôleur Omada par le journal d’audit de son site, voir [Omada : le journal d’audit du site](#omada--le-journal-daudit-du-site).
@@ -233,4 +236,4 @@ Confirmé (les tests de DENIS, contre un faux commutateur sur 127.0.0.1) : chaqu
 
 Non développé : stocker les configurations, montrer ce qui a changé, nommer qui l’a changé, d’autres marques (un FortiGate n’est surveillé qu’en partie, un pare-feu Palo Alto par ses commits, un routeur MikroTik avec RouterOS 7 par son historique, un contrôleur UniFi en partie par ce qu’il pousse à ses appareils, un contrôleur Omada par le journal d’audit de son site, voir ci-dessus ; RouterOS 6 n’est pas pris en charge), et une règle de détection « modification de configuration inattendue ».
 
-<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->
+<!-- source-sha256: 6d1c531f8180e5613c1bd8f2eaac90c1af30a6bd31cf333855238c78f1033346 -->

@@ -31,7 +31,12 @@ Un ASA no tiene configuración candidata. **Cada orden surte efecto en la config
 
 ### `write memory`
 
-DENIS **no** ejecuta `write memory` de forma predeterminada. Sus cambios viven solo en la configuración en ejecución, así que una recarga del ASA los elimina, lo que conviene a una acción que termina sola. `write memory` guarda todos los cambios sin guardar del ASA, incluidos los cambios que otros administradores no han terminado, así que DENIS no lo hace por usted salvo que lo pida.
+DENIS **no** ejecuta `write memory` de forma predeterminada. Sus cambios viven solo en la configuración en ejecución,
+así que una recarga del ASA los elimina, lo que conviene a una acción que termina sola. `write memory` guarda todos
+los cambios sin guardar del ASA, incluidos los cambios que otros administradores no han terminado, así que DENIS no lo
+hace por usted salvo que lo pida. Tras una liberación DENIS mira la configuración guardada y avisa cuando un reinicio
+devolvería el bloqueo: solo cuando un grupo guardado o una línea de denegación guardada y activa sigue usando el
+objeto (4.11.0; un objeto por sí solo no bloquea nada).
 
 Si marca *Guardar la configuración tras cada cambio (write memory)*, DENIS ejecuta `write memory` después de un cambio y después de su retirada, y el plan dice que esto guarda además todo lo demás que esté sin guardar. Un guardado que falla no deshace el cambio: la acción sigue en vigor y el guardado fallido es un paso de su detalle. En el modo de contextos múltiples, el guardado es el del propio contexto.
 
@@ -72,7 +77,14 @@ Un nombre de usuario (configuración sin secreto), una contraseña (`nac.asa.pas
 
 La fila del libro se escribe antes de que cambie nada (`unconfirmed`), la entrada de auditoría antes de tocar el conector, y cada orden es un paso. Una liberación o un final automático retiran por nombre y marcador y vuelven a leer la configuración; si el ASA rechaza, la acción sigue activa y DENIS lo vuelve a intentar, con esperas crecientes, y se lo dice.
 
-La comprobación periódica de las acciones activas (4.6.1) lee el ASA de la misma forma. Una línea de denegación que sigue en la lista pero ya no está arriba, o ya no es como DENIS la escribió (por ejemplo con `log` o `inactive` añadidos), y un objeto de DENIS que sigue en el grupo de bloqueo pero cuya dirección o marcador se cambió, mantienen la acción activa y se muestran como cambiados fuera de DENIS; la liberación igualmente los retira. Solo cuando no queda ningún comentario ni línea de denegación de la acción (un flujo), o el grupo ya no contiene el objeto de DENIS (una pertenencia), se cierra la acción como retirada fuera de DENIS. Una lista de acceso o un grupo que no se puede leer, o no se encuentra con su nombre, es *no determinable*, nunca *retirado*.
+La comprobación periódica de las acciones activas (4.6.1) lee el ASA de la misma forma. Una línea de denegación que
+sigue en la lista pero ya no está arriba, o ya no es como DENIS la escribió (por ejemplo con `log` o `inactive`
+añadidos), y un objeto de DENIS que sigue en el grupo de bloqueo pero cuya dirección o marcador se cambió, mantienen
+la acción activa y se muestran como cambiados fuera de DENIS; desde la 4.11.0 lo mismo vale para una línea de
+denegación cuyos objetos de dirección se cambiaron, y un bloqueo así no se comunica como en vigor; la liberación
+igualmente los retira. Solo cuando no queda ningún comentario ni línea de denegación de la acción (un flujo), o el
+grupo ya no contiene el objeto de DENIS (una pertenencia), se cierra la acción como retirada fuera de DENIS. Una lista
+de acceso o un grupo que no se puede leer, o no se encuentra con su nombre, es *no determinable*, nunca *retirado*.
 
 Los objetos y líneas que llevan el marcador de su instalación de DENIS pero no pertenecen a ninguna acción activa (por ejemplo, después de restaurar la base de datos) se enumeran como huérfanos, con un botón para retirarlos. Los objetos con la etiqueta de otra instalación, y todo lo que no lleve el marcador, nunca se enumeran como de DENIS ni se retiran.
 
@@ -133,4 +145,4 @@ sigue en el ASA, o cuya lista de acceso se lee vacía mientras los objetos del f
 renombrados o reconstruidos), no retira nada y no queda «liberada»: la acción sigue abierta (*El cortafuegos ya no tiene el grupo …*,
 *El cortafuegos ya no tiene la lista de acceso …*). La relectura de una liberación así es «no determinable».
 
-<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->
+<!-- source-sha256: ed09014ebf9aed0e495d221a4f4c7ed5bfe8b836eeec034be497591baf2e4d23 -->

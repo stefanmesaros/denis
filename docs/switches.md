@@ -836,7 +836,8 @@ of any one table). Which of these a given switch offers is **best guess**: the i
 The console shows the figure with the source that answered (`GET /api/switches/{id}/device-health` names it under
 `sources`). A figure the switch does not offer is "Not offered by this switch" and nothing is judged. A figure that
 could not be read this time (the time ran out, the switch went silent) is "not known": an open mark goes grey and a clear
-one stays clear. Neither is ever shown as 0 %, and neither says the switch is down.
+one stays clear. Neither is ever shown as 0 %, and neither says the switch is down. Since 4.11.0 a processor table longer
+than the 256 rows DENIS reads is "not known" too: a figure over a part of the processors would not be the switch's.
 
 **Reading a table raises the switch's processor load** (documented by Cisco for large SNMP tables; best guess for other
 makes), so a figure taken during a reading includes DENIS's own reading. That is why the 5-minute figure is preferred and

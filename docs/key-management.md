@@ -21,6 +21,11 @@ who knew a key leaves, or a disk is lost.
 | **Master key** | The file `secrets.key` in the data directory, mode `0600`, outside every database | Opens the data key of every tenant, and a few values it seals itself (operator authenticator apps and MSP link keys in the control store, the MSP link's relay token) | Every integration credential and authenticator app of every tenant has to be entered again. The inventory and history are not affected. |
 | **Data key** (one per tenant) | In that tenant's own database, encrypted by the master key | Every secret of that tenant | It cannot be recovered without the master key; with the master key it is in the database |
 
+The key of the stored [configuration files](config-files.md) (4.11.0) is one of those secrets: changing the data key or the
+master key encrypts that one key again and leaves the files as they are. When it does not open with the present
+`secrets.key`, DENIS keeps it and the files, says so where the files are shown, and refuses a change of the keys until the
+right `secrets.key` is back or the files are deleted.
+
 Keep `secrets.key` apart from your database backups (not in the same place or archive). Losing it is the one loss DENIS
 cannot repair. See [Security](security.md#upgrading-the-secret-format-44) for the formats.
 
@@ -105,7 +110,8 @@ lost with it. Put the database back, or add `--without-missing` when that tenant
 not open with the current `secrets.key` is not opened, and nothing in its database is changed.
 
 On SQLite, `rotate-master`, `migrate` and `downgrade-envelope` are refused while DENIS runs on the database, and DENIS
-does not start until they are done (4.10.1).
+does not start until they are done (4.10.1). From 4.11.0 they are also refused on a file system without file locks (some
+network shares), where DENIS cannot tell whether it runs: see [Operations](operations.md#demo-data-and-starting-clean-erase-all-data).
 
 **On a PostgreSQL pair** (the pair is Experimental, as in [High availability](high-availability.md)):
 

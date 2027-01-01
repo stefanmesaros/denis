@@ -42,7 +42,7 @@ Une correspondance d’objet dynamique n’est qu’une adresse : elle n’a ni 
 Une modification de la configuration du FMC ne fait rien sur un appareil tant qu’une tâche de déploiement ne la pousse pas, et **un déploiement emporte chaque modification en attente sur les appareils qu’il nomme, qui que ce soit qui l’ait faite, et affecte chaque appareil qui y figure.** C’est le fait le plus important concernant les groupes réseau et les règles sur un FMC, et DENIS traite le déploiement comme une partie de l’action, et non comme une note de bas de page :
 
 * **DENIS refuse de déployer tant que quelqu’un d’autre a des modifications en attente.** Avant la première écriture, il lit les modifications en attente des appareils que vous avez listés (`deployabledevices` et `pendingchanges`, qui a fait chacune) et refuse quand l’une appartient à un autre compte. S’il ne peut pas lire qui les a faites, il refuse aussi. Il les relit juste avant de déployer. Votre propre travail DENIS antérieur inachevé, fait avec le même compte FMC, ne compte pas.
-* **Le déploiement est attendu.** DENIS lance la tâche et interroge son état pendant dix minutes au plus. L’action reste *en attente* pendant qu’il attend, et les étapes enregistrent la durée.
+* **Le déploiement est attendu.** DENIS lance la tâche et interroge son état pendant dix minutes au plus, pour une levée aussi. La fenêtre Réagir, le plan et la levée le disent (4.11.0). L’action reste *en attente* pendant qu’il attend, et les étapes enregistrent la durée.
 * **Un déploiement n’est jamais présumé.** L’action n’est *appliquée* que quand la tâche a signalé une réussite, que les appareils listés ne montrent rien en attente, et que la configuration se relit telle que DENIS l’a écrite. Une tâche encore en cours quand l’attente se termine, ou dont la réponse est perdue, laisse l’action *non confirmée* : elle reste active, expire comme les autres, et une vérification ou une levée ultérieure la règle.
 * **Un déploiement qui échoue ne publie rien.** DENIS supprime ses propres objets en attente (aucun déploiement n’est nécessaire pour cela, puisque rien n’a été déployé). L’action se termine en *échec*. Si même ce retrait est refusé, elle se termine *partielle* et reste levable.
 * **La levée** déploie de nouveau le retrait quand quelque chose de l’action a pu atteindre les appareils (un déploiement qui s’est terminé sans réponse utilisable compte). Une levée qui a besoin d’un déploiement alors qu’un autre administrateur a des modifications en attente **ne change rien et reste active**, bruyamment, et est retentée plus tard.
@@ -201,6 +201,8 @@ Documenté d’après le code ; pas essayé sur un vrai FMC sauf mention contrai
   (non essayé sur un FMC) : le groupe liste l’hôte sous son nouveau nom.
 * **Objets orphelins :** quand le déploiement d’un objet retiré échoue, l’objet reste dans la liste comme « retrait non
   déployé », et le retirer de nouveau répète le déploiement. Sans liste d’appareils, une règle, ou un hôte qui est
-  dans le groupe, n’est pas retirée.
+  dans le groupe, n’est pas retirée. Depuis la 4.11.0, le retrait est refusé tant qu’une modification faite par DENIS (de
+  cet objet ou d’une autre action : le FMC montre les deux sous le même groupe ou la même politique) attend son déploiement
+  sur un appareil qui n’est pas dans la liste du connecteur. Déployez vers cet appareil ou ajoutez-le, puis réessayez.
 
-<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->
+<!-- source-sha256: c88260b9582815b22544408461691c6c1edcc3bc3486190ce6aa342de27ba93e -->

@@ -102,7 +102,9 @@ y vsys cuentan como uno: sus bloqueos son de DENIS unos para otros, nunca ajenos
 un commit: un grupo dinámico es un conjunto de direcciones y no puede expresar un solo flujo. **Bloquear una conexión, y todo método que
 haga commit (los grupos estáticos de bloqueo y de cuarentena), dice en su tarjeta del diálogo Responder y en el diálogo del plan que necesita un
 commit y tarda minutos en un PA-220, y remite a *Bloquear dispositivo* con el grupo dinámico (sin commit, segundos) para una contención
-rápida (4.2).**
+rápida (4.2).** Desde la 4.11.0, *Bloquear conexión* lleva «(commit, puede tardar minutos)» en su nombre, como los demás. La
+liberación de una acción así también necesita un commit y tarda lo mismo; el diálogo de liberación y la lista de respuestas activas lo
+dicen mientras la acción se aplica o se retira.
 
 **Riesgo residual.** Una etiqueta es un nombre: cualquiera con la API puede registrar o retirar `denis-blocked-<id>`. DENIS lo nota en su
 siguiente comprobación y nunca retira una etiqueta que no registró. Cuando DENIS encuentra de nuevo ahí su etiqueta perdida puesta por otra persona, la
@@ -446,4 +448,4 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 * **Bloqueos de flujo y de dirección web:** que falte una de varias reglas en la configuración en ejecución es una
   desviación.
 
-<!-- source-sha256: fea3ec1fc77ca638feeb28950ea5079f197f4138002a960850ebb81799d524fa -->
+<!-- source-sha256: 5daa62028f08185d838a96db7994d97796ca0d6a7f3d2672887c0c3f9b1d418a -->

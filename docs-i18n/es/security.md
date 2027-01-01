@@ -35,7 +35,7 @@ ellas le dice a nadie cómo lo usa.
 | comprobación de actualizaciones, alternativa | `usedenis.com`, solo cuando no se puede llegar a GitHub; ve su dirección y la versión pedida, nada más | con la comprobación de actualizaciones, solo mientras falla GitHub | *Ajustes → Sistema → Actualizaciones → Si GitHub no está disponible, probar usedenis.com* (activado de forma predeterminada), o `--no-update-check` |
 | base de datos GeoIP (DB-IP Lite) | `db-ip.com` | mensualmente | *Ajustes → Captura → Inteligencia de red* (actualización automática desactivada, o su propio archivo MMDB) |
 | fechas de fin de soporte | `endoflife.date` | semanalmente | *Ajustes → Datos → Versiones de software* |
-| vulnerabilidades explotadas conocidas | CISA, NVD, FIRST.org (EPSS) | semanalmente | *Ajustes → Datos → Versiones de software* |
+| vulnerabilidades explotadas conocidas, y el archivo de todas las puntuaciones EPSS (un interruptor propio) | `www.cisa.gov`, `services.nvd.nist.gov`; el archivo de FIRST desde `epss.empiricalsecurity.com` | a diario; cada semana o cada mes donde esté así configurado (los ajustes guardados antes de la 4.11.0 conservan su intervalo) | *Ajustes → Datos → Versiones de software* |
 | consultas de nombres de direcciones externas (DNS inverso) | el resolutor que usted defina (`1.1.1.1` de forma predeterminada); llega a saber la dirección consultada | cuando un dispositivo habla con una dirección pública no consultada antes, y cada 5 minutos para las direcciones públicas más usadas de la última hora cuya respuesta en caché ya no es reciente (como máximo 500) | *Ajustes → Captura → Inteligencia de red* (desactivado, o su propio resolutor) |
 
 La página Estado también pregunta al resolutor propio de este ordenador por `example.com`, como máximo cada 5 minutos,
@@ -67,7 +67,19 @@ no un valor silencioso.
   servidor se guardan junto a la base de datos, legibles solo por el usuario de DENIS: proteja la carpeta y sus copias de
   seguridad. Los agentes fijan la CA del maestro con `--master-ca`; no hay ninguna opción para saltarse las comprobaciones de
   certificados.
-* **El canal del agente al maestro está cifrado** (TLS 1.2/1.3) y autenticado en ambos sentidos de forma predeterminada: el
+* **Intercambio de claves poscuántico (4.11.0).** Los agentes, el enlace con el MSP y la consola acuerdan sus claves
+  con **X25519MLKEM768** (TLS 1.3): el X25519 clásico y ML-KEM-768 (FIPS 203) juntos, de modo que una conexión grabada
+  sigue cerrada mientras no se rompan ambos. DENIS lo ofrece primero, también para sus propias descargas; un navegador
+  que lo conoce lo usa. Lo que sigue siendo clásico: las conexiones con los equipos de red (conectores, SNMP, sondas),
+  el envío de correo y la lectura de un directorio (LDAP), y los programas anteriores a la 4.11.0 en cualquiera de los
+  extremos. Algunos cortafuegos descartan el primer mensaje, que es más grande; cuando no vuelve nada, DENIS lo
+  intenta de nuevo con el intercambio clásico, lo recuerda un día para ese destino y lo dice: la página *Sitios* para
+  cada agente, las páginas del MSP para cada cliente y para el enlace, *Ajustes, Sistema* para su navegador, y Estado.
+  Con un certificado que no se verifica nunca se reintenta. PostgreSQL, la exportación a SIEM y el inicio de sesión
+  único hacen lo mismo (una línea del registro dice cuándo retrocedieron). Los certificados y las firmas dentro de TLS
+  siguen siendo clásicos en todas partes (nadie puede falsificarlos después a partir de una grabación).
+* **El canal del agente al maestro está cifrado** (TLS 1.2/1.3; la 4.11.0 cuenta allí el TLS 1.2 y lo muestra en
+  Estado, una versión posterior lo rechazará) y autenticado en ambos sentidos de forma predeterminada: el
   agente comprueba el certificado del maestro contra la CA que le dé (`--master-ca`; no hay forma de saltarse la
   comprobación), y el maestro solo acepta el propio token de portador del agente. Un agente **rechaza una dirección de maestro
   `http://` sin cifrar** salvo que sea esta máquina, o que usted pase `--allow-plain-http` para una VPN o túnel de confianza:
@@ -141,7 +153,7 @@ no un valor silencioso.
 ## Cuánto dura una sesión
 
 Una sesión termina tras 12 horas sin actividad, y siempre tras 7 días. Normalmente una consola abierta cuenta como activa,
-porque sus listas se actualizan solas. *Ajustes, Seguridad del inicio de sesión, Las actualizaciones automáticas no cuentan
+porque sus listas se actualizan solas. *Ajustes, Inicio de sesión y seguridad, Las actualizaciones automáticas no cuentan
 como actividad* (4.10.1, desactivado de forma predeterminada) cambia eso: solo cuenta lo que una persona hace en la página,
 así que un equipo que alguien dejó con la consola abierta queda con la sesión cerrada tras 12 horas. Déjelo desactivado para
 una pantalla en la pared. La consola marca las solicitudes que envía por sí misma; quien robara una cookie de sesión no lo
@@ -499,8 +511,10 @@ prueba primero en un dispositivo que pueda permitirse perder.
 
 Una actualización se instala solo si la lista de sumas de comprobación de la versión lleva una firma válida de una de
 las dos claves de publicación del proyecto, integradas en el programa (la clave principal, o la clave de reserva
-guardada sin conexión por si la principal se filtra: [Actualizaciones](updates.md#las-dos-claves-de-publicación)). Eso vale
-para todo origen: GitHub, el servidor alternativo `usedenis.com` (usado solo cuando no se puede llegar a GitHub; ve su
+guardada sin conexión por si la principal se filtra: [Actualizaciones](updates.md#las-dos-claves-de-publicación)).
+Desde la 4.11.0 se comprueba una segunda firma, hecha con otro algoritmo y otra clave, y se muestra su resultado;
+todavía no se exige ([Dos firmas](updates.md#dos-firmas-4110)). La regla vale para todo origen: GitHub, el servidor
+alternativo `usedenis.com` (usado solo cuando no se puede llegar a GitHub; ve su
 dirección y nada más, y puede desactivarse) y, para un agente, el maestro que le entrega una versión. Un maestro no
 puede hacer que un agente ejecute código sin firmar: el agente verifica él mismo la versión con su propia copia de la
 clave, rechaza cualquier cosa que no sea estrictamente más nueva que su propia versión y lo rechaza todo si se inició
@@ -618,6 +632,28 @@ desactivada hasta que uno de sus administradores se empareja con ella, y las pro
   dominio de portal separado (consulte la página), y dé a todo técnico, incluidos los de solo visualización, un segundo factor.
   Abrir un cliente muestra una página que dice quién abre qué y necesita un clic, así que un enlace no puede empujarse al
   navegador de otra persona.
+
+## Archivos de configuración guardados (4.11.0)
+
+Un administrador puede guardar en DENIS [archivos de configuración](config-files.md) de switches, cortafuegos y
+controladores. Esos archivos contienen contraseñas y claves, así que:
+
+* solo un administrador de toda la instalación puede guardar, descargar o eliminar uno, desde la propia página de la
+  consola; un token de API, un asistente de IA y una consola sin inicio de sesión no pueden. Una descarga y una
+  eliminación necesitan de nuevo la contraseña (o un inicio de sesión, o un segundo factor, de los últimos 10
+  minutos);
+* **un MSP con Acceso completo tiene los mismos derechos y puede leer las configuraciones guardadas.** No hay un
+  interruptor aparte: decide el nivel. Los archivos de un cliente cuya consola aloja un MSP los pueden leer del mismo
+  modo los técnicos de ese MSP con el rol de administrador;
+* la entrada de auditoría de una descarga se escribe antes de que salga el contenido; sin la entrada no hay archivo;
+* un archivo está cifrado (AES-256-GCM) con una clave propia, que está cifrada como cualquier otro secreto. Quien
+  tenga una copia de la base de datos **y** `secrets.key` puede leer los archivos. Están en cada copia de seguridad,
+  cifrados;
+* ningún contenido está en un archivo de registro, en el registro de auditoría, en el paquete de diagnóstico, en un
+  informe ni en una exportación, y la conexión de un MSP no conserva un archivo descargado en su memoria de
+  respuestas.
+
+Lo que no protege: un archivo que se descargó es un archivo corriente en ese ordenador.
 
 ## Texto de la red
 
@@ -855,7 +891,8 @@ correo electrónico.
   al iniciar sesión. Deshabilite también la cuenta en DENIS: eso termina sus sesiones, sus claves de acceso y su
   contraseña, y los tokens de API que creó la persona dejan de funcionar.
   Desde la 4.10.1, *Las cuentas vinculadas al proveedor inician sesión solo con inicio de sesión único* (Ajustes,
-  Inicio de sesión único; desactivado de forma predeterminada) rechaza las claves de acceso y las contraseñas de las
+  Inicio de sesión y seguridad, Inicio de sesión único; desactivado de forma predeterminada) rechaza las claves de
+  acceso y las contraseñas de las
   cuentas vinculadas. Necesita un administrador que no esté vinculado, para el día en que el proveedor no esté
   disponible, y vale también mientras el inicio de sesión único está desactivado. Mientras está activado, el último
   administrador así no se puede vincular, deshabilitar, degradar ni limitar a algunos sitios
@@ -876,7 +913,8 @@ correo electrónico.
   `https://` cuando DENIS sirve TLS él mismo o se ejecuta con `--secure-cookies` (detrás de un proxy TLS), `http://`
   en caso contrario, después el nombre de host que usó el navegador, después `/api/auth/sso/callback`. La página de
   ajustes muestra la dirección, para que usted la dé al proveedor de identidad.
-* **Una dirección de retorno fija (4.10.1, opcional).** *Dirección de retorno fija* (Ajustes, Inicio de sesión único;
+* **Una dirección de retorno fija (4.10.1, opcional).** *Dirección de retorno fija* (Ajustes, Inicio de sesión y
+  seguridad, Inicio de sesión único;
   `return_address`) es la dirección de esta consola, por ejemplo `https://denis.example.com`. Con ella el proveedor
   recibe siempre esa dirección, sea cual sea el nombre con el que llegó la petición, y un navegador que abrió la
   consola con otro nombre empieza el inicio de sesión en la fija. Guárdela cuando el proveedor acepta direcciones de
@@ -1226,10 +1264,11 @@ cambio de la clave maestra cubre también estos valores.
 
 ## Verificación realizada
 
-* Pruebas unitarias y de integración (más de 9000) que incluyen pruebas negativas: acceso sin autenticar a cada ruta, cada
+* Pruebas unitarias y de integración (unas 12 700) que incluyen pruebas negativas: acceso sin autenticar a cada ruta, cada
   rol en cada tipo de ruta, indicadores de sesión y cookie, bloqueo, cabecera CSRF, rebinding, vinculación y revocación de tokens,
   límites de frecuencia de tokens de API, CSV y HTML hostiles, secretos nunca devueltos por ningún punto de conexión de ajustes.
-* Fuzzing guiado por cobertura (libFuzzer) con 42 objetivos sobre los analizadores de entradas no confiables: las tramas capturadas y
+* Fuzzing guiado por cobertura (libFuzzer) con 43 objetivos sobre los analizadores de entradas no confiables: las
+  tramas capturadas y
   toda la ruta por trama del hilo de captura, las respuestas de inicio de sesión con clave de acceso, el feed de ciclo de vida de
   fabricantes, los túneles espejo (ERSPAN, GRE, VXLAN, Geneve), respuestas DNS, el informe de agente, el volcado SNMP sin procesar,
   los decodificadores de protocolos industriales (incluidos los lectores de capa 2 y BER y el reensamblado de fragmentos IP), los
@@ -1240,7 +1279,8 @@ cambio de la clave maestra cubre también estos valores.
   consta ningún fallo en los demás. Cinco minutos es una prueba de humo, no una garantía: no se han hecho ejecuciones más largas. Las
   pruebas con tramas hostiles y de recuperación (unas 150 tramas mal formadas, 150 000 mutaciones, archivos de captura y de base de
   datos dañados o sobredimensionados) se ejecutan con las pruebas ordinarias.
-* `cargo audit` contra la base de avisos RustSec, en cada ejecución de CI, contra las ~430 cajas de `Cargo.lock`.
+* `cargo audit` contra la base de avisos RustSec, en cada ejecución de CI, contra las aproximadamente 410 cajas de
+  `Cargo.lock`.
 * Existe una política de divulgación coordinada (`SECURITY.md` en el repositorio: notificación privada de vulnerabilidades de GitHub).
 * Todavía no hecho (hágalo antes de vender): una prueba de penetración independiente y una revisión de la implementación con proxy TLS
   que pretenda entregar.
@@ -1278,4 +1318,4 @@ junto a la etiqueta que explica; «Más en la documentación» en ella lleva aqu
 * El interruptor maestro: mientras está desactivado, DENIS nunca llama a ningún proveedor de IA para ninguna función de abajo, sea lo que sea que esté configurado o activado por debajo.
 * Cada una está desactivada de forma predeterminada y solo llama al proveedor de arriba para lo que dice abajo: nada se ejecuta en segundo plano salvo que su propia descripción lo diga.
 
-<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->
+<!-- source-sha256: 3c7ccb0de496fe90adb5a25fcccde70c59155c988c8ef8ff8cbd605e704599a3 -->

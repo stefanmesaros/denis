@@ -31,7 +31,12 @@ Eine ASA hat keine Kandidatenkonfiguration. **Jeder Befehl wirkt in der laufende
 
 ### `write memory`
 
-DENIS führt standardmäßig **kein** `write memory` aus. Seine Änderungen leben nur in der laufenden Konfiguration, sodass ein Neustart (reload) der ASA sie entfernt, was zu einer Aktion passt, die von selbst endet. `write memory` speichert jede nicht gespeicherte Änderung auf der ASA, einschließlich unfertiger Änderungen anderer Administratoren, daher macht DENIS das nicht für Sie, sofern Sie es nicht verlangen.
+DENIS führt standardmäßig **kein** `write memory` aus. Seine Änderungen leben nur in der laufenden Konfiguration,
+sodass ein Neustart (reload) der ASA sie entfernt, was zu einer Aktion passt, die von selbst endet. `write memory`
+speichert jede nicht gespeicherte Änderung auf der ASA, einschließlich unfertiger Änderungen anderer Administratoren,
+daher macht DENIS das nicht für Sie, sofern Sie es nicht verlangen. Nach einem Aufheben schaut DENIS in die
+gespeicherte Konfiguration und warnt, wenn ein Neustart die Sperre zurückbringen würde: nur, wenn eine gespeicherte
+Gruppe oder eine aktive gespeicherte Sperrzeile das Objekt noch verwendet (4.11.0; ein Objekt allein sperrt nichts).
 
 Kreuzen Sie *Konfiguration nach jeder Änderung speichern (write memory)* an, führt DENIS nach einer Änderung und nach deren Entfernen `write memory` aus, und der Plan sagt, dass dadurch auch alles andere Ungespeicherte gespeichert wird. Ein fehlgeschlagenes Speichern macht die Änderung nicht rückgängig: Die Aktion bleibt in Kraft, und das fehlgeschlagene Speichern ist ein Schritt in ihren Details. Im Multiple-Context-Modus gehört das Speichern zum jeweiligen Kontext.
 
@@ -72,7 +77,15 @@ Ein Benutzername (einfache Konfiguration), ein Passwort (`nac.asa.password`) und
 
 Die Journalzeile wird geschrieben, bevor sich etwas ändert (`unconfirmed`), der Audit-Eintrag, bevor der Konnektor angefasst wird, und jeder Befehl ist ein Schritt. Ein Aufheben oder ein automatisches Ende entfernt anhand von Name und Markierung und liest die Konfiguration zurück; lehnt die ASA ab, bleibt die Aktion aktiv, und DENIS versucht es erneut, mit wachsenden Pausen, und sagt es Ihnen.
 
-Die regelmäßige Prüfung aktiver Aktionen (4.6.1) liest die ASA auf dieselbe Weise. Eine Sperrzeile, die noch in der Liste, aber nicht mehr oben ist oder nicht mehr so, wie DENIS sie geschrieben hat (zum Beispiel mit hinzugefügtem `log` oder `inactive`), und ein DENIS-Objekt, das noch in der Sperrgruppe ist, dessen Adresse oder Markierung aber geändert wurde, lassen die Aktion aktiv und werden als außerhalb von DENIS geändert angezeigt; das Aufheben entfernt sie trotzdem. Erst wenn keine Bemerkung und keine Sperrzeile der Aktion mehr übrig ist (ein Datenfluss) oder die Gruppe das Objekt von DENIS nicht mehr enthält (eine Mitgliedschaft), wird die Aktion als außerhalb von DENIS entfernt geschlossen. Eine Zugriffsliste oder Gruppe, die nicht gelesen werden kann oder unter ihrem Namen nicht gefunden wird, ist *nicht feststellbar*, nie *entfernt*.
+Die regelmäßige Prüfung aktiver Aktionen (4.6.1) liest die ASA auf dieselbe Weise. Eine Sperrzeile, die noch in der
+Liste, aber nicht mehr oben ist oder nicht mehr so, wie DENIS sie geschrieben hat (zum Beispiel mit hinzugefügtem
+`log` oder `inactive`), und ein DENIS-Objekt, das noch in der Sperrgruppe ist, dessen Adresse oder Markierung aber
+geändert wurde, lassen die Aktion aktiv und werden als außerhalb von DENIS geändert angezeigt; seit 4.11.0 gilt
+dasselbe für eine Sperrzeile, deren Adressobjekte geändert wurden, und eine solche Sperre wird nicht als bestehend
+gemeldet; das Aufheben entfernt sie trotzdem. Erst wenn keine Bemerkung und keine Sperrzeile der Aktion mehr übrig ist
+(ein Datenfluss) oder die Gruppe das Objekt von DENIS nicht mehr enthält (eine Mitgliedschaft), wird die Aktion als
+außerhalb von DENIS entfernt geschlossen. Eine Zugriffsliste oder Gruppe, die nicht gelesen werden kann oder unter
+ihrem Namen nicht gefunden wird, ist *nicht feststellbar*, nie *entfernt*.
 
 Objekte und Zeilen, die die Markierung Ihrer DENIS-Installation tragen, aber zu keiner aktiven Aktion gehören (zum Beispiel nach einer Datenbankwiederherstellung), werden als verwaiste Objekte aufgeführt, mit einer Schaltfläche zum Entfernen. Objekte mit dem Tag einer anderen Installation und alles ohne die Markierung werden nie als die von DENIS aufgeführt und nie entfernt.
 
@@ -133,4 +146,4 @@ noch auf der ASA ist, oder dessen Zugriffsliste leer gelesen wird, während die 
 umbenannt oder neu aufgebaut), entfernt nichts und ist nicht „aufgehoben“: Die Aktion bleibt offen (*The firewall has no group … any more*,
 *The firewall has no access list … any more*). Das Zurücklesen eines solchen Aufhebens ist „nicht feststellbar“.
 
-<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->
+<!-- source-sha256: ed09014ebf9aed0e495d221a4f4c7ed5bfe8b836eeec034be497591baf2e4d23 -->

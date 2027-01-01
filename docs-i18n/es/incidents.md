@@ -52,6 +52,11 @@ Tres cosas distintas pueden iniciar uno, y DENIS le dice cuál por lo que contie
   sobre un mismo dispositivo en una ventana corta ya merecen una mirada, así que DENIS abre para ellos un incidente
   simple de «alertas relacionadas».
 
+Dos tipos de alerta nunca abren un incidente ni se unen a uno (4.11.0): las de un [objetivo
+silencioso](quiet-targets.md), cuya dirección de remitente se puede falsificar, y
+[`bittorrent_use`](detection-rules.md), una norma de la casa. Un objetivo silencioso tocado se muestra junto al
+incidente.
+
 Un incidente sigue absorbiendo las alertas que coinciden (y puede escalar de un patrón de menor precedencia a uno de
 mayor) mientras sigan llegando; deja de crecer cuando no se ha incorporado nada nuevo desde hace un tiempo. Si una alerta
 nueva se incorpora a un incidente que alguien ya había confirmado o resuelto, el incidente vuelve a **Abierto** por sí
@@ -200,4 +205,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 
 * DENIS correlaciona en segundo plano las alertas relacionadas en incidentes de patrones con nombre (la página Incidentes). Desactivarlo detiene la correlación de inmediato; las alertas y su propia entrega no se ven afectadas en ningún caso.
 
-<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->
+<!-- source-sha256: e497632b508c65a80282db3a404fd34bcd0a0408807d8e9c6ee03da769435532 -->

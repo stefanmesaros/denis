@@ -903,7 +903,8 @@ identificadores son los de los textos de las MIB (documentado) y no se ha leído
 La consola muestra la cifra con la fuente que respondió (`GET /api/switches/{id}/device-health` la nombra en `sources`). Una cifra
 que el switch no ofrece es «Este switch no lo ofrece» y no se juzga nada. Una cifra que no se pudo leer esta vez (se acabó el
 tiempo, el switch calló) es «no se sabe»: una marca abierta pasa a gris y una despejada sigue despejada. Ninguna se muestra nunca
-como 0 %, y ninguna dice que el switch esté caído.
+como 0 %, y ninguna dice que el switch esté caído. Desde la 4.11.0, una tabla de procesadores más larga que las
+256 filas que DENIS lee también es «no se sabe»: una cifra sobre una parte de los procesadores no sería la del switch.
 
 **Leer una tabla sube la carga del procesador del switch** (documentado por Cisco para tablas SNMP grandes; mejor estimación
 para otras marcas), así que una cifra tomada durante una lectura incluye la lectura del propio DENIS. Por eso se prefiere la cifra
@@ -1270,4 +1271,4 @@ Explicaciones que antes se imprimían en las pantallas de la consola. La consola
 
 * Las líneas curvas muestran detrás de qué puerta de enlace está un dispositivo, no quién habla con quién: un solo recolector no puede ver el tráfico ordinario entre dispositivos. Las flechas discontinuas son conversaciones reales que DENIS decodificó para protocolos industriales (OT), mostradas en sitios de hasta 60 dispositivos. Los arcos punteados agrupan dispositivos de un mismo tipo. El color es el nivel de riesgo; los nodos atenuados no se han visto recientemente; un punto rojo marca alertas sin confirmar. Arrastre para desplazar; Ctrl o ⌘ + rueda (o pellizco) para hacer zoom.
 
-<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->
+<!-- source-sha256: 8c006c7d64aa7aba823d8c7aa94312b2b7b938ed9bcf0789c9094b3836f5e328 -->

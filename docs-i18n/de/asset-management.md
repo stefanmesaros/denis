@@ -74,6 +74,40 @@ es.
 zu einem Protokoll; ein Hinweis, nie ein Protokoll) und **nicht entschieden**. Warnungen, die ein nur vom Port bekanntes Protokoll nennen,
 tragen die Markierung *(Port-Schätzung)*. Die Stufen, die Gründe und die Grenzen stehen auf [Was eine Verbindung war](connection-protocols.md).
 
+## Ein Gerät, mehrere Schnittstellen
+
+Ein Laptop im WLAN und in seiner Dockingstation oder ein Server mit zwei Netzwerkkarten hat mehrere Hardwareadressen.
+**Das ist dasselbe Gerät wie …** (unter **Mehr**), ein Vorschlag, den ein Administrator bestätigt, oder die eigene
+Meldung des Geräts verknüpft sie zu einem Gerät: eine Zeile in der Liste, ein Risiko, ein Satz Befunde. **Verknüpfung
+aufheben** (oder *Zusammenführung aufheben* im Fenster des Geräts) macht eine Hardwareadresse wieder zu einem eigenen
+Gerät.
+
+**Was das Aufheben einer Verknüpfung zurückgibt** (ab 4.11.0). Die Befunde, die die Schnittstelle beim Verknüpfen
+hatte, gehen an sie zurück, samt der Arbeit daran: Verantwortlicher, Notizen, Fälligkeit, Zustand und Ticket, auch
+das, was seitdem getan wurde. Hatten beide denselben Befund, wurden die zwei Arbeitsaufgaben beim Verknüpfen
+zusammengelegt; das Aufheben trennt sie: Das Gerät behält seine eigene Aufgabe, und die Schnittstelle bekommt ihre so,
+wie sie beim Verknüpfen war, mit ihrem Ticket. Ein Befund, der nach dem Verknüpfen am Gerät erschien, bleibt beim
+Gerät, ebenso die Arbeit daran; gehört er zur Schnittstelle, findet DENIS ihn dort von selbst wieder. Warnungen ziehen
+nie um. Bei einer Verknüpfung von vor 4.11.0 hat DENIS nicht festgehalten, woher die Befunde kamen, deshalb bleiben
+ihre Befunde und die Arbeit daran wie zuvor beim Gerät. *Zusammenführen* zweier Einträge eines Geräts, das seine
+Hardwareadresse gewechselt hat, ist etwas anderes und lässt sich nicht rückgängig machen.
+
+**„Das können zwei Geräte sein“** (ab 4.11.0). Wenn ein Gerät mit mehreren Schnittstellen mindestens 30 Tage still war
+und dann nur eine seiner Schnittstellen auftaucht, mit einer IPv4-Adresse, die sie erst dann bekam, zeigt sein Fenster
+eine Warnung, mit **Zusammenführung aufheben** für einen Administrator: Ein anderes Gerät kann die Adresse oder den
+Netzwerkadapter übernommen haben (ein Laptop, der die Adresse eines abgeschalteten Servers bekam). *Netzwerk →
+Netzwerkeinrichtung*, Schritt *Dasselbe Gerät?*, führt dieselben Geräte auf. DENIS warnt nur; es hebt eine
+Zusammenführung nie von selbst auf. Die Warnung endet, wenn eine andere Schnittstelle des Geräts wieder gesehen wird,
+wenn die aktive einen Tag lang nicht gesehen wird, wenn Sie die Zusammenführung aufheben oder wenn Sie die
+Schnittstellen erneut verknüpfen.
+
+**Was DENIS wegen dessen, was das Gerät zeigt, auslässt** (ab 4.11.0). Ein Gerät, das wie ein Industriegerät aussieht
+(nach Protokoll, Hersteller oder Typ), wird nie angepingt, auf Ports gescannt oder abgefragt. Bei einem Gerät, das wie
+ein Router aussieht, meldet DENIS nicht, dass seine Hardwareadresse in mehreren Netzen auftaucht; gescannt wird es wie
+jedes andere Gerät. Ein Gerät kann beides vortäuschen, deshalb sagt das Fenster, wenn eines von beiden zutrifft, und
+warum. Bei einem Router erscheint der Hinweis nicht, wenn DENIS selbst ihn als Gateway erkannt hat oder eine Person
+seinen Typ festgelegt hat. Der Hinweis ändert nichts daran, was gescannt wird.
+
 ## Ein Gerät bearbeiten
 
 Öffnen Sie ein Gerät (Klick auf seine Zeile) → **Gerät bearbeiten** (benötigt die Rolle *editor*).
@@ -214,10 +248,11 @@ vergangen. Vor dem Datum ist er „geplant für …“, nie ein Fehler.
 den Geräten desselben Standorts, nie über Standorte hinweg:
 
 * Eine **eindeutige Übereinstimmung** wird von selbst verknüpft (`linked_by` ist `auto:mac`): Genau ein Eintrag des Standorts hat die erwartete
-  Hardwareadresse, genau ein Gerät des Standorts hat sie, dieses Gerät ist mit keinem anderen Eintrag verknüpft, das Paar wurde nie
-  abgelehnt, und das Gerät zeigt dort, wo der Plan einen Wert hat, keinen anderen (IP-Adresse, Hostname, Seriennummer,
+  Hardwareadresse, genau ein Gerät des Standorts hat sie, dieses Gerät ist mit keinem anderen Eintrag verknüpft und
+  nicht der Treffer eines zweiten (zwei Schnittstellen eines Geräts), das Paar wurde nie abgelehnt, und das Gerät zeigt dort, wo der Plan einen Wert hat, keinen anderen (IP-Adresse, Hostname, Seriennummer,
   Inventarnummer).
-* Alles andere ist ein **Vorschlag**, den ein Administrator annimmt oder ablehnt: dieselbe Hardwareadresse mit einem
+* Alles andere ist ein **Vorschlag**, den ein Administrator annimmt oder ablehnt: zwei Einträge für zwei
+  Schnittstellen eines Geräts (`mac`, 4.11.0), dieselbe Hardwareadresse mit einem
   abweichenden Wert (`mac_conflict`), eine erwartete IP-Adresse, die jetzt genau ein Gerät hat (`ip`), ein erwarteter
   Hostname (der volle Name, sonst das erste Label, wenn es auf beiden Seiten eindeutig ist, `hostname`), eine
   Seriennummer, die kein Platzhalter ist und der des Geräts entspricht (`serial`), eine Inventarnummer, die der des
@@ -374,6 +409,8 @@ Regeln:
 * Daten sind `YYYY-MM-DD`. `status`, `criticality`, `icon`, `purdue_level` müssen gültige Werte sein.
 * Die Datei muss ≤ 5 MB und ≤ 5000 Zeilen haben. Eine Zusammenfassung zeigt, wie viele Zeilen erstellt, aktualisiert, unverändert
   gelassen wurden und welche Zeilen Probleme hatten (mit dem Grund). Gute Zeilen werden trotzdem angewendet.
+* Seit 4.11.0 ist eine Zeile mit mehr Werten als Spalten ein Fehler (setzen Sie einen Wert, der ein Komma enthält, in Anführungszeichen; leere
+  Zellen am Ende einer Zeile zählen nicht), und eine Datei, in der dieselbe Spalte zweimal vorkommt, wird abgelehnt.
 * Dieselbe Datei zweimal zu importieren, ändert nichts.
 
 **Sicherheit:** Namen kommen aus dem Netzwerk und können Formeln enthalten. In Exporten werden Zellen, die mit `=`, `+`,
@@ -433,4 +470,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Wer seit Beginn seiner Verkehrs-Baseline am meisten gesendet und empfangen hat — eine Live-Rangliste, kein Diagramm über die Zeit. Das Gateway und dieser Überwachungsrechner werden automatisch ausgelassen; klicken Sie bei einem Gerät auf ×, um es auch aus diesen drei Listen auszublenden.
 * Gleicht die eigene Erkennung von DENIS mit dem aus diesen Quellen geholten Inventar ab — nach Hostname zugeordnet, als zusätzlicher Kontext angezeigt, nie zurückgeschrieben und nie verwendet, um die eigene per Fingerabdruck erkannte Identität eines Geräts zu überschreiben.
 
-<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->
+<!-- source-sha256: 1252202325cf8551e4308c97e419f8740b8a8fa9066fceb668a54dd79098c4de -->

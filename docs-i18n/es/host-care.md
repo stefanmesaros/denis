@@ -240,8 +240,10 @@ Se muestran en Ajustes, Este equipo, mientras el asistente del host responde.
 DENIS en curso ni retención de actualizaciones en vigor (`update_running`), ninguna copia de seguridad escribiéndose
 (`backup_running`), ninguna acción en la red que termine en 20 minutos ni ninguna aplicándose o liberándose ahora
 (`action_expiring`); una acción cuya liberación falló se muestra como aviso y no rechaza. En una instalación con
-varios inquilinos cuentan las acciones de todos, porque un reinicio los detiene a todos; un inquilino cuyas acciones
-no se pueden leer es un aviso (`tenant_actions_unknown`). Una comprobación fallida rechaza el trabajo con todos los
+varios inquilinos cuentan las acciones de todos, porque un reinicio los detiene a todos; cuando no se pueden leer las
+acciones de un inquilino y ninguna de las otras termina, la comprobación no dice «superada» sino **«No se pudo
+comprobar»** (`unknown`, motivo `tenant_actions_unknown`; 4.11.0), lo que no rechaza. Una comprobación fallida rechaza
+el trabajo con todos los
 motivos (`host_precheck_failed`) y no se pide nada al equipo. El asistente del host añade las suyas: un trabajo cada
 vez (`helper_busy`) y ningún otro gestor de paquetes trabajando (`package_manager_busy`: un bloqueo de dpkg tomado, o
 apt, dpkg o unattended-upgrades ejecutándose como root; un proceso de otro usuario con ese nombre no cuenta).
@@ -331,7 +333,8 @@ frase dice por qué en lugar de un botón.
 **Comprobaciones previas** a un reinicio (de DENIS; se listan todas, ADR 0019 sección 5): ninguna actualización de
 DENIS en curso (`update_running`), ninguna copia de seguridad escribiéndose (`backup_running`), ninguna acción en la
 red que termine en 20 minutos ni ninguna aplicándose o liberándose ahora (`action_expiring`; una acción cuya
-liberación falló es un aviso, porque un reinicio puede ser el remedio) y, en el líder de un par PostgreSQL, la casilla
+liberación falló es un aviso, porque un reinicio puede ser el remedio; «No se pudo comprobar» cuando no se pueden leer
+las acciones de un inquilino) y, en el líder de un par PostgreSQL, la casilla
 **«que el otro nodo toma el relevo»** (`ha_leader`). Esa casilla solo se ofrece cuando se ha visto el nodo en espera
 en los últimos 3 minutos; si no, el reinicio se rechaza (`ha_no_standby`), porque nada tomaría el relevo. Un nodo en
 espera que podría tomar el relevo deja una nota que lo dice una vez por minuto. Un reinicio del equipo lista además el
@@ -571,4 +574,4 @@ misma forma; DENIS nunca prueba Wake-on-LAN ni las demás formas de encender un 
 por socket, los modos de carpeta que crea systemd, una conexión desde el servicio DENIS bajo su sandbox) son mejores
 estimaciones hasta que se prueben en una máquina de prueba; esta página lo dirá cuando lo estén.
 
-<!-- source-sha256: 52efa252db19ccb8cbb37194ec921f215089c88a580bc70236c8674ab6fae3e7 -->
+<!-- source-sha256: 7638eb59e9d6f81280a5c5fa5086a017567a19c48d837f92a78969b75b0cc506 -->

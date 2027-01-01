@@ -79,6 +79,39 @@ se mezclan: **confirmado por el contenido** (DENIS lo reconoció en los primeros
 decidir**. Las alertas que nombran un protocolo conocido solo por el puerto llevan la etiqueta *(estimación por puerto)*.
 Los niveles, los motivos y los límites están en [Qué fue una conexión](connection-protocols.md).
 
+## Un dispositivo, varias interfaces
+
+Un portátil por Wi-Fi y en su base de conexión, o un servidor con dos tarjetas de red, tiene varias direcciones de
+hardware. **Este es el mismo dispositivo que…** (en **Más**), una sugerencia que confirma un administrador, o el
+propio informe del dispositivo las vincula en un solo dispositivo: una fila en la lista, un riesgo, un conjunto de
+hallazgos. **Desvincular** (también en la ventana del dispositivo) vuelve a hacer de una dirección de hardware un
+dispositivo propio.
+
+**Qué devuelve una desvinculación** (desde la 4.11.0). Los hallazgos que la interfaz tenía cuando se vinculó vuelven a
+ella, con el trabajo hecho en ellos: responsable, notas, fecha límite, estado y ticket, incluido lo que se hizo desde
+entonces. Cuando ambos tenían el mismo hallazgo, las dos tareas se unieron al vincular; la desvinculación las separa:
+el dispositivo conserva la suya, y la interfaz recibe la suya como estaba al vincular, con su ticket. Un hallazgo que
+apareció en el dispositivo después de la vinculación se queda en el dispositivo, igual que el trabajo en él; si
+pertenece a la interfaz, DENIS lo vuelve a encontrar allí por sí mismo. Las alertas nunca se mueven. En una
+vinculación hecha antes de la 4.11.0, DENIS no registró de dónde venían los hallazgos, así que sus hallazgos y el
+trabajo en ellos se quedan en el dispositivo, como antes. *Fusionar* dos registros de un dispositivo que cambió su
+dirección de hardware es otra cosa y no se puede deshacer.
+
+**«Pueden ser dos dispositivos»** (desde la 4.11.0). Cuando un dispositivo de varias interfaces estuvo en silencio al
+menos 30 días y después aparece solo una de sus interfaces, con una dirección IPv4 que no recibió hasta entonces, su
+ventana muestra una advertencia, con **Desvincular** para un administrador: otro dispositivo puede haber tomado la
+dirección o el adaptador de red (un portátil que recibió la dirección de un servidor que se apagó). *Red →
+Configuración de red*, paso *¿El mismo dispositivo?*, enumera los mismos dispositivos. DENIS solo avisa; nunca
+desvincula por sí mismo. La advertencia termina cuando se vuelve a ver otra interfaz del dispositivo, cuando la activa
+no se ve durante un día, cuando usted la desvincula o cuando vuelve a vincular las interfaces.
+
+**Qué omite DENIS por lo que muestra el dispositivo** (desde la 4.11.0). A un dispositivo que parece un equipo
+industrial (por su protocolo, fabricante o tipo) nunca se le hace ping, escaneo de puertos ni sondeo. De un
+dispositivo que parece un router, DENIS no informa de que su dirección de hardware aparece en varias redes; se escanea
+como cualquier otro dispositivo. Un dispositivo puede fingir ser cualquiera de las dos cosas, así que la ventana dice
+cuándo se aplica una de ellas, y por qué. En un router el aviso no se muestra cuando el propio DENIS determinó que es
+la puerta de enlace o una persona fijó su tipo. El aviso no cambia nada de lo que se escanea.
+
 ## Editar un dispositivo
 
 Abra un dispositivo (haga clic en su fila) → **Editar dispositivo** (requiere el rol de *editor*).
@@ -236,9 +269,10 @@ de un sitio con los dispositivos del mismo sitio, nunca entre sitios:
 
 * Una **correspondencia clara** se vincula sola (`linked_by` es `auto:mac`): exactamente un registro del sitio tiene la
   dirección de hardware prevista, exactamente un dispositivo del sitio la tiene, ese dispositivo no está vinculado a otro
-  registro, la pareja nunca fue rechazada y el dispositivo no muestra un valor distinto donde el plan tiene uno (dirección
+  registro ni es la correspondencia de un segundo (dos interfaces de un mismo dispositivo), la pareja nunca fue rechazada y el dispositivo no muestra un valor distinto donde el plan tiene uno (dirección
   IP, nombre de host, número de serie, etiqueta de activo).
-* Todo lo demás es una **sugerencia** que un administrador acepta o rechaza: la misma dirección de hardware con un
+* Todo lo demás es una **sugerencia** que un administrador acepta o rechaza: dos registros para dos
+  interfaces de un mismo dispositivo (`mac`, 4.11.0), la misma dirección de hardware con un
   valor distinto (`mac_conflict`), una dirección IP prevista que ahora tiene exactamente un dispositivo (`ip`), un
   nombre de host previsto (el nombre completo o, si no, la primera etiqueta cuando es única en ambos lados,
   `hostname`), un número de serie que no es de relleno y es igual al del dispositivo (`serial`), una etiqueta de
@@ -410,6 +444,8 @@ Reglas:
 * Las fechas son `YYYY-MM-DD`. `status`, `criticality`, `icon` y `purdue_level` deben ser valores válidos.
 * El archivo debe ser ≤ 5 MB y ≤ 5000 filas. Un resumen muestra cuántas filas se crearon, actualizaron o quedaron sin cambios
   y qué líneas tuvieron problemas (con el motivo). Las filas correctas se aplican igualmente.
+* Desde la 4.11.0, una fila con más valores que columnas es un error (ponga entre comillas un valor que contenga una coma; las celdas
+  vacías al final de una fila no cuentan), y se rechaza un archivo con la misma columna dos veces.
 * Importar el mismo archivo dos veces no cambia nada.
 
 **Seguridad:** los nombres proceden de la red y pueden contener fórmulas. En las exportaciones, las celdas que empiezan por
@@ -472,4 +508,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Quién ha enviado y recibido más desde que empezó su línea base de tráfico: una clasificación en vivo, no un gráfico en el tiempo. La pasarela y este host de supervisión se excluyen automáticamente; haga clic en × en un dispositivo para ocultarlo también de estas tres listas.
 * Contrasta el descubrimiento propio de DENIS con el inventario obtenido de estas fuentes: emparejado por nombre de host, mostrado como contexto adicional, nunca escrito de vuelta y nunca usado para sustituir la identidad que un dispositivo ha obtenido por su propia huella.
 
-<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->
+<!-- source-sha256: 1252202325cf8551e4308c97e419f8740b8a8fa9066fceb668a54dd79098c4de -->

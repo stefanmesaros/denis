@@ -29,6 +29,30 @@ aktualizácie. Priečinok `backups` a priečinky v ňom sa vytvárajú s módom 
 nemôže (odkaz na iné miesto, iný vlastník, súborový systém bez módov), sa pomenuje v logu a štart pokračuje. Úloha iného
 používateľa, ktorá sťahuje zálohy, musí bežať ako používateľ DENIS alebo ako root.
 
+**Šifrované zálohy (4.11.0).** V *Nastavenia → Dáta → Plán záloh* môže správca nastaviť prístupovú frázu (aspoň 12
+znakov, s vlastným heslom správcu). Dovtedy je to vypnuté. S ňou:
+
+* Každá nová plánovaná alebo ručná záloha je šifrovaná (AES-256-GCM) a volá sa `denis-….denisbk`. DENIS hotový súbor
+  spätne prečíta, skôr než sa počíta ako záloha. Staršie nešifrované zálohy ostávajú, ako sú; keď ich už
+  nepotrebujete, odstráňte ich.
+* **Táto inštalácia otvára vlastné zálohy bez prístupovej frázy**: kľúč je v databáze, zapečatený pomocou
+  `secrets.key`. **Každý iný počítač frázu potrebuje.** DENIS ju neukladá a nikto ju nevie obnoviť: zapíšte si ju a
+  držte ju mimo záloh. Nová fráza platí pre nové zálohy; staršie si nechávajú tú, s ktorou vznikli.
+* **Obnova:** `denis restore denis-….denisbk` ako nižšie. Keď kľúč na tomto počítači nie je, opýta sa na frázu. Keď je
+  na mieste `secrets.key` tejto inštalácie, šifrovanie potom pokračuje samo, s frázou, ktorá tu platila pred obnovou;
+  fráza staršieho súboru otvára iba ten súbor. Obnova nešifrovanej zálohy spred zapnutia šifrovania ho nevypne.
+* **Keď kľúč chýba** (napríklad preto, že niekto na miesto databázy ručne vložil jej nešifrovanú kópiu), DENIS
+  **nespraví žiadnu zálohu** a na stránke Stav to hovorí (`backup_key_missing`), kým znova nenastavíte frázu alebo
+  šifrovanie nevypnete. Nikdy neprejde na nešifrovanú zálohu.
+* **Aj kópia posielaná MSP** (`--backup-upstream`) odchádza šifrovaná: MSP ju môže uchovávať a vrátiť, ale nie čítať.
+  MSP potrebuje DENIS 4.11.0 alebo novší; starší súbor odmietne a DENIS namiesto neho nič nešifrované nepošle.
+* **Nešifrované:** kópie, ktoré DENIS robí pred aktualizáciou (`denis-before-…`, cesta späť musí fungovať bez
+  človeka), a `denis backup` na príkazovom riadku.
+* **Návrat na 4.10** šifrovanie ukončí: tá verzia robí nešifrované zálohy a nešifrované aj posiela MSP. Ak na tom
+  záleží, vypnite predtým plán aj odosielanie. DENIS pred 4.11.0 súbor `.denisbk` nezobrazí v zozname ani neobnoví.
+  `denis backup-decrypt FILE.denisbk OUT.db` zapíše nešifrovanú kópiu; zaobchádzajte s ňou ako s databázou.
+* Šifrovaná záloha potrebuje počas vytvárania miesto na ešte jednu kópiu databázy.
+
 **Riadky spojení nie sú súčasťou zálohy (4.9.0).** Každá záloha, naplánovaná aj ručná, vynechá riadky
 [riadkov spojení](#riadky-spojení) (`connection_lines`) a záznam o stratených (`connection_line_loss`); samotné tabuľky v nej sú.
 Obnovená databáza má teda riadky spojení prázdne a od tej chvíle ich začne zaznamenávať znova; každý iný riadok (zariadenia,
@@ -158,8 +182,10 @@ Súbor zálohy musí byť pre toho používateľa čitateľný (zálohu odinakia
   `restore.journal` zostane v dátovom priečinku a `denis run` sa odmietne spustiť (`restore_unfinished`):
   `denis restore --undo` vráti každý súbor, ktorý tam bol, alebo opätovné spustenie `denis restore` najprv zruší zastavenú
   obnovu a potom obnoví. Journal menuje každý súbor celou cestou, takže `--undo` funguje z ľubovoľného priečinka. Ak databáza
-  nie je ani pod vlastným názvom, ani pod tým, pod ktorým bola ponechaná, `--undo` nič nezmení, journal ponechá a odmietne sa
-  (`restore_undo_files_missing`): súbory `*.before-restore-*` vráťte ručne (každý cez názov pred `.before-restore`), potom
+  nie je ani pod vlastným názvom, ani pod tým, pod ktorým bola ponechaná, `--undo` nič nezmení, journal ponechá a
+  odmietne sa (`restore_undo_files_missing`), aj keď chýba súbor `-wal`, ktorý patril k databáze už odloženej nabok
+  (jej posledné zmeny môžu byť iba tam): súbory `*.before-restore-*` vráťte ručne (každý cez názov pred
+  `.before-restore`), potom
   zmažte `restore.journal`.
 * Ak sa všetko dalo na miesto, ale `restore.journal` sa potom nedal zmazať, odpoveď hovorí, že obnova je dokončená
   (`restore_journal_left`): zmažte `restore.journal` ručne. Vtedy **nespúšťajte** `--undo`: vrátil by staré súbory.
@@ -500,7 +526,10 @@ dátovom priečinku a `<database>.run.lock` vedľa súboru databázy. Druhý `de
 istom súbore databázy sa hneď zastaví s „another DENIS process is already running on this data“ a nič nezmení. Zámok je zámok
 operačného systému na otvorenom súbore, takže zmizne, keď sa proces akokoľvek skončí (aj pádom alebo výpadkom napájania);
 súbory zostávajú a použijú sa znova. Na súborovom systéme, ktorý zamykať nevie (niektoré sieťové zdieľania), DENIS zapíše
-varovanie a spustí sa bez kontroly. PostgreSQL dvojica takýto zámok neberie (jej uzly môžu zdieľať priečinok; rozhoduje zámok
+varovanie a spustí sa bez kontroly; príkazy, ktoré potrebujú zastavený DENIS (`denis erase`, `denis demo`, `denis tenant remove` a
+z `denis secrets`: `migrate`, `downgrade-envelope`, `rotate-master` a `undo-v77`), tam od 4.11.0 odmietnu („cannot tell whether DENIS is
+running on this database“), lebo nič nehovorí, či beží. Je to zámer: zastavte DENIS, presuňte celý dátový priečinok na disk, ktorý
+zámky súborov poskytuje (lokálny), a príkaz spustite tam. PostgreSQL dvojica takýto zámok neberie (jej uzly môžu zdieľať priečinok; rozhoduje zámok
 vedúceho v databáze). Ak DENIS nevie nastaviť signály na zastavenie (SIGTERM, Ctrl-C), log to povie a beží ďalej; pred 4.6.1
 to vyzeralo ako čisté zastavenie hneď po štarte.
 
@@ -829,7 +858,6 @@ kópie naprieč záznamovými rozhraniami jedného DENIS (`denis_capture_dedup_m
 [Duplicitné pakety zo zrkadla](deployment.md#duplicitné-pakety-zo-zrkadla). Poistný ventil vracia odstraňovanie na počítanie
 (`W_DEDUP_AUTO_OFF`, audit `capture.dedup.auto_off`). Cenu meria `cargo run --release --example capture_dedup_bench`.
 
-
 ### Keď databáza nestíha
 
 DENIS zapisuje to, čo sa o zariadeniach dozvedel, do databázy každé dve sekundy. Ten zápis beží na vlastnom vlákne, takže
@@ -995,7 +1023,7 @@ e-mail, ...; minimálne skóre kanála, režim údržby a strop platia ako pri k
 |---|---|---|
 | `rule_paused` | istič pozastavil pravidlo | varovanie (priemyselné pravidlo: vysoká) |
 | `rule_over_budget` | pravidlo prepnulo a len sa naň upozornilo (nikdy sa nepozastavuje, alebo ho drží nastavenie) | varovanie |
-| `overload_packet_loss` | prevádzka sa stratila, kým detekcia bola ďaleko pozadu: aspoň 5 minút mala každá vzorka (každých 30 s) oneskorenie detekcie 60 s alebo viac, alebo čakalo 64 a viac okien prevádzky, a aspoň v dvoch z týchto intervalov sa zahodili pakety (jadro alebo rozhranie), zahodili sa okná prevádzky, alebo muselo zachytávanie čakať | vysoká |
+| `overload_packet_loss` | prevádzka sa stratila, kým detekcia bola ďaleko pozadu: aspoň 5 minút mala každá vzorka (každých 30 s) oneskorenie detekcie 60 s alebo viac, alebo čakalo 64 a viac okien prevádzky, a aspoň v dvoch z týchto intervalov sa zahodili pakety (jadro alebo rozhranie) alebo sa zahodili okná prevádzky (zachytávanie, ktoré muselo iba čakať, tým nič nestratilo; správa uvádza aj toto číslo) | vysoká |
 
 Každá správa menuje pravidlo, čas jedného behu a rozpočet, nastavenie preťaženia, ktoré rozhodlo (vstavané IT, vaše IT alebo
 priemyselné pravidlá), a čo robiť (znova zapnúť pravidlo v Stav, Pravidlá detekcie; alebo zmeniť nastavenie na stránke
@@ -1056,7 +1084,6 @@ posúdený a odkedy trvá.
 * **„Tento server nevie skontrolovať“ nie je „Nedostupné“.** Prvé znamená, že z tohto servera neodišla žiadna otázka (napríklad
   nesmie poslať ping): *Nie je známe*. Druhé znamená, že otázka odišla a nič sa nevrátilo.
 * **Stav je všade rovnaký.** Neznáma uložená hodnota sa číta ako *Nie je známe*, nikdy ako *V poriadku*.
-
 
 ## Stránka Stav
 
@@ -1272,6 +1299,7 @@ notifikačné kanály, povie to tiež. Toto sú tie, ktoré znamenajú, že DENI
 | Táto databáza je staršia než tá, ktorú táto inštalácia naposledy používala (4.5) | Pri štarte bola zistená obnova zo staršej kópie (pozri vyššie). Ukazuje sa 30 dní. |
 | Záložný uzol *host* používa DENIS *verzia* … (4.5) | Pohotovostný uzol PostgreSQL dvojice nevie otvoriť schému databázy a neprevzal by. Aktualizujte ho. |
 | Export do *cieľ* nefunguje už *čas* / Uložené nastavenia exportu SIEM neprejdú kontrolami tejto verzie (4.5) | Export do SIEM alebo OpenObserve zlyháva 15 minút, alebo jeho uložené nastavenia neprejdú kontrolou tejto verzie (export beží ďalej, ako je nastavený). |
+| Uložené nastavenia exportu do SIEM sa nedajú prečítať (4.11.0) | DENIS nevie prečítať, čo je uložené, takže sa nič neposiela. Ukáže sa to hneď, aj keď bol export vypnutý. Zadajte nastavenia znova a uložte ich. |
 | Miestna autorita TLS v *priečinok* sa nedá prečítať (4.5) | `ca.pem`/`ca.key` tam sú, ale neotvoria sa; samy sa nenahradzujú (agenti ich pripínajú). Obnovte ich, alebo zmažte oba a vytvorí sa nová. |
 | N zariadení bolo zmazaných z databázy, kým ich zisťovanie ešte malo / N zariadení … bolo odstránených (4.5, odporúčanie) | Živý inventár zahodil riadky, ktoré databáza už nemala, alebo prechod starnutím takmer plnej lokality odstránil zariadenia, na ktoré nič neodkazuje. Keď ich znova uvidí, vrátia sa ako nové zariadenia. |
 | Hlásenia týchto agentov sa cestou stratili / Vzdialení agenti zahodili N záznamov tokov / Dva kolektory sa hlásia ako ten istý agent (4.5) | Medzera v postupnosti hlásení agenta (od 4.5.4 z evidencie dávok, takže ju reštart mastera nevymaže; ukazuje sa deň, s počtom hlásení a vekom poslednej medzery), záznamy, ktoré vytlačili jeho plné buffre, kým ich master nevedel prevziať, alebo dva procesy s jedným id agenta (klonovaný stroj). |
@@ -1840,7 +1868,6 @@ zostane v centre notifikácií označené ako otvorené (už ho nič nezatvorí)
 prázdne. Ak chcete ísť ďalej späť, pokračujte „Návratom z V65“. Kroky SQLite sa spúšťajú proti skutočnému súboru v
 `store/sqlite/tests_v66.rs`.
 
-
 ### Návrat z V67
 
 Schéma V67 (4.6.0) pridáva jednu tabuľku pre účtovanie RADIUS: `radius_sessions`, jeden riadok na sieťové prihlásenie, ktoré
@@ -1848,7 +1875,8 @@ nahlásili uvedené switche, controllery alebo RADIUS servery (kto sa prihlásil
 prístupovom zariadení a porte, odkedy a ako sa skončilo), s jej indexmi. Nič iné sa nemení a V67 drží minimum kompatibility:
 build 4.6.0, ktorý V67 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne; pozri
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len tú tabuľku nezapisuje, neorezáva ani neukazuje.
-Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V68 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
+Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V68 alebo novšej najprv zrušte novšie: „Návrat
+z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
 „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“,
 „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“, „Návrat z V72“,
 „Návrat z V71“, „Návrat z V70“, „Návrat z V69“, „Návrat z V68“), potom:
@@ -1881,7 +1909,8 @@ Power over Ethernet a ktorý zdroj odpovedal), dva v `port_last` (ako často sa 
 kompatibility: build 4.6.0, ktorý V68 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne;
 pozri [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)); nové stĺpce nechá prázdne a štyri tabuľky
 nezapisuje ani neorezáva. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V69 alebo novšej najprv
-zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
+zrušte novšie: „Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat
+z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
 „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“,
 „Návrat z V73“, „Návrat z V72“, „Návrat z V71“, „Návrat z V70“, „Návrat z V69“), potom:
 
@@ -1917,7 +1946,8 @@ Schéma V69 (4.6.0) pridáva tri tabuľky pre kontroly dostupnosti služieb: `ch
 výsledok, kód dôvodu a čísla ako čas odpovede, nikdy text, ktorý poslal cieľ), `check_state` (stav každej kontroly a kedy je na
 rade) a `check_hourly` (hodinové údaje). Samotné kontroly sú nastavenie (`checks.list`), nie tabuľka, a zostávajú. Nič iné sa
 nemení a V69 drží minimum kompatibility (SQLite; na PostgreSQL starší build novšiu databázu odmietne). Ak chcete tabuľky aj tak
-odstrániť ručne, najprv zastavte DENIS (na databáze V70 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“,
+odstrániť ručne, najprv zastavte DENIS (na databáze V70 alebo novšej najprv zrušte novšie: „Návrat z V92“, „Návrat z
+V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“,
 „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“,
 „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“, „Návrat z V72“, „Návrat z V71“,
 „Návrat z V70“), potom:
@@ -1952,7 +1982,8 @@ výsledok najnovšieho zberu a vlastné časové pečiatky zariadenia, voči kto
 zmenu, uloženie alebo reštart s neuloženými zmenami), s dvoma indexmi. Neukladá sa žiadna konfigurácia, príkaz ani meno
 používateľa. Nič iné sa nemení a V70 drží minimum kompatibility (SQLite; na PostgreSQL starší build novšiu databázu odmietne).
 Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V71 alebo novšej najprv zrušte novšie:
-„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+„Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
+„Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
 „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“, „Návrat z V73“,
 „Návrat z V72“, „Návrat z V71“), potom:
 
@@ -2003,7 +2034,8 @@ PRAGMA user_version = 70;
 ```
 
 Nič sa nestratí: len tieto čítania sú na veľkej tabuľke pomalšie. Ďalší štart buildu s V71 indexy znova vytvorí. Na databáze V72
-alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+alebo novšej najprv zrušte novšie („Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“,
+„Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“,
 „Návrat z V74“, „Návrat z V73“, „Návrat z V72“). Ak chcete ísť ďalej späť, pokračujte „Návratom z V70“. Kroky SQLite sa
 spúšťajú proti skutočnému súboru v `store/sqlite/tests_v71.rs`.
@@ -2043,7 +2075,8 @@ PRAGMA user_version = 71;
 ```
 
 Nič sa nestratí: len tieto čítania sú na veľkej tabuľke pomalšie. Ďalší štart buildu s V72 indexy znova vytvorí. Na databáze V73
-alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+alebo novšej najprv zrušte novšie („Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“,
+„Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“,
 „Návrat z V74“, „Návrat z V73“). Ak chcete ísť ďalej späť, pokračujte „Návratom z V71“. Kroky SQLite sa spúšťajú proti
 skutočnému súboru v `store/sqlite/tests_v72.rs`.
@@ -2073,7 +2106,8 @@ PRAGMA user_version = 72;
 
 Nič, čo ľudia vidia, sa nestratí: stránka Lokality, Stav a oznámenia čítajú tie isté časti z dôvodu. Ďalší štart buildu s V73
 stĺpec znova pridá, prázdny; riadky zapísané predtým sa čítajú podľa dôvodu. Na databáze V74 alebo novšej najprv zrušte novšie
-(„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+(„Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
+„Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
 „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“, „Návrat z V74“). Ak chcete ísť ďalej späť,
 pokračujte „Návratom z V72“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v73.rs`.
 
@@ -2100,9 +2134,10 @@ DROP TABLE msp_frame_receipts;
 PRAGMA user_version = 73;
 ```
 
-
 Odstránením tabuľky zmizne aj jej index. Čo sa stratí: potvrdenia poslednej hodiny; build s V74, ktorý sa na výsledku spustí,
-tabuľku vytvorí znova prázdnu a požiadavky tej hodiny nepozná (ich rámce sa aj tak odmietnu, keď sú staršie než dve minúty). Na databáze V75 alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
+tabuľku vytvorí znova prázdnu a požiadavky tej hodiny nepozná (ich rámce sa aj tak odmietnu, keď sú staršie než dve
+minúty). Na databáze V75 alebo novšej najprv zrušte novšie („Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z
+V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“,
 „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“, „Návrat z V76“, „Návrat z V75“). Ak chcete ísť
 ďalej späť, pokračujte „Návratom z V73“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v74.rs`.
 
@@ -2153,7 +2188,8 @@ zapisuje vždy, keď je videné, sieť s aktívnymi zariadeniami posúva revízi
 pomáha hlavne tichému registru. Zúženie triggerov na stĺpce, ktoré relay posiela, potrebuje nový krok schémy a je naplánované,
 neurobené. Na PostgreSQL odstráňte triggery a funkciu pred sekvenciou: zápis registra zlyhá, kým trigger menuje zmiznutú
 sekvenciu. Ak chcete ísť ďalej späť, pokračujte „Návratom z V74“. Kroky SQLite sa spúšťajú proti skutočnému súboru v
-`store/sqlite/tests_v75.rs`. Na databáze V76 alebo novšej najprv zrušte novšie („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“,
+`store/sqlite/tests_v75.rs`. Na databáze V76 alebo novšej najprv zrušte novšie („Návrat z V92“, „Návrat z V91“,
+„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“,
 „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“, „Návrat z V79“, „Návrat z V78“, „Návrat z V77“,
 „Návrat z V76“).
 
@@ -2249,12 +2285,13 @@ vôbec nespustí. Vyberte jednu z dvoch ciest späť:
    nečitateľným textom sa vrátia; jeho bloky čakajú na človeka; „Návrat z V76“), nastaví riadok minima späť na
    `{"schema": 65, "version": "4.6.0"}`, schému na verziu 76 a pridá auditnú položku `secrets.undo_v77` (s id tých zoznamov).
    Databáza, ktorá nie je na 77, sa nechá na pokoji. Od 4.8.0 je databáza na 78 alebo novšej: najprv zrušte novšie
-   („Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
+   („Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
+„Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“, „Návrat z V80“,
    „Návrat z V79“, „Návrat z V78“) a potom spustite príkaz. Posledný riadok hotového zrušenia závisí od databázy: na SQLite
    hovorí spustiť predchádzajúcu verziu; na PostgreSQL hovorí, že predchádzajúca verzia sa zatiaľ nespustí (4.6.2 prijíma
    najviac schému 72) a menuje dve cesty ďalej, obnovu `pg_dump` urobeného pred aktualizáciou, alebo kroky „Návrat z V76“ až
    „Návrat z V73“ na hlavnej schéme a na každej schéme tenanta. Na SQLite sa odmietne, kým súbor používa `denis run` alebo
-   `denis agent` (`already_running`), a drží zámok behu súboru, kým neskončí. Nič iné sa nestratí. Na PostgreSQL index nálezov
+   `denis agent` (`already_running`), a od 4.11.0 aj na súborovom systéme bez zámkov súborov ([Jeden DENIS na databázu](#demo-údaje-a-čistý-štart-vymazanie-všetkých-údajov)), a drží zámok behu súboru, kým neskončí. Nič iné sa nestratí. Na PostgreSQL index nálezov
    z V77 zostáva (neškodný; SQL nižšie ho odstraňuje). Databázy tenantov a agentov nemajú tajomstvo jednotného prihlásenia;
    príkaz na nich (`--db`) alebo SQL nižšie spustite, keď obsahujú zoznam v skúške, alebo na nastavenie ich čísla schémy späť.
    **Nespúšťajte** na nej znova 4.7.0 alebo novšiu, ak nechcete, aby sa zapečatilo znova.
@@ -2297,7 +2334,8 @@ ktorých našla párovacia úloha a rozhoduje o nich človek, a dvojice, ktoré 
 iné sa nemení a V78 drží minimum kompatibility: build 4.7.x, ktorý V78 nepozná, takú databázu používa, ako je (SQLite; na
 PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len plánované
 zariadenia nepozná. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V79 alebo novšej najprv
-zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
+zrušte novšie: „Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat
+z V86“, „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“,
 „Návrat z V80“, „Návrat z V79“), potom:
 
 ```sql
@@ -2354,7 +2392,6 @@ PRAGMA user_version = 78;
 Žiadne zariadenie, upozornenie ani nastavenie sa nedotkne. Ďalší štart buildu s V79 tabuľku znova vytvorí prázdnu. Ak chcete
 ísť ďalej späť, pokračujte „Návratom z V78“. Kroky SQLite sa spúšťajú proti skutočnému súboru v `store/sqlite/tests_v79.rs`.
 
-
 ### Návrat z V80
 
 Schéma V80 (4.8.0) pridáva jednu tabuľku, `syslog_messages`: riadky, ktoré syslog vstup prijal od odosielateľov uvedených
@@ -2362,7 +2399,8 @@ administrátorom, so štyrmi indexmi. Nič iné sa nemení a V80 drží minimum 
 databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), len syslog riadky neukazuje. Druh, transport a formát
 riadka nemajú obmedzenie CHECK, takže hodnota, ktorú pridá neskoršia verzia, nepotrebuje prestavbu tabuľky. Ak chcete tabuľku
-aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V81 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
+aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V81 alebo novšej najprv zrušte novšie: „Návrat z V92“,
+„Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“,
 „Návrat z V85“, „Návrat z V84“, „Návrat z V83“, „Návrat z V82“, „Návrat z V81“), potom:
 
 ```sql
@@ -2423,7 +2461,7 @@ Schéma V85 (4.10.0) pridáva dve tabuľky a nič iné: `alert_evidence`, jeden 
 V85 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Záznamy nezapisuje a upozornenie, ktoré zmaže, si
 svoj záznam vezme so sebou. Ak chcete tabuľky aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V86 alebo novšej ich najprv zrušte:
-„Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“), potom:
+„Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z V86“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2452,7 +2490,8 @@ Schéma V86 (4.10.0) pridáva štyri stĺpce a nič iné. V `connection_lines`: 
 sekundách) a `chain` (mená CNAME, ktoré viedli k adrese). Prázdny stĺpec znamená „nezaznamenané“, ako v každom riadku spred. V86
 drží minimum kompatibility: build, ktorý V86 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
 odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)), a stĺpce nechá prázdne. Ak ich chcete aj tak
-odstrániť ručne, najprv zastavte DENIS (na databáze V87 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“), potom:
+odstrániť ručne, najprv zastavte DENIS (na databáze V87 alebo novšej najprv zrušte novšie: „Návrat z V92“, „Návrat z
+V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2485,7 +2524,8 @@ Schéma V87 (4.10.1) pridáva jednu tabuľku a nič iné: `sign_in_addresses`, a
 minimum kompatibility: build, ktorý V87 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
 odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Známe adresy drží
 iba v pamäti a účet, ktorý zmaže, si svoje riadky vezme so sebou. Ak chcete tabuľku aj tak odstrániť ručne, najprv zastavte DENIS (na
-databáze V88 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“), potom:
+databáze V88 alebo novšej najprv zrušte novšie: „Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“,
+„Návrat z V88“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2511,7 +2551,8 @@ Schéma V88 (4.10.1) pridáva jeden stĺpec a nič iné: `switch_polls.poe_limit
 [skupina PoE](switches.md) najbližšia k svojmu vlastnému prahu využitia, v percentách toho prahu. Prázdny stĺpec
 znamená „neznáme“, ako v každom riadku predtým. V88 drží minimum kompatibility: build, ktorý V88 nepozná,
 takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)) a stĺpec nechá prázdny. Ak ho chcete aj tak odstrániť ručne,
-najprv zastavte DENIS (na databáze V89 alebo novšej najprv zrušte novšie: „Návrat z V90“, „Návrat z V89“), potom:
+najprv zastavte DENIS (na databáze V89 alebo novšej najprv zrušte novšie: „Návrat z V92“, „Návrat z V91“, „Návrat z
+V90“, „Návrat z V89“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2537,7 +2578,8 @@ Schéma V89 (4.10.1) pridáva jeden index a nič iné: `syslog_messages_entry`, 
 podľa položky odosielateľa, aby strop riadkov vedel zobrať najstaršie riadky položky, ktorá drží viac než svoj podiel. V89 drží
 minimum kompatibility: build, ktorý V89 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build
 odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ho chcete
-aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V90 ju najprv zrušte: „Návrat z V90“), potom:
+aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V90 alebo novšej najprv zrušte novšie: „Návrat z V92“,
+„Návrat z V91“, „Návrat z V90“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2563,8 +2605,9 @@ Schéma V90 (4.10.1) pridáva tri stĺpce a jeden index: `switch_hourly.cpu_n`, 
 [switcha](switches.md) stoja hodinové priemery procesora, pamäte a PoE, a `agent_outbox_weight`, čas a
 veľkosť každého hlásenia vo fronte vzdialeného agenta. Prázdny stĺpec znamená „neznáme“, ako v každom riadku predtým: grafy
 potom takú hodinu vážia jej zodpovedanými čítaniami, ako predtým. V90 drží minimum kompatibility: build,
-ktorý V90 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ho chcete aj tak odstrániť ručne, najprv zastavte DENIS,
-potom:
+ktorý V90 nepozná, takú databázu používa, ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez
+obnovy](updates.md#návrat-bez-obnovy-od-460)). Ak ho chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze
+V91 alebo novšej najprv zrušte novšie: „Návrat z V92“, „Návrat z V91“), potom:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2589,6 +2632,66 @@ PRAGMA user_version = 89;
 Čo sa stratí: len tie počty; priemery zostávajú. Ak chcete ísť ďalej späť, pokračujte „Návratom z V89“. Kroky SQLite
 sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v90.rs`.
 
+### Návrat z V91
+
+Schéma V91 (4.11.0) pridáva jednu tabuľku, `equipment_config_files`: [konfiguračné súbory](config-files.md) uložené k
+sieťovému prvku, komprimované a šifrované. Ich kľúčom je riadok nastavení `config_files.key`, ktorý existuje iba
+vtedy, keď nejaký súbor je. V91 drží minimum kompatibility: build, ktorý V91 nepozná, takú databázu používa, ako je
+(SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)). Súbory
+nezobrazí a kým je tam riadok `config_files.key`, **odmietne** `denis secrets rotate`, zmenu dátového kľúča aj `denis
+secrets downgrade-envelope`, lebo nevie, čo ten zapečatený riadok je; odmietnutím sa nič nezmení. Najprv súbory
+odstráňte v konzole 4.11.0 (riadok zmizne s posledným), alebo oboje odstráňte ručne: najprv zastavte DENIS (na
+databáze V92 ju najprv zrušte: „Návrat z V92“), potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+UPDATE schema_version SET version = 90 WHERE version = 91;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+PRAGMA user_version = 90;
+```
+
+Čo sa stratí: každý uložený konfiguračný súbor. Tie, ktoré ešte potrebujete, si predtým stiahnite. Ak chcete ísť ďalej
+späť, pokračujte „Návratom z V90“. Kroky SQLite sa spúšťajú proti skutočnému naplnenému súboru v
+`store/sqlite/tests_v91.rs`.
+
+### Návrat z V92
+
+Schéma V92 (4.11.0) pridáva jednu tabuľku, `finding_origins`: z ktorého rozhrania prišlo každé zistenie [prepojeného
+zariadenia](asset-management.md#jedno-zariadenie-viac-rozhraní) a akú malo pracovnú položku, aby *Zrušiť prepojenie*
+vrátilo oboje. Nič iné sa nemení a V92 drží minimum kompatibility: build, ktorý V92 nepozná, takú databázu používa,
+ako je (SQLite; na PostgreSQL ju starší build odmietne, [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)).
+Prepája a ruší prepojenia ako predtým: zistenia aj práca ostávajú pri zariadení a záznam o prepojení, ktoré ukončil,
+sa neskôr nepoužije. Ak chcete tabuľku aj tak odstrániť ručne, najprv zastavte DENIS, potom:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE finding_origins;
+UPDATE schema_version SET version = 91 WHERE version = 92;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE finding_origins;
+PRAGMA user_version = 91;
+```
+
+Čo sa stratí: iba tieto záznamy, s kópiami pracovných položiek, ktoré sa pri prepojení spojili s položkami zariadenia:
+rozhranie, ktorého prepojenie sa zruší neskôr, nechá svoje zistenia aj prácu na nich pri zariadení. Samotné zistenia a
+pracovné položky ostanú. Ak chcete ísť ďalej späť, pokračujte „Návratom z V91“. Kroky SQLite sa spúšťajú proti
+skutočnému naplnenému súboru v `store/sqlite/tests_v92.rs`.
+
 ### Návrat z V84
 
 Schéma V84 (4.9.0) pridáva uloženú revíziu záznamov Prevádzky a nič iné: hodnotu, ktorá sa zmení vždy, keď sa zmaže vzťah,
@@ -2599,7 +2702,8 @@ zamknutia riadka. Automatické obnovovanie stránky Prevádzka ju porovnáva, ta
 „nezmenené“. Žiadna tabuľka ani stĺpec sa nemení a V84 drží minimum kompatibility: build, ktorý V84 nepozná, takú databázu
 používa, ako je (SQLite; na PostgreSQL ju starší build odmietne,
 [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460)); jeho mazania spúšťajú triggery, ktoré menia len tú
-revíziu. Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V85 alebo novšej ju najprv zrušte: „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z
+revíziu. Ak ju chcete aj tak odstrániť ručne, najprv zastavte DENIS (na databáze V85 alebo novšej ju najprv zrušte:
+„Návrat z V92“, „Návrat z V91“, „Návrat z V90“, „Návrat z V89“, „Návrat z V88“, „Návrat z V87“, „Návrat z
 V86“, „Návrat z V85“), potom (najprv triggery):
 
 ```sql
@@ -2670,7 +2774,6 @@ Odstránením tabuľky zmiznú aj jej indexy. Súbor sa nezmenšuje: uvoľnené 
 stratí: riadky spojení, záznam toho, čo sa stratilo, a protokol uložený pri vzťahoch. Samotné vzťahy zostávajú a v sieti sa nič
 nemení. Ďalší štart buildu s V83 tabuľky a stĺpce znova vytvorí prázdne. Ak chcete ísť ďalej späť, pokračujte „Návratom z
 V82“. Kroky SQLite sa spúšťajú proti skutočnému naplnenému súboru v `store/sqlite/tests_v83.rs`.
-
 
 ### Návrat z V82
 
@@ -2827,4 +2930,4 @@ popisku, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 * 1 až 1095 dní (3 roky). 180 dní (6 mesiacov) je rozumná predvolená hodnota; rušná sieť so zapnutou evidenciou tokov môže za
   dlhé obdobia vytvoriť veľkú databázu, preto ju držte tak krátku, ako dovoľujú vaše potreby reportovania.
 
-<!-- source-sha256: 35a837a1680c95f7ae1504d2e43c82361af71e1a0ece14ec074be35089ad43b6 -->
+<!-- source-sha256: 4b721f56c2d7ce125b39191f5d635ecda4598cb74fff906281199dc509523db6 -->

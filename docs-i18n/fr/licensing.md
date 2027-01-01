@@ -75,8 +75,12 @@ autre version compilée).
 
 ## Installer une licence
 
-Une licence est un petit fichier texte signé, de deux lignes. La façon la plus simple : **Réglages → Système → Licence** (un
-administrateur), collez les deux lignes et enregistrez ; elle est vérifiée immédiatement, sans redémarrage, et
+Une licence est un petit fichier texte signé : la licence, sa signature et, à partir de la 4.11.0, une seconde
+signature, post-quantique (SLH-DSA-SHA2-128s), sur la troisième ligne. Un fichier de deux lignes reste valide. La
+première signature décide : quand la troisième ligne est là et n’est pas vérifiée, DENIS le dit et la licence compte
+quand même. DENIS antérieur à la 4.11.0 ne lit que les deux premières lignes, et sa console refuse un texte plus
+long : n’y collez que ces deux-là. La façon la plus simple : **Réglages → Système → Licence** (un
+administrateur), collez tout le contenu du fichier et enregistrez ; elle est vérifiée immédiatement, sans redémarrage, et
 si elle n’est pas vérifiée, la page dit pourquoi. C’est ce que la plupart des installations devraient utiliser.
 
 Sinon, un fichier sur disque fonctionne de la même façon et prend effet au démarrage :
@@ -206,4 +210,4 @@ Rien ne change soudainement. Réglages → Système → Licence indique toujours
 * **Une fois le délai de grâce passé lui aussi**, l’installation retombe à l’édition Community (le plafond
   de 100 appareils et tout ce qui est décrit ci-dessus) jusqu’à ce qu’une licence valide soit de nouveau installée.
 
-<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->
+<!-- source-sha256: d67a42e593cca8379b9d124077919120092f73979f66cc28b33584b55290aee4 -->

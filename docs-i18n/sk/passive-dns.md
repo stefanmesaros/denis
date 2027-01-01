@@ -30,6 +30,7 @@ v poriadku, pozrite kartu Stavu (nižšie).
 | Iba zrkadlo uplinku WAN | Iba vlastné vyhľadávania smerovača smerom hore. Každé meno sa priradí **smerovaču** (na tomto úseku je klientom): presné, ale pre jednotlivé zariadenia zbytočné. |
 | Obyčajný port switcha, bez zrkadla | Nič o iných zariadeniach. Karta Stavu vysvetlí prečo. |
 | Akékoľvek umiestnenie, klienti používajúci DoH alebo DoT (bezpečné DNS prehliadačov, Súkromné DNS v Androide, šifrované DNS profily Apple) | Pri týchto vyhľadávaniach nič: sú to HTTPS alebo TLS, nie obyčajné DNS. DoT sa objaví ako hrana toku `tcp/853`, ale jej obsah je neviditeľný; DoH vôbec nie. `dns_resolver_changed` (nižšie) je slepý voči zariadeniu, ktoré úplne prešlo na niektoré z nich. |
+| Akékoľvek umiestnenie, resolver na inom porte než 53 | Spojenie sa ukáže ako DNS, rozpoznané podľa obsahu (4.11.0), ale jeho názvy sa nečítajú: DENIS číta názvy iba z UDP portu 53 |
 
 Potrebuje účtovanie prevádzky (`--flows`) alebo zrkadlové rozhranie, rovnaká požiadavka ako pri
 [premávke východ–západ](concepts.md#viditeľnosť-čo-sa-dá-vidieť-odkiaľ). Vzdialení agenti sa zapínajú cez
@@ -200,4 +201,4 @@ prijateľné a že ľudia, ktorých zariadenia sú v sieti, boli informovaní, r
 ktoré zavádzate. Krátka retencia a vypnutie (alebo vymazanie zaznamenaného), keď už nie je potrebné, sú dva
 najjednoduchšie spôsoby, ako obmedziť, koľko takých údajov zostáva uložených.
 
-<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->
+<!-- source-sha256: 958a90824a7ea8e8e30ef020d40f0ad762e005e8e46395bff9d8c607953fe4dc -->

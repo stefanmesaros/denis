@@ -230,7 +230,7 @@ zmenu nepodarilo potvrdiť). Riadky menujú:
 * zariadenie: názov, názov hostiteľa, ktorý sa DENIS naučil vo vašej sieti, IP adresu a MAC adresu;
 * pri toku alebo adrese mimo vašej siete: adresu, jej reverzný názov DNS, krajinu (vlajka a
   kód krajiny v chate a push správach, názov krajiny v e-mailoch a ticketoch) a vlastníka siete. Pochádzajú
-  z obohatenia IP, ktoré DENIS už uchováva (Nastavenia → Zachytávanie → Obohatenie IP): odoslanie správy nikdy
+  z obohatenia IP, ktoré DENIS už uchováva (Nastavenia → Zachytávanie → Sieťová inteligencia): odoslanie správy nikdy
   nečaká na vyhľadávanie a vnútorná adresa sa nikdy nevyhľadáva. Reverzný názov, ktorý ešte nie je známy, sa vyžiada
   na pozadí (najviac 30 adries za minútu, len pri zapnutom reverznom DNS), takže v prvej správe
   môže chýbať;
@@ -386,7 +386,8 @@ prijímače. Odmietnutý test odpovie kódom `outbound_local_refused` a povie, k
   kanál: upozornenia prežijú reštart aj výpadok do 24 hodín a každá požiadavka nesie hlavičky `Idempotency-Key` a
   `X-Denis-Event-Id` (telo sa nemení). Ako kanály mlčí počas režimu údržby a
   pre stíšené zariadenie. Voľba `--webhook-volatile` (front v pamäti
-  z verzie 4.3) od 4.10.1 nerobí nič a v ďalšom vydaní sa odstráni.
+  z verzie 4.3) od 4.10.1 nerobí nič. 4.11.0 ju ešte prijíma; neskoršia verzia ju odstráni, preto ju odstráňte z
+  volieb služby.
 * [Export do SIEM (CEF/LEEF/JSON) a OpenObserve](export.md) pre SIEM a platformy protokolov: má vlastný, samostatný
   tok **incidentov** popri vyššie opísanom zoskupovaní na kanál.
 * [Incidenty](incidents.md): ako sa súvisiace upozornenia vôbec zoskupujú a čo znamená priorita pri zoskupenej
@@ -434,7 +435,7 @@ Dialóg upozornenia ho ukazuje v časti **Dôkazy** ako **Spojenia za týmto upo
 |---|---|
 | `recorded` | v zázname je aspoň jedno |
 | `none_found` | DENIS zaznamenal celé okno a žiadne v ňom nie je |
-| `cannot_tell` | nenašlo sa žiadne, ale mohlo sa prehliadnuť: história začína neskôr (`history_starts_later`), záznamy sa stratili (`records_lost`, s časmi a dôvodmi), zariadenie malo viac než 20 000 riadkov a prehľadali sa len najnovšie (`search_cut`), upozornenie pochádza od agenta, ktorého nastavenie zachytávania táto konzola nepozná (`agent_capture_not_known`), alebo má upozornenie dátum v budúcnosti (`clock_ahead`) |
+| `cannot_tell` | nenašlo sa žiadne, ale mohlo sa prehliadnuť: história začína neskôr (`history_starts_later`), nie je uložené vôbec žiadne spojenie (`no_history`), záznamy sa stratili (`records_lost`, s časmi a dôvodmi), zariadenie malo viac než 20 000 riadkov a prehľadali sa len najnovšie (`search_cut`), upozornenie pochádza od agenta, ktorého nastavenie zachytávania táto konzola nepozná (`agent_capture_not_known`), alebo má upozornenie dátum v budúcnosti (`clock_ahead`) |
 | `not_recorded` | pri vytváraní záznamu sa nič nezaznamenávalo: riadky spojení sú vypnuté, nepotvrdené, ešte nerozhodnuté alebo pozastavené (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), táto konzola nepočíta toky (`flows_off`), pasívne DNS je vypnuté (`passive_dns_off`) alebo upozornenie nemá adresu (`no_address`) |
 
 Či bolo zaznamenávanie zapnuté, sa číta pri vytváraní záznamu, dve minúty po upozornení; prepnutie medzitým nie je vidieť.
@@ -513,4 +514,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Zapnuté (odporúčané): bežné veci, napríklad nová adresa poskytovateľa, ktorého zariadenie už používa, sa ukladajú ako tiché udalosti, počítajú v dennom prehľade a nikdy sa neposielajú, namiesto toho, aby sa stali upozorneniami. Nič sa nemaže a rizikové udalosti (zhody so zoznamom hrozieb, falošný DHCP, skeny portov, priemyselné zápisy a podobne) sa nikdy nenechávajú potichu. Vypnuté: každá udalosť sa vyvolá ako upozornenie, ako predtým.
 * Predvolene vypnuté. Po zapnutí systém potvrdí nepotvrdené nízke upozornenie, ktoré sa znova nestalo (rovnaké zariadenie, rovnaký druh, rovnaký poskytovateľ) zvolený počet dní, v histórii ho označí ako automaticky uzavreté a dá sa to vrátiť. Stredné a vysoké upozornenia, rizikové druhy a upozornenia v otvorenom incidente sa takto nikdy neuzatvárajú.
 
-<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->
+<!-- source-sha256: f6859243ad444a968c09384459d6ab71ac66becf8ac7772d1aaa06535f820140 -->

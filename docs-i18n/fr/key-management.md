@@ -15,6 +15,12 @@ Rien sur cette page n’est à faire pour que DENIS fonctionne. Elle est là pou
 | **Clé maîtresse** | Le fichier `secrets.key` du répertoire de données, mode `0600`, hors de toute base | Ouvre la clé de données de chaque locataire, et quelques valeurs qu’elle scelle elle-même (les applications d’authentification des opérateurs et les clés de liaison MSP du magasin de contrôle, le jeton de relais de la liaison MSP) | Chaque identifiant d’intégration et application d’authentification de chaque locataire doit être ressaisi. L’inventaire et l’historique ne sont pas affectés. |
 | **Clé de données** (une par locataire) | Dans la base propre de ce locataire, chiffrée par la clé maîtresse | Chaque secret de ce locataire | Elle ne peut pas être retrouvée sans la clé maîtresse ; avec la clé maîtresse, elle est dans la base |
 
+La clé des [fichiers de configuration](config-files.md) conservés (4.11.0) est l’un de ces secrets : changer la clé de
+données ou la clé maîtresse chiffre à nouveau cette seule clé et laisse les fichiers tels quels. Quand elle ne s’ouvre
+pas avec le `secrets.key` présent, DENIS la garde ainsi que les fichiers, le dit là où les fichiers sont affichés, et
+refuse un changement des clés tant que le bon `secrets.key` n’est pas revenu ou que les fichiers ne sont pas
+supprimés.
+
 Gardez `secrets.key` à part de vos sauvegardes de base (pas au même endroit ni dans la même archive). Sa perte est la seule que DENIS ne peut pas réparer. Voir [Sécurité](security.md#mise-à-niveau-du-format-des-secrets-44) pour les formats.
 
 **À partir de la 4.7.0, un locataire passé à sa clé de données n’accepte plus aucun secret à l’ancien format.** Le démarrage qui déplace les secrets vers la clé de données (ou le premier démarrage de la 4.7.0 sur une base qu’une version antérieure a déplacée) enregistre, dans la même transaction, que la base ne contient plus aucun secret `enc1:`. Dès lors, un secret à l’ancien format qui y apparaît (il n’a pu qu’y être mis à la main ou copié depuis une autre base) est refusé au lieu d’être ouvert : le démarrage dit lequel et pourquoi (code `secret_old_format`), le démarrage d’un locataire l’abandonne et le liste sous *à ressaisir*, et ni la migration de démarrage ni un changement de clé de données ne le reprennent. Saisissez de nouveau le secret dans la console. `denis secrets downgrade-envelope` retire l’enregistrement avec la clé de données, la voie de retour vers l’ancien format fonctionne donc comme avant.
@@ -72,7 +78,9 @@ locataire n’en a pas. Un locataire dont la clé de données ne s’ouvre pas a
 ouvert, et rien n’est modifié dans sa base.
 
 Avec SQLite, `rotate-master`, `migrate` et `downgrade-envelope` sont refusés tant que DENIS tourne sur la base, et
-DENIS ne démarre pas tant qu’ils ne sont pas terminés (4.10.1).
+DENIS ne démarre pas tant qu’ils ne sont pas terminés (4.10.1). À partir de la 4.11.0, ils sont aussi refusés sur un système
+de fichiers sans verrous de fichiers (certains partages réseau), où DENIS ne peut pas dire s’il tourne : voir
+[Exploitation](operations.md#données-de-démonstration-et-repartir-de-zéro-effacer-toutes-les-données).
 
 **Sur une paire PostgreSQL** (la paire est Expérimentale, comme dans [Haute disponibilité](high-availability.md)) :
 
@@ -129,4 +137,4 @@ Le locataire actif à la source n’est pas modifié. Le fichier d’export rest
 
 Testé sur SQLite et sur PostgreSQL 16 : une rotation relit chaque valeur (identifiants de connecteurs, clés d’IA, canaux de notification, communautés SNMP, clés Autopilot, abonnements push, applications d’authentification), un échec au milieu ne change rien, la rotation de la clé maîtresse peut être interrompue et terminée, et les états dangereux sont refusés avant toute écriture. Non testé : une rotation d’une très grande installation (meilleure estimation : quelques secondes), la procédure pour une paire sur deux nœuds réels.
 
-<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->
+<!-- source-sha256: b976f462f0d68697c5a7fd893c948d8d5f5eefaa8aafe68b413929bf8f8aaee8 -->

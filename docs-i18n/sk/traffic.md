@@ -325,7 +325,9 @@ V **Nedávnych spojeniach** má stĺpec *Druhá strana* tri riadky: prvý obsahu
 organizáciu (napríklad *Cloudflare, Inc.*) a číslo AS; pod ním mená adresy, každé **raz**, s malým štítkom: *rDNS*
 (meno, ktoré pre adresu zverejňuje jej vlastník) alebo *vyhľadané* (meno, na ktoré sa toto zariadenie spýtalo DNS a
 dostalo v odpovedi túto adresu); meno, ktoré je oboje, sa zobrazí raz s oboma štítkami. Tretí riadok obsahuje
-**Zablokovať toto spojenie…** a *Otvorila*. Stĺpce tejto tabuľky majú nastaviteľné šírky, rovnakým ovládačom ako
+**Zablokovať toto spojenie…** a *Otvorila*. **Zablokovať toto spojenie…** otvorí plán s protokolom a portom riadka (4.11.0).
+Kde DENIS pozná port, ale nevie, či je to TCP alebo UDP, plán hovorí, že port je vynechaný a že je pokrytý každý port,
+kým si jedno z nich nevyberiete. Stĺpce tejto tabuľky majú nastaviteľné šírky, rovnakým ovládačom ako
 na tejto stránke (potiahnite pravý okraj nadpisu, dvojklik prispôsobí; uchováva sa pre vás v tomto prehliadači).
 
 ## Demo údaje
@@ -351,4 +353,4 @@ nezaznamená. Čiara behu aktivity má iba zdrojový port svojho prvého paketu 
 (podrobnosť záznamu ukazuje oboje), pole stránky pre to, ako riadok skončil (API má `end`), a pre protokol podľa
 obsahu (API má `proto_name`) a riadky spojení vo vlastnej sekcii Prevádzka zariadenia.
 
-<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->
+<!-- source-sha256: 40e3a2d1a11e5378259ba9c508b868f02e36bdcdbd9ad6390a6583925789c874 -->

@@ -372,6 +372,8 @@ plán varovanie alebo odmietnutie (teda nikdy záložné blokovanie adries). Ka�
 (`nac.automation.lists.run`) a oznámi s odkazom na vrátenie. Dôvod, ktorý môže pominúť (firewall neodpovedá, hodinový
 limit je vyčerpaný), sa skúsi znova najviac päťkrát, zakaždým po dlhšom čakaní (4.10.1). Keď to DENIS vzdá, zapíše do
 auditného záznamu `nac.automation.lists.skipped` a pošle správu, a pripravené blokovanie zostane pre človeka.
+Pripravené blokovanie nezavrie ani blokovanie, ktoré DENIS poslal, ale na zariadení ho nevedel potvrdiť (4.11.0):
+zostane pre človeka, automatika zaň znova nekoná a zavrie sa, keď sa akcia potvrdí.
 
 ## Bezpečné sťahovanie
 
@@ -727,4 +729,4 @@ najhoršie z 20 okien:
   zo šiestich okien hlási Stav ako pri každom pravidle. Povolenka mapy nápovedy sa pripočíta k stropu pre stav
   nových pravidiel (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->
+<!-- source-sha256: 015fbfb6ffd712609183c3cb5dc32b77c9a3d740cc1cba13a4d91099f06da3f7 -->

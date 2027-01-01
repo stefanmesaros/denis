@@ -19,8 +19,9 @@ Nakoľko je každé tvrdenie na tejto stránke isté:
 ## Čo robí a čo nerobí
 
 * **Úroveň 1: že sa zmenila, nie čo.** Konzola na každom pohľade hovorí „DENIS vie povedať, kedy sa konfigurácia
-  zmenila, nie čo sa zmenilo.“ (overené). Ukladanie konfigurácií a zobrazovanie rozdielu medzi dvoma z nich
-  (úroveň 2) v 4.6.0 **nie je postavené**.
+  zmenila, nie čo sa zmenilo.“ (overené). Sťahovanie konfigurácií zo zariadenia a zobrazovanie rozdielu medzi dvoma z
+  nich (úroveň 2) **nie je postavené**. Od 4.11.0 môžete uložiť súbor, ktorý ste si uložili sami: [Konfiguračné
+  súbory](config-files.md).
 * **Žiadny text konfigurácie, žiadny príkaz, žiadne meno používateľa.** Neukladá sa nič, čo zariadenie pošle, okrem
   niekoľkých časových pečiatok. Tabuľka histórie Cisco, ktorá uvádza aj používateľa zmeny, sa nečíta, pretože meno
   používateľa je osobný údaj (overené: udalosť obsahuje iba surové čísla časových pečiatok a jeden príznak, či DENIS
@@ -458,4 +459,4 @@ Nepostavené: ukladanie konfigurácií, zobrazenie toho, čo sa zmenilo, menovan
 kontrolér UniFi čiastočne podľa toho, čo posiela do zariadení, kontrolér Omada podľa auditného záznamu lokality,
 pozri vyššie; RouterOS 6 nie je podporovaný) a pravidlo detekcie „neočakávaná zmena konfigurácie“.
 
-<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->
+<!-- source-sha256: 6d1c531f8180e5613c1bd8f2eaac90c1af30a6bd31cf333855238c78f1033346 -->

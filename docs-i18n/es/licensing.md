@@ -80,8 +80,13 @@ una compilación distinta).
 
 ## Instalar una licencia
 
-Una licencia es un pequeño archivo de texto firmado, de dos líneas. La forma más sencilla: **Ajustes → Sistema →
-Licencia** (un administrador), pegue ambas líneas y guarde: se verifica de inmediato, sin necesidad de reiniciar, y si
+Una licencia es un pequeño archivo de texto firmado: la licencia, su firma y, desde la 4.11.0, una segunda firma,
+poscuántica (SLH-DSA-SHA2-128s), en la tercera línea. Un archivo con dos líneas sigue siendo válido. Decide la primera
+firma: cuando la tercera línea está y no se verifica, DENIS lo dice y la licencia sigue contando. DENIS anterior a la
+4.11.0 lee solo las dos primeras líneas, y su consola rechaza un texto más largo: pegue allí solo esas dos. La forma
+más sencilla: **Ajustes → Sistema →
+Licencia** (un administrador), pegue el contenido completo del archivo y guarde: se verifica de inmediato, sin
+necesidad de reiniciar, y si
 no se verifica la página indica por qué. Es lo que debería usar la mayoría de las instalaciones.
 
 Como alternativa, un archivo en disco funciona igual y surte efecto al arrancar:
@@ -217,4 +222,4 @@ acercando, cuántos días quedan:
 * **Cuando también pasa el periodo de gracia**, la instalación vuelve a la edición Community (el límite de 100
   dispositivos y todo lo descrito arriba) hasta que se instale de nuevo una licencia válida.
 
-<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->
+<!-- source-sha256: d67a42e593cca8379b9d124077919120092f73979f66cc28b33584b55290aee4 -->

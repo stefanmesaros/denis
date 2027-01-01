@@ -32,7 +32,7 @@ no usage reporting: none of them tells anyone how you use it.
 | update check, fallback | `usedenis.com`, only when GitHub cannot be reached; it sees your address and the version asked for, nothing else | with the update check, only while GitHub fails | *Settings → System → Updates → If GitHub is unreachable, try usedenis.com* (on by default), or `--no-update-check` |
 | GeoIP database (DB-IP Lite) | `db-ip.com` | monthly | *Settings → Capture → Network Intelligence* (auto-update off, or your own MMDB file) |
 | end-of-support dates | `endoflife.date` | weekly | *Settings → Data → Software versions* |
-| known-exploited vulnerabilities | CISA, NVD, FIRST.org (EPSS) | weekly | *Settings → Data → Software versions* |
+| known-exploited vulnerabilities, and the file of all EPSS scores (a switch of its own) | `www.cisa.gov`, `services.nvd.nist.gov`; FIRST's file from `epss.empiricalsecurity.com` | daily; weekly or monthly where that is set (settings saved before 4.11.0 keep their interval) | *Settings → Data → Software versions* |
 | name lookups of outside addresses (reverse DNS) | the resolver you set (`1.1.1.1` by default); it learns the address being looked up | when a device talks to a public address not looked up before, and every 5 minutes for the most used public addresses of the last hour whose cached answer is no longer fresh (at most 500) | *Settings → Capture → Network Intelligence* (off, or your own resolver) |
 
 The Health page also asks this computer's own resolver for `example.com`, at most every 5 minutes, to tell whether name lookups work.
@@ -60,7 +60,17 @@ default.
   `--no-tls` (plain HTTP) exists for a reverse proxy or SSH tunnel and should never face a network. The generated CA
   key and the server key are stored beside the database, readable by the DENIS user only: protect the folder and its
   backups. Agents pin the master's CA with `--master-ca`; there is no option to skip certificate checks.
-* **The agent-to-master channel is encrypted** (TLS 1.2/1.3) and authenticated in both directions by default: the agent
+* **Post-quantum key exchange (4.11.0).** Agents, the MSP link and the console agree on their keys with **X25519MLKEM768**
+  (TLS 1.3): the classical X25519 and ML-KEM-768 (FIPS 203) together, so a recorded connection stays closed unless both are
+  broken. DENIS offers it first, for its own downloads as well; a browser that knows it uses it. What stays classical: connections to
+  network equipment (connectors, SNMP, probes), sending mail and reading a directory (LDAP), and programs older than 4.11.0 on either end. Some firewalls drop the
+  larger first message; when nothing comes back, DENIS tries again with the classical exchange, remembers that for a day for this destination and says so:
+  the *Sites* page for each agent, the MSP pages for each customer and for the link, *Settings, System* for your browser, and
+  Health. A certificate that does not verify is never retried. PostgreSQL, the SIEM export and single sign-on do the same (a log
+  line says when they fell back). Certificates and signatures inside TLS are still classical everywhere (nobody can forge
+  them afterwards from a recording).
+* **The agent-to-master channel is encrypted** (TLS 1.2/1.3; 4.11.0 counts TLS 1.2 there and shows it in Health, a later version will
+  refuse it) and authenticated in both directions by default: the agent
   checks the master's certificate against the CA you give it (`--master-ca`; there is no way to skip the check), and the
   master accepts only the agent's own bearer token. An agent **refuses a plain `http://` master address** unless it is
   this machine, or you pass `--allow-plain-http` for a VPN or tunnel you trust: otherwise the token and everything the
@@ -127,7 +137,7 @@ default.
 ## How long a session lasts
 
 A session ends after 12 hours without activity, and always after 7 days. Normally an open console counts as active, because
-its lists refresh by themselves. *Settings, Sign-in security, Automatic refreshes do not count as activity* (4.10.1, off by
+its lists refresh by themselves. *Settings, Sign-in & security, Automatic refreshes do not count as activity* (4.10.1, off by
 default) changes that: only what a person does in the page counts, so a computer somebody left with the console open is signed
 out after 12 hours. Leave it off for a screen on the wall. The console marks the requests it sends by itself; somebody
 who stole a session cookie would not, so this is no protection against that.
@@ -443,7 +453,8 @@ block as something you try first on a device you can afford to lose.
 ## Updates and agents
 
 An update is installed only if the release's checksum list carries a valid signature from one of the project's two release
-keys, built into the program (the main key, or the standby key kept offline in case the main one leaks: [Updates](updates.md#the-two-release-keys)). That holds for every source: GitHub, the fallback host `usedenis.com` (used only when GitHub cannot be
+keys, built into the program (the main key, or the standby key kept offline in case the main one leaks: [Updates](updates.md#the-two-release-keys)). From 4.11.0 a second signature, made
+with another algorithm and another key, is checked and its result shown; it is not required yet ([Two signatures](updates.md#two-signatures-4110)). The rule holds for every source: GitHub, the fallback host `usedenis.com` (used only when GitHub cannot be
 reached; it sees your address and nothing else, and can be switched off) and, for an agent, the master that hands it a
 release. A master cannot make an agent run unsigned code: the agent verifies the release itself with its own copy of the key,
 refuses anything not strictly newer than its own version, and refuses everything when started with `--no-self-update`.
@@ -554,6 +565,25 @@ until one of your administrators pairs with it, and the properties that matter:
 * **For MSPs**, the customer's own console runs pages in your technician's browser: serve customers on a separate portal
   domain (see the page), and give every technician, viewers included, a second factor. Opening a customer shows a page
   that says who is opening what and needs a click, so a link cannot be pushed into somebody else's browser.
+
+## Stored configuration files (4.11.0)
+
+An administrator can keep [configuration files](config-files.md) of switches, firewalls and controllers in DENIS. Such files
+hold passwords and keys, so:
+
+* only an administrator of the whole installation can store, download or delete one, from the console's own page; an API
+  token, an AI assistant and a console without sign-in cannot. A download and a delete need the password again (or a
+  sign-in, or a second factor, of the last 10 minutes);
+* **an MSP with Full access has the same rights and can read the stored configurations.** There is no separate switch: the
+  level decides. The files of a customer whose console an MSP hosts can be read by that MSP's technicians with the
+  administrator role in the same way;
+* the audit entry of a download is written before the content leaves; without the entry there is no file;
+* a file is encrypted (AES-256-GCM) under a key of its own, which is encrypted like every other secret. Whoever has a copy
+  of the database **and** `secrets.key` can read the files. They are in every backup, encrypted;
+* no content is in a log, the audit log, the diagnostic bundle, a report or an export, and an MSP's connection does not keep
+  a downloaded file in its memory of answers.
+
+What it does not protect: a file that was downloaded is an ordinary file on that computer.
 
 ## Text from the network
 
@@ -774,7 +804,7 @@ A single sign-on is matched to an account by the identity provider's issuer and 
 * **Removing a person at the identity provider does not end their access to DENIS.** The provider is asked at the sign-in
   only. Disable the account in DENIS too: that ends its sessions, its passkeys and its password, and the API tokens the
   person made stop working. From 4.10.1 *Accounts linked to the provider
-  sign in with single sign-on only* (Settings, Single sign-on; off by default) refuses passkeys and passwords of linked
+  sign in with single sign-on only* (Settings, Sign-in & security, Single sign-on; off by default) refuses passkeys and passwords of linked
   accounts. It needs an administrator who is not linked, for the day the provider is away, and it holds also while single
   sign-on is switched off. While it is on, the last such administrator cannot be linked, disabled, demoted or limited to
   some sites (`sso_only_needs_local_admin`). The end of an MSP link still disables an account the MSP made, also when it
@@ -794,7 +824,7 @@ A single sign-on is matched to an account by the identity provider's issuer and 
   DENIS serves TLS itself or runs with `--secure-cookies` (behind a TLS proxy), `http://` otherwise, then the host
   name the browser used, then `/api/auth/sso/callback`. The settings page shows the address, for you to give to the
   identity provider.
-* **A fixed return address (4.10.1, optional).** *Fixed return address* (Settings, Single sign-on; `return_address`) is the
+* **A fixed return address (4.10.1, optional).** *Fixed return address* (Settings, Sign-in & security, Single sign-on; `return_address`) is the
   address of this console, for example `https://denis.example.com`. With it the provider is always given that address,
   whatever name the request came in under, and a browser that opened the console under another name starts the sign-in at
   the fixed one. Store it when the provider accepts redirect addresses loosely (a wildcard or a prefix). Without it
@@ -1119,10 +1149,10 @@ values too.
 
 ## Verification performed
 
-* Unit and integration tests (more than 9,000) including negative tests: unauthenticated access to every
+* Unit and integration tests (about 12,700) including negative tests: unauthenticated access to every
   route, every role on every kind of route, session/cookie flags, lock-out, CSRF header, rebinding, token binding
   and revocation, API-token rate limits, hostile CSV/HTML, secrets never echoed back by any settings endpoint.
-* Coverage-guided fuzzing (libFuzzer) with 42 targets over the untrusted-input parsers: captured frames and the
+* Coverage-guided fuzzing (libFuzzer) with 43 targets over the untrusted-input parsers: captured frames and the
   capture thread's whole per-frame path, passkey sign-in responses, the vendor lifecycle feed, mirror tunnels
   (ERSPAN, GRE, VXLAN, Geneve), DNS answers, the agent report, the SNMP raw dump, the industrial-protocol decoders
   (including the layer-2 and BER readers and IP fragment reassembly), uploaded SCL files, IPv6 extension headers and
@@ -1134,7 +1164,7 @@ values too.
   Five minutes is a smoke test, not assurance: longer runs have not been done. Hostile-frame and recovery tests
   (about 150 malformed frames, 150,000 mutations, damaged or oversized capture and database files) run with the
   ordinary tests.
-* `cargo audit` against the RustSec advisory database, on every CI run, against the ~430 crates in `Cargo.lock`.
+* `cargo audit` against the RustSec advisory database, on every CI run, against the about 410 crates in `Cargo.lock`.
 * A coordinated-disclosure policy exists (`SECURITY.md` in the repository: GitHub private vulnerability reporting).
 * Not yet done (do before selling): an independent penetration test, and a review of the TLS-proxy deployment
   you intend to ship.

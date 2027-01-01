@@ -19,6 +19,7 @@ Le DNS passif ne lit que les réponses qui traversent une interface sur laquelle
 | Un miroir de la liaison WAN montante seulement | Uniquement les recherches en amont propres au routeur. Chaque nom est attribué au **routeur** (c’est le client sur ce tronçon) — exact, mais inutile par appareil. |
 | Un port de commutateur ordinaire, sans miroir | Rien sur les autres appareils. La carte Santé explique pourquoi. |
 | Tout emplacement, clients utilisant DoH ou DoT (DNS sécurisé des navigateurs, DNS privé Android, profils de DNS chiffré Apple) | Rien pour ces recherches : ce sont du HTTPS ou du TLS, pas du DNS en clair. DoT apparaît comme une arête de flux `tcp/853` mais son contenu est invisible ; DoH pas du tout. `dns_resolver_changed` (ci-dessous) est aveugle à un appareil passé entièrement à l’un de ceux-ci. |
+| Tout emplacement, un résolveur sur un autre port que 53 | La connexion est affichée comme DNS, reconnue par le contenu (4.11.0), mais ses noms ne sont pas lus : DENIS ne lit les noms que depuis le port UDP 53 |
 
 Il faut la comptabilité du trafic (`--flows`) ou une interface miroir, la même exigence que pour le [trafic est-ouest](concepts.md#visibilité--ce-quon-voit-depuis-où). Les agents distants sont activés avec `--passive-dns`.
 
@@ -98,4 +99,4 @@ Le DNS passif est le seul endroit où DENIS **enregistre** des noms. La lecture 
 
 Dans un réseau domestique ou de petit bureau, les sites et services que visite l’utilisateur d’un appareil sont des données personnelles, pas de simples métadonnées techniques — le même raisonnement s’applique au journal d’accès d’un proxy web ou au journal DNS d’un routeur. Le DNS passif rend ce journal disponible dans DENIS. Avant de l’activer, assurez-vous que c’est acceptable là où vous l’exploitez et que les personnes dont les appareils sont sur le réseau ont été informées, comme pour toute autre surveillance que vous introduisez. Garder une conservation courte et le désactiver (ou supprimer ce qui a été enregistré) quand il n’est plus nécessaire sont les deux façons les plus simples de limiter la quantité de ces données qui traîne.
 
-<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->
+<!-- source-sha256: 958a90824a7ea8e8e30ef020d40f0ad762e005e8e46395bff9d8c607953fe4dc -->

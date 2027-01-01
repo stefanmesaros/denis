@@ -162,9 +162,12 @@ Les politiques de pare-feu de la console peuvent reconnaître un **domaine** com
   port, la liste des appareils du site ou le commutateur lui-même dans cette liste, le port est refusé : DENIS ne peut
   pas dire ce qu’il y a derrière.
 * **Une réponse sans la liste des surcharges de port (port override).** DENIS réécrit cette liste en entier. Si le
-  contrôleur n’en envoie pas, le plan le dit par un avertissement à cocher ; si elle ne manque qu’au moment de la
-  modification, rien n’est écrit. Une levée sans la liste échoue et peut être retentée, sauf si le port lui-même
-  montre déjà un autre profil.
+  contrôleur n’en envoie pas, une action de port est toujours refusée (`port_list_missing`, 4.11.0 ; avant, c’était un
+  avertissement à cocher), dans le plan et de nouveau juste avant l’écriture : les réglages des autres ports seraient
+  perdus. Une liste vide est une réponse, et on y écrit. Une levée sans la liste dit que DENIS ne peut pas dire si le
+  port est toujours tel que DENIS l’a réglé ; l’action reste en vigueur et peut être levée à nouveau, à la main ou par
+  DENIS, dès que le contrôleur envoie la liste. C’est seulement quand le port lui-même montre déjà un autre profil que
+  la levée se termine, comme pour un port que quelqu’un a modifié.
 * **Un verrou par console et par site** pour la liste des substitutions de ports, comme pour l’ordre du pare-feu : deux instances de connecteur
   d’un même site n’entremêlent jamais leur lecture et leur écriture.
 * **Le propre chemin de DENIS vers le contrôleur.** Un port avec l’une des adresses matérielles de cette machine derrière lui est refusé,
@@ -291,4 +294,4 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 - **Autoriser DENIS à créer des politiques de pare-feu sur cette console** : désactivé par défaut. Une fois activé, et quand DENIS se connecte avec une clé d’API, DENIS peut ajouter ses propres politiques de pare-feu (blocage uniquement, nommées denis-... et marquées DENIS managed), les placer en premier dans l’ordre de leur paire de zones, et les supprimer quand l’action se termine. Il ne crée jamais de politique d’autorisation et ne modifie jamais une politique, une zone ou un réseau qu’il n’a pas créés. Un mauvais blocage peut couper du trafic.
 - **Me prévenir quand la configuration envoyée à un appareil change (Expérimental)** (4.6.0) : désactivé par défaut. Lecture seule : toutes les 15 minutes, DENIS lit la version de configuration que le contrôleur donne à chaque appareil du site, avec le compte local (pas la clé d’API), et dit quand la configuration poussée vers un appareil a changé. Il ne garde que de courtes empreintes et le nombre d’appareils, jamais de noms, d’adresses ni de réglages. La version bouge aussi après une mise à jour du contrôleur ou d’un appareil. Voir [Modifications de configuration](../config-changes.md#unifi--la-configuration-poussée-vers-un-appareil).
 
-<!-- source-sha256: 194b449e856c48a19d44d35ab72273f437d3c7e9ab66409dc5436cc2595e08ea -->
+<!-- source-sha256: 59471a769470ff2859dee9384a5ed5c8c005ffea62a50886c01308405c010309 -->

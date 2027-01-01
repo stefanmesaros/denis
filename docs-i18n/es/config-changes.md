@@ -19,8 +19,9 @@ Con qué seguridad se afirma cada cosa en esta página:
 ## Qué hace y qué no hace
 
 * **Nivel 1: que cambió, no qué.** La consola dice, en todas las vistas, que DENIS puede decir cuándo cambió la
-  configuración, no qué cambió (verificado). Almacenar configuraciones y mostrar la diferencia entre dos (nivel 2) **no
-  está construido** en la 4.6.0.
+  configuración, no qué cambió (verificado). Obtener configuraciones de un dispositivo y mostrar la diferencia entre
+  dos (nivel 2) **no está construido**. Desde la 4.11.0 puede guardar un archivo que haya guardado usted mismo:
+  [Archivos de configuración](config-files.md).
 * **Ningún texto de configuración, ninguna orden, ningún nombre de usuario.** No se almacena nada de lo que envía el
   dispositivo salvo unas pocas marcas de tiempo. La tabla de historial de Cisco, que además nombra al usuario de un
   cambio, no se lee, porque un nombre de usuario es un dato personal (verificado: un evento solo contiene números de
@@ -481,4 +482,4 @@ solo en parte, un cortafuegos Palo Alto por sus commits, un router MikroTik con 
 UniFi en parte por lo que envía a sus dispositivos, un controlador Omada por el registro de auditoría de su sitio, vea
 arriba; RouterOS 6 no está admitido) y una regla de detección de «cambio de configuración inesperado».
 
-<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->
+<!-- source-sha256: 6d1c531f8180e5613c1bd8f2eaac90c1af30a6bd31cf333855238c78f1033346 -->

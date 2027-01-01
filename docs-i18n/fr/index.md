@@ -23,7 +23,7 @@ champ de recherche (il fonctionne aussi sans JavaScript, comme un formulaire ord
 | Voir quels noms chaque appareil a recherchés (DNS passif) | [DNS passif](passive-dns.md) |
 | Chercher ce à quoi tous les appareils ont parlé dans une seule liste : par adresse, port, transport, direction ou nom recherché | [Trafic](traffic.md) |
 | Voir à quels services d’IA votre réseau parle, décider lesquels sont autorisés, les voir dans des rapports enregistrés, et voir quels appareils exécutent un serveur d’IA (noms et nombres d’octets uniquement, jamais le contenu) | [Visibilité de l’IA](ai-visibility.md) |
-| Voir quoi corriger en premier (services exposés, appareils retirés en ligne, responsables manquants…) | [Règles de détection › Constats](detection-rules.md#constats--des-problèmes-persistants-avec-une-solution) |
+| Voir quoi corriger en premier (services exposés, appareils retirés en ligne, responsables manquants…) | [Ordre de travail](concepts.md#ordre-de-travail), [Règles de détection › Constats](detection-rules.md#constats--des-problèmes-persistants-avec-une-solution) |
 | Savoir exactement quelles détections existent et comment les régler | [Règles de détection](detection-rules.md) |
 | Traiter un seul incident regroupé au lieu d’une douzaine d’alertes distinctes, avec une priorité pour vous dire quoi faire en premier | [Incidents](incidents.md) |
 | Décrire comment votre réseau est censé être découpé, et être prévenu quand du trafic franchit une limite qu’il ne devrait pas franchir | [Zones et stratégies](segmentation.md) |
@@ -40,6 +40,8 @@ champ de recherche (il fonctionne aussi sans JavaScript, comme un formulaire ord
 | Voir sur quel port de commutateur chaque appareil est branché (SNMP) | [Commutateurs](switches.md) |
 | Vérifier depuis le serveur DENIS qu’un service répond : un ping, un port TCP, une question DNS ou une page web, et quand son certificat expire (expérimental) | [Contrôles de service](service-checks.md) |
 | Être prévenu quand la configuration d’un commutateur Cisco a changé et si elle a été enregistrée, ou, en partie, d’un FortiGate, Palo Alto, MikroTik, UniFi ou Omada (pas ce qui a changé ni par qui ; expérimental) | [Modifications de configuration](config-changes.md) |
+| Être prévenu quand quelqu’un demande une adresse que rien ne devrait utiliser (expérimental) | [Cibles silencieuses](quiet-targets.md) |
+| Conserver les fichiers de configuration des commutateurs, pare-feu et contrôleurs avec l’équipement, chiffrés | [Fichiers de configuration](config-files.md) |
 | Voir qui est connecté sur quel appareil à partir des enregistrements de comptabilisation de vos commutateurs ou de votre serveur RADIUS (802.1X, expérimental) | [Comptabilité RADIUS](radius-accounting.md) |
 | Recevoir les lignes de journal (syslog) des commutateurs, des pare-feu et des hôtes Linux, les voir telles que l’expéditeur les a signalées, et être prévenu d’échecs de connexion répétés ou d’une modification de configuration (expérimental, désactivé par défaut) | [Entrée syslog](syslog-input.md) |
 | Voir à quel point les ports de mes commutateurs sont chargés, leurs erreurs et redémarrages, et être prévenu quand une liaison choisie tombe (expérimental) | [Commutateurs › État des ports](switches.md#état-des-ports--trafic-erreurs-et-redémarrages-expérimental-460) |
@@ -52,6 +54,7 @@ champ de recherche (il fonctionne aussi sans JavaScript, comme un formulaire ord
 | Sauvegarder et restaurer, charger des données de démonstration, surveiller DENIS lui-même, dimensionner une installation | [Exploitation](operations.md) |
 | Mettre le logo du client, les couleurs et le mode jour/nuit sur le portail | [Image de marque](branding.md) |
 | Garder DENIS à jour (journal des versions, installer maintenant ou plus tard, sauvegarde automatique, agents distants, si GitHub est injoignable) | [Mises à jour](updates.md) |
+| Passer à la 4.11 (la base de données, l’ordre des mises à jour MSP et les invitations, la seconde signature) | [Mise à niveau vers la 4.11](updates.md#mise-à-niveau-vers-la-411) |
 | Passer à la 4.6 (la copie faite avant que la base de données ne soit modifiée, les réponses automatiques retenues jusqu’à la confirmation de la mise à jour, le retour arrière sans restauration) | [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460), [Jamais au milieu d’une action d’application](updates.md#jamais-au-milieu-dune-action-dapplication) |
 | Passer à la 4.4 (le changement à sens unique des secrets stockés, le chemin du retour, les nouvelles règles qui arrivent désactivées) et voir ce que la 4.4.0 ne fait pas | [Mise à niveau vers la 4.4](updates.md#mise-à-niveau-vers-la-44), [Limites connues de la 4.4.0](updates.md#limites-connues-de-la-440) |
 | Passer à la 4.3 (ce qui change pour les administrateurs, la clé abuse.ch) et voir ce que la 4.3.0 ne fait pas | [Mise à niveau vers la 4.3](updates.md#mise-à-niveau-vers-la-43), [Limites connues de la 4.3.0](updates.md#limites-connues-de-la-430) |
@@ -89,4 +92,4 @@ champ de recherche (il fonctionne aussi sans JavaScript, comme un formulaire ord
   trafic. Pour analyser le trafic de tout le réseau, placez-le sur un **port miroir (SPAN)** ou sur la passerelle
   (voir [Concepts › Visibilité](concepts.md#visibilité--ce-quon-voit-depuis-où)).
 
-<!-- source-sha256: 24ca00290f13969638a767db7ff77d4afecc90c808500152db7e7cf3b1db52bb -->
+<!-- source-sha256: 9cf29d3a258c0402bb09c926af7bad9278588c577b74f820a56f203945fb317b -->

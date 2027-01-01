@@ -25,7 +25,8 @@ Cada versión incluye junto a los programas dos archivos SBOM y un archivo de su
 * En el servidor de descarga de reserva: `https://usedenis.com/releases/<version>/` (los mismos archivos, copiados
   cuando el espejo está configurado; el espejo es solo una reserva, GitHub es el lugar principal).
 
-**Integridad.** Las listas de los dos programas van firmadas (`SHA256SUMS` y `SHA256SUMS.sig`, vea
+**Integridad.** La lista de programas va firmada (`SHA256SUMS`, con `SHA256SUMS.sig` y, desde la 4.11.0,
+`SHA256SUMS.sig2`; vea
 [Actualizaciones](../updates.md)). Los archivos SBOM **no** forman parte de esa lista firmada: el mecanismo de
 actualización trata cada entrada `denis-*` de la lista firmada como un programa para una plataforma, así que los
 archivos SBOM se comprueban con el `SBOM.sha256` aparte, que no está firmado con la clave de publicación. Descárguelos
@@ -35,7 +36,7 @@ de la página de la versión por HTTPS y compárelos con la suma de comprobació
 
 * **Todos los crates de Rust** de `Cargo.lock`: nombre, versión exacta, expresión de licencia, URL del paquete
   (`pkg:cargo/...`), URL del proyecto y del repositorio cuando el crate las declara, y las relaciones de dependencia
-  entre crates. Unos 450 crates, para todas las plataformas admitidas y todas las características opcionales juntas
+  entre crates. Unos 410 crates, para todas las plataformas admitidas y todas las características opcionales juntas
   (así que puede incluir un crate solo de Windows o solo de macOS que el programa de Linux no contiene: describe la
   versión del código fuente, no un binario concreto).
 * **Componentes que no son crates de Rust** y que los dos programas estáticos de Linux
@@ -63,13 +64,13 @@ Sirve cualquier analizador que lea CycloneDX o SPDX. Ejemplos (instale el analiz
 
 ```sh
 # Grype
-grype sbom:./denis-4.4.0.cdx.json
+grype sbom:./denis-4.11.0.cdx.json
 
 # Trivy
-trivy sbom ./denis-4.4.0.cdx.json
+trivy sbom ./denis-4.11.0.cdx.json
 
 # OSV-Scanner
-osv-scanner --sbom=denis-4.4.0.cdx.json
+osv-scanner --sbom=denis-4.11.0.cdx.json
 ```
 
 (Sustituya la versión por la que haya descargado.) Una coincidencia es una versión de un crate que corresponde a un
@@ -93,4 +94,4 @@ El script instala `cargo-sbom` en una versión fijada si falta, lee `Cargo.lock`
 comprueba que las dos salidas sean JSON válido con el número de entradas esperado. La salida lleva cada vez un número de
 serie aleatorio y una marca de tiempo nuevos, así que dos ejecuciones solo difieren en esos campos.
 
-<!-- source-sha256: 715ae48d1c1ea7b4e7f33aa9449329091ee94037ef171eabe863d307318cf053 -->
+<!-- source-sha256: 8c7e523696c800540f8e09ee24968a38c4e742b1038c1c771aaf97e032de9e7a -->

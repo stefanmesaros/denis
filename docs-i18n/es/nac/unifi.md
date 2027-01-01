@@ -161,9 +161,12 @@ Las políticas de cortafuegos de la consola pueden comparar un **dominio** como 
   puerto, la lista de dispositivos del sitio o el propio switch en esa lista, el puerto se rechaza: DENIS no puede
   determinar qué hay detrás.
 * **Una respuesta sin la lista de ajustes propios de puerto (port override).** DENIS vuelve a escribir esa lista
-  entera. Si el controlador no envía ninguna, el plan lo dice como advertencia que marcar; si falta solo cuando se
-  hace el cambio, no se escribe nada. Una liberación sin la lista falla y se puede intentar de nuevo, salvo que el
-  propio puerto ya muestre otro perfil.
+  entera. Si el controlador no envía ninguna, una acción de puerto siempre se rechaza (`port_list_missing`, 4.11.0;
+  antes era una advertencia que marcar), en el plan y otra vez justo antes de escribir: se perderían los ajustes de
+  los demás puertos. Una lista vacía es una respuesta, y en ella se escribe. Una liberación sin la lista dice que
+  DENIS no puede determinar si el puerto sigue como DENIS lo puso; la acción sigue en vigor y se puede liberar de
+  nuevo, a mano o por DENIS, en cuanto el controlador envíe la lista. Solo cuando el propio puerto ya muestra otro
+  perfil termina la liberación, como en un puerto que alguien cambió.
 * **Un cerrojo por consola y sitio** para la lista de anulaciones de puertos, como para el orden del cortafuegos: dos instancias de conector de
   un mismo sitio nunca entrelazan su lectura y su escritura.
 * **El camino propio de DENIS hacia el controlador.** Un puerto con una de las direcciones de hardware propias de esta máquina detrás se rechaza,
@@ -290,4 +293,4 @@ La consola muestra una línea corta bajo cada campo y una nota breve tras su (i)
 - **Permitir que DENIS cree políticas de firewall en esta consola**: desactivado de forma predeterminada. Cuando está activado, y DENIS inicia sesión con una clave de API, DENIS puede añadir sus propias políticas de cortafuegos (solo de bloqueo, llamadas denis-... y marcadas DENIS managed), ponerlas las primeras en el orden de su par de zonas y eliminarlas de nuevo cuando la acción termina. Nunca crea una política de permiso y nunca cambia una política, zona o red que no haya creado. Un bloqueo equivocado puede cortar tráfico.
 - **Avisarme cuando cambie la configuración enviada a un dispositivo (Experimental)** (4.6.0): desactivado de forma predeterminada. Solo lectura: cada 15 minutos DENIS lee la versión de configuración que el controlador da a cada dispositivo del sitio, con la cuenta local (no con la clave de API), y dice cuándo cambió la configuración enviada a un dispositivo. Conserva solo huellas cortas y el número de dispositivos, nunca nombres, direcciones ni ajustes. La versión también cambia tras una actualización del controlador o de un dispositivo. Vea [Cambios de configuración](../config-changes.md#unifi-la-configuración-enviada-a-un-dispositivo).
 
-<!-- source-sha256: 194b449e856c48a19d44d35ab72273f437d3c7e9ab66409dc5436cc2595e08ea -->
+<!-- source-sha256: 59471a769470ff2859dee9384a5ed5c8c005ffea62a50886c01308405c010309 -->

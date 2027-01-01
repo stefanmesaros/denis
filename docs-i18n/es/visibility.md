@@ -127,6 +127,12 @@ ambas difieren en más de diez segundos.
 
 Se informa de una fuente cuando al menos el 1 % de sus paquetes están afectados, y al menos 100 tramas.
 
+## Modo promiscuo rechazado
+
+Cuando el controlador de una interfaz de espejo rechaza el modo promiscuo, DENIS ve ahí solo difusiones y el tráfico de su
+propio equipo, y Estado lo dice (4.11.0). Use otra tarjeta de red o, en una máquina virtual, permita el modo promiscuo en
+su conmutador virtual.
+
 ## Descarga en recepción
 
 Una tarjeta de red con descarga en recepción (GRO o LRO) une varios paquetes en una trama grande antes de que DENIS la
@@ -251,4 +257,4 @@ versión. Abra la consola propia del sitio para ver sus fuentes de captura. La p
 las redes, las VLAN, los hallazgos con su texto, sus valores y el enlace a esta guía, y el historial. Un token necesita
 el área Network para leerlo.
 
-<!-- source-sha256: 026d88d28c7d271cee70b384e6e2d095e10d4ab1a0e28b5184acf64c0a236796 -->
+<!-- source-sha256: 9eb00ec57570d3c1d1a9f9fb982b0928ddd62268198ce402a0ff58aed945897d -->

@@ -92,11 +92,25 @@ Quinze outils en lecture seule, chacun étant un `GET` existant de l’[API](api
 | `planned_device_counts` | Appareils prévus | `GET /api/planned-devices/counts` | aucun | Où en est le plan des appareils ? |
 <!-- mcp-tools:end -->
 
-Chaque réponse est une enveloppe : `tool`, un `notice` constant, `as_of` (l’heure de la lecture, UTC), `item` ou `items`, `rows`, `total` quand la lecture le connaît, `truncated`, `next_cursor`, `suspicious` et `console_path` (où se trouve l’enregistrement dans la console). Une page contient 25 lignes par défaut et 100 au plus ; un résultat fait au plus 32 Kio (la réponse entière, qui le porte deux fois, 80 Kio). Une page qui dépasserait une borne s’arrête à la dernière ligne qui tient et dit `truncated: true` avec un curseur pour la page suivante ; des lignes ne sont jamais abandonnées en silence. `list_alerts` pagine par heure et identifiant (le `before_id` de la route, 4.9.0), il continue donc à travers une seconde qui contient plus de 1 000 alertes ; `truncated: true` sans curseur reste pour le cas où une lecture est coupée par la route elle-même (resserrez la question avec `since`, `until`, `kind` ou `device_id`). Un curseur est lié à son outil, à ses arguments et à son jeton, et expire au redémarrage de DENIS ou au basculement de la paire (« recommencez »).
+Chaque réponse est une enveloppe : `tool`, un `notice` constant, `as_of` (l’heure de la lecture, UTC), `item` ou
+`items`, `rows`, `total` quand la lecture le connaît, `truncated`, `next_cursor`, `suspicious` et `console_path` (où
+se trouve l’enregistrement dans la console). Une page contient 25 lignes par défaut et 100 au plus ; un résultat fait
+au plus 32 Kio (la réponse entière, qui le porte deux fois, 80 Kio). Une page qui dépasserait une borne s’arrête à la
+dernière ligne qui tient et dit `truncated: true` avec un curseur pour la page suivante ; des lignes ne sont jamais
+abandonnées en silence. `list_alerts` pagine par heure et identifiant (le `before_id` de la route, 4.9.0), il continue
+donc à travers une seconde qui contient plus de 1 000 alertes ; `truncated: true` sans curseur reste pour le cas où
+une lecture est coupée par la route elle-même (resserrez la question avec `since`, `until`, `kind` ou `device_id`). Un
+texte de plus de 128 caractères est coupé et se termine par `…` ; sa ligne porte alors `shortened: true`. Un curseur
+est lié à son outil, à ses arguments et à son jeton, et expire au redémarrage de DENIS ou au basculement de la paire
+(« recommencez »).
 
 ## Ce qui n’est jamais disponible
 
-Aucune écriture d’aucune sorte (pas même l’acquittement d’une alerte), aucune action, application, approbation, levée, changement de port ou blocage, aucune décision Autopilot, aucun réglage, utilisateur ni jeton, aucun journal d’audit ni registre d’appels, aucun export, sauvegarde, rapport ni métrique, rien au niveau des paquets ni d’enregistrements de flux, aucune route d’IA, aucune vue propre à une personne, rien entre clients, rien qui récupère une adresse ou envoie quoi que ce soit où que ce soit.
+Aucune écriture d’aucune sorte (pas même l’acquittement d’une alerte), aucune action, application, approbation, levée,
+changement de port ou blocage, aucune décision Autopilot, aucun réglage, utilisateur ni jeton, aucun journal d’audit
+ni registre d’appels, aucun export, sauvegarde, rapport ni métrique, aucun fichier de configuration conservé ni liste
+de ces fichiers, rien au niveau des paquets ni d’enregistrements de flux, aucune route d’IA, aucune vue propre à une
+personne, rien entre clients, rien qui récupère une adresse ou envoie quoi que ce soit où que ce soit.
 
 ## Limites et codes
 
@@ -163,4 +177,4 @@ Une ligne contient l’heure, l’identifiant et le libellé du jeton, l’outil
 
 Tout ce qui suit, écrit ici avec ses éléments de preuve : une personne l’a utilisé avec deux vrais clients d’IA sur des ordinateurs ordinaires (l’un est Claude Desktop) ; la façon dont la passerelle gère la révision de protocole du client est confirmée, pas devinée ; le corpus d’injection a été passé dans un vrai client et ce que le modèle a fait est consigné ; l’examen de sécurité n’a rien trouvé d’ouvert ; une version a été utilisée avec la fonction activée.
 
-<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->
+<!-- source-sha256: bfefe20bd1ad34d6fa5a7012d725b660d5f3e7043049ec167365bb3acc2db68c -->

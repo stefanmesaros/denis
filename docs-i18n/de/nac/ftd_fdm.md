@@ -90,7 +90,7 @@ Entfernen Sie in FDM, *Objects → Networks* (nach `denis-` filtern), zuerst das
 ## Grenzen
 
 * Nur IPv4.
-* Eine Änderung ist erst nach dem Deployment wirksam, Minuten später. Die Zeitbegrenzung einer Aktion beginnt, wenn das Deployment abgeschlossen ist, sodass eine kurze Begrenzung immer noch echt ist, wählen Sie aber mindestens mehrere Minuten.
+* Eine Änderung ist erst nach dem Deployment wirksam, Minuten später, ein Aufheben ebenso. Der Dialog Reagieren, der Plan und das Aufheben sagen das (4.11.0). Die Zeitbegrenzung einer Aktion beginnt, wenn das Deployment abgeschlossen ist, sodass eine kurze Begrenzung immer noch echt ist, wählen Sie aber mindestens mehrere Minuten.
 * Gerät blockieren und Quarantäne tun nichts, bis **Ihre eigene** Zugriffsregel auf die Gruppe verweist.
 * Eine Datenflussregel stoppt neue Verbindungen; offene Verbindungen bleiben offen. Sie stoppt keinen Datenverkehr innerhalb eines Subnetzes.
 
@@ -144,4 +144,4 @@ Aus dem Code dokumentiert; nicht auf einer FTD ausprobiert.
   Deployment wartet oder DENIS die ausstehenden Änderungen nicht lesen kann, antwortet die Prüfung „nicht
   feststellbar“: Die Firewall kann die Sperre noch durchsetzen.
 
-<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->
+<!-- source-sha256: 4e641c46de1c435c2a52f8ed8c6eb420235c8b9f6b0f1033dd381d345a64e041 -->

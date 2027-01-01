@@ -84,7 +84,7 @@ prehľad ukáže menej, automatické odkladanie neodloží nič, kým sa hodnota
 Každé upozornenie alebo skupina súvisiacich upozornení o jednom zariadení ide do jedného z týchto:
 
 1. **Upozorniť hneď**: správa na váš telefón, približne do minúty.
-2. **Denný prehľad**: jedna správa denne v čase vášho prehľadu (predvolene 08:00). Pokrýva čas od predchádzajúceho prehľadu (najmenej 24 hodín, najviac 7 dní), takže neskorý alebo zmeškaný prehľad nič nevynechá.
+2. **Denný prehľad**: jedna správa denne v čase vášho prehľadu (predvolene 08:00). Pokrýva čas od predchádzajúceho prehľadu (najmenej 24 hodín, najviac 7 dní), takže neskorý alebo zmeškaný prehľad nič nevynechá. Prehľad, ktorý neprevzal žiadny kanál, sa v nasledujúcich 24 hodinách pošle znova, po piatich minútach a potom zriedkavejšie.
 3. **Týždenná správa**: časť týždennej správy.
 4. **Odložené**: potvrdené s dôvodom, viditeľné a vrátiteľné (iba so zapnutým automatickým odkladaním, pozri nižšie).
 
@@ -382,4 +382,4 @@ prehrávanie nesmie prehliadnuť. Skutočný export nikdy nezdieľajte tak, ako 
 schvaľovací protokol, [API](api.md) pre cesty `/api/autopilot`, [Pravidlá detekcie](detection-rules.md)
 pre výnimky a pravidlá, ktoré upozornenia vyvolávajú.
 
-<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->
+<!-- source-sha256: 8469d80c4a6d2d5ef0e87f4c0feb91fe427003cf6a6b369a7e5e3adc08e59086 -->

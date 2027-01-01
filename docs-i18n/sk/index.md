@@ -23,7 +23,7 @@ vyhľadávacieho poľa (funguje aj bez JavaScriptu ako obyčajný formulár: `/d
 | Vidieť, aké názvy každé zariadenie vyhľadávalo (pasívne DNS) | [Pasívne DNS](passive-dns.md) |
 | Hľadať v jednom zozname, s čím komunikovali všetky zariadenia: podľa adresy, portu, transportu, smeru alebo vyhľadaného názvu | [Prevádzka](traffic.md) |
 | Vidieť, s ktorými službami AI vaša sieť komunikuje, rozhodnúť, ktoré sú povolené, vidieť to v uložených reportoch a vidieť, ktoré zariadenia prevádzkujú server AI (len názvy a počty bajtov, nikdy nie obsah) | [Viditeľnosť AI](ai-visibility.md) |
-| Vidieť, čo opraviť ako prvé (vystavené služby, vyradené zariadenia online, chýbajúci vlastníci…) | [Pravidlá detekcie › Zistenia](detection-rules.md#zistenia-pretrvávajúce-problémy-s-opravou) |
+| Vidieť, čo opraviť ako prvé (vystavené služby, vyradené zariadenia online, chýbajúci vlastníci…) | [Poradie práce](concepts.md#poradie-práce), [Pravidlá detekcie › Zistenia](detection-rules.md#zistenia-pretrvávajúce-problémy-s-opravou) |
 | Presne vedieť, aké detekcie existujú a ako ich ladiť | [Pravidlá detekcie](detection-rules.md) |
 | Pracovať s jedným zoskupeným incidentom namiesto desiatok samostatných upozornení, s prioritou, ktorá povie, čo urobiť najprv | [Incidenty](incidents.md) |
 | Opísať, ako má byť vaša sieť rozdelená, a dozvedieť sa, keď prevádzka prekročí hranicu, ktorú by nemala | [Zóny a politiky](segmentation.md) |
@@ -40,6 +40,8 @@ vyhľadávacieho poľa (funguje aj bez JavaScriptu ako obyčajný formulár: `/d
 | Vidieť, do ktorého portu switcha je každé zariadenie zapojené (SNMP) | [Switche](switches.md) |
 | Zo servera DENIS skontrolovať, že služba odpovedá: ping, port TCP, otázka DNS alebo webová stránka, a kedy končí jej certifikát (experimentálne) | [Kontroly služieb](service-checks.md) |
 | Dozvedieť sa, keď sa zmenila konfigurácia switcha Cisco a či bola uložená, alebo čiastočne pri FortiGate, Palo Alto, MikroTik, UniFi či Omada (nie čo sa zmenilo ani kto to urobil; experimentálne) | [Zmeny konfigurácie](config-changes.md) |
+| Dozvedieť sa, keď sa niekto pýta na adresu, ktorú by nemalo používať nič (experimentálne) | [Tiché ciele](quiet-targets.md) |
+| Uchovávať konfiguračné súbory switchov, firewallov a kontrolérov pri sieťovom prvku, šifrované | [Konfiguračné súbory](config-files.md) |
 | Vidieť, kto je prihlásený na ktorom zariadení, z účtovacích záznamov (accounting) vašich switchov alebo servera RADIUS (802.1X, experimentálne) | [RADIUS accounting](radius-accounting.md) |
 | Prijímať riadky protokolu (syslog) zo switchov, firewallov a hostiteľov s Linuxom, vidieť ich ako to, čo hlásil odosielateľ, a dozvedieť sa o opakovaných neúspešných prihláseniach alebo zmene konfigurácie (experimentálne, predvolene vypnuté) | [Syslog vstup](syslog-input.md) |
 | Vidieť, ako sú vyťažené porty mojich switchov, ich chyby a reštarty, a dozvedieť sa, keď vypadne vybrané pripojenie (experimentálne) | [Switche › Stav portov](switches.md#zdravie-portov-prevádzka-chyby-a-reštarty-experimentálne-460) |
@@ -52,6 +54,7 @@ vyhľadávacieho poľa (funguje aj bez JavaScriptu ako obyčajný formulár: `/d
 | Zálohovať a obnoviť, načítať demo údaje, monitorovať samotný DENIS, nadimenzovať inštaláciu | [Prevádzka](operations.md) |
 | Dať na portál logo a farby zákazníka a denný/nočný režim | [Branding](branding.md) |
 | Udržiavať DENIS aktuálny (zoznam zmien, inštalácia teraz alebo neskôr, automatická záloha, vzdialení agenti, nedostupný GitHub) | [Aktualizácie](updates.md) |
+| Aktualizovať na 4.11 (databáza, poradie aktualizácií pri MSP a pozvánky, druhý podpis) | [Povýšenie na 4.11](updates.md#povýšenie-na-411) |
 | Aktualizovať na 4.6 (kópia pred zmenou databázy, automatické reakcie pozastavené, kým sa aktualizácia nepotvrdí, návrat bez obnovy) | [Návrat bez obnovy](updates.md#návrat-bez-obnovy-od-460), [Nikdy uprostred akcie vynucovania](updates.md#nikdy-uprostred-vynucovacej-akcie) |
 | Aktualizovať na 4.4 (jednosmerná zmena uložených tajomstiev, cesta späť, nové pravidlá, ktoré prídu vypnuté) a vidieť, čo 4.4.0 nerobí | [Aktualizácia na 4.4](updates.md#povýšenie-na-44), [Známe obmedzenia vo verzii 4.4.0](updates.md#známe-obmedzenia-vo-440) |
 | Aktualizovať na 4.3 (čo sa mení pre správcov, kľúč abuse.ch) a vidieť, čo 4.3.0 nerobí | [Aktualizácia na 4.3](updates.md#povýšenie-na-43), [Známe obmedzenia vo verzii 4.3.0](updates.md#známe-obmedzenia-vo-430) |
@@ -89,4 +92,4 @@ vyhľadávacieho poľa (funguje aj bez JavaScriptu ako obyčajný formulár: `/d
   prevádzku. Na analýzu prevádzky celej siete ho umiestnite na **zrkadlový port (SPAN)** alebo na bránu
   (pozri [Základné pojmy › Viditeľnosť](concepts.md#viditeľnosť-čo-sa-dá-vidieť-odkiaľ)).
 
-<!-- source-sha256: 24ca00290f13969638a767db7ff77d4afecc90c808500152db7e7cf3b1db52bb -->
+<!-- source-sha256: 9cf29d3a258c0402bb09c926af7bad9278588c577b74f820a56f203945fb317b -->

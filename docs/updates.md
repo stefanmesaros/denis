@@ -8,7 +8,7 @@ default for a new installation since 4.2, one switch to turn off): see
 ## How it works for you
 
 1. Every few hours DENIS asks GitHub whether a newer **release** exists. If so, a bar appears under the header:
-   *"DENIS 2.52.0 is available. What's new"* (everyone sees it; only administrators can install).
+   *"DENIS 4.11.0 is available. What's new"* (everyone sees it; only administrators can install).
 2. **What's new** opens the changelog and your choices:
    * **Install now**: a progress list shows each step; the page reloads on the new version.
    * **Schedule**: pick a time (for example tonight at 03:00); DENIS installs then.
@@ -24,6 +24,28 @@ default for a new installation since 4.2, one switch to turn off): see
 | Back up | **From 4.6.0 on SQLite the copy belongs to the migration:** the new program, at its first start and before it changes anything, writes a verified copy of each database it is about to upgrade to the `backups` folder (`denis-before-<version>-<time>.db`, owner-only; the newest five per folder are kept; tenants in `backups/tenants/<id>/`). That covers every way of updating (this button, a package, a container image, a person replacing the program), and nothing can be written between the copy and the upgrade. The installer only checks first that the copies will fit and does not start the update otherwise: twice the size of each database (with its write-ahead log) that the new program upgrades, added up for all the databases whose copies go to the same disk; a database the new program does not upgrade needs no room. The new program checks again before each copy: twice the database's size, or once when an update installed by 4.5.x already holds a copy of that database (see [Free space for an update](#free-space-for-an-update)). If the copy cannot be made at start, the database is **not** upgraded and the start fails (the previous program still opens the untouched file); `DENIS_MIGRATE_WITHOUT_COPY=1` upgrades without the copy, at your own risk (Health says so). On PostgreSQL the installer still takes a `pg_dump` before the switch (tenants: one archive each beside it; if one of them fails, the update does not start); an update made outside the built-in updater takes none there, so take one yourself. Updates installed by 4.5.x took the copy in the old program, as before. |
 | Switch | The old program is kept as `denis.previous`, the new one takes its place, and DENIS restarts **in place** (same process, same arguments). |
 | Confirm | The update counts as done when the new version has run for at least a minute **and** its mandatory parts work (see [How an update is confirmed](#how-an-update-is-confirmed)); time alone does not confirm it. Until then (at most about eleven minutes after the new version has finished starting) DENIS starts no automatic response by itself; see [Never in the middle of an enforcement action](#never-in-the-middle-of-an-enforcement-action). If the new version fails to start twice, the **previous version comes back automatically**. From 4.6.0 the database is put back from its copy only when the previous version cannot use the upgraded one ([Going back without a restore](#going-back-without-a-restore-from-460)); the console tells you what happened. |
+
+### Two signatures (4.11.0)
+
+From 4.11.0 a release carries **two** signatures on its checksum list: the Ed25519 signature of the release workflow
+(`SHA256SUMS.sig`) and a post-quantum one, **SLH-DSA-SHA2-256s** (FIPS 205; `SHA256SUMS.sig2`), which DENIS's maker adds on a
+machine of his own after the release was built. The signed lists and the list of versions on usedenis.com get a copy with both
+(`lists-v2.json`, `latest-v2.json`).
+
+* **In 4.11.0 the first signature decides, as before.** DENIS checks the second one of every release it installs and says the
+  result: under *Settings → System → Updates*, in the log, and in `GET /api/update` (`second_signature`: `good`, `missing`, `unread`
+  or `bad`). A release that does not have it yet, or whose second signature does not verify, still installs. If DENIS says that
+  one did not verify, please tell the DENIS project.
+* 4.11.0 checks the first signature of the lists and of the list of versions, and does not read the copies with both.
+* **A later version will require both**, so that neither a leaked build secret nor a break of one algorithm is enough to give you a
+  program. This is planned for 4.11.1.
+* **The installer reports the second signature and never requires it**, and it checks it only when the machine has OpenSSL 3.5 or
+  newer (older ones do not know the algorithm). Installing by hand therefore always stays possible.
+* While the newest release is still missing one of its files, the update check offers the newest complete one before it, so a
+  release that is being finished does not hold back the one you can install.
+* DENIS 4.10 and older check the first signature only and update to 4.11.0 as usual.
+* **An own copy of the release files** (a mirror inside your network) needs nothing new for 4.11.0. Add `SHA256SUMS.sig2`,
+  `lists-v2.json` and `latest-v2.json` before you install a version that requires them.
 
 ### The two release keys
 
@@ -139,6 +161,13 @@ to put back and the format each was at then, and the retry keeps to that:
 * If the new program is still the one in place (the old one could not be put back, for example a full disk), it keeps
   running instead of restarting itself; after the third failed start the rollback is given up with a note, like a
   rollback without `denis.previous`.
+* **When a database is not back after a rollback** (4.11.0). A database that was set aside and whose copy could not be put
+  in its place yet (a full disk, a copy that is gone) stops every start, also when it is the database of one tenant:
+  DENIS would make an empty one there. The note names the place and the file the newer database is kept as
+  (`...failed-<time>`). Remove the cause (free space, put the backup back where the note names it) and start DENIS:
+  the rollback goes on. If the backup is gone for good, stop DENIS and either put another backup made by the previous version
+  in the place of the database, or go on with the newer version: rename the kept file back (and its `-wal` file, if there
+  is one) and install the program of the newer version again.
 * **Rolling back to a version before 4.5.2.** Those programs do not know the "restoring" marker and remove it at their
   first start. A database that could not be switched back (the note names it and its backup) is then not retried: restore
   it by hand from the backup named in the note, before starting the older program.
@@ -175,7 +204,7 @@ running version has shown that its mandatory parts work:
 
 | Mode | Confirmed when |
 |---|---|
-| Collector (console) | the console answers a request on its own address (from 4.10.1; until then an open port was enough), the database accepts a write, and capture is not down on every interface. A quiet network is healthy: no traffic count is looked at. |
+| Collector (console) | the console answers a request on its own address (from 4.10.1; until then an open port was enough) with a whole HTTP answer, over HTTPS when it serves that (from 4.11.0; a connection that is only closed is no answer), the database accepts a write, and capture is not down on every interface. A quiet network is healthy: no traffic count is looked at. |
 | Standby of a pair | the health responder answers. |
 | Agent | the first report was delivered to the master. |
 
@@ -192,7 +221,9 @@ running version has shown that its mandatory parts work:
   With `--auto-rollback off` nothing is restarted or restored; decide by hand whether to go back (the note names the steps).
   A version that recovers later is confirmed.
 * The confirmation is bound to the update it was started for (both versions and the recorded digests of the old and the new
-  program); a marker of another update is never removed by it.
+  program); a marker of another update is never removed by it. A marker that is there and cannot be read is not taken for a
+  finished update (4.11.0): it stays and is looked at again. A state that could not be written to `update-status.json` is
+  written at the next look.
 * **Until the confirmation DENIS starts no automatic response by itself** (hold (b), see
   [Never in the middle of an enforcement action](#never-in-the-middle-of-an-enforcement-action)); releases and expiries
   run, and a person can still block unless going back from the update would put the database back from its copy (then
@@ -366,6 +397,21 @@ console cannot change it). A customer's agents follow it the same way as the ins
 customer's administrator saves a mode in their console; their saved mode always wins, and the console shows which
 mode they inherit while none is saved.
 
+## Upgrading to 4.11
+
+* **Make a backup first.** The database gets two new tables (schema 92). On SQLite, 4.6.0 and later still open it
+  ([Going back without a restore](#going-back-without-a-restore-from-460)); on PostgreSQL an older version refuses it until
+  the steps in [Operations](operations.md#rolling-back-v92) are done.
+* **MSPs: your own console first, then the customers and the agents.** A customer on 4.11.0 pairs only with an invitation
+  (`dml3.`) and only over `https://`. `denis msp customer add` makes an invitation now: a script that reads its output finds
+  another code. Links that exist keep working ([MSP management](msp-management.md)).
+* **An MSP with Full access can read stored [configuration files](config-files.md)**, with the passwords in them.
+* **Agents:** update them too, so that their sites get the recognition of DNS and the other protocols by content and the
+  watching of quiet targets.
+* **EPSS scores no longer come with DENIS.** There are none until the first daily fetch ([details](detection-rules.md#software-versions-end-of-support-and-known-exploits)).
+* **Off until you switch them on:** the rule `bittorrent_use`, [quiet targets](quiet-targets.md) (Experimental) and
+  [encrypted backups](operations.md#backup-and-restore).
+
 ## Upgrading to 4.4
 
 Back up the DENIS database and the file `secrets.key` before you update; the update makes its own backup too, but take
@@ -449,7 +495,8 @@ production installation:
 
 ## Known limits in 4.3.0
 
-What 4.3.0 does not do, or has not proven, so that nothing here comes as a surprise:
+What 4.3.0 did not do, or had not proven. Later versions changed several of these (the Cisco Catalyst 9800 connector and
+declared address spaces came with 4.4, for example); the page of each feature says what holds now.
 
 * **Not in 4.3.0:** Cisco Catalyst 9800 and other wireless controllers (only UniFi and Meraki are read); address spaces
   and VRF (the same address in two routing domains: *Separate networks* covers capture interfaces only, and a hardware

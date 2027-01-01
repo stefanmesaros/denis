@@ -180,7 +180,9 @@ Ce que les exécutions dans le bac à sable ont aussi montré :
 ## Liste de contrôle de laboratoire pour le propriétaire
 
 Pour chaque connecteur, sur du matériel réel, avec les notes d’essais matériels du projet (un client sonde, un journal de ce que l’appareil
-a répondu) et un moyen d’injecter des pannes (un lien coupé, une réponse perdue). Exécutez d’abord l’auto-test guidé (`denis nac selftest`) ; les lignes ci-dessous sont
+a répondu) et un moyen d’injecter des pannes (un lien coupé, une réponse perdue). Exécutez d’abord l’auto-test guidé
+(`denis nac selftest`, avec DENIS en marche sur la même base : depuis la 4.11.0, sa vérification d’expiration échoue
+quand le serveur n’a pas mis fin au blocage à temps) ; les lignes ci-dessous sont
 celles auxquelles la matrice ne peut pas répondre. Consignez chaque résultat par appareil, action, méthode et version dans le registre de validation, et non dans cette matrice.
 
 1. **T02 échec d’identifiant.** Mettez un mauvais secret, Tester, puis Bloquer. Attendu : refusé, rien d’écrit, secret dans aucun
@@ -207,4 +209,4 @@ Quand une ligne de laboratoire réussit, la matrice ne change pas : le résultat
 et cette version. Quand une ligne de laboratoire échoue, ajoutez d’abord la situation à l’appareil simulé (pour qu’elle reste trouvée), puis corrigez le
 connecteur.
 
-<!-- source-sha256: 7f4ddf23bee7f7fe23906c1e277b6b215bf1cedac9c4f815473a530f010f1a84 -->
+<!-- source-sha256: 843942e2189cc8575a4cbe0494d1eb1797a07407e08e234eb72ff90ea7987c03 -->

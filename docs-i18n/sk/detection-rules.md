@@ -3,7 +3,8 @@
 *Toto je strojový preklad, ktorý neskontroloval rodený hovoriaci slovenčiny. Záväzná je [anglická stránka](../../docs/detection-rules.md).*
 
 **Zobraziť a meniť ich v konzole:** karta **Pravidlá** je jeden zoznam s jedným modelom. Navrchu: panel nástrojov (súhrn,
-vyhľadávanie, ktoré nájde pravidlo podľa názvu, ID alebo slov klávesom `/`, filtre *Všetky*, *Zapnuté*, *Vypnuté*, *Nové vo 4.4.0* (len kým
+vyhľadávanie, ktoré nájde pravidlo podľa názvu, ID alebo slov klávesom `/`, filtre *Všetky*, *Zapnuté*, *Vypnuté*,
+*Nové vo verzii 4.11.0* (verzia, ktorú ste nainštalovali; len kým
 ešte niektoré pravidlo nesie túto značku), *S alertom za 7 dní*, *Zmenené*, *Chýbajú dáta* a jedna ponuka **+ Nové pravidlo**), potom **Nastavenia
 pre všetky pravidlá** zbalené do jedného riadka (minimálne skóre, učiaci režim, Ochrana výkonu, profily ticha; vnútri je aj
 nastavenie pre odporúčané pravidlá novej verzie a *Postupnosti a počty (experimentálne)*). Nasleduje **jedna karta, Vaše
@@ -17,7 +18,8 @@ užitočné je každé pravidlo*.
 
 **Každé pravidlo je jeden riadok a každý riadok má ten istý prepínač s tým istým významom: zapnuté = pravidlo posudzuje a vyvoláva upozornenia;
 vypnuté = nerobí nič** (nespúšťa sa a nepočíta sa). Riadok ukazuje prepínač, názov, ID, malé značky
-(*Nové vo 4.4.0*, *Odporúčané*, *Experimentálny*, *Pozastavené: príliš pomalé*, *zmenené*, *hlučné*, *potrebuje analýzu prevádzky*, výnimky,
+(*Nové vo verzii 4.11.0*, *Odporúčané*, *Experimentálny*, *Pozastavené: príliš pomalé*, *zmenené*, *hlučné*,
+*potrebuje analýzu prevádzky*, výnimky,
 *n nevyvolaných*), [záťaž spracovania](#záťaž-spracovania) pravidla, **Tichšie / Normálne / Hlasnejšie** (polovica, jednonásobok a dvojnásobok
 jeho predvolenej váhy; každá iná váha sa zobrazí ako `×1.5`; na telefóne jedna voľba) a **n upozornení / 7 d**, čo tieto upozornenia otvorí
 na stránke Upozornenia. Šípka otvorí podrobnosti: čo pravidlo potrebuje, riadok *Upozorní vždy.*, keď pravidlo nikdy nemožno
@@ -51,7 +53,13 @@ Názvy pravidiel pre `--rule-weight`: `new_device`, `new_destination`, `volume_a
 `remote_access_tool`, `ot_recon`, `ot_cross_cell`, `ot_new_protocol`, `ot_remote_access_path`,
 `ot_write_rate`, `ot_offhours_command`, `ot_exception_burst`, `inbound_bruteforce`, `inbound_then_fetch`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `anonymizer_contact`, `admin_spread`, `new_admin_listener`,
-`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`.
+`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`,
+`rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`,
+`inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`,
+`ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`,
+`protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`,
+`syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`,
+`quiet_target_touched`, `bittorrent_use`.
 
 Každé upozornenie nesie **radu**: kliknite na upozornenie (karta Upozornenia alebo Udalosti) a uvidíte jeho zhrnutie, *prečo* dostalo
 také skóre a *čo robiť ďalej*. Rovnaká rada je v `GET /api/meta/options` (`advice`).
@@ -178,6 +186,8 @@ pracuje na prevádzke medzi zariadením a internetom a **toky medzi dvoma miestn
 | [`ai_service_first_use`](#ai_service_first_use-služba-ai-použitá-prvýkrát-potrebuje-pasívne-dns-alebo-zachytávanie-názvov-serverov) | zariadenie používa službu AI zo [zoznamu služieb AI](ai-visibility.md), posudzuje sa podľa vašej politiky pre jednotlivé služby | pasívne DNS alebo zachytávanie názvov serverov | nie |
 | [`upload_to_ai_service`](#upload_to_ai_service-veľké-nahratie-do-služby-ai-potrebuje---flows-a-pasívne-dns) | 20 MB alebo viac za deň z jedného zariadenia do jednej služby AI (200 MB pri službe označenej ako Povolené) | `--flows`, pasívne DNS | nie |
 | [`ai_service_from_unusual_device`](#ai_service_from_unusual_device-službu-ai-používa-server-alebo-priemyselné-zariadenie-potrebuje-pasívne-dns-alebo-zachytávanie-názvov-serverov) | server, NAS, hypervízor, úložný systém, kamera, tlačiareň, priemyselné zariadenie alebo zariadenie na úrovni Purdue 3 či nižšej používa službu AI | pasívne DNS alebo zachytávanie názvov serverov | pri priemyselných zariadeniach |
+| [`quiet_target_touched`](#quiet_target_touched-požiadavka-na-tichý-cieľ-experimentálne) | požiadavka na adresu alebo spojenie na port, ktoré ste pomenovali, lebo by ich nemalo používať nič | zapnuté tiché ciele; pri portoch evidencia prevádzky východ–západ | nie |
+| [`bittorrent_use`](#bittorrent_use-v-sieti-sa-používa-bittorrent-potrebuje---flows) | zariadenie si vymieňa prevádzku BitTorrent s internetom, rozpoznanú podľa obsahu; vypnuté, kým ho nezapnete | `--flows` | nie |
 
 **Čo záznam toku povedať nedokáže.** Má dva konce, port služby, bajty v každom smere a protokol, nie to, ktorá strana
 spojenie otvorila. Upozornenia preto hovoria „medzi zariadením a“ a uvádzajú bajty v každom smere; nikdy nehovoria „otvorilo
@@ -215,7 +225,7 @@ nový cieľ na rotujúcom porte aj tak upozorní, keď ho v sieti nikto iný nek
 *a* odoslal sa aspoň 1 MB, alebo keď port patrí k portom vzdialenej správy/zdieľania súborov/databáz, ktoré
 označuje aj `new_port` (22, 23, 25, 445, 3389, …) — tie sa na rotujúce nikdy automaticky nepovyšujú, lebo
 nápor nových cieľov na nich je sám osebe signálom (šírenie červa cez SSH/SMB/RDP, rozosielanie spamu), nie šumom.
-Povýšený port momentálne nevyprší (dorobí sa neskôr, zatiaľ nie je hotové). DENIS ich drží najviac 128 na zariadenie a
+Povýšený port nevyprší. DENIS ich drží najviac 128 na zariadenie a
 rodinu adries; nad tento počet sa zabudnú tie, ktoré zariadenie používa najmenej, a upozornia znova.
 
 ### `new_port`: servisný port, ktorý sa ešte nepoužil *(potrebuje `--flows`)*
@@ -327,7 +337,9 @@ sa dvojica nestane známou; dajte obom v registri rovnaký názov a stíši sa h
 alebo ktorá sa zopakovala aspoň trikrát počas dňa, kým obe zariadenia ostávali v prevádzke (typické pre počítač s dvoma
 rozhraniami v jednej sieti), je odvtedy potichu (`known_pair`); prvý výskyt sa vždy vyvolá. Správca
 tieto dvojice vidí v podrobnostiach pravidla pod *Dvojice zariadení, ktoré sú stíšené* a môže dvojicu **Zabudnúť**
-(4.10.1): ďalší konflikt sa posúdi nanovo, nech bolo predtým potvrdené čokoľvek. Zariadenie
+(4.10.1): ďalší konflikt sa posúdi nanovo, nech bolo predtým potvrdené čokoľvek. Dvojica patrí lokalite, na ktorej
+bola videná (4.11.0); dvojica uložená staršou verziou platí iba pre vlastnú sieť tohto servera, takže na vzdialenej
+lokalite sa vyvolá ešte raz. Zariadenie
 so súkromnou (lokálne spravovanou) MAC, ktoré raz prevezme adresu, je odovzdanie, nie konflikt; konfliktom sa
 stane len vtedy, keď si predchádzajúci držiteľ adresu hneď zase vezme späť. Brána a nárokujúci, ktorý si
 vezme tri alebo viac adries, sa nikdy nestlmia.
@@ -547,7 +559,8 @@ váhou `arp_conflict`, takže stíšenie rotačného šumu IPv6 nikdy potichu ne
 Najviac jedno upozornenie na dvojicu nárokujúci/adresa za okno odstupu. Hypervízor, notebook dokujúci virtuálny počítač
 alebo opakovač Wi-Fi, ktorý prekladá adresy svojich hostí, posiela takéto advertisements pre mnoho adries pod
 vlastnou hardvérovou adresou: od **tretej** rôznej adresy, na ktorej jedna hardvérová adresa do hodiny nesedí, sa s ňou
-zaobchádza ako s mostom, skóre klesne zo 45 na 15 (upozornenie vysvetlí prečo) a na hardvérovú
+zaobchádza ako s mostom, skóre klesne zo 45 na 15 (upozornenie vysvetlí prečo, s počtom adries a rôznych hardvérových
+adries v nich) a na hardvérovú
 adresu pripadne jedno upozornenie za odstup namiesto jedného na hosťa. Prvé dve ostávajú v plnej sile a nesúlad na adrese
 IPv6 routera sa nikdy neznižuje.
 
@@ -773,7 +786,8 @@ portu.
 ### `dhcp_starvation`: vyčerpanie DHCP rozsahu
 Jeden skutočný odosielateľ zaplaví sieť správami DHCP DISCOVER/REQUEST, v ktorých si do piatich minút nárokuje aspoň 20 rôznych, takmer určite vymyslených
 hardvérových adries klientov — útok typu Yersinia/dhcpstarv a učebnicová prvá
-polovica postupu „vyhladuj pravý server, potom odpovedaj ako cudzí“ (prirodzene sa páruje s `rogue_dhcp`). Nepodlieha
+polovica postupu „vyhladuj pravý server, potom odpovedaj ako cudzí“ (prirodzene sa páruje s `rogue_dhcp`). Každá
+lokalita sa počíta samostatne (4.11.0). Nepodlieha
 učeniu ani výnimke pre bránu. Skóre 85, +1 za každú identitu nad prah. Nárokované (falošné) adresy
 sa nikdy nemenia na zariadenia — vyhľadá sa a posúdi len skutočný odosielateľ. Nápor, ktorý skončí za pár sekúnd,
 vidno tiež: zachytávanie odovzdá každú rôznu nárokovanú adresu odosielateľa (najviac 32 na odosielateľa za 5 sekúnd).
@@ -893,7 +907,6 @@ nie je uvedená sama, ale leží v autonómnom systéme (číslo a, keď ho pozn
 menuje ako celok, a čo ďalej robiť. Riadky dôkazov dopĺňajú, koľko okien zachytávania dávky kontakt obsahuje (ďalší
 kontakt do 6 hodín nové upozornenie nevyvolá), a ďalší krok; dôkazy o spojení ukazujú čas. Skóre,
 závažnosť a okamih vyvolania upozornenia sú rovnaké ako predtým.
-
 
 ### `dns_threat_domain`: vyhľadaná známa škodlivá doména *(potrebuje pasívne DNS)*
 Zariadenie vyhľadá názov, ktorý zdroj hrozieb uvádza ako infraštruktúru malvéru (doménové indikátory abuse.ch ThreatFox,
@@ -1095,7 +1108,8 @@ a ďalšie len miestne prípony sa nikdy neposudzujú, ani zariadenie, ktoré pr
 *Učenie:* kým sa lokalita učí, každé zariadenie sa učí svoj vlastný vrchol; potom je jeho prah dvojnásobok tohto vrcholu, keď
 je to viac než 50 (najviac 56; zariadenie, ktorého naučený vrchol je 56 alebo viac, sa neposudzuje). *Skóre:* 55 (stredné). *Odstup:* jedno upozornenie na zariadenie za šesť hodín. Nie je na zozname tých, čo sa nikdy
 nestlmujú; pri preťažení sa môže pozastaviť. Použite `--rule-weight dns_nxdomain_burst=<weight>`.
-*Typický falošný poplach:* bezpečnostný produkt, ktorý overuje reputáciu cez DNS pod mnohými doménami. *Preskúmajte:*
+*Typický falošný poplach:* bezpečnostný produkt, ktorý overuje reputáciu cez DNS pod mnohými doménami, alebo DNS server,
+ktorý zlyháva: neúspešný dopyt hovorí, že sa nevrátila žiadna adresa, nie že meno neexistuje. *Preskúmajte:*
 príklady v upozornení a čo na zariadení beží.
 
 ### `mining_pool`: ťažba kryptomien *(potrebuje pasívne DNS alebo `--flows` pre porty)*
@@ -1345,7 +1359,7 @@ porty prepínačov; spýtajte sa, komu patrí pôvodný názov.
 koncové zariadenie: niekto zapojil stolný prepínač alebo lacný router alebo prístupový bod, ktorý môže premostiť vašu sieť
 do nespravovanej alebo vonkajšej. **Čo potrebuje.** Pri prvom druhu dôkazu nič navyše: samotné zachytávanie tam, kde sú
 rámce LLDP a CDP viditeľné (zrkadlový port alebo segment počítača s DENIS). Pri druhom druhu prepínače pridané
-na dopytovanie SNMP (Nastavenia, Prepínače): nový sused LLDP na porte dopytovaného prepínača. **Čo nerobí.** Neposudzuje
+na dopytovanie SNMP (Sieť, Sieťové prvky): nový sused LLDP na porte dopytovaného prepínača. **Čo nerobí.** Neposudzuje
 prepínač, ktorý tam bol vždy (dôkaz zachytávania platí len pre zariadenie, ktoré sa do registra pridalo po
 období učenia a za posledné tri dni), uplink na iný váš prepínač, port smerom ku koreňu spanning tree,
 člena link aggregation, trunk ani správcovský port, telefón (zvyčajne je doň zapojený počítač; stolný telefón, ktorý ohlasuje most spolu s telefónom, ako to robia telefóny Cisco a Polycom, je telefón s portom pre PC, nie prepínač, pokiaľ neohlasuje aj schopnosť routera alebo prístupového bodu) ani koncový počítač.
@@ -1545,8 +1559,9 @@ poistka ho môže pozastaviť. Použite `--rule-weight risky_protocol_to_interne
 koniec je adresa prepínača na vašom zozname SNMP (*Nastavenia* → prepínače, s portom alebo bez). Keď sa ten zoznam nedá prečítať,
 tok SNMP sa v tom čase neposudzuje (nevie určiť, nikdy „nespravované“). **Čo záznam povedať nedokáže:** ktorá strana spojenie
 otvorila. Internetový klient, ktorý sa dostáva na službu, ktorú ste zámerne vystavili, vyzerá rovnako ako zariadenie, ktoré sa ozýva von, takže toto pravidlo
-môže vystavený SSH alebo RDP server raz menovať; pravidlom pre prichádzajúcu stranu je `inbound_from_public`. **Zatiaľ vynechané:** DNS (nie je
-v katalógu rozpoznávania, takže tok DNS nie je nikdy rozpoznaný) a NTP iných než priemyselných zariadení: žiadny
+môže vystavený SSH alebo RDP server raz menovať; pravidlom pre prichádzajúcu stranu je `inbound_from_public`. **Zatiaľ
+vynechané:** DNS (od 4.11.0 rozpoznané podľa obsahu, ale neposudzuje sa) a NTP iných než priemyselných zariadení:
+žiadny
 jasný signál nehovorí, ktoré iné zariadenia by nemali používať internetové časové alebo menné servery, a pravidlo nehádá.
 *Typický falošný poplach:* človek pracujúci na diaľku cez RDP alebo SSH, poskytovateľ, ktorý spravuje zariadenie. *Preskúmajte:* či je
 spojenie plánované; ak nie, zatvorte port na firewalle a pozrite sa na zariadenie.
@@ -1649,6 +1664,52 @@ v zhrnutí; skóre sa nemení. Počet sa drží len v pamäti (najviac 2 000 adr
 miestneho resolvera vylučuje vlastné pravidlo).
 *Typický falošný poplach:* funkcia produktu, ktorú ste schválili (dokumentový server, ktorý robí zhrnutia, kamera s cloudovým asistentom).
 *Preskúmajte:* ktorý program na zariadení spojenie vytvoril.
+
+### `bittorrent_use`: v sieti sa používa BitTorrent *(potrebuje `--flows`)*
+*Pridané vo 4.11. Vypnuté, aj na novej inštalácii, kým ho nezapnete v časti Pravidlá.*
+
+**Čo vidí.** Tok medzi zariadením a adresou na internete, ktorého prvé pakety sú BitTorrent: handshake medzi peermi,
+správa DHT alebo prvá požiadavka na UDP tracker ([ako sa rozpoznáva](connection-protocols.md#bittorrent-4110)). Počíta
+sa iba obsah, na ľubovoľnom porte; samotné číslo portu obvyklé pre BitTorrent pravidlo nikdy nevyvolá. BitTorrent musí
+poslať samo zariadenie: pozdrav cudzieho sa nepočíta, ani keď naň odpovedalo TCP zariadenia alebo chybová správa
+webového servera. Stránka Prevádzka také spojenie napriek tomu ukazuje ako BitTorrent. Aby agent vedel povedať, kto to
+poslal, musí byť na 4.11.0.
+
+**Čo vidieť nemôže.** Šifrovaný BitTorrent, ktorý väčšina programov medzi peermi používa, keď môže, vyzerá ako náhodné
+bajty a nikdy sa neháda. DHT a trackery šifrované nie sú, takže program, ktorý ich používa, je zvyčajne aj tak vidieť
+(najlepší odhad). Žiadne upozornenie neznamená, že BitTorrent nikto nepoužíva. Prevádzka medzi dvoma vašimi vlastnými
+zariadeniami sa neposudzuje.
+
+**Upozornenie.** Jedno na zariadenie za 24 hodín, nech je peerov koľkokoľvek, aj cez reštart DENIS. *Skóre:* 40
+(nízke). Nič sa neučí. „Toto je normálne“ ho pre zariadenie stíši a istič ho môže pozastaviť. Použite `--rule-weight
+bittorrent_use=<weight>`.
+
+**Žiadna automatická akcia.** Či je BitTorrent dovolený, je vec vašich domácich pravidiel. Na toto upozornenie nekoná
+žiadna reakcia pravidla ani žiadna úroveň Autopilota (odmietnutie má kód `house_rule`), nech má akúkoľvek váhu, a
+nikdy sa nestane súčasťou incidentu. Človek môže na zariadení stále použiť *Reagovať*.
+
+*Typický falošný poplach:* program, ktorý BitTorrent používa na vlastné sťahovania (obrazy Linuxu, niektoré hry a
+aktualizátory). *Preskúmajte:* ktorý program to je a či ho vaše pravidlá dovoľujú.
+
+### `quiet_target_touched`: požiadavka na tichý cieľ *(experimentálne)*
+*Pridané vo 4.11. Predvolene neodporúčané: je zadržané, kým ho správca neprijme, a nerobí nič, kým niekto nezapne
+tiché ciele a nejaký nepomenuje.*
+
+Celú funkciu vysvetľujú [Tiché ciele](quiet-targets.md).
+
+**Čo odhaľuje.** Pomenujete adresu, ktorú nemá žiadne zariadenie, alebo port zariadenia, ktorý by nemalo používať nič.
+DENIS na nič neodpovedá a nič kvôli tomu nemení; všimne si požiadavku. Vidieť možno tri veci: na adresu sa niekto
+**pýtal** (požiadavka ARP alebo IPv6 neighbour solicitation, 40, nízke), spojenie na port niekto **skúsil** (50,
+stredné), spojenie na port bolo **prijaté** (60, stredné). Skóre nikdy nedosiahne vysoké, nech dáte pravidlu akúkoľvek
+váhu. *Odstup:* najviac päť upozornení na cieľ a hodinu, jedno na odosielateľa, a najviac dvadsať za hodinu spolu;
+ďalšie požiadavky sa počítajú. **Kto ju poslal, nie je isté:** adresu odosielateľa si môže nastaviť ktokoľvek, kto
+rámec posiela, takže upozornenie hovorí, ktoré zariadenie požiadavka menovala, nikdy nie, že to urobilo toto
+zariadenie. Preto **nikdy nie je zdrojom automatickej akcie** (reakcie pravidiel a Autopilot ho odmietnu s kódom
+`unattributed_evidence`) a nikdy nie je členom incidentu: incident toho istého zariadenia ho ukazuje v časti *Tiež
+zaznamenané*, hodnotenie nemení a zavretie incidentu upozornenie nezavrie. Aj tak sa oznámi hneď: kanál, ktorý posiela
+iba dôležité upozornenia, ho pošle. Použite `--rule-weight quiet_target_touched=<weight>`. *Typický falošný poplach:*
+inventarizačný alebo monitorovací nástroj, ktorý hľadá zariadenia, alebo preklep v adrese. *Preskúmajte:* čo menované
+zariadenie v tom čase robilo a z ktorého portu switcha požiadavka prišla.
 
 ### `llmnr_nbns_responder`: zariadenie odpovedá na dotazy na cudzie názvy *(potrebuje `--flows`; iba IPv4; experimentálne)*
 *Pridané vo 4.4. Odporúčané: na aktualizovanej inštalácii prichádza vypnuté so značkou „Nové vo 4.4.0“ a zapnete ho jeho prepínačom; nová inštalácia ho má zapnuté.*
@@ -1866,7 +1927,8 @@ v zozname. Podmienka je pole a jeho hodnoty:
 * čas, podľa hodín lokality: `days` (0 je pondelok) a `hours` (rozsahy ako `08:00-17:00`, ktoré môžu prekročiť polnoc);
 * priemyselné: `ot_proto`, `ot_writes`, `ot_controls`, `ot_any_traffic`, `ot_command` (slová v názve funkcie).
 
-**Podmienka `list`** (4.5). Menuje zoznamy, ktoré ste pridali v Nastaveniach, Zoznamy hrozieb, podľa ich **ID** (editor ukazuje názvy; premenovanie
+**Podmienka `list`** (4.5). Menuje zoznamy, ktoré ste pridali v Nastavenia, Dáta, Zdroje zoznamov hrozieb, podľa ich
+**ID** (editor ukazuje názvy; premenovanie
 zoznamu na pravidle nič nemení). V pravidle `flow` sa pýta, či je adresa mimo vašich sietí na niektorom zo zoznamov
 (ich adresy a siete); v pravidle `dns`, či je na niektorom z nich vyhľadávaný názov (samotný názov alebo pod názvom uvedeným
 s *a nižšie*). Kombinuje sa s každou inou podmienkou: *zariadenie je kamera a port je 443 a adresa je na
@@ -2182,12 +2244,14 @@ zistenia, každé s tým, prečo na ňom záleží a čo robiť.
 | `lost_device_online` | vysoká | zariadenie, ktoré ste označili ako *stratené* alebo *ukradnuté*, bolo videné za posledných 7 dní (okamih, keď sa objaví, je tiež upozornenie `lifecycle_device_seen`) |
 | `kev_software` | vysoká | služba ohlasuje verziu softvéru, ktorá je v rozsahu zraniteľnosti zo zoznamu zneužívaných od CISA ([nižšie](#verzie-softvéru-koniec-podpory-a-známe-zneužitia)) |
 | `telnet_open` | vysoká | otvorený Telnet |
+| `ai_server_open` | stredná | server AI na zariadení povedal, čo je, a na požiadavku na svoju úvodnú stránku odpovedal bez toho, aby žiadal prihlásenie ([nižšie](#servery-ai-ako-zistenia)) |
 | `rdp_open`, `vnc_open`, `ftp_open`, `mysql_open`, `winbox_open` | stredná | dosiahnuteľné rizikové služby vzdialeného prístupu a údajov |
 | `eol_software` | stredná | služba ohlasuje verziu, ktorej podpora skončila |
 | `retired_device_online` | stredná | *vyradené* zariadenie je stále v sieti |
 | `critical_no_owner` | stredná | dôležitosť vysoká či kritická, ale nie je zadaný vlastník |
 | `smb_open`, `mqtt_open` | nízka | zdieľanie súborov na zariadení, ktoré nie je počítač; otvorený MQTT broker |
 | `eol_soon` | nízka | služba ohlasuje verziu, ktorej podpora sa skončí do 90 dní |
+| `ai_server_present` | nízka | server AI na zariadení povedal, čo je |
 | `ot_no_purdue_level` | nízka | priemyselné zariadenie bez úrovne Purdue |
 | `unidentified` | nízka | neznámy typ a nezadaný názov |
 | `warranty_expired` / `warranty_expiring` | nízka / info | podľa dátumu záruky, ktorý ste zadali |
@@ -2202,9 +2266,24 @@ Zvažujú sa len zariadenia videné za posledných 7 dní a zariadenia so stavom
 alebo *ukradnuté* sa kvôli vystaveným službám neupomínajú. Zistenia o expozícii pochádzajú zo skenu portov, takže sa objavia
 len pri zariadeniach, ktoré boli skenované (nikdy pri priemyselných zariadeniach).
 
+### Servery AI ako zistenia
+
+Od 4.11.0 je server AI, ktorý **sám povedal, čo je**, trvalým zistením, takže „ktoré servery AI bežia v mojej sieti“
+je jeden zoznam. Dnes je to **Ollama**, ktorá na jednoduchú požiadavku na porte 11434 odpovie svojím menom a
+prihlasovanie nemá: `ai_server_present`, a `ai_server_open`, lebo port odpovedá bez neho. DENIS si pýta iba úvodnú
+stránku: či sa modely za ňou dajú používať bez prihlásenia, nie je známe (proxy môže úvodnú stránku prepustiť a zvyšok
+chrániť). Číslo portu obvyklé pre server AI ani názov stránky zistenie nevytvoria; ostáva to riadkom v okne
+zariadenia. Priemyselné zariadenia žiadne nedostanú.
+
+Sken, ktorý nedostane odpoveď, kým je port otvorený, nedokazuje nič: zistenie ostáva, hovorí „v poslednom skene
+nevidené“ a pracovná položka k nemu ostáva otvorená. Zmizne, keď sken nájde port zatvorený alebo tam dostane inú
+odpoveď, napríklad od proxy, ktoré žiada prihlásenie. Agent starší než 4.11.0 nevie odlíšiť inú odpoveď od žiadnej,
+takže za ním zistenie zmizne iba vtedy, keď je port zatvorený. Server AI, ktorý tam patrí, sa pre dané zariadenie
+akceptuje ako každé iné zistenie.
+
 ## Certifikáty a webové stránky (voliteľné)
 
-V *Nastavenia* → **Sieť** → **Certifikáty a webové stránky** môže správca zapnúť **sondu služieb**
+V *Nastavenia* → **Zachytávanie** → **Certifikáty a webové stránky** môže správca zapnúť **sondu služieb**
 (predvolene vypnutá; denne alebo týždenne). Pripája sa len na porty, ktoré sken portov **už našiel otvorené** — nikdy nehľadá
 nové — na miestnych zariadeniach, ktorých sa sken smie dotknúť: nikdy priemyselné zariadenie, vylúčený rozsah, zariadenie videné
 len cez vzdialeného agenta ani vôbec nič, keď DENIS beží s `--passive-only` alebo je jeho ARP sweep
@@ -2252,28 +2331,53 @@ IIS, Exim, ProFTPD, vsftpd, MySQL, MariaDB) a spýta sa na ne dve otázky. **Ži
   Vydanie, ktorého dátum uplynul, je zistenie; to, ktoré skončí do 90 dní, je nízke. OpenSSH, lighttpd, vsftpd, Dropbear,
   MySQL a MariaDB nemajú zabudované zverejnené dátumy podpory, takže sa takto nikdy neposudzujú.
 * **Je v rozsahu zraniteľnosti, ktorú niekto zneužíva?** (`kev_software`.) Z katalógu CISA *Known Exploited
-  Vulnerabilities*, s dotknutými rozsahmi verzií z NVD a skóre pravdepodobnosti zneužitia od FIRST.org
-  EPSS, kde je známe; zahrnuté sú len CVE, ktorých rozsahy v NVD sú čisté a o jednom produkte. Dodáva sa ako **krátky zoznam
+  Vulnerabilities*, s dotknutými rozsahmi verzií z NVD a skóre pravdepodobnosti zneužitia od FIRST.org EPSS, keď už
+  bol jeho súbor stiahnutý; zahrnuté sú len CVE, ktorých rozsahy v NVD sú čisté a o jednom produkte. Dodáva sa ako
+  **krátky zoznam
   s vysokou istotou**, nie tisíc CVE skenera, a dá sa rozšíriť dvoma spôsobmi v Nastavenia → Dáta → Verzie
   softvéru:
-  * **Aktualizovať teraz** stiahne aktuálny katalóg CISA naživo, vyhľadá rozsahy v NVD a skóre v EPSS pre tie isté
-    rozpoznávané produkty vyššie; vedľa je týždenná automatická obnova, predvolene zapnutá ako obnova dátumov podpory
-    (môže trvať minútu-dve, lebo NVD obmedzuje rýchlosť na CVE; ak nechcete tieto tri stránky kontaktovať, vypnite ju tam).
+  * **Aktualizovať teraz** stiahne aktuálny katalóg CISA naživo, vyhľadá rozsahy v NVD a stiahne skóre EPSS pre tie isté
+    rozpoznávané produkty vyššie; vedľa je automatická obnova, predvolene zapnutá ako obnova dátumov podpory
+    (môže trvať minútu-dve, lebo NVD obmedzuje rýchlosť na CVE; ak nechcete tieto tri stránky kontaktovať, vypnite ju
+    tam). Od 4.11.0 beží **denne** tam, kde tieto nastavenia neboli nikdy uložené; inštalácia, ktorá ich niekedy
+    uložila, si interval ponechá, aj týždenný, kým tam nezvolíte *Denne*. NVD sa pýta iba na CVE, ktoré je v zozname
+    nové, ktorého riadok CISA zmenila alebo ktorého posledná odpoveď je mesiac stará.
     Obnova sa zlúči s predchádzajúcim zoznamom: CVE, ktorého vyhľadanie v NVD tentoraz zlyhalo
     (časový limit alebo odmietnutá požiadavka), si ponechá predchádzajúcu položku, a obnova, ktorá by zoznam vyprázdnila alebo ho zmenšila
     pod polovicu, kým vyhľadávania zlyhávali, sa odmietne a predchádzajúci zoznam ostáva v používaní. Naraz beží jedna obnova;
     stlačenie **Aktualizovať teraz** počas behu to povie. Živá položka, ktorú dodaný zoznam už má (to isté CVE
     a produkt), sa počíta raz.
   * **Vlastné CVE**: pridajte ručne (ID CVE, produkt, názov, dátum, presná verzia alebo rozsah) pre softvér, pre ktorý DENIS
-    ešte dáta nedodáva, alebo ktorý chcete mať označený skôr než v ďalšom vydaní. Porovnáva sa presne ako zoznam vyššie.
+    ešte dáta nedodáva, alebo ktorý chcete mať označený skôr než v ďalšom vydaní. Porovnáva sa presne ako zoznam
+    vyššie. Zhoda s vašou vlastnou položkou hovorí „na vašom vlastnom zozname“ a nie „na zozname CISA“ (4.11.0).
+
+Riadok importovaného výsledku skenera s CVE sa porovnáva s **celým** katalógom CISA, aj s položkami, pre ktoré DENIS
+nemá rozsah verzií (4.11.0; predtým iba s krátkym zoznamom). Katalóg sa dodáva s DENIS, takže to funguje aj na
+inštalácii, ktorá sa nikdy nepripája von; platí novší z dodaného a obnoveného. Na CVE sú tri odpovede: *v zozname*
+(CISA, s dňom pridania, dňom, dokedy treba podľa CISA konať, a s tým, čo žiada; alebo na vašom vlastnom zozname), *nie
+je v zozname*, k dátumu údajov, ktorý sa ukazuje, a *nedá sa určiť*, keď sa uložený zoznam nepodarilo prečítať.
+Položka z vášho vlastného zoznamu sa nikdy nepripisuje CISA. Na konzole zákazníka, ktorú hostíte, stojí „zoznam vášho
+poskytovateľa“, bez názvu, ktorý ste položke dali; zákazník nevidí zoznam ani poznámky k nemu a nemôže ho meniť.
+
+Keď obnova prinesie CVE, ktoré už menujú skôr uložené zistenia, DENIS vydá **jedno oznámenie** so zraniteľnosťami a
+zariadeniami (správcom, raz pre každú verziu katalógu).
+
+**EPSS** (FIRST.org) hovorí, aká je pravdepodobnosť, že sa zraniteľnosť v najbližších 30 dňoch zneužije. DENIS sťahuje
+**jeden súbor so skóre všetkých CVE** (asi 3 MB, z `epss.empiricalsecurity.com`, ktoré FIRST uvádza ako jeho miesto),
+v rovnakom intervale ako zoznam vyššie a nikdy nie častejšie; nikdy sa nepýta na jednotlivé CVE, takže sa nikto
+nedozvie, ktoré máte. Skóre sa s DENIS nedodávajú: do prvého stiahnutia žiadne nie sú. Majú vlastný prepínač (4.11.0),
+ktorý ide s prepínačom zoznamu, kým ho nenastavíte. Sťahovanie, ktoré je prerušené, priveľké alebo má iný tvar, nič
+nezmení a na stránke Stav sa počíta ako neúspešný beh. Skóre sa ukazuje s dňom súboru. Je to kontext: zistenie
+nevytvára a nízke skóre nikdy neznižuje zistenie, ktoré je na zozname CISA.
 
 Každé zistenie uvádza pre každé zariadenie, čo sa prečítalo a čo to znamená (produkt, verzia, rad vydania a jeho koncový dátum, alebo
 CVE a jeho názov; „používa sa v kampaniach ransomvéru“, kde to CISA hovorí).
 
 **Zhodu čítajte ako „skontrolujte to“, nie ako verdikt.** Distribúcia (Ubuntu, Debian, Red Hat…) často opraví chybu bez zmeny
 čísla pôvodnej verzie, takže banner, ktorý menuje distribúciu, je podľa toho formulovaný („možno je opravená“). Služba môže
-tiež ohlasovať verziu, ktorá v skutočnosti nie je nainštalovaná. *Overiť opravu* zariadenie znova oskenuje, znova prečíta banner a
-povie, či stále ohlasuje tú verziu; *Akceptovať riziko* funguje ako pri každom zistení.
+tiež ohlasovať verziu, ktorá v skutočnosti nie je nainštalovaná. *Skontrolovať znova* zariadenie znova oskenuje, znova
+prečíta banner a
+povie, či stále ohlasuje tú verziu; *Akceptovať toto riziko…* funguje ako pri každom zistení.
 
 **Odkiaľ dáta pochádzajú a ako sa uchovávajú.** `data/vulndata.json` sa dodáva vnútri DENIS (jeho dátum je v *Nastaveniach* →
 *Dáta* → **Verzie softvéru**). Zostavuje ho `tools/build-vulndata.py` (potrebuje `curl`), ktorý si môžete spustiť sami: stiahne tri
@@ -2281,7 +2385,8 @@ zdroje, CVE ponechá len vtedy, keď sú jeho rozsahy verzií jednoznačné, a z
 výrobcov obsahuje len tie najnovšie, preto prebudovanie ponechá staršie z predchádzajúceho súboru (najviac 2000, najstaršie
 idú prvé). Dátumy
 podpory môže **obnovovať aj konzola** z endoflife.date, týždenne (predvolene zapnuté; správca to môže
-vypnúť) alebo na požiadanie; zoznam známych zneužívaných sa rovnako obnovuje z CISA, NVD a FIRST.org (vyššie). Kontaktuje to štyri
+vypnúť) alebo na požiadanie; zoznam známych zneužívaných sa obnovuje z CISA, NVD a FIRST.org, denne alebo ako ste to
+nastavili (vyššie). Kontaktuje to štyri
 verejné stránky a o vašej sieti sa neposiela nič.
 DENIS nikdy nikam neposiela verziu ani názov zariadenia, aby ich vyhľadal.
 
@@ -2304,8 +2409,10 @@ Na stránke **Pravidlá** (správcovia):
   uchováva potichu), pýta sa na dôvod (predvyplnený samotným upozornením) a na zaškrtnutie. Čo pridá, závisí od pravidla: výnimku na
   úrovni zariadenia pre bežné pravidlo, ktorá končí po čase zvolenom vo formulári (**30 dní**, **90 dní**, predvolene vybrané,
   **1 rok** alebo **bez vypršania**); upozorňujúce zariadenie pridané do vlastných výnimiek daného IT pravidla (`it_watch`); alebo **odosielateľ**
-  (kto príkaz poslal, nájdený podľa MAC — nie nutne zariadenie, pod ktoré sa upozornenie zaraďuje) pridaný medzi povolených
-  odosielateľov daného OT pravidla (`ot_command_watch`). Vlastné výnimky IT alebo OT pravidla **nemajú vypršanie** (overené v kóde: tieto
+  (kto príkaz poslal, nie nutne zariadenie, pod ktoré sa upozornenie zaraďuje; formulár ho menuje) pridaný medzi povolených
+  odosielateľov daného OT pravidla (`ot_command_watch`). Keď sa odosielateľ nedá s istotou určiť, napríklad keď bola
+  jeho hardvérová adresa rozdelená na dve zariadenia, nič sa nepridá a formulár to povie. Vlastné výnimky IT alebo OT
+  pravidla **nemajú vypršanie** (overené v kóde: tieto
   zoznamy sa neposudzujú podľa dátumu ukončenia) a formulár to hovorí namiesto ponuky voľby. Pred 4.6.0 potvrdenie
   nazývalo výnimku trvalou, hoci výnimka bežného pravidla končila po 90 dňoch.
 * **OT pravidlá** ([príručka OT](ot-guide.md#ot-pravidlá)): povedzte DENIS, na ktoré príkazy upozorňovať, pre
@@ -2377,7 +2484,7 @@ Výnimka hovorí jednému pravidlu, aby o niečom mlčalo. Od 4.4 má každá v�
 
 Každé zistenie na stránke **Zistenia** má dve tlačidlá.
 
-**Overiť opravu** (editori a správcovia) sa pozrie znova a odpovie pre každé zariadenie:
+**Skontrolovať znova** (editori a správcovia) sa pozrie znova a odpovie pre každé zariadenie:
 
 | Odpoveď | Význam |
 |---|---|
@@ -2394,7 +2501,7 @@ Zistenie tiež ukazuje **Videné v incidente č. 12** pre každý [incident](inc
 objavilo (stále otvorený alebo aktívny za posledných 30 dní). Je to odkaz, nie stav: vyriešenie incidentu nezatvorí
 zistenie a oprava zistenia nezatvorí incident.
 
-**Akceptovať riziko…** (len správcovia, lebo je to rozhodnutie o riziku) odstráni vybrané zariadenia zo zistenia a
+**Akceptovať toto riziko…** (len správcovia, lebo je to rozhodnutie o riziku) odstráni vybrané zariadenia zo zistenia a
 zaznamená, kto ho akceptoval, kedy, **prečo** (povinné: to číta audítor) a na ako dlho (30, 90, 180 dní, rok,
 alebo do odvolania). Akceptované riziká sú uvedené pod zisteniami s dátumom ukončenia (zvýraznený, keď je
 do dvoch týždňov) a kedykoľvek sa dajú **odvolať**. Po uplynutí času sa zistenie samo znova počíta. Rozhodnutie
@@ -2741,4 +2848,4 @@ volanie**: používajú sa zoznamy, ktoré prišli s verziou, bez ohľadu na to,
   nezapnete, a nedotýka sa Auth-Key abuse.ch (drží sa len pre ThreatFox a URLhaus, zobrazuje sa v Nastaveniach, Dáta, Zdroje zoznamov
   hrozieb).
 
-<!-- source-sha256: 01af90bf3ef21370d90a4de0be0028a427bfdcfc68a539e9eeec65fc5a40d00f -->
+<!-- source-sha256: 92a19574fee531d01390f0d1379d3abc9ff14ae582dce351a285a5ccc89f58b9 -->

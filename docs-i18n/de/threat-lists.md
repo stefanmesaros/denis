@@ -372,7 +372,9 @@ Tag und nie, wenn der Plan eine Warnung oder Ablehnung hat (also nie den Adress-
 (`nac.automation.lists.run`) und mit einem Rückgängig-Link angekündigt. Ein Grund, der vorübergehen kann (die Firewall
 antwortet nicht, die Stundengrenze ist verbraucht), wird bis zu fünfmal erneut versucht, jedes Mal nach längerem
 Warten (4.10.1). Gibt DENIS auf, schreibt es `nac.automation.lists.skipped` ins Audit-Protokoll und sendet eine
-Nachricht, und die vorbereitete Sperre bleibt für eine Person.
+Nachricht, und die vorbereitete Sperre bleibt für eine Person. Auch eine Sperre, die DENIS gesendet hat, aber auf dem
+Gerät nicht bestätigen konnte, schließt die vorbereitete Sperre nicht (4.11.0): Sie bleibt für eine Person, die
+Automatik handelt nicht noch einmal dafür, und sie schließt sich, wenn die Aktion bestätigt ist.
 
 ## Sicher abrufen
 
@@ -737,4 +739,4 @@ Fenstern:
   Vierfache seines Budgets überschreitet, meldet der Zustand wie bei jeder Regel. Das Kontingent der Hinweistabelle wird zur
   Obergrenze für den Zustand der neuen Regeln addiert (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->
+<!-- source-sha256: 015fbfb6ffd712609183c3cb5dc32b77c9a3d740cc1cba13a4d91099f06da3f7 -->

@@ -54,8 +54,7 @@ postaviť load balancer, ako dvojicu sami otestovať a čo je a nie je zaručen�
 * **Najprv aktualizujte testovaciu dvojicu.** Novší kód pre PostgreSQL (tabuľky pre rozsahy API tokenov, výsledky
   pravidiel, vzorky zachytávania a doručovaciu frontu, ohradenie zápisov, riadiacu schému) bežal na PostgreSQL 16 v
   kontajneroch a v laboratóriu, ale nie proti produkčnej databáze. Aktualizujte testovaciu dvojicu, znova spustite
-  test prepnutia a až potom produkčnú dvojicu, podľa [Povýšenia dvojice na 4.4](#povýšenie-dvojice-na-44). Známe
-  obmedzenia 4.3.0: [Známe obmedzenia vo 4.3.0](updates.md#známe-obmedzenia-vo-430).
+  test prepnutia a až potom produkčnú dvojicu, podľa [Povýšenia dvojice na 4.4](#povýšenie-dvojice-na-44).
 
 ## Kde veci stoja
 
@@ -359,8 +358,8 @@ Dvojica obnovená zo starého dumpu sa spustila a znova prevzala. Dva scenáre z
 * *Tichá strata stroja vedúceho sa v tomto laboratóriu zistí asi po 2,5 minúte* (`s1b_cable`: 153 s), pretože
   protistranou databázového servera sú HAProxy a Toxiproxy, ktoré reláciu držia, kým sa ich vlastný keepalive
   nevzdá. Serverové nastavenia keepalive zo 4.4 (asi 25 s) sa tu otestovať nedajú; spravovaný beh to dokáže.
-* *Zatiaľ neurobené:* beh na prenajatej spravovanej službe PostgreSQL (krok P13 plánu), ktorý bol plánovaný po
-  vydaní 4.4.0 a zatiaľ mu nebolo pridelené vydanie, so zaťažovacím testom a meraním s 10, 50 a 100 tenantmi.
+* *Zatiaľ neurobené:* beh na prenajatej spravovanej službe PostgreSQL so zaťažovacím testom a meraním s 10, 50 a 100
+  tenantmi.
   Dovtedy sú laboratórne výsledky vyššie hranicou toho, čo je overené.
 * Zostavenie kontroluje značku voľby, ktorú dvojica zapisuje; neposiela dáta agentov, takže pravidlo „žiadne
   stratené dáta agentov“ nie je pokryté, a mnohohodinový zaťažovací test je samostatný beh (`SOAK_SECONDS`
@@ -676,7 +675,9 @@ transakcia na tabuľku, a potom každú tabuľku znova skontroluje: počet riadk
 na oboch stranách. Tajomstvá ostávajú zapečatené presne tak, ako sú uložené, a žiadna hodnota sa nevypíše. Súbory
 SQLite sa iba čítajú. Príkaz sa po prerušení dá spustiť znova a pokračuje tabuľkami, ktoré nie sú hotové; kým
 neskončí, `denis run` toho tenanta nenačíta (`tenant_move_unfinished`, 4.10.1); tenant, ktorý už má na PostgreSQL
-vlastné dáta, sa neprepíše, pokiaľ nepridáte `--replace-target` (ktoré tie dáta zničí). `default` sa nepresúva: je to
+vlastné dáta, sa neprepíše, pokiaľ nepridáte `--replace-target` (ktoré tie dáta zničí; s `--dry-run` vypíše, čo by sa
+vymazalo). Tenant, ktorého súbor chýba, presun zastaví; pridajte `--without-missing`, ak nikdy nebol spustený, a dostane
+prázdnu schému. `default` sa nepresúva: je to
 vlastná databáza inštalácie (`public`) a tento príkaz sa jej nedotkne.
 
 * **`control.db` ostáva zdrojom, kým sa kópia neoverí.** `denis run --database-url` sa odmietne spustiť, kým
@@ -750,4 +751,4 @@ prepnutí sa zahodia uložené príkazy spojenia.
   alebo priame spojenie.
 * Čísla pre veľa tenantov (10, 50, 100) neboli odmerané a žiadne sa nesľubujú.
 
-<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->
+<!-- source-sha256: d31e19ae69546cfa2e2d1d0455ffcdac483219bbba3dc474fb04edbd15f7aad4 -->

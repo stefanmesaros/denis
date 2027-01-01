@@ -121,6 +121,12 @@ end, for other alerts the capture time DENIS had analysed up to when it judged t
 
 A feed is reported when at least 1 % of its packets are affected, and at least 100 frames.
 
+## Promiscuous mode refused
+
+When the driver of a mirror interface refuses promiscuous mode, DENIS sees only broadcasts and the traffic of its own
+computer there, and Health says so (4.11.0). Use another network card or, for a virtual machine, allow promiscuous mode on
+its virtual switch.
+
 ## Receive offload
 
 A network card with receive offload (GRO or LRO) merges several packets into one large frame before DENIS

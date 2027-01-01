@@ -310,6 +310,8 @@ In **Recent connections** the column *Other side* is three lines: the first hold
 organisation (for example *Cloudflare, Inc.*) and the AS number; under it the names of the address, each **once**, with a small label:
 *rDNS* (the name its owner publishes for the address) or *looked up* (a name this device asked the DNS for and got this address in the
 answer); a name that is both is shown once with both labels. The third line holds **Block this connection...** and *Initiated by*.
+**Block this connection...** opens the plan with the protocol and port of the row (4.11.0). Where DENIS knows a port but not whether it
+is TCP or UDP, the plan says that the port is left out and that every port is covered until you choose one of the two.
 The columns of this table have adjustable widths, the same control as on this page (drag the right edge of a heading, double-click to fit;
 kept for you in this browser).
 

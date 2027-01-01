@@ -8,7 +8,7 @@ DENIS peut vous signaler la sortie d’une nouvelle version, vous montrer ce qui
 ## Comment cela fonctionne pour vous
 
 1. Toutes les quelques heures, DENIS demande à GitHub s’il existe une **version publiée** plus récente. Si oui, une barre apparaît sous l’en-tête :
-   *« DENIS 2.52.0 est disponible. Nouveautés »* (tout le monde la voit ; seuls les administrateurs peuvent installer).
+   *« DENIS 4.11.0 est disponible. Nouveautés »* (tout le monde la voit ; seuls les administrateurs peuvent installer).
 2. **Nouveautés** ouvre les notes de version et vos choix :
    * **Installer maintenant** : une liste de progression montre chaque étape ; la page se recharge avec la nouvelle version.
    * **Planifier** : choisissez une heure (par exemple cette nuit à 03:00) ; DENIS installe alors.
@@ -24,6 +24,34 @@ DENIS peut vous signaler la sortie d’une nouvelle version, vous montrer ce qui
 | Sauvegarder | **Depuis la 4.6.0, sur SQLite, la copie fait partie de la migration :** le nouveau programme, à son premier démarrage et avant de changer quoi que ce soit, écrit une copie vérifiée de chaque base de données qu’il s’apprête à mettre à niveau dans le dossier `backups` (`denis-before-<version>-<time>.db`, réservée au propriétaire ; les cinq plus récentes par dossier sont conservées ; les locataires dans `backups/tenants/<id>/`). Cela couvre toutes les façons de mettre à jour (ce bouton, un paquet, une image de conteneur, une personne qui remplace le programme), et rien ne peut être écrit entre la copie et la mise à niveau. L’installateur vérifie seulement au préalable que les copies tiendront et, sinon, ne démarre pas la mise à jour : le double de la taille de chaque base de données (avec son journal d’écriture anticipée) que le nouveau programme met à niveau, additionné pour toutes les bases dont les copies vont sur le même disque ; une base que le nouveau programme ne met pas à niveau n’a besoin d’aucune place. Le nouveau programme vérifie à nouveau avant chaque copie : le double de la taille de la base, ou une fois cette taille quand une mise à jour installée par la 4.5.x détient déjà une copie de cette base (voir [Espace libre pour une mise à jour](#espace-libre-pour-une-mise-à-jour)). Si la copie ne peut pas être faite au démarrage, la base **n’est pas** mise à niveau et le démarrage échoue (l’ancien programme ouvre toujours le fichier intact) ; `DENIS_MIGRATE_WITHOUT_COPY=1` met à niveau sans copie, à vos propres risques (Santé le signale). Sur PostgreSQL, l’installateur fait toujours un `pg_dump` avant la bascule (locataires : une archive chacun à côté ; si l’une d’elles échoue, la mise à jour ne démarre pas) ; une mise à jour faite en dehors de l’outil intégré n’en fait aucun à ce moment, faites-en un vous-même. Les mises à jour installées par la 4.5.x prenaient la copie dans l’ancien programme, comme auparavant. |
 | Basculer | L’ancien programme est conservé sous le nom `denis.previous`, le nouveau prend sa place, et DENIS redémarre **sur place** (même processus, mêmes arguments). |
 | Confirmer | La mise à jour compte comme terminée quand la nouvelle version a fonctionné au moins une minute **et** que ses parties obligatoires fonctionnent (voir [Comment une mise à jour est confirmée](#comment-une-mise-à-jour-est-confirmée)) ; le temps seul ne la confirme pas. Jusque-là (au plus environ onze minutes après la fin du démarrage de la nouvelle version), DENIS ne lance de lui-même aucune réponse automatique ; voir [Jamais au milieu d’une action d’application](#jamais-au-milieu-dune-action-dapplication). Si la nouvelle version échoue à démarrer deux fois, la **version précédente revient automatiquement**. Depuis la 4.6.0, la base de données n’est restaurée depuis sa copie que lorsque la version précédente ne peut pas utiliser la base mise à niveau ([Revenir en arrière sans restauration](#revenir-en-arrière-sans-restauration-depuis-la-460)) ; la console vous dit ce qui s’est passé. |
+
+### Deux signatures (4.11.0)
+
+À partir de la 4.11.0, une version porte **deux** signatures sur sa liste de sommes de contrôle : la signature Ed25519
+du processus de publication (`SHA256SUMS.sig`) et une signature post-quantique, **SLH-DSA-SHA2-256s** (FIPS 205 ;
+`SHA256SUMS.sig2`), que l’auteur de DENIS ajoute sur une machine à lui une fois la version construite. Les listes
+signées et la liste des versions sur usedenis.com reçoivent une copie avec les deux (`lists-v2.json`,
+`latest-v2.json`).
+
+* **Dans la 4.11.0, la première signature décide, comme avant.** DENIS vérifie la seconde de chaque version qu’il
+  installe et dit le résultat : sous *Réglages → Système → Mises à jour*, dans le journal et dans `GET /api/update`
+  (`second_signature` : `good`, `missing`, `unread` ou `bad`). Une version qui ne l’a pas encore, ou dont la seconde
+  signature ne se vérifie pas, s’installe quand même. Si DENIS dit que l’une d’elles ne s’est pas vérifiée, merci de
+  prévenir le projet DENIS.
+* La 4.11.0 vérifie la première signature des listes et de la liste des versions, et ne lit pas les copies avec les
+  deux.
+* **Une version ultérieure exigera les deux**, pour que ni un secret de construction divulgué ni la rupture d’un seul
+  algorithme ne suffise à vous donner un programme. C’est prévu pour la 4.11.1.
+* **Le programme d’installation signale la seconde signature et ne l’exige jamais**, et il ne la vérifie que si la
+  machine a OpenSSL 3.5 ou plus récent (les plus anciens ne connaissent pas l’algorithme). Installer à la main reste
+  donc toujours possible.
+* Tant qu’il manque encore un de ses fichiers à la version la plus récente, la recherche de mises à jour propose la
+  dernière version complète qui la précède ; une version en cours d’achèvement ne retient donc pas celle que vous
+  pouvez installer.
+* DENIS 4.10 et les versions antérieures ne vérifient que la première signature et passent à la 4.11.0 comme
+  d’habitude.
+* **Une copie à vous des fichiers de version** (un miroir dans votre réseau) n’a besoin de rien de nouveau pour la
+  4.11.0. Ajoutez `SHA256SUMS.sig2`, `lists-v2.json` et `latest-v2.json` avant d’installer une version qui les exige.
 
 ### Les deux clés de publication
 
@@ -77,6 +105,7 @@ Une fois les copies prêtes, le marqueur est réécrit comme « restauration en 
 * L’ancien programme n’est démarré qu’après vérification de l’échange : le marqueur enregistre l’empreinte de `denis.previous`, et le fichier au chemin du programme doit l’avoir. Un échange qui a échoué (même accompagné d’un échec d’écriture du marqueur) n’est jamais suivi d’un démarrage du programme qui vient d’être annulé, et la seule absence de `denis.previous` ne prouve pas que l’ancien programme est en place ; le démarrage suivant réessaie.
 * Seuls le programme annulé et la version vers laquelle on revient terminent un retour arrière. Quand une troisième version tourne (une mise à niveau par paquet ou image faite entre-temps), le marqueur est abandonné avec une note et les bases restent telles quelles ; les sauvegardes prises avant la mise à jour restent dans le dossier des sauvegardes.
 * Si le nouveau programme est encore celui en place (l’ancien n’a pas pu être remis, par exemple disque plein), il continue de tourner au lieu de se redémarrer ; après le troisième démarrage échoué, le retour arrière est abandonné avec une note, comme un retour arrière sans `denis.previous`.
+* **Quand une base n’est pas revenue après un retour arrière** (4.11.0). Une base qui a été mise de côté et dont la copie n’a pas encore pu être mise à sa place (disque plein, copie disparue) empêche tout démarrage, aussi quand c’est la base d’un seul locataire : DENIS en créerait une vide à cet endroit. La note nomme l’emplacement et le fichier sous lequel la base plus récente est gardée (`...failed-<time>`). Supprimez la cause (libérez de l’espace, remettez la sauvegarde là où la note la nomme) et démarrez DENIS : le retour arrière continue. Si la sauvegarde est définitivement perdue, arrêtez DENIS et, soit mettez une autre sauvegarde faite par la version précédente à la place de la base, soit continuez avec la version plus récente : redonnez son nom au fichier gardé (et à son fichier `-wal`, s’il y en a un) et installez de nouveau le programme de la version plus récente.
 * **Revenir à une version antérieure à la 4.5.2.** Ces programmes ne connaissent pas le marqueur « restauration en cours » et le suppriment à leur premier démarrage. Une base qui n’a pas pu être rétablie (la note la nomme avec sa sauvegarde) n’est alors pas réessayée : restaurez-la à la main à partir de la sauvegarde nommée dans la note, avant de démarrer l’ancien programme.
 
 Dans les deux cas, la mise à jour n’est plus comptée contre les démarrages suivants ; une fois la version confirmée, la note disparaît. Un nœud d’une paire qui revient en secours après une mise à jour est confirmé quand son répondeur de santé répond (après au moins une minute), si bien que des redémarrages pendant que l’autre nœud dirige n’annulent plus une version qui fonctionne.
@@ -94,13 +123,16 @@ Depuis la 4.5.3, le minuteur d’une minute n’est qu’un plancher. Le marqueu
 
 | Mode | Confirmée quand |
 |---|---|
-| Collecteur (console) | la console répond à une requête sur sa propre adresse (depuis la 4.10.1 ; jusque-là, un port ouvert suffisait), la base de données accepte une écriture, et la capture n’est pas en panne sur toutes les interfaces. Un réseau calme est sain : aucun volume de trafic n’est examiné. |
+| Collecteur (console) | la console répond à une requête sur sa propre adresse (depuis la 4.10.1 ; jusque-là, un port ouvert suffisait) par une réponse HTTP complète, en HTTPS quand elle le sert (à partir de la 4.11.0 ; une connexion seulement fermée n’est pas une réponse), la base de données accepte une écriture, et la capture n’est pas en panne sur toutes les interfaces. Un réseau calme est sain : aucun volume de trafic n’est examiné. |
 | Secours d’une paire | le répondeur de santé répond. |
 | Agent | le premier rapport a été remis au maître. |
 
 * **Un maître injoignable** (connexion refusée, délai dépassé, pas de route : une panne WAN) n’est pas la faute de la nouvelle version. L’état de l’agent est **confirmé, maître en attente** (champ `update` de `/api/health`, la note de la console et `update-status.json` dans le dossier des sauvegardes). Le marqueur reste, **rien n’est annulé**, quelle que soit la durée de la panne, et la version est confirmée par le premier rapport remis. Depuis la 4.6.1, un redémarrage de l’agent dans cet état (coupure de courant, redémarrage) n’est pas non plus compté comme un démarrage échoué. (Meilleure estimation : DENIS ne peut pas savoir depuis l’agent si le maître est en panne pour une raison qui lui est propre ; il traite de la même façon tout échec de transport.) Un maître qui a répondu et refusé le rapport (lot rejeté, HTTP 500, jeton rejeté) est un envoi échoué : dégradé.
 * **Dégradé** désigne une partie obligatoire qui a échoué après la première minute, ou qui n’est toujours pas prête après dix minutes. La note de la console, le journal et le champ de santé `update: degraded` disent laquelle. Avec le retour automatique **activé** (par défaut), la mise à jour est alors traitée comme un démarrage échoué : DENIS redémarre une fois et la garde de démarrage remet la version précédente. Avec `--auto-rollback off`, rien n’est redémarré ni restauré ; décidez à la main s’il faut revenir en arrière (la note indique les étapes). Une version qui se rétablit plus tard est confirmée.
-* La confirmation est liée à la mise à jour pour laquelle elle a été lancée (les deux versions et les empreintes enregistrées de l’ancien et du nouveau programme) ; elle ne supprime jamais le marqueur d’une autre mise à jour.
+* La confirmation est liée à la mise à jour pour laquelle elle a été lancée (les deux versions et les empreintes
+  enregistrées de l’ancien et du nouveau programme) ; elle ne supprime jamais le marqueur d’une autre mise à jour. Un
+  marqueur présent qui ne peut pas être lu n’est pas pris pour une mise à jour terminée (4.11.0) : il reste et est
+  examiné à nouveau. Un état qui n’a pas pu être écrit dans `update-status.json` l’est à l’examen suivant.
 * **Jusqu’à la confirmation, DENIS ne lance de lui-même aucune réponse automatique** (retenue (b), voir
   [Jamais au milieu d’une action d’application](#jamais-au-milieu-dune-action-dapplication)) ; les levées et les expirations s’exécutent, et une personne peut encore bloquer, sauf si revenir en arrière remettrait la base depuis sa copie (alors un nouveau blocage à la main attend aussi, depuis la 4.6.1). La retenue se termine à la confirmation, ou au plus tard onze minutes après le début de la confirmation (les dix minutes du délai plus une marge). Ces minutes sont comptées à partir du moment où la nouvelle version a fini de démarrer (ses bases copiées et mises à niveau, chaque locataire chargé), le même moment à partir duquel est compté le délai de dix minutes : jusqu’à la revue de la 4.6.0, la retenue était comptée à partir du début du processus, si bien qu’un démarrage de plus d’une minute (grandes bases à copier et mettre à niveau) terminait la retenue avant le délai, alors que la version pouvait encore être annulée et sa base restaurée depuis la copie, ce qui ferait perdre l’enregistrement d’une réponse lancée entre-temps. Une version qui n’arrive jamais jusque-là (un démarrage qui se bloque) termine la retenue 30 minutes après son démarrage.
 
@@ -174,6 +206,26 @@ La retenue (a) est la retenue des versions antérieures ; une levée refusée pe
 
 **Clients d’un MSP.** Le réglage appartient à l’installation, comme les autres réglages de mise à jour (la console d’un client ne peut pas le changer). Les agents d’un client le suivent de la même façon que les agents de l’installation, jusqu’à ce que l’administrateur du client enregistre un mode dans sa console ; son mode enregistré l’emporte toujours, et la console indique de quel mode ils héritent tant qu’aucun n’est enregistré.
 
+## Mise à niveau vers la 4.11
+
+* **Faites d’abord une sauvegarde.** La base de données reçoit deux nouvelles tables (schéma 92). Sur SQLite, la 4.6.0
+  et les suivantes l’ouvrent toujours ([Revenir en arrière sans
+  restauration](#revenir-en-arrière-sans-restauration-depuis-la-460)) ; sur PostgreSQL, une version plus ancienne la
+  refuse tant que les étapes de [Exploitation](operations.md#revenir-en-arrière-depuis-la-v92) ne sont pas faites.
+* **MSP : d’abord votre propre console, puis les clients et les agents.** Un client en 4.11.0 ne s’appaire qu’avec une
+  invitation (`dml3.`) et qu’en `https://`. `denis msp customer add` crée maintenant une invitation : un script qui
+  lit sa sortie trouve un autre code. Les liaisons existantes continuent de fonctionner ([Gestion
+  MSP](msp-management.md)).
+* **Un MSP avec Accès complet peut lire les [fichiers de configuration](config-files.md) conservés**, avec les mots de
+  passe qu’ils contiennent.
+* **Agents :** mettez-les à jour aussi, pour que leurs sites aient la reconnaissance du DNS et des autres protocoles
+  par le contenu et la surveillance des cibles silencieuses.
+* **Les scores EPSS ne sont plus fournis avec DENIS.** Il n’y en a pas avant le premier téléchargement quotidien
+  ([détails](detection-rules.md#versions-de-logiciels--fin-de-support-et-exploits-connus)).
+* **Désactivé jusqu’à ce que vous l’activiez :** la règle `bittorrent_use`, les [cibles
+  silencieuses](quiet-targets.md) (expérimental) et les [sauvegardes
+  chiffrées](operations.md#sauvegarde-et-restauration).
+
 ## Mise à niveau vers la 4.4
 
 Sauvegardez la base de données DENIS et le fichier `secrets.key` avant la mise à jour ; la mise à jour fait aussi sa propre sauvegarde, mais faites la vôtre. Au premier démarrage, la 4.4 change en une seule étape le format des mots de passe et clés stockés, et la 4.3 ne peut pas le lire : la façon habituelle de revenir (restaurer la sauvegarde faite par la mise à jour) est donc la voie sûre. Les commandes pour les autres façons de revenir, et l’ordre des étapes pour une paire PostgreSQL, sont dans [Haute disponibilité](high-availability.md#mettre-à-niveau-une-paire-vers-la-44) et [Exploitation](operations.md) ; `denis secrets migrate --dry-run` montre ce qui serait converti sans le faire. Lisez ceci avant de mettre à jour une installation en production :
@@ -213,7 +265,9 @@ DENIS fait d’abord la sauvegarde habituelle et migre la base vers l’avant au
 
 ## Limites connues de la 4.3.0
 
-Ce que la 4.3.0 ne fait pas, ou n’a pas prouvé, pour que rien ici ne vienne en surprise :
+Ce que la 4.3.0 ne faisait pas ou n’avait pas prouvé. Des versions ultérieures ont changé plusieurs de ces points (le
+connecteur Cisco Catalyst 9800 et les espaces d’adressage déclarés sont arrivés avec la 4.4, par exemple) ; la page de
+chaque fonction dit ce qui vaut maintenant.
 
 * **Absent de la 4.3.0 :** Cisco Catalyst 9800 et les autres contrôleurs sans fil (seuls UniFi et Meraki sont lus) ; les espaces d’adressage et VRF (la même adresse dans deux domaines de routage : *Réseaux séparés* ne couvre que les interfaces de capture, et une adresse matérielle vue dans deux réseaux est marquée, pas séparée) ; la carte de couche 2 dans le panneau d’un appareil.
 * **Meraki est en lecture seule et testé uniquement contre un simulateur.** Sa lecture des clients est marquée *Expérimental*. Pour UniFi, l’adresse matérielle du client et son indicateur filaire ou sans fil ont été vérifiés sur un contrôleur réel ; les champs point d’accès, SSID, VLAN, signal, commutateur et port ne l’ont pas été.
@@ -337,4 +391,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les agents d’autres réseaux sont des programmes séparés. Tant que vous n’avez pas choisi de mode ici, ils suivent les mises à jour de sécurité automatiques de ce maître : activées, un agent de la ligne de version de ce maître est amené à sa version ; désactivées, rien ne leur arrive tant que vous n’appuyez pas sur Mettre à jour pour un agent sous Sites. Un agent est toujours amené à la version de ce maître, jamais au-delà, et il vérifie lui-même la signature de chaque version avant d’installer quoi que ce soit.
 
-<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->
+<!-- source-sha256: f013a9a5813a87243a5ea4725d78ca5cf316137a34e71327f2cbb8660e2c0f51 -->

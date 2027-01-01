@@ -226,7 +226,7 @@ Tie bežné:
 | `unknown_capability` | Konektor pre túto akciu takú metódu nemá. |
 | `reason`, `duration` | Dôvod musí mať 3 až 200 znakov. Trvanie musí byť 5 minút až 365 dní, v celých minútach, alebo trvalé. |
 | `target_kind`, `target` | Akcia sa nehodí na cieľ (zariadenie, tok alebo port), alebo požiadavka neuvádza použiteľnú adresu. |
-| `target_pair` | Adresa a hardvérová adresa cieľa nepatria k sebe. Od 4.2.1 text hovorí, o ktorý prípad ide: adresa nie je tá, ktorú zariadenie má teraz (text uvádza jeho súčasnú adresu; vyberte zariadenie z inventára), po tomto zariadení bola s adresou videná iná hardvérová adresa (text ju uvádza), vybrané zariadenie už túto hardvérovú adresu nemá, alebo DENIS nedokázal prečítať inventár. Starý riadok iného zariadenia ani adresa, ktorú zariadenie malo pred presunom, už neodmietajú. |
+| `target_pair` | Adresa a hardvérová adresa cieľa nepatria k sebe. Od 4.2.1 text hovorí, o ktorý prípad ide: adresa nie je tá, ktorú zariadenie má teraz (text uvádza jeho súčasnú adresu; vyberte zariadenie z inventára), po tomto zariadení bola s adresou videná iná hardvérová adresa (text ju uvádza), DENIS nevie povedať, ktorú adresu má zariadenie teraz, lebo tá, s ktorou bolo videné naposledy, patrí aj inému zariadeniu (4.11.0), vybrané zariadenie už túto hardvérovú adresu nemá, alebo DENIS nedokázal prečítať inventár. Starý riadok iného zariadenia ani adresa, ktorú zariadenie malo pred presunom, už neodmietajú. |
 | `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | Cieľom je vaša vlastná adresa (pri porte switcha: zariadenie, ktoré používate, je za ním), alebo sám DENIS, brána (aj tá, ktorú potvrdil človek), alebo DNS či adresárový server: zariadenie, ktorému tento typ nastavil človek. To sa nikdy nemení. Pri AWS a Azure `protected_infra` odmietne aj server, ktorý tak iba vyzerá (pozri `protected_infra_unconfirmed`), lebo tie akcie sa na to nepýtajú. |
 | `protected_infra_unconfirmed` (upozornenie na zaškrtnutie) | Zariadenie vyzerá ako DNS alebo adresárový server iba podľa otvoreného portu (53, 88 s 389, 636, 3268, 3269) alebo podľa typu, ktorý DENIS odhadol (4.10.1; predtým sa to odmietlo). Taký port môže otvoriť každé zariadenie, preto môže administrátor pokračovať, keď overil, že sieť od neho nezávisí: zablokovanie skutočného servera vyradí preklad mien alebo prihlasovanie. Automatizácia pri tom nikdy nekoná. Nastavte svojim skutočným serverom typ *DNS server* alebo *Domain controller* a DENIS ich vždy odmietne. |
 | `server_behind_port` (upozornenie na zaškrtnutie) | Za portom switcha, ktorý chcete vypnúť alebo presunúť cez SNMP, je DNS alebo adresárový server: taký, ktorému typ nastavil človek, alebo taký, ktorý tak vyzerá podľa otvoreného portu alebo odhadnutého typu (4.10.1; predtým to plán neuvádzal). Počíta sa každý záznam zariadenia. Automatizácia pri tom nikdy nekoná. Keď sa server stal známym až po vytvorení plánu, použitie sa odmietne a nový plán ukáže upozornenie. Akcie s portom cez kontrolér si pri serveri, ktorému typ nastavil človek, ponechávajú vlastnú odpoveď: odmietnu ho (`protected_infra`). |
@@ -238,6 +238,7 @@ Tie bežné:
 | `protected_list` | Cieľ je na vašom zozname Nezasahovať (*Sieť → Pripravenosť → Zariadenia „Nezasahovať“*). Ak je akcia zamýšľaná, odstráňte ho tam zo zoznamu pomocou hesla. |
 | `site`, `egress` | Cieľ patrí inej lokalite než konektor, alebo tenant nesmie na túto adresu dosiahnuť. |
 | `port_class` | Konektor, ktorý hlási vlastné druhy portov (Meraki, UniFi, MikroTik, Proxmox, Hyper-V), koná len na prístupovom porte. Odmietne trunk, uplink, člena port-channelu, port pre správu alebo port, ktorého druh nevie určiť. |
+| `port_list_missing` | Kontrolér UniFi nevrátil zoznam nastavení jednotlivých portov (4.11.0; predtým upozornenie na zaškrtnutie). DENIS tento zoznam zapisuje späť celý, takže by sa nastavenia ostatných portov mohli stratiť. Skúste to znova alebo zmeňte port v kontroléri. Pozri [UniFi](nac/unifi.md). |
 | `self`, `gateway`, `own_switch`, `management_port`, `mirror_port` | Akcia s portom switcha, ktorá by odrezala DENIS: port, za ktorým je sám DENIS, brána alebo cesta k switchu, port pre správu switcha, alebo zrkadlový port (SPAN), ktorý nesie kópiu prevádzky, ktorú DENIS číta (jeho vypnutie by DENIS oslepilo). To sa nikdy nemení. |
 | `denis_path` | Port switcha smerom k inému switchu, ktorý DENIS číta, alebo smerom ku koreňu spanning-tree, kde DENIS nevie ukázať, že jeho vlastná cesta k switchu vedie cez iný port (jeho vlastná hardvérová adresa, alebo adresa brány, keď je DENIS v inej sieti, naučená na inom porte tohto switcha). Odmietnutie, nie upozornenie (4.2). Pozri [Switche](switches.md#čo-denis-odmietne-nech-potvrdíte-čokoľvek). |
 | `snapshot_truncated`, `unreadable` | Tabuľka preposielania switcha bola prečítaná len čiastočne, alebo sa nepodarilo prečítať zoznam, podľa ktorého DENIS port posudzuje. Prečítajte switch znova; ak to trvá, pozri *Stav*. |
@@ -394,13 +395,19 @@ Ostatné situácie:
 * **Odstránenie konektora alebo zmena jeho adresy, kým má aktívne akcie** (4.5). Odmietnuté s `409`
   (`code: live_actions`, id akcií v `actions`): najprv ich uvoľnite, aby DENIS odstránil, čo na zariadenie zapísal.
   Ak chcete napriek tomu pokračovať a zmeny na zariadení nechať, potvrďte to: `DELETE /api/nac/connectors/{id}?acknowledge=live_actions`,
-  alebo `"acknowledged": ["live_actions_elsewhere"]` v úprave. Akcia vytvorená cez konektor, ktorý teraz ukazuje na iné
+  alebo `"acknowledged": ["live_actions_elsewhere"]` v úprave. Pošlite s ním id akcií, ktoré vám boli ukázané
+  (`&actions=4,5` alebo `"acknowledged_actions": [4, 5]`): keď medzitým začala ďalšia akcia, DENIS to znova odmietne a
+  vymenuje všetky (4.11.0). Akcia vytvorená cez konektor, ktorý teraz ukazuje na iné
   zariadenie, sa tam nikdy neuvoľní, neprečíta ani nepredĺži: jej uvoľnenie skončí ako *Odstránenie zlyhalo* s dôvodom a zmenu na
   starom zariadení odstránite a akciu označíte ako vyriešenú ručne. Miesto, na ktorom konektor koná, sa počíta rovnako ako jeho adresa: zmena
   tenanta, predplatného alebo skupiny prostriedkov (Azure) je tiež „iné zariadenie“, a rovnako zmena lokality kontroléra
   UniFi (4.9.0; akcia zaznamenaná predtým sa posudzuje podľa lokality, ktorú uvádza jej záznam; Omada zaznamenáva lokalitu
   blokovania a tam aj uvoľňuje). Konektor, ktorý si s akciou zaznamenáva vlastné miesto (región AWS, VDOM FortiGate, virtuálny systém PAN-OS),
   uvoľňuje tam aj po zmene nastavenia. Akcia zaznamenaná skôr, než sa tieto údaje ukladali, sa posudzuje len podľa adresy.
+* **Zvyšky po zmene nastavení** (4.10.1): pri FortiGate, Palo Alto, Check Point, NSX, Proxmox, UniFi (politiky
+  firewallu) a WatchGuard Cloud sa pri hľadaní zvyšných objektov pozerá aj na miesta (VDOM, vsys, vrstva, politika,
+  množina IP, lokalita, Firebox), ktoré zaznamenali skoršie akcie konektora, nielen na tie, ktoré jeho nastavenia
+  menujú teraz.
 * **Odstránenie osirelého objektu** (objekt so značkou DENIS a id akcie) je odmietnuté, keď sa riadok účtovnej knihy tejto akcie
   nedá prečítať: DENIS potom nevie, že objekt nepatrí žiadnej živej akcii.
 * **Návrh medzitým zavretý.** Návrh blokovania, ktorý niekto schválil, zamietol alebo ktorý vypršal, sa už nedá
@@ -653,10 +660,19 @@ niekoľko senzorov jednej lokality, všetky ich pozorovania sa počítajú ako j
 naposledy; dve zariadenia videné s ňou v rovnakom čase sú rozpor a plán odmietne. Ochrana proti konfliktu adries
 (4.7.0: dve zariadenia, ktoré držia adresu cieľa teraz, len podľa inventára) používa to isté pravidlo: riadok videný
 s adresou predtým, než ju prevzalo iné zariadenie, je história a nikdy nie druhý držiteľ; dve zariadenia sú držitelia teraz len
-vtedy, keď boli obe videné s adresou do dvoch minút od seba pre IPv4, do pätnástich minút pre IPv6. Zariadenie s
+vtedy, keď boli obe videné s adresou do dvoch minút od seba pre IPv4, do pätnástich minút pre IPv6. Otvorené
+upozornenie na konflikt adries odmietne blokovanie adresy, o ktorej je, a blokovanie podľa hardvérovej adresy
+zariadenia, ktoré menuje; upozornenie o inej adrese zariadenia nie, a ani konflikt, ktorý sa iba zaznamenal (4.11.0).
+Zariadenie s
 drôtovým a Wi-Fi rozhraním má dve hardvérové adresy, teda dve súčasné adresy: plán uvádza druhé rozhranie
 pod tým, čo akcia nepokrýva. Keď reagujete na zariadenie, akcia vezme jeho najnovšiu súčasnú
 adresu v sieti, ktorú firewall smeruje, inak najnovšiu súčasnú adresu IPv4; plán ukazuje adresu, na ktorú koná.
+Keď bolo s najnovšou adresou videné iné zariadenie do 15 minút pred týmto alebo odvtedy, DENIS nevie povedať, či toto zariadenie na ňu
+prešlo, alebo s ňou len raz odpovedalo: vtedy preň nemá žiadnu adresu IPv4 a nepoužije ani túto adresu, ani staršiu (4.11.0). Skúste to
+znova, keď bude zariadenie videné na vlastnej adrese. Adresa, ktorú zdieľajú dve prepojené rozhrania jedného zariadenia, je vlastnou
+adresou zariadenia, nie konfliktom dvoch zariadení, a akcia sa týka rozhrania, ktoré s ňou bolo videné naposledy; metóda, ktorá koná
+podľa hardvérovej adresy, pokrýva len toto rozhranie. Keď sa prepojenia medzi rozhraniami nedajú prečítať, plán odmietne alebo sa
+opýta ako pri dvoch zariadeniach.
 Plán posudzuje cestu podľa každej súčasnej adresy zariadenia, nie len podľa tej: firewall, ktorý smeruje len
 staršiu, na ceste nie je a plán vás žiada zaškrtnúť jeho upozornenie. Kým zariadenie používa naraz dve adresy IPv4
 (videné do dvoch minút od seba), toto upozornenie nesie každý firewall, ktorý smeruje len jednu z nich, nech bola
@@ -722,7 +738,9 @@ Otestované proti náhradným dátam switcha v testoch; na skutočnom zariadení
 
 **Pomalé metódy.** Metóda, ktorá potrebuje commit na firewalle (PAN-OS: zakazujúce pravidlo pri *Zablokovať spojenie*, statické blokovacie
 a karanténne skupiny), to povie v svojom riadku aj v dialógu plánu: commit trvá na PA-220 minúty. Na rýchle
-obmedzenie použite *Zablokovať zariadenie* s dynamickou skupinou adries, ktorá nepotrebuje commit a zaberie za sekundy.
+obmedzenie použite *Zablokovať zariadenie* s dynamickou skupinou adries, ktorá nepotrebuje commit a zaberie za
+sekundy. Keď je pri takej metóde zvolených menej než 10 minút, plán povie, že je to krátky čas (4.11.0): commit môže
+trvať 3 minúty a uvoľnenie ďalšie také.
 
 Zariadenie, ktoré je **Nezasahovať**, nedostane nič než toto oznámenie. Každé odmietnutie a upozornenie v pláne nesie ten istý štítok a odkaz **Riešenie:** ako riadky *Tu nie je k dispozícii*.
 
@@ -740,19 +758,29 @@ Na zariadení sa nič nezmení, kým nestlačíte Použiť.
 firewalle, karanténny zoznam adries, ukončenie relácií podľa adresy) pokrýva **túto jednu adresu**, IPv4 alebo IPv6, ako je uvedená:
 ostatné adresy zariadenia (druhé rozhranie, jeho IPv6 adresa vedľa IPv4, adresa v inej
 sieti) nepokrýva a plán vypíše tie, ktoré DENIS videl za posledných sedem dní, s tým, ako dávno, aby ste
-na ne mohli konať samostatne. Konektor, ktorý koná na hardvérovú adresu, povie, že pokrýva zariadenie podľa nej.
+na ne mohli konať samostatne; adresa, ktorú má teraz iné zariadenie, samotný DENIS alebo brána, sa vynechá. Pri zariadení s viacerými
+rozhraniami (4.11.0) koná akcia, ktorá menuje zariadenie, na rozhraní, ktoré je aktívne: keď bol jeho vlastný riadok naposledy videný
+viac ako 15 minút pred iným jeho rozhraním, plán menuje hardvérovú adresu, adresu a port switcha tohto rozhrania. Automatická akcia
+neprechádza na iné rozhranie: čaká na človeka. Konektor, ktorý koná na hardvérovú adresu, povie, že pokrýva zariadenie podľa nej.
 Blokovanie toku uvádza protokol a port, alebo povie, že pokrýva akýkoľvek protokol a akýkoľvek port, keď tok žiadny neuvádza,
 a či je pokrytý opačný smer. Tie isté vety sa držia s akciou (*Aktívne reakcie* a
 podrobnosti akcie), v auditnom zázname a v oznámení.
 
 V dialógu je plán jeden krátky blok **Čo sa zmení** (čo robí, čo pokrýva, jeho prvé obmedzenie) s **Podrobnosti** pod ním: presné riadky, čo pokrýva a nepokrýva, čo odreže, každé obmedzenie, či prežije reštart, ako sa vracia späť, poznámky a či bola metóda otestovaná na skutočnom zariadení alebo v pieskovisku výrobcu. Nasledujú upozornenia, len ak nejaké sú, so zaškrtávacími políčkami, ktoré smie zaškrtnúť len človek, ako prvými. Pri **jednom** upozornení je jeho zaškrtnutie potvrdením; pri dvoch a viacerých nasleduje ešte jeden riadok, *Prečítal som si týchto n upozornení a chcem pokračovať*. **Dôvod** je povinný (5 až 200 znakov, vlastnými slovami, lebo ide do auditného záznamu; narastie na štyri riadky a nikdy sa neoreže) a začína prázdny. Päta je jeden riadok: *Nič sa nezmení, kým nepoužijete*, koľko z hodinového limitu je použité, *Skontrolovať znova*, vaše heslo, **Zrušiť** a **Použiť** (na telefóne sa päta poskladá s **Použiť** ako prvým). **Zablokovať spojenie…** si svoje polia (zaznamenané spojenie, protokol, port, oba smery) necháva v kompaktnom riadku, každé so štítkom, ktorý hovorí, odkiaľ hodnota pochádza.
 
-
 ## Aktívne reakcie
 
 *Sieť → Reakcia* vypisuje, čo platí, neúspešné odstránenie ako prvé. Každý riadok má **Uvoľniť** (bez hesla), **Predĺžiť**
 (heslo; nie pri *Ukončiť relácie*, ktoré nenecháva nič trvalé, ani pri zázname spred 4.1) a, keď DENIS
-nevedel zmenu potvrdiť, **Skontrolovať teraz**. To isté pre dané zariadenie ukazuje jeho panel.
+nevedel zmenu potvrdiť, **Skontrolovať teraz**. To isté pre dané zariadenie ukazuje jeho okno
+(od 4.11.0 aj zablokované spojenie zariadenia) a *Zobraziť na stránke Reakcia* vedie na riadok tu. Od 4.11.0 zoznam
+zariadení každé také zariadenie označí *Aktívna reakcia*, pre tých, ktorí smú akcie vidieť; aj označenie vedie sem.
+*Ukončiť relácie*, ktoré DENIS
+nevedel potvrdiť, zostane v zozname desať minút, bez času konca a bez Uvoľniť: stane sa raz a nenecháva nič v platnosti.
+
+Časový limit akcie sa počíta od chvíle, keď zmena platí, nie od kliknutia: kým sa akcia spúšťa (commit alebo nasadenie môže trvať
+minúty), zoznam neukazuje odpočet. Ak DENIS prestane čakať skôr, než zariadenie odpovie, akcia je *nepotvrdená* a jej čas sa počíta
+odvtedy.
 
 **Predĺžiť** ponúka dva spôsoby a skôr, než zadáte heslo, ukáže nový koniec ako čas na hodinách:
 
@@ -1221,4 +1249,4 @@ Polia, ktoré zdieľa každý konektor firewallu. Konzola pod každým poľom uk
 laboratória majiteľa sú v [Overení vynucovania](nac/validation.md). Prehľad konektorov je v
 [Zónach a politikách](segmentation.md#konektory-vynucovania); API akcií je v [API](api.md).
 
-<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->
+<!-- source-sha256: b661a68af809d5481c86a2348b3ef9c91853bac746609a2dffb3a6526e41da1d -->

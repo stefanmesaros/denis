@@ -23,6 +23,11 @@ kľúč poznal, alebo sa stratí disk.
 | **Hlavný kľúč** | Súbor `secrets.key` v dátovom adresári, režim `0600`, mimo každej databázy | Otvára dátový kľúč každého tenanta a niekoľko hodnôt, ktoré zapečaťuje sám (autentifikačné aplikácie operátorov a kľúče prepojení MSP v riadiacom úložisku, relay token prepojenia MSP) | Všetky prihlasovacie údaje integrácií a autentifikačné aplikácie všetkých tenantov treba zadať znova. Inventár a história ovplyvnené nie sú. |
 | **Dátový kľúč** (jeden na tenanta) | Vo vlastnej databáze tenanta, zašifrovaný hlavným kľúčom | Každé tajomstvo toho tenanta | Bez hlavného kľúča sa nedá obnoviť; s hlavným kľúčom je v databáze |
 
+Kľúč uložených [konfiguračných súborov](config-files.md) (4.11.0) je jedným z týchto tajomstiev: zmena dátového alebo
+hlavného kľúča znova zašifruje len tento jeden kľúč a súbory nechá tak. Keď sa s prítomným `secrets.key` neotvorí,
+DENIS si ho aj súbory ponechá, povie to tam, kde sa súbory zobrazujú, a zmenu kľúčov odmietne, kým sa nevráti správny
+`secrets.key` alebo sa súbory nezmažú.
+
 `secrets.key` uchovávajte oddelene od záloh databázy (nie na rovnakom mieste ani v rovnakom archíve). Jeho strata je
 jediná strata, ktorú DENIS nedokáže napraviť. Formáty pozri v
 [Bezpečnosti](security.md#povýšenie-formátu-tajomstiev-44).
@@ -108,7 +113,9 @@ stratili by sa s ním. Vráťte databázu späť alebo pridajte `--without-missi
 ktorého dátový kľúč sa súčasným `secrets.key` nedá otvoriť, sa neotvorí a v jeho databáze sa nič nezmení.
 
 Na SQLite sa `rotate-master`, `migrate` a `downgrade-envelope` odmietnu, kým na databáze beží DENIS, a DENIS sa
-nespustí, kým neskončia (4.10.1).
+nespustí, kým neskončia (4.10.1). Od 4.11.0 sa odmietnu aj na súborovom systéme bez zámkov súborov (niektoré sieťové
+zdieľania), kde DENIS nevie povedať, či beží: pozri
+[Prevádzka](operations.md#demo-údaje-a-čistý-štart-vymazanie-všetkých-údajov).
 
 **Na dvojici PostgreSQL** (dvojica je experimentálna, ako v [Vysokej dostupnosti](high-availability.md)):
 
@@ -189,4 +196,4 @@ nič nezmení, rotáciu hlavného kľúča možno prerušiť a dokončiť a nebe
 čokoľvek zapíše. Netestované: rotácia veľmi veľkej inštalácie (najlepší odhad: sekundy) a postup pre dvojicu na dvoch
 skutočných uzloch.
 
-<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->
+<!-- source-sha256: b976f462f0d68697c5a7fd893c948d8d5f5eefaa8aafe68b413929bf8f8aaee8 -->

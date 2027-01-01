@@ -293,7 +293,7 @@ FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./d
 Lo que hace el script en el contenedor `rust:1-alpine` (fijado por digest en el script; el flujo de publicación ejecuta el mismo script):
 
 ```sh
-apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
+apk add gcc musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
 export RUSTFLAGS="-C target-feature=+crt-static"           # link the C library in
 export PKG_CONFIG_ALL_STATIC=1                             # make the pcap crate link libpcap.a, not libpcap.so
 cargo build --release --locked --target "$(uname -m)-unknown-linux-musl"
@@ -313,7 +313,10 @@ dé esa cantidad a Docker, o espacio de intercambio.
 DENIS sirve la consola **y el puerto de agentes por HTTPS desde el primer momento**. En el primer arranque crea una pequeña
 autoridad de certificación («DENIS local CA») y un certificado de servidor para `localhost`, el nombre y las direcciones de esta
 máquina (y cualquier `--tls-name`). El certificado dura unos dos años y se **renueva automáticamente** antes de que termine, o
-cuando la máquina obtiene una dirección nueva. Solo TLS 1.2/1.3, se ofrece HTTP/2, la cookie de sesión se marca `Secure` y se llama
+cuando la máquina obtiene una dirección nueva. Desde la 4.11.0 una autoridad nueva y su certificado tienen claves
+ECDSA P-384; una autoridad que ya existe se queda, con certificados de su mismo tipo, así que no hay que volver a
+confiar en nada. Solo TLS 1.2/1.3, con el [intercambio de claves poscuántico](security.md) para quien lo ofrezca, se
+ofrece HTTP/2, la cookie de sesión se marca `Secure` y se llama
 `__Host-denis_session` ([detalles](security.md#la-cookie-de-sesión-4100)).
 
 La autoridad solo puede avalar esta consola: se crea con restricciones de nombres X.509 que la limitan a los nombres de host propios
@@ -1282,7 +1285,8 @@ La carga es JSON con `text` (Slack) y `content` (Discord) más el suceso complet
 datos y se reintentan hasta 24 horas (sobreviven a un reinicio); cada petición lleva las cabeceras `Idempotency-Key` y `X-Denis-Event-Id`. Nunca bloquea la detección. Solo se envían las
 alertas en o por encima de `--webhook-min-score`, y no en modo de mantenimiento ni para un dispositivo silenciado. La opción `--webhook-volatile` no hace nada
 desde la 4.10.1: DENIS la sigue aceptando, lo dice en su registro en cada arranque (también para la variable de entorno
-`DENIS_WEBHOOK_VOLATILE`), y la próxima versión la elimina, así que quítela de las opciones del servicio. (Mantenga la URL en la variable de entorno; los argumentos de línea de órdenes son
+`DENIS_WEBHOOK_VOLATILE`), y una versión posterior la eliminará, así que quítela de las opciones del servicio.
+(Mantenga la URL en la variable de entorno; los argumentos de línea de órdenes son
 visibles para otros usuarios locales.)
 
 ## Datos, copias de seguridad y retención
@@ -1296,7 +1300,9 @@ sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/den
 
 Restaure deteniendo DENIS y copiando la copia de seguridad sobre el archivo de base de datos. Los sucesos, alertas y muestras de tendencia se depuran tras el periodo de retención:
 `--retention-days` (90 de forma predeterminada) hasta que un administrador guarde un valor en *Ajustes → Datos → Retención de datos* (de 1 a 1095 días; la consola propone 180), que entonces
-prevalece. El registro de activos, las líneas base, los riesgos aceptados y el registro de auditoría nunca se depuran por retención; los informes guardados conservan los más recientes (abajo).
+prevalece. El registro de activos, las líneas base, los riesgos aceptados, los [archivos de
+configuración](config-files.md) guardados y el registro de auditoría nunca se depuran por retención; los informes
+guardados conservan los más recientes (abajo).
 El **registro de decisiones** (quién reconoció, resolvió o reabrió qué alerta o incidente, cuándo y por qué) tiene su propio periodo bajo el mismo apartado: 1095 días (3 años) salvo que un
 administrador lo cambie (de 90 a 3650 días, o 0 para conservarlo para siempre). Sobrevive a las alertas e incidentes de los que trata, y solo su propia antigüedad lo depura: eliminar o
 fusionar un dispositivo y *Borrar todos los datos* lo dejan en su sitio, porque no contiene datos personales más allá de los nombres de usuario y las notas que escribieron las personas.
@@ -1481,4 +1487,4 @@ lleva aquí.
 * Permite que otros agentes de DENIS de otras redes informen a esta instancia por internet o por una VPN. Déjelo en blanco para una instalación independiente (el caso normal). Se guarda con el botón Guardar de arriba.
 * Con (auto), DENIS elige la interfaz por sí mismo: la que tiene la ruta predeterminada. Elija una usted mismo solo cuando DENIS esté vigilando la red equivocada.
 
-<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->
+<!-- source-sha256: af02933b901d5552e21b15966f3efa0f849a7dfedc140b41b4c06c1e07d4f223 -->

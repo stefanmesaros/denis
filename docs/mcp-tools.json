@@ -1409,7 +1409,7 @@
         "readOnlyHint": true,
         "title": "Who had an address"
       },
-      "description": "Which devices held an IP address near a time (now when 'at' is left out), and where they were plugged in.",
+      "description": "Which devices held an IP address near a time (now when 'at' is left out), and where they were plugged in. 'forwarder' marks a router or firewall: the address may be one of the machines behind it.",
       "fields": [
         {
           "as": "ip",
@@ -1458,6 +1458,53 @@
               "as": "last_seen",
               "from": "last_seen",
               "kind": "time"
+            },
+            {
+              "as": "forwarder",
+              "from": "forwarder",
+              "kind": "typed"
+            },
+            {
+              "as": "place",
+              "fields": [
+                {
+                  "as": "switch",
+                  "from": "switch",
+                  "kind": "observed"
+                },
+                {
+                  "as": "port",
+                  "from": "port",
+                  "kind": "observed"
+                },
+                {
+                  "as": "vlan",
+                  "from": "vlan",
+                  "kind": "typed"
+                },
+                {
+                  "as": "first_seen",
+                  "from": "first_seen",
+                  "kind": "time"
+                },
+                {
+                  "as": "last_seen",
+                  "from": "last_seen",
+                  "kind": "time"
+                },
+                {
+                  "as": "at_that_time",
+                  "from": "at_that_time",
+                  "kind": "typed"
+                },
+                {
+                  "as": "ambiguous",
+                  "from": "ambiguous",
+                  "kind": "typed"
+                }
+              ],
+              "from": "place",
+              "kind": "rows"
             },
             {
               "as": "label",

@@ -170,7 +170,7 @@ Les points sont fixes :
 
 | Ancre (une seule suffit pour placer un appareil sur la liste) | Points |
 |---|---|
-| Vulnérabilité exploitée connue (CISA KEV), issue d’une bannière logicielle ou d’un CVE de scanner correspondant | 40 |
+| Vulnérabilité exploitée connue (CISA KEV, ou votre propre liste de CVE ; la ligne dit laquelle), issue d’une bannière logicielle ou d’un CVE de scanner correspondant | 40 |
 | Incident ouvert au niveau *Agir maintenant* ou *Examiner aujourd'hui* | 35 |
 | Résultat de scanner critique (pas déjà compté comme vulnérabilité exploitée connue) | 30 |
 | Incident ouvert au niveau *Examiner* ou *Peut attendre* | 20 |
@@ -197,6 +197,27 @@ Cela apparaît sur le Tableau de bord sous **Principales expositions du jour** (
 prioritaire** dans la section Vue d'ensemble de la fenêtre de l’appareil, avec chaque raison. Vous ne voyez que les appareils des sites que vous pouvez lire. API :
 `GET /api/exposures` ([API](api.md)).
 
+## Ordre de travail
+
+*Constats → Ordre de travail* trie les mêmes faits selon ce qu’il faut en faire, une ligne pour chaque chose à
+corriger, avec les appareils qui en ont besoin. Un constat se trouve dans la première file qui convient :
+
+| File | Ce qu’elle contient |
+|---|---|
+| **Correction à confirmer** | Quelqu’un a marqué sa tâche comme corrigée, ou DENIS a confirmé la correction il y a moins de 30 jours et la surveille encore |
+| **À corriger d'abord** | L’une de ses CVE est sur une liste de vulnérabilités exploitées (la ligne dit de qui est la liste), **et** au moins un de ces points est vrai : une connexion depuis Internet vers l’appareil a abouti au cours des 30 derniers jours ; l’appareil est l’acteur d’un incident ouvert ; un appareil industriel au niveau Purdue 0-2, un appareil classé *critique* ou *élevé*, un appareil de classe serveur ou de niveau Purdue 3 ; la CISA dit qu’elle est utilisée dans des campagnes de rançongiciel |
+| **Vérifier** | Il n’est pas certain que l’appareil soit concerné : un avis ICS-CERT rapproché par le nom du fabricant. Une ligne par avis |
+| **À planifier** | Tout le reste de ce qui mettrait un appareil dans *Principales expositions* |
+
+Pour un logiciel lu dans une bannière, seule compte une connexion au port de ce service. Un résultat de scanner ne dit
+pas de quel service il s’agit ; là, n’importe quel port compte, et la ligne le dit. Quand une liste enregistrée de
+vulnérabilités exploitées ne peut pas être lue, DENIS dit « impossible à dire » et ne met jamais la ligne dans *À
+corriger d'abord*. Un risque que vous avez accepté n’est dans aucune file. Les lignes sont réunies quand une seule
+modification les corrige : la même vérification du scanner, ou la même CVE dans le même produit.
+
+DENIS n’a pas de modèle de ce qui est joignable depuis où. Une connexion aboutie depuis Internet est un fait qu’il a
+vu ; ce n’est pas une preuve que le service peut être exploité.
+
 ## Relations et la section Investiguer
 
 DENIS conserve une **relation** par appareil, pair (un autre appareil ou une adresse extérieure), protocole et port, avec
@@ -214,7 +235,8 @@ appartient. Elle ne fait que lire ; elle ne change rien. Si le trafic est-ouest 
 appareils n’y figurera pas, et la section le dit.
 
 La question « quelque chose a-t-il déjà parlé à… ? » d’Interroger DENIS cherche aussi dans les relations ; elle trouve donc des destinations locales qu’une référence
-ne liste jamais. Elle prend toujours une adresse IP exacte ou une plage CIDR, pas un nom de domaine.
+ne liste jamais. Elle prend une adresse IP, une plage CIDR ou, là où le DNS passif est activé, un nom de domaine ([la
+chasse aux domaines](passive-dns.md#la-chasse-aux-domaines)).
 
 ## Sites, agents et le maître
 
@@ -356,4 +378,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Les constats avec lesquels quelqu’un a décidé de vivre, et pourquoi. Ils comptent de nouveau quand le délai est écoulé ou quand un administrateur retire la décision.
 * DENIS continue de les surveiller : il avertit 14 jours et 3 jours avant la fin d’une décision, réanalyse une fois par jour ceux concernant des ports ouverts, et note dans le journal des événements quand un problème a disparu.
 
-<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->
+<!-- source-sha256: d6566e4ce0dbdefc86d886c22db19d163740b84a33b476ae07950cca1403b896 -->

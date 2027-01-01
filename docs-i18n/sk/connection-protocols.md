@@ -28,8 +28,16 @@ Riadok s odhadom z portu a riadok „neurčené“ uvádzajú, prečo rozpoznani
 * **Prvé pakety neboli videné.** Spojenie sa začalo skôr, ako ho DENIS videl, takže nebol začiatok na prečítanie.
 * **Obsah je šifrovaný** (vnútri TLS alebo VPN) a neukazuje žiadny vlastný protokol.
 * **Prvé pakety nezodpovedajú žiadnemu protokolu v zozname, ktorý DENIS rozpoznáva.**
-* **Prvé pakety boli videné a nie sú protokolom obvyklým pre ten port.** Príklad: UDP 1194, ktoré nie je OpenVPN.
-  Obsah už povedal nie, takže DENIS pre ten port neponúka odhad.
+* **Prvé pakety boli videné a nie sú protokolom obvyklým pre ten port.** Príklad: UDP 53, ktoré nie je DNS.
+  Obsah už povedal nie, takže DENIS pre ten port neponúka odhad. Hovorí to pri portoch protokolov pridaných v 4.11.0
+  (nižšie) a iba vtedy, keď prečítané platí pre celý riadok: jedno spojenie, pri TCP od jeho začiatku, dva pakety s
+  prečítaným obsahom a ani jeden nevyzerá ako časť alebo zriedkavá podoba protokolu obvyklého pre port (druhá polovica
+  správy, odpoveď servera, odpoveď bez svojej otázky). Keď sa to nedá určiť, riadok ostáva odhadom z portu.
+
+DENIS posudzuje každé okno nanovo. Neskoršie okno, ktoré čítalo pakety a nevie protokol vylúčiť, urobí z riadka znova
+odhad z portu; okno, ktoré nič nečítalo (spojenie iba pokračovalo), nič nemení. Agent starší než 4.11.0 protokoly
+pridané v nej nikdy nehľadal, takže jeho riadky hovoria iba to, že prvé pakety nezodpovedajú ničomu v zozname. Najprv
+aktualizujte master, potom jeho agentov: master starší než jeho agent tento dôvod nepozná a nezobrazí žiadny.
 
 ## Ktoré okno rozhoduje
 
@@ -37,7 +45,10 @@ DENIS číta spojenie v **10-sekundových oknách** a každé okno sa posudzuje 
 spojenie je preto ten najkonkrétnejší, ktorý **uviedlo ktorékoľvek okno spojenia**, nie iba posledné okno: relácia,
 ktorá sa začína ako SMTP a povýši sa na TLS, sa zobrazí ako SMTP; protokol videný v jednom okne a nerozpoznaný v
 ďalšom ostáva rozpoznaný. To isté platí pre upozornenie: „rozpoznané podľa obsahu“ znamená, že to uviedlo aspoň
-jedno okno.
+jedno okno. Jedno okno stačí, lebo tunel ukáže, čím je, iba vo svojich prvých paketoch; neskoršie sú šifrované.
+Kontroly sú preto prísne a od 4.11.0 sa správne utvorená správa DNS nikdy nepovažuje za iný protokol, ani paket QUIC
+za FINS. Prvé spustenie 4.11.0 jednorazovo odstráni protokol, ktorý staršie verzie uložili pre spojenia na portoch DNS
+(53, 5353), a FINS na iných portoch než 9600.
 
 **Ktoré pakety sa čítajú.** V každom okne DENIS číta najviac **prvé dva pakety s obsahom** riadka spojenia (to isté
 zariadenie, vzdialená adresa, transport a port), najviac 64 bajtov z každého, a podľa nich rozhoduje. Protokol,
@@ -157,12 +168,73 @@ počítajú ako „iný protokol“: UDP 5938, z ktorého sa vykľuje STUN, nie 
   je jeho vlastný port zatvorený. Klasický STUN bez magic cookie (RFC 3489) ani L2TP verzie 3 na inom porte než 1701 sa tiež
   nerozpoznávajú; L2TP sa takmer vždy prenáša vnútri IPsec, kde vidno iba IKE a ESP.
 * **Správa rozdelená na dva pakety**: každý paket sa číta samostatne, takže prvá správa, ktorá príde v dvoch TCP
-  segmentoch, ostane neurčená.
+  segmentoch, ostane neurčená (od 4.11.0 sa MySQL a PostgreSQL rozpoznajú, keď je z nej v prvom segmente dosť).
 * **NetSupport za dlhým riadkom požiadavky**: keď požiadavka uvádza celú adresu (`POST http://.../`), hlavička
   User-Agent leží za 64 čítanými bajtmi a spojenie ostane HTTP; na porte 5405 NetSupport je to odhad z portu, ktorý
   hovorí, že obsah je HTTP.
 * **Varianty zdokumentovaných tvarov** (v 4.10.0 iba dokumentácia): varianty WireGuard, ktoré používajú vyhradené
   bajty (najlepší odhad: Cloudflare WARP), sa nerozpoznávajú.
+
+## Názvy, databázy, SOCKS a RADIUS (4.11.0)
+
+Do 4.11.0 to boli odhady z portu. DENIS ich teraz rozpoznáva podľa obsahu prvých paketov, aj medzi dvoma vašimi
+vlastnými zariadeniami, keď je zapnutá evidencia prevádzky východ–západ (od 4.11.0 sa prevádzka medzi vašimi
+zariadeniami číta pre každý protokol, ktorý DENIS rozpoznáva, nielen pre tieto). Všetko je **zdokumentované**
+(rozloženie pevne určujú menované špecifikácie) a otestované paketmi vytvorenými podľa nich, zatiaľ nie záznamami
+skutočnej prevádzky.
+
+| Protokol (id `protocol`) | Čo sa kontroluje | Kde |
+|---|---|---|
+| DNS (`dns`) | celá hlavička (operácia, rezervovaný bit, čo musí otázka nechať nulové, počty, ktoré sa zmestia do dĺžky), jedna otázka, ktorej názov je reťaz označení, pridelený typ a trieda; pri TCP za dvojbajtovou dĺžkou | UDP a TCP, ľubovoľný port (RFC 1035) |
+| mDNS (`mdns`) | tá istá hlavička, ako ju vypĺňa multicastové DNS | iba UDP 5353; tá istá správa inde je DNS (RFC 6762) |
+| LLMNR (`llmnr`) | to isté, s vlastnými príznakmi LLMNR | iba port 5355; inde je to DNS (RFC 4795) |
+| Názvy NetBIOS (`netbios-ns`) | názov z 32 písmen A až P, s typom a triedou názvovej služby | UDP, ľubovoľný port (RFC 1002) |
+| MySQL a MariaDB (`mysql`) | pozdrav alebo odmietnutie servera, alebo odpoveď klienta naň, s dĺžkou, ktorá sedí; správa, ktorá pokračuje v ďalšom segmente, sa počíta, keď ju prvý ukazuje (verzia a pevné bajty) | TCP, ľubovoľný port |
+| PostgreSQL (`postgresql`) | prvá správa klienta: štart (zoznam názvov a hodnôt; keď správa pokračuje v ďalšom segmente, stačí jej prvý názov), žiadosť o TLS alebo GSSAPI, zrušenie. Aj iné databázy, ktoré hovoria protokolom PostgreSQL, sa volajú PostgreSQL | TCP, ľubovoľný port |
+| SOCKS (`socks`) | požiadavka, ktorá menuje hostiteľa (verzie 4a a 5), s presnou dĺžkou | TCP, ľubovoľný port (RFC 1928) |
+| SOCKS, jeho krátke správy | pozdrav, voľba servera, požiadavka na adresu | **iba** TCP **1080** |
+| RADIUS (`radius`) | kód, dĺžka rovná paketu (na jeho vlastných portoch môže nasledovať výplň) a atribúty, ktoré vedú až na jeho koniec; mimo jeho portov aspoň dva známe atribúty správnej veľkosti | UDP, ľubovoľný port (RFC 2865, 2866, 5176) |
+
+**Čo sa nedá určiť:**
+
+* **Šifrované DNS.** DNS cez TLS je TLS; na porte 853 DENIS doplní, že port obvykle nesie DNS vnútri TLS. DNS cez
+  HTTPS sa nedá odlíšiť od inej webovej prevádzky a DNS cez QUIC je QUIC.
+* **SOCKS na inom porte než 1080, keď požiadavka uvádza adresu.** Prvé tri bajty takmer každého spojenia SOCKS 5 (`05
+  01 00`) sú primálo na odlíšenie od inej prevádzky. Proxy na inom porte sa preto rozpozná iba vtedy, keď jeden z
+  prvých dvoch prečítaných paketov žiada názov hostiteľa; prvé dva bývajú pozdrav a voľba, takže také proxy väčšinou
+  ostane neurčené.
+* **Multicast a broadcast.** Stránka Prevádzka uvádza spojenia medzi dvoma koncami. Otázka mDNS alebo LLMNR na jej
+  multicastovú adresu alebo otázka NetBIOS všetkým druhý koniec nemá a riadok nevytvorí; názvy v takých paketoch sa
+  naďalej používajú na [identifikáciu zariadenia](concepts.md). mDNS, LLMNR a názvy NetBIOS sú na stránke Prevádzka
+  iba vtedy, keď sa pošlú na jednu adresu, najčastejšie ako odpoveď.
+* **Databázové spojenie, ktoré sa začalo skôr, než ho DENIS videl**, a MySQL alebo PostgreSQL vnútri TLS od prvého
+  bajtu.
+
+**Čo sa nezmenilo.** Pre tieto protokoly nepribudlo žiadne pravidlo upozornení a žiadne ich nečíta (BitTorrent nižšie
+jedno má). Názvy v [pasívnom DNS](passive-dns.md) sa stále čítajú iba z UDP portu 53: DNS na inom porte sa na stránke
+Prevádzka zobrazí ako DNS, ale jeho názvy sa neukladajú a pravidlá o názvoch ich nevidia. Ako pri každom inom
+protokole rozpoznanom podľa zdokumentovanej signatúry, port nástroja alebo tunela, ktorého obsahom je jeden z týchto,
+nevyvolá upozornenie na nástroj a priemyselný port dosiahnutý z internetu, ktorého obsahom je jeden z týchto, má nízke
+skóre (35) a hovorí, čo je obsahom. Aktualizujte aj agentov: starší agent tieto protokoly nerozpoznáva a jeho riadky
+ostávajú odhadmi z portu.
+
+## BitTorrent (4.11.0)
+
+| Čo sa rozpoznáva (id `protocol` `bittorrent`) | Čo sa kontroluje | Kde | Dôkaz |
+|---|---|---|---|
+| začiatok spojenia medzi dvoma peermi | dĺžka 19 a slová `BitTorrent protocol` | TCP, ľubovoľný port; UDP, keď ich nesie prvý dátový paket uTP, aj za rozšíreniami uTP | zdokumentované (BEP 3, BEP 29) |
+| správa DHT | slovník v kódovaní bencode, ktorý sa začína 20-bajtovým id uzla, s miestom pre polia, ktoré má každá správa a ktoré tam musia byť, keď bol prečítaný celý paket | UDP, ľubovoľný port | zdokumentované (BEP 5) |
+| prvá požiadavka na UDP tracker | pevné číslo spojenia a akcia 0 | UDP, ľubovoľný port | zdokumentované (BEP 15) |
+
+* **Šifrovaný BitTorrent sa rozpoznať nedá.** So šifrovaním protokolu vyzerá každý bajt od prvého ako náhodný. DENIS
+  také spojenie nechá neurčené a nikdy neháda. Väčšina programov šifruje, keď to druhá strana vie.
+* **Ostatné pakety uTP** (otvorenie, potvrdenia) obsahujú verziu, typ a počítadlá, primálo na odlíšenie od inej
+  prevádzky. Ostávajú neurčené.
+* **HTTP trackery** sú HTTP alebo TLS.
+
+Pravidlo [`bittorrent_use`](detection-rules.md#bittorrent_use-v-sieti-sa-používa-bittorrent-potrebuje---flows) vám vie
+povedať, ktoré zariadenia ho používajú. Je vypnuté, kým ho nezapnete. Označenie na stránke Prevádzka hovorí, čo
+spojenie nieslo, nech to poslal ktokoľvek; pravidlo počíta iba to, čo poslalo samo zariadenie.
 
 ## Tabuľka Prevádzka
 
@@ -199,7 +271,7 @@ Všetky polia sú voliteľné a v odpovedi z verzií pred 4.8.0 chýbajú:
 | `protocol_basis` | `content`, presne vtedy, keď je `protocol` prítomné |
 | `port_guess` | služba, ktorú port zvyčajne nesie, iba keď žiadny protokol nebol rozpoznaný; nikdy sa nekopíruje do `protocol` |
 | `transport`, `port` | port služby riadka |
-| `protocol_why` | prečo protokol nie je, iba na riadku bez neho: `started` (spojenie sa začalo skôr, ako ho DENIS videl: v okne prešli TCP segmenty riadka a žiadny z nich nebol SYN, takže sa nevidelo otvorenie žiadneho spojenia riadka), `notlisted` (prvé pakety boli prečítané a nezodpovedajú žiadnemu protokolu v zozname), `off` (rozpoznávanie bolo vypnuté alebo pozastavené, keď prevádzka prechádzala), `encrypted` (obsah je šifrovaný a neukazuje žiadny vlastný protokol; konzola to pozná, DENIS to zatiaľ nezapisuje). Čitateľ kód, ktorý nepozná, ignoruje. Chýba, keď to nič nevysvetľuje (spojenie iba z potvrdení) |
+| `protocol_why` | prečo protokol nie je, iba na riadku bez neho: `started` (spojenie sa začalo skôr, ako ho DENIS videl: v okne prešli TCP segmenty riadka a žiadny z nich nebol SYN, takže sa nevidelo otvorenie žiadneho spojenia riadka), `notlisted` (prvé pakety boli prečítané a nezodpovedajú žiadnemu protokolu v zozname), `notusual` (4.11.0: to isté a nie sú ani protokolom obvyklým pre port; `port_guess` vtedy chýba), `off` (rozpoznávanie bolo vypnuté alebo pozastavené, keď prevádzka prechádzala), `encrypted` (obsah je šifrovaný a neukazuje žiadny vlastný protokol; konzola to pozná, DENIS to zatiaľ nezapisuje). Čitateľ kód, ktorý nepozná, ignoruje. Chýba, keď to nič nevysvetľuje (spojenie iba z potvrdení) |
 | `services` | na cieli základnej línie: až 4 služby tej adresy, od najnovšej, každá s poliami vyššie, `last_seen` a `bytes` |
 
 **Názov servera (`sni`).** Konzola zobrazuje názov servera TLS, keď ho riadok nesie, ale DENIS ho nezapisuje. Názov
@@ -219,4 +291,4 @@ nesú protokol), má asi 2,3 MB JSON (s 8 službami mal 3,8 MB), oproti asi 0,74
 základnej línie, takže rušný server, ktorý tie limity skutočne dosiahne, zapisuje pri každom zápise niekoľko MB.
 Bežné zariadenia majú cieľov a služieb oveľa menej.
 
-<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->
+<!-- source-sha256: 3667438f39f54c2d96ce4d89417625d00b98cdae806b020c5414338ec1c45268 -->

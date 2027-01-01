@@ -181,7 +181,7 @@ de activos). Los puntos son fijos:
 
 | Ancla (cualquiera de ellas pone un dispositivo en la lista) | Puntos |
 |---|---|
-| Vulnerabilidad explotada conocida (CISA KEV), a partir de un banner de software o de un CVE coincidente del escáner | 40 |
+| Vulnerabilidad explotada conocida (CISA KEV, o su propia lista de CVE; la línea dice cuál), a partir de un banner de software o de un CVE coincidente del escáner | 40 |
 | Incidente abierto en *Actuar ahora* o *Investigar hoy* | 35 |
 | Resultado crítico del escáner (no contado ya como explotado conocido) | 30 |
 | Incidente abierto en *Revisar* o *Puede esperar* | 20 |
@@ -209,6 +209,27 @@ ancla, como **Por qué es una de las principales exposiciones** en la sección R
 todos los motivos. Solo ve usted dispositivos de los sitios que puede leer. API: `GET /api/exposures`
 ([API](api.md)).
 
+## Orden de trabajo
+
+*Hallazgos → Orden de trabajo* ordena los mismos hechos según lo que hay que hacer con ellos, una fila por cada cosa
+que corregir, con los dispositivos que lo necesitan. Un hallazgo está en el primer carril que corresponda:
+
+| Carril | Qué contiene |
+|---|---|
+| **Confirmar corrección** | Alguien marcó su tarea como corregida, o DENIS confirmó la corrección hace menos de 30 días y aún la vigila |
+| **Corregir primero** | Una CVE suya está en una lista de vulnerabilidades explotadas (la fila dice de quién es la lista), **y** se cumple al menos una de estas cosas: en los últimos 30 días se completó una conexión desde Internet al dispositivo; el dispositivo es el actor de un incidente abierto; un dispositivo industrial en el nivel Purdue 0-2, un dispositivo clasificado como *crítico* o *alto*, un dispositivo de clase servidor o del nivel Purdue 3; CISA dice que se usa en campañas de ransomware |
+| **Verificar** | No es seguro que el dispositivo esté afectado: un aviso de ICS-CERT que coincidió por el nombre del fabricante. Una fila por cada aviso |
+| **Planificar** | Todo lo demás que pondría un dispositivo en *Principales exposiciones* |
+
+Para el software leído de un banner solo cuenta una conexión al puerto de ese servicio. Un resultado de escáner no
+dice de qué servicio se trata; ahí cuenta cualquier puerto, y la fila lo dice. Cuando no se puede leer una lista
+guardada de vulnerabilidades explotadas, DENIS dice «no se puede determinar» y nunca pone la fila en *Corregir
+primero*. Un riesgo que usted aceptó no está en ningún carril. Las filas se juntan cuando un solo cambio las corrige:
+la misma comprobación del escáner, o la misma CVE en el mismo producto.
+
+DENIS no tiene un modelo de qué se puede alcanzar desde dónde. Una conexión completada desde Internet es un hecho que
+vio; no es prueba de que el servicio se pueda explotar.
+
 ## Relaciones y la sección Investigar
 
 DENIS mantiene una **relación** por dispositivo, par (otro dispositivo o una dirección externa), protocolo y puerto,
@@ -227,8 +248,8 @@ con la misma parte y el incidente al que pertenece la alerta. Solo lee; no cambi
 desactivado, un contacto entre dos de sus propios dispositivos no aparecerá, y la sección lo indica.
 
 La pregunta «¿ha hablado alguna vez algo con…?» de Preguntar a DENIS también busca en las relaciones, así que
-encuentra destinos locales que una línea base nunca incluye. Sigue exigiendo una dirección IP exacta o un rango CIDR,
-no un nombre de dominio.
+encuentra destinos locales que una línea base nunca incluye. Acepta una dirección IP, un rango CIDR o, donde el DNS
+pasivo está activado, un nombre de dominio ([la búsqueda de dominios](passive-dns.md#la-búsqueda-de-dominios)).
 
 ## Sitios, agentes y el maestro
 
@@ -383,4 +404,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Hallazgos con los que alguien decidió convivir, y por qué. Vuelven a contar cuando vence el plazo o cuando un administrador retira la decisión.
 * DENIS sigue vigilándolos: avisa 14 días y 3 días antes de que venza una decisión, vuelve a escanear los de puertos abiertos una vez al día y anota en el registro de sucesos cuándo ha desaparecido un problema.
 
-<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->
+<!-- source-sha256: d6566e4ce0dbdefc86d886c22db19d163740b84a33b476ae07950cca1403b896 -->

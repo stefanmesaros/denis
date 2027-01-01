@@ -60,8 +60,7 @@ versión corta está en [Despliegue › PostgreSQL y un segundo nodo](deployment
   los resultados de las reglas, las muestras de captura y la cola de entrega, la barrera de escritura, el esquema de
   control) se ha ejecutado en PostgreSQL 16 en contenedores y en el laboratorio, pero no contra una base de datos de
   producción. Actualice un par de prueba, vuelva a ejecutar la prueba de conmutación y solo entonces el par de producción,
-  siguiendo [Actualizar un par a la 4.4](#actualizar-un-par-a-la-44). Límites conocidos de la 4.3.0:
-  [Límites conocidos en la 4.3.0](updates.md#límites-conocidos-en-la-430).
+  siguiendo [Actualizar un par a la 4.4](#actualizar-un-par-a-la-44).
 
 ## En qué punto estamos
 
@@ -381,8 +380,8 @@ el relevo. Fallaron dos escenarios, vea la lista siguiente.
   153 s), porque el interlocutor del servidor de base de datos es HAProxy y Toxiproxy, que conservan la sesión hasta que su
   propio keepalive se rinde. Los ajustes de keepalive del lado del servidor de la 4.4 (unos 25 s) no se pueden probar aquí;
   una ejecución en un servicio gestionado sí puede.
-* *Todavía no hecho:* la ejecución en un servicio PostgreSQL gestionado de alquiler (paso P13 del plan), que estaba prevista
-  para después de la versión 4.4.0 y a la que aún no se le ha asignado versión, con una prueba de resistencia y la medición
+* *Todavía no hecho:* la ejecución en un servicio PostgreSQL gestionado de alquiler, con una prueba de resistencia y
+  la medición
   con 10, 50 y 100 inquilinos. Hasta entonces, los resultados del laboratorio anteriores son el límite de lo verificado.
 * El montaje comprueba la marca de elección que escribe el par; no envía datos de agentes, así que la regla de «no perder
   datos de agentes» no está cubierta, y una prueba de resistencia de muchas horas es una ejecución aparte (`SOAK_SECONDS`
@@ -713,7 +712,9 @@ comprobación de todos sus valores en los dos lados. Los secretos se quedan sell
 no se imprime ningún valor. Los archivos SQLite solo se leen. La orden se puede volver a ejecutar tras una
 interrupción y continúa con las tablas sin terminar; hasta que termina, `denis run` no carga ese inquilino
 (`tenant_move_unfinished`, 4.10.1); un inquilino que ya tenga datos propios en PostgreSQL no se sobrescribe salvo que
-añada `--replace-target` (que destruye esos datos). `default` no se traslada: es la base de datos propia de la
+añada `--replace-target` (que destruye esos datos; con `--dry-run` enumera lo que se eliminaría). Un inquilino cuyo
+archivo no está detiene el traslado; añada `--without-missing` cuando nunca llegó a arrancar, y recibe un esquema vacío.
+`default` no se traslada: es la base de datos propia de la
 instalación (`public`) y esta orden no la toca.
 
 * **`control.db` sigue siendo la fuente hasta que la copia esté verificada.** `denis run --database-url` se niega a arrancar
@@ -791,4 +792,4 @@ error y nunca recae en la tabla de otro inquilino, y las sentencias en caché de
   una conexión directa.
 * Las cifras para muchos inquilinos (10, 50, 100) no se han medido y no se promete ninguna.
 
-<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->
+<!-- source-sha256: d31e19ae69546cfa2e2d1d0455ffcdac483219bbba3dc474fb04edbd15f7aad4 -->

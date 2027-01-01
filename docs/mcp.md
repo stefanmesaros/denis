@@ -142,14 +142,15 @@ in the console). A page holds 25 rows by default and 100 at most; a result is at
 bound ends at the last row that fits and says `truncated: true` with a cursor for the next page; rows are never dropped
 silently. `list_alerts` pages by time and id (the route's `before_id`, 4.9.0), so it goes on through a second that holds more than 1,000
 alerts; `truncated: true` without a cursor stays for the case that a read is cut by the route itself (narrow the question with
-`since`, `until`, `kind` or `device_id`). A cursor is bound to its tool, its arguments and its token, and expires when DENIS restarts or the pair fails
+`since`, `until`, `kind` or `device_id`). A text longer than 128 characters is cut and ends with `…`; its row then carries
+`shortened: true`. A cursor is bound to its tool, its arguments and its token, and expires when DENIS restarts or the pair fails
 over ("start again").
 
 ## What is never available
 
 No write of any kind (not even acknowledging an alert), no action, enforcement, approval, release, port change or block,
 no Autopilot decision, no settings, users or tokens, no audit log and no call record, no exports, backups, reports or
-metrics, nothing packet-level and no flow records, no AI routes, no person's own views, nothing across customers, nothing
+metrics, no stored configuration file and no list of them, nothing packet-level and no flow records, no AI routes, no person's own views, nothing across customers, nothing
 that fetches an address or sends anything anywhere.
 
 ## Limits and codes

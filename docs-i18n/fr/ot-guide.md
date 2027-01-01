@@ -20,7 +20,13 @@ denis run --profile ot --iface eth1
 
 * **Écoute seulement.** Aucun balayage ARP, aucun ping, aucun balayage de ports (ajoutez `--active` pour autoriser un balayage ARP *lent*, cadencé à 50 ms par adresse).
 * **Analyse du trafic activée** : les protocoles industriels sont décodés et une matrice de communications est construite.
-* Dans *tout* profil, les appareils identifiés comme industriels (par le protocole, le fabricant ou le type) ne sont **jamais pingés ni balayés sur leurs ports**, pas plus qu’un appareil dont un administrateur a mis le type sur un type industriel dans sa fiche de registre (PLC, HMI, RTU et les autres ; à partir de la 4.7.0 dès qu’il est enregistré dans la console, par une modification unique, une modification groupée ou un import ; sinon en moins d’une minute ; tant que DENIS n’a pas lu une fois ces types après son démarrage, aucun appareil du registre n’est pingé ni balayé). Utilisez `--exclude 10.20.0.0/24` (répétable) pour interdire les sondes sur des plages entières ; elles restent observées passivement.
+* Dans *tout* profil, les appareils identifiés comme industriels (par le protocole, le fabricant ou le type ; la
+  fenêtre de l’appareil le dit, avec la raison, à partir de la 4.11.0) ne sont **jamais pingés ni balayés sur leurs
+  ports**, pas plus qu’un appareil dont un administrateur a mis le type sur un type industriel dans sa fiche de
+  registre (PLC, HMI, RTU et les autres ; à partir de la 4.7.0 dès qu’il est enregistré dans la console, par une
+  modification unique, une modification groupée ou un import ; sinon en moins d’une minute ; tant que DENIS n’a pas lu
+  une fois ces types après son démarrage, aucun appareil du registre n’est pingé ni balayé). Utilisez `--exclude
+  10.20.0.0/24` (répétable) pour interdire les sondes sur des plages entières ; elles restent observées passivement.
 
 Le décodage industriel est **activé par défaut** dans chaque profil. Sur un réseau sans équipement industriel, on peut le désactiver sous *Réglages → Capture → Interface réseau → Avancé → Protocoles industriels* (aussitôt, sans redémarrage) ou avec `--industrial-decoding=false` ; aucune trame n’atteint alors un décodeur industriel, les règles industrielles ne voient aucune nouvelle conversation, et la comptabilité des flux, LLDP et CDP restent tels quels. Tant qu’il est désactivé, la page Santé le dit dans une note (ce n’est pas un problème) avec un lien vers le réglage, et `/metrics` a `denis_industrial_decoding 0`.
 
@@ -38,7 +44,11 @@ Une partie du trafic industriel n’est pas du tout de l’IP et reste dans un c
 
 * **IEC 61850 GOOSE** (multidiffusion, EtherType 0x88B8) reste sur le **bus de station**. Les **Sampled Values** (0x88BA) restent sur le **bus de procédé**. Un miroir de la liaison montante vers le centre de conduite porte MMS et IEC 104 mais généralement **aucun GOOSE**. Pour voir les éditeurs GOOSE, faites le miroir d’un commutateur du bus de station (ou de sa liaison inter-commutateurs) ; pour les Sampled Values, d’un commutateur du bus de procédé.
 * Le trafic temps réel **PROFINET** et DCP reste dans la cellule : faites le miroir du commutateur de cellule. La gestion de connexion (UDP 34964) ne traverse un routeur que dans des montages inhabituels.
-* GOOSE est décodé par défaut chaque fois que le décodage OT est activé (son débit est faible). Les **Sampled Values sont désactivées par défaut** : chaque flux envoie environ 4 000 trames par seconde, et un bus de procédé porte 10 à 30 flux. Activez-les sous *Réglages → Interfaces de capture → Avancé → IEC 61850 Sampled Values* (ou démarrez avec `--ot-sv`) ; le changement s’applique après un redémarrage. DENIS lit alors au plus une trame par flux et par seconde, mais l’interface de capture reçoit toujours chaque trame, dimensionnez donc le collecteur en conséquence.
+* GOOSE est décodé par défaut chaque fois que le décodage OT est activé (son débit est faible). Les **Sampled Values
+  sont désactivées par défaut** : chaque flux envoie environ 4 000 trames par seconde, et un bus de procédé porte 10 à
+  30 flux. Activez-les sous *Réglages → Capture → Interface réseau → Avancé → IEC 61850 Sampled Values* (ou démarrez
+  avec `--ot-sv`) ; le changement s’applique après un redémarrage. DENIS lit alors au plus une trame par flux et par
+  seconde, mais l’interface de capture reçoit toujours chaque trame, dimensionnez donc le collecteur en conséquence.
 * Les trames portant une balise VLAN (courant pour GOOSE et PROFINET) sont acceptées. Les trames qui atteignent le programme sur une carte réseau donnée dépendent de son délestage VLAN ; vérifiez que les éditeurs attendus apparaissent dans l’onglet **OT** en quelques minutes.
 * Réseaux redondants : les doublons PRP s’analysent normalement. Les trames balisées HSR (EtherType 0x892F) ne sont **pas** encore désencapsulées.
 * Un message de couche 2 n’a pas d’adresse IP. Les éditeurs GOOSE et Sampled Values apparaissent comme des appareils sans adresse, et une publication en multidiffusion n’est jamais une « conversation » (elle n’a pas de client), elle n’est donc pas dans la matrice de communications. Des zones faites de plages d’adresses ne peuvent pas juger le trafic de couche 2.
@@ -64,7 +74,7 @@ Décodé passivement (rien n’est jamais envoyé) :
 | IEC 60870-5-104 | 2404 | commandes (types 45–64), synchronisation d’horloge, réinitialisation | – |
 | Omron FINS (UDP seulement) | 9600 | lecture/écriture de zones mémoire/paramètres/programme, **écriture/effacement de la zone programme** (une commande de contrôle depuis la 4.3), **forçage à un/à zéro (forced set/reset)** (depuis la 4.10.1), **marche/arrêt** | – |
 | HART-IP | 5094 | protocole et session seulement (voir ci-dessous) | – |
-| MQTT | 1883 | PUBLISH (écriture), SUBSCRIBE (lecture) | – |
+| MQTT | 1883 | PUBLISH d’un client (écriture ; ce que le broker transmet à un abonné n’en est pas une), SUBSCRIBE (lecture) | – |
 | CoAP | 5683 | GET (lecture), POST/PUT/DELETE (écriture) | – |
 | KNXnet/IP | 3671 | protocole et type de message seulement (voir ci-dessous) | – |
 | LLDP, CDP | couche liaison | – | nom/description du système, port, capacités |
@@ -267,4 +277,4 @@ Un poste électrique IEC 61850 est décrit par un **fichier SCL** issu de l’ou
 * Le lecteur est volontairement strict : UTF-8 seulement, au plus 5 Mo, un fichier avec un `DOCTYPE` ou toute déclaration d’entité est refusé (cela ferme les attaques par entité externe et « billion laughs »), de même que les fichiers imbriqués sur plus de 64 niveaux, avec plus de 400 000 éléments, plus de 64 attributs sur un élément, plus de 1 000 IED ou plus de 4 000 blocs de contrôle d’un même type. Le fichier doit être dans l’espace de noms SCL IEC 61850 (`http://www.iec.ch/61850/2003/SCL`). Les éléments d’autres espaces de noms (extensions de fabricants) sont sautés. Un fichier refusé ne change rien, et la raison est affichée.
 * Ce qui a été validé : l’analyseur contre de petits fichiers écrits à la main qui suivent la structure du schéma public IEC 61850-6, et la forme de la référence de bloc de contrôle GOOSE contre les enregistrements GOOSE que la section OT utilise déjà. Il n’a **pas** été essayé contre de vrais fichiers SCD de tous les outils d’ingénierie ; un fichier que DENIS lit autrement que votre outil mérite d’être signalé. Les notes que DENIS affiche à propos d’un fichier (doublons, une adresse qui n’est pas une adresse, une adresse pour un bloc de contrôle que l’IED n’a pas) sont montrées sous l’import.
 
-<!-- source-sha256: 831f6ea77d886721b20b9acfe1695056aecb69dc9d60b5e90f7c6ec605487839 -->
+<!-- source-sha256: df92a41289c13ec91dff521ce06ff5041fcbb7ac7c372cb3c41df57cb45f6ae7 -->

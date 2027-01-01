@@ -36,8 +36,7 @@ version is in [Deployment › PostgreSQL and a second node](deployment.md#postgr
 * **Update a test pair first.** The newer PostgreSQL code (the tables for API token scopes, rule outcomes, capture
   samples and the delivery queue, the write fence, the control schema) has run on PostgreSQL 16 in containers and in the
   lab, but not against a production database. Update a test pair, run the failover test again, and only then the
-  production pair, following [Upgrading a pair to 4.4](#upgrading-a-pair-to-44). Known limits of 4.3.0:
-  [Known limits in 4.3.0](updates.md#known-limits-in-430).
+  production pair, following [Upgrading a pair to 4.4](#upgrading-a-pair-to-44).
 
 ## Where things stand
 
@@ -338,7 +337,7 @@ restored from an old dump started and took over again. Two scenarios failed, see
 * *Silent loss of the leader machine takes about 2.5 minutes to be noticed in this lab* (`s1b_cable`: 153 s), because the
   database server's peer is HAProxy and Toxiproxy, which keep the session until their own keepalive gives up. The 4.4
   server-side keepalive settings (about 25 s) cannot be tested here; a managed run can.
-* *Not done yet:* the run on a rented managed PostgreSQL service (step P13 of the plan), which was planned after the 4.4.0 release and has not been given a release yet, with a soak and the 10, 50 and 100
+* *Not done yet:* the run on a rented managed PostgreSQL service with a soak and the 10, 50 and 100
   tenant measurement. Until then the lab results above are the limit of what is verified.
 * The setup checks the election mark the pair writes; it does not send agent data, so the "no lost agent data" rule is not
   covered, and a soak of many hours is a separate run (`SOAK_SECONDS` lengthens the baseline).
@@ -638,7 +637,9 @@ transaction per table, and then checks every table again: row count and a checks
 Secrets stay sealed exactly as stored and no value is printed. The SQLite files are only read. The command can be run
 again after an interruption and continues with the tables not finished; until it has finished, `denis run` does not load
 that tenant (`tenant_move_unfinished`, 4.10.1); a tenant that already holds data of its own on
-PostgreSQL is not overwritten unless you add `--replace-target` (which destroys that data). `default` is not moved: it
+PostgreSQL is not overwritten unless you add `--replace-target` (which destroys that data; with `--dry-run` it lists what
+would be deleted). A tenant whose file is not there stops the move; add `--without-missing` when it never started, and it
+gets an empty schema. `default` is not moved: it
 is the installation's own database (`public`) and is not touched by this command.
 
 * **`control.db` stays the source until the copy is verified.** `denis run --database-url` refuses to start while a

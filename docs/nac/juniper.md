@@ -71,7 +71,7 @@ Behaviours that are unproven vendor facts (marked **[verify]** in the code):
 * Only the **global** address book is edited.
 * Traffic between two devices in the same subnet does not pass the firewall, and no policy on it stops it.
 * Policy placement is the first position of the zone pair only. No other anchor is offered.
-* The candidate is shared: while DENIS holds the lock nobody else can commit, and it holds it for the length of the change (seconds to a minute or two on a slow commit).
+* The candidate is shared: while DENIS holds the lock nobody else can commit, and it holds it for the length of the change (seconds to a minute or two on a slow commit). A release commits too. The Respond dialog, the plan and the release say so (4.11.0).
 * In a chassis cluster, the commit goes to the whole cluster; DENIS does not look at the nodes.
 * NAT: Junos matches policies after static and destination NAT and before source NAT.
 

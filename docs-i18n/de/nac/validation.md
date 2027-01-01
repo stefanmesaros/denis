@@ -179,7 +179,10 @@ Was die Sandbox-Läufe außerdem gezeigt haben:
 ## Labor-Checkliste für den Inhaber
 
 Für jeden Konnektor auf echten Geräten, mit den Hardware-Testnotizen des Projekts (ein Sonden-Client, ein Protokoll dessen, was das Gerät
-geantwortet hat) und einer Möglichkeit, Fehler einzuschleusen (eine gekappte Leitung, eine verlorene Antwort). Führen Sie zuerst den geführten Selbsttest aus (`denis nac selftest`); die Zeilen unten sind
+geantwortet hat) und einer Möglichkeit, Fehler einzuschleusen (eine gekappte Leitung, eine verlorene Antwort). Führen
+Sie zuerst den geführten Selbsttest aus (`denis nac selftest`, während DENIS auf derselben Datenbank läuft: Seit
+4.11.0 schlägt seine Ablaufprüfung fehl, wenn der Server die Sperre nicht rechtzeitig beendet hat); die Zeilen unten
+sind
 die, die die Matrix nicht beantworten kann. Halten Sie jedes Ergebnis je Gerät, Aktion, Methode und Version im Validierungsprotokoll fest, nicht in dieser Matrix.
 
 1. **T02 Fehler bei den Zugangsdaten.** Setzen Sie ein falsches Geheimnis, testen Sie, dann Blockieren. Erwartet: abgelehnt, nichts geschrieben, Geheimnis in keinem
@@ -206,4 +209,4 @@ Besteht eine Laborzeile, ändert sich die Matrix nicht: Das Hardwareergebnis geh
 und diese Version. Schlägt eine Laborzeile fehl, fügen Sie die Situation zuerst dem simulierten Gerät hinzu (damit sie gefunden bleibt) und reparieren Sie dann den
 Konnektor.
 
-<!-- source-sha256: 7f4ddf23bee7f7fe23906c1e277b6b215bf1cedac9c4f815473a530f010f1a84 -->
+<!-- source-sha256: 843942e2189cc8575a4cbe0494d1eb1797a07407e08e234eb72ff90ea7987c03 -->

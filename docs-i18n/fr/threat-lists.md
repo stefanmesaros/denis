@@ -150,7 +150,16 @@ Une liste dont l’action est *Alerter et préparer un blocage* transforme chaqu
 * Une **adresse** listée : le blocage de connexion existant entre l’appareil et elle.
 * DENIS ne prépare jamais de blocage d’un nom qu’il protège (ses propres points d’accès, les résolveurs publics, le propre nom du connecteur, vos noms protégés).
 
-Une liste réglée sur *Blocage automatique* applique elle-même un blocage de **nom**, **Expérimental et désactivé par défaut** : seulement tant que l’application automatique est activée avec les deux interrupteurs de laboratoire, sur un équipement qui propose le blocage de nom, pour une durée limitée, dans la limite horaire des actions automatiques, au plus une fois par nom et par jour, et jamais quand le plan a un avertissement ou un refus (donc jamais le repli sur les adresses). Chacun est audité (`nac.automation.lists.run`) et annoncé avec un lien d’annulation. Une raison qui peut passer (le pare-feu ne répond pas, la limite horaire est épuisée) est retentée jusqu’à cinq fois, chaque fois après une attente plus longue (4.10.1). Quand DENIS abandonne, il écrit `nac.automation.lists.skipped` au journal d’audit et envoie un message, et le blocage préparé reste pour une personne.
+Une liste réglée sur *Blocage automatique* applique elle-même un blocage de **nom**, **Expérimental et désactivé par
+défaut** : seulement tant que l’application automatique est activée avec les deux interrupteurs de laboratoire, sur un
+équipement qui propose le blocage de nom, pour une durée limitée, dans la limite horaire des actions automatiques, au
+plus une fois par nom et par jour, et jamais quand le plan a un avertissement ou un refus (donc jamais le repli sur
+les adresses). Chacun est audité (`nac.automation.lists.run`) et annoncé avec un lien d’annulation. Une raison qui
+peut passer (le pare-feu ne répond pas, la limite horaire est épuisée) est retentée jusqu’à cinq fois, chaque fois
+après une attente plus longue (4.10.1). Quand DENIS abandonne, il écrit `nac.automation.lists.skipped` au journal
+d’audit et envoie un message, et le blocage préparé reste pour une personne. Un blocage que DENIS a envoyé mais n’a
+pas pu confirmer sur l’équipement ne ferme pas non plus le blocage préparé (4.11.0) : il reste pour une personne,
+l’automatisation n’agit pas de nouveau pour lui, et il se ferme quand l’action est confirmée.
 
 ## Télécharger en sécurité
 
@@ -306,4 +315,4 @@ Mesuré avec `cargo test --release --lib list_rules_cost -- --ignored --nocaptur
 * **La table des indications** est la seule mémoire que les règles ajoutent : au plus 50 000 adresses répondues (128 par appareil), déclarées à 160 octets chacune, donc au plus environ 8 Mo, rien sur disque. Elle n’est remplie que tant qu’une liste contient des noms et que le DNS passif est activé ; c’est le coût indiqué à côté de l’interrupteur du DNS passif.
 * Les règles sont peu coûteuses (budget de 1 ms par fenêtre) et jamais mises en pause ; une fenêtre qui dépasse quatre fois son budget dans trois fenêtres sur six est signalée par Santé comme pour toute règle. L’allocation de la table des indications est ajoutée au plafond de l’état des nouvelles règles (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->
+<!-- source-sha256: 015fbfb6ffd712609183c3cb5dc32b77c9a3d740cc1cba13a4d91099f06da3f7 -->

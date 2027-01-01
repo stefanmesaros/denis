@@ -124,7 +124,8 @@ cieli nič nehovorí.
 Kontrola je aktívna sonda a DENIS drží aktívnu prevádzku ďalej od priemyselného vybavenia. Kontrola sa považuje za
 priemyselnú a **zadrží sa**, keď (overené):
 
-* jej cieľová adresa patrí zariadeniu, ktoré DENIS identifikoval ako priemyselné, alebo
+* jej cieľová adresa patrí zariadeniu, ktoré DENIS identifikoval ako priemyselné (keď má adresu teraz viac zariadení,
+  stačí jedno z nich), alebo
 * vlastná úroveň Purdue zariadenia alebo úroveň jeho zóny je 3 alebo nižšia (úroveň 3.5 podľa tohto pravidla priemyselná nie je), alebo
 * inštalácia bola spustená s `--profile ot --active` (každá kontrola je potom priemyselná; pri
   `--profile ot` bez `--active` sa nespúšťa žiadna kontrola).
@@ -245,4 +246,4 @@ autority; sieť iba s IPv6; ako 100 kontrol pri spodnej hranici 30 sekúnd zaťa
 ako firewall alebo systém prevencie prienikov reaguje na ping, spojenie TCP a požiadavku `DENIS-check` (pozri
 [Bezpečnostné nástroje, ktoré môžu DENIS označiť](security-tools.md)).
 
-<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->
+<!-- source-sha256: 2a91d47e9b1ba0d1537b33d2b8c66d9df8006041f35351e38c60d965159313be -->

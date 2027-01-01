@@ -178,7 +178,8 @@ What the sandbox runs also showed:
 ## Lab checklist for the owner
 
 For each connector, on real equipment, with the project's hardware-test notes (a probe client, a log of what the device
-answered) and a way to inject faults (a cut link, a lost reply). Run the guided self-test first (`denis nac selftest`); the rows below are
+answered) and a way to inject faults (a cut link, a lost reply). Run the guided self-test first (`denis nac selftest`, with
+DENIS running on the same database: since 4.11.0 its expiry check fails when the server did not end the block in time); the rows below are
 the ones the matrix cannot answer. Record each result per device, action, method and version in the validation record, not in this matrix.
 
 1. **T02 credential failure.** Put a wrong secret, Test, then Block. Expected: refused, nothing written, secret in no

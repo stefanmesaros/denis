@@ -224,7 +224,7 @@ The common ones:
 | `unknown_capability` | The connector has no such method for this action. |
 | `reason`, `duration` | The reason must be 3 to 200 characters. The duration must be 5 minutes to 365 days, in whole minutes, or permanent. |
 | `target_kind`, `target` | The action does not fit the target (a device, a flow or a port), or the request names no usable address. |
-| `target_pair` | The address and the hardware address of the target do not belong together. Since 4.2.1 the text says which case it is: the address is not one the device has now (the text names its current address; choose the device from the inventory), another hardware address was seen with the address after this one (the text names it), the device chosen no longer has this hardware address, or DENIS could not read the inventory. An old row of another device, or an address the device held before it moved, no longer refuses. |
+| `target_pair` | The address and the hardware address of the target do not belong together. Since 4.2.1 the text says which case it is: the address is not one the device has now (the text names its current address; choose the device from the inventory), another hardware address was seen with the address after this one (the text names it), DENIS cannot tell which address the device has now, because the one it was seen with last belongs to another device too (4.11.0), the device chosen no longer has this hardware address, or DENIS could not read the inventory. An old row of another device, or an address the device held before it moved, no longer refuses. |
 | `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | The target is your own address (for a switch port: the device you are using is behind it), or DENIS itself, the gateway (also one a person confirmed), or a DNS or directory server: a device whose type a person set to one. This never changes. For AWS and Azure `protected_infra` also refuses a server that only looks like one (see `protected_infra_unconfirmed`), because those actions ask no such question. |
 | `protected_infra_unconfirmed` (a warning to tick) | The device looks like a DNS or directory server only by an open port (53, 88 with 389, 636, 3268, 3269) or by the type DENIS guessed (4.10.1; before, it was refused). Any device can open such a port, so an administrator can go ahead after checking that the network does not depend on it: blocking a real one takes name resolution or sign-in down. Automation never acts on it. Set the type *DNS server* or *Domain controller* on your real servers and DENIS always refuses them. |
 | `server_behind_port` (a warning to tick) | A DNS or directory server is behind the switch port you want to switch off or move with SNMP: one whose type a person set, or one that looks like it by an open port or a guessed type (4.10.1; before, the plan did not mention it). Every record of the device counts. Automation never acts on it. When the server became known only after the plan was made, the apply is refused and a new plan shows the warning. The port actions of a controller keep their own answer for a server whose type a person set: they refuse it (`protected_infra`). |
@@ -236,6 +236,7 @@ The common ones:
 | `protected_list` | The target is on your hands-off list (*Network → Readiness → Hands-off devices*). Remove it from the list there, with your password, if the action is meant. |
 | `site`, `egress` | The target belongs to another site than the connector, or the tenant is not allowed to reach this address. |
 | `port_class` | A connector that reports its own port kinds (Meraki, UniFi, MikroTik, Proxmox, Hyper-V) acts only on an access port. It refuses a trunk, an uplink, a port-channel member, a management port, or a port whose kind it cannot tell. |
+| `port_list_missing` | The UniFi controller did not return the list of the settings of single ports (4.11.0; before, a warning to tick). DENIS writes that list back whole, so the settings of the other ports could be lost. Try again, or change the port in the controller. See [UniFi](nac/unifi.md). |
 | `self`, `gateway`, `own_switch`, `management_port`, `mirror_port` | A switch port action that would cut DENIS off: the port DENIS itself, the gateway or the way to the switch is behind, the switch's management port, or a mirror (SPAN) port, which carries the copy of the traffic DENIS reads (switching it off would blind DENIS). This never changes. |
 | `denis_path` | A switch port toward another switch DENIS reads, or toward the spanning-tree root, where DENIS cannot show that its own way to the switch goes through another port (its own hardware address, or the gateway's when DENIS is in another network, learned on another port of that switch). Refused, not a warning (4.2). See [Switches](switches.md#what-denis-refuses-whatever-you-confirm). |
 | `snapshot_truncated`, `unreadable` | The switch's forwarding table was read only in part, or a list DENIS judges the port with could not be read. Read the switch again; see *Health* if it stays. |
@@ -389,7 +390,9 @@ Other situations:
 * **Removing a connector, or changing its address, while it has active actions** (4.5). Refused with `409`
   (`code: live_actions`, the action ids in `actions`): release them first, so that DENIS removes what it put on the device.
   To go ahead anyway and leave those changes on the device, confirm it: `DELETE /api/nac/connectors/{id}?acknowledge=live_actions`,
-  or `"acknowledged": ["live_actions_elsewhere"]` in the update. An action made through a connector that now points to another
+  or `"acknowledged": ["live_actions_elsewhere"]` in the update. Send the action ids you were shown with it
+  (`&actions=4,5`, or `"acknowledged_actions": [4, 5]`): when another action began meanwhile, DENIS refuses again and names all
+  of them (4.11.0). An action made through a connector that now points to another
   device is never released, read back or extended there: its release ends *Removal failed* with the reason, and you remove the
   change on the old device and mark it resolved by hand. The place a connector acts on counts as well as its address: a change
   of tenant, subscription or resource group (Azure) is "another device" too, and so is a change of site of a UniFi
@@ -651,11 +654,18 @@ several sensors of one site, all of their sightings count as one device; a senso
 with it last; two devices seen with it at the same time are a contradiction, and the plan refuses. The address-conflict
 guard (4.7.0: two devices that hold the target's address now, by the inventory alone) uses the same rule: a row seen
 with the address before another device took it is history and never a second holder; two devices are holders now
-only when both were seen with the address within two minutes of each other for IPv4, fifteen minutes for IPv6. A device with a
+only when both were seen with the address within two minutes of each other for IPv4, fifteen minutes for IPv6. An open
+address-conflict alert refuses a block of the address it is about, and a block by hardware address of a device it names; one
+about another address of the device does not, and neither does a conflict that was only recorded (4.11.0). A device with a
 wired and a Wi-Fi interface has two hardware addresses, so two current addresses: the plan lists the other interface
 under what the action does not cover. When you respond to a device, the action takes its newest current
 address in a network the firewall routes, otherwise its newest current IPv4 address; the plan shows the address it acts
-on. The plan judges the path on every current address of the device, not only on that one: a firewall that routes only
+on. When another device was seen with the newest address up to 15 minutes before this one, or since, DENIS cannot tell whether
+this device moved on to it or only answered with it once: it then has no IPv4 address for the device, and takes neither
+that address nor an older one (4.11.0). Try again when the device has been seen at an address of its own. An address that
+two linked interfaces of one device share is the device's own and no conflict between two devices, and the action is about
+the interface that was seen with it last; a method that acts by hardware address covers that interface only. When the
+links between interfaces cannot be read, the plan refuses or asks as for two devices. The plan judges the path on every current address of the device, not only on that one: a firewall that routes only
 an older one is not on the path, and the plan asks you to tick its warning. While a device uses two IPv4 addresses at
 once (seen within two minutes of each other), every firewall that routes only one of them carries that warning, whichever
 address was seen last (4.10.1), so automation does not act then. When the device list cannot be read, DENIS
@@ -720,7 +730,9 @@ Tested against the stand-in switch data of the tests; not checked on real equipm
 
 **Slow methods.** A method that needs a commit on the firewall (PAN-OS: the deny rule of *Block a connection*, the static block
 and quarantine groups) says so on its row and in the plan dialog: the commit takes minutes on a PA-220. For fast
-containment use *Block device* with the dynamic address group, which needs no commit and acts in seconds.
+containment use *Block device* with the dynamic address group, which needs no commit and acts in seconds. With less than 10
+minutes chosen for such a method the plan says that the time is short (4.11.0): a commit can take 3 minutes, and as long again
+to release.
 
 A device that is **hands-off** gets nothing but that statement. Every refusal and warning the plan shows carries the same chip and **Fix:** link as the *Not available here* rows.
 
@@ -738,7 +750,10 @@ Nothing changes on a device until you press Apply.
 firewall, a quarantine address list, ending sessions by address) covers **that one address**, IPv4 or IPv6 as named:
 the device's other addresses (a second interface, its IPv6 address next to the IPv4 one, an address in another
 network) are not covered, and the plan lists the ones DENIS saw in the last seven days with how long ago, so you can
-act on them separately. A connector that acts on the hardware address says that it covers the device by that address.
+act on them separately; an address that another device, DENIS itself or the gateway has now is left out. For a device of
+several interfaces (4.11.0) an action that names the device acts on the interface that is up: when its own row was last seen
+more than 15 minutes before another interface of it, the plan names the hardware address, address and switch port of that
+interface. An automatic action does not change over: it waits for a person. A connector that acts on the hardware address says that it covers the device by that address.
 A flow block names its protocol and port, or says that it covers any protocol and any port when the flow names none,
 and whether the reverse direction is covered. The same sentences are kept with the action (*Active responses* and the
 action's details), in the audit log and in the notification.
@@ -750,7 +765,15 @@ In the dialog the plan is one short block, **What this changes** (what it does, 
 
 *Network → Response* lists what is in force, a failed removal first. Each row has **Release** (no password), **Extend**
 (password; not for *End sessions*, which leaves nothing that lasts, nor for a record from before 4.1) and, when DENIS
-could not confirm a change, **Check now**. A device's panel shows the same for that device.
+could not confirm a change, **Check now**. A device's window shows the same for that device
+(since 4.11.0 a blocked connection of the device too), and *Show on the Response page* leads to the row here. Since 4.11.0 the
+device list marks each such device with *Active response*, for those who may see the actions; the mark leads here too. An *End
+sessions* that DENIS could not confirm stays in the list for ten minutes, without an end time and without Release: it
+happens once and leaves nothing in force.
+
+The time limit of an action counts from the moment the change is in force, not from the click: while an action is starting
+(a commit or a deployment can take minutes) the list shows no countdown. If DENIS stops waiting before the equipment has
+answered, the action is *not confirmed* and its time counts from then.
 
 **Extend** offers two ways, and shows the new end as a clock time before you give your password:
 

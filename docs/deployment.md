@@ -278,7 +278,7 @@ FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./d
 What the script does in the `rust:1-alpine` container (pinned by digest in the script; the release workflow runs the same script):
 
 ```sh
-apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
+apk add gcc musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
 export RUSTFLAGS="-C target-feature=+crt-static"           # link the C library in
 export PKG_CONFIG_ALL_STATIC=1                             # make the pcap crate link libpcap.a, not libpcap.so
 cargo build --release --locked --target "$(uname -m)-unknown-linux-musl"
@@ -297,7 +297,9 @@ emulated and slow). The release build of the `denis` crate needs about 3 GB of m
 DENIS serves the console **and the agent port over HTTPS out of the box**. On first start it creates a small
 certificate authority ("DENIS local CA") and a server certificate for `localhost`, this machine's name and addresses
 (and any `--tls-name`). The certificate lasts about two years and is **renewed automatically** before it ends, or
-when the machine gets a new address. TLS 1.2/1.3 only, HTTP/2 offered, session cookie marked `Secure` and called
+when the machine gets a new address. Since 4.11.0 a new authority and its certificate have ECDSA P-384 keys; an
+authority that exists stays, with certificates of its own kind, so nothing has to be trusted again. TLS 1.2/1.3 only, with the
+[post-quantum key exchange](security.md) for whoever offers it, HTTP/2 offered, session cookie marked `Secure` and called
 `__Host-denis_session` ([details](security.md#the-session-cookie-4100)).
 
 The authority can only vouch for this console: it is created with X.509 name constraints that limit it to the
@@ -1398,7 +1400,7 @@ URLs work. Since 4.4 the alerts wait in the database and are retried for up to 2
 each request carries an `Idempotency-Key` and an `X-Denis-Event-Id` header. It never blocks detection. Only alerts at or
 above `--webhook-min-score` are sent, and not during maintenance mode or for a muted device. The option
 `--webhook-volatile` does nothing since 4.10.1: DENIS still accepts it, says so in its log at every start (also for the
-environment variable `DENIS_WEBHOOK_VOLATILE`), and the next release removes it, so take it out of the service's options. (Keep the URL in the environment variable; command-line arguments are visible
+environment variable `DENIS_WEBHOOK_VOLATILE`). A later version will remove it, so take it out of the service's options. (Keep the URL in the environment variable; command-line arguments are visible
 to other local users.)
 
 ## Data, backup and retention
@@ -1413,7 +1415,7 @@ sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/den
 Restore by stopping DENIS and copying the backup over the database file. Events, alerts and trend samples are
 pruned after the retention period: `--retention-days` (default 90) until an administrator saves a value under
 *Settings → Data → Data retention* (1 to 1095 days; the console proposes 180), which then wins. The register,
-baselines, accepted risks and the audit log are never pruned by retention; saved reports keep their newest (below). The **decision log** (who
+baselines, accepted risks, stored [configuration files](config-files.md) and the audit log are never pruned by retention; saved reports keep their newest (below). The **decision log** (who
 acknowledged, resolved or re-opened which alert or incident, when and why) has its own period under the same heading:
 1095 days (3 years) unless an administrator changes it (90 to 3650 days, or 0 to keep it for ever). It outlives the
 alerts and incidents it is about, and only its own age prunes it: deleting or merging a device and *Erase all data*

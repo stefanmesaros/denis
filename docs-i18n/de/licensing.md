@@ -75,8 +75,12 @@ anderen Build ausgestellt).
 
 ## Eine Lizenz installieren
 
-Eine Lizenz ist eine kleine signierte Textdatei, zwei Zeilen. Der einfachste Weg: **Einstellungen → System → Lizenz** (ein
-Administrator), beide Zeilen einfügen und speichern — sie wird sofort verifiziert, kein Neustart nötig, und
+Eine Lizenz ist eine kleine signierte Textdatei: die Lizenz, ihre Signatur und, ab 4.11.0, eine zweite,
+Post-Quanten-Signatur (SLH-DSA-SHA2-128s) in der dritten Zeile. Eine Datei mit zwei Zeilen bleibt gültig. Die erste
+Signatur entscheidet: Ist die dritte Zeile da und lässt sich nicht verifizieren, sagt DENIS das, und die Lizenz zählt
+trotzdem. DENIS vor 4.11.0 liest nur die ersten zwei Zeilen, und seine Konsole lehnt einen längeren Text ab: Fügen Sie
+dort nur diese zwei ein. Der einfachste Weg: **Einstellungen → System → Lizenz** (ein
+Administrator), den ganzen Inhalt der Datei einfügen und speichern — sie wird sofort verifiziert, kein Neustart nötig, und
 wenn sie nicht verifiziert wird, sagt die Seite warum. Das sollten die meisten Installationen verwenden.
 
 Alternativ funktioniert eine Datei auf der Festplatte genauso und wirkt beim Start:
@@ -206,4 +210,4 @@ sobald es näher rückt, wie viele Tage noch bleiben:
 * **Wenn auch die Kulanzzeit vergangen ist**, fällt die Installation auf die Community-Edition zurück (die
   Grenze von 100 Geräten und alles oben Beschriebene), bis wieder eine gültige Lizenz installiert ist.
 
-<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->
+<!-- source-sha256: d67a42e593cca8379b9d124077919120092f73979f66cc28b33584b55290aee4 -->

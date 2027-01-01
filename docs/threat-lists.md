@@ -347,6 +347,8 @@ fallback). Each is audited (`nac.automation.lists.run`) and announced with an un
 A reason that may pass (the firewall does not answer, the hourly limit is used up) is tried again up to five times, each
 time after a longer wait (4.10.1). When DENIS gives up, it writes `nac.automation.lists.skipped` to the audit log and sends a
 message, and the prepared block stays for a person.
+A block DENIS sent but could not confirm on the equipment does not close the prepared block either (4.11.0): it stays for a person,
+automation does not act for it again, and it closes when the action is confirmed.
 
 ## Fetching safely
 

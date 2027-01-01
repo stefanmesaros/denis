@@ -31,7 +31,12 @@ Un ASA n’a pas de configuration candidate. **Chaque commande prend effet dans 
 
 ### `write memory`
 
-DENIS n’exécute **pas** `write memory` par défaut. Ses modifications ne vivent que dans la configuration en cours, un redémarrage de l’ASA les retire donc, ce qui convient à une action qui se termine d’elle-même. `write memory` enregistre toute modification non enregistrée sur l’ASA, y compris des modifications que d’autres administrateurs n’ont pas terminées, DENIS ne le fait donc pas à votre place sauf si vous le demandez.
+DENIS n’exécute **pas** `write memory` par défaut. Ses modifications ne vivent que dans la configuration en cours, un
+redémarrage de l’ASA les retire donc, ce qui convient à une action qui se termine d’elle-même. `write memory`
+enregistre toute modification non enregistrée sur l’ASA, y compris des modifications que d’autres administrateurs
+n’ont pas terminées, DENIS ne le fait donc pas à votre place sauf si vous le demandez. Après une levée, DENIS regarde
+la configuration enregistrée et avertit quand un redémarrage ramènerait le blocage : seulement quand un groupe
+enregistré ou une ligne de refus active enregistrée utilise encore l’objet (4.11.0 ; un objet seul ne bloque rien).
 
 Si vous cochez *Enregistrer la configuration après chaque modification (write memory)*, DENIS exécute `write memory` après une modification et après son retrait, et le plan dit que cela enregistre aussi tout ce qui n’est pas enregistré. Un enregistrement qui échoue n’annule pas la modification : l’action reste en vigueur, et l’enregistrement échoué figure comme une étape dans son détail. En mode multi-contexte, l’enregistrement est celui du contexte.
 
@@ -72,7 +77,15 @@ Un nom d’utilisateur (configuration en clair), un mot de passe (`nac.asa.passw
 
 La ligne du registre est écrite avant tout changement (`unconfirmed`), l’entrée d’audit avant que le connecteur soit touché, et chaque commande est une étape. Une levée ou une fin automatique retire par nom et par marque et relit la configuration ; si l’ASA refuse, l’action reste active et DENIS réessaie, avec des attentes croissantes, et vous en informe.
 
-La vérification régulière des actions actives (4.6.1) lit l’ASA de la même façon. Une ligne de refus qui est encore dans la liste mais plus en tête, ou plus telle que DENIS l’a écrite (par exemple avec `log` ou `inactive` ajouté), et un objet DENIS qui est encore dans le groupe de blocage mais dont l’adresse ou la marque a été modifiée, gardent l’action active et sont affichés comme modifiés en dehors de DENIS ; la levée les retire quand même. C’est seulement quand il ne reste aucun remark ni aucune ligne de refus de l’action (un flux), ou que le groupe ne contient plus l’objet de DENIS (une appartenance), que l’action est clôturée comme retirée en dehors de DENIS. Une liste d’accès ou un groupe qui ne peut pas être lu, ou qui n’est pas trouvé sous son nom, est *impossible à dire*, jamais *retiré*.
+La vérification régulière des actions actives (4.6.1) lit l’ASA de la même façon. Une ligne de refus qui est encore
+dans la liste mais plus en tête, ou plus telle que DENIS l’a écrite (par exemple avec `log` ou `inactive` ajouté), et
+un objet DENIS qui est encore dans le groupe de blocage mais dont l’adresse ou la marque a été modifiée, gardent
+l’action active et sont affichés comme modifiés en dehors de DENIS ; depuis la 4.11.0, il en va de même pour une ligne
+de refus dont les objets d’adresse ont été modifiés, et un tel blocage n’est pas signalé comme en place ; la levée les
+retire quand même. C’est seulement quand il ne reste aucun remark ni aucune ligne de refus de l’action (un flux), ou
+que le groupe ne contient plus l’objet de DENIS (une appartenance), que l’action est clôturée comme retirée en dehors
+de DENIS. Une liste d’accès ou un groupe qui ne peut pas être lu, ou qui n’est pas trouvé sous son nom, est
+*impossible à dire*, jamais *retiré*.
 
 Les objets et les lignes qui portent la marque de votre installation DENIS mais n’appartiennent à aucune action active (par exemple après une restauration de la base de données) sont listés comme orphelins, avec un bouton pour les retirer. Les objets avec l’étiquette d’une autre installation, et tout ce qui n’a pas la marque, ne sont jamais listés comme appartenant à DENIS ni retirés.
 
@@ -133,4 +146,4 @@ est toujours sur l’ASA, ou dont la liste d’accès se lit comme vide alors qu
 renommé ou reconstruit), ne retire rien et n’est pas « levée » : l’action reste ouverte (*Le pare-feu n’a plus de groupe …*,
 *Le pare-feu n’a plus de liste d’accès …*). La relecture d’une telle levée est « impossible à dire ».
 
-<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->
+<!-- source-sha256: ed09014ebf9aed0e495d221a4f4c7ed5bfe8b836eeec034be497591baf2e4d23 -->

@@ -40,7 +40,7 @@ A dynamic object mapping is only an address: it has no name and no description, 
 A change in the FMC's configuration does nothing on a device until a deployment job pushes it, and **a deployment carries every pending change on the devices it names, whoever made it, and affects every device in it.** That is the most important fact about network groups and rules on an FMC, and DENIS treats the deployment as part of the action, not as a footnote:
 
 * **DENIS refuses to deploy while someone else has pending changes.** Before the first write it reads the pending changes of the devices you listed (`deployabledevices` and `pendingchanges`, who made each one) and refuses when any belongs to another account. If it cannot read who made them, it refuses too. It reads them again right before it deploys. Your own earlier unfinished DENIS work, made with the same FMC account, does not count.
-* **The deployment is waited for.** DENIS starts the job and polls its status for up to ten minutes. The action stays *pending* while it waits, and the steps record how long it took.
+* **The deployment is waited for.** DENIS starts the job and polls its status for up to ten minutes, for a release as well. The Respond dialog, the plan and the release say so (4.11.0). The action stays *pending* while it waits, and the steps record how long it took.
 * **A deployment is never assumed.** The action is *enforced* only when the job reported success, the listed devices show nothing pending, and the configuration reads back as DENIS wrote it. A job that is still running when the wait ends, or whose answer is lost, leaves the action *unconfirmed*: it stays active, expires like any other, and a later check or release settles it.
 * **A deployment that fails publishes nothing.** DENIS deletes its own pending objects (no deployment is needed for that, because nothing was deployed). The action ends *failed*. If even that removal is refused, it ends *partial* and stays releasable.
 * **Releasing** deploys the withdrawal again when something of the action may have reached the devices (a deployment that ended without a usable answer counts). A release that needs a deployment while another administrator has pending changes **changes nothing and stays active**, loud, and is tried again later.
@@ -197,3 +197,6 @@ Documented from the code; not tried on a real FMC unless said above.
   (not tried on an FMC): the group lists the host under its new name.
 * **Orphans:** when the deployment of a removed object fails, the object stays in the list as "removal not deployed", and removing
   it again repeats the deployment. Without a device list a rule, or a host that is in the group, is not removed.
+  Since 4.11.0 it is refused while a change DENIS made (of this object or of another action: the FMC shows both under the same
+  group or policy) waits for deployment on a device that is not in the connector's list. Deploy to that device or add it, then
+  try again.

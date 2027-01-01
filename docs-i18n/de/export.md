@@ -51,6 +51,9 @@ angehoben, ohne diese Felder (durch prozessinterne Tests gegen einen simulierten
   der Exporter holt später von seiner gespeicherten Position aus auf (in der Datenbank gehalten, sodass Neustarts fortsetzen).
 * **Mindestens einmal.** Nach einem Absturz kann ein Stapel zweimal ankommen. Ereignisse und Audit-Einträge tragen ihre
   `id`; entfernen Sie Duplikate danach, falls das für Ihre Dashboards wichtig ist.
+* **Nur ein bestätigter Stapel zählt** (4.11.0): Wenn die Antwort nicht sagt, wie viele Dokumente gespeichert und wie
+  viele abgelehnt wurden (sie wurde abgeschnitten, oder ein Proxy antwortete mit einer eigenen Seite), wird der Export
+  als fehlerhaft angezeigt und derselbe Stapel erneut gesendet.
 * **Der Zustand ist sichtbar**: Die Kopfzeile zeigt `export ok 12s ago` oder `FAILING` mit dem Grund darunter.
 * Dokumente, die OpenObserve ablehnt (zum Beispiel ein Feld, dessen Typ mit einem früheren Schema kollidiert), werden
   protokolliert und übersprungen statt ewig wiederholt.
@@ -205,7 +208,11 @@ von DENIS geschrieben und in der Zustandszeile des Exports gezählt (`refused` i
 einem anderen Grund nicht angenommen (429 überlastet, 401, 403, 5xx), wurde jedes Dokument abgelehnt oder ist die
 Antwort keine der Bulk API, zeigt der Export einen Fehler und nichts wird übersprungen: Die Dokumente werden erneut
 gesendet. Jedes hat eine aus seinem eigenen Inhalt gebildete ID (`create` mit `_id`), sodass eines, das schon
-angekommen war, in einem Index nicht zweimal gespeichert wird. In einem Data Stream gilt das innerhalb seines
+angekommen war, in einem Index nicht zweimal gespeichert wird. Die ID eines Befunds wird aus dem Befund und dem
+Zeitpunkt gebildet, an dem er geöffnet wurde (4.11.0), sodass ein später erneut gesendeter dasselbe Dokument ist.
+Befunde und Vorfälle gehen in Anfragen mit höchstens 500 Dokumenten, und was eine Anfrage zugestellt hat, wird nicht
+erneut gesendet, wenn die nächste fehlschlägt. Die Zahl der Antworten muss der Zahl der gesendeten Dokumente
+entsprechen. In einem Data Stream gilt das innerhalb seines
 aktuellen Backing-Index. Der API-Schlüssel braucht das Privileg `create_doc` für den Index.
 
 ## Details aus der Konsole
@@ -218,4 +225,4 @@ kleinen Schaltfläche (i) nach der Beschriftung, die sie erklärt; „Mehr in de
   [KI-Sichtbarkeit](ai-visibility.md#in-einem-gespeicherten-bericht)). Berichte werden hier auf dem DENIS-Server aufbewahrt,
   sodass Sie den vom letzten Monat erneut öffnen, herunterladen oder drucken können, für einen Prüfer oder einen Kunden.
 
-<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->
+<!-- source-sha256: cfb4127cb448c39a55c023fe2823cada75356f0cf5bd72ea4e5c45e590580cef -->

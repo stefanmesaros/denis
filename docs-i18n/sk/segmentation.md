@@ -59,8 +59,10 @@ a ponecháva si súčasný popis; panel zariadenia ukazuje *vyriešenú* segment
 ## Politiky: politiky zón, zoznamy povolení a vaše pravidlá IT a OT
 
 **Politika** je jedného zo štyroch druhov, všetky uložené v tej istej tabuľke s revíziami pre optimistickú súbežnosť
-a históriou, do ktorej sa len pridáva (takže „politika 17 v revízii 3“ je trvalý odkaz a každá
-úprava, zmazanie či obnova sa vracia jedným kliknutím). Od 4.5 sa zóna nedá zmazať, kým ju pomenúva akákoľvek politika, zapnutá
+a históriou, do ktorej sa len pridáva (takže „politika 17 v revízii 3“ je trvalý odkaz a každá úprava či obnova sa dá
+vziať späť z jej histórie; zmazanie cez *Späť* v správe, ktorá po ňom nasleduje, 4.11.0, alebo neskôr cez `POST
+/api/zones/{id}/restore` alebo `/api/policies/{id}/restore`. Obnovená politika iba oznamuje, kým jej reakciu znova
+nenastavíte). Od 4.5 sa zóna nedá zmazať, kým ju pomenúva akákoľvek politika, zapnutá
 či nie (409):
 
 * **`zone_rule`** — „prevádzka zo zóny A do zóny B je povolená / zakázaná“, voliteľne len pre uvedené
@@ -68,8 +70,8 @@ a históriou, do ktorej sa len pridáva (takže „politika 17 v revízii 3“ j
   transporte). Na jednej strane je povolené `any`. `bidirectional: true` pokrýva oba
   smery jedným pravidlom.
 * **`allow_list`** — „tieto zariadenia komunikujú **len** s týmito protistranami a službami“: prípad kamier a
-  záznamníka, a to, čo raz vytvorí *zmrazenie správania zariadenia* (plánovaný doplnok, pozri „Čo ešte
-  nie je postavené“ nižšie). Protistrany môžu byť zariadenie, typ, štítok, CIDR, zóna (vrátane
+  záznamníka, a to, čo vytvára [zmrazenie správania zariadenia](#zmrazenie-pozorovaného-správania-zariadenia).
+  Protistrany môžu byť zariadenie, typ, štítok, CIDR, zóna (vrátane
   pseudozóny), `public`, `private` alebo `any`; každá položka môže vyžadovať aj **rolu** (spojenie
   otvoril subjekt, protistrana, alebo ktorýkoľvek), kontrolovanú len vtedy, keď je smer hrany
   potvrdený.
@@ -235,8 +237,9 @@ je bunka pre dôkaz o súlade: zakazujúce pravidlo alebo predvolená hranica dv
 nič neprešlo), *nič nezaznamenané* (prázdna — žiadne pravidlo, žiadna prevádzka) alebo **nepokryté** (šrafovaná sivá).
 
 **Nepokryté je jediný stav, ktorý sa oplatí čítať pozorne.** Prevádzka miestne ↔ miestne iná než dekódované
-priemyselné protokoly je viditeľná len tam, kde je zapnuté účtovanie východ-západ (Nastavenia → Rozhrania
-zachytávania; predvolene vypnuté). Dvojica zón tej istej lokality, ktorej jediným možným dôkazom je prevádzka východ-západ
+priemyselné protokoly je viditeľná len tam, kde je zapnuté účtovanie východ-západ (Nastavenia → Zachytávanie → Sieťové
+rozhranie; predvolene vypnuté). Dvojica zón tej istej lokality, ktorej jediným možným dôkazom je prevádzka
+východ-západ
 a ktorej lokalita ho nemá zapnutý, ukazuje *nepokryté* — nikdy *nič nezaznamenané* a nikdy *zamietnuté, nič
 nezaznamenané* — lebo DENIS naozaj nemá dôkaz ani jedným smerom. Záhlavie matice to hovorí
 jednoduchými slovami vždy, keď niektorá lokalita nie je pokrytá. Okno sa počíta ako pokryté iba vtedy, keď sa táto prevádzka zaznamenávala
@@ -256,7 +259,8 @@ Výber okna (1/7/30 dní) a úvaha o pokrytí a súlade vyššie platia rovnako 
 celú maticu aj zásuvku jednej bunky.
 
 Od 4.5 si každá bunka ponecháva **naposledy videné** hrany (do 200) a z porušení a neskontrolovaných hrán
-každé vlastných 200 najnovších, takže stav bunky v ľubovoľnom okne je ten, ktorý dáva celý prechod: stará hrana s nízkym číslom,
+každé vlastných 200 najnovších, od 4.11.0 pre každú dvojicu lokalít osobitne, takže stav bunky v ľubovoľnom okne, aj
+pre čitateľa jednej lokality, je ten, ktorý dáva celý prechod: stará hrana s nízkym číslom,
 ktorá je dnes stále aktívna, nikdy nevypadne kvôli novším riadkom. Odpoveď nesie `truncated: true`, keď sa prechod zastavil na
 svojom limite (2 000 000 hrán) a staršie hrany neboli preskúmané.
 
@@ -355,4 +359,4 @@ Zóny a politiky samy nič neblokujú. Napájajú blokovanie dvoma spôsobmi:
   DENIS, bráne, priemyselných (OT) zariadeniach ani sieťovej infraštruktúre a každá automatická akcia je časovo
   obmedzená a auditovaná. Pozri [Vynucovanie, automatizácia](enforcement.md#automatizácia).
 
-<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->
+<!-- source-sha256: f5497ccf9650d49c9b70fe2d9f50d59279d4cd9e8fa859fde3b53bbaeabb1573 -->

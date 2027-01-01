@@ -42,7 +42,7 @@ Mapovanie dynamického objektu je len adresa: nemá meno ani popis, takže nenes
 Zmena v konfigurácii FMC na zariadení nič nerobí, kým ju úloha nasadenia neprenesie, a **nasadenie nesie každú čakajúcu zmenu na zariadeniach, ktoré uvádza, nech ju urobil ktokoľvek, a ovplyvňuje každé zariadenie v ňom.** To je najdôležitejší fakt o sieťových skupinách a pravidlách na FMC a DENIS zaobchádza s nasadením ako so súčasťou akcie, nie ako s poznámkou pod čiarou:
 
 * **DENIS odmietne nasadiť, kým má niekto iný čakajúce zmeny.** Pred prvým zápisom prečíta čakajúce zmeny zariadení, ktoré ste uviedli (`deployabledevices` a `pendingchanges`, kto každú urobil), a odmietne, keď nejaká patrí inému účtu. Keď nedokáže prečítať, kto ich urobil, tiež odmietne. Číta ich znova tesne pred nasadením. Vaša vlastná skoršia nedokončená práca DENIS, urobená tým istým účtom FMC, sa nepočíta.
-* **Na nasadenie sa čaká.** DENIS spustí úlohu a dopytuje sa na jej stav najviac desať minút. Akcia zostáva počas čakania *pending* a kroky zaznamenávajú, ako dlho to trvalo.
+* **Na nasadenie sa čaká.** DENIS spustí úlohu a dopytuje sa na jej stav najviac desať minút, aj pri uvoľnení. Dialóg Reagovať, plán aj uvoľnenie to hovoria (4.11.0). Akcia zostáva počas čakania *pending* a kroky zaznamenávajú, ako dlho to trvalo.
 * **Nasadenie sa nikdy nepredpokladá.** Akcia je *v platnosti* len vtedy, keď úloha nahlásila úspech, uvedené zariadenia neukazujú nič čakajúce a konfigurácia sa prečíta tak, ako ju DENIS zapísal. Úloha, ktorá po skončení čakania stále beží alebo ktorej odpoveď sa stratila, necháva akciu *nepotvrdenú*: zostáva aktívna, vyprší ako každá iná a neskoršia kontrola alebo uvoľnenie ju vyrieši.
 * **Neúspešné nasadenie nezverejní nič.** DENIS zmaže svoje vlastné čakajúce objekty (netreba na to nasadenie, lebo nič nebolo nasadené). Akcia skončí ako *zlyhalo*. Ak je odmietnuté aj toto odstránenie, skončí ako *čiastočne použitá* a zostáva uvoľniteľná.
 * **Uvoľnenie** znova nasadí stiahnutie, keď sa niečo z akcie mohlo dostať na zariadenia (počíta sa nasadenie, ktoré skončilo bez použiteľnej odpovede). Uvoľnenie, ktoré potrebuje nasadenie, kým iný administrátor má čakajúce zmeny, **nič nezmení a zostáva aktívne**, hlasné, a skúša sa neskôr znova.
@@ -200,6 +200,8 @@ Zdokumentované podľa kódu; neskúšané na skutočnom FMC, pokiaľ sa vyšši
   FMC): skupina uvádza hostiteľa pod jeho novým menom.
 * **Osirelé objekty:** keď nasadenie odstráneného objektu zlyhá, objekt zostane v zozname ako „odstránenie nenasadené“
   a jeho opätovné odstránenie nasadenie zopakuje. Bez zoznamu zariadení sa pravidlo ani hostiteľ, ktorý je v skupine,
-  neodstráni.
+  neodstráni. Od 4.11.0 sa odstránenie odmietne, kým zmena, ktorú urobil DENIS (tohto objektu alebo inej akcie: FMC ukazuje
+  obe pod tou istou skupinou alebo politikou), čaká na nasadenie na zariadení, ktoré nie je v zozname konektora. Nasaďte na
+  toto zariadenie alebo ho pridajte a potom to skúste znova.
 
-<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->
+<!-- source-sha256: c88260b9582815b22544408461691c6c1edcc3bc3486190ce6aa342de27ba93e -->

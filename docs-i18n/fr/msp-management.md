@@ -40,9 +40,22 @@ Les mots sont vérifiés par ce DENIS quand vous appuyez sur *Autoriser* (la vé
 * **`dml3.`** (à partir de la 4.6.2) : les quatre mots couvrent **tout ce que contient le code, sauf son jeton à usage unique** : l’adresse à laquelle votre maître se connecte, l’autorité privée (son SHA-256 et l’endroit où elle est publiée), le nom et la clé du MSP, la liaison, l’expiration et les suggestions de l’invitation. Si les mots correspondent, l’adresse est celle que votre MSP a mise dans le code ; un code dont un élément a été modifié est refusé avec le code `words_mismatch`, comme des mots mal tapés, et rien n’est enregistré ni envoyé.
 * **`dml2.`** (4.4 à 4.6.1, et pour un client que le MSP a marqué comme exécutant un DENIS plus ancien) : les quatre mots couvrent la clé du MSP et la liaison, pas l’adresse. La console vous demande de comparer l’adresse avec celle que votre MSP vous lit.
 
-Le DENIS de votre MSP crée un code `dml3.` sauf si votre maître a signalé un DENIS antérieur à la 4.6.2 ou si votre MSP a demandé `dml2.` (4.10.0 ; auparavant, un client dont la version n’était pas connue recevait `dml2.`). Une fois que ce maître s’est appairé avec un MSP par un code `dml3.`, un code plus ancien (`dml2.`, ou un code de liaison `dml1.`) du même MSP ou pour la même liaison est refusé ici (`code_downgrade`), y compris après une déconnexion et après un appairage avec un autre MSP (ce maître se souvient de ses 32 derniers appairages de ce type), et la console du MSP n’en crée pas pour vous. **Un DENIS installé avec la 4.10.1 ou plus récente ne s’appaire qu’avec un code `dml3.`** : un code plus ancien est refusé avec `code_too_old`, dans la console et depuis le shell ; une installation qui existait avant continue d’accepter les anciens codes. Un DENIS antérieur à la 4.6.2 ne peut pas vérifier un code `dml3.` : sa console dit que le code n’est pas valide (ou, ouvert comme lien, ne reprend pas le code). À partir de la 4.6.2, un code d’une version plus récente que ce que connaît ce DENIS reçoit la réponse *Mettez DENIS à jour pour appairer avec ce code* (`newer_code`).
+Le DENIS de votre MSP crée un code `dml3.` sauf si votre maître a signalé un DENIS antérieur à la 4.6.2 ou si votre
+MSP a demandé `dml2.` (4.10.0 ; auparavant, un client dont la version n’était pas connue recevait `dml2.`). Une fois
+que ce maître s’est appairé avec un MSP par un code `dml3.`, un code plus ancien (`dml2.`, ou un code de liaison
+`dml1.`) du même MSP ou pour la même liaison est refusé ici (`code_downgrade`), y compris après une déconnexion et
+après un appairage avec un autre MSP (ce maître se souvient de ses 32 derniers appairages de ce type), et la console
+du MSP n’en crée pas pour vous. **À partir de la 4.11.0, un DENIS ne s’appaire qu’avec un code `dml3.`** (dans la
+4.10.1, cela valait pour les nouvelles installations) : un code plus ancien est refusé avec `code_too_old`, dans la
+console et depuis le shell. Une liaison établie avec un tel code continue de fonctionner. **À partir de la 4.11.0
+aussi, aucune nouvelle liaison ne va vers une adresse `http://` en clair** (`msp_link_plain_http`, sauf vers cette
+machine), même avec `--allow-plain-http` ; une liaison de ce type plus ancienne continue de fonctionner et la page
+Santé vous demande d’appairer à nouveau. Un DENIS antérieur à la 4.6.2 ne peut pas vérifier un code `dml3.` : sa
+console dit que le code n’est pas valide (ou, ouvert comme lien, ne reprend pas le code). À partir de la 4.6.2, un
+code d’une version plus récente que ce que connaît ce DENIS reçoit la réponse *Mettez DENIS à jour pour appairer avec
+ce code* (`newer_code`).
 
-**Avec un code de liaison (`dml1.` ; seulement sur une installation antérieure à la 4.10.1).**
+**Avec un code de liaison (`dml1.` ; seulement sur un DENIS antérieur à la 4.11.0, installé avant la 4.10.1).**
 
 1. Votre MSP vous donne un **code de liaison** (il commence par `dml1.`) et vous communique son **empreinte de clé** au téléphone ou en personne.
 2. Dans votre console, ouvrez **Réglages, MSP**, collez le code et appuyez sur *Vérifier le code*. La page affiche le nom du MSP, son adresse et l’empreinte de clé **lue dans le code**.
@@ -64,7 +77,7 @@ C’est vous qui choisissez ce que le MSP peut faire. Le rôle que le MSP donne 
 | Désactivé | Rien. Le miroir des appareils et des alertes (piloté par la liaison, 4.10.0, ou démarré avec `--report-to`) s’arrête aussi tant que le niveau est Désactivé (4.6.2), et ce qui se passe pendant ce temps n’est jamais envoyé plus tard. |
 | Lecture seule | Voir tout ce que montre la console, sauf les comptes, les jetons d’API et d’agent et la politique de connexion (4.10.1). En option, seulement certains de vos sites distants. |
 | Lecture et écriture (`configure`) | Voir aussi les comptes et les jetons (jamais un secret), et modifier les règles, les politiques, les zones, les intégrations, les alertes, les incidents, les rapports, la conservation, les canaux de notification, les réglages de vos sites et le mode de mise à jour de vos agents. Les secrets peuvent être écrits mais jamais lus. |
-| Accès complet | Gérer aussi les utilisateurs qui ne sont pas administrateurs, **créer des administrateurs**, émettre des jetons d’agent, **redémarrer et mettre à jour ce maître**, et, uniquement pour les actions que vous cochez, l’application des mesures. Chacune de ces opérations exige une preuve de second facteur auprès du MSP datant des 10 dernières minutes. |
+| Accès complet | Gérer aussi les utilisateurs qui ne sont pas administrateurs, **créer des administrateurs**, émettre des jetons d’agent, **redémarrer et mettre à jour ce maître**, **lire, enregistrer et supprimer les [fichiers de configuration](config-files.md) conservés de vos équipements, avec les mots de passe qu’ils contiennent** (4.11.0), et, uniquement pour les actions que vous cochez, l’application des mesures. Chacune de ces opérations exige une preuve de second facteur auprès du MSP datant des 10 dernières minutes. |
 
 **Les cases d’application des mesures** (bloquer un appareil, bloquer un flux, mettre en quarantaine, couper un port de commutateur, terminer des sessions) n’existent qu’en Accès complet et sont désactivées tant que vous ne les cochez pas. Un MSP avec une case cochée peut couper des appareils et du trafic de votre réseau. Chaque action nécessite aussi un connecteur configuré sous Réglages, Politique de réponse. Vous ne pouvez cocher que les actions que votre propre compte a le droit d’exécuter (4.10.1, `enforce_right_required`) ; une case déjà cochée peut rester, et décocher ne demande rien. **Limite de sites** (Lecture seule uniquement) : cochez les sites que le MSP peut voir ; le site propre du maître est masqué tant qu’une limite est active.
 
@@ -84,7 +97,11 @@ Abaisser le niveau, ne rien cocher, ajouter une limite de sites ou bloquer un te
 8. Donner à DENIS un moyen de modifier un commutateur, ou le lui retirer (4.6.2) : ajouter, modifier ou effacer la communauté d’écriture ou l’utilisateur d’écriture SNMPv3 d’un commutateur, retirer un commutateur qui en a un, ou lui donner une autre adresse, est refusé à tous les niveaux (`403`, `code` `msp_switch_write`). Votre administrateur confirme « DENIS ne peut plus annuler ses propres blocages sur ce commutateur » ; le MSP ne le fait jamais. Le MSP peut toujours ajouter des commutateurs que DENIS se contente de lire, et modifier leurs autres réglages. Le VLAN de quarantaine
    d’un commutateur et sa marque « testé » font partie de la quarantaine (4.10.1) : les modifier demande Full avec la case
    *quarantaine* et un second facteur récent (`403`, `code` `msp_enforce`, ou `401`, `code` `msp_stepup_required`).
-9. Lire des secrets stockés, ou déplacer un secret d’une installation à une autre. Cela inclut le fait de pointer une intégration vers une autre adresse en gardant sa clé enregistrée : l’adresse locale du fournisseur d’IA et l’adresse d’un connecteur doivent être envoyées à nouveau avec tous les identifiants, ou un administrateur d’ici le fait.
+9. Lire des secrets stockés, ou déplacer un secret d’une installation à une autre. (Un [fichier de
+   configuration](config-files.md) conservé n’est pas dans cette liste : en Accès complet, le MSP peut le télécharger,
+   avec tous les mots de passe qu’il contient.) Cela inclut le fait de pointer une intégration vers une autre adresse
+   en gardant sa clé enregistrée : l’adresse locale du fournisseur d’IA et l’adresse d’un connecteur doivent être
+   envoyées à nouveau avec tous les identifiants, ou un administrateur d’ici le fait.
 10. Changer l’endroit où ce maître envoie ses données (`--report-to`, `--backup-upstream`), ou, à partir de la 4.10.1,
     à qui les rapports planifiés sont envoyés par e-mail (`403`, `code` `msp_report_recipients`). Les rapports
     planifiés ne passent pas non plus par un canal e-mail que le MSP a ajouté ou redirigé. Regardez une fois les
@@ -140,7 +157,15 @@ Sur la page d’opérateur du MSP, sous les clients : **Envoyer des règles aux 
 
 Nouveau en 4.5. Un MSP peut envoyer la **définition** d’une liste de menaces (voir [Listes de menaces](threat-lists.md)) à des clients choisis : d’où elle vient (une adresse web, une collection TAXII ou un flux MISP), comment elle est lue, ce que fait une correspondance, à quelle fréquence elle est récupérée. La liste devient une **liste gérée** chez le client : le client la voit, marquée *Envoyée par <MSP>*, et ne peut pas changer sa source. La même règle que pour les règles s’applique : le MSP ne fait qu’envoyer ; **chaque décision appartient au client.**
 
-* **Le consentement est celui des règles** (*Règles de votre MSP* : *Non autorisé*, *Me demander*, *Prendre les nouvelles tout de suite*). *Non autorisé* refuse un envoi, même en simple vérification. *Me demander* le garde comme **offre** dans Réglages, Listes de menaces, qu’un administrateur du client accepte ou refuse (un technicien ayant le rôle d’administrateur peut seulement la refuser, exactement comme pour les règles, et cela figure dans le journal d’audit). Tant que le consentement est *Non autorisé*, une offre qui attend encore n’est pas traitée par la liaison ; un administrateur chez le client le peut toujours. *Prendre les nouvelles tout de suite* prend les **nouvelles** listes aussitôt (désactivées) ; la modification d’une liste que le client a **activée** attend elle aussi comme offre, comme le remplacement d’une règle, de sorte que rien ne change dans une liste en service sans le client.
+* **Le consentement est celui des règles** (*Règles de votre MSP* : *Non autorisé*, *Me demander*, *Prendre les
+  nouvelles tout de suite*). *Non autorisé* refuse un envoi, même en simple vérification. *Me demander* le garde comme
+  **offre** sous Réglages, Données, Sources de listes de menaces, qu’un administrateur du client accepte ou refuse (un
+  technicien ayant le rôle d’administrateur peut seulement la refuser, exactement comme pour les règles, et cela
+  figure dans le journal d’audit). Tant que le consentement est *Non autorisé*, une offre qui attend encore n’est pas
+  traitée par la liaison ; un administrateur chez le client le peut toujours. *Prendre les nouvelles tout de suite*
+  prend les **nouvelles** listes aussitôt (désactivées) ; la modification d’une liste que le client a **activée**
+  attend elle aussi comme offre, comme le remplacement d’une règle, de sorte que rien ne change dans une liste en
+  service sans le client.
 * **Elle arrive désactivée.** Rien n’est récupéré tant que le client n’active pas la liste. Une liste envoyée n’autorise jamais une adresse à l’intérieur du réseau du client, n’autorise jamais le http en clair, et ne peut pas être réglée pour bloquer d’elle-même : *alerter* et *préparer un blocage à approuver* peuvent être envoyés, le blocage automatique (Expérimental) reste le choix du client.
 * **Aucun identifiant, jamais.** Une définition n’a aucun champ pour une clé, un jeton ou un mot de passe, et une définition qui a un champ qui en a l’air est refusée (`push_list_credential`) sur la console du MSP et à nouveau chez le client. Une adresse web avec une requête ou un fragment est aussi refusée, parce qu’une clé y voyagerait en clair (`push_list_url_query`). Les clés et jetons vont dans l’identifiant, jamais dans l’adresse ni dans la note : l’adresse et la note d’une définition sont stockées telles quelles, non scellées. Le client saisit son propre identifiant **à la main** sur sa page Listes de menaces ; il est scellé sur cette installation, envoyé uniquement à l’adresse de la liste et jamais affiché, exporté, mis dans un paquet de support ni renvoyé au MSP (le MSP apprend seulement si un identifiant est défini). Quand un envoi ultérieur déplace la liste vers un **autre serveur**, l’identifiant défini pour l’ancien est supprimé et la liste désactivée, de sorte qu’un identifiant saisi pour un serveur n’est jamais envoyé à un autre parce qu’un MSP l’a demandé.
 * **Ce que le client peut toujours faire :** l’activer et la désactiver, définir ou retirer l’identifiant, l’actualiser, la supprimer. Pas changer l’adresse, l’action ou la planification. Supprimer une liste relève du client seul : ce n’est pas accessible par la liaison de gestion (le MSP reprend ses propres listes par leur clé).
@@ -155,7 +180,16 @@ Sur la page d’opérateur du MSP, sous *Envoyer des règles aux clients* : **En
 
 ### Notifications
 
-Les actes du MSP sont annoncés aussitôt à tous les canaux de notification activés (le filtre de score d’un canal ne les masque pas) et écrits dans le journal d’audit sous `msp.notified` : un compte créé, ou un mot de passe réinitialisé, par le MSP ; le niveau, les cases ou la limite de sites modifiés (par l’un ou l’autre côté) ; une demande en attente de votre approbation ; une demande d’application de mesure qui a été exécutée. Chacun d’eux se trouve dans la cloche et dans le journal d’audit. L’envoi vers les canaux est limité à cinq par type toutes les dix minutes : ceux au-delà de la limite vont seulement dans la cloche, regroupés en une ligne par dix minutes (« répété n fois »), et sont comptés dans le prochain message envoyé. Un compte administrateur créé par le MSP est toujours envoyé. Depuis la 4.10.1, un compte promu, activé ou lié à l’authentification unique par le MSP est annoncé de la même façon. Si la liaison est coupée pendant que le MSP crée un compte, le compte est désactivé dès qu’il est enregistré.
+Les actes du MSP sont annoncés aussitôt à tous les canaux de notification activés (le filtre de score d’un canal ne
+les masque pas) et écrits dans le journal d’audit sous `msp.notified` : un compte créé, ou un mot de passe
+réinitialisé, par le MSP ; le niveau, les cases ou la limite de sites modifiés (par l’un ou l’autre côté) ; une
+demande en attente de votre approbation ; une demande d’application de mesure qui a été exécutée (depuis la 4.11.0, ni
+un plan, ni une demande que DENIS a refusée). Chacun d’eux se trouve dans la cloche et dans le journal d’audit.
+L’envoi vers les canaux est limité à cinq par type toutes les dix minutes : ceux au-delà de la limite vont seulement
+dans la cloche, regroupés en une ligne par dix minutes (« répété n fois »), et sont comptés dans le prochain message
+envoyé. Un compte administrateur créé par le MSP est toujours envoyé. Depuis la 4.10.1, un compte promu, activé ou lié
+à l’authentification unique par le MSP est annoncé de la même façon. Si la liaison est coupée pendant que le MSP crée
+un compte, le compte est désactivé dès qu’il est enregistré.
 
 L’application automatique des mesures qu’un technicien a activée pour une politique prend fin aussi avec la liaison : elle est retirée quand le MSP est déconnecté, dissocié ou abaissé sous Accès complet, de sorte que vous devez l’activer à nouveau vous-même.
 
@@ -178,6 +212,8 @@ Le miroir est la copie de votre liste d’appareils et de vos alertes conservée
 3. **Sinon** rien, et la page dit pourquoi.
 
 *Réglages, MSP* montre une ligne *Miroir* avec *Activer le miroir* (votre mot de passe : cela donne davantage au MSP) ou *Désactiver le miroir* (tout administrateur, sans mot de passe, le prochain envoi est arrêté). Depuis un shell : `denis msp-link mirror on|off`, et `denis msp-link status` affiche une ligne de miroir (dans la mesure où un shell peut le savoir : il ne connaît ni les options de démarrage du service ni sa dernière copie). `GET /api/msp-link` a l’objet `mirror` avec `wanted`, `source` (`start_option` ou `link`), `state`, `reason`, `address` (schéma, hôte et port seulement), `last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`, `alerts_refused` (depuis la 4.10.1 : les alertes que le MSP a répondu ne pas avoir prises, en général parce qu’il ne connaît pas l’appareil), `error` et `choice` (`on`, `off`, `absent`) ; `PUT /api/msp-link/mirror` prend `{on, password}`.
+
+**Quand le MSP n’a pas de place pour un appareil (4.11.0).** Le MSP nomme les appareils qu’il n’a pas pris (une limite d’appareils ou de sites). Le DENIS du client les propose de nouveau à chaque cycle et lit pour cela toute sa liste d’appareils. Leurs alertes attendent l’appareil jusqu’à un jour (compté de nouveau après un redémarrage), puis sont comptées dans `alerts_refused` ; les alertes des autres appareils continuent. Faites de la place chez le MSP pour y mettre fin.
 
 | `state` / `reason` | Ce que cela signifie |
 | --- | --- |
@@ -263,7 +299,11 @@ Un changement fait avec `denis operator ...` pendant que DENIS tourne est vu à 
 
 La console d’un client exécute des pages servies par le maître du client. Si ce maître est un jour pris en main, ces pages s’exécutent dans le navigateur de votre technicien. DENIS recommande donc de servir les consoles des clients sur un **domaine séparé** de votre propre console (`portal.example` à côté de `denis.example`), avec :
 
-* un **certificat générique** pour `*.portal.example`. DENIS n’obtient pas de certificats. Donnez à la console un certificat dont les noms incluent l’adresse propre de la console et `*.portal.example` (`--tls-cert` et `--tls-key`, ou *Réglages, Certificat HTTPS* ; l’autorité locale générée ne couvre que les noms propres de la console), ou terminez TLS dans un proxy inverse qui détient le certificat générique et transmet l’en-tête `Host` d’origine (voir [Déploiement](deployment.md#accéder-à-linterface-en-sécurité-https-est-activé-par-défaut)) ;
+* un **certificat générique** pour `*.portal.example`. DENIS n’obtient pas de certificats. Donnez à la console un
+  certificat dont les noms incluent l’adresse propre de la console et `*.portal.example` (`--tls-cert` et `--tls-key`,
+  ou *Réglages, Connexion et sécurité, Certificat HTTPS* ; l’autorité locale générée ne couvre que les noms propres de
+  la console), ou terminez TLS dans un proxy inverse qui détient le certificat générique et transmet l’en-tête `Host`
+  d’origine (voir [Déploiement](deployment.md#accéder-à-linterface-en-sécurité-https-est-activé-par-défaut)) ;
 * un **enregistrement DNS générique** `*.portal.example` pointant vers cette écoute ;
 * le domaine défini sur la page d’opérateur, *Domaine du portail*, ou `denis msp portal --domain portal.example`.
 
@@ -309,7 +349,7 @@ Depuis un shell, avec le même effet :
 ```
 denis msp defaults set --ingest-url https://msp.example:9000 [--ca-sha256 <hex> --ca-url https://msp.example:8443]
 denis msp defaults show
-denis msp customer add acme --name "Acme" --host acme.portal.example --invite
+denis msp customer add acme --name "Acme" --host acme.portal.example
 denis msp customer invite acme [--replace] [--address https://denis.acme.example:8443] [--code dml3|dml2]
 denis msp customer list
 denis msp customer status acme
@@ -323,17 +363,26 @@ pages ont tourné sous ce nom dans les navigateurs de vos techniciens. Le même 
 un client retiré puis ajouté de nouveau est un nouveau client et a besoin d’un nouveau nom. Le nom d’un client qui ne
 s’est jamais connecté est de nouveau libre.
 
+`customer add` crée de lui-même une invitation à partir de la 4.11.0 (`--invite` est toujours accepté et ne change
+rien). Avant, il affichait l’ancien code de liaison `dml1.` sauf si `--invite` était donné : un script qui lit sa
+sortie trouve maintenant un code `dml3.` et les quatre mots. Si le client relaie déjà avec `--report-to` et que vous
+réutilisez son identifiant de relais, ce jeton est remplacé quand le client accepte l’invitation ; donnez plutôt à la
+liaison de gestion son propre identifiant (`--relay-id acme-link`) pour que les deux continuent de fonctionner.
+
 Les deux affichent les quatre mots, l’empreinte longue, le code (et un lien quand `--address` est donné).
 
 **Quel code (4.6.2 ; 4.10.0).** Une invitation est un code `dml3.`, dont les quatre mots couvrent aussi l’adresse qu’il contient, de sorte qu’on ne demande pas au client de la comparer. Depuis la 4.10.0, c’est aussi le cas quand la version du client n’est pas connue (un nouveau client, ou un client qui ne s’est jamais connecté) ; auparavant, un tel client recevait `dml2.`. Un client qui a signalé un DENIS antérieur à 4.6.2 reçoit de lui-même un code `dml2.` ; pour un nouveau client dont vous savez qu’il exécute de la 4.4 à la 4.6.1, cochez *Ce client exécute un DENIS antérieur à 4.6.2* (`--code dml2`) : lisez alors aussi l’adresse au client (l’invitation l’affiche). Un DENIS plus ancien à qui l’on donne un code `dml3.` dit que le code n’est pas valide, ou ne le reprend pas depuis le lien. Dans l’API, `code: "auto"` garde son nom ; seul son sens pour une version inconnue a changé. Un code `dml2.` est refusé pour un client qui peut vérifier `dml3.` (`dml3_required`). Le tableau des clients montre la version de la dernière invitation de chaque client.
 
-**L’ancien code, toujours disponible.** Sur la page d’opérateur (`/operator.html`), en tant qu’administrateur du locataire par défaut avec un second facteur prouvé au cours des 10 dernières minutes : *Administrer vos clients, Ajouter un client* ; ou depuis un shell :
-
-```
-denis msp customer add acme --name "Acme" --host acme.portal.example --url https://msp.example:9000
-```
-
-Les deux affichent le **code de liaison** une fois, et l’**empreinte de clé**. Donnez le code à l’administrateur du client (il contient un secret), et **lisez-lui l’empreinte au téléphone ou en personne** : il la compare avant d’appairer. `--ca-sha256` nomme une autorité privée que les clients doivent approuver ; l’adresse qui la publie est le réglage *Adresses pour les invitations* enregistré. Si le client relaie déjà avec `--report-to` et que vous réutilisez son identifiant de relais, aucun nouveau code n’est créé (son jeton est conservé) ; donnez plutôt à la liaison de gestion son propre identifiant (`--relay-id acme-link`) pour que le relais et le canal gardent chacun leur jeton.
+**L’ancien code** est réservé à un client sous DENIS 4.10 ou plus ancien : à partir de la 4.11.0, un client s’appaire
+avec une invitation (`dml3.`) et refuse celui-ci. Sur la page d’opérateur (`/operator.html`), en tant
+qu’administrateur du locataire par défaut avec un second facteur prouvé au cours des 10 dernières minutes :
+*Administrer vos clients, Ajouter un client* (le shell ne crée que des invitations à partir de la 4.11.0). Elle
+affiche le **code de liaison** une fois, et l’**empreinte de clé**. Donnez le code à l’administrateur du client (il
+contient un secret), et **lisez-lui l’empreinte au téléphone ou en personne** : il la compare avant d’appairer. Ce
+code ne peut pas nommer une autorité privée : utilisez pour cela une invitation (`dml2.` ou `dml3.`). Si le client
+relaie déjà avec `--report-to` et que vous réutilisez son identifiant de relais, aucun nouveau code n’est créé (son
+jeton est conservé) ; donnez plutôt à la liaison de gestion son propre identifiant (`acme-link`) pour que le relais et
+le canal gardent chacun leur jeton.
 
 Donnez ensuite à chaque technicien un rôle sur le client (`denis msp customer grant alex acme editor`, ou *Qui peut l’ouvrir* sur la page d’opérateur) : `viewer`, `editor` ou `admin`. Le rôle ne fait que restreindre ce que le client a accordé.
 
@@ -376,7 +425,10 @@ La console propre du client décide, en relisant les réglages de la liaison à 
 * Une signature prouve que le maître du MSP a affirmé l’identité d’un technicien, pas qu’une personne précise était au clavier. Votre journal d’audit prouve que le MSP a demandé.
 * Un client hors ligne ne peut pas être modifié, et les demandes ne sont pas mises en file.
 * Les consoles de clients ne s’emboîtent pas : un MSP ne peut pas gérer un client qui est lui-même le client distant d’un MSP, et une chaîne de revendeurs n’est pas construite.
-* Les gros envois (plus de 2 Mio) sont refusés : faites-les dans la console propre du client.
+* Les gros envois (plus de 2 Mio) sont refusés : faites-les dans la console propre du client. La seule exception, à
+  partir de la 4.11.0 des deux côtés, est un [fichier de configuration](config-files.md) jusqu’à 8 Mo (8 Mio), un seul
+  à la fois par client ; vers un client plus ancien, il est refusé avec `413` et le `code`
+  `upload_needs_newer_customer`.
 * Un seul MSP par client, et seulement le locataire par défaut du client.
 * Les assistants IA (MCP, Expérimental) ne passent jamais par le canal de gestion. L’administrateur propre du client active MCP et crée le jeton de l’assistant dans la console du client ; un assistant lit un client par conversation, avec le jeton de ce client. Un technicien peut lire les réglages MCP, lister et vérifier les fichiers d’appel et désactiver MCP (niveau Administration), jamais l’activer ni exporter les fichiers ([Assistants IA (MCP)](mcp.md)).
 * Le bouton « Autoriser la gestion » en un clic, prévu à la conception pour un client qui relaie déjà avec `--report-to`, n’est pas construit : un tel client s’appaire avec un nouveau code de liaison comme n’importe quel autre.
@@ -396,7 +448,10 @@ Le client sert sa propre console et fait fonctionner sa propre API, le MSP n’a
 * Le nombre de demandes qu’une liaison de gestion peut apporter en une minute est limité, à partir de la 4.10.1 aussi pour les lectures (`429`, `code` `msp_rate_limited`).
 * Le canal est ouvert par le client, signé par le MSP (Ed25519) avec une fenêtre de relecture de deux minutes, un ensemble de nonces, une empreinte du corps et un identifiant de liaison qui doit correspondre. Une trame qui échoue à l’une de ces vérifications n’est jamais exécutée. Une demande de modification exige aussi son reçu dans la base du client (conservé une heure), elle n’est donc acceptée qu’une fois, y compris à travers un redémarrage et un changement de nœud actif (le reçu prouve l’acceptation, pas que la modification a été faite : voir Haute disponibilité).
 * Chaque route de la console du client a une classe (Lecture, Configuration, Administration, Application ou Jamais) ; un test d’exhaustivité fait échouer la compilation quand une route n’en a pas, et une route sans classe est refusée à l’exécution.
-* Les secrets scellés ne quittent jamais le client : aucune API ne les renvoie.
+* Les secrets scellés ne quittent jamais le client : aucune API ne les renvoie. Les [fichiers de
+  configuration](config-files.md) conservés, eux, le quittent quand un technicien en Accès complet en télécharge un :
+  chaque téléchargement exige un second facteur des 10 dernières minutes et est dans le journal d’audit du client
+  avant que le fichier soit envoyé.
 * Si le maître du MSP est pris en main, un attaquant peut faire, à chaque client, ce que ce client a autorisé, tant qu’il est en ligne et dans les limites de débit, et chaque acte apparaît dans le journal d’audit et la bannière de ce client. Le client peut se déconnecter localement et se rétablir, parce que ses administrateurs, sa politique de connexion, son journal d’audit et ses sauvegardes ne peuvent pas être touchés à distance.
 * Si le maître d’un client est pris en main, il peut mentir au MSP (comme il l’a toujours pu) et servir des pages hostiles au technicien, ce que contiennent le domaine de portail séparé, les cookies `__Host-` et la politique de contenu du proxy.
 
@@ -416,4 +471,4 @@ Voir aussi [Sécurité](security.md#gestion-par-un-msp) et [Déploiement](deploy
 | `denis msp-link mirror on\|off` | client | Le miroir des appareils et des alertes chez le MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | les deux | Désactiver la fonction pour le processus |
 
-<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->
+<!-- source-sha256: c8414c2dcee76c91b4121d03d2de85eea9993e332e715fcf0d68c07f0cabf5a8 -->

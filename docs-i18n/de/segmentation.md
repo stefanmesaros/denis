@@ -59,8 +59,11 @@ und behält seine jetzige Bezeichnung; das Gerätepanel zeigt die *ermittelte* S
 ## Richtlinien: Zonenrichtlinien, Positivlisten und Ihre IT- und OT-Regeln
 
 Eine **Richtlinie** ist eine von vier Arten, alle in derselben Tabelle gespeichert, mit Revisionen bei optimistischer Nebenläufigkeit
-und einem nur anhängenden Verlauf (sodass „Richtlinie 17 in Revision 3“ ein dauerhaftes Zitat ist und jede
-Bearbeitung, Löschung oder Wiederherstellung mit einem Klick rückgängig gemacht wird). Seit 4.5 kann eine Zone nicht gelöscht werden, solange eine Richtlinie sie nennt, ob eingeschaltet
+und einem nur anhängenden Verlauf (sodass „Richtlinie 17 in Revision 3“ ein dauerhaftes Zitat ist und jede Bearbeitung
+oder Wiederherstellung aus ihrem Verlauf zurückgenommen werden kann; eine Löschung mit *Rückgängig* in der Meldung,
+die darauf folgt, 4.11.0, oder später mit `POST /api/zones/{id}/restore` oder `/api/policies/{id}/restore`. Eine
+wiederhergestellte Richtlinie benachrichtigt nur, bis Sie ihre Reaktion erneut festlegen). Seit 4.5 kann eine Zone
+nicht gelöscht werden, solange eine Richtlinie sie nennt, ob eingeschaltet
 oder nicht (409):
 
 * **`zone_rule`** — „Datenverkehr von Zone A nach Zone B ist erlaubt / verboten“, optional nur für aufgeführte
@@ -68,8 +71,9 @@ oder nicht (409):
   Transport ab). `any` ist auf einer Seite erlaubt. `bidirectional: true` deckt beide
   Richtungen mit einer Regel ab.
 * **`allow_list`** — „diese Geräte sprechen **nur** mit diesen Gegenstellen und Diensten“: der Fall
-  Kameras-zum-Rekorder, und was das *Einfrieren des Verhaltens eines Geräts* (eine geplante Ergänzung, siehe „Was noch nicht
-  gebaut ist“ unten) einmal erzeugen wird. Gegenstellen können ein Gerät, Typ, Tag, CIDR, eine Zone (auch eine
+  Kameras-zum-Rekorder, und was das [Einfrieren des Verhaltens eines
+  Geräts](#das-beobachtete-verhalten-eines-geräts-einfrieren) erzeugt. Gegenstellen können ein Gerät, Typ, Tag, CIDR,
+  eine Zone (auch eine
   Pseudo-Zone), `public`, `private` oder `any` sein; jeder Eintrag kann auch eine **Rolle** verlangen (das Subjekt
   hat die Verbindung geöffnet, die Gegenstelle, oder eines von beiden), nur geprüft, wenn die Richtung der Kante
   bestätigt ist.
@@ -236,7 +240,9 @@ die Zelle für den Compliance-Nachweis: Eine Sperrregel oder ein Grenzstandard d
 Zeitfenster ist nichts übergegangen), *nichts beobachtet* (leer — keine Regel, kein Verkehr) oder **nicht abgedeckt** (grau schraffiert).
 
 **Nicht abgedeckt ist der eine Zustand, den man sorgfältig lesen sollte.** Lokal-zu-lokal-Verkehr außer dekodierten
-industriellen Protokollen ist nur sichtbar, wo die Ost-West-Erfassung eingeschaltet ist (Einstellungen → Erfassungsschnittstellen; standardmäßig aus). Ein Zonenpaar am selben Standort, dessen einzig mögliche Belege Ost-West-Verkehr sind
+industriellen Protokollen ist nur sichtbar, wo die Ost-West-Erfassung eingeschaltet ist (Einstellungen → Erfassung →
+Netzwerkschnittstelle; standardmäßig aus). Ein Zonenpaar am selben Standort, dessen einzig mögliche Belege
+Ost-West-Verkehr sind
 und dessen Standort sie nicht eingeschaltet hat, zeigt *nicht abgedeckt* — nie *nichts beobachtet* und nie *verweigert,
 nichts beobachtet* —, weil DENIS tatsächlich keine Belege in die eine oder andere Richtung hat. Die Kopfzeile der Matrix sagt das in
 klaren Worten, wann immer ein Standort nicht abgedeckt ist. Ein Zeitraum gilt nur dann als abgedeckt, wenn dieser Verkehr
@@ -256,7 +262,9 @@ Die Wahl des Zeitfensters (1/7/30 Tage) und die oben beschriebene Überlegung zu
 die volle Matrix und die Schublade einer Zelle gleichermaßen.
 
 Seit 4.5 behält jede Zelle die **zuletzt gesehenen** Kanten (bis 200) und von den Verstößen und den ungeprüften Kanten
-jeweils die eigenen neuesten 200, sodass der Zustand einer Zelle in jedem Fenster der ist, den der ganze Scan liefert: Eine alte Kante mit niedriger Nummer,
+jeweils die eigenen neuesten 200, seit 4.11.0 für jedes Standortpaar einzeln, sodass der Zustand einer Zelle in jedem
+Fenster, und für jemanden, der nur einen Standort liest, der ist, den der ganze Scan liefert: Eine alte Kante mit
+niedriger Nummer,
 die heute noch aktiv ist, wird nie von neueren Zeilen verdrängt. Die Antwort trägt `truncated: true`, wenn der Scan an
 seiner Grenze (2.000.000 Kanten) stoppte und ältere Kanten nicht angesehen wurden.
 
@@ -355,4 +363,4 @@ Zonen und Richtlinien blockieren von selbst nichts. Sie fließen auf zwei Arten 
   selbst, dem Gateway, industriellen (OT) Geräten oder Netzwerkinfrastruktur, und jede automatische Aktion ist zeitlich
   begrenzt und protokolliert. Siehe [Durchsetzung, Automatisierung](enforcement.md#automatisierung).
 
-<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->
+<!-- source-sha256: f5497ccf9650d49c9b70fe2d9f50d59279d4cd9e8fa859fde3b53bbaeabb1573 -->

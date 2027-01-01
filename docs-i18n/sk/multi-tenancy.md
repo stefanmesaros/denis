@@ -115,7 +115,8 @@ hash, takže to DENIS za vás urobiť nemôže.
 budete istí. Na inštalácii s PostgreSQL (`--database-url`, experimentálne) zruší schému a rolu tenanta so všetkým, čo
 v nich je, natrvalo. `default` sa odstrániť nedá. Od 4.10.1 sa premenujú aj priečinky tenanta (jeho zálohy a zálohy
 jeho agentov, na každom mieste pre zálohy), na `acme.deleted-<time>`; miesto, ktorého disk tam nie je, sa pomenuje a
-jeho vyčistenie zostáva na vás. Odstránenie je v auditnom zázname inštalácie (`tenant.delete`).
+jeho vyčistenie zostáva na vás. Odstránenie je v auditnom zázname inštalácie (`tenant.delete`; to, ktoré zlyhalo v
+polovici, je `tenant.delete_failed`, 4.11.0).
 
 Keď akcie vynucovania tenanta na jeho zariadeniach ešte platia (blokovania, karantény, porty), DENIS ich po odstránení
 tenanta nikdy neuvoľní, preto sa príkaz od 4.10.1 zastaví a žiada, aby ste si vybrali:
@@ -259,7 +260,8 @@ funguje, ale tieto obmedzenia sa začínajú prejavovať.
   každom spustení a po každej aktualizácii. Automatická záloha urobená pred aktualizáciou pokrýva databázu
   **každého** tenanta a automatický návrat obnoví všetky (novšie súbory sa ponechajú vedľa nich), takže starý program
   nikdy nenarazí na databázu, ktorú odmietne.
-* **Zdieľané obmedzovače.** Brána kontroly hesla (Argon2) a tlmenie na nesprávne tokeny agentov (podľa zdrojovej
+* **Zdieľané obmedzovače.** Brána kontroly hesla (Argon2; najviac štyri kontroly naraz, jedno miesto vyhradené pre
+  ľudí, ktorí sú už prihlásení) a tlmenie na nesprávne tokeny agentov (podľa zdrojovej
   adresy) sú zdieľané, takže prihlasovacia búrka alebo hádanie tokenov jedného tenanta môže spomaliť alebo
   zablokovať iného. Samotný príjem agentov má pre každého tenanta zámky spracovania, súbežnosť, rýchlosť požiadaviek a
   kvótu záloh (vyššie).
@@ -318,4 +320,4 @@ za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v nej vedie sem.
   pár lokalít: MSP s viacerými zákazníkmi alebo jedna firma s viacerými pobočkami.
 * Koľko nahratých záloh každého zákazníka si táto inštalácia ponecháva: najprv najnovšiu z každého dňa, potom ďalšie (4.10.1); čo je nad počet, sa odstráni automaticky. Dôležité iba, keď sem zákazníci posielajú zálohy.
 
-<!-- source-sha256: c90cd1460945bb6e14a769fea5fba2d8e9d3fee8aa26b276112091ce16857bf6 -->
+<!-- source-sha256: 06dc3c4fe1def62abd29c6267f03325951e8c8cb79858a37d12a60e282a145be -->

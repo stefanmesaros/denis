@@ -88,7 +88,7 @@ In FDM, *Objects → Networks* (filter on `denis-`), remove the member from your
 ## Limits
 
 * IPv4 only.
-* A change is in force only after the deployment, minutes later. The time limit of an action starts when the deployment has finished, so a short limit is still a real one, but choose at least several minutes.
+* A change is in force only after the deployment, minutes later, and so is a release. The Respond dialog, the plan and the release say so (4.11.0). The time limit of an action starts when the deployment has finished, so a short limit is still a real one, but choose at least several minutes.
 * Block device and quarantine do nothing until **your own** access rule refers to the group.
 * A flow rule stops new connections; open connections stay open. It does not stop traffic inside one subnet.
 

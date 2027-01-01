@@ -24,7 +24,7 @@ source card). What was checked, and against what, is in [what was verified](nac/
 |---|---|---|---|---|
 | **MDM** | Intune, Jamf Pro | exists and is fresh | Intune reports it as not compliant (a device Intune has not judged yet, or that is in its grace period, is not counted) | computers, laptops, mini PCs, thin clients, phones, tablets |
 | **Directory** | Entra ID, Active Directory | exists and is fresh | the Entra record is only *registered*, not joined | computers, laptops, mini PCs, thin clients, servers, virtual machines, database servers, hypervisors |
-| **Vulnerability scanning** | Nessus / Tenable.io | the scanner has a recent scan of the device's address | the newest scan is older than the limit (30 days by default) | every device with an address, except industrial devices (below) |
+| **Vulnerability scanning** | Nessus / Tenable.io | the scanner has a recent scan of the device's address, also one that found nothing (4.11.0) | the newest scan is older than the limit (30 days by default) | every device with an address, except industrial devices (below) |
 | **Endpoint protection (EDR)** | Microsoft Defender for Endpoint | exists, fresh and onboarded | the sensor is not active | computers, laptops, mini PCs, thin clients, servers, virtual machines, database servers |
 
 Cloud inventory (Azure, AWS, GCP) is shown as context on a device but is not a control. A device's
@@ -69,7 +69,7 @@ Judged in this order; the first that applies wins.
 |---|---|
 | **n/a** | the control does not apply to this kind of device (a camera has no MDM) |
 | **Off** | no tool for this control is switched on, or none of them manages this device's platform |
-| **Unknown** | every switched-on tool for the control is out of date (nothing synced for twice its interval plus an hour) or has never synced. The cell says since when |
+| **Unknown** | every switched-on tool for the control is out of date (nothing synced for twice its interval plus an hour) or has never synced. The cell says since when. For scanning also when the scanner has the device but gives no date of the scan (4.11.0): importing the same result again does not make the scan a recent one |
 | **Covered** | a fresh tool has a record that matches the device |
 | **Failing** | covered, but the tool says something is wrong (see the table above). Where several tools match (Intune and Jamf), any Covered wins |
 | **Exempt** | an administrator accepted the risk of the finding this cell would raise, so the cell is shown as such and counted on its own |
@@ -161,8 +161,10 @@ device that was switched off is not a fixed device. (Without a work item, a find
 seen for a week resolves as before.) Since 4.5 also: a work item checked against the register is verified only while its device is online
 (an offline device stays *pending*, as the behaviour check already did); since 4.10.1 a behaviour check of a contact
 with another local device is verified only when DENIS recorded traffic of the device with local devices in the last
-day, because traffic to the internet says nothing about it; a banner read that brings nothing back while
-the banner port is still open (a timeout) keeps the banners read before, so `eol_software`, `kev_software` and the
+day, because traffic to the internet says nothing about it; since 4.11.0 the days of a behaviour check count only the time
+in which the device was online and DENIS recorded its traffic, and a rescan of an address the device no longer has proves
+nothing (it is repeated at the new one); a banner read that brings nothing back while
+the banner port is still open (a timeout) keeps the banners read before, so `eol_software`, `kev_software`, `ai_server_open` and the
 like do not resolve on a failed read; and a device with several known-exploited CVEs has one `kev_software` instance
 per CVE (each opens and is fixed on its own; the instances of 4.4 and earlier, one per device, resolve once and the
 per-CVE ones open in their place). The Findings page's "since" is the start of the oldest open instance of that

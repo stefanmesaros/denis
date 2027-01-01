@@ -73,7 +73,7 @@ Comportamientos que son datos del fabricante no demostrados (marcados como **[ve
 * Solo se edita el libro de direcciones **global**.
 * El tráfico entre dos dispositivos de la misma subred no pasa por el cortafuegos, y ninguna política en él lo detiene.
 * La colocación de la política es solo la primera posición del par de zonas. No se ofrece ningún otro punto de anclaje.
-* La candidata es compartida: mientras DENIS mantiene el bloqueo nadie más puede hacer commit, y lo mantiene lo que dura el cambio (de segundos a uno o dos minutos en un commit lento).
+* La candidata es compartida: mientras DENIS mantiene el bloqueo nadie más puede hacer commit, y lo mantiene lo que dura el cambio (de segundos a uno o dos minutos en un commit lento). Una liberación también hace commit. El cuadro Responder, el plan y la liberación lo dicen (4.11.0).
 * En un clúster de chasis, el commit va a todo el clúster; DENIS no mira los nodos.
 * NAT: Junos compara las políticas después del NAT estático y de destino y antes del NAT de origen.
 
@@ -137,4 +137,4 @@ Documentado a partir del código; no probado en un SRX.
   confirmación, el SRX todavía puede revertir el cambio; hasta que pase ese tiempo, la comprobación responde «no
   determinable».
 
-<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->
+<!-- source-sha256: c16a8c8c89ff6e0cba332541eef4647b10b5b5dc05d2a42891afdf89f788ce41 -->

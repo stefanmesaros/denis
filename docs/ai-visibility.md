@@ -329,5 +329,8 @@ How it works, and what it does not do:
   evidence. Where the answer proves that no password was asked (Ollama has no sign-in and answered an anonymous
   request), the alert says: **AI server without a password reachable from the internet**. Where DENIS named the server
   by a page title it says "password: cannot tell"; for a port guess it adds nothing about a password.
+* Since 4.11.0 a confirmed AI server is also a standing [finding](detection-rules.md#ai-servers-as-findings) on its device:
+  `ai_server_present` (low), and `ai_server_open` (medium) because its start page answers without a sign-in. A port guess or
+  a page title alone makes no finding.
 * The fix is on the side of whoever runs the server: let it listen on the local address only, or put it behind a
   proxy that asks for a password. DENIS does not change the server.

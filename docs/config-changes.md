@@ -17,8 +17,8 @@ How sure each statement on this page is:
 ## What it does and what it does not do
 
 * **Tier 1: that it changed, not what.** The console says, on every view, "DENIS can tell when the configuration changed,
-  not what changed." (verified). Storing configurations and showing a difference between two of them (tier 2) is **not
-  built** in 4.6.0.
+  not what changed." (verified). Fetching configurations from a device and showing a difference between two of them
+  (tier 2) is **not built**. From 4.11.0 you can store a file you saved yourself: [Configuration files](config-files.md).
 * **No configuration text, no command, no user name.** Nothing the device sends beyond a few time stamps is stored. The
   Cisco history table, which also names the user of a change, is not read, because a user name is personal data
   (verified: an event holds only raw time-stamp numbers and one flag saying whether DENIS itself changed a port on that

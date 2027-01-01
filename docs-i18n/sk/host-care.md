@@ -223,7 +223,8 @@ Zobrazujú sa v Nastavenia, Tento počítač, kým pomocník hostiteľa odpoved�
 pozdržanie aktualizáciou (`update_running`), nezapisuje sa záloha (`backup_running`), žiadna akcia v sieti nekončí do
 20 minút a žiadna sa teraz nenastavuje ani neuvoľňuje (`action_expiring`); akcia, ktorej uvoľnenie zlyhalo, sa zobrazí
 ako varovanie a neodmietne. Na inštalácii s viacerými tenantmi sa počítajú akcie všetkých, lebo reštart zastaví
-všetkých; tenant, ktorého akcie sa nedajú prečítať, je varovanie (`tenant_actions_unknown`). Zlyhaná kontrola úlohu
+všetkých; keď sa akcie niektorého tenanta nedajú prečítať a žiadna z ostatných nekončí, kontrola nepovie „prešla“, ale
+**„Nedalo sa overiť“** (`unknown`, dôvod `tenant_actions_unknown`; 4.11.0), čo neodmieta. Zlyhaná kontrola úlohu
 odmietne so všetkými dôvodmi (`host_precheck_failed`) a od počítača sa nič nežiada. Pomocník hostiteľa pridá vlastné:
 jedna úloha naraz (`helper_busy`) a nepracuje iný správca balíkov (`package_manager_busy`: držaný zámok dpkg alebo
 apt, dpkg či unattended-upgrades bežiace ako root; proces iného používateľa s takým menom sa nepočíta).
@@ -310,7 +311,8 @@ veta povie prečo namiesto tlačidla.
 **Kontroly vopred** pred reštartom (DENIS; všetky vypísané, ADR 0019 časť 5): neprebieha aktualizácia DENIS
 (`update_running`), nezapisuje sa záloha (`backup_running`), žiadna akcia v sieti nekončí do 20 minút a žiadna sa
 teraz nenastavuje ani neuvoľňuje (`action_expiring`; akcia, ktorej uvoľnenie zlyhalo, je varovanie, pretože reštart
-môže byť liekom), a na vedúcom uzle dvojice PostgreSQL zaškrtnutie **„druhý uzol prevezme prácu“** (`ha_leader`). Toto
+môže byť liekom; „Nedalo sa overiť“, keď sa akcie niektorého tenanta nedajú prečítať), a na vedúcom uzle dvojice
+PostgreSQL zaškrtnutie **„druhý uzol prevezme prácu“** (`ha_leader`). Toto
 zaškrtnutie sa ponúka iba, keď bol záložný uzol videný v posledných 3 minútach; inak sa reštart odmietne
 (`ha_no_standby`), pretože by nemal kto prevziať. Záložný uzol, ktorý môže prevziať, raz za minútu o tom zanechá
 poznámku. Reštart počítača uvádza aj 24-hodinový limit (`computer_restart_limit`). Pomocník hostiteľa pridá vlastné:
@@ -526,4 +528,4 @@ DENIS nikdy neskúša. Časti systemd (aktivácia socketom, režimy priečinkov,
 služby DENIS pod jej sandboxom) sú najlepší odhad, kým sa nevyskúšajú na testovacom stroji; táto stránka to povie, keď
 sa tak stane.
 
-<!-- source-sha256: 52efa252db19ccb8cbb37194ec921f215089c88a580bc70236c8674ab6fae3e7 -->
+<!-- source-sha256: 7638eb59e9d6f81280a5c5fa5086a017567a19c48d837f92a78969b75b0cc506 -->

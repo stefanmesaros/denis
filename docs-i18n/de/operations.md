@@ -30,6 +30,35 @@ Ordner `backups` jedes Mandanten wieder auf `0700`. Ein Ordner, den es nicht än
 ohne Modi), wird im Protokoll genannt, und der Start geht weiter. Ein Auftrag eines anderen Benutzers, der Backups abholt, muss als
 DENIS-Benutzer oder als root laufen.
 
+**Verschlüsselte Backups (4.11.0).** Unter *Einstellungen → Daten → Backup-Zeitplan* kann ein Administrator eine
+Passphrase setzen (mindestens 12 Zeichen, mit dem eigenen Passwort des Administrators). Bis dahin ist es aus. Mit ihr:
+
+* Jedes neue geplante oder von Hand ausgelöste Backup ist verschlüsselt (AES-256-GCM) und heißt `denis-….denisbk`.
+  DENIS liest die fertige Datei zurück, bevor sie als Backup zählt. Ältere unverschlüsselte Backups bleiben, wie sie
+  sind; löschen Sie sie, wenn Sie sie nicht mehr brauchen.
+* **Diese Installation öffnet ihre eigenen Backups ohne die Passphrase**: Der Schlüssel liegt, mit `secrets.key`
+  versiegelt, in der Datenbank. **Jeder andere Computer braucht die Passphrase.** DENIS speichert sie nicht, und
+  niemand kann sie wiederherstellen: Schreiben Sie sie auf und bewahren Sie sie getrennt von den Backups auf. Eine
+  neue Passphrase gilt für neue Backups; ältere behalten die, mit der sie erstellt wurden.
+* **Wiederherstellen:** `denis restore denis-….denisbk` wie unten. Es fragt nach der Passphrase, wenn der Schlüssel
+  nicht auf diesem Computer ist. Ist die `secrets.key` dieser Installation vorhanden, geht das Verschlüsseln danach
+  von selbst weiter, mit der Passphrase, die hier vor der Wiederherstellung galt; die Passphrase einer älteren Datei
+  öffnet nur diese Datei. Ein unverschlüsseltes Backup aus der Zeit vor der Verschlüsselung wiederherzustellen
+  schaltet sie nicht ab.
+* **Wenn der Schlüssel fehlt** (weil zum Beispiel die unverschlüsselte Kopie einer Datenbank von Hand an ihren Platz
+  gelegt wurde), macht DENIS **kein Backup** und sagt das auf der Seite Zustand (`backup_key_missing`), bis Sie wieder
+  eine Passphrase setzen oder die Verschlüsselung ausschalten. Es weicht nie auf ein unverschlüsseltes Backup aus.
+* **Auch die an einen MSP gesendete Kopie** (`--backup-upstream`) geht verschlüsselt hinaus: Der MSP kann sie
+  aufbewahren und zurückgeben, aber nicht lesen. Der MSP braucht DENIS 4.11.0 oder neuer; ein älteres lehnt die Datei
+  ab, und DENIS sendet stattdessen nichts Unverschlüsseltes.
+* **Nicht verschlüsselt:** die Kopien, die DENIS vor einer Aktualisierung macht (`denis-before-…`, der Weg zurück muss
+  ohne eine Person funktionieren), und `denis backup` auf der Befehlszeile.
+* **Zurück zu 4.10** beendet die Verschlüsselung: Jene Version macht unverschlüsselte Backups und sendet
+  unverschlüsselte an einen MSP. Schalten Sie vorher den Zeitplan und das Hochladen ab, wenn das wichtig ist. DENIS
+  vor 4.11.0 listet eine `.denisbk`-Datei weder auf noch stellt es sie wieder her. `denis backup-decrypt FILE.denisbk
+  OUT.db` schreibt eine unverschlüsselte Kopie; behandeln Sie sie wie die Datenbank.
+* Ein verschlüsseltes Backup braucht, während es erstellt wird, Platz für eine weitere Kopie der Datenbank.
+
 **Verbindungszeilen sind nicht Teil eines Backups (4.9.0).** Jedes Backup, geplant oder von Hand, lässt die Zeilen der
 [Verbindungszeilen](#verbindungszeilen) (`connection_lines`) und den Vermerk über verlorene (`connection_line_loss`) weg; die
 Tabellen selbst sind darin. Eine wiederhergestellte Datenbank hat daher leere Verbindungszeilen und beginnt ab diesem
@@ -153,7 +182,9 @@ führen Sie `chown denis:` darauf aus).
   `denis restore --undo` legt jede Datei zurück, die da war, oder ein erneutes `denis restore` macht die angehaltene zuerst
   rückgängig und stellt dann wieder her. Das Journal nennt jede Datei mit vollem Pfad, sodass `--undo` aus jedem Ordner funktioniert. Liegt die
   Datenbank weder unter ihrem eigenen noch unter dem aufbewahrten Namen, ändert `--undo` nichts, behält das Journal und
-  wird abgelehnt (`restore_undo_files_missing`): Legen Sie die Dateien `*.before-restore-*` von Hand zurück (jede über den Namen vor
+  wird abgelehnt (`restore_undo_files_missing`), auch wenn die `-wal`-Datei fehlt, die zu einer schon beiseitegelegten
+  Datenbank gehörte (ihre letzten Änderungen stehen vielleicht nur dort): Legen Sie die Dateien `*.before-restore-*`
+  von Hand zurück (jede über den Namen vor
   `.before-restore`) und löschen Sie dann `restore.journal`.
 * Wurde alles abgelegt, aber `restore.journal` ließ sich danach nicht löschen, sagt die Antwort, dass die Wiederherstellung
   abgeschlossen ist (`restore_journal_left`): Löschen Sie `restore.journal` von Hand. Führen Sie dann **nicht** `--undo` aus: Es würde die alten
@@ -470,7 +501,10 @@ die laufende Erkennung nicht.
 Datenordner oder derselben Datenbankdatei hält sofort mit „another DENIS process is already running on this data“ an und
 ändert nichts. Die Sperre ist eine Betriebssystemsperre auf einer offenen Datei, sodass sie verschwindet, wenn der Prozess auf irgendeine Weise endet (auch
 durch Absturz oder Stromausfall); die Dateien bleiben und werden wiederverwendet. Auf einem Dateisystem, das nicht sperren kann (einige Netzwerkfreigaben), protokolliert DENIS
-eine Warnung und startet ohne die Prüfung. Ein PostgreSQL-Paar nimmt keine solche Sperre (seine Knoten dürfen sich einen Ordner teilen; die
+eine Warnung und startet ohne die Prüfung; die Befehle, die ein gestopptes DENIS brauchen (`denis erase`, `denis demo`,
+`denis tenant remove` und von `denis secrets`: `migrate`, `downgrade-envelope`, `rotate-master` und `undo-v77`), lehnen dort ab 4.11.0
+ab („cannot tell whether DENIS is running on this database“), weil nichts sagt, ob es läuft. Das ist Absicht: Stoppen Sie DENIS,
+verschieben Sie den ganzen Datenordner auf einen Datenträger, der Dateisperren bietet (einen lokalen), und führen Sie den Befehl dort aus. Ein PostgreSQL-Paar nimmt keine solche Sperre (seine Knoten dürfen sich einen Ordner teilen; die
 Leader-Sperre in der Datenbank entscheidet). Kann DENIS seine Stopp-Signale (SIGTERM, Strg-C) nicht einrichten, sagt das Protokoll das, und es
 läuft weiter; vor 4.6.1 sah das wie ein sauberer Stopp gleich nach dem Start aus.
 
@@ -840,7 +874,6 @@ Regeln nur gewarnt, außer Sie stimmen zu, und die Konsole fragt dann noch einma
   (`link_signals`, DHCP und Router-Advertisements) und Identität (`identity`, Fingerabdruck und GOOSE);
 * die Regeln, die nicht für sich gemessen werden (sie werden mit ihrem Durchlauf pausiert oder nicht), und die periodischen Regeln.
 
-
 Was heute pausiert werden darf: mit den Standardwerten **Ihre eigenen IT-Regeln** (`it_watch`, als Ganzes) und die IT-Regeln von 4.3,
 die nicht auf der Nie-pausieren-Liste stehen (`iot_initiates_admin`, `admin_into_critical`, `remote_access_tool`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `admin_spread`, `new_admin_listener`,
@@ -896,7 +929,7 @@ Hinweis). Drei Ereignisse:
 |---|---|---|
 | `rule_paused` | der Schutzschalter hat eine Regel pausiert | Warnung (eine industrielle Regel: hoch) |
 | `rule_over_budget` | eine Regel löste aus und wurde nur gewarnt (nie pausiert, oder durch eine Einstellung laufen gelassen) | Warnung |
-| `overload_packet_loss` | es ging Verkehr verloren, während die Erkennung weit zurücklag: mindestens 5 Minuten lang hatte jede Stichprobe (alle 30 s) einen Erkennungsrückstand von 60 s oder mehr oder 64 oder mehr wartende Verkehrsfenster, und in mindestens zwei dieser Intervalle wurden Pakete verworfen (Kernel oder Schnittstelle), Verkehrsfenster verworfen oder die Erfassung musste warten | hoch |
+| `overload_packet_loss` | es ging Verkehr verloren, während die Erkennung weit zurücklag: mindestens 5 Minuten lang hatte jede Stichprobe (alle 30 s) einen Erkennungsrückstand von 60 s oder mehr oder 64 oder mehr wartende Verkehrsfenster, und in mindestens zwei dieser Intervalle wurden Pakete verworfen (Kernel oder Schnittstelle) oder Verkehrsfenster verworfen (eine Erfassung, die nur warten musste, hat dadurch nichts verloren; die Meldung nennt auch diese Zahl) | hoch |
 
 Jede Meldung nennt die Regel, die Zeit eines Laufs und ihr Budget, die entscheidende Überlasteinstellung (die für
 eingebaute IT-Regeln, für Ihre eigenen IT-Regeln oder für industrielle Regeln) und was zu tun ist (die Regel unter Zustandsseite,
@@ -1167,6 +1200,7 @@ dessen fehlt, was es sehen sollte:
 | Diese Datenbank ist älter als die, die diese Installation zuletzt betrieb (4.5) | Beim Start wurde eine Wiederherstellung aus einer älteren Kopie erkannt (siehe oben). 30 Tage gezeigt. |
 | Der Bereitschaftsknoten *Host* läuft mit DENIS *Version* … (4.5) | Der Bereitschaftsknoten eines PostgreSQL-Paars kann das Schema der Datenbank nicht öffnen und würde nicht übernehmen. Aktualisieren Sie ihn. |
 | Der Export nach *Ziel* hat seit *Alter* nicht funktioniert / Die gespeicherten SIEM-Exporteinstellungen bestehen die Prüfungen dieser Version nicht (4.5) | Der SIEM- oder OpenObserve-Export ist seit 15 Minuten gescheitert, oder seine gespeicherten Einstellungen bestehen eine Prüfung dieser Version nicht (der Export läuft wie eingerichtet weiter). |
+| Die gespeicherten Einstellungen des SIEM-Exports können nicht gelesen werden (4.11.0) | DENIS kann nicht lesen, was gespeichert ist, also wird nichts gesendet. Das wird sofort gezeigt, auch wenn der Export aus war. Geben Sie die Einstellungen erneut ein und speichern Sie sie. |
 | Die lokale TLS-Zertifizierungsstelle in *Verzeichnis* kann nicht gelesen werden (4.5) | `ca.pem`/`ca.key` sind da, lassen sich aber nicht öffnen; sie werden nicht von selbst ersetzt (Agenten binden sie fest). Stellen Sie sie wieder her, oder löschen Sie beide, um eine neue zu erzeugen. |
 | N Geräte wurden aus der Datenbank gelöscht, während die Erkennung sie noch führte / N Geräte … wurden entfernt (4.5, Hinweis) | Das laufende Geräteregister verwarf Zeilen, die die Datenbank nicht mehr hatte, oder der Alterungsdurchlauf eines fast vollen Standorts entfernte Geräte, auf die nichts verwies. Wieder gesehen, kommen sie als neue Geräte zurück. |
 | Berichte dieser Agenten gingen verloren / Entfernte Agenten verwarfen N Verbindungsdatensätze / Zwei Sammler melden sich als derselbe Agent (4.5) | Eine Lücke in der Berichtsfolge eines Agenten (seit 4.5.4 aus dem Stapelverzeichnis gelesen, sodass ein Neustart des Masters sie nicht löscht; einen Tag mit der Zahl der Berichte und dem Alter der letzten Lücke gezeigt), Datensätze, die seine vollen Puffer verdrängten, während der Master sie nicht annehmen konnte, oder zwei Prozesse mit einer Agenten-ID (eine geklonte Maschine). |
@@ -1694,7 +1728,18 @@ legt die Tabellen wieder leer an. Um weiter zurückzugehen, machen Sie mit „V6
 
 ### V67 zurückrollen
 
-Schema V67 (4.6.0) fügt eine Tabelle für RADIUS-Accounting hinzu: `radius_sessions`, eine Zeile je Netzwerkanmeldung, die die gelisteten Switches, Controller oder RADIUS-Server gemeldet haben (wer sich angemeldet hat, von welcher Hardwareadresse, an welchem Zugangsgerät und Port, seit wann und wie sie endete), mit ihren Indizes. Sonst ändert sich nichts, und V67 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V67 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er schreibt, räumt und zeigt nur die Tabelle nicht. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V68 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“, „V68 zurückrollen“), dann:
+Schema V67 (4.6.0) fügt eine Tabelle für RADIUS-Accounting hinzu: `radius_sessions`, eine Zeile je Netzwerkanmeldung,
+die die gelisteten Switches, Controller oder RADIUS-Server gemeldet haben (wer sich angemeldet hat, von welcher
+Hardwareadresse, an welchem Zugangsgerät und Port, seit wann und wie sie endete), mit ihren Indizes. Sonst ändert sich
+nichts, und V67 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V67 nicht kennt, nutzt eine solche
+Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er schreibt, räumt und zeigt nur die
+Tabelle nicht. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V68 oder neuer
+nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88
+zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“,
+„V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77
+zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“,
+„V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“, „V68 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1718,7 +1763,21 @@ Accounting-Datensätzen wieder. Um weiter zurückzugehen, machen Sie mit „V66 
 
 ### V68 zurückrollen
 
-Schema V68 (4.6.0) erweitert den Zustand der von DENIS gelesenen Switches: sechs Spalten in `switch_polls` (Prozessor, Speicher, Power-over-Ethernet-Versorgung und welche Quelle geantwortet hat), zwei in `port_last` (wie oft sich eine Verbindung änderte und wann zuletzt) und vier Tabellen: `port_link_changes` (eine Zeile je Ablesung, in der sich die Verbindung eines Ports änderte), `poe_ports` (der neueste Zustand jedes PoE-Ports), `port_hourly` und `switch_hourly` (die Stundenwerte, die einen langen Verlauf klein halten). Sonst ändert sich nichts, und V68 behält die Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V68 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); er lässt die neuen Spalten leer und schreibt und räumt die vier Tabellen nicht auf. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V69 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“), dann:
+Schema V68 (4.6.0) erweitert den Zustand der von DENIS gelesenen Switches: sechs Spalten in `switch_polls` (Prozessor,
+Speicher, Power-over-Ethernet-Versorgung und welche Quelle geantwortet hat), zwei in `port_last` (wie oft sich eine
+Verbindung änderte und wann zuletzt) und vier Tabellen: `port_link_changes` (eine Zeile je Ablesung, in der sich die
+Verbindung eines Ports änderte), `poe_ports` (der neueste Zustand jedes PoE-Ports), `port_hourly` und `switch_hourly`
+(die Stundenwerte, die einen langen Verlauf klein halten). Sonst ändert sich nichts, und V68 behält die
+Kompatibilitätsuntergrenze: Ein 4.6.0-Build, der V68 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite;
+auf PostgreSQL lehnt ein älterer Build sie ab; siehe [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); er lässt die neuen Spalten leer und
+schreibt und räumt die vier Tabellen nicht auf. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS
+zuerst (auf einer Datenbank mit V69 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“,
+„V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85
+zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“,
+„V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74
+zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“, „V69 zurückrollen“),
+dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1748,7 +1807,17 @@ zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v68.rs`
 
 ### V69 zurückrollen
 
-Schema V69 (4.6.0) fügt drei Tabellen für die Dienstverfügbarkeitsprüfungen hinzu: `check_runs` (eine Zeile je Lauf einer Prüfung: wann, das Ergebnis, ein Grundcode und Zahlen wie die Antwortzeit, nie vom Ziel gesendeter Text), `check_state` (der Zustand jeder Prüfung und wann sie fällig ist) und `check_hourly` (die Stundenwerte). Die Prüfungen selbst sind eine Einstellung (`checks.list`), keine Tabelle, und bleiben. Sonst ändert sich nichts, und V69 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab). Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V70 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“, „V70 zurückrollen“), dann:
+Schema V69 (4.6.0) fügt drei Tabellen für die Dienstverfügbarkeitsprüfungen hinzu: `check_runs` (eine Zeile je Lauf
+einer Prüfung: wann, das Ergebnis, ein Grundcode und Zahlen wie die Antwortzeit, nie vom Ziel gesendeter Text),
+`check_state` (der Zustand jeder Prüfung und wann sie fällig ist) und `check_hourly` (die Stundenwerte). Die Prüfungen
+selbst sind eine Einstellung (`checks.list`), keine Tabelle, und bleiben. Sonst ändert sich nichts, und V69 behält die
+Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab). Um die Tabellen
+dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V70 oder neuer nehmen Sie diese
+zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“,
+„V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82
+zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“,
+„V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71
+zurückrollen“, „V70 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1775,7 +1844,17 @@ zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v69.rs`
 
 ### V70 zurückrollen
 
-Schema V70 (4.6.0) fügt zwei Tabellen für die Verfolgung von Konfigurationsänderungen hinzu: `config_state` (je beobachtetem Gerät das Ergebnis der neuesten Erfassung und die eigenen Zeitstempel des Geräts, gegen die verglichen wird) und `config_events` (eine Zeile je Änderung, Speicherung oder Neustart mit nicht gespeicherten Änderungen), mit zwei Indizes. Keine Konfiguration, kein Befehl und kein Benutzername wird gespeichert. Sonst ändert sich nichts, und V70 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab). Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V71 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“, „V71 zurückrollen“), dann:
+Schema V70 (4.6.0) fügt zwei Tabellen für die Verfolgung von Konfigurationsänderungen hinzu: `config_state` (je
+beobachtetem Gerät das Ergebnis der neuesten Erfassung und die eigenen Zeitstempel des Geräts, gegen die verglichen
+wird) und `config_events` (eine Zeile je Änderung, Speicherung oder Neustart mit nicht gespeicherten Änderungen), mit
+zwei Indizes. Keine Konfiguration, kein Befehl und kein Benutzername wird gespeichert. Sonst ändert sich nichts, und
+V70 behält die Kompatibilitätsuntergrenze (SQLite; auf PostgreSQL lehnt ein älterer Build eine neuere Datenbank ab).
+Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V71 oder neuer nehmen
+Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88
+zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“,
+„V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77
+zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“,
+„V71 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1822,7 +1901,14 @@ DROP INDEX config_events_detected;
 PRAGMA user_version = 70;
 ```
 
-Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V71 legt die Indizes wieder an. Auf einer Datenbank mit V72 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V70 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v71.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines
+Builds mit V71 legt die Indizes wieder an. Auf einer Datenbank mit V72 oder neuer nehmen Sie diese zuerst zurück („V92
+zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“,
+„V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81
+zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“,
+„V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“, „V72 zurückrollen“). Um weiter zurückzugehen, machen Sie
+mit „V70 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v71.rs` gegen eine echte Datei
+ausgeführt.
 
 ### V72 zurückrollen
 
@@ -1858,7 +1944,13 @@ DROP INDEX nac_action_steps_open;
 PRAGMA user_version = 71;
 ```
 
-Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines Builds mit V72 legt die Indizes wieder an. Auf einer Datenbank mit V73 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V71 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v72.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren: Nur diese Lesezugriffe werden auf einer großen Tabelle langsamer. Der nächste Start eines
+Builds mit V72 legt die Indizes wieder an. Auf einer Datenbank mit V73 oder neuer nehmen Sie diese zuerst zurück („V92
+zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“,
+„V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81
+zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“,
+„V75 zurückrollen“, „V74 zurückrollen“, „V73 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V71
+zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v72.rs` gegen eine echte Datei ausgeführt.
 
 ### V73 zurückrollen
 
@@ -1883,7 +1975,14 @@ ALTER TABLE agent_batches DROP COLUMN step_list;
 PRAGMA user_version = 72;
 ```
 
-Es geht nichts verloren, was Menschen sehen: Die Seite Standorte, die Zustandsseite und die Hinweise lesen dieselben Teile aus dem Grund. Der nächste Start eines Builds mit V73 fügt die Spalte wieder leer hinzu; davor geschriebene Zeilen werden nach ihrem Grund gelesen. Auf einer Datenbank mit V74 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“, „V74 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V72 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v73.rs` gegen eine echte Datei ausgeführt.
+Es geht nichts verloren, was Menschen sehen: Die Seite Standorte, die Zustandsseite und die Hinweise lesen dieselben
+Teile aus dem Grund. Der nächste Start eines Builds mit V73 fügt die Spalte wieder leer hinzu; davor geschriebene
+Zeilen werden nach ihrem Grund gelesen. Auf einer Datenbank mit V74 oder neuer nehmen Sie diese zuerst zurück („V92
+zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“,
+„V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81
+zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“,
+„V75 zurückrollen“, „V74 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V72 zurückrollen“ weiter. Die
+SQLite-Schritte sind in `store/sqlite/tests_v73.rs` gegen eine echte Datei ausgeführt.
 
 ### V74 zurückrollen
 
@@ -1908,7 +2007,14 @@ DROP TABLE msp_frame_receipts;
 PRAGMA user_version = 73;
 ```
 
-Das Löschen der Tabelle löscht ihren Index mit. Was verloren geht: die Quittungen der letzten Stunde; ein Build mit V74, der auf dem Ergebnis startet, legt die Tabelle wieder leer an und kennt die Anforderungen dieser Stunde nicht (ihre Frames werden ohnehin abgelehnt, sobald sie älter als zwei Minuten sind). Auf einer Datenbank mit V75 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V73 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v74.rs` gegen eine echte Datei ausgeführt.
+Das Löschen der Tabelle löscht ihren Index mit. Was verloren geht: die Quittungen der letzten Stunde; ein Build mit
+V74, der auf dem Ergebnis startet, legt die Tabelle wieder leer an und kennt die Anforderungen dieser Stunde nicht
+(ihre Frames werden ohnehin abgelehnt, sobald sie älter als zwei Minuten sind). Auf einer Datenbank mit V75 oder neuer
+nehmen Sie diese zuerst zurück („V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88
+zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“,
+„V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77
+zurückrollen“, „V76 zurückrollen“, „V75 zurückrollen“). Um weiter zurückzugehen, machen Sie mit „V73 zurückrollen“
+weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v74.rs` gegen eine echte Datei ausgeführt.
 
 ### V75 zurückrollen
 
@@ -1950,7 +2056,20 @@ Zyklus das ganze Register, wie vor 4.7.0, und sendet dieselben Geräte. Auf SQLi
 harmlos (die Trigger ändern dann nichts), und das Relay liest das Register bei jedem Zyklus, bis zum nächsten Start eines
 Builds mit V75, der die Zeile wieder schreibt, wenn die Trigger da sind (seit 4.7.0; ohne sie schreibt er nichts).
 
-**Was V75 auf SQLite kostet.** Jede geschriebene Zeile von `assets` oder `asset_meta` (ein gesehenes Gerät, geänderte Details) schreibt auch die eine Einstellungszeile neu, in derselben Transaktion, ob ein Relay läuft oder nicht: eine weitere indizierte Aktualisierung einer kleinen Zeile je geschriebener Gerätezeile (Vermutung: je einige Mikrosekunden; auf SQLite nicht gemessen). Weil das `last_seen` eines Geräts bei jeder Sichtung geschrieben wird, bewegt ein Netz mit aktiven Geräten die Revision zwischen den meisten Relay-Zyklen, sodass das übersprungene Lesen vor allem einem ruhigen Register hilft. Die Trigger auf die vom Relay gesendeten Spalten einzuschränken, braucht einen neuen Schemaschritt und ist geplant, nicht erledigt. Auf PostgreSQL löschen Sie die Trigger und die Funktion vor der Sequenz: Ein Schreibvorgang des Registers scheitert, solange ein Trigger eine nicht mehr vorhandene Sequenz nennt. Um weiter zurückzugehen, machen Sie mit „V74 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v75.rs` gegen eine echte Datei ausgeführt. Auf einer Datenbank mit V76 oder neuer nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“, „V76 zurückrollen“).
+**Was V75 auf SQLite kostet.** Jede geschriebene Zeile von `assets` oder `asset_meta` (ein gesehenes Gerät, geänderte
+Details) schreibt auch die eine Einstellungszeile neu, in derselben Transaktion, ob ein Relay läuft oder nicht: eine
+weitere indizierte Aktualisierung einer kleinen Zeile je geschriebener Gerätezeile (Vermutung: je einige
+Mikrosekunden; auf SQLite nicht gemessen). Weil das `last_seen` eines Geräts bei jeder Sichtung geschrieben wird,
+bewegt ein Netz mit aktiven Geräten die Revision zwischen den meisten Relay-Zyklen, sodass das übersprungene Lesen vor
+allem einem ruhigen Register hilft. Die Trigger auf die vom Relay gesendeten Spalten einzuschränken, braucht einen
+neuen Schemaschritt und ist geplant, nicht erledigt. Auf PostgreSQL löschen Sie die Trigger und die Funktion vor der
+Sequenz: Ein Schreibvorgang des Registers scheitert, solange ein Trigger eine nicht mehr vorhandene Sequenz nennt. Um
+weiter zurückzugehen, machen Sie mit „V74 zurückrollen“ weiter. Die SQLite-Schritte sind in
+`store/sqlite/tests_v75.rs` gegen eine echte Datei ausgeführt. Auf einer Datenbank mit V76 oder neuer nehmen Sie diese
+zuerst zurück („V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“,
+„V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82
+zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“, „V77 zurückrollen“,
+„V76 zurückrollen“).
 
 ### V76 zurückrollen
 
@@ -2038,7 +2157,27 @@ Version kann auf dieser Datenbank gar nicht starten. Nehmen Sie einen der zwei R
    denis secrets undo-v77 --db /var/lib/denis/denis.db               # or --database-url (password in DENIS_DATABASE_PASSWORD)
    ```
 
-In einer Transaktion schreibt es das Client-Secret im Klartext zurück (dafür braucht es `secrets.key` im Datenverzeichnis; ohne versiegeltes Secret braucht es keinen Schlüssel), setzt jede Bedrohungsliste, die selbst sperrt, auf `prepare_block` zurück, außer ihr gespeicherter Test ist lesbar und nennt eine Scharfstellzeit (eine Liste im Test, eine ohne Testtext und eine, deren Text nicht gelesen werden kann, gehen zurück; ihre Sperren warten auf eine Person; „V76 zurückrollen“), setzt die Untergrenzenzeile auf `{"schema": 65, "version": "4.6.0"}`, das Schema auf Version 76 zurück und fügt den Audit-Eintrag `secrets.undo_v77` hinzu (mit den IDs dieser Listen). Eine Datenbank, die nicht bei 77 ist, bleibt unberührt. Ab 4.8.0 ist eine Datenbank bei 78 oder neuer: Nehmen Sie diese zuerst zurück („V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“), dann führen Sie den Befehl aus. Die letzte Zeile eines abgeschlossenen Rückgängigmachens hängt von der Datenbank ab: Auf SQLite sagt sie, die vorherige Version zu starten; auf PostgreSQL sagt sie, die vorherige Version starte noch nicht (4.6.2 akzeptiert höchstens Schema 72), und nennt die zwei Wege weiter, die Wiederherstellung des vor der Aktualisierung erstellten `pg_dump` oder die Schritte „V76 zurückrollen“ bis „V73 zurückrollen“ auf dem Hauptschema und auf jedem Mandantenschema. Auf SQLite verweigert es, solange ein `denis run` oder `denis agent` die Datei benutzt (`already_running`), und hält die Lauf-Sperre der Datei, bis es fertig ist. Sonst geht nichts verloren. Auf PostgreSQL bleibt der Befunde-Index von V77 (harmlos; das SQL unten löscht ihn). Die Datenbanken von Mandanten und Agenten enthalten kein Single-Sign-on-Secret; führen Sie auf ihnen den Befehl (`--db`) oder das SQL unten aus, wenn sie eine Liste im Test enthalten, oder um ihre Schemanummer zurückzusetzen. Starten Sie 4.7.0 oder neuer **nicht** erneut darauf, außer Sie wollen, dass wieder versiegelt wird.
+In einer Transaktion schreibt es das Client-Secret im Klartext zurück (dafür braucht es `secrets.key` im
+Datenverzeichnis; ohne versiegeltes Secret braucht es keinen Schlüssel), setzt jede Bedrohungsliste, die selbst
+sperrt, auf `prepare_block` zurück, außer ihr gespeicherter Test ist lesbar und nennt eine Scharfstellzeit (eine Liste
+im Test, eine ohne Testtext und eine, deren Text nicht gelesen werden kann, gehen zurück; ihre Sperren warten auf eine
+Person; „V76 zurückrollen“), setzt die Untergrenzenzeile auf `{"schema": 65, "version": "4.6.0"}`, das Schema auf
+Version 76 zurück und fügt den Audit-Eintrag `secrets.undo_v77` hinzu (mit den IDs dieser Listen). Eine Datenbank, die
+nicht bei 77 ist, bleibt unberührt. Ab 4.8.0 ist eine Datenbank bei 78 oder neuer: Nehmen Sie diese zuerst zurück
+(„V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87
+zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“,
+„V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“, „V78 zurückrollen“), dann führen Sie den Befehl aus. Die
+letzte Zeile eines abgeschlossenen Rückgängigmachens hängt von der Datenbank ab: Auf SQLite sagt sie, die vorherige
+Version zu starten; auf PostgreSQL sagt sie, die vorherige Version starte noch nicht (4.6.2 akzeptiert höchstens
+Schema 72), und nennt die zwei Wege weiter, die Wiederherstellung des vor der Aktualisierung erstellten `pg_dump` oder
+die Schritte „V76 zurückrollen“ bis „V73 zurückrollen“ auf dem Hauptschema und auf jedem Mandantenschema. Auf SQLite
+verweigert es, solange ein `denis run` oder `denis agent` die Datei benutzt (`already_running`), und ab 4.11.0 auf
+einem Dateisystem ohne Dateisperren ([Ein DENIS je
+Datenbank](#demodaten-und-ein-sauberer-neustart-alle-daten-löschen)), und hält die Lauf-Sperre der Datei, bis es
+fertig ist. Sonst geht nichts verloren. Auf PostgreSQL bleibt der Befunde-Index von V77 (harmlos; das SQL unten löscht
+ihn). Die Datenbanken von Mandanten und Agenten enthalten kein Single-Sign-on-Secret; führen Sie auf ihnen den Befehl
+(`--db`) oder das SQL unten aus, wenn sie eine Liste im Test enthalten, oder um ihre Schemanummer zurückzusetzen.
+Starten Sie 4.7.0 oder neuer **nicht** erneut darauf, außer Sie wollen, dass wieder versiegelt wird.
 
 ```sql
 -- PostgreSQL, a tenant schema (one transaction, with its search_path); the main schema: use the command above
@@ -2071,7 +2210,18 @@ PostgreSQL in `store/pg/tests/floor_tests.rs` getestet.
 
 ### V78 zurückrollen
 
-Schema V78 (4.8.0) fügt zwei Tabellen für geplante Geräte hinzu (Geräte, die bestellt, aber noch nicht im Netz sind, [Asset-Management](asset-management.md#geplante-geräte)): `planned_devices` (eine Zeile je geplantem Gerät: was eingegeben wurde, sein Zustand, das Gerät, mit dem es verknüpft ist, und was die Verknüpfung in es kopiert hat) und `planned_suggestions` (die vom Abgleichauftrag gefundenen Kandidaten, über die eine Person entscheidet, und die von einer Person abgelehnten oder getrennten Paare), mit ihren Indizes. Sonst ändert sich nichts, und V78 behält die Kompatibilitätsuntergrenze: Ein 4.7.x-Build, der V78 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er kennt nur die geplanten Geräte nicht. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V79 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“), dann:
+Schema V78 (4.8.0) fügt zwei Tabellen für geplante Geräte hinzu (Geräte, die bestellt, aber noch nicht im Netz sind,
+[Asset-Management](asset-management.md#geplante-geräte)): `planned_devices` (eine Zeile je geplantem Gerät: was
+eingegeben wurde, sein Zustand, das Gerät, mit dem es verknüpft ist, und was die Verknüpfung in es kopiert hat) und
+`planned_suggestions` (die vom Abgleichauftrag gefundenen Kandidaten, über die eine Person entscheidet, und die von
+einer Person abgelehnten oder getrennten Paare), mit ihren Indizes. Sonst ändert sich nichts, und V78 behält die
+Kompatibilitätsuntergrenze: Ein 4.7.x-Build, der V78 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite;
+auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er kennt nur die geplanten Geräte nicht. Um
+die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V79 oder neuer nehmen
+Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88
+zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“,
+„V82 zurückrollen“, „V81 zurückrollen“, „V80 zurückrollen“, „V79 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2127,7 +2277,16 @@ zurückzugehen, machen Sie mit „V78 zurückrollen“ weiter. Die SQLite-Schrit
 
 ### V80 zurückrollen
 
-Schema V80 (4.8.0) fügt eine Tabelle hinzu, `syslog_messages`: die Zeilen, die der Syslog-Empfang von den von einem Administrator gelisteten Absendern empfangen hat, mit vier Indizes. Sonst ändert sich nichts, und V80 behält die Kompatibilitätsuntergrenze: Ein Build, der V80 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er zeigt nur die Syslog-Zeilen nicht. Art, Transport und Format einer Zeile haben keinen CHECK-Constraint, sodass ein von einer späteren Version hinzugefügter Wert keinen Neuaufbau der Tabelle braucht. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V81 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“, „V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“), dann:
+Schema V80 (4.8.0) fügt eine Tabelle hinzu, `syslog_messages`: die Zeilen, die der Syslog-Empfang von den von einem
+Administrator gelisteten Absendern empfangen hat, mit vier Indizes. Sonst ändert sich nichts, und V80 behält die
+Kompatibilitätsuntergrenze: Ein Build, der V80 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf
+PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)), er zeigt nur die Syslog-Zeilen nicht. Art,
+Transport und Format einer Zeile haben keinen CHECK-Constraint, sodass ein von einer späteren Version hinzugefügter
+Wert keinen Neuaufbau der Tabelle braucht. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf
+einer Datenbank mit V81 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90
+zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“,
+„V84 zurückrollen“, „V83 zurückrollen“, „V82 zurückrollen“, „V81 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2181,7 +2340,15 @@ Felder daraus gelesen hat. Um weiter zurückzugehen, machen Sie mit „V80 zurü
 
 ### V85 zurückrollen
 
-Schema V85 (4.10.0) fügt zwei Tabellen hinzu und nichts sonst: `alert_evidence`, eine Zeile je Warnung, die eine Gegenseite nennt, mit [dem Vermerk ihrer Verbindungen](alerting.md#die-verbindungen-hinter-einer-warnung), und `alert_evidence_state`, eine Zeile, die sagt, wie weit der Auftrag, der sie schreibt, gekommen ist. Keine ältere Tabelle ändert sich, und V85 behält die Kompatibilitätsuntergrenze: Ein Build, der V85 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er schreibt keine Vermerke, und eine von ihm gelöschte Warnung nimmt ihren Vermerk mit. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V86 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“), dann:
+Schema V85 (4.10.0) fügt zwei Tabellen hinzu und nichts sonst: `alert_evidence`, eine Zeile je Warnung, die eine
+Gegenseite nennt, mit [dem Vermerk ihrer Verbindungen](alerting.md#die-verbindungen-hinter-einer-warnung), und
+`alert_evidence_state`, eine Zeile, die sagt, wie weit der Auftrag, der sie schreibt, gekommen ist. Keine ältere
+Tabelle ändert sich, und V85 behält die Kompatibilitätsuntergrenze: Ein Build, der V85 nicht kennt, nutzt eine solche
+Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er schreibt keine Vermerke, und eine von
+ihm gelöschte Warnung nimmt ihren Vermerk mit. Um die Tabellen dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst
+(auf einer Datenbank mit V86 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90
+zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2206,7 +2373,16 @@ weiter zurückzugehen, machen Sie mit „V84 zurückrollen“ weiter. Die SQLite
 
 ### V86 zurückrollen
 
-Schema V86 (4.10.0) fügt vier Spalten hinzu und nichts sonst. Auf `connection_lines`: `packets_out` (die vom Gerät gesendeten Pakete) und `tcp_seen` (welche TCP-Segmente in jeder Richtung gesehen wurden). Auf `dns_names`: `ttl` (die kleinste Lebensdauer in der neuesten Antwort, in Sekunden) und `chain` (die CNAME-Namen, die zur Adresse führten). Eine leere Spalte heißt „nicht aufgezeichnet“, wie in jeder Zeile von davor. V86 behält die Kompatibilitätsuntergrenze: Ein Build, der V86 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalten leer. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V87 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“), dann:
+Schema V86 (4.10.0) fügt vier Spalten hinzu und nichts sonst. Auf `connection_lines`: `packets_out` (die vom Gerät
+gesendeten Pakete) und `tcp_seen` (welche TCP-Segmente in jeder Richtung gesehen wurden). Auf `dns_names`: `ttl` (die
+kleinste Lebensdauer in der neuesten Antwort, in Sekunden) und `chain` (die CNAME-Namen, die zur Adresse führten).
+Eine leere Spalte heißt „nicht aufgezeichnet“, wie in jeder Zeile von davor. V86 behält die
+Kompatibilitätsuntergrenze: Ein Build, der V86 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf
+PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalten leer. Um sie dennoch
+von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V87 oder neuer nehmen Sie diese zuerst
+zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87
+zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2238,7 +2414,8 @@ letzten 30 Tagen angemeldet hat (höchstens 8 je Konto), die die [Anmeldegrenzen
 die Kompatibilitätsuntergrenze: Ein Build, der V87 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build
 sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er hält die bekannten Adressen
 nur im Speicher, und ein Konto, das er löscht, nimmt seine Zeilen mit. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer
-Datenbank mit V88 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“), dann:
+Datenbank mit V88 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90
+zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2265,7 +2442,8 @@ Nutzungsschwelle nächste [PoE-Gruppe](switches.md) bei einer Ablesung an ihr wa
 heißt „nicht bekannt“, wie in jeder Zeile von davor. V88 behält die Kompatibilitätsuntergrenze: Ein Build, der V88 nicht kennt, nutzt
 eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
 Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)) und lässt die Spalte leer. Um sie dennoch von Hand zu entfernen,
-stoppen Sie DENIS zuerst (auf einer Datenbank mit V89 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“), dann:
+stoppen Sie DENIS zuerst (auf einer Datenbank mit V89 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“,
+„V91 zurückrollen“, „V90 zurückrollen“, „V89 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2291,7 +2469,8 @@ Schema V89 (4.10.1) fügt einen Index hinzu und nichts sonst: `syslog_messages_e
 nach Absendereintrag, sodass die Zeilenobergrenze die ältesten Zeilen des Eintrags nehmen kann, der mehr als seinen Anteil hält. V89 behält die
 Kompatibilitätsuntergrenze: Ein Build, der V89 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build
 sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Um ihn dennoch von Hand
-zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V90 nehmen Sie diese zuerst zurück: „V90 zurückrollen“), dann:
+zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V90 oder neuer nehmen Sie diese zuerst zurück: „V92
+zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2318,8 +2497,9 @@ Schema V90 (4.10.1) fügt drei Spalten und einen Index hinzu: `switch_hourly.cpu
 Größe jeder Meldung in der Warteschlange eines entfernten Agenten. Eine leere Spalte heißt „nicht bekannt“, wie in jeder Zeile von davor: Die
 Diagramme gewichten eine solche Stunde dann wie zuvor nach ihren beantworteten Ablesungen. V90 behält die Kompatibilitätsuntergrenze: Ein Build,
 der V90 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen
-ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst,
-dann:
+ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Um sie dennoch von Hand zu entfernen,
+stoppen Sie DENIS zuerst (auf einer Datenbank mit V91 oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“,
+„V91 zurückrollen“), dann:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2343,9 +2523,87 @@ PRAGMA user_version = 89;
 
 Was verloren geht: nur diese Zählwerte; die Mittelwerte bleiben. Um weiter zurückzugehen, machen Sie mit „V89 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v90.rs` gegen eine echte, gefüllte Datei ausgeführt.
 
+### V91 zurückrollen
+
+Schema V91 (4.11.0) fügt eine Tabelle hinzu, `equipment_config_files`: die [Konfigurationsdateien](config-files.md),
+die zu einem Gerät der Ausstattung gespeichert sind, komprimiert und verschlüsselt. Ihr Schlüssel ist die
+Einstellungszeile `config_files.key`, die nur existiert, solange es eine Datei gibt. V91 behält die
+Kompatibilitätsuntergrenze: Ein Build, der V91 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf
+PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er zeigt die Dateien nicht, und er
+**lehnt** `denis secrets rotate`, einen Wechsel des Datenschlüssels und `denis secrets downgrade-envelope` **ab**,
+solange die Zeile `config_files.key` da ist, weil er nicht weiß, was diese versiegelte Zeile ist; durch die Ablehnung
+wird nichts geändert. Löschen Sie die Dateien vorher in der Konsole von 4.11.0 (die Zeile verschwindet mit der
+letzten), oder entfernen Sie beides von Hand: Stoppen Sie DENIS zuerst (auf einer Datenbank mit V92 nehmen Sie diese
+zuerst zurück: „V92 zurückrollen“), dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+UPDATE schema_version SET version = 90 WHERE version = 91;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+PRAGMA user_version = 90;
+```
+
+Was verloren geht: jede gespeicherte Konfigurationsdatei. Laden Sie die noch benötigten vorher herunter. Um weiter
+zurückzugehen, machen Sie mit „V90 zurückrollen“ weiter. Die SQLite-Schritte sind in `store/sqlite/tests_v91.rs` gegen
+eine echte, gefüllte Datei ausgeführt.
+
+### V92 zurückrollen
+
+Schema V92 (4.11.0) fügt eine Tabelle hinzu, `finding_origins`: von welcher Schnittstelle jeder Befund eines
+[verknüpften Geräts](asset-management.md#ein-gerät-mehrere-schnittstellen) kam und welchen Arbeitspunkt er hatte,
+sodass *Verknüpfung aufheben* beides zurückgibt. Sonst ändert sich nichts, und V92 behält die
+Kompatibilitätsuntergrenze: Ein Build, der V92 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf
+PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)). Er verknüpft und löst wie zuvor: Die
+Befunde und die Arbeit bleiben beim Gerät, und ein Eintrag zu einer Verknüpfung, die er beendet hat, wird später nicht
+verwendet. Um die Tabelle dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst, dann:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE finding_origins;
+UPDATE schema_version SET version = 91 WHERE version = 92;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE finding_origins;
+PRAGMA user_version = 91;
+```
+
+Was verloren geht: nur diese Einträge, mit den Kopien der Arbeitspunkte, die bei einer Verknüpfung mit denen des
+Geräts zusammengelegt wurden: Eine später gelöste Schnittstelle lässt ihre Befunde und die Arbeit daran beim Gerät.
+Die Befunde und die Arbeitspunkte selbst bleiben. Um weiter zurückzugehen, machen Sie mit „V91 zurückrollen“ weiter.
+Die SQLite-Schritte sind in `store/sqlite/tests_v92.rs` gegen eine echte, gefüllte Datei ausgeführt.
+
 ### V84 zurückrollen
 
-Schema V84 (4.9.0) fügt die gespeicherte Revision der Verkehrsdatensätze hinzu und nichts sonst: einen Wert, der sich ändert, sobald eine Beziehung, ein nachgeschlagener Name oder eine Verbindungszeile gelöscht wird (Aufbewahrung, ein gelöschtes Gerät, das Löschen des Verbindungsverlaufs) und sobald ein verlorener Verbindungsdatensatz gezählt wird, durch wen auch immer er geschrieben wird, bewegt von Triggern der Datenbank selbst. Auf SQLite ist es eine Einstellungszeile, `traffic.revision` (sechzehn Zufallsbytes); auf PostgreSQL eine Sequenz, `traffic_revision_seq`, die ein Schreibvorgang bewegt, ohne eine Zeile zu sperren. Das automatische Aktualisieren der Verkehrsseite vergleicht sie, sodass ein gelöschter Datensatz nie mit „unverändert“ beantwortet wird. Keine Tabelle oder Spalte ändert sich, und V84 behält die Kompatibilitätsuntergrenze: Ein Build, der V84 nicht kennt, nutzt eine solche Datenbank, wie sie ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); seine Löschungen lösen die Trigger aus, die nur diese Revision ändern. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V85 oder neuer nehmen Sie diese zuerst zurück: „V90 zurückrollen“, „V89 zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“), dann (die Trigger zuerst):
+Schema V84 (4.9.0) fügt die gespeicherte Revision der Verkehrsdatensätze hinzu und nichts sonst: einen Wert, der sich
+ändert, sobald eine Beziehung, ein nachgeschlagener Name oder eine Verbindungszeile gelöscht wird (Aufbewahrung, ein
+gelöschtes Gerät, das Löschen des Verbindungsverlaufs) und sobald ein verlorener Verbindungsdatensatz gezählt wird,
+durch wen auch immer er geschrieben wird, bewegt von Triggern der Datenbank selbst. Auf SQLite ist es eine
+Einstellungszeile, `traffic.revision` (sechzehn Zufallsbytes); auf PostgreSQL eine Sequenz, `traffic_revision_seq`,
+die ein Schreibvorgang bewegt, ohne eine Zeile zu sperren. Das automatische Aktualisieren der Verkehrsseite vergleicht
+sie, sodass ein gelöschter Datensatz nie mit „unverändert“ beantwortet wird. Keine Tabelle oder Spalte ändert sich,
+und V84 behält die Kompatibilitätsuntergrenze: Ein Build, der V84 nicht kennt, nutzt eine solche Datenbank, wie sie
+ist (SQLite; auf PostgreSQL lehnt ein älterer Build sie ab, [Zurückgehen ohne
+Wiederherstellung](updates.md#zurückgehen-ohne-wiederherstellung-ab-460)); seine Löschungen lösen die Trigger aus, die
+nur diese Revision ändern. Um sie dennoch von Hand zu entfernen, stoppen Sie DENIS zuerst (auf einer Datenbank mit V85
+oder neuer nehmen Sie diese zuerst zurück: „V92 zurückrollen“, „V91 zurückrollen“, „V90 zurückrollen“, „V89
+zurückrollen“, „V88 zurückrollen“, „V87 zurückrollen“, „V86 zurückrollen“, „V85 zurückrollen“), dann (die Trigger
+zuerst):
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2569,4 +2827,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Wie oft das neueste lokale Backup zusätzlich an Ihr konfiguriertes Backup-Ziel übertragen wird, unabhängig vom Zeitplan oben.
 * 1 bis 1095 Tage (3 Jahre). 180 Tage (6 Monate) sind ein vernünftiger Standard; ein belebtes Netz mit eingeschalteter Verbindungsaufzeichnung kann über lange Zeiträume eine große Datenbank erzeugen, halten Sie dies also so kurz, wie Ihr Berichtsbedarf erlaubt.
 
-<!-- source-sha256: 35a837a1680c95f7ae1504d2e43c82361af71e1a0ece14ec074be35089ad43b6 -->
+<!-- source-sha256: 4b721f56c2d7ce125b39191f5d635ecda4598cb74fff906281199dc509523db6 -->

@@ -841,7 +841,8 @@ d’une même table). Lesquels un commutateur donné propose est une **meilleure
 La console affiche le chiffre avec la source qui a répondu (`GET /api/switches/{id}/device-health` la nomme sous
 `sources`). Un chiffre que le commutateur ne propose pas est « Non proposé par ce commutateur » et rien n’est jugé. Un chiffre qui
 n’a pas pu être lu cette fois (le temps était écoulé, le commutateur est devenu muet) est « inconnu » : une marque ouverte passe au gris et une marque
-absente le reste. Aucun n’est jamais montré comme 0 %, et aucun ne dit que le commutateur est hors service.
+absente le reste. Aucun n’est jamais montré comme 0 %, et aucun ne dit que le commutateur est hors service. Depuis la 4.11.0, une table de processeurs plus longue
+que les 256 lignes que lit DENIS est « inconnu » aussi : un chiffre sur une partie des processeurs ne serait pas celui du commutateur.
 
 **La lecture d’une table augmente la charge du processeur du commutateur** (documenté par Cisco pour les grandes tables SNMP ; meilleure estimation pour les autres
 marques), un chiffre pris pendant une lecture inclut donc la propre lecture de DENIS. C’est pourquoi le chiffre sur 5 minutes est préféré et
@@ -1206,4 +1207,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les lignes courbes montrent derrière quelle passerelle se trouve un appareil, pas qui parle à qui : un seul collecteur ne peut pas voir le trafic ordinaire d’appareil à appareil. Les flèches en tirets sont de vraies conversations que DENIS a décodées pour les protocoles industriels (OT), montrées sur les sites de 60 appareils au plus. Les arcs en pointillés regroupent les appareils d’un même type. La couleur est le niveau de risque ; les nœuds estompés n’ont pas été vus récemment ; un point rouge marque des alertes non acquittées. Faites glisser pour déplacer ; Ctrl ou ⌘ + molette (ou pincez) pour zoomer.
 
-<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->
+<!-- source-sha256: 8c006c7d64aa7aba823d8c7aa94312b2b7b938ed9bcf0789c9094b3836f5e328 -->

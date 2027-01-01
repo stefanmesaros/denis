@@ -25,7 +25,8 @@ Pri každom vydaní sú vedľa programov dva súbory SBOM a jeden súbor s kontr
 * Na záložnom serveri na sťahovanie: `https://usedenis.com/releases/<version>/` (tie isté súbory, skopírované, keď
   je zrkadlo nakonfigurované; zrkadlo je iba záloha, hlavným miestom je GitHub).
 
-**Integrita.** Zoznamy dvoch programov sú podpísané (`SHA256SUMS` a `SHA256SUMS.sig`, pozri [Aktualizácie](../updates.md)).
+**Integrita.** Zoznam programov je podpísaný (`SHA256SUMS`, s `SHA256SUMS.sig` a od 4.11.0 aj `SHA256SUMS.sig2`; pozri
+[Aktualizácie](../updates.md)).
 Súbory SBOM **nie sú** súčasťou tohto podpísaného zoznamu: aktualizačný mechanizmus považuje každú položku `denis-*`
 podpísaného zoznamu za program pre platformu, preto sa súbory SBOM kontrolujú samostatným `SBOM.sha256`, ktorý
 nie je podpísaný kľúčom vydania. Stiahnite ich zo stránky vydania cez HTTPS a porovnajte s kontrolným súčtom.
@@ -33,7 +34,7 @@ nie je podpísaný kľúčom vydania. Stiahnite ich zo stránky vydania cez HTTP
 ## Čo obsahuje
 
 * **Každý Rust crate** v `Cargo.lock`: názov, presná verzia, licenčný výraz, package URL (`pkg:cargo/...`),
-  URL projektu a repozitára tam, kde ich crate uvádza, a väzby závislostí medzi crate. Asi 450 crate, pre všetky
+  URL projektu a repozitára tam, kde ich crate uvádza, a väzby závislostí medzi crate. Asi 410 crate, pre všetky
   podporované platformy a všetky voliteľné funkcie spolu (takže môže obsahovať crate iba pre Windows alebo iba pre
   macOS, ktorý program pre Linux neobsahuje: opisuje zdrojové vydanie, nie jeden program).
 * **Komponenty, ktoré nie sú Rust crate** a ktoré vkladajú dva statické programy pre Linux
@@ -59,13 +60,13 @@ Funguje ktorýkoľvek skener, ktorý číta CycloneDX alebo SPDX. Príklady (ske
 
 ```sh
 # Grype
-grype sbom:./denis-4.4.0.cdx.json
+grype sbom:./denis-4.11.0.cdx.json
 
 # Trivy
-trivy sbom ./denis-4.4.0.cdx.json
+trivy sbom ./denis-4.11.0.cdx.json
 
 # OSV-Scanner
-osv-scanner --sbom=denis-4.4.0.cdx.json
+osv-scanner --sbom=denis-4.11.0.cdx.json
 ```
 
 (Verziu nahraďte tou, ktorú ste stiahli.) Zhoda znamená, že verzia crate zodpovedá bezpečnostnému upozorneniu. Sama
@@ -88,4 +89,4 @@ Skript nainštaluje `cargo-sbom` v pripnutej verzii, ak chýba, prečíta `Cargo
 `tools/sbom-extra.json` a skontroluje, že oba výstupy sú platný JSON s očakávaným počtom položiek. Výstup má
 zakaždým nové náhodné sériové číslo a časovú pečiatku, takže dva behy sa líšia iba v týchto poliach.
 
-<!-- source-sha256: 715ae48d1c1ea7b4e7f33aa9449329091ee94037ef171eabe863d307318cf053 -->
+<!-- source-sha256: 8c7e523696c800540f8e09ee24968a38c4e742b1038c1c771aaf97e032de9e7a -->

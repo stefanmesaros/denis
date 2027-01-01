@@ -227,7 +227,7 @@ than planned: …`, `Check: …` when the change could not be confirmed). The li
 * the device: its name, the host name DENIS learned on your network, its IP address and MAC address;
 * for a flow or an address outside your network: the address, its reverse DNS name, its country (a flag and the
   country code in chat and push messages, the country's name in e-mail and tickets) and the network owner. These
-  come from the IP enrichment DENIS already keeps (Settings → Capture → IP enrichment): sending a message never
+  come from the IP enrichment DENIS already keeps (Settings → Capture → Network Intelligence): sending a message never
   waits for a lookup, and an internal address is never looked up. A reverse name that is not known yet is asked for
   in the background (at most 30 addresses a minute, only when reverse DNS is switched on), so it may be missing from
   the first message;
@@ -383,7 +383,8 @@ receivers live there. A refused test answers with the code `outbound_local_refus
   channel: alerts survive a restart and an outage of up to 24 hours, and each request carries an `Idempotency-Key` and
   an `X-Denis-Event-Id` header (the body is unchanged). Like the channels, it is silent during maintenance mode and
   for a muted device. The option `--webhook-volatile` (the in-memory
-  queue of 4.3) does nothing since 4.10.1 and is removed in the next release.
+  queue of 4.3) does nothing since 4.10.1. 4.11.0 still accepts it; a later
+  version will remove it, so take it out of the service's options.
 * [SIEM export (CEF/LEEF/JSON) and OpenObserve](export.md) for SIEMs and log platforms — it has its own, separate
   **Incidents** stream, alongside the per-channel grouping above.
 * [Incidents](incidents.md): how related alerts get grouped in the first place, and what the priority on a grouped
@@ -431,7 +432,7 @@ The alert dialog shows it under **Evidence** as **Connections behind this alert*
 |---|---|
 | `recorded` | at least one is in the record |
 | `none_found` | DENIS recorded the whole window and there is none |
-| `cannot_tell` | none was found, but it may have been missed: the history starts later (`history_starts_later`), records were lost (`records_lost`, with the times and reasons), the device had more than 20,000 lines and only the newest were searched (`search_cut`), the alert came from an agent, whose capture settings this console does not know (`agent_capture_not_known`), or the alert is dated in the future (`clock_ahead`) |
+| `cannot_tell` | none was found, but it may have been missed: the history starts later (`history_starts_later`), there is no stored connection at all (`no_history`), records were lost (`records_lost`, with the times and reasons), the device had more than 20,000 lines and only the newest were searched (`search_cut`), the alert came from an agent, whose capture settings this console does not know (`agent_capture_not_known`), or the alert is dated in the future (`clock_ahead`) |
 | `not_recorded` | nothing was being recorded when the record was made: the connection lines are switched off, not confirmed, not decided yet or paused (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), this console counts no flows (`flows_off`), passive DNS is off (`passive_dns_off`), or the alert has no address (`no_address`) |
 
 Whether recording was on is read when the record is made, two minutes after the alert; a switch thrown in between is not seen.

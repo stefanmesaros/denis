@@ -35,7 +35,7 @@ What DENIS does with tags:
   VLANs: check that this is one device" (a gateway, router or layer-3 switch is never flagged: it has
   an interface in every VLAN). Only the outer tag of a double-tagged frame is read. See
   [what is annotated and what is not merged](#vlans-in-41-what-is-annotated-and-what-is-not-merged).
-  (The switch's SNMP data still gives each device's VLAN, see Settings > Switches.)
+  (The switch's SNMP data still gives each device's VLAN, see *Network → Equipment*.)
 
 Linux versus macOS and Windows: many Linux network cards strip the outermost 802.1Q tag before the
 frame reaches the capture library, so the kernel filter sees an untagged frame. On macOS, with Npcap
@@ -85,12 +85,13 @@ VLAN although the mirror carries them.
 
 Each capture source (the main interface, each `--mirror-iface`) counts its own traffic and the counts
 are **added**. Two sources that see the same packets (a switch session mirrored to two NICs, a TAP and a
-SPAN of the same link, an ERSPAN delivered on two interfaces) therefore count every byte twice. DENIS
-does not remove the duplicates in 4.1. It estimates the overlap: when the largest conversations of two
+SPAN of the same link, an ERSPAN delivered on two interfaces) therefore count every byte twice. By default DENIS
+does not remove the duplicates ([Duplicate packets from a mirror](deployment.md#duplicate-packets-from-a-mirror) can, per
+interface and across interfaces). It estimates the overlap: when the largest conversations of two
 sources match in bytes (within 10 %) for three ten-second windows in a row, Health says "Capture
 sources eth0 and eth1 appear to see the same traffic; traffic volumes are counted twice", and
 `denis_capture_source_overlap_ratio{a,b}` shows the ratio. A TAP that gives each direction on its own
-interface does not trigger it (each direction exists on one source only). The fix is on the switch:
+interface does not trigger it (each direction exists on one source only). The best fix is on the switch:
 mirror each link once. The estimate is approximate (the largest 2,000 conversations per window,
 unaligned windows): a hint, never a correction.
 

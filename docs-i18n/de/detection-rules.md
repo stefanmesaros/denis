@@ -4,7 +4,8 @@
 
 **In der Konsole ansehen und ändern:** Der Reiter **Regeln** ist eine einzige Liste mit einem einzigen Modell. Oben: die
 Werkzeugleiste (eine Zusammenfassung, eine Suche, die eine Regel mit der Taste `/` nach Name, ID oder Wörtern findet, die
-Filter *Alle*, *Ein*, *AUS*, *Neu in 4.4.0* (nur solange eine Regel diese Markierung noch trägt), *Warnung in 7 Tagen*,
+Filter *Alle*, *Ein*, *AUS*, *Neu in 4.11.0* (die Version, die Sie installiert haben; nur solange eine Regel diese
+Markierung noch trägt), *Warnung in 7 Tagen*,
 *Geändert*, *Ohne Daten* und ein Menü **+ Neue Regel**), dann die in eine Zeile eingeklappten **Einstellungen für alle
 Regeln** (Mindestbewertung, Lernmodus, Leistungsschutz, Ruheprofile; darin liegen auch die Einstellung für die empfohlenen
 Regeln einer neuen Version und *Abfolgen und Zählungen (experimentell)*). Danach folgt **eine Karte, Ihre Regeln**: alles,
@@ -19,7 +20,7 @@ brauchen. Am Ende der Seite stehen die ausklappbaren Bereiche *Von Autopilot als
 
 **Jede Regel ist eine Zeile, und jede Zeile hat denselben Schalter mit derselben Bedeutung: ein = die Regel urteilt und löst
 Warnungen aus; aus = sie tut nichts** (sie wird nicht ausgeführt und nicht gezählt). Die Zeile zeigt den Schalter, den Namen,
-die ID, kleine Markierungen (*Neu in 4.4.0*, *Empfohlen*, *Experimentell*, *Pausiert: zu langsam*, *geändert*, *laut*,
+die ID, kleine Markierungen (*Neu in 4.11.0*, *Empfohlen*, *Experimentell*, *Pausiert: zu langsam*, *geändert*, *laut*,
 *braucht Verkehrsanalyse*, Ausnahmen, *n nicht ausgelöst*), den [Verarbeitungsaufwand](#verarbeitungsaufwand) der Regel,
 **Leiser / Normal / Lauter** (halbes, einfaches und doppeltes Standardgewicht; jedes andere Gewicht erscheint als `×1.5`;
 auf dem Telefon eine einzige Auswahl) und **n Warnungen / 7 T**, was diese Warnungen auf der Seite Warnungen öffnet. Der Pfeil
@@ -57,7 +58,13 @@ Regelnamen für `--rule-weight`: `new_device`, `new_destination`, `volume_anomal
 `remote_access_tool`, `ot_recon`, `ot_cross_cell`, `ot_new_protocol`, `ot_remote_access_path`,
 `ot_write_rate`, `ot_offhours_command`, `ot_exception_burst`, `inbound_bruteforce`, `inbound_then_fetch`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `anonymizer_contact`, `admin_spread`, `new_admin_listener`,
-`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`.
+`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`,
+`rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`,
+`inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`,
+`ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`,
+`protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`,
+`syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`,
+`quiet_target_touched`, `bittorrent_use`.
 
 Jede Warnung bringt eine **Empfehlung** mit: Klicken Sie auf eine Warnung (Reiter Warnungen oder Ereignisse), um ihre
 Zusammenfassung zu sehen, *warum* sie so bewertet wurde und *was als Nächstes zu tun ist*. Dieselbe Empfehlung steht in
@@ -183,6 +190,8 @@ DENIS 4.8 fügt acht Erkennungen hinzu: drei, die das **am Inhalt erkannte Proto
 | [`ai_service_first_use`](#ai_service_first_use-ein-ki-dienst-wird-zum-ersten-mal-genutzt-braucht-passives-dns-oder-die-erfassung-von-servernamen) | ein Gerät nutzt einen KI-Dienst der [Liste der KI-Dienste](ai-visibility.md), bewertet nach Ihrer Richtlinie je Dienst | passives DNS oder die Erfassung von Servernamen | nein |
 | [`upload_to_ai_service`](#upload_to_ai_service-ein-großer-upload-zu-einem-ki-dienst-braucht---flows-und-passives-dns) | 20 MB oder mehr an einem Tag von einem Gerät zu einem KI-Dienst (200 MB bei einem als Erlaubt markierten Dienst) | `--flows`, passives DNS | nein |
 | [`ai_service_from_unusual_device`](#ai_service_from_unusual_device-ein-ki-dienst-wird-von-einem-server-oder-industriegerät-genutzt-braucht-passives-dns-oder-die-erfassung-von-servernamen) | ein Server, NAS, Hypervisor, Speichersystem, Kamera, Drucker, Industriegerät oder Gerät auf Purdue-Ebene 3 oder darunter nutzt einen KI-Dienst | passives DNS oder die Erfassung von Servernamen | bei Industriegeräten |
+| [`quiet_target_touched`](#quiet_target_touched-eine-anfrage-nach-einem-stillen-ziel-experimentell) | eine Anfrage nach einer Adresse oder eine Verbindung zu einem Port, die Sie benannt haben, weil nichts sie verwenden sollte | stille Ziele eingeschaltet; für Ports die Ost-West-Erfassung | nein |
+| [`bittorrent_use`](#bittorrent_use-bittorrent-wird-im-netzwerk-verwendet-braucht---flows) | ein Gerät tauscht BitTorrent-Verkehr mit dem Internet aus, am Inhalt erkannt; aus, bis Sie sie einschalten | `--flows` | nein |
 
 **Was der Flow-Datensatz nicht sagen kann.** Er enthält die beiden Enden, den Dienstport, die Bytes in jede Richtung und das
 Protokoll, nicht aber, welche Seite die Verbindung geöffnet hat. Die Warnungen sagen deshalb „zwischen dem Gerät und“ und
@@ -220,8 +229,8 @@ und weitere Kontakte darauf werden still. Die Unterdrückung schluckt jedoch nur
 auf einem rotierenden Port löst weiterhin eine Warnung aus, wenn niemand sonst im Netz es kontaktiert hat *und* mindestens
 1 MB gesendet wurde, oder wenn der Port einer der Fernadministrations-/Dateifreigabe-/Datenbankports ist, die auch `new_port`
 markiert (22, 23, 25, 445, 3389, …) – diese werden nie automatisch als rotierend eingestuft, weil eine Häufung neuer Ziele
-dort selbst das Signal ist (Wurmausbreitung über SSH/SMB/RDP, Spam-Fan-out), nicht Rauschen. Ein eingestufter Port läuft
-derzeit nicht ab (eine Folgearbeit, noch nicht gebaut). DENIS behält je Gerät und Adressfamilie höchstens 128 davon; darüber
+dort selbst das Signal ist (Wurmausbreitung über SSH/SMB/RDP, Spam-Fan-out), nicht Rauschen. Ein eingestufter Port
+läuft nicht ab. DENIS behält je Gerät und Adressfamilie höchstens 128 davon; darüber
 hinaus werden die am wenigsten genutzten vergessen und warnen erneut.
 
 ### `new_port`: ein nie zuvor genutzter Dienst-Port *(braucht `--flows`)*
@@ -329,7 +338,22 @@ ein Gerät, das die alte bekommen hat, kein Konflikt.
 
 *Geschwisterschnittstellen:* Ein Router oder Access Point antwortet oft für dieselbe IP aus mehreren Funkmodulen oder Schnittstellen, deren Hardwareadressen sich nur im letzten Byte unterscheiden (bei ASUS-Mesh-Geräten gesehen). Ein solches Paar wird um 50 niedriger bewertet und daher nur protokolliert. Ein Konflikt um die Adresse des Gateways bekommt keinen solchen Abzug, bei IPv4 (seit 4.10.1) wie bei IPv6, und ebenso wenig einer um die Adresse eines Servers, eines NAS, eines Industriegeräts oder eines Geräts, das Sie mit hoch oder kritisch eingestuft haben (seit 4.10.1). (Ein Fälscher, der die Geschwisteradresse eines anderen Geräts wählt, wird daher nur protokolliert.)
 
-*Dasselbe Gerät und bekannte Paare:* Wenn beide Beanspruchenden einen Hostnamen oder Ihren Registernamen teilen, gehören die zwei Adressen zu einem Gerät (eine zweite Netzwerkschnittstelle oder eine neue private Adresse): −40, und das Ereignis wird stillgehalten (`same_device`). Ein Name, den Sie im Register vergeben haben, zählt immer. Ein Hostname, den ein Gerät selbst nennt, zählt nur, wenn der Beanspruchende länger als die Lernzeit bekannt ist, und nie bei der Adresse eines Servers, eines NAS, eines Industriegeräts oder eines Geräts, das Sie mit hoch oder kritisch eingestuft haben (seit 4.10.1): Ein Server mit zwei Schnittstellen in einem Netz löst daher Warnungen aus, bis das Paar bekannt ist; geben Sie beiden im Register denselben Namen, um es sofort stillzuhalten. Ein Paar (Beanspruchender, Inhaber, Adresse), das Sie als erwartetes Verhalten oder Fehlalarm bestätigt haben oder das an einem Tag mindestens dreimal wiederkehrte, während beide Geräte in Betrieb blieben (typisch für einen Host mit zwei Schnittstellen in einem Netz), ist ab dann still (`known_pair`); das erste Vorkommen wird immer ausgelöst. Ein Administrator sieht diese Paare in den Details der Regel unter *Gerätepaare, die still sind* und kann eines **Vergessen** (seit 4.10.1): Der nächste Konflikt wird neu beurteilt, was auch immer zuvor bestätigt wurde. Ein Gerät mit privater (lokal verwalteter) MAC, das einmal eine Adresse übernimmt, ist eine Übergabe, kein Konflikt; es wird erst einer, wenn der frühere Inhaber die Adresse sofort zurückbeansprucht. Das Gateway und ein Beanspruchender, der drei oder mehr Adressen nimmt, werden nie stillgehalten.
+*Dasselbe Gerät und bekannte Paare:* Wenn beide Beanspruchenden einen Hostnamen oder Ihren Registernamen teilen,
+gehören die zwei Adressen zu einem Gerät (eine zweite Netzwerkschnittstelle oder eine neue private Adresse): −40, und
+das Ereignis wird stillgehalten (`same_device`). Ein Name, den Sie im Register vergeben haben, zählt immer. Ein
+Hostname, den ein Gerät selbst nennt, zählt nur, wenn der Beanspruchende länger als die Lernzeit bekannt ist, und nie
+bei der Adresse eines Servers, eines NAS, eines Industriegeräts oder eines Geräts, das Sie mit hoch oder kritisch
+eingestuft haben (seit 4.10.1): Ein Server mit zwei Schnittstellen in einem Netz löst daher Warnungen aus, bis das
+Paar bekannt ist; geben Sie beiden im Register denselben Namen, um es sofort stillzuhalten. Ein Paar (Beanspruchender,
+Inhaber, Adresse), das Sie als erwartetes Verhalten oder Fehlalarm bestätigt haben oder das an einem Tag mindestens
+dreimal wiederkehrte, während beide Geräte in Betrieb blieben (typisch für einen Host mit zwei Schnittstellen in einem
+Netz), ist ab dann still (`known_pair`); das erste Vorkommen wird immer ausgelöst. Ein Administrator sieht diese Paare
+in den Details der Regel unter *Gerätepaare, die still sind* und kann eines **Vergessen** (seit 4.10.1): Der nächste
+Konflikt wird neu beurteilt, was auch immer zuvor bestätigt wurde. Ein Paar gehört zu dem Standort, an dem es gesehen
+wurde (4.11.0); eines, das eine frühere Version behalten hat, zählt nur für das eigene Netz dieses Servers, an einem
+entfernten Standort wird es also noch einmal gemeldet. Ein Gerät mit privater (lokal verwalteter) MAC, das einmal eine
+Adresse übernimmt, ist eine Übergabe, kein Konflikt; es wird erst einer, wenn der frühere Inhaber die Adresse sofort
+zurückbeansprucht. Das Gateway und ein Beanspruchender, der drei oder mehr Adressen nimmt, werden nie stillgehalten.
 
 *Gerouteter Verkehr und gefälschte Übergaben (4.0.3):* Ein Router, eine Firewall oder ein Layer-3-Switch transportiert die
 Pakete anderer Hosts, daher wird seine Ethernet-Adresse neben vielen IP-Adressen gesehen, die nicht seine eigenen sind. Ein
@@ -513,7 +537,8 @@ Herunterdrehen des IPv6-Rotationsrauschens nie unbemerkt auch dieses L2-Spoofing
 Paar aus Beanspruchendem und Adresse und je Wartezeitfenster. Ein Hypervisor, ein Laptop, der eine virtuelle Maschine andockt,
 oder ein WLAN-Repeater, der die Adressen seiner Gäste übersetzt, sendet solche Ankündigungen für viele Adressen unter seiner
 eigenen Hardwareadresse: Ab der **dritten** verschiedenen Adresse, für die eine Hardwareadresse innerhalb einer Stunde
-abweicht, wird es als Bridge behandelt, die Bewertung sinkt von 45 auf 15 (die Warnung erklärt, warum), und es gibt je
+abweicht, wird es als Bridge behandelt, die Bewertung sinkt von 45 auf 15 (die Warnung erklärt, warum, mit der Anzahl
+der Adressen und der verschiedenen Hardwareadressen darin), und es gibt je
 Hardwareadresse und Wartezeit eine Warnung statt einer je Gast. Die ersten zwei bleiben in voller Stärke, und ein Mismatch auf
 der Adresse des IPv6-Routers wird nie gesenkt.
 
@@ -706,7 +731,8 @@ Portweiterleitung.
 Ein echter Absender flutet DHCP-DISCOVER/REQUEST-Nachrichten, die innerhalb von fünf Minuten mindestens 20 verschiedene, mit
 ziemlicher Sicherheit erfundene Client-Hardwareadressen beanspruchen – die Angriffsklasse von Yersinia/dhcpstarv und die
 Lehrbuch-Erstphase von „den echten Server aushungern, dann als nicht autorisierter antworten“ (passt natürlich zu
-`rogue_dhcp`). Unterliegt weder dem Lernen noch der Gateway-Ausnahme. Bewertung 85, +1 je Identität über dem Schwellenwert. Die
+`rogue_dhcp`). Jeder Standort wird für sich gezählt (4.11.0). Unterliegt weder dem Lernen noch der Gateway-Ausnahme.
+Bewertung 85, +1 je Identität über dem Schwellenwert. Die
 beanspruchten (falschen) Adressen werden nie zu Assets – nur der echte Absender wird nachgeschlagen und beurteilt. Auch eine
 Häufung, die in Sekunden vorbei ist, wird gesehen: Die Erfassung gibt jede verschiedene beanspruchte Adresse eines Absenders
 weiter (bis zu 32 je Absender alle 5 Sekunden).
@@ -836,7 +862,6 @@ Name) liegt, das die Liste als Ganzes nennt, und was als Nächstes zu tun ist. D
 Erfassungsfenster des Stapels den Kontakt enthalten (ein weiterer Kontakt innerhalb von 6 Stunden löst keine neue Warnung aus),
 und den nächsten Schritt; die Verbindungsbelege zeigen den Zeitpunkt. Bewertung, Schweregrad und der Moment, in dem die Warnung
 auslöst, sind dieselben wie zuvor.
-
 
 ### `dns_threat_domain`: eine bekannt schädliche Domain wurde nachgeschlagen *(braucht passives DNS)*
 Ein Gerät schlägt einen Namen nach, den ein Bedrohungsfeed als Malware-Infrastruktur listet (Domain-Indikatoren von abuse.ch
@@ -1007,7 +1032,7 @@ fragen Sie den Benutzer des Geräts; wenn es niemand installiert hat, entfernen 
 Ein Gerät erhält innerhalb von zehn Minuten für **50 oder mehr verschiedene zufällig wirkende Domains** fehlgeschlagene
 Antworten: Malware mit einem Domain-Generation-Algorithmus (DGA) probiert Name um Name, bis einer antwortet.
 
-*Was zählt:* nur Abfragen, die fehlschlugen und keine Adresse zurückgaben. Das registrierbare Label der Domain (`kq3hd8fjs` in `a.kq3hd8fjs.com`, das Label links von `co.uk` und dergleichen) muss maschinell erzeugt wirken: 8 bis 63 Buchstaben und Ziffern, kein Bindestrich, eine hohe Zeichenentropie (mindestens 0,8 x log2 seiner Länge, auf 3,2 Bit begrenzt) und wenige Vokale (höchstens 30 % der Buchstaben) oder Buchstaben, gemischt mit mindestens zwei Ziffern. Jede registrierbare Domain zählt einmal, sodass ein Antivirus- oder Telemetriedienst, der unter seiner eigenen Domain hashartige Namen abfragt, eine Domain ist; eine Abfrage mit Suchsuffix (`wpad.corp.example.com`) wird nach `example` beurteilt. Einzelne Labels (die zufälligen Intranet-Sonden von Chrome), `.arpa`, `.local` und andere rein lokale Suffixe werden nie beurteilt, ebenso wenig ein Gerät, das Namen für andere auflöst. *Lernen:* Solange der Standort lernt, lernt jedes Gerät seine eigene Spitze; danach ist sein Schwellenwert das Doppelte dieser Spitze, wenn das über 50 liegt (höchstens 56; ein Gerät, dessen gelernte Spitze 56 oder mehr ist, wird nicht beurteilt). *Bewertung:* 55 (mittel). *Wartezeit:* eine Warnung je Gerät in sechs Stunden. Nicht auf der Liste der nie stillen Regeln; kann bei Überlast pausiert werden. Verwenden Sie `--rule-weight dns_nxdomain_burst=<weight>`. *Typischer Fehlalarm:* ein Sicherheitsprodukt, das unter vielen Domains Reputationen per DNS prüft. *Untersuchen:* die Beispiele in der Warnung und was auf dem Gerät läuft.
+*Was zählt:* nur Abfragen, die fehlschlugen und keine Adresse zurückgaben. Das registrierbare Label der Domain (`kq3hd8fjs` in `a.kq3hd8fjs.com`, das Label links von `co.uk` und dergleichen) muss maschinell erzeugt wirken: 8 bis 63 Buchstaben und Ziffern, kein Bindestrich, eine hohe Zeichenentropie (mindestens 0,8 x log2 seiner Länge, auf 3,2 Bit begrenzt) und wenige Vokale (höchstens 30 % der Buchstaben) oder Buchstaben, gemischt mit mindestens zwei Ziffern. Jede registrierbare Domain zählt einmal, sodass ein Antivirus- oder Telemetriedienst, der unter seiner eigenen Domain hashartige Namen abfragt, eine Domain ist; eine Abfrage mit Suchsuffix (`wpad.corp.example.com`) wird nach `example` beurteilt. Einzelne Labels (die zufälligen Intranet-Sonden von Chrome), `.arpa`, `.local` und andere rein lokale Suffixe werden nie beurteilt, ebenso wenig ein Gerät, das Namen für andere auflöst. *Lernen:* Solange der Standort lernt, lernt jedes Gerät seine eigene Spitze; danach ist sein Schwellenwert das Doppelte dieser Spitze, wenn das über 50 liegt (höchstens 56; ein Gerät, dessen gelernte Spitze 56 oder mehr ist, wird nicht beurteilt). *Bewertung:* 55 (mittel). *Wartezeit:* eine Warnung je Gerät in sechs Stunden. Nicht auf der Liste der nie stillen Regeln; kann bei Überlast pausiert werden. Verwenden Sie `--rule-weight dns_nxdomain_burst=<weight>`. *Typischer Fehlalarm:* ein Sicherheitsprodukt, das unter vielen Domains Reputationen per DNS prüft, oder ein DNS-Server, der ausfällt: Eine fehlgeschlagene Abfrage sagt, dass keine Adresse zurückkam, nicht dass es den Namen nicht gibt. *Untersuchen:* die Beispiele in der Warnung und was auf dem Gerät läuft.
 
 ### `mining_pool`: Kryptowährungs-Mining *(braucht passives DNS oder `--flows` für die Ports)*
 Ein Gerät **schlägt einen bekannten Mining-Pool** oder eine Miner-Download-Seite nach (2Miners, Nanopool, F2Pool, Ethermine,
@@ -1199,7 +1224,30 @@ ein Klon aus, wenn der zweite Adapter in den letzten drei Tagen ins Register kam
 ### `rogue_network_device`: ein neuer Switch, Router oder Access Point *(nichts Zusätzliches nötig; für SNMP hinzugefügte Switches zeigen den Port)*
 *Hinzugefügt in 4.4. Standardmäßig nicht empfohlen (Schreibtisch-Switches und Access Points sind häufig): bei einer aktualisierten Installation kommt sie ausgeschaltet an, und bei einer neuen ist sie ebenfalls aus (die Markierung „Neu in 4.4.0“ auf der Seite Regeln).*
 
-**Was sie erkennt.** Ein Gerät, das Bridge-, Router- oder WLAN-Access-Point-Fähigkeit meldet (LLDP oder CDP), erscheint, wo ein Endgerät erwartet wurde: Jemand hat einen Schreibtisch-Switch oder einen billigen Router oder einen Access Point eingesteckt, der Ihr Netz zu einem nicht verwalteten oder fremden überbrücken kann. **Was sie braucht.** Für die erste Art von Beleg nichts Zusätzliches: die Erfassung selbst, wo LLDP- und CDP-Frames sichtbar sind (ein Spiegelport oder das Segment des DENIS-Rechners). Für die zweite Art für die SNMP-Abfrage hinzugefügte Switches (Einstellungen, Switches): ein neuer LLDP-Nachbar an einem Port eines abgefragten Switches. **Was sie nicht tut.** Sie beurteilt keinen Switch, der schon immer da war (der Erfassungsbeleg gilt nur für ein Gerät, das nach der Lernphase und in den letzten drei Tagen ins Register kam), keinen Uplink zu einem anderen Ihrer Switches, keinen Port Richtung Spanning-Tree-Root, kein Mitglied einer Link-Aggregation, keinen Trunk- oder Management-Port, kein Telefon (ein PC ist meist daran angeschlossen; ein Tischtelefon, das Bridge zusammen mit Telefon meldet, wie es Telefone von Cisco und Polycom tun, ist ein Telefon mit PC-Port, kein Switch, es sei denn, es meldet zusätzlich Router- oder Access-Point-Fähigkeit) und keinen Endhost. Ein Switch, der kürzer als die Lernphase verfolgt wird, wird nicht beurteilt (seine erste Abfrage listet jeden Nachbarn). **Ausgelöst oder nur aufgezeichnet.** Sie wird an einem Port ausgelöst, den Sie als **überwacht** markiert haben (Seite Switches), oder wenn das Gerät **Router**-Fähigkeit meldet; sonst wird die Warnung mit Schweregrad *Info* gespeichert und erscheint im Ereignisprotokoll, nicht in der Warnungsliste. Ein Nachbar an einem nicht überwachten Port bekommt keinen eigenen Registereintrag: Steht er nicht im Register, wird die Warnung unter dem eigenen Gerät des Switches mit der Hardwareadresse des Nachbarn abgelegt und mit `filed_under_switch` in ihren Details, und die Konsole bietet von ihr aus keine Aktion an (steht auch der Switch nicht im Register, sagt das Protokoll das). *Bewertung:* 55; 15 mehr an einem überwachten Port; 10 mehr bei Router-Fähigkeit; 10 mehr, wenn an diesem Port zuvor Endgeräte gelernt wurden. *Wartezeit:* eine Warnung je Gerät (Erfassung) oder Chassis (Switch) in 7 Tagen; ein nicht ausgelöster Eintrag hat seine eigenen 7 Tage und hält keine spätere Warnung zurück. Nicht nie still; der Überlastschutz darf sie pausieren. Verwenden Sie `--rule-weight rogue_network_device=<weight>`. *Typischer Fehlalarm:* ein genehmigter Schreibtisch-Switch oder Access Point. *Untersuchen:* den Port in der Warnung; was angeschlossen ist; ziehen Sie es ab, wenn es nicht Ihres ist.
+**Was sie erkennt.** Ein Gerät, das Bridge-, Router- oder WLAN-Access-Point-Fähigkeit meldet (LLDP oder CDP),
+erscheint, wo ein Endgerät erwartet wurde: Jemand hat einen Schreibtisch-Switch oder einen billigen Router oder einen
+Access Point eingesteckt, der Ihr Netz zu einem nicht verwalteten oder fremden überbrücken kann. **Was sie braucht.**
+Für die erste Art von Beleg nichts Zusätzliches: die Erfassung selbst, wo LLDP- und CDP-Frames sichtbar sind (ein
+Spiegelport oder das Segment des DENIS-Rechners). Für die zweite Art für die SNMP-Abfrage hinzugefügte Switches
+(Netzwerk, Ausstattung): ein neuer LLDP-Nachbar an einem Port eines abgefragten Switches. **Was sie nicht tut.** Sie
+beurteilt keinen Switch, der schon immer da war (der Erfassungsbeleg gilt nur für ein Gerät, das nach der Lernphase
+und in den letzten drei Tagen ins Register kam), keinen Uplink zu einem anderen Ihrer Switches, keinen Port Richtung
+Spanning-Tree-Root, kein Mitglied einer Link-Aggregation, keinen Trunk- oder Management-Port, kein Telefon (ein PC ist
+meist daran angeschlossen; ein Tischtelefon, das Bridge zusammen mit Telefon meldet, wie es Telefone von Cisco und
+Polycom tun, ist ein Telefon mit PC-Port, kein Switch, es sei denn, es meldet zusätzlich Router- oder
+Access-Point-Fähigkeit) und keinen Endhost. Ein Switch, der kürzer als die Lernphase verfolgt wird, wird nicht
+beurteilt (seine erste Abfrage listet jeden Nachbarn). **Ausgelöst oder nur aufgezeichnet.** Sie wird an einem Port
+ausgelöst, den Sie als **überwacht** markiert haben (Seite Switches), oder wenn das Gerät **Router**-Fähigkeit meldet;
+sonst wird die Warnung mit Schweregrad *Info* gespeichert und erscheint im Ereignisprotokoll, nicht in der
+Warnungsliste. Ein Nachbar an einem nicht überwachten Port bekommt keinen eigenen Registereintrag: Steht er nicht im
+Register, wird die Warnung unter dem eigenen Gerät des Switches mit der Hardwareadresse des Nachbarn abgelegt und mit
+`filed_under_switch` in ihren Details, und die Konsole bietet von ihr aus keine Aktion an (steht auch der Switch nicht
+im Register, sagt das Protokoll das). *Bewertung:* 55; 15 mehr an einem überwachten Port; 10 mehr bei
+Router-Fähigkeit; 10 mehr, wenn an diesem Port zuvor Endgeräte gelernt wurden. *Wartezeit:* eine Warnung je Gerät
+(Erfassung) oder Chassis (Switch) in 7 Tagen; ein nicht ausgelöster Eintrag hat seine eigenen 7 Tage und hält keine
+spätere Warnung zurück. Nicht nie still; der Überlastschutz darf sie pausieren. Verwenden Sie `--rule-weight
+rogue_network_device=<weight>`. *Typischer Fehlalarm:* ein genehmigter Schreibtisch-Switch oder Access Point.
+*Untersuchen:* den Port in der Warnung; was angeschlossen ist; ziehen Sie es ab, wenn es nicht Ihres ist.
 
 ### `dynamic_dns_first_use`: ein Dynamic-DNS-Name wird zum ersten Mal genutzt *(braucht passives DNS)*
 *Hinzugefügt in 4.4. Standardmäßig nicht empfohlen: bei einer aktualisierten Installation kommt sie ausgeschaltet an, und bei einer neuen ist sie ebenfalls aus (die Markierung „Neu in 4.4.0“ auf der Seite Regeln).*
@@ -1393,7 +1441,7 @@ Liste nicht gelesen werden kann, wird ein SNMP-Flow in diesem Moment nicht beurt
 verwaltet“). **Was der Datensatz nicht sagen kann:** welche Seite die Verbindung geöffnet hat. Ein Internet-Client, der einen
 Dienst erreicht, den Sie absichtlich exponiert haben, sieht genauso aus wie das Gerät, das nach außen greift, daher kann diese
 Regel einen exponierten SSH- oder RDP-Server einmal nennen; `inbound_from_public` ist die Regel für die eingehende Seite.
-**Vorerst ausgelassen:** DNS (es steht nicht im Erkennungskatalog, sodass ein DNS-Flow nie ein erkannter ist) und NTP anderer
+**Vorerst ausgelassen:** DNS (seit 4.11.0 am Inhalt erkannt, aber nicht beurteilt) und NTP anderer
 als industrieller Geräte: Kein klares Signal sagt, welche anderen Geräte die Zeit- oder Namensserver des Internets nicht nutzen
 sollten, und die Regel rät nicht.
 *Typischer Fehlalarm:* eine Person, die aus der Ferne per RDP oder SSH arbeitet, ein Anbieter, der ein Gerät betreut.
@@ -1472,6 +1520,54 @@ wird durch eine eigene Regel ausgeschlossen).
 *Typischer Fehlalarm:* eine von Ihnen genehmigte Produktfunktion (ein Dokumentenserver, der zusammenfasst, eine Kamera mit
 Cloud-Assistent).
 *Untersuchen:* welches Programm auf dem Gerät die Verbindung hergestellt hat.
+
+### `bittorrent_use`: BitTorrent wird im Netzwerk verwendet *(braucht `--flows`)*
+*Hinzugefügt in 4.11. Aus, auch bei einer neuen Installation, bis Sie sie unter Regeln einschalten.*
+
+**Was sie sieht.** Einen Flow zwischen einem Gerät und einer Adresse im Internet, dessen erste Pakete BitTorrent sind:
+der Handshake zwischen Peers, eine Nachricht der DHT oder die erste Anfrage an einen UDP-Tracker ([wie es erkannt
+wird](connection-protocols.md#bittorrent-4110)). Nur der Inhalt zählt, auf jedem Port; eine für BitTorrent übliche
+Portnummer allein löst sie nie aus. Das Gerät selbst muss BitTorrent gesendet haben: Die Begrüßung eines Fremden zählt
+nicht, auch dann nicht, wenn das TCP des Geräts oder die Fehlermeldung eines Webservers sie beantwortet hat. Die Seite
+Datenverkehr zeigt eine solche Verbindung trotzdem als BitTorrent. Ein Agent muss auf 4.11.0 sein, um zu sagen, wer
+gesendet hat.
+
+**Was sie nicht sehen kann.** Verschlüsseltes BitTorrent, das die meisten Programme zwischen Peers nutzen, wenn sie
+können, sieht wie zufällige Bytes aus und wird nie geraten. Die DHT und die Tracker sind nicht verschlüsselt, ein
+Programm, das sie nutzt, wird also meist trotzdem gesehen (beste Vermutung). Keine Warnung heißt nicht, dass niemand
+BitTorrent verwendet. Verkehr zwischen zweien Ihrer eigenen Geräte wird nicht beurteilt.
+
+**Warnung.** Eine je Gerät in 24 Stunden, bei beliebig vielen Peers, auch über einen Neustart von DENIS hinweg.
+*Bewertung:* 40 (niedrig). Sie lernt nichts. „Das ist normal“ stellt sie für ein Gerät still, und die
+Überlastsicherung kann sie pausieren. Verwenden Sie `--rule-weight bittorrent_use=<weight>`.
+
+**Keine automatische Aktion.** Ob BitTorrent erlaubt ist, ist eine Frage Ihrer Hausregeln. Keine Regelreaktion und
+keine Autopilot-Stufe handelt auf diese Warnung hin (die Ablehnung hat den Code `house_rule`), welches Gewicht sie
+auch hat, und sie wird nie Teil eines Vorfalls. Eine Person kann *Reagieren* am Gerät weiterhin nutzen.
+
+*Typischer Fehlalarm:* ein Programm, das BitTorrent für eigene Downloads nutzt (Linux-Images, manche Spiele und
+Updater). *Untersuchen:* welches Programm es ist und ob Ihre Regeln es erlauben.
+
+### `quiet_target_touched`: eine Anfrage nach einem stillen Ziel *(experimentell)*
+*Hinzugefügt in 4.11. Standardmäßig nicht empfohlen: Sie wird zurückgehalten, bis ein Administrator sie annimmt, und
+sie tut nichts, bevor jemand stille Ziele einschaltet und eines benennt.*
+
+[Stille Ziele](quiet-targets.md) erklärt die ganze Funktion.
+
+**Was sie erkennt.** Sie benennen eine Adresse, die kein Gerät hat, oder einen Port eines Geräts, den nichts verwenden
+sollte. DENIS beantwortet dafür nichts und ändert nichts; es bemerkt eine Anfrage. Drei Dinge lassen sich sehen: Nach
+der Adresse wurde **gefragt** (eine ARP-Anfrage oder eine IPv6 Neighbour Solicitation, 40, niedrig), eine Verbindung
+zum Port wurde **versucht** (50, mittel), eine Verbindung zum Port wurde **angenommen** (60, mittel). Die Bewertung
+erreicht nie „hoch“, welches Gewicht Sie der Regel auch geben. *Wartezeit:* höchstens fünf Warnungen je Ziel und
+Stunde, eine je Absender, und höchstens zwanzig je Stunde insgesamt; weitere Anfragen werden gezählt. **Wer sie
+gesendet hat, ist nicht sicher bekannt:** Eine Absenderadresse kann jeder setzen, der den Frame sendet, die Warnung
+sagt also, welches Gerät die Anfrage nannte, nie, dass dieses Gerät es war. Deshalb ist sie **nie die Quelle einer
+automatischen Aktion** (Regelreaktionen und Autopilot lehnen sie mit dem Code `unattributed_evidence` ab), und sie ist
+nie Mitglied eines Vorfalls: Ein Vorfall desselben Geräts zeigt sie unter *Außerdem gesehen*, sie ändert die
+Einstufung nicht, und den Vorfall zu schließen schließt die Warnung nicht. Gemeldet wird sie trotzdem sofort: Ein
+Kanal, der nur wichtige Warnungen sendet, sendet sie. Verwenden Sie `--rule-weight quiet_target_touched=<weight>`.
+*Typischer Fehlalarm:* ein Inventarisierungs- oder Überwachungswerkzeug, das nach Geräten sucht, oder eine vertippte
+Adresse. *Untersuchen:* was das genannte Gerät zu der Zeit tat und von welchem Switch-Port die Anfrage kam.
 
 ### `llmnr_nbns_responder`: ein Gerät beantwortet Namensanfragen für fremde Namen *(braucht `--flows`; nur IPv4; Experimentell)*
 *Hinzugefügt in 4.4. Empfohlen: bei einer aktualisierten Installation kommt sie ausgeschaltet mit der Markierung „Neu in 4.4.0“ an, und Sie schalten sie mit ihrem Schalter ein; bei einer neuen Installation ist sie ein.*
@@ -1676,7 +1772,8 @@ und 200 Einträge in einer Liste. Eine Bedingung ist ein Feld und seine Werte:
   dürfen);
 * industriell: `ot_proto`, `ot_writes`, `ot_controls`, `ot_any_traffic`, `ot_command` (Wörter in einem Funktionsnamen).
 
-**Die Bedingung `list`** (4.5). Sie nennt Listen, die Sie unter Einstellungen, Bedrohungslisten hinzugefügt haben, nach ihrer
+**Die Bedingung `list`** (4.5). Sie nennt Listen, die Sie unter Einstellungen, Daten, Quellen für Bedrohungslisten
+hinzugefügt haben, nach ihrer
 **ID** (der Editor zeigt Namen; das Umbenennen einer Liste ändert nichts an einer Regel). In einer `flow`-Regel fragt sie, ob die
 Adresse außerhalb Ihrer Netze auf einer der Listen steht (deren Adressen und Netze); in einer `dns`-Regel, ob der nachgeschlagene
 Name auf einer davon steht (der Name selbst oder unterhalb eines mit *und darunter* gelisteten Namens). Sie lässt sich mit jeder
@@ -1984,12 +2081,14 @@ jeder mit dem, warum es wichtig ist und was zu tun ist.
 | `lost_device_online` | hoch | ein Gerät, das Sie als *verloren* oder *gestohlen* markiert haben, wurde in den letzten 7 Tagen gesehen (der Moment seines Erscheinens ist auch die Warnung `lifecycle_device_seen`) |
 | `kev_software` | hoch | ein Dienst meldet eine Softwareversion, die im Bereich einer Schwachstelle auf der Liste der bekannt ausgenutzten von CISA liegt ([unten](#softwareversionen-supportende-und-bekannte-exploits)) |
 | `telnet_open` | hoch | Telnet offen |
+| `ai_server_open` | mittel | ein KI-Server auf dem Gerät hat gesagt, was er ist, und eine Anfrage nach seiner Startseite beantwortet, ohne eine Anmeldung zu verlangen ([unten](#ki-server-als-befunde)) |
 | `rdp_open`, `vnc_open`, `ftp_open`, `mysql_open`, `winbox_open` | mittel | riskante Fernzugriffs- / Datendienste erreichbar |
 | `eol_software` | mittel | ein Dienst meldet eine Version, deren Support abgelaufen ist |
 | `retired_device_online` | mittel | ein *ausgemustertes* Gerät ist noch im Netz |
 | `critical_no_owner` | mittel | Kritikalität hoch/kritisch, aber kein Besitzer eingetragen |
 | `smb_open`, `mqtt_open` | niedrig | Dateifreigabe auf einem Nicht-Computer; offener MQTT-Broker |
 | `eol_soon` | niedrig | ein Dienst meldet eine Version, deren Support innerhalb von 90 Tagen endet |
+| `ai_server_present` | niedrig | ein KI-Server auf dem Gerät hat gesagt, was er ist |
 | `ot_no_purdue_level` | niedrig | Industriegerät ohne Purdue-Ebene |
 | `unidentified` | niedrig | Typ unbekannt und kein Name eingetragen |
 | `warranty_expired` / `warranty_expiring` | niedrig / Info | aus dem von Ihnen eingetragenen Garantiedatum |
@@ -2004,9 +2103,25 @@ Berücksichtigt werden nur Geräte, die in den letzten 7 Tagen gesehen wurden, u
 *verloren* oder *gestohlen* werden nicht wegen exponierter Dienste gemahnt. Befunde zur Exposition stammen aus dem Portscan, sie
 erscheinen also nur für gescannte Geräte (nie Industriegeräte).
 
+### KI-Server als Befunde
+
+Seit 4.11.0 ist ein KI-Server, der **selbst gesagt hat, was er ist**, ein ständiger Befund, sodass „welche KI-Server
+laufen in meinem Netzwerk“ eine einzige Liste ist. Heute ist das **Ollama**, das eine einfache Anfrage auf Port 11434
+mit seinem Namen beantwortet und keine Anmeldung hat: `ai_server_present`, und `ai_server_open`, weil der Port ohne
+eine antwortet. DENIS fragt nur nach der Startseite: Ob die Modelle dahinter ohne Anmeldung nutzbar sind, ist nicht
+bekannt (ein Proxy kann die Startseite durchlassen und den Rest schützen). Eine für einen KI-Server übliche Portnummer
+oder ein Seitentitel ergibt keinen Befund; das bleibt eine Zeile im Gerätefenster. Industriegeräte bekommen keinen.
+
+Ein Scan, der keine Antwort bekommt, während der Port offen ist, beweist nichts: Der Befund bleibt, sagt „im letzten
+Scan nicht gesehen“, und ein Arbeitspunkt dazu bleibt offen. Er ist weg, wenn ein Scan den Port geschlossen findet
+oder dort eine andere Antwort bekommt, zum Beispiel von einem Proxy, der eine Anmeldung verlangt. Ein Agent älter als
+4.11.0 kann eine andere Antwort nicht von keiner unterscheiden, hinter ihm verschwindet der Befund also nur, wenn der
+Port geschlossen ist. Ein KI-Server, der dort hingehört, wird für dieses Gerät akzeptiert wie jeder andere Befund.
+
 ## Zertifikate und Webseiten (opt-in)
 
-Unter *Einstellungen* → **Netzwerk** → **Zertifikate und Webseiten** kann ein Administrator die **Dienstprüfung** einschalten
+Unter *Einstellungen* → **Erfassung** → **Zertifikate und Webseiten** kann ein Administrator die **Dienstprüfung**
+einschalten
 (standardmäßig aus; täglich oder wöchentlich). Sie verbindet sich nur mit Ports, die der Portscan **bereits offen gefunden hat** –
 sie sucht nie nach neuen – auf lokalen Geräten, die der Scan anfassen darf: nie ein Industriegerät, ein ausgeschlossener Bereich,
 ein nur über einen entfernten Agenten gesehenes Gerät oder überhaupt etwas, wenn DENIS mit `--passive-only` läuft oder sein ARP-Sweep
@@ -2054,14 +2169,20 @@ Aussage.**
   lighttpd, vsftpd, Dropbear, MySQL und MariaDB sind keine veröffentlichten Supportdaten eingebaut, daher werden sie nie so
   beurteilt.
 * **Liegt sie im Bereich einer Schwachstelle, die ausgenutzt wird?** (`kev_software`.) Aus dem CISA-Katalog *Known Exploited
-  Vulnerabilities*, mit den betroffenen Versionsbereichen von NVD und, wo bekannt, einer Bewertung der
-  Ausnutzungswahrscheinlichkeit von FIRST.org EPSS; aufgenommen sind nur CVEs, deren NVD-Bereiche sauber sind und ein einzelnes
+  Vulnerabilities*, mit den betroffenen Versionsbereichen von NVD und, sobald dessen Datei abgerufen wurde, einer
+  Bewertung der Ausnutzungswahrscheinlichkeit von FIRST.org EPSS; aufgenommen sind nur CVEs, deren NVD-Bereiche sauber
+  sind und ein einzelnes
   Produkt betreffen. Dies wird als **kurze Liste mit hoher Konfidenz** ausgeliefert, nicht als die tausend CVEs eines Scanners,
   und kann unter Einstellungen → Daten → Softwareversionen auf zwei Arten erweitert werden:
-  * **Jetzt aktualisieren** ruft den aktuellen CISA-Katalog live ab, schlägt Bereiche bei NVD und Bewertungen bei EPSS für
-    dieselben erkannten Produkte oben nach; daneben steht eine wöchentliche automatische Aktualisierung, standardmäßig an wie die
+  * **Jetzt aktualisieren** ruft den aktuellen CISA-Katalog live ab, schlägt Bereiche bei NVD nach und ruft die
+    EPSS-Bewertungen ab, für
+    dieselben erkannten Produkte oben; daneben steht eine automatische Aktualisierung, standardmäßig an wie die
     Aktualisierung der Supportdaten (sie kann ein, zwei Minuten dauern, da NVD je CVE gedrosselt ist; schalten Sie sie dort aus,
-    wenn Sie diese drei Seiten lieber nicht kontaktieren möchten). Eine Aktualisierung wird mit der vorherigen Liste
+    wenn Sie diese drei Seiten lieber nicht kontaktieren möchten). Sie läuft seit 4.11.0 **täglich**, wo diese
+    Einstellungen nie gespeichert wurden; eine Installation, die sie je gespeichert hat, behält ihr Intervall, auch
+    ein wöchentliches, bis Sie dort *Täglich* wählen. NVD wird nur nach einer CVE gefragt, die neu auf der Liste ist,
+    deren Zeile CISA geändert hat oder deren letzte Antwort einen Monat alt ist. Eine Aktualisierung wird mit der
+    vorherigen Liste
     zusammengeführt: Eine CVE, deren NVD-Abfrage diesmal fehlschlug (Timeout oder abgelehnte Anfrage), behält ihren früheren
     Eintrag, und eine Aktualisierung, die die Liste leeren oder sie bei fehlgeschlagenen Abfragen auf weniger als die Hälfte
     schrumpfen würde, wird abgelehnt, und die vorherige Liste bleibt in Gebrauch. Es läuft immer nur eine Aktualisierung;
@@ -2069,18 +2190,51 @@ Aussage.**
     CVE und dasselbe Produkt), wird einmal gezählt.
   * **Eigene CVEs**: Fügen Sie eine von Hand hinzu (CVE-ID, Produkt, Name, Datum, eine exakte Version oder ein Bereich) für
     Software, zu der DENIS noch keine Daten liefert, oder eine, die Sie früher als im nächsten Release markiert haben möchten.
-    Wird genau wie die obige Liste abgeglichen.
+    Wird genau wie die obige Liste abgeglichen. Ein Treffer Ihres eigenen Eintrags sagt „auf Ihrer eigenen Liste“ und
+    nicht „auf der Liste der CISA“ (4.11.0).
+
+Eine Zeile eines importierten Scannerergebnisses mit einer CVE wird mit dem **ganzen** Katalog der CISA verglichen,
+auch mit den Einträgen, zu denen DENIS keinen Versionsbereich hat (4.11.0; vorher nur mit der kurzen Liste). Der
+Katalog wird mit DENIS geliefert, das funktioniert also auch auf einer Installation, die nie nach außen verbindet; die
+neuere von mitgelieferter und aktualisierter Fassung zählt. Zu einer CVE gibt es drei Antworten: *gelistet* (von der
+CISA, mit dem Tag der Aufnahme, dem Tag, bis zu dem nach der CISA gehandelt werden soll, und dem, was sie verlangt;
+oder auf Ihrer eigenen Liste), *nicht gelistet*, nach dem Stand der Daten, der gezeigt wird, und *nicht feststellbar*,
+wenn eine gespeicherte Liste nicht gelesen werden konnte. Ein Eintrag Ihrer eigenen Liste wird nie der CISA
+zugeschrieben. Auf der Konsole eines Kunden, die Sie betreiben, heißt es „die Liste Ihres Anbieters“, ohne den Namen,
+den Sie dem Eintrag gegeben haben; der Kunde sieht weder die Liste noch ihre Notizen und kann sie nicht ändern.
+
+Bringt eine Aktualisierung CVEs, die früher gespeicherte Befunde schon nennen, gibt DENIS **einen Hinweis** mit den
+Schwachstellen und den Geräten aus (Administratoren, einmal je Fassung des Katalogs).
+
+**EPSS** (FIRST.org) sagt, wie wahrscheinlich es ist, dass eine Schwachstelle in den nächsten 30 Tagen ausgenutzt
+wird. DENIS holt **eine Datei mit den Bewertungen aller CVEs** (etwa 3 MB, von `epss.empiricalsecurity.com`, das FIRST
+als Ort dafür nennt), im selben Intervall wie die obige Liste und nie öfter; es fragt nie nach einer einzelnen CVE,
+sodass niemand erfährt, welche Sie haben. Die Bewertungen werden nicht mit DENIS geliefert: Bis zum ersten Abruf gibt
+es keine. Sie haben einen eigenen Schalter (4.11.0), der dem der Liste folgt, bis Sie ihn setzen. Ein Download, der
+abgebrochen, zu groß oder von anderer Form ist, ändert nichts und zählt auf der Seite Zustand als fehlgeschlagener
+Lauf. Die Bewertung wird mit dem Tag der Datei gezeigt. Sie ist Kontext: Sie ergibt keinen Befund, und eine niedrige
+senkt nie einen Befund, der auf der Liste der CISA steht.
 
 Jeder Befund listet je Gerät auf, was gelesen wurde und was es bedeutet (Produkt, Version, die Release-Reihe und ihr Enddatum
 oder die CVE und ihren Namen; „Wird in Ransomware-Kampagnen verwendet.“, wo CISA das sagt).
 
 **Lesen Sie einen Treffer als „prüfen Sie das“, nicht als Urteil.** Eine Distribution (Ubuntu, Debian, Red Hat…) behebt einen
 Fehler oft, ohne die Upstream-Versionsnummer zu ändern, daher wird ein Banner, das eine Distribution nennt, entsprechend
-formuliert („may have been fixed“). Ein Dienst kann auch eine Version melden, die nicht wirklich installiert ist. *Behebung
-prüfen* scannt das Gerät erneut, liest das Banner erneut und sagt, ob es diese Version noch meldet; *Risiko akzeptieren*
+formuliert („may have been fixed“). Ein Dienst kann auch eine Version melden, die nicht wirklich installiert ist.
+*Erneut prüfen* scannt das Gerät erneut, liest das Banner erneut und sagt, ob es diese Version noch meldet; *Dieses
+Risiko akzeptieren …*
 funktioniert wie bei jedem Befund.
 
-**Woher die Daten kommen und wie sie gehalten werden.** `data/vulndata.json` wird in DENIS ausgeliefert (ihr Datum steht unter *Einstellungen* → *Daten* → **Softwareversionen**). Sie wird von `tools/build-vulndata.py` gebaut (braucht `curl`), das Sie selbst ausführen können: Es ruft die drei Quellen ab, behält eine CVE nur, wenn ihre Versionsbereiche eindeutig sind, und schreibt die Datei, die Sie lesen und committen können. Der Feed der Herstellerhinweise von CISA enthält nur die neuesten, daher behält ein Neubau die älteren der vorherigen Datei (bis zu 2000, die ältesten fallen zuerst weg). Die Supportdaten kann auch **die Konsole aktualisieren**, von endoflife.date, wöchentlich (standardmäßig an; ein Administrator kann es abschalten) oder auf Anforderung; die Liste der bekannt ausgenutzten wird auf dieselbe Weise von CISA, NVD und FIRST.org aktualisiert (oben). Das kontaktiert vier öffentliche Seiten und sendet nichts über Ihr Netz. DENIS sendet nie eine Version oder einen Gerätenamen irgendwohin, um sie nachzuschlagen.
+**Woher die Daten kommen und wie sie gehalten werden.** `data/vulndata.json` wird in DENIS ausgeliefert (ihr Datum
+steht unter *Einstellungen* → *Daten* → **Softwareversionen**). Sie wird von `tools/build-vulndata.py` gebaut (braucht
+`curl`), das Sie selbst ausführen können: Es ruft die drei Quellen ab, behält eine CVE nur, wenn ihre Versionsbereiche
+eindeutig sind, und schreibt die Datei, die Sie lesen und committen können. Der Feed der Herstellerhinweise von CISA
+enthält nur die neuesten, daher behält ein Neubau die älteren der vorherigen Datei (bis zu 2000, die ältesten fallen
+zuerst weg). Die Supportdaten kann auch **die Konsole aktualisieren**, von endoflife.date, wöchentlich (standardmäßig
+an; ein Administrator kann es abschalten) oder auf Anforderung; die Liste der bekannt ausgenutzten wird von CISA, NVD
+und FIRST.org aktualisiert, täglich oder wie Sie es eingestellt haben (oben). Das kontaktiert vier öffentliche Seiten
+und sendet nichts über Ihr Netz. DENIS sendet nie eine Version oder einen Gerätenamen irgendwohin, um sie
+nachzuschlagen.
 
 ## Die Regeln an Ihr Netz anpassen
 
@@ -2103,9 +2257,12 @@ Auf der Seite **Regeln** (Administratoren):
   ist normal*, das sie still behält), fragt nach einer Begründung (mit der Warnung selbst ausgefüllt) und einem Häkchen. Was es
   hinzufügt, hängt von der Regel ab: eine Ausnahme im Gerätebereich für eine gewöhnliche Regel, die nach der im Formular gewählten
   Zeit endet (**30 Tage**, **90 Tage**, vorausgewählt, **1 Jahr** oder **kein Ablauf**); das warnende Gerät zu den eigenen
-  Ausnahmen dieser IT-Regel hinzugefügt (`it_watch`); oder der **Absender** (wer den Befehl gesendet hat, nach MAC gefunden – nicht
-  unbedingt das Gerät, unter dem die Warnung abgelegt ist) zu den erlaubten Absendern dieser OT-Regel hinzugefügt
-  (`ot_command_watch`). Die eigenen Ausnahmen einer IT- oder OT-Regel haben **keinen Ablauf** (im Code verifiziert: Diese Listen
+  Ausnahmen dieser IT-Regel hinzugefügt (`it_watch`); oder der **Absender** (wer den Befehl gesendet hat, nicht
+  unbedingt das Gerät, unter dem die Warnung abgelegt ist; das Formular nennt ihn) zu den erlaubten Absendern dieser
+  OT-Regel hinzugefügt
+  (`ot_command_watch`). Lässt sich der Absender nicht sicher feststellen, zum Beispiel nachdem seine Hardwareadresse
+  auf zwei Geräte aufgeteilt wurde, wird nichts hinzugefügt, und das Formular sagt das. Die eigenen Ausnahmen einer
+  IT- oder OT-Regel haben **keinen Ablauf** (im Code verifiziert: Diese Listen
   werden nicht nach einem Enddatum beurteilt), und das Formular sagt das, statt eine Wahl anzubieten. Vor 4.6.0 nannte die
   Bestätigung die Ausnahme dauerhaft, obwohl die Ausnahme einer gewöhnlichen Regel nach 90 Tagen endete.
 * **OT-Regeln** ([OT-Leitfaden](ot-guide.md#ot-regeln)): Sagen Sie DENIS, bei welchen Befehlen gewarnt werden soll, für welche
@@ -2188,7 +2345,7 @@ Geltungsbereich und eine Angabe „zuletzt gepasst“, und alle stehen in einer 
 
 Jeder Befund auf der Seite **Befunde** hat zwei Schaltflächen.
 
-**Behebung prüfen** (Editoren und Administratoren) sieht erneut nach und antwortet je Gerät:
+**Erneut prüfen** (Editoren und Administratoren) sieht erneut nach und antwortet je Gerät:
 
 | Antwort | Bedeutung |
 |---|---|
@@ -2205,7 +2362,8 @@ Ein Befund zeigt außerdem **In Vorfall #12 gesehen** für jeden [Vorfall](incid
 Geräte erschienen ist (noch offen oder in den letzten 30 Tagen aktiv). Es ist ein Link, kein Zustand: Das Abschließen des Vorfalls
 schließt den Befund nicht, und das Beheben des Befunds schließt den Vorfall nicht.
 
-**Risiko akzeptieren…** (nur Administratoren, weil es eine Entscheidung über ein Risiko ist) entfernt gewählte Geräte aus einem
+**Dieses Risiko akzeptieren …** (nur Administratoren, weil es eine Entscheidung über ein Risiko ist) entfernt gewählte
+Geräte aus einem
 Befund und hält fest, wer es akzeptiert hat, wann, **warum** (erforderlich: Das liest ein Prüfer) und für wie lange (30, 90, 180
 Tage, ein Jahr oder bis zur Rücknahme). Akzeptierte Risiken sind unter den Befunden mit ihrem Enddatum aufgeführt (hervorgehoben,
 wenn es innerhalb von zwei Wochen liegt) und können jederzeit **zurückgezogen** werden. Wenn die Zeit um ist, zählt der Befund
@@ -2604,4 +2762,4 @@ kamen, was auch immer zuvor abgerufen wurde.
   eingeschaltet werden, und rührt den abuse.ch-Auth-Key nicht an (nur für ThreatFox und URLhaus gehalten, unter Einstellungen,
   Daten, Quellen der Bedrohungslisten gezeigt).
 
-<!-- source-sha256: 01af90bf3ef21370d90a4de0be0028a427bfdcfc68a539e9eeec65fc5a40d00f -->
+<!-- source-sha256: 92a19574fee531d01390f0d1379d3abc9ff14ae582dce351a285a5ccc89f58b9 -->

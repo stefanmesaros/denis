@@ -36,7 +36,7 @@ nepotrebuje nič zapínať: tag prečíta.
   videná v dvoch VLAN je **jedno zariadenie**, označené „viac VLAN: skontrolujte, či ide o jedno zariadenie“ (brána,
   smerovač ani switch vrstvy 3 sa nikdy neoznačí: má rozhranie v každej VLAN). Pri dvojito tagovanom rámci sa číta
   iba vonkajší tag. Pozri [čo sa anotuje a čo sa nespája](#vlan-v-41-čo-sa-anotuje-a-čo-sa-nespája). (SNMP údaje
-  switcha stále dávajú VLAN každého zariadenia, pozri Nastavenia > Switche.)
+  switcha stále dávajú VLAN každého zariadenia, pozri *Sieť → Sieťové prvky*.)
 
 Linux oproti macOS a Windows: mnohé linuxové sieťové karty odstránia najvonkajší tag 802.1Q skôr, než rámec dôjde do
 zachytávacej knižnice, takže filter jadra vidí netagovaný rámec. Na macOS, s Npcap na Windows a na linuxových
@@ -82,11 +82,13 @@ vybavení a vypnite offload na zachytávacom rozhraní, ak panel zariadenia neuk
 
 Každý zdroj zachytávania (hlavné rozhranie, každé `--mirror-iface`) počíta vlastnú prevádzku a počty sa
 **sčítavajú**. Dva zdroje, ktoré vidia tie isté pakety (relácia switcha zrkadlená na dve sieťové karty, TAP a SPAN tej
-istej linky, ERSPAN doručený na dve rozhrania), preto každý bajt počítajú dvakrát. DENIS vo 4.1 duplikáty
-neodstraňuje. Prekrytie odhaduje: keď sa najväčšie konverzácie dvoch zdrojov zhodujú v bajtoch (v rozmedzí 10 %) v
+istej linky, ERSPAN doručený na dve rozhrania), preto každý bajt počítajú dvakrát. DENIS duplikáty predvolene
+neodstraňuje ([Duplicitné pakety zo zrkadla](deployment.md#duplicitné-pakety-zo-zrkadla) to dokážu, na rozhranie aj
+medzi rozhraniami). Prekrytie odhaduje: keď sa najväčšie konverzácie dvoch zdrojov zhodujú v bajtoch (v rozmedzí 10 %)
+v
 troch desaťsekundových oknách po sebe, Stav povie „Zdroje zachytávania eth0 a eth1 zrejme vidia rovnakú prevádzku;
 objemy prevádzky sa počítajú dvakrát“ a `denis_capture_source_overlap_ratio{a,b}` ukáže pomer. TAP, ktorý dáva každý
-smer na vlastnom rozhraní, to nespustí (každý smer existuje iba na jednom zdroji). Oprava je na switchi: zrkadlite
+smer na vlastnom rozhraní, to nespustí (každý smer existuje iba na jednom zdroji). Najlepšia oprava je na switchi: zrkadlite
 každú linku raz. Odhad je približný (najväčších 2 000 konverzácií na okno, nezarovnané okná): nápoveda, nikdy
 oprava.
 
@@ -403,4 +405,4 @@ za popisom, ktorý vysvetľuje; „Viac v dokumentácii“ v nej vedie sem.
 
 * Zrkadlové rozhrania sú voliteľné a iba na zachytávanie: nikdy sa nesondujú a nikdy sa nepoužívajú na objavovanie. Jedno použite na zrkadlovom alebo SPAN porte switcha, aby ste videli prevádzku medzi inými zariadeniami. Ukladá sa tlačidlom Uložiť vyššie.
 
-<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->
+<!-- source-sha256: 077f2821d72869de1445097bc7f3f898bb98f5a20155c5c8f7205066a4302873 -->

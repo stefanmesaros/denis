@@ -121,7 +121,8 @@ nothing about the target.
 A check is an active probe, and DENIS keeps active traffic away from industrial equipment. A check is treated as
 industrial, and **held**, when (verified):
 
-* its target address belongs to a device DENIS identified as industrial, or
+* its target address belongs to a device DENIS identified as industrial (when several devices have the address now, one of
+  them is enough), or
 * the device's own Purdue level, or the level of its zone, is 3 or below (level 3.5 is not industrial by this rule), or
 * the installation was started with `--profile ot --active` (every check is then industrial; under
   `--profile ot` without `--active` no check runs at all).

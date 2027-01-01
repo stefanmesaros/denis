@@ -85,6 +85,7 @@ Every alert, or group of related alerts about one device, goes to one of:
 1. **Interrupt now**: a message to your phone, within about a minute.
 2. **Daily briefing**: one message a day at your briefing time (08:00 by default). It covers the time since the
    briefing before it (at least 24 hours, at most 7 days), so a late or missed briefing leaves nothing out.
+   One that no channel took is sent again within the next 24 hours, after five minutes and then less often.
 3. **Weekly report**: a section of the weekly report.
 4. **Filed**: acknowledged with a reason, visible and undoable (only with auto-file on, see below).
 

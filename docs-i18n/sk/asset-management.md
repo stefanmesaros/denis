@@ -74,6 +74,36 @@ zatvoria.
 patrí nejakému protokolu; je to náznak, nikdy nie protokol) a **nerozhodnuté**. Upozornenia, ktoré menujú protokol známy len z portu,
 nesú značku *(odhad z portu)*. Úrovne, dôvody a obmedzenia sú v [Čím spojenie bolo](connection-protocols.md).
 
+## Jedno zariadenie, viac rozhraní
+
+Notebook na Wi-Fi a v dokovacej stanici alebo server s dvoma sieťovými kartami má viac hardvérových adries. **Toto je
+to isté zariadenie ako…** (pod **Viac**), návrh, ktorý potvrdí správca, alebo vlastné hlásenie zariadenia ich prepojí
+do jedného zariadenia: jeden riadok v zozname, jedno riziko, jedna sada zistení. **Zrušiť prepojenie** (alebo *Zrušiť
+zlúčenie* v okne zariadenia) z hardvérovej adresy znova urobí samostatné zariadenie.
+
+**Čo zrušenie prepojenia vráti** (od 4.11.0). Zistenia, ktoré rozhranie malo pri prepojení, sa mu vrátia aj s prácou
+na nich: zodpovedná osoba, poznámky, termín, stav a ticket, vrátane toho, čo sa odvtedy urobilo. Keď mali obe to isté
+zistenie, dve pracovné úlohy sa pri prepojení spojili; zrušenie prepojenia ich rozdelí: zariadenie si nechá svoju a
+rozhranie dostane svoju takú, aká bola pri prepojení, s jej ticketom. Zistenie, ktoré sa na zariadení objavilo po
+prepojení, zostáva zariadeniu, rovnako ako práca na ňom; ak patrí rozhraniu, DENIS ho tam sám nájde znova. Upozornenia
+sa nepresúvajú nikdy. Pri prepojení spred 4.11.0 DENIS nezaznamenal, odkiaľ zistenia prišli, takže jeho zistenia a
+práca na nich zostávajú zariadeniu, ako predtým. *Zlúčiť* dva záznamy zariadenia, ktoré zmenilo hardvérovú adresu, je
+niečo iné a nedá sa to vrátiť.
+
+**„Môžu to byť dve zariadenia“** (od 4.11.0). Keď zariadenie s viacerými rozhraniami bolo aspoň 30 dní ticho a potom
+sa ukáže iba jedno z jeho rozhraní, s adresou IPv4, ktorú dostalo až vtedy, jeho okno ukáže varovanie, pre správcu so
+**Zrušiť zlúčenie**: adresu alebo sieťový adaptér mohlo prevziať iné zariadenie (notebook, ktorý dostal adresu
+vypnutého servera). *Sieť → Nastavenie siete*, krok *To isté zariadenie?*, uvádza tie isté zariadenia. DENIS iba
+varuje; zlúčenie nikdy nezruší sám. Varovanie skončí, keď sa znova objaví iné rozhranie zariadenia, keď aktívne
+rozhranie deň nevidno, keď zlúčenie zrušíte alebo keď rozhrania znova prepojíte.
+
+**Čo DENIS vynecháva podľa toho, čo zariadenie ukazuje** (od 4.11.0). Zariadenie, ktoré vyzerá ako priemyselné (podľa
+protokolu, výrobcu alebo typu), sa nikdy nepinguje, neskenujú sa jeho porty a neposielajú sa mu sondy. Pri zariadení,
+ktoré vyzerá ako router, DENIS nehlási, že sa jeho hardvérová adresa objavuje vo viacerých sieťach; skenuje sa ako
+každé iné. Zariadenie môže predstierať jedno aj druhé, preto okno povie, keď jedno z toho platí, a prečo. Pri routeri
+sa poznámka neukáže, keď ho DENIS sám určil ako bránu alebo keď jeho typ nastavil človek. Poznámka nemení nič na tom,
+čo sa skenuje.
+
 ## Úprava zariadenia
 
 Otvorte zariadenie (kliknite na riadok) → **Upraviť zariadenie** (vyžaduje rolu *editor*).
@@ -213,10 +243,11 @@ Pred dátumom je „planned for ...“, nikdy nie porucha.
 zariadeniami tej istej lokality, nikdy naprieč lokalitami:
 
 * **Jasná zhoda** sa prepojí sama (`linked_by` je `auto:mac`): presne jeden záznam lokality má očakávanú
-  hardvérovú adresu, presne jedno zariadenie lokality ju má, toto zariadenie nie je prepojené s iným záznamom, dvojica nebola nikdy
-  odmietnutá a zariadenie neukazuje inú hodnotu tam, kde ju plán má (IP adresa, názov hostiteľa, sériové číslo,
+  hardvérovú adresu, presne jedno zariadenie lokality ju má, toto zariadenie nie je prepojené s iným záznamom ani
+  nie je zhodou druhého (dve rozhrania jedného zariadenia), dvojica nebola nikdy odmietnutá a zariadenie neukazuje inú hodnotu tam, kde ju plán má (IP adresa, názov hostiteľa, sériové číslo,
   inventárne číslo).
-* Všetko ostatné je **návrh**, ktorý správca prijme alebo odmietne: rovnaká hardvérová adresa s inou hodnotou
+* Všetko ostatné je **návrh**, ktorý správca prijme alebo odmietne: dva záznamy pre dve rozhrania jedného
+  zariadenia (`mac`, 4.11.0), rovnaká hardvérová adresa s inou hodnotou
   (`mac_conflict`), očakávaná IP adresa, ktorú teraz drží presne jedno zariadenie (`ip`), očakávaný názov hostiteľa
   (úplný názov, inak prvý štítok, keď je jedinečný na oboch stranách, `hostname`), sériové číslo, ktoré nie je
   zástupné a rovná sa sériovému číslu zariadenia (`serial`), inventárne číslo rovné číslu zariadenia (`asset_tag`).
@@ -370,6 +401,8 @@ Pravidlá:
 * Dátumy sú `YYYY-MM-DD`. `status`, `criticality`, `icon`, `purdue_level` musia byť platné hodnoty.
 * Súbor musí mať ≤ 5 MB a ≤ 5 000 riadkov. Súhrn ukáže, koľko riadkov sa vytvorilo, aktualizovalo, zostalo bez zmeny
   a ktoré riadky mali problémy (s dôvodom). Dobré riadky sa aj tak použijú.
+* Od 4.11.0 je riadok s viac hodnotami než stĺpcami chybou (hodnotu, ktorá obsahuje čiarku, dajte do úvodzoviek; prázdne bunky na
+  konci riadka sa nepočítajú) a súbor, v ktorom je ten istý stĺpec dvakrát, sa odmietne.
 * Dvojitý import toho istého súboru nič nezmení.
 
 **Bezpečnosť:** názvy pochádzajú zo siete a môžu obsahovať vzorce. V exportoch dostanú bunky začínajúce na `=`, `+`,
@@ -429,4 +462,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 * Kto od začiatku svojej základnej línie prevádzky odoslal a prijal najviac: živý rebríček, nie graf v čase. Brána a tento monitorovací hostiteľ sa vynechávajú automaticky; kliknutím na × pri zariadení ho skryjete aj z týchto troch zoznamov.
 * Krížovo porovnáva vlastné objavovanie DENIS s inventárom stiahnutým z týchto zdrojov: páruje podľa názvu hostiteľa, zobrazuje ako doplnkový kontext, nikdy nezapisuje späť a nikdy sa nepoužije na prepísanie vlastnej identity zariadenia podľa odtlačku.
 
-<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->
+<!-- source-sha256: 1252202325cf8551e4308c97e419f8740b8a8fa9066fceb668a54dd79098c4de -->

@@ -26,7 +26,7 @@ tarjeta de fuente). Qué se comprobó, y contra qué, está en [lo que se verifi
 |---|---|---|---|---|
 | **MDM** | Intune, Jamf Pro | existe y es reciente | Intune lo declara no conforme (no se cuenta un dispositivo que Intune aún no ha evaluado o que está en su periodo de gracia) | ordenadores, portátiles, mini PC, clientes ligeros, teléfonos, tabletas |
 | **Directorio** | Entra ID, Active Directory | existe y es reciente | el registro de Entra solo está *registrado*, no unido | ordenadores, portátiles, mini PC, clientes ligeros, servidores, máquinas virtuales, servidores de bases de datos, hipervisores |
-| **Análisis de vulnerabilidades** | Nessus / Tenable.io | el escáner tiene un análisis reciente de la dirección del dispositivo | el análisis más nuevo es más antiguo que el límite (30 días de forma predeterminada) | todos los dispositivos con dirección, excepto los dispositivos industriales (abajo) |
+| **Análisis de vulnerabilidades** | Nessus / Tenable.io | el escáner tiene un análisis reciente de la dirección del dispositivo, también uno que no encontró nada (4.11.0) | el análisis más nuevo es más antiguo que el límite (30 días de forma predeterminada) | todos los dispositivos con dirección, excepto los dispositivos industriales (abajo) |
 | **Protección de endpoints (EDR)** | Microsoft Defender for Endpoint | existe, es reciente y está incorporado | el sensor no está activo | ordenadores, portátiles, mini PC, clientes ligeros, servidores, máquinas virtuales, servidores de bases de datos |
 
 El inventario de la nube (Azure, AWS, GCP) se muestra como contexto en un dispositivo, pero no es un control. El
@@ -76,7 +76,7 @@ Se evalúan en este orden; gana el primero que se aplique.
 |---|---|
 | **n/d** | el control no se aplica a este tipo de dispositivo (una cámara no tiene MDM) |
 | **Desactivado** | no hay ninguna herramienta activada para este control, o ninguna gestiona la plataforma de este dispositivo |
-| **Desconocido** | todas las herramientas activadas para el control están desactualizadas (nada sincronizado durante el doble de su intervalo más una hora) o nunca han sincronizado. La celda dice desde cuándo |
+| **Desconocido** | todas las herramientas activadas para el control están desactualizadas (nada sincronizado durante el doble de su intervalo más una hora) o nunca han sincronizado. La celda dice desde cuándo. En el análisis, también cuando el escáner tiene el dispositivo pero no da la fecha del análisis (4.11.0): importar otra vez el mismo resultado no convierte el análisis en reciente |
 | **Cubierto** | una herramienta reciente tiene un registro que coincide con el dispositivo |
 | **Con fallos** | cubierto, pero la herramienta dice que algo va mal (vea la tabla anterior). Cuando coinciden varias herramientas (Intune y Jamf), gana cualquier Cubierto |
 | **Exento** | un administrador aceptó el riesgo del hallazgo que esta celda generaría, así que la celda se muestra como tal y se cuenta aparte |
@@ -173,9 +173,12 @@ elemento de trabajo, un hallazgo de un dispositivo que no se ve durante una sema
 además: un elemento de trabajo comprobado contra el registro solo se verifica mientras su dispositivo está en línea
 (un dispositivo fuera de línea sigue *pendiente*, como ya hacía la comprobación de comportamiento); desde la 4.10.1, una comprobación de comportamiento de un
 contacto con otro dispositivo local solo se verifica cuando DENIS registró tráfico del dispositivo con dispositivos locales en el
-último día, porque el tráfico hacia Internet no dice nada al respecto; una lectura de
+último día, porque el tráfico hacia Internet no dice nada al respecto; desde la 4.11.0 los días de una comprobación de
+comportamiento cuentan solo el tiempo en que el dispositivo estaba en línea y DENIS registraba su tráfico, y volver a
+analizar una dirección que el dispositivo ya no tiene no demuestra nada (se repite en la nueva); una lectura de
 banner que no devuelve nada mientras el puerto del banner sigue abierto (un tiempo de espera agotado) conserva los
-banners leídos antes, de modo que `eol_software`, `kev_software` y similares no se resuelven por una lectura fallida;
+banners leídos antes, de modo que `eol_software`, `kev_software`, `ai_server_open` y similares no se resuelven por una
+lectura fallida;
 y un dispositivo con varios CVE de explotación conocida tiene una instancia de `kev_software` por CVE (cada una se
 abre y se corrige por separado; las instancias de 4.4 y anteriores, una por dispositivo, se resuelven una vez y en su
 lugar se abren las de cada CVE). El «desde» de la página Hallazgos es el comienzo de la instancia abierta más antigua
@@ -248,4 +251,4 @@ Los puntos de conexión se enumeran en [la referencia de la API](api.md): `GET /
 `GET /api/posture`, `POST /api/posture/sample` y los puntos de conexión de objetivos en `/api/posture/goals`.
 Los hallazgos de detección se enumeran en [Reglas de detección](detection-rules.md).
 
-<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->
+<!-- source-sha256: cd5cf80f70ccfbc831f6e41c9da3059fa39adfe35e2f83bff439d93c04e02a9f -->

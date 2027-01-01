@@ -60,7 +60,10 @@ et garde son libellé actuel ; le panneau de l’appareil montre séparément la
 
 Une **politique** est de l’une des quatre sortes, toutes enregistrées dans la même table avec des révisions à concurrence optimiste
 et un historique en ajout seul (« la politique 17 à la révision 3 » est donc une référence durable, et toute
-modification, suppression ou restauration s’annule en un clic). Depuis la 4.5, une zone ne peut pas être supprimée tant qu’une politique la nomme, activée
+modification ou restauration peut être reprise depuis son historique ; une suppression avec *Annuler* dans le message
+qui la suit, 4.11.0, ou plus tard avec `POST /api/zones/{id}/restore` ou `/api/policies/{id}/restore`. Une politique
+restaurée ne fait que notifier jusqu’à ce que vous définissiez à nouveau sa réponse). Depuis la 4.5, une zone ne peut
+pas être supprimée tant qu’une politique la nomme, activée
 ou non (409) :
 
 * **`zone_rule`** — « le trafic de la zone A vers la zone B est autorisé / refusé », facultativement seulement pour des
@@ -68,8 +71,9 @@ ou non (409) :
   transport). `any` est permis d’un côté. `bidirectional: true` couvre les deux
   sens avec une seule règle.
 * **`allow_list`** — « ces appareils ne parlent **qu’**à ces pairs et services » : le cas des caméras vers
-  l’enregistreur, et ce que produira à terme le *figeage du comportement d’un appareil* (un ajout prévu, voir « Ce qui n’est pas encore
-  construit » ci-dessous). Les pairs peuvent être un appareil, un type, une étiquette, un CIDR, une zone (y compris une
+  l’enregistreur, et ce que produit le [figeage du comportement d’un
+  appareil](#figer-le-comportement-observé-dun-appareil). Les pairs peuvent être un appareil, un type, une étiquette,
+  un CIDR, une zone (y compris une
   pseudo-zone), `public`, `private` ou `any` ; chaque entrée peut aussi exiger un **rôle** (le sujet
   a ouvert la connexion, le pair l’a fait, ou l’un ou l’autre), vérifié seulement quand le sens de l’arête est
   confirmé.
@@ -239,8 +243,9 @@ la cellule qui sert de preuve de conformité : une règle de refus ou un défaut
 la fenêtre choisie), *rien observé* (vide — ni règle ni trafic), ou **non couvert** (gris hachuré).
 
 **Non couvert est le seul état à lire attentivement.** Le trafic local ↔ local autre que les protocoles
-industriels décodés n’est visible que là où la comptabilisation est-ouest est activée (Réglages → Interfaces
-de capture ; désactivée par défaut). Une paire de zones d’un même site dont la seule preuve possible est le trafic est-ouest,
+industriels décodés n’est visible que là où la comptabilisation est-ouest est activée (Réglages → Capture → Interface
+réseau ; désactivée par défaut). Une paire de zones d’un même site dont la seule preuve possible est le trafic
+est-ouest,
 et dont le site ne l’a pas activée, affiche *non couvert* — jamais *rien observé* et jamais *refusé, rien
 observé* — parce que DENIS n’a réellement aucune preuve dans un sens ou dans l’autre. L’en-tête de la matrice le dit en
 mots simples dès qu’un site n’est pas couvert. Une fenêtre ne compte comme couverte que si ce trafic a été enregistré
@@ -260,7 +265,9 @@ Le sélecteur de fenêtre (1/7/30 jours) et le raisonnement de couverture et de 
 la matrice complète et au tiroir d’une cellule.
 
 Depuis la 4.5, chaque cellule garde les arêtes **vues le plus récemment** (jusqu’à 200), et parmi les violations et les arêtes non examinées
-chacune ses propres 200 les plus récentes, l’état d’une cellule dans toute fenêtre est donc celui que donne le parcours entier : une arête ancienne, au numéro bas,
+chacune ses propres 200 les plus récentes, depuis la 4.11.0 pour chaque paire de sites séparément, l’état d’une
+cellule dans toute fenêtre, et pour un lecteur d’un seul site, est donc celui que donne le parcours entier : une arête
+ancienne, au numéro bas,
 toujours active aujourd’hui n’est jamais évincée par des lignes plus récentes. La réponse porte `truncated: true` quand le parcours s’est arrêté à
 sa limite (2 000 000 d’arêtes) et que des arêtes plus anciennes n’ont pas été regardées.
 
@@ -360,4 +367,4 @@ Les zones et les politiques ne bloquent rien d’elles-mêmes. Elles alimentent 
   lui-même, la passerelle, les appareils industriels (OT) ou l’infrastructure réseau, et chaque action automatique est limitée dans le temps
   et auditée. Voir [Application des mesures, automatisation](enforcement.md#automatisation).
 
-<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->
+<!-- source-sha256: f5497ccf9650d49c9b70fe2d9f50d59279d4cd9e8fa859fde3b53bbaeabb1573 -->

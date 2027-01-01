@@ -377,7 +377,8 @@ acciones automáticas, como máximo una vez por nombre y día, y nunca cuando el
 enlace para deshacer. Un motivo que puede pasar (el cortafuegos no responde, el límite por hora está agotado) se
 vuelve a intentar hasta cinco veces, cada vez tras una espera más larga (4.10.1). Cuando DENIS desiste, escribe
 `nac.automation.lists.skipped` en el registro de auditoría y envía un mensaje, y el bloqueo preparado queda para una
-persona.
+persona. Un bloqueo que DENIS envió pero no pudo confirmar en el equipo tampoco cierra el bloqueo preparado (4.11.0):
+queda para una persona, la automatización no vuelve a actuar por él, y se cierra cuando la acción se confirma.
 
 ## Descarga segura
 
@@ -729,4 +730,4 @@ en el sitio de referencia de 1000 dispositivos, con una lista de 50 000 nombres 
   supera cuatro veces su presupuesto en tres de seis ventanas. La asignación del mapa de pistas se suma al techo del estado de las reglas
   nuevas (`list_rules::STATE_ALLOWANCE_BYTES`).
 
-<!-- source-sha256: d709e1eea3db25377c53c62b4498088226f89bd7fda268a624cd162b3e34583e -->
+<!-- source-sha256: 015fbfb6ffd712609183c3cb5dc32b77c9a3d740cc1cba13a4d91099f06da3f7 -->

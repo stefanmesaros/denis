@@ -185,7 +185,7 @@ FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./d
 Ce que fait le script dans le conteneur `rust:1-alpine` (figé par digest dans le script ; le flux de publication exécute le même script) :
 
 ```sh
-apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
+apk add gcc musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
 export RUSTFLAGS="-C target-feature=+crt-static"           # link the C library in
 export PKG_CONFIG_ALL_STATIC=1                             # make the pcap crate link libpcap.a, not libpcap.so
 cargo build --release --locked --target "$(uname -m)-unknown-linux-musl"
@@ -198,7 +198,14 @@ La construction vise le processeur de la machine (ou de la VM Docker) sur laquel
 
 ## Accéder à l’interface en sécurité (HTTPS est activé par défaut)
 
-DENIS sert la console **et le port des agents en HTTPS d’emblée**. Au premier démarrage, il crée une petite autorité de certification (« DENIS local CA ») et un certificat de serveur pour `localhost`, le nom et les adresses de cette machine (et tout `--tls-name`). Le certificat dure environ deux ans et est **renouvelé automatiquement** avant sa fin, ou quand la machine reçoit une nouvelle adresse. TLS 1.2/1.3 uniquement, HTTP/2 proposé, cookie de session marqué `Secure` et appelé `__Host-denis_session` ([détails](security.md#le-cookie-de-session-4100)).
+DENIS sert la console **et le port des agents en HTTPS d’emblée**. Au premier démarrage, il crée une petite autorité
+de certification (« DENIS local CA ») et un certificat de serveur pour `localhost`, le nom et les adresses de cette
+machine (et tout `--tls-name`). Le certificat dure environ deux ans et est **renouvelé automatiquement** avant sa fin,
+ou quand la machine reçoit une nouvelle adresse. Depuis la 4.11.0, une nouvelle autorité et son certificat ont des
+clés ECDSA P-384 ; une autorité existante reste, avec des certificats de son propre type, rien n’est donc à approuver
+de nouveau. TLS 1.2/1.3 uniquement, avec l’[échange de clés post-quantique](security.md) pour qui le propose, HTTP/2
+proposé, cookie de session marqué `Secure` et appelé `__Host-denis_session`
+([détails](security.md#le-cookie-de-session-4100)).
 
 L’autorité ne peut se porter garante que de cette console : elle est créée avec des contraintes de noms X.509 qui la limitent aux noms d’hôte propres de la console (et leurs sous-domaines) et aux adresses privées, de boucle locale, de liaison locale et de NAT d’opérateur (plus toute adresse publique que la machine possède ou avec laquelle elle est nommée). Même quelqu’un qui copierait plus tard `tls/ca.key` ne peut pas l’utiliser pour usurper un autre site web auprès d’un navigateur qui fait confiance à l’autorité. Un nouveau `--tls-name`, un nouveau nom de la machine ou une nouvelle adresse publique hors de ces noms ne fait **pas** créer de nouvelle autorité (depuis la 4.10.1 ; auparavant, une autorité était créée dans l’heure, et chaque agent qui épingle l’ancienne cessait de rapporter) : le certificat s’en passe, et le journal ainsi que la page Santé (`tls_names_not_covered`) nomment ce qui manque. Pour le couvrir, supprimez `tls/ca.pem` et `tls/ca.key`, redémarrez, approuvez la nouvelle autorité, et donnez aux agents le nouveau fichier avec `--master-ca`. DENIS ne crée une nouvelle autorité de lui-même que lorsqu’il n’y en a aucune ou qu’elle arrive à échéance dans moins d’un an, et garde celle qu’il remplace sous `ca.pem.previous` et `ca.key.previous`. Une autorité créée par une version antérieure n’a aucune contrainte : elle continue de fonctionner, et le journal et la page Santé avertissent jusqu’à ce que vous la remplaciez (supprimez `tls/ca.pem` et `tls/ca.key`, redémarrez, approuvez la nouvelle autorité, et donnez aux agents le nouveau fichier avec `--master-ca`).
 
@@ -644,7 +651,15 @@ L’adresse d’un webhook est un secret : quiconque la possède peut y publier.
 commande d’un programme peut être lue par tous les utilisateurs de l’ordinateur ; gardez donc l’adresse dans le fichier d’environnement. Le score minimum se règle avec
 `--webhook-min-score 60`.
 
-La charge est du JSON avec `text` (Slack) et `content` (Discord) plus l’événement complet, les URL de webhook entrant standard fonctionnent donc. Depuis la 4.4, les alertes attendent dans la base et sont réessayées pendant jusqu’à 24 heures (elles survivent à un redémarrage) ; chaque requête porte un en-tête `Idempotency-Key` et un en-tête `X-Denis-Event-Id`. Elle ne bloque jamais la détection. Seules les alertes au moins égales à `--webhook-min-score` sont envoyées, et pas pendant le mode maintenance ni pour un appareil mis en sourdine. L’option `--webhook-volatile` ne fait plus rien depuis la 4.10.1 : DENIS l’accepte toujours, le dit dans son journal à chaque démarrage (aussi pour la variable d’environnement `DENIS_WEBHOOK_VOLATILE`), et la prochaine publication la supprime ; retirez-la donc des options du service. (Gardez l’URL dans la variable d’environnement ; les arguments de ligne de commande sont visibles des autres utilisateurs locaux.)
+La charge est du JSON avec `text` (Slack) et `content` (Discord) plus l’événement complet, les URL de webhook entrant
+standard fonctionnent donc. Depuis la 4.4, les alertes attendent dans la base et sont réessayées pendant jusqu’à 24
+heures (elles survivent à un redémarrage) ; chaque requête porte un en-tête `Idempotency-Key` et un en-tête
+`X-Denis-Event-Id`. Elle ne bloque jamais la détection. Seules les alertes au moins égales à `--webhook-min-score`
+sont envoyées, et pas pendant le mode maintenance ni pour un appareil mis en sourdine. L’option `--webhook-volatile`
+ne fait plus rien depuis la 4.10.1 : DENIS l’accepte toujours, le dit dans son journal à chaque démarrage (aussi pour
+la variable d’environnement `DENIS_WEBHOOK_VOLATILE`), et une version ultérieure la supprimera ; retirez-la donc des
+options du service. (Gardez l’URL dans la variable d’environnement ; les arguments de ligne de commande sont visibles
+des autres utilisateurs locaux.)
 
 ## Données, sauvegarde et conservation
 
@@ -654,7 +669,17 @@ Tout est dans un seul fichier SQLite (`denis.db` dans le répertoire de travail 
 sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/denis.db
 ```
 
-Restaurez en arrêtant DENIS et en copiant la sauvegarde sur le fichier de base. Les événements, alertes et échantillons de tendance sont élagués après la durée de conservation : `--retention-days` (90 par défaut) jusqu’à ce qu’un administrateur enregistre une valeur sous *Réglages → Données → Conservation des données* (1 à 1095 jours ; la console propose 180), qui l’emporte alors. Le registre, les références, les risques acceptés et le journal d’audit ne sont jamais élagués par la conservation ; les rapports enregistrés gardent les plus récents (ci-dessous). Le **journal des décisions** (qui a acquitté, résolu ou rouvert quelle alerte ou quel incident, quand et pourquoi) a sa propre durée sous le même titre : 1095 jours (3 ans) sauf si un administrateur la change (90 à 3650 jours, ou 0 pour le garder à jamais). Il survit aux alertes et incidents qu’il concerne, et seul son propre âge l’élague : supprimer ou fusionner un appareil et *Effacer toutes les données* le laissent en place, parce qu’il ne contient aucune donnée personnelle au-delà des noms d’utilisateurs et des notes tapées.
+Restaurez en arrêtant DENIS et en copiant la sauvegarde sur le fichier de base. Les événements, alertes et
+échantillons de tendance sont élagués après la durée de conservation : `--retention-days` (90 par défaut) jusqu’à ce
+qu’un administrateur enregistre une valeur sous *Réglages → Données → Conservation des données* (1 à 1095 jours ; la
+console propose 180), qui l’emporte alors. Le registre, les références, les risques acceptés, les [fichiers de
+configuration](config-files.md) conservés et le journal d’audit ne sont jamais élagués par la conservation ; les
+rapports enregistrés gardent les plus récents (ci-dessous). Le **journal des décisions** (qui a acquitté, résolu ou
+rouvert quelle alerte ou quel incident, quand et pourquoi) a sa propre durée sous le même titre : 1095 jours (3 ans)
+sauf si un administrateur la change (90 à 3650 jours, ou 0 pour le garder à jamais). Il survit aux alertes et
+incidents qu’il concerne, et seul son propre âge l’élague : supprimer ou fusionner un appareil et *Effacer toutes les
+données* le laissent en place, parce qu’il ne contient aucune donnée personnelle au-delà des noms d’utilisateurs et
+des notes tapées.
 
 **Espace pour les enregistrements de connexions** (4.9.0). Les relations et les noms recherchés de la page Trafic sont aussi bornés par l’espace disque : *Réglages → Données → Espace pour les enregistrements de connexions*, la plus petite de 10 Go et de 10 % du disque de la base par défaut, au plus 85 % de ce qu’ils utilisent plus l’espace libre. Quand il est plein, les plus anciens partent d’abord ; une installation mise à niveau depuis une version antérieure ne fait qu’avertir jusqu’à ce qu’un administrateur confirme le réglage. Détails dans [Exploitation](operations.md#espace-pour-les-enregistrements-de-connexions).
 
@@ -801,4 +826,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Permet à d’autres agents DENIS sur d’autres réseaux de rapporter à cette instance par Internet ou un VPN. Laissez vide pour une installation autonome (le cas normal). Enregistré avec le bouton Enregistrer ci-dessus.
 * Avec (auto), DENIS choisit l’interface de lui-même : celle qui détient la route par défaut. Choisissez-en une vous-même seulement quand DENIS surveille le mauvais réseau.
 
-<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->
+<!-- source-sha256: af02933b901d5552e21b15966f3efa0f849a7dfedc140b41b4c06c1e07d4f223 -->

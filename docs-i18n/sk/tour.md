@@ -26,7 +26,7 @@ Dve novinky verzie 4.6.0, s ktorými sa môžete stretnúť: zoznam **Vyžaduje 
 
 ## MSP pohľad (voliteľné)
 
-Predvolene vypnutý. Správca ho zapne v **Nastavenia → Branding a MSP → MSP pohľad** pri inštaláciách, ktoré
+Predvolene vypnutý. Správca ho zapne v **Nastavenia → Vzhľad → MSP pohľad** pri inštaláciách, ktoré
 spravujú viac než niekoľko lokalít: MSP s viacerými zákazníkmi alebo jedna firma s viacerými
 pobočkami. Jeden riadok na lokalitu (miestna sieť a každý vzdialený agent, ktorého vidíte, s ohľadom na
 váš vlastný prístup k lokalitám): stav pripojenia, počet zariadení, otvorené upozornenia podľa závažnosti, čas poslednej správy. Kliknutím na
@@ -70,7 +70,8 @@ alebo opisuje, čo tam naozaj je. Žltý pruh sa zobrazuje, kým **režim údrž
 kým sú načítané demo údaje alebo je dostupná aktualizácia.
 
 Ponuka vľavo obsahuje *Prehľad* (nad ním *Sprievodca nastavením*, kým nie je označený ako hotový, a *MSP pohľad* na konzole MSP),
-*Zariadenia* (pohľady *V sieti* a *Plánované*), *Upozornenia*, *Incidenty*, *Zistenia* (Zistenia, Pokrytie, Bezpečnostný postoj) a *Sieť* (Mapa, Sieťové prvky, Adresy, Kontroly služieb,
+*Zariadenia* (pohľady *V sieti* a *Plánované*), *Upozornenia*, *Incidenty*, *Zistenia* (Zistenia, Poradie práce,
+Pokrytie, Bezpečnostný postoj) a *Sieť* (Mapa, Sieťové prvky, Adresy, Kontroly služieb,
 Prihlásenia, Správy denníka, Zmeny konfigurácie, Reakcia, Nastavenie siete; číslo pri *Sieti* je počet reakcií, ktoré DENIS práve uplatňuje), potom skupiny
 *Záznamy* (Prevádzka, Udalosti, Auditný záznam), *Segmentácia* (Zóny, OT), *Riadenie* (Súlad, Reporty, Softvér, Služby AI) a *Správa* (Pravidlá, Lokality, Používatelia, Stav,
 Nastavenia; kanály upozornení sú v *Nastavenia → Oznámenia*). Tlačidlo na vrchu ponuky (a tlačidlo ☰ v hlavičke) ju zbalí do
@@ -88,7 +89,9 @@ s *N ďalšie oznámenia*, ktoré otvorí zvyšok. Riadok vysvetľujúci upozorn
 
 ## Prehľad
 
-![Prehľad na demo údajoch (snímka z verzie 4.9; znova nasnímaná vo fáze F): ľavá ponuka so skupinou Záznamy (Prevádzka, Udalosti, Auditný záznam), počty otvorených incidentov, otvorených upozornení a zariadení, čo vyžaduje pozornosť, najväčšie expozície a trendy](../../docs/img/dashboard.png)
+![Prehľad na demo údajoch: ľavá ponuka so skupinou Záznamy (Prevádzka, Udalosti, Auditný záznam), počty otvorených
+incidentov, otvorených upozornení a zariadení, čo vyžaduje pozornosť, najväčšie expozície a
+trendy](../../docs/img/dashboard.png)
 
 Domovská obrazovka a prvá vec, ktorú po prihlásení uvidíte. Zhora nadol odpovedá: potrebuje ma niečo
 teraz, čo to je a čo táto sieť robila. Všetko je na stránke; len Trendy sú na obrazovke s výškou pod 1 000 px
@@ -158,8 +161,9 @@ riadok pod zoznamom ich vymenuje; na širšej obrazovke sa vrátia. Stĺpce, kto
 
 ![Zariadenia](../../docs/img/devices.png)
 
-Každé nájdené zariadenie. Stĺpce: bodka online, skóre rizika, IP, MAC, výrobca, názov (s ikonou), typ, umiestnenie
-(location), odhad OS, otvorené porty, naposledy videné. Kliknutím na hlavičku zoraďujete; písaním do filtrovacieho poľa hľadáte IP, MAC,
+Každé nájdené zariadenie. Stĺpce: bodka online, skóre rizika, IP, MAC, výrobca, názov (s ikonou), typ, umiestnenie,
+odhad OS, otvorené porty, naposledy videné. Kliknutím na hlavičku zoraďujete; písaním do filtrovacieho poľa hľadáte
+IP, MAC,
 názvy, vlastníkov, sériové čísla, značky a ďalšie. Zariadenie s viacerými adresami zobrazuje ostatné v druhom riadku
 pod IP (skrátené na šírku; prejdením myšou ich prečítate všetky).
 
@@ -335,12 +339,18 @@ záruky. Zariadenia s rovnakým problémom sú zoskupené, každá skupina s tý
 Zistenia o verziách softvéru (ukončená podpora, zneužívaný rozsah verzií) pre každé zariadenie uvádzajú produkt, verziu
 prečítanú z jeho bannera a čo to znamená ([podrobnosti](detection-rules.md#verzie-softvéru-koniec-podpory-a-známe-zneužitia)).
 
-Každé zistenie má dve tlačidlá. **Overiť opravu** sa pozrie znova: DENIS zariadenia hneď preskenuje a zariadenie po
-zariadení povie, či problém zmizol. **Akceptovať riziko…** (správcovia) zaznamená rozhodnutie s ním žiť, s
+Každé zistenie má dve tlačidlá. **Skontrolovať znova** (editori a správcovia) sa pozrie znova: DENIS zariadenia hneď
+preskenuje a zariadenie po
+zariadení povie, či problém zmizol. **Akceptovať toto riziko…** (správcovia) zaznamená rozhodnutie s ním žiť, s
 dôvodom a zvyčajne s dátumom ukončenia; zariadenie zo zistenia zmizne a objaví sa nižšie v **Akceptovaných rizikách** s tým, kto
 to akceptoval a prečo ([podrobnosti](detection-rules.md#overenie-opravy-a-akceptovanie-rizika)).
 
 ![Akceptované riziká](../../docs/img/accepted-risks.png)
+
+**Poradie práce** (4.11.0), druhý pohľad stránky, triedi to, čo je otvorené, do štyroch skupín: *Opraviť najprv*,
+*Overiť*, *Naplánovať* a *Potvrdiť opravu*. Každý riadok hovorí, prečo je tam, kde je, a zariadenia, ktoré by opravila
+jedna zmena, sú v jednom riadku ([ako sa o skupinách rozhoduje](concepts.md#poradie-práce)). **Pokrytie** a
+**Bezpečnostný postoj** opisuje [Pokrytie kontrol a história bezpečnostného postoja](coverage.md).
 
 ## Pravidlá
 
@@ -394,7 +404,10 @@ stav je v API (`not_applicable` a `not_applicable: true` na ukazovateli) a v ulo
 
 ## Sieť
 
-*Sieť* je skupina v ľavej ponuke s deviatimi stránkami: **Mapa**, **Sieťové prvky**, **Adresy**, **Kontroly služieb**, **Prihlásenia**, **Správy denníka**, **Zmeny konfigurácie**, **Reakcia** a **Nastavenie siete** ([Kontroly služieb](service-checks.md), [RADIUS accounting](radius-accounting.md) a [Zmeny konfigurácie](config-changes.md) opisujú tri stránky z 4.6.0).
+*Sieť* je skupina v ľavej ponuke s deviatimi stránkami: **Mapa**, **Sieťové prvky**, **Adresy**, **Kontroly služieb**,
+**Prihlásenia**, **Správy denníka**, **Zmeny konfigurácie**, **Reakcia** a **Nastavenie siete** ([Kontroly
+služieb](service-checks.md), [RADIUS accounting](radius-accounting.md) a [Zmeny konfigurácie](config-changes.md)
+opisujú tri z nich).
 
 **Mapa** kreslí vaše sieťové prvky (switche, firewally, routery, prístupové body, kontroléry) s káblami medzi nimi, stranu k internetu
 hore, a zariadenia pod každým portom switcha alebo prístupovým bodom; od 40 zariadení na lokalite sa zoskupia do jedného boxu, ktorý môžete otvoriť.
@@ -415,6 +428,8 @@ Z klávesnice sa tabulátorom dostanete na box, Enterom ho vyberiete a šípkami
 slovami, časom posledného čítania a tým, čo s ním DENIS vie robiť. Otvorením riadka uvidíte porty ako mriežku; riadok kontroléra (UniFi, Meraki)
 sa otvorí na prístupové body a switche, ktoré spravuje, len na čítanie, s počtom klientov na každom. Značka *Experimentálny* označuje
 produkt, cez ktorý DENIS zatiaľ nemôže konať bez laboratórnych nastavení ([čo bolo overené](nac/validation.md)).
+Správca celej inštalácie tam môže uchovávať konfiguračné súbory prvku, zašifrované (**Konfiguračné súbory…**, 4.11.0;
+[podrobnosti](config-files.md)).
 
 ![Zariadenia](../../docs/img/equipment.png)
 
@@ -439,7 +454,6 @@ neskôr vrátiť. Konektor, ktorého test to nevedel vyskúšať naozaj (*Pred s
 údaje na zápis* čakať na vás: DENIS cez neho zatiaľ nemôže konať. Na zariadenie sa nezapíše nič, kým nestlačíte jeho vlastné tlačidlo, a skúšobný beh len zisťuje, čo je možné.
 
 ![Nastavenie v siedmich krokoch](../../docs/img/network-setup.png)
-
 
 **Reakcia** začína jedným pruhom: či je vynucovanie zapnuté, hodinový limit, čo smie váš účet a či sú povolené experimentálne akcie.
 Pod ním sú všetky platné reakcie (*Momentálne blokované systémom DENIS*, s **Uvoľniť**, **Predĺžiť** a **Podrobnosti**),
@@ -516,7 +530,8 @@ službu vaše rozhodnutie, dni, hodiny dňa slovami (s pruhom vedľa, nikdy len 
 „nezaznamenávané (prehľad použitia AI je vypnutý)“ s odkazom na *Nastavenia → Dáta* a Prevádzka nič neukazuje. Zariadenie, ktoré odpovedalo ako
 server AI (napríklad Ollama), má v Prehľade aj kartu **AI server na tomto zariadení**: službu, **✓ potvrdené jeho
 odpoveďou** alebo **≈ (odhad podľa portu)** a, ak sa k nemu dostal internet, zistenie z otvoreného upozornenia s odkazom naň (DENIS
-server nemení). **Prehľad** má kartu **AI vo vašej sieti** (tretia karta posledného radu), len kým je prehľad
+server nemení). Potvrdený server je aj [zistením](detection-rules.md#servery-ai-ako-zistenia) (4.11.0). **Prehľad** má
+kartu **AI vo vašej sieti** (tretia karta posledného radu), len kým je prehľad
 zapnutý: koľko zariadení používalo koľko služieb AI tento týždeň a pre každú službu **V poriadku** (správcovia; Povolené pre celú
 sieť, so **Späť**), *Povedali ste, že je to v poriadku*, *Povedali ste nie* alebo *Zatiaľ nerozhodnuté* a **Zobraziť pre** zariadenia osoby.
 
@@ -571,8 +586,8 @@ starostlivosť oň. **Voliteľné zaznamenávanie** vypisuje záznamy, ktoré s�
 (prevádzka východ–západ, pasívne DNS, sledovanie internetového pripojenia, dodané zoznamy a prehľad používania AI, s odkazom na
 nastavenie).
 
-Správcovia vidia aj **Zálohy**: dennú automatickú zálohu databázy (ponechá 7 najnovších, alebo to zmeňte či vypnite),
-*Zálohovať teraz* a zoznam na **Stiahnuť** alebo vymazanie. Pozri [Prevádzka](operations.md#zálohovanie-a-obnova).
+Samotné zálohy (denná, *Zálohovať teraz*, zoznam na stiahnutie alebo zmazanie) sú v *Nastavenia → Dáta → Zálohy*
+([Prevádzka](operations.md#zálohovanie-a-obnova)); táto stránka ukazuje, koľko ich je a aká stará je najnovšia.
 
 ## Lokality
 
@@ -582,7 +597,8 @@ Miestny kolektor a každý vzdialený **agent**, ktorý hlási tomuto hlavnému 
 Správca tu vydáva a ruší jeden **token na agenta** a môže **vymazať lokalitu** spolu so všetkými
 zariadeniami, ktoré nahlásila (na potvrdenie treba napísať ID lokality; od 4.5 sa s ňou ruší aj token agenta lokality, takže
 bežiaci agent lokalitu pri ďalšom hlásení nevráti, pokiaľ nie je zaškrtnuté *Ponechať token agenta*). Každý agent ukazuje
-svoju verziu, **zastaraný**, keď je staršia než hlavný server, výsledok poslednej aktualizácie a pre správcu
+svoju verziu, **zastaraný**, keď je staršia než hlavný server, výsledok poslednej aktualizácie, ako bolo zašifrované
+jeho posledné hlásenie (4.11.0), a pre správcu
 tlačidlo **Aktualizácia** (a **Aktualizovať všetkých zastaraných** nad tabuľkou); ako sa agenti aktualizujú, sa nastavuje v *Nastavenia →
 Systém → Aktualizácie vzdialených agentov* ([Aktualizácie](updates.md#aktualizácia-vzdialených-agentov)). Pozri
 [Nasadenie](deployment.md#viac-lokalít-agenti).
@@ -654,8 +670,9 @@ nevie zistiť, s *Otestovať teraz*; pod ním zoznam zákazníkov pracuje s vaš
 pridajte zákazníka pozvánkou a sledujte, ako sa naňho čaká (*Čaká sa na zákazníka, zostáva 23 h*, vyskúšané nesprávne
 slová, *Spárované*), dajte technikom prístup, pozastavte, odstráňte, nastavte doménu portálu a rotujte podpisový kľúč.
 
-* **Systém**: licencia, aktualizácie (kontrola, inštalácia teraz alebo neskôr, zahrnutie predbežných verzií a „Ak je GitHub nedostupný, skúsiť
-  usedenis.com“), ako sa aktualizujú vzdialení agenti (predvolene ručne, automaticky, z internetu alebo z tohto
+* **Systém**: licencia, aktualizácie (kontrola, inštalácia teraz alebo neskôr, zahrnutie predbežných verzií a „Ak je
+  GitHub nedostupný, skúsiť usedenis.com“; výsledok druhého podpisu vydania, 4.11.0), ako sa aktualizujú vzdialení
+  agenti (predvolene ručne, automaticky, z internetu alebo z tohto
   hlavného servera), reštart / vypnutie a sprievodca nastavením (stránka prvého spustenia, ktorú tu môžete znova otvoriť).
 * **Tento počítač**: počítač, na ktorom DENIS beží, **Starostlivosť o počítač** (pomocný program hostiteľa: jeho prepínač,
   aktualizácie operačného systému, reštarty, procesory, ktoré smie DENIS používať, a úlohy hostiteľa; experimentálne, predvolene vypnuté,
@@ -665,14 +682,21 @@ slová, *Spárované*), dajte technikom prístup, pozastavte, odstráňte, nasta
   HTTPS (stiahnite miestnu CA alebo použite vlastnú).
 * **Zachytávanie**: čo DENIS vidí: rozhrania na objavovanie a zrkadlenie a listener pre agentov (pod *Rozšírené*: prevádzka východ–západ,
   pasívne DNS a IEC 61850 Sampled Values, každé predvolene vypnuté), duplicitné pakety (predvolene sa počítajú), **Oddelené siete**
-  (nižšie), sledované VLAN, sledované siete a aktívne sondovanie, certifikáty a webové stránky, test stability pripojenia a
-  Sieťová inteligencia (GeoIP / reverzný DNS) a na Linuxe karta **Spôsob zachytávania a procesy** (kruh AF_PACKET alebo libpcap, koľko procesov zachytávania na rozhranie a od 4.9.0 jadrá procesora, ktoré smú vlákna zachytávania používať; pozri [Nasadenie](deployment.md#zachytávací-backend-kruh-af_packet-na-linuxe) a [Jadrá procesora na zachytávanie](deployment.md#jadrá-procesora-pre-zachytávanie)). Switche a konektory sú v *Sieť → Sieťové prvky*.
+  (nižšie), sledované VLAN, sledované siete a aktívne sondovanie, certifikáty a webové stránky, test stability
+  pripojenia, **Tiché ciele** (4.11.0, experimentálne, predvolene vypnuté; [podrobnosti](quiet-targets.md)), Sieťová
+  inteligencia (GeoIP / reverzný DNS) a na Linuxe karta **Spôsob zachytávania a procesy** (kruh AF_PACKET alebo
+  libpcap, koľko procesov zachytávania na rozhranie a od 4.9.0 jadrá procesora, ktoré smú vlákna zachytávania
+  používať; pozri [Nasadenie](deployment.md#zachytávací-backend-kruh-af_packet-na-linuxe) a [Jadrá procesora na
+  zachytávanie](deployment.md#jadrá-procesora-pre-zachytávanie)). Switche a konektory sú v *Sieť → Sieťové prvky*.
 * **Politika reakcie**: čo smie DENIS robiť: prepínač, ktorý správcom umožňuje zablokovať zariadenie (predvolene vypnutý), jeho hodinový limit,
   laboratórne nastavenia pre experimentálne akcie a automatizáciu. Čo platí, je v *Sieť → Reakcia*
   ([podrobnosti](enforcement.md)).
-* **Dáta**: uchovávanie údajov, **miesto pre záznamy spojení** a karta **riadky spojení** (prepínač *Zaznamenávať každé spojenie*,
+* **Dáta**: zálohy, ich plán a ich šifrovanie prístupovou frázou (4.11.0;
+  [podrobnosti](operations.md#zálohovanie-a-obnova)), uchovávanie údajov, **miesto pre záznamy spojení** a karta
+  **riadky spojení** (prepínač *Zaznamenávať každé spojenie*,
   limit nových záznamov za sekundu, čo sa zaznamená a čo stratí, *Vymazať všetky riadky spojení*; [podrobnosti](operations.md#riadky-spojení)), **prehľad používania AI** (4.8.0: prepínač, predvolene vypnutý, s dialógom o monitorovaní
-  zamestnancov, doba uchovávania riadkov a *Odstrániť všetky záznamy o používaní AI*; stránka je *Služby AI*), údaje o verziách softvéru (obnovovanie koncov podpory a zneužívaných zraniteľností, vlastné
+  zamestnancov, doba uchovávania riadkov a *Odstrániť všetky záznamy o používaní AI*; stránka je *Služby AI*), údaje o
+  verziách softvéru (obnovovanie koncov podpory, zneužívaných zraniteľností a EPSS, vlastné
   CVE), zdroje zoznamov hrozieb (automaticky sťahované blokovacie zoznamy abuse.ch, Spamhaus a výstupných uzlov Tor, každý s vlastným plánom, a
   bezplatný **abuse.ch Auth-Key**, ktorý potrebuje ThreatFox) a demo údaje: načítajte vymyslenú firmu na preskúmanie, odstráňte ju alebo **vymažte všetky údaje**, keď ste pripravení
   na skutočnú sieť ([podrobnosti](operations.md#demo-údaje-a-čistý-štart-vymazanie-všetkých-údajov)).
@@ -688,7 +712,7 @@ slová, *Spárované*), dajte technikom prístup, pozastavte, odstráňte, nasta
   Context Protocol, s vlastným prepínačom, napísanou frázou a heslom ([podrobnosti](mcp.md)).
 * **Autopilot** (označený *Experimentálny*): režim (predvolene vypnutý, tieňový, aktívny), tieňová správa, čo smie robiť
   sám, odpovedanie z telefónu a voliteľný model AI ([Autopilot](autopilot.md)).
-* **MSP**: spárovanie tejto inštalácie s MSP pomocou prepojovacieho kódu, úroveň, ktorú MSP
+* **MSP**: spárovanie tejto inštalácie s MSP pomocou pozvánky, úroveň, ktorú MSP
   dostane, spoluschvaľovanie, *Čo MSP urobil*, *Odpojiť* a *Zrušiť prepojenie* ([Správa cez MSP](msp-management.md)); na vlastnej konzole MSP aj jeho zákazníci a ako sú nastavení.
 * **Vzhľad**: názov, logo, farba, predvolený motív a jazyk; MSP pohľad.
 
@@ -815,4 +839,4 @@ klientovi alebo audítorovi.
 
 `/report?days=7` stále dáva živý report, ktorý sa neukladá (pozri [API](api.md)).
 
-<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->
+<!-- source-sha256: 85415dbe1cdda7bbf9f060c5e7198d7f0dbc3bb9eb29228f45b8bd39c91c1a49 -->

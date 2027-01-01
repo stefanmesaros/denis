@@ -230,7 +230,7 @@ FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./d
 Was das Skript im Container `rust:1-alpine` tut (im Skript per Digest festgelegt; der Release-Workflow führt dasselbe Skript aus):
 
 ```sh
-apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
+apk add gcc musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
 export RUSTFLAGS="-C target-feature=+crt-static"           # link the C library in
 export PKG_CONFIG_ALL_STATIC=1                             # make the pcap crate link libpcap.a, not libpcap.so
 cargo build --release --locked --target "$(uname -m)-unknown-linux-musl"
@@ -249,7 +249,11 @@ emuliert und langsam). Der Release-Build des Crates `denis` braucht etwa 3 GB Ar
 DENIS liefert die Konsole **und den Agenten-Port von Haus aus über HTTPS** aus. Beim ersten Start erstellt es eine kleine
 Zertifizierungsstelle („DENIS local CA“) und ein Serverzertifikat für `localhost`, den Namen und die Adressen dieses Rechners
 (und jeden `--tls-name`). Das Zertifikat gilt etwa zwei Jahre und wird **automatisch erneuert**, bevor es abläuft oder
-wenn der Rechner eine neue Adresse bekommt. Nur TLS 1.2/1.3, HTTP/2 angeboten, das Sitzungscookie als `Secure` markiert und
+wenn der Rechner eine neue Adresse bekommt. Seit 4.11.0 haben eine neue Zertifizierungsstelle und ihr Zertifikat
+ECDSA-P-384-Schlüssel; eine vorhandene Zertifizierungsstelle bleibt, mit Zertifikaten ihrer eigenen Art, es muss also
+nichts erneut als vertrauenswürdig eingestuft werden. Nur TLS 1.2/1.3, mit dem
+[Post-Quanten-Schlüsselaustausch](security.md) für jeden, der ihn anbietet, HTTP/2 angeboten, das Sitzungscookie als
+`Secure` markiert und
 `__Host-denis_session` genannt ([Einzelheiten](security.md#das-sitzungscookie-4100)).
 
 Die Zertifizierungsstelle kann nur für diese Konsole bürgen: Sie wird mit X.509-Namensbeschränkungen erstellt, die sie auf die eigenen Hostnamen der Konsole (und deren Subdomains) sowie auf private, Loopback-, Link-Local- und Carrier-Grade-NAT-Adressen beschränken (plus jede öffentliche Adresse, die der Rechner hat oder mit der er benannt ist). Selbst wer später `tls/ca.key` kopiert, kann damit gegenüber einem Browser, der der CA vertraut, keine andere Website vortäuschen. Ein neuer `--tls-name`, ein neuer Name des Rechners oder eine neue öffentliche Adresse außerhalb dieser Namen lässt DENIS **keine** neue Zertifizierungsstelle erstellen (seit 4.10.1; vorher wurde innerhalb einer Stunde eine erstellt, und jeder Agent, der die alte festlegte, hörte auf zu berichten): Das Zertifikat wird ohne ihn ausgestellt, und das Protokoll und die Zustandsseite (`tls_names_not_covered`) nennen, was fehlt. Um ihn abzudecken, löschen Sie `tls/ca.pem` und `tls/ca.key`, starten Sie neu, vertrauen Sie der neuen CA und geben Sie Agenten die neue Datei mit `--master-ca`. DENIS erstellt eine neue Zertifizierungsstelle von selbst nur, wenn es keine gibt oder wenn sie innerhalb eines Jahres abläuft, und behält die ersetzte als `ca.pem.previous` und `ca.key.previous`. Eine von einer früheren Version erstellte Zertifizierungsstelle hat keine Beschränkungen: Sie funktioniert weiter, und das Protokoll und die Zustandsseite warnen, bis Sie sie ersetzen (löschen Sie `tls/ca.pem` und `tls/ca.key`, starten Sie neu, vertrauen Sie der neuen CA und geben Sie Agenten die neue Datei mit `--master-ca`).
@@ -1255,7 +1259,15 @@ Die Adresse eines Webhooks ist ein Geheimnis: Wer sie hat, kann dort posten. `--
 Befehlszeile eines Programms kann von jedem Benutzer des Rechners gelesen werden, halten Sie die Adresse also in der Umgebungsdatei. Die Mindestpunktzahl ist
 `--webhook-min-score 60`.
 
-Die Nutzlast ist JSON mit `text` (Slack) und `content` (Discord) sowie dem vollständigen Ereignis, sodass Standard-URLs für eingehende Webhooks funktionieren. Seit 4.4 warten die Warnungen in der Datenbank und werden bis zu 24 Stunden lang erneut versucht (sie überstehen einen Neustart); jede Anfrage trägt einen Header `Idempotency-Key` und `X-Denis-Event-Id`. Er blockiert nie die Erkennung. Nur Warnungen ab `--webhook-min-score` werden gesendet, und nicht während des Wartungsmodus oder für ein stummgeschaltetes Gerät. Die Option `--webhook-volatile` bewirkt seit 4.10.1 nichts mehr: DENIS nimmt sie noch an, sagt das bei jedem Start in seinem Protokoll (auch für die Umgebungsvariable `DENIS_WEBHOOK_VOLATILE`), und das nächste Release entfernt sie, nehmen Sie sie also aus den Optionen des Dienstes. (Halten Sie die URL in der Umgebungsvariablen; Befehlszeilenargumente sind für andere lokale Benutzer sichtbar.)
+Die Nutzlast ist JSON mit `text` (Slack) und `content` (Discord) sowie dem vollständigen Ereignis, sodass
+Standard-URLs für eingehende Webhooks funktionieren. Seit 4.4 warten die Warnungen in der Datenbank und werden bis zu
+24 Stunden lang erneut versucht (sie überstehen einen Neustart); jede Anfrage trägt einen Header `Idempotency-Key` und
+`X-Denis-Event-Id`. Er blockiert nie die Erkennung. Nur Warnungen ab `--webhook-min-score` werden gesendet, und nicht
+während des Wartungsmodus oder für ein stummgeschaltetes Gerät. Die Option `--webhook-volatile` bewirkt seit 4.10.1
+nichts mehr: DENIS nimmt sie noch an, sagt das bei jedem Start in seinem Protokoll (auch für die Umgebungsvariable
+`DENIS_WEBHOOK_VOLATILE`), und eine spätere Version wird sie entfernen, nehmen Sie sie also aus den Optionen des
+Dienstes. (Halten Sie die URL in der Umgebungsvariablen; Befehlszeilenargumente sind für andere lokale Benutzer
+sichtbar.)
 
 ## Daten, Backup und Aufbewahrung
 
@@ -1269,7 +1281,9 @@ sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/den
 Stellen Sie wieder her, indem Sie DENIS anhalten und das Backup über die Datenbankdatei kopieren. Ereignisse, Warnungen und Trendproben werden
 nach der Aufbewahrungszeit bereinigt: `--retention-days` (Standard 90), bis ein Administrator unter
 *Einstellungen → Daten → Datenaufbewahrung* einen Wert speichert (1 bis 1095 Tage; die Konsole schlägt 180 vor), der dann Vorrang hat. Das Register,
-Baselines, akzeptierte Risiken und das Audit-Protokoll werden nie durch die Aufbewahrung bereinigt; gespeicherte Berichte behalten ihre neuesten (unten). Das **Entscheidungsprotokoll** (wer
+Baselines, akzeptierte Risiken, gespeicherte [Konfigurationsdateien](config-files.md) und das Audit-Protokoll werden
+nie durch die Aufbewahrung bereinigt; gespeicherte Berichte behalten ihre neuesten (unten). Das
+**Entscheidungsprotokoll** (wer
 welche Warnung oder welchen Vorfall wann und warum bestätigt, abgeschlossen oder wieder geöffnet hat) hat unter derselben Überschrift eine eigene Frist:
 1095 Tage (3 Jahre), sofern ein Administrator sie nicht ändert (90 bis 3650 Tage, oder 0 für dauerhaft). Es überdauert die
 Warnungen und Vorfälle, um die es geht, und nur sein eigenes Alter bereinigt es: Das Löschen oder Zusammenführen eines Geräts und *Alle Daten löschen*
@@ -1459,4 +1473,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 * Lässt andere DENIS-Agenten in anderen Netzwerken über das Internet oder ein VPN an diese Instanz berichten. Für eine eigenständige Installation (der Normalfall) leer lassen. Wird mit dem Speichern-Knopf oben gespeichert.
 * Bei (auto) wählt DENIS die Schnittstelle selbst: die mit der Standardroute. Wählen Sie nur dann selbst eine, wenn DENIS das falsche Netzwerk überwacht.
 
-<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->
+<!-- source-sha256: af02933b901d5552e21b15966f3efa0f849a7dfedc140b41b4c06c1e07d4f223 -->

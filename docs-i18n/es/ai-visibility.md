@@ -358,7 +358,11 @@ Cómo funciona y qué no hace:
   respondió a una petición anónima), la alerta dice: **Servidor de IA sin contraseña, accesible desde Internet**. Cuando
   DENIS nombró el servidor por un título de página dice «contraseña: no se puede saber»; para una estimación por puerto no
   añade nada sobre contraseñas.
+* Desde la 4.11.0 un servidor de IA confirmado es también un
+  [hallazgo](detection-rules.md#servidores-de-ia-como-hallazgos) permanente en su dispositivo: `ai_server_present`
+  (bajo) y `ai_server_open` (medio), porque su página de inicio responde sin iniciar sesión. Una suposición por el
+  puerto o un título de página por sí solos no crean ningún hallazgo.
 * La solución está del lado de quien gestiona el servidor: que escuche solo en la dirección local, o ponerlo detrás de un
   proxy que pida contraseña. DENIS no cambia el servidor.
 
-<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->
+<!-- source-sha256: 266a3be233c1d6874b80b1a2c7432280fae301472d073b480e05fa8c3da86f25 -->

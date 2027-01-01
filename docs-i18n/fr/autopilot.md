@@ -86,7 +86,7 @@ classe rien jusqu’à ce que le seuil soit de nouveau atteint.
 Chaque alerte, ou groupe d’alertes liées sur un appareil, va dans l’une de celles-ci :
 
 1. **Prévenir tout de suite** : un message sur votre téléphone, en une minute environ.
-2. **Résumé quotidien** : un message par jour à l’heure de votre résumé (08 h 00 par défaut). Il couvre le temps écoulé depuis le résumé précédent (au moins 24 heures, au plus 7 jours), un résumé tardif ou manqué n’omet donc rien.
+2. **Résumé quotidien** : un message par jour à l’heure de votre résumé (08 h 00 par défaut). Il couvre le temps écoulé depuis le résumé précédent (au moins 24 heures, au plus 7 jours), un résumé tardif ou manqué n’omet donc rien. Un résumé qu’aucun canal n’a pris est renvoyé dans les 24 heures suivantes, après cinq minutes puis moins souvent.
 3. **Rapport hebdomadaire** : une section du rapport hebdomadaire.
 4. **Classée** : acquittée avec un motif, visible et annulable (seulement avec le classement automatique activé, voir ci-dessous).
 
@@ -385,4 +385,4 @@ rejeu ne doit pas manquer. Ne partagez jamais une vraie exportation telle quelle
 protocole d’approbation, [API](api.md) pour les routes `/api/autopilot`, [Règles de détection](detection-rules.md)
 pour les exceptions et les règles qui lèvent les alertes.
 
-<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->
+<!-- source-sha256: 8469d80c4a6d2d5ef0e87f4c0feb91fe427003cf6a6b369a7e5e3adc08e59086 -->

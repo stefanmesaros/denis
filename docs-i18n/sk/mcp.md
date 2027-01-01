@@ -148,14 +148,16 @@ nesie dvakrát, 80 KiB). Strana, ktorá by prekročila limit, skončí na posled
 `truncated: true` s kurzorom na ďalšiu stranu; riadky sa nikdy nezahadzujú potichu. `list_alerts` stránkuje podľa času
 a id (`before_id` cesty, 4.9.0), takže prejde aj cez sekundu, ktorá obsahuje viac ako 1 000 upozornení; `truncated:
 true` bez kurzora ostáva pre prípad, keď čítanie oreže samotná cesta (zúžte otázku cez `since`, `until`, `kind` alebo
-`device_id`). Kurzor je viazaný na svoj nástroj, argumenty a token a vyprší, keď sa DENIS reštartuje alebo sa dvojica
+`device_id`). Text dlhší než 128 znakov sa oreže a končí sa na `…`; jeho riadok potom nesie `shortened: true`. Kurzor
+je viazaný na svoj nástroj, argumenty a token a vyprší, keď sa DENIS reštartuje alebo sa dvojica
 prepne („začnite znova“).
 
 ## Čo nikdy nie je dostupné
 
 Žiadny zápis akéhokoľvek druhu (ani potvrdenie upozornenia), žiadna akcia, vynucovanie, schválenie, uvoľnenie, zmena
 portu ani blokovanie, žiadne rozhodnutie Autopilota, žiadne nastavenia, používatelia ani tokeny, žiadny auditný
-záznam ani záznam volaní, žiadne exporty, zálohy, reporty ani metriky, nič na úrovni paketov a žiadne záznamy
+záznam ani záznam volaní, žiadne exporty, zálohy, reporty ani metriky, žiadny uložený konfiguračný súbor ani ich
+zoznam, nič na úrovni paketov a žiadne záznamy
 tokov, žiadne cesty AI, žiadne vlastné pohľady osoby, nič naprieč zákazníkmi, nič, čo stiahne adresu alebo niečo
 niekam pošle.
 
@@ -261,4 +263,4 @@ Všetko z tohto, napísané tu s dôkazmi: človek to použil s dvoma skutočný
 injekcií prešiel cez skutočného klienta a zapísalo sa, čo model urobil; bezpečnostná kontrola nenašla nič otvorené;
 jedno vydanie sa s ním zapnutým používalo.
 
-<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->
+<!-- source-sha256: bfefe20bd1ad34d6fa5a7012d725b660d5f3e7043049ec167365bb3acc2db68c -->

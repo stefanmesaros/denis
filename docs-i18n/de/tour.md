@@ -26,7 +26,8 @@ im Gerätefenster (Abschnitt Netzwerk) und die Seite *Netzwerk → Anmeldungen*.
 
 ## MSP-Ansicht (optional)
 
-Standardmäßig aus. Ein Administrator schaltet sie unter **Einstellungen → Branding & MSP → MSP-Ansicht** für Installationen ein, die
+Standardmäßig aus. Ein Administrator schaltet sie unter **Einstellungen → Erscheinungsbild → MSP-Ansicht** für
+Installationen ein, die
 mehr als ein paar Standorte verwalten — ein MSP mit mehreren Kunden oder ein Unternehmen mit mehreren
 Niederlassungen. Eine Zeile je Standort (das lokale Netzwerk und jeder entfernte Agent, den Sie sehen dürfen, unter Beachtung Ihres
 eigenen Standortzugriffs): Online-Status, Geräteanzahl, offene Warnungen nach Schweregrad, Zeit der letzten Meldung. Klicken Sie auf eine
@@ -70,7 +71,8 @@ oder beschreibt, was wirklich da ist. Ein gelbes Banner erscheint, solange der *
 solange Demodaten geladen sind oder eine Aktualisierung verfügbar ist.
 
 Das Menü links listet *Übersicht* (mit *Einrichtungsassistent* darüber, bis er als erledigt markiert ist, und *MSP-Ansicht* auf der Konsole eines MSP),
-*Geräte* (die Ansichten *Im Netzwerk* und *Geplant*), *Warnungen*, *Vorfälle*, *Befunde* (Befunde, Abdeckung, Sicherheitslage) und *Netzwerk* (Karte, Ausstattung, Adressen, Dienstprüfungen,
+*Geräte* (die Ansichten *Im Netzwerk* und *Geplant*), *Warnungen*, *Vorfälle*, *Befunde* (Befunde, Reihenfolge der
+Arbeit, Abdeckung, Sicherheitslage) und *Netzwerk* (Karte, Ausstattung, Adressen, Dienstprüfungen,
 Anmeldungen, Protokollmeldungen, Konfigurationsänderungen, Reaktion, Netzwerkeinrichtung; die Zahl neben *Netzwerk* sind die Reaktionen, die DENIS in Kraft hat), dann die Gruppen
 *Aufzeichnungen* (Datenverkehr, Ereignisse, Audit-Protokoll), *Segmentierung* (Zonen, OT), *Governance* (Compliance, Berichte, Software, KI-Dienste) und *Verwalten* (Regeln, Standorte, Benutzer, Zustand,
 Einstellungen; die Alarmkanäle sind unter *Einstellungen → Benachrichtigungen*). Der Knopf oben im Menü (und der Knopf ☰ in der Kopfzeile) klappt es zu einer
@@ -88,7 +90,9 @@ mit *N weitere Hinweise*, das den Rest öffnet. Die Zeile, die Warnung, Vorfall 
 
 ## Übersicht
 
-![Die Übersicht mit Demodaten (Bildschirmfoto von 4.9; in Phase F neu aufgenommen): das linke Menü mit der Gruppe Aufzeichnungen (Datenverkehr, Ereignisse, Audit-Protokoll), die Zahlen offener Vorfälle, offener Warnungen und Geräte, was Aufmerksamkeit braucht, die größten Gefährdungen und die Trends](../../docs/img/dashboard.png)
+![Die Übersicht mit Demodaten: das linke Menü mit der Gruppe Aufzeichnungen (Datenverkehr, Ereignisse,
+Audit-Protokoll), die Zahlen offener Vorfälle, offener Warnungen und Geräte, was Aufmerksamkeit braucht, die größten
+Gefährdungen und die Trends](../../docs/img/dashboard.png)
 
 Der Startbildschirm und das Erste, was Sie nach der Anmeldung sehen. Er beantwortet von oben nach unten: Braucht mich etwas
 jetzt, was ist es, und was hat dieses Netzwerk getan. Alles steht auf der Seite; nur die Trends sind auf einem
@@ -337,12 +341,20 @@ Garantien. Geräte mit demselben Problem werden gruppiert, jedes mit warum es wi
 Befunde zu Softwareversionen (Support beendet, ein bekanntermaßen ausgenutzter Bereich) listen je Gerät das Produkt, die aus dessen Banner
 gelesene Version und was das bedeutet ([Details](detection-rules.md#softwareversionen-supportende-und-bekannte-exploits)).
 
-Jeder Befund hat zwei Knöpfe. **Behebung prüfen** schaut noch einmal: DENIS scannt die Geräte sofort und sagt Ihnen, Gerät für
-Gerät, ob das Problem weg ist. **Risiko akzeptieren …** (Administratoren) hält die Entscheidung fest, damit zu leben, mit einer
+Jeder Befund hat zwei Knöpfe. **Erneut prüfen** (Editoren und Administratoren) schaut noch einmal: DENIS scannt die
+Geräte sofort und sagt Ihnen, Gerät für
+Gerät, ob das Problem weg ist. **Dieses Risiko akzeptieren …** (Administratoren) hält die Entscheidung fest, damit zu
+leben, mit einer
 Begründung und meist einem Enddatum; das Gerät verlässt den Befund und erscheint unten unter **akzeptierte Risiken**, mit wer
 es warum akzeptiert hat ([Details](detection-rules.md#eine-behebung-prüfen-und-ein-risiko-akzeptieren)).
 
 ![Akzeptierte Risiken](../../docs/img/accepted-risks.png)
+
+**Reihenfolge der Arbeit** (4.11.0), die zweite Ansicht der Seite, ordnet das Offene in vier Spuren: *Zuerst beheben*,
+*Prüfen*, *Planen* und *Behebung bestätigen*. Jede Zeile sagt, warum sie steht, wo sie steht, und Geräte, die eine
+einzige Änderung beheben würde, stehen in einer Zeile ([wie die Spuren entschieden
+werden](concepts.md#reihenfolge-der-arbeit)). **Abdeckung** und **Sicherheitslage** sind in [Kontrollabdeckung und
+Verlauf der Sicherheitslage](coverage.md) beschrieben.
 
 ## Regeln
 
@@ -393,7 +405,10 @@ Status steht in der API (`not_applicable` und `not_applicable: true` bei einer K
 
 ## Netzwerk
 
-*Netzwerk* ist eine Gruppe im linken Menü mit neun Seiten: **Karte**, **Ausstattung**, **Adressen**, **Dienstprüfungen**, **Anmeldungen**, **Protokollmeldungen**, **Konfigurationsänderungen**, **Reaktion** und **Netzwerkeinrichtung** ([Dienstprüfungen](service-checks.md), [RADIUS-Accounting](radius-accounting.md) und [Konfigurationsänderungen](config-changes.md) beschreiben die drei Seiten von 4.6.0).
+*Netzwerk* ist eine Gruppe im linken Menü mit neun Seiten: **Karte**, **Ausstattung**, **Adressen**,
+**Dienstprüfungen**, **Anmeldungen**, **Protokollmeldungen**, **Konfigurationsänderungen**, **Reaktion** und
+**Netzwerkeinrichtung** ([Dienstprüfungen](service-checks.md), [RADIUS-Accounting](radius-accounting.md) und
+[Konfigurationsänderungen](config-changes.md) beschreiben drei davon).
 
 **Karte** zeichnet Ihre Ausstattung (Switches, Firewalls, Router, Access Points, Controller) mit den Kabeln dazwischen, die Internetseite
 oben, und die Geräte unter jedem Switch-Port oder Access Point; ab 40 Geräten an einem Standort werden sie zu einem Kasten gruppiert, den Sie öffnen können.
@@ -413,7 +428,9 @@ Mit der Tastatur springen Sie per Tab zu einem Kasten und drücken Eingabe, um i
 **Ausstattung** ist eine Tabelle: jeder Switch, den DENIS liest, und jede Firewall, jeder Controller oder jede Cloud-Plattform, über die es handelt, mit Zustand
 in Worten, wann zuletzt gelesen und was DENIS damit tun kann. Öffnen Sie eine Zeile für die Ports als Raster; eine Controller-Zeile (UniFi, Meraki)
 klappt in die von ihr verwalteten Access Points und Switches auf, nur lesend, mit der Zahl der Clients an jedem. Die Markierung *Experimentell* kennzeichnet ein
-Produkt, über das DENIS ohne die Lab-Einstellungen noch nicht handeln kann ([was verifiziert wurde](nac/validation.md)).
+Produkt, über das DENIS ohne die Lab-Einstellungen noch nicht handeln kann ([was verifiziert
+wurde](nac/validation.md)). Ein Administrator der gesamten Installation kann dort die Konfigurationsdateien eines
+Geräts verschlüsselt aufbewahren (**Konfigurationsdateien…**, 4.11.0; [Einzelheiten](config-files.md)).
 
 ![Ausstattung](../../docs/img/equipment.png)
 
@@ -436,7 +453,6 @@ im Audit erfasste Aktion, nicht abgelehnt).
 später erneut betreten werden. Ein Connector, dessen Test ihn nicht wirklich ausprobieren konnte (*Vor einer echten Aktion nicht testbar*), lässt *Schreib-Zugangsdaten* auf Sie warten: DENIS kann noch nicht darüber handeln. Nichts wird in die Ausstattung geschrieben, bevor Sie einen eigenen Knopf drücken, und der Probelauf fragt nur, was möglich ist.
 
 ![Einrichtung in sieben Schritten](../../docs/img/network-setup.png)
-
 
 **Reaktion** beginnt mit einer Leiste: ob die Durchsetzung an ist, das stündliche Limit, was Ihr Konto darf und ob experimentelle Aktionen
 erlaubt sind. Darunter stehen jede geltende Reaktion (*Derzeit von DENIS blockiert*, mit **Aufheben …**, **Verlängern** und **Details**), die
@@ -512,7 +528,8 @@ Dienst Ihre Entscheidung, die Tage, die Tagesstunden in Worten (mit einem Streif
 „nicht aufgezeichnet (die KI-Nutzungsübersicht ist aus)“ mit einem Link zu *Einstellungen → Daten*, und Datenverkehr zeigt nichts. Ein Gerät, das als
 KI-Server antwortete (zum Beispiel Ollama), hat außerdem in der Übersicht die Karte **KI-Server auf diesem Gerät**: der Dienst, **✓ durch seine
 Antwort bestätigt** oder **≈ (Port-Schätzung)** und, wenn das Internet ihn erreicht hat, der Befund aus der offenen Warnung mit einem Link zur Warnung (DENIS
-ändert den Server nicht). Die **Übersicht** hat eine Karte **KI in Ihrem Netzwerk** (dritte Karte der letzten Reihe) nur solange die Übersicht
+ändert den Server nicht). Ein bestätigter ist auch ein [Befund](detection-rules.md#ki-server-als-befunde) (4.11.0).
+Die **Übersicht** hat eine Karte **KI in Ihrem Netzwerk** (dritte Karte der letzten Reihe) nur solange die Übersicht
 an ist: wie viele Geräte diese Woche wie viele KI-Dienste genutzt haben, und je Dienst **Das ist in Ordnung** (Administratoren; Erlaubt für das ganze
 Netzwerk, mit **Rückgängig**), *Sie haben gesagt, das ist in Ordnung*, *Sie haben Nein gesagt* oder *Noch nicht entschieden*, und **Anzeigen für** die Geräte einer Person.
 
@@ -567,8 +584,9 @@ seine Pflege sind. **Optionale Aufzeichnung** listet die standardmäßig ausgesc
 (Ost-West-Verkehr, Passive DNS, die Überwachung von Internetverbindungen, die mitgelieferten Listen und die KI-Nutzungsübersicht, mit einem Link zur
 Einstellung).
 
-Administratoren sehen außerdem **Backups**: eine tägliche automatische Sicherung der Datenbank (die neuesten 7 behalten oder ändern oder
-ausschalten), *Jetzt sichern* und eine Liste zum **Herunterladen** oder Löschen. Siehe [Betrieb](operations.md#backup-und-wiederherstellung).
+Die Backups selbst (das tägliche, *Jetzt sichern*, die Liste zum Herunterladen oder Löschen) stehen unter
+*Einstellungen → Daten → Backups* ([Betrieb](operations.md#backup-und-wiederherstellung)); diese Seite zeigt, wie
+viele es gibt und wie alt das neueste ist.
 
 ## Standorte
 
@@ -578,7 +596,8 @@ Der lokale Collector und jeder entfernte **Agent**, der an diesen Master bericht
 Administrator stellt hier je Agent ein **Token** aus und widerruft es und kann **einen Standort löschen** samt jedem
 Gerät, das er gemeldet hat (die Standort-ID muss zur Bestätigung erneut eingetippt werden; seit 4.5 wird dabei das Agenten-Token des Standorts widerrufen, sodass der
 laufende Agent den Standort bei seiner nächsten Meldung nicht zurückbringt, sofern nicht *Agenten-Token behalten* angehakt ist). Jeder Agent zeigt
-seine Version, **veraltet**, wenn er älter als der Master ist, das Ergebnis seiner letzten Aktualisierung und, für einen Administrator,
+seine Version, **veraltet**, wenn er älter als der Master ist, das Ergebnis seiner letzten Aktualisierung, wie seine
+letzte Meldung verschlüsselt war (4.11.0), und, für einen Administrator,
 einen Knopf **Aktualisierung** (und **Alle veralteten aktualisieren** über der Tabelle); wie Agenten aktualisiert werden, wird unter *Einstellungen →
 System → Aktualisierungen für entfernte Agenten* festgelegt ([Aktualisierungen](updates.md#entfernte-agenten-aktualisieren)). Siehe
 [Bereitstellung](deployment.md#mehrere-standorte-agenten).
@@ -649,8 +668,9 @@ kann es nicht sagen, mit *Jetzt testen*; darunter arbeitet die Kundenliste mit I
 einen Kunden mit einer Einladung hinzufügen und zusehen, wie er auf den Kunden wartet (*Wartet auf den Kunden (noch 23 h)*, die versuchten falschen
 Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-Domain setzen und den Signaturschlüssel rotieren.
 
-* **System** — Lizenz, Aktualisierungen (prüfen, jetzt oder später installieren, Vorabversionen einschließen und „Wenn GitHub nicht erreichbar ist, usedenis.com
-  versuchen“), wie entfernte Agenten aktualisiert werden (standardmäßig von Hand, automatisch, aus dem Internet oder von diesem
+* **System** — Lizenz, Aktualisierungen (prüfen, jetzt oder später installieren, Vorabversionen einschließen und „Wenn
+  GitHub nicht erreichbar ist, usedenis.com versuchen“; das Ergebnis der zweiten Signatur des Release, 4.11.0), wie
+  entfernte Agenten aktualisiert werden (standardmäßig von Hand, automatisch, aus dem Internet oder von diesem
   Master), neu starten / herunterfahren und der Einrichtungsassistent (die Seite für den ersten Start, die Sie hier erneut öffnen können).
 * **Dieser Computer** — die Maschine, auf der DENIS läuft, **Den Computer betreuen** (der Host-Helfer: sein Schalter,
   die Aktualisierungen des Betriebssystems, Neustarts, die CPUs, die DENIS verwenden darf, und die Host-Aufträge; Experimentell, standardmäßig aus,
@@ -659,13 +679,25 @@ Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-
 * **Anmeldung & Sicherheit** — wer einen zweiten Schritt verwenden muss, reine Passkey-Anmeldung, Single Sign-on (OIDC), das HTTPS-Zertifikat (die lokale CA herunterladen oder ein eigenes verwenden).
 * **Erfassung** — was DENIS sieht: die Erkennungs- und Mirror-Schnittstellen und der Agenten-Listener (unter *Erweitert*: Ost-West-Verkehr,
   Passive DNS und IEC-61850-Sampled-Values, jeweils standardmäßig aus), doppelte Pakete (standardmäßig gezählt), **Getrennte Netze**
-  (unten), beobachtete VLANs, überwachte Netze und aktives Abfragen, Zertifikate und Webseiten, der Test der Verbindungsstabilität und
-  die Netzwerkintelligenz (GeoIP / Reverse-DNS) sowie unter Linux die Karte **Aufnahmeverfahren und Worker** (AF_PACKET-Ring oder libpcap, wie viele Capture-Worker je Schnittstelle und seit 4.9.0 die Prozessorkerne, die die Capture-Threads verwenden dürfen; siehe [Bereitstellung](deployment.md#mitschnitt-backend-der-af_packet-ring-unter-linux) und [Processor cores for capture](deployment.md#prozessorkerne-für-den-mitschnitt)). Die Switches und Connectoren sind unter *Netzwerk → Ausstattung*.
+  (unten), beobachtete VLANs, überwachte Netze und aktives Abfragen, Zertifikate und Webseiten, der Test der
+  Verbindungsstabilität, **Stille Ziele** (4.11.0, experimentell, standardmäßig aus;
+  [Einzelheiten](quiet-targets.md)), die Netzwerkintelligenz (GeoIP / Reverse-DNS) sowie unter Linux die Karte
+  **Aufnahmeverfahren und Worker** (AF_PACKET-Ring oder libpcap, wie viele Capture-Worker je Schnittstelle und seit
+  4.9.0 die Prozessorkerne, die die Capture-Threads verwenden dürfen; siehe
+  [Bereitstellung](deployment.md#mitschnitt-backend-der-af_packet-ring-unter-linux) und [Processor cores for
+  capture](deployment.md#prozessorkerne-für-den-mitschnitt)). Die Switches und Connectoren sind unter *Netzwerk →
+  Ausstattung*.
 * **Reaktionsrichtlinie** — was DENIS tun darf: der Schalter, der Administratoren das Blockieren eines Geräts erlaubt (standardmäßig aus), sein stündliches Limit,
   die Lab-Einstellungen für experimentelle Aktionen und die Automatisierung. Was in Kraft ist, steht unter *Netzwerk → Reaktion*
   ([Details](enforcement.md)).
-* **Daten** — Datenaufbewahrung, der **Platz für Verbindungsdatensätze** und die Karte **Verbindungszeilen** (der Schalter *Jede Verbindung aufzeichnen*, die
-  Grenze neuer Datensätze pro Sekunde, was aufgezeichnet wird und was verloren geht, *Alle Verbindungszeilen löschen*; [Details](operations.md#verbindungszeilen)), die **KI-Nutzungsübersicht** (4.8.0: der Schalter, standardmäßig aus, mit seinem Dialog über Mitarbeiterüberwachung, die Aufbewahrungszeit der Zeilen und *Alle KI-Nutzungsdaten löschen*; die Seite ist *KI-Dienste*), die Softwareversionsdaten (Aktualisierungen zu Support-Ende und bekanntermaßen Ausgenutztem, eigene
+* **Daten** — die Backups, ihr Zeitplan und ihre Verschlüsselung mit einer Passphrase (4.11.0;
+  [Einzelheiten](operations.md#backup-und-wiederherstellung)), Datenaufbewahrung, der **Platz für
+  Verbindungsdatensätze** und die Karte **Verbindungszeilen** (der Schalter *Jede Verbindung aufzeichnen*, die
+  Grenze neuer Datensätze pro Sekunde, was aufgezeichnet wird und was verloren geht, *Alle Verbindungszeilen löschen*;
+  [Details](operations.md#verbindungszeilen)), die **KI-Nutzungsübersicht** (4.8.0: der Schalter, standardmäßig aus,
+  mit seinem Dialog über Mitarbeiterüberwachung, die Aufbewahrungszeit der Zeilen und *Alle KI-Nutzungsdaten löschen*;
+  die Seite ist *KI-Dienste*), die Softwareversionsdaten (Aktualisierungen zu Support-Ende, bekanntermaßen
+  Ausgenutztem und EPSS, eigene
   CVEs), Quellen der Bedrohungslisten (die automatisch abgerufenen Sperrlisten von abuse.ch, Spamhaus und Tor-Exits, jede unabhängig planbar, und
   der kostenlose **abuse.ch Auth-Key**, den ThreatFox braucht) und Demodaten: ein fiktives Unternehmen zum Erkunden laden, es entfernen oder **Alle Daten löschen**, wenn Sie bereit
   für das echte Netzwerk sind ([Details](operations.md#demodaten-und-ein-sauberer-neustart-alle-daten-löschen)).
@@ -681,7 +713,7 @@ Wörter, *Gekoppelt*), Technikern Zugriff geben, sperren, entfernen, die Portal-
   Context Protocol lesen, mit eigenem Schalter, der einzutippenden Phrase und dem Passwort ([Details](mcp.md)).
 * **Autopilot** (mit *Experimentell* markiert) — der Modus (standardmäßig aus, Schatten, aktiv), der Schattenbericht, was er selbst
   tun darf, Antworten vom Telefon und das optionale KI-Modell ([Autopilot](autopilot.md)).
-* **MSP** — das Koppeln dieser Installation mit einem MSP über einen Verknüpfungscode, die Stufe, die der MSP
+* **MSP** — das Koppeln dieser Installation mit einem MSP über eine Einladung, die Stufe, die der MSP
   bekommt, Mitfreigabe, *Was der MSP getan hat*, *Trennen* und *Verknüpfung aufheben* ([MSP-Verwaltung](msp-management.md)); auf der eigenen Konsole eines MSP auch seine Kunden und wie sie eingerichtet sind.
 * **Erscheinungsbild** — Name, Logo, Farbe, Standardthema und Sprache; die MSP-Ansicht.
 
@@ -805,4 +837,4 @@ Kunden oder Auditor zu geben.
 
 `/report?days=7` liefert weiterhin einen Live-Bericht, der nicht gespeichert wird (siehe die [API](api.md)).
 
-<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->
+<!-- source-sha256: 85415dbe1cdda7bbf9f060c5e7198d7f0dbc3bb9eb29228f45b8bd39c91c1a49 -->

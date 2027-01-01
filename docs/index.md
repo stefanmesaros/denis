@@ -21,7 +21,7 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | See which names each device looked up (passive DNS) | [Passive DNS](passive-dns.md) |
 | Search what all devices talked to in one list: by address, port, transport, direction or looked-up name | [Traffic](traffic.md) |
 | See which AI services your network talks to, decide which are allowed, see it in saved reports, and see which devices run an AI server (names and byte counts only, never content) | [AI visibility](ai-visibility.md) |
-| See what to fix first (exposed services, retired devices online, missing owners…) | [Detection rules › Findings](detection-rules.md#findings-standing-problems-with-a-fix) |
+| See what to fix first (exposed services, retired devices online, missing owners…) | [Order of work](concepts.md#order-of-work), [Detection rules › Findings](detection-rules.md#findings-standing-problems-with-a-fix) |
 | Know exactly which detections exist and how to tune them | [Detection rules](detection-rules.md) |
 | Work one grouped incident instead of a dozen separate alerts, with a priority to tell you what to do first | [Incidents](incidents.md) |
 | Describe how your network is meant to be divided, and be told when traffic crosses a line it should not | [Zones and policies](segmentation.md) |
@@ -38,6 +38,8 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | See which switch port each device is plugged into (SNMP) | [Switches](switches.md) |
 | Check from the DENIS server that a service answers: a ping, a TCP port, a DNS question or a web page, and when its certificate ends (experimental) | [Service checks](service-checks.md) |
 | Be told when the configuration of a Cisco switch changed and whether it was saved, or, in part, of a FortiGate, Palo Alto, MikroTik, UniFi or Omada (not what changed or who; experimental) | [Configuration changes](config-changes.md) |
+| Be told when somebody asks for an address nothing should use (Experimental) | [Quiet targets](quiet-targets.md) |
+| Keep configuration files of switches, firewalls and controllers with the equipment, encrypted | [Configuration files](config-files.md) |
 | See who is signed in on which device from your switches' or RADIUS server's accounting records (802.1X, experimental) | [RADIUS accounting](radius-accounting.md) |
 | Receive the log lines (syslog) of switches, firewalls and Linux hosts, see them as what the sender reported, and be told of repeated failed sign-ins or a configuration change (experimental, off by default) | [Syslog input](syslog-input.md) |
 | See how busy my switch ports are, their errors and restarts, and be told when a chosen link goes down (experimental) | [Switches › Port health](switches.md#port-health-traffic-errors-and-restarts-experimental-460) |
@@ -50,6 +52,7 @@ search box (it also works without JavaScript as an ordinary form: `/docs/search?
 | Back up and restore, load demo data, monitor DENIS itself, size an installation | [Operations](operations.md) |
 | Put the customer's logo, colours and day/night mode on the portal | [Branding](branding.md) |
 | Keep DENIS up to date (changelog, install now or later, automatic backup, remote agents, if GitHub is unreachable) | [Updates](updates.md) |
+| Update to 4.11 (the database, MSP order of updates and invitations, second signature) | [Upgrading to 4.11](updates.md#upgrading-to-411) |
 | Update to 4.6 (the copy before the database is changed, automatic responses held until the update is confirmed, going back without a restore) | [Going back without a restore](updates.md#going-back-without-a-restore-from-460), [Never in the middle of an enforcement action](updates.md#never-in-the-middle-of-an-enforcement-action) |
 | Update to 4.4 (the one-way change of stored secrets, the way back, new rules that arrive switched off) and see what 4.4.0 does not do | [Upgrading to 4.4](updates.md#upgrading-to-44), [Known limits in 4.4.0](updates.md#known-limits-in-440) |
 | Update to 4.3 (what changes for administrators, the abuse.ch key) and see what 4.3.0 does not do | [Upgrading to 4.3](updates.md#upgrading-to-43), [Known limits in 4.3.0](updates.md#known-limits-in-430) |

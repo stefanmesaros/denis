@@ -54,6 +54,9 @@ misma actualización). Una alerta elevada antes de exportarse se exporta una sol
   que los reinicios continúan donde estaban).
 * **Al menos una vez.** Tras un fallo un lote puede llegar dos veces. Los eventos y las entradas de auditoría llevan su
   `id`; elimine duplicados por él si le importa para sus paneles.
+* **Solo cuenta un lote confirmado** (4.11.0): cuando la respuesta no dice cuántos documentos se guardaron y cuántos
+  se rechazaron (se cortó, o un proxy respondió con una página propia), la exportación se muestra como fallida y se
+  vuelve a enviar el mismo lote.
 * **El estado es visible**: la cabecera muestra `export ok 12s ago`, o `FAILING` con el motivo debajo.
 * Los documentos que OpenObserve rechaza (por ejemplo, un campo cuyo tipo choca con un esquema anterior) se registran y
   se omiten en lugar de reintentarse para siempre.
@@ -214,7 +217,11 @@ se cuenta en la línea de estado de la exportación (`refused` en la API). Cuand
 otro motivo (429 saturado, 401, 403, 5xx), cuando se rechazaron todos o cuando la respuesta no es de la API Bulk, la
 exportación aparece como fallida y no se omite nada: los documentos se envían de nuevo. Cada uno tiene un
 identificador hecho de su propio contenido (`create` con `_id`), así que uno que ya había llegado no se guarda dos
-veces en un índice. En un data stream eso vale dentro de su índice de respaldo actual. La clave de API necesita el
+veces en un índice. El identificador de un hallazgo se forma con el hallazgo y el momento en que se abrió (4.11.0),
+así que uno que se envía de nuevo más tarde es el mismo documento. Los hallazgos y los incidentes van en solicitudes
+de 500 documentos como máximo, y lo que una solicitud entregó no se vuelve a enviar cuando falla la siguiente. El
+número de respuestas debe ser el número de documentos enviados. En un data stream eso vale dentro de su índice de
+respaldo actual. La clave de API necesita el
 privilegio `create_doc` para el índice.
 
 ## Detalles de la consola
@@ -223,4 +230,4 @@ Explicaciones que antes se mostraban impresas en las pantallas de la consola. La
 
 * Un informe es una instantánea de su red en un momento concreto: dispositivos, hallazgos, riesgos aceptados, alertas, tendencias, la visión general de cumplimiento y, desde la 4.8.0, la sección de uso de IA (vea [Visibilidad de la IA](ai-visibility.md#en-un-informe-guardado)). Los informes se guardan aquí, en el servidor de DENIS, así que puede abrir, descargar o imprimir de nuevo el del mes pasado, para un auditor o un cliente.
 
-<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->
+<!-- source-sha256: cfb4127cb448c39a55c023fe2823cada75356f0cf5bd72ea4e5c45e590580cef -->

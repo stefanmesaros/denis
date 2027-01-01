@@ -111,7 +111,7 @@ memberships) and renames the tenant's database file to `acme.db.deleted`; delete
 On a PostgreSQL installation (`--database-url`, Experimental) it drops the tenant's schema and role with everything in
 them, for good. `default` cannot be deleted. Since 4.10.1 the tenant's folders (its backups and those of its agents, in
 every place for backups) are renamed too, to `acme.deleted-<time>`; a place whose disk is not there is named, and is left
-for you to clean. The deletion is in the audit log of the installation (`tenant.delete`).
+for you to clean. The deletion is in the audit log of the installation (`tenant.delete`; one that failed half way is `tenant.delete_failed`, 4.11.0).
 
 When enforcement actions of the tenant are still in force on its equipment (blocks, quarantines, ports), DENIS never
 releases them once the tenant is gone, so since 4.10.1 the command stops and asks you to choose:
@@ -259,7 +259,8 @@ installation; more works but these limits start to matter.
   taken before an update covers **every** tenant's database, and an automatic rollback restores all
   of them (the newer files are kept next to them), so the old program never meets a database it
   refuses.
-* **Shared limiters.** The password-check gate (Argon2) and the throttle on bad agent tokens (per
+* **Shared limiters.** The password-check gate (Argon2; at most four checks at once, one place kept for people who are already
+  signed in) and the throttle on bad agent tokens (per
   source address) are shared, so one tenant's sign-in storm or token guessing can slow or lock out
   another's. Agent ingest itself has per-tenant apply locks, concurrency, request rate and backup
   quota (above).

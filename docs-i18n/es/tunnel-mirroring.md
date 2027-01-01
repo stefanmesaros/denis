@@ -37,7 +37,7 @@ Lo que hace DENIS con las etiquetas:
   compruebe que es un solo dispositivo» (una puerta de enlace, un router o un switch de capa 3 nunca se marcan:
   tienen una interfaz en cada VLAN). De una trama con doble etiqueta solo se lee la exterior. Vea
   [qué se anota y qué no se combina](#las-vlan-en-la-41-qué-se-anota-y-qué-no-se-combina).
-  (Los datos SNMP del switch siguen dando la VLAN de cada dispositivo, vea Ajustes > Switches.)
+  (Los datos SNMP del switch siguen dando la VLAN de cada dispositivo, vea *Red → Equipos*.)
 
 Linux frente a macOS y Windows: muchas tarjetas de red de Linux quitan la etiqueta 802.1Q exterior antes de que la trama
 llegue a la biblioteca de captura, así que el filtro del núcleo ve una trama sin etiquetar. En macOS, con Npcap en Windows
@@ -86,12 +86,15 @@ espejo las lleve.
 
 Cada fuente de captura (la interfaz principal, cada `--mirror-iface`) cuenta su propio tráfico y los recuentos se
 **suman**. Dos fuentes que ven los mismos paquetes (una sesión de switch espejada a dos tarjetas, un TAP y un SPAN del
-mismo enlace, un ERSPAN entregado en dos interfaces) cuentan por tanto cada byte dos veces. DENIS no elimina los
-duplicados en la 4.1. Estima el solapamiento: cuando las mayores conversaciones de dos fuentes coinciden en bytes (dentro
+mismo enlace, un ERSPAN entregado en dos interfaces) cuentan por tanto cada byte dos veces. De forma predeterminada
+DENIS no elimina los duplicados ([Paquetes duplicados de un espejo](deployment.md#paquetes-duplicados-de-un-espejo)
+puede hacerlo, por interfaz y entre interfaces). Estima el solapamiento: cuando las mayores conversaciones de dos
+fuentes coinciden en bytes (dentro
 de un 10 %) en tres ventanas de diez segundos seguidas, Estado dice que las fuentes de captura eth0 y eth1 parecen ver el
 mismo tráfico y que los volúmenes de tráfico se cuentan dos veces, y `denis_capture_source_overlap_ratio{a,b}` muestra la
-proporción. Un TAP que da cada sentido en su propia interfaz no lo provoca (cada sentido existe solo en una fuente). La
-solución está en el switch: espejar cada enlace una sola vez. La estimación es aproximada (las 2000 conversaciones más
+proporción. Un TAP que da cada sentido en su propia interfaz no lo provoca (cada sentido existe solo en una fuente).
+La mejor solución está en el switch: espejar cada enlace una sola vez. La estimación es aproximada (las 2000
+conversaciones más
 grandes por ventana, ventanas sin alinear): una pista, nunca una corrección.
 
 El filtro es la misma expresión tres veces: para una trama sin etiquetar, luego detrás de `vlan and` para una etiqueta y
@@ -421,4 +424,4 @@ Explicaciones que antes se mostraban impresas en las pantallas de la consola. La
 
 * Las interfaces espejo son opcionales y solo de captura: nunca se sondean ni se usan para el descubrimiento. Use una en un espejo de switch o puerto SPAN para ver el tráfico entre otros dispositivos. Se guardan con el botón Guardar de arriba.
 
-<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->
+<!-- source-sha256: 077f2821d72869de1445097bc7f3f898bb98f5a20155c5c8f7205066a4302873 -->

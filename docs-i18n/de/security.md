@@ -34,7 +34,7 @@ keine Nutzungsberichte: Keine davon sagt irgendjemandem, wie Sie es nutzen.
 | Aktualisierungsprüfung, Ausweichweg | `usedenis.com`, nur wenn GitHub nicht erreichbar ist; es sieht Ihre Adresse und die angefragte Version, sonst nichts | mit der Aktualisierungsprüfung, nur solange GitHub ausfällt | *Einstellungen → System → Aktualisierungen → Wenn GitHub nicht erreichbar ist, usedenis.com versuchen* (standardmäßig an), oder `--no-update-check` |
 | GeoIP-Datenbank (DB-IP Lite) | `db-ip.com` | monatlich | *Einstellungen → Erfassung → Netzwerkintelligenz* (automatische Aktualisierung aus, oder Ihre eigene MMDB-Datei) |
 | Support-Ende-Daten | `endoflife.date` | wöchentlich | *Einstellungen → Daten → Softwareversionen* |
-| bekannte ausgenutzte Schwachstellen | CISA, NVD, FIRST.org (EPSS) | wöchentlich | *Einstellungen → Daten → Softwareversionen* |
+| bekannte ausgenutzte Schwachstellen und die Datei aller EPSS-Bewertungen (ein eigener Schalter) | `www.cisa.gov`, `services.nvd.nist.gov`; die Datei von FIRST von `epss.empiricalsecurity.com` | täglich; wöchentlich oder monatlich, wo das so eingestellt ist (vor 4.11.0 gespeicherte Einstellungen behalten ihr Intervall) | *Einstellungen → Daten → Softwareversionen* |
 | Namensauflösungen externer Adressen (Reverse-DNS) | der von Ihnen gesetzte Resolver (standardmäßig `1.1.1.1`); er erfährt die abgefragte Adresse | wenn ein Gerät mit einer noch nicht nachgeschlagenen öffentlichen Adresse spricht, und alle 5 Minuten für die meistgenutzten öffentlichen Adressen der letzten Stunde, deren zwischengespeicherte Antwort nicht mehr frisch ist (höchstens 500) | *Einstellungen → Erfassung → Netzwerkintelligenz* (aus, oder Ihr eigener Resolver) |
 
 Die Seite Zustand fragt auch den eigenen Resolver dieses Computers nach `example.com`, höchstens alle 5 Minuten, um zu
@@ -62,7 +62,20 @@ Voreinstellung.
   `--no-tls` (reines HTTP) existiert für einen Reverse Proxy oder SSH-Tunnel und sollte nie zu einem Netzwerk zeigen. Der Schlüssel der erzeugten
   CA und der Serverschlüssel liegen neben der Datenbank, nur vom DENIS-Benutzer lesbar: Schützen Sie den Ordner und seine
   Backups. Agenten binden die CA des Masters mit `--master-ca` fest; es gibt keine Option, Zertifikatsprüfungen zu überspringen.
-* **Der Kanal vom Agenten zum Master ist verschlüsselt** (TLS 1.2/1.3) und standardmäßig in beide Richtungen authentifiziert: Der Agent
+* **Post-Quanten-Schlüsselaustausch (4.11.0).** Agenten, die MSP-Verbindung und die Konsole vereinbaren ihre Schlüssel
+  mit **X25519MLKEM768** (TLS 1.3): das klassische X25519 und ML-KEM-768 (FIPS 203) zusammen, sodass eine
+  aufgezeichnete Verbindung verschlossen bleibt, solange nicht beide gebrochen sind. DENIS bietet das zuerst an, auch
+  für seine eigenen Downloads; ein Browser, der es kennt, nutzt es. Klassisch bleiben: Verbindungen zur
+  Netzwerkausstattung (Konnektoren, SNMP, Prüfungen), der Mailversand und das Lesen eines Verzeichnisses (LDAP) sowie
+  Programme älter als 4.11.0 auf einer der Seiten. Manche Firewalls verwerfen die größere erste Nachricht; kommt
+  nichts zurück, versucht DENIS es mit dem klassischen Austausch erneut, merkt sich das für dieses Ziel einen Tag lang
+  und sagt es: auf der Seite *Standorte* je Agent, auf den MSP-Seiten je Kunde und für die Verbindung, unter
+  *Einstellungen, System* für Ihren Browser und im Zustand. Ein Zertifikat, das sich nicht verifizieren lässt, führt
+  nie zu einem neuen Versuch. PostgreSQL, der SIEM-Export und Single Sign-on tun dasselbe (eine Protokollzeile sagt,
+  wann sie zurückgefallen sind). Zertifikate und Signaturen innerhalb von TLS sind überall noch klassisch (niemand
+  kann sie nachträglich aus einer Aufzeichnung fälschen).
+* **Der Kanal vom Agenten zum Master ist verschlüsselt** (TLS 1.2/1.3; 4.11.0 zählt TLS 1.2 dort und zeigt es im
+  Zustand, eine spätere Version wird es ablehnen) und standardmäßig in beide Richtungen authentifiziert: Der Agent
   prüft das Zertifikat des Masters gegen die CA, die Sie ihm geben (`--master-ca`; die Prüfung kann nicht übersprungen werden), und der
   Master akzeptiert nur das eigene Bearer-Token des Agenten. Ein Agent **lehnt eine reine `http://`-Master-Adresse ab**, sofern sie nicht
   diese Maschine ist oder Sie `--allow-plain-http` für ein VPN oder einen Tunnel angeben, dem Sie vertrauen: Sonst gingen das Token und alles, was der
@@ -130,7 +143,8 @@ Voreinstellung.
 ## Wie lange eine Sitzung dauert
 
 Eine Sitzung endet nach 12 Stunden ohne Aktivität und immer nach 7 Tagen. Normalerweise zählt eine geöffnete Konsole als aktiv, weil
-sich ihre Listen selbst aktualisieren. *Einstellungen, Anmeldesicherheit, Automatische Aktualisierungen zählen nicht als Aktivität* (seit 4.10.1, standardmäßig
+sich ihre Listen selbst aktualisieren. *Einstellungen, Anmeldung & Sicherheit, Automatische Aktualisierungen zählen
+nicht als Aktivität* (seit 4.10.1, standardmäßig
 aus) ändert das: Nur was ein Mensch auf der Seite tut, zählt, sodass ein Rechner, den jemand mit geöffneter Konsole zurückgelassen hat, nach 12 Stunden
 abgemeldet wird. Lassen Sie es für einen Bildschirm an der Wand ausgeschaltet. Die Konsole markiert die Anfragen, die sie selbst sendet; wer
 ein Sitzungscookie gestohlen hat, würde das nicht tun, es ist also kein Schutz dagegen.
@@ -449,7 +463,9 @@ Sperre als etwas, das Sie zuerst an einem Gerät ausprobieren, auf das Sie verzi
 Eine Aktualisierung wird nur installiert, wenn die Prüfsummenliste der Version eine gültige Signatur eines der beiden
 Release-Schlüssel des Projekts trägt, die ins Programm eingebaut sind (der Hauptschlüssel oder der offline verwahrte
 Reserveschlüssel für den Fall, dass der Hauptschlüssel bekannt wird:
-[Aktualisierungen](updates.md#die-zwei-release-schlüssel)). Das gilt für jede Quelle: GitHub, den Ausweich-Host
+[Aktualisierungen](updates.md#die-zwei-release-schlüssel)). Ab 4.11.0 wird eine zweite Signatur, mit einem anderen
+Algorithmus und einem anderen Schlüssel erstellt, geprüft und ihr Ergebnis gezeigt; verlangt wird sie noch nicht
+([Zwei Signaturen](updates.md#zwei-signaturen-4110)). Die Regel gilt für jede Quelle: GitHub, den Ausweich-Host
 `usedenis.com` (nur verwendet, wenn GitHub nicht erreichbar ist; er sieht Ihre Adresse und sonst nichts und kann
 abgeschaltet werden) und, für einen Agenten, den Master, der ihm eine Version übergibt. Ein Master kann einen Agenten
 keinen unsignierten Code ausführen lassen: Der Agent prüft die Version selbst mit seiner eigenen Kopie des Schlüssels,
@@ -562,6 +578,28 @@ bis einer Ihrer Administratoren damit koppelt, und die Eigenschaften, auf die es
   einzigen Weg, Techniker anzulegen, und lehnt auch diese Konsolenänderungen ab.
 * **Für MSPs**: Die eigene Konsole des Kunden führt Seiten im Browser Ihres Technikers aus: Bedienen Sie Kunden auf einer getrennten Portal-Domain (siehe die Seite) und geben Sie jedem Techniker, Betrachter eingeschlossen, einen zweiten Faktor. Das Öffnen eines Kunden zeigt eine Seite,
   die sagt, wer was öffnet, und einen Klick braucht, sodass ein Link nicht in den Browser eines anderen geschoben werden kann.
+
+## Gespeicherte Konfigurationsdateien (4.11.0)
+
+Ein Administrator kann [Konfigurationsdateien](config-files.md) von Switches, Firewalls und Controllern in DENIS
+aufbewahren. Solche Dateien enthalten Passwörter und Schlüssel, deshalb:
+
+* nur ein Administrator der gesamten Installation kann eine speichern, herunterladen oder löschen, von der eigenen
+  Seite der Konsole aus; ein API-Token, ein KI-Assistent und eine Konsole ohne Anmeldung können es nicht.
+  Herunterladen und Löschen brauchen das Passwort erneut (oder eine Anmeldung oder einen zweiten Faktor aus den
+  letzten 10 Minuten);
+* **ein MSP mit Vollzugriff hat dieselben Rechte und kann die gespeicherten Konfigurationen lesen.** Einen eigenen
+  Schalter gibt es nicht: Die Stufe entscheidet. Die Dateien eines Kunden, dessen Konsole ein MSP betreibt, können die
+  Techniker dieses MSP mit der Administratorrolle ebenso lesen;
+* der Audit-Eintrag eines Herunterladens wird geschrieben, bevor der Inhalt hinausgeht; ohne den Eintrag gibt es keine
+  Datei;
+* eine Datei ist verschlüsselt (AES-256-GCM) unter einem eigenen Schlüssel, der wie jedes andere Geheimnis
+  verschlüsselt ist. Wer eine Kopie der Datenbank **und** `secrets.key` hat, kann die Dateien lesen. Sie sind in jedem
+  Backup, verschlüsselt;
+* kein Inhalt steht in einer Logdatei, im Audit-Protokoll, im Diagnosepaket, in einem Bericht oder einem Export, und
+  die Verbindung eines MSP behält eine heruntergeladene Datei nicht in ihrem Antwortspeicher.
+
+Was das nicht schützt: Eine heruntergeladene Datei ist eine gewöhnliche Datei auf jenem Computer.
 
 ## Text aus dem Netzwerk
 
@@ -773,7 +811,19 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   Passkey einzurichten (zum Beispiel wenn eine Richtlinie einen verlangt), weist es sich statt mit einem Passwort mit
   einem Single Sign-on der letzten 10 Minuten aus; das Passwortfeld kann leer bleiben. Seit 4.10.1 zählt nur eine neue
   Anmeldung beim Anbieter (nächster Abschnitt).
-* **Eine Person beim Identitätsanbieter zu entfernen beendet ihren Zugang zu DENIS nicht.** Der Anbieter wird nur bei der Anmeldung gefragt. Deaktivieren Sie das Konto auch in DENIS: Das beendet seine Sitzungen, seine Passkeys und sein Passwort, und die API-Token, die die Person angelegt hat, funktionieren nicht mehr. Seit 4.10.1 lehnt *Mit dem Anbieter verknüpfte Konten melden sich nur mit Single Sign-on an* (Einstellungen, Single Sign-on; standardmäßig aus) Passkeys und Passwörter verknüpfter Konten ab. Es braucht einen nicht verknüpften Administrator für den Tag, an dem der Anbieter nicht da ist, und gilt auch, solange Single Sign-on ausgeschaltet ist. Solange es an ist, kann der letzte solche Administrator nicht verknüpft, deaktiviert, herabgestuft oder auf einige Standorte beschränkt werden (`sso_only_needs_local_admin`). Das Ende einer MSP-Verknüpfung deaktiviert weiterhin ein Konto, das der MSP angelegt hat, auch wenn es dieses letzte ist. Beschädigte Einstellungen (eine Handbearbeitung, eine teilweise geschriebene Kopie) gelten als eingeschaltete Option, wenn DENIS sie darin nicht lesen kann. Kann sich niemand anmelden, legt `denis user add NAME --role admin` auf dem Server einen neuen Administrator an, der die Einstellungen wieder speichern kann. Ohne die Option nennt Zustand verknüpfte Konten, die auch einen Passkey haben.
+* **Eine Person beim Identitätsanbieter zu entfernen beendet ihren Zugang zu DENIS nicht.** Der Anbieter wird nur bei
+  der Anmeldung gefragt. Deaktivieren Sie das Konto auch in DENIS: Das beendet seine Sitzungen, seine Passkeys und
+  sein Passwort, und die API-Token, die die Person angelegt hat, funktionieren nicht mehr. Seit 4.10.1 lehnt *Mit dem
+  Anbieter verknüpfte Konten melden sich nur mit Single Sign-on an* (Einstellungen, Anmeldung & Sicherheit, Single
+  Sign-on; standardmäßig aus) Passkeys und Passwörter verknüpfter Konten ab. Es braucht einen nicht verknüpften
+  Administrator für den Tag, an dem der Anbieter nicht da ist, und gilt auch, solange Single Sign-on ausgeschaltet
+  ist. Solange es an ist, kann der letzte solche Administrator nicht verknüpft, deaktiviert, herabgestuft oder auf
+  einige Standorte beschränkt werden (`sso_only_needs_local_admin`). Das Ende einer MSP-Verknüpfung deaktiviert
+  weiterhin ein Konto, das der MSP angelegt hat, auch wenn es dieses letzte ist. Beschädigte Einstellungen (eine
+  Handbearbeitung, eine teilweise geschriebene Kopie) gelten als eingeschaltete Option, wenn DENIS sie darin nicht
+  lesen kann. Kann sich niemand anmelden, legt `denis user add NAME --role admin` auf dem Server einen neuen
+  Administrator an, der die Einstellungen wieder speichern kann. Ohne die Option nennt Zustand verknüpfte Konten, die
+  auch einen Passkey haben.
 * **Grenzen der Anmeldung (4.10.1).** Ein Konto hat höchstens drei Anmeldungen, die auf einen Code warten, und
   höchstens 50 Sitzungen; eine neue ersetzt die älteste desselben Kontos, nie die einer anderen Person. Eine Adresse
   kann 20 und ein IPv6-Netzwerk 40 Single Sign-ons pro Minute beginnen.
@@ -787,7 +837,8 @@ Ein Single Sign-on wird einem Konto über den Issuer des Identitätsanbieters un
   DENIS selbst TLS ausliefert oder mit `--secure-cookies` läuft (hinter einem TLS-Proxy), sonst `http://`, dann der
   Hostname, den der Browser verwendet hat, dann `/api/auth/sso/callback`. Die Einstellungsseite zeigt die Adresse,
   damit Sie sie dem Identitätsanbieter geben.
-* **Eine feste Rücksprungadresse (4.10.1, optional).** *Feste Rücksprungadresse* (Einstellungen, Single Sign-on;
+* **Eine feste Rücksprungadresse (4.10.1, optional).** *Feste Rücksprungadresse* (Einstellungen, Anmeldung &
+  Sicherheit, Single Sign-on;
   `return_address`) ist die Adresse dieser Konsole, zum Beispiel `https://denis.example.com`. Damit bekommt der
   Anbieter immer diese Adresse, unter welchem Namen die Anfrage auch kam, und ein Browser, der die Konsole unter einem
   anderen Namen geöffnet hat, beginnt die Anmeldung an der festen. Hinterlegen Sie sie, wenn der Anbieter
@@ -1121,10 +1172,11 @@ Werte.
 
 ## Durchgeführte Prüfungen
 
-* Unit- und Integrationstests (mehr als 9.000) einschließlich Negativtests: unauthentifizierter Zugriff auf jede
+* Unit- und Integrationstests (etwa 12.700) einschließlich Negativtests: unauthentifizierter Zugriff auf jede
   Route, jede Rolle auf jeder Art von Route, Sitzungs-/Cookie-Flags, Sperre, CSRF-Header, Rebinding, Token-Bindung
   und -Widerruf, Ratenbegrenzungen für API-Token, feindliches CSV/HTML, kein Einstellungsendpunkt gibt je Geheimnisse zurück.
-* Abdeckungsgesteuertes Fuzzing (libFuzzer) mit 42 Zielen über die Parser für nicht vertrauenswürdige Eingaben: erfasste Frames und der
+* Abdeckungsgesteuertes Fuzzing (libFuzzer) mit 43 Zielen über die Parser für nicht vertrauenswürdige Eingaben:
+  erfasste Frames und der
   ganze Weg des Erfassungs-Threads je Frame, Antworten der Passkey-Anmeldung, der Lebenszyklus-Feed der Hersteller, Spiegel-Tunnel
   (ERSPAN, GRE, VXLAN, Geneve), DNS-Antworten, der Agentenbericht, der rohe SNMP-Dump, die Decoder der Industrieprotokolle
   (einschließlich der Layer-2- und BER-Leser und der Reassemblierung von IP-Fragmenten), hochgeladene SCL-Dateien, IPv6-Erweiterungsheader und
@@ -1135,7 +1187,7 @@ Werte.
   Fünf Minuten sind ein Rauchtest, keine Zusicherung: Längere Läufe wurden nicht gemacht. Tests mit feindlichen Frames und zur Wiederherstellung
   (etwa 150 fehlerhafte Frames, 150.000 Mutationen, beschädigte oder übergroße Erfassungs- und Datenbankdateien) laufen mit den
   gewöhnlichen Tests.
-* `cargo audit` gegen die RustSec-Advisory-Datenbank, bei jedem CI-Lauf, gegen die ~430 Crates in `Cargo.lock`.
+* `cargo audit` gegen die RustSec-Advisory-Datenbank, bei jedem CI-Lauf, gegen die etwa 410 Crates in `Cargo.lock`.
 * Es gibt eine Richtlinie zur koordinierten Offenlegung (`SECURITY.md` im Repository: private Meldung von Schwachstellen auf GitHub).
 * Noch nicht getan (vor dem Verkauf erledigen): ein unabhängiger Penetrationstest und eine Prüfung der TLS-Proxy-Bereitstellung,
   die Sie ausliefern wollen.
@@ -1170,4 +1222,4 @@ Erklärungen, die früher auf den Bildschirmen der Konsole standen. Die Konsole 
 * Der Hauptschalter: Solange er aus ist, ruft DENIS für keine Funktion unten je einen KI-Anbieter auf, egal was darunter eingerichtet oder aktiviert ist.
 * Jede ist standardmäßig aus und ruft den obigen Anbieter nur für das auf, was darunter steht: Nichts läuft im Hintergrund, sofern die eigene Beschreibung das nicht sagt.
 
-<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->
+<!-- source-sha256: 3c7ccb0de496fe90adb5a25fcccde70c59155c988c8ef8ff8cbd605e704599a3 -->

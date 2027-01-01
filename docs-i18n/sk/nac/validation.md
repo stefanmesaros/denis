@@ -180,7 +180,9 @@ Spustené s vydaným DENIS 4.3.0 proti switchu rezervovanému v pieskovisku Cisc
 ## Laboratórny kontrolný zoznam pre majiteľa
 
 Pre každý konektor, na skutočnom zariadení, s projektovými poznámkami na testovanie hardvéru (testovací klient, záznam toho, čo zariadenie
-odpovedalo) a spôsobom, ako vyvolať poruchy (prerezaná linka, stratená odpoveď). Najprv spustite riadený samotest (`denis nac selftest`); riadky nižšie sú
+odpovedalo) a spôsobom, ako vyvolať poruchy (prerezaná linka, stratená odpoveď). Najprv spustite riadený samotest
+(`denis nac selftest`, pričom DENIS beží nad tou istou databázou: od 4.11.0 jeho kontrola vypršania zlyhá, keď server
+blokovanie neukončil včas); riadky nižšie sú
 tie, na ktoré matica nevie odpovedať. Každý výsledok zaznamenajte podľa zariadenia, akcie, metódy a verzie do validačného záznamu, nie do tejto matice.
 
 1. **T02 zlyhanie prihlasovacích údajov.** Zadajte nesprávne tajomstvo, Test, potom Zablokovať. Očakávané: odmietnuté, nič nezapísané, tajomstvo v žiadnom
@@ -207,4 +209,4 @@ Keď laboratórny riadok prejde, matica sa nemení: hardvérový výsledok ide d
 a verziu. Keď laboratórny riadok zlyhá, najprv doplňte situáciu do simulovaného zariadenia (aby zostala nájdená) a potom opravte
 konektor.
 
-<!-- source-sha256: 7f4ddf23bee7f7fe23906c1e277b6b215bf1cedac9c4f815473a530f010f1a84 -->
+<!-- source-sha256: 843942e2189cc8575a4cbe0494d1eb1797a07407e08e234eb72ff90ea7987c03 -->

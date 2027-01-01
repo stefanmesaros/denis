@@ -282,7 +282,7 @@ FEATURES=postgres tools/build-musl.sh            # the PostgreSQL flavour -> ./d
 Čo skript robí v kontajneri `rust:1-alpine` (v skripte pripnutý podľa digestu; vydávací workflow spúšťa ten istý skript):
 
 ```sh
-apk add musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
+apk add gcc musl-dev libpcap-dev pkgconf linux-headers file   # libpcap-dev includes the static libpcap.a
 export RUSTFLAGS="-C target-feature=+crt-static"           # link the C library in
 export PKG_CONFIG_ALL_STATIC=1                             # make the pcap crate link libpcap.a, not libpcap.so
 cargo build --release --locked --target "$(uname -m)-unknown-linux-musl"
@@ -300,8 +300,10 @@ crate `denis` potrebuje asi 3 GB pamäte; dajte Dockeru toľko, alebo swap.
 
 DENIS podáva konzolu **aj port agentov cez HTTPS hneď po inštalácii**. Pri prvom štarte vytvorí malú certifikačnú autoritu
 („DENIS local CA“) a serverový certifikát pre `localhost`, názov a adresy tohto počítača (a akékoľvek `--tls-name`).
-Certifikát platí asi dva roky a **obnoví sa automaticky** pred koncom, alebo keď počítač dostane novú adresu. Len TLS 1.2/1.3,
-ponúka sa HTTP/2, session cookie je označená `Secure` a volá sa `__Host-denis_session`
+Certifikát platí asi dva roky a **obnoví sa automaticky** pred koncom, alebo keď počítač dostane novú adresu. Od
+4.11.0 má nová certifikačná autorita a jej certifikát kľúče ECDSA P-384; existujúca autorita zostáva, s certifikátmi
+svojho druhu, takže ničomu netreba dôverovať nanovo. Len TLS 1.2/1.3, s [postkvantovou výmenou kľúčov](security.md)
+pre každého, kto ju ponúka, ponúka sa HTTP/2, session cookie je označená `Secure` a volá sa `__Host-denis_session`
 ([podrobnosti](security.md#session-cookie-4100)).
 
 Autorita vie ručiť len za túto konzolu: vytvorí sa s obmedzeniami mien X.509, ktoré ju obmedzujú na vlastné mená hostiteľa
@@ -971,7 +973,6 @@ linkovej rýchlosti to zatiaľ nebolo zmerané, preto nechajte predvolené, poki
 paketov. S kruhom AF_PACKET (predvolené na Linuxe, ďalšia sekcia) namiesto toho nastavuje čas, po ktorom sa odovzdá čiastočne
 zaplnený blok.
 
-
 ### Zachytávací backend: kruh AF_PACKET na Linuxe
 
 Od 4.8.0 DENIS na Linuxe predvolene číta každé záznamové rozhranie cez vlastný **kruh AF_PACKET** (TPACKET_V3): jadro vkladá
@@ -1358,7 +1359,7 @@ Od 4.4 upozornenia čakajú v databáze a opakujú sa až 24 hodín (prežijú r
 `Idempotency-Key` a `X-Denis-Event-Id`. Detekciu to nikdy neblokuje. Posielajú sa len upozornenia na úrovni
 `--webhook-min-score` a vyššie, a nie počas režimu údržby ani pre stlmené zariadenie. Voľba
 `--webhook-volatile` od 4.10.1 nerobí nič: DENIS ju stále prijíma, povie to vo svojom logu pri každom štarte (aj pri premennej
-prostredia `DENIS_WEBHOOK_VOLATILE`) a ďalšie vydanie ju odstráni, preto ju odstráňte z volieb služby. (URL
+prostredia `DENIS_WEBHOOK_VOLATILE`) a neskoršia verzia ju odstráni, preto ju odstráňte z volieb služby. (URL
 majte v premennej prostredia; argumenty príkazového riadka vidia iní miestni používatelia.)
 
 ## Dáta, zálohy a retencia
@@ -1372,8 +1373,9 @@ sudo -u denis denis backup /backups/denis-$(date +%F).db --db /var/lib/denis/den
 
 Obnovu urobíte zastavením DENIS a skopírovaním zálohy cez súbor databázy. Udalosti, upozornenia a vzorky trendov sa orezávajú po
 dobe retencie: `--retention-days` (predvolene 90), kým administrátor neuloží hodnotu v *Nastavenia → Dáta → Retencia dát* (1 až
-1095 dní; konzola navrhuje 180), ktorá potom má prednosť. Register, základné profily, prijaté riziká a auditný záznam retencia
-nikdy neorezáva; uložené reporty si ponechávajú najnovšie (nižšie). **Rozhodovací záznam** (kto, kedy a prečo potvrdil,
+1095 dní; konzola navrhuje 180), ktorá potom má prednosť. Register, základné profily, prijaté riziká, uložené
+[konfiguračné súbory](config-files.md) a auditný záznam retencia nikdy neorezáva; uložené reporty si ponechávajú
+najnovšie (nižšie). **Rozhodovací záznam** (kto, kedy a prečo potvrdil,
 vyriešil alebo znova otvoril ktoré upozornenie alebo incident) má pod tým istým nadpisom vlastné obdobie: 1095 dní (3 roky),
 ak ho administrátor nezmení (90 až 3650 dní, alebo 0 pre navždy). Prežije upozornenia a incidenty, ktorých sa týka, a orezáva
 ho len jeho vlastný vek: zmazanie alebo zlúčenie zariadenia a *Vymazať všetky údaje* ho nechávajú, lebo okrem používateľských
@@ -1569,4 +1571,4 @@ popisku, ktorý vysvetľuje; „Viac v dokumentácii“ v ňom vedie sem.
 * Umožní iným agentom DENIS v iných sieťach hlásiť tejto inštancii cez internet alebo VPN. Pre samostatnú inštaláciu (bežný prípad) nechajte prázdne. Uloží sa tlačidlom Uložiť vyššie.
 * S (auto) si DENIS rozhranie vyberie sám: to, ktoré nesie predvolenú trasu. Sami ho vyberte, len keď DENIS sleduje nesprávnu sieť.
 
-<!-- source-sha256: 7038b6ef8f20d497e93fe3cb7d63cf8685a2743abc0c2bf452104e1efaaa23ff -->
+<!-- source-sha256: af02933b901d5552e21b15966f3efa0f849a7dfedc140b41b4c06c1e07d4f223 -->

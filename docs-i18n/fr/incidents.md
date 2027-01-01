@@ -49,6 +49,11 @@ Trois choses différentes peuvent en démarrer un, et DENIS vous dit laquelle pa
   correspond individuellement à un schéma nommé ci-dessus, deux types d’alerte réellement différents ou plus sur un même appareil dans une courte fenêtre méritent
   un coup d’œil ; DENIS ouvre donc un simple incident « alertes liées » pour eux.
 
+Deux types d’alerte n’ouvrent jamais un incident et n’en rejoignent jamais un (4.11.0) : celles d’une [cible
+silencieuse](quiet-targets.md), dont l’adresse d’expéditeur peut être falsifiée, et
+[`bittorrent_use`](detection-rules.md), une règle de la maison. Une cible silencieuse touchée est montrée à côté de
+l’incident.
+
 Un incident continue d’absorber les alertes correspondantes (et peut passer d’un schéma de priorité moindre à un schéma supérieur) aussi
 longtemps qu’elles arrivent ; il cesse de grossir quand rien de nouveau ne l’a rejoint depuis un moment. Si une nouvelle alerte rejoint un incident
 que quelqu’un avait déjà acquitté ou résolu, l’incident repasse de lui-même à l’état ouvert (affiché **Ouvrir**) et dit pourquoi ; la nouvelle alerte
@@ -190,4 +195,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * DENIS corrèle en arrière-plan les alertes liées en incidents à schéma nommé (la page Incidents). Désactiver cela arrête immédiatement la corrélation ; les alertes et leur propre envoi ne sont touchés dans aucun cas.
 
-<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->
+<!-- source-sha256: e497632b508c65a80282db3a404fd34bcd0a0408807d8e9c6ee03da769435532 -->

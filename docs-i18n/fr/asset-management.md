@@ -74,6 +74,41 @@ ferment.
 à un protocole ; un indice, jamais un protocole) et **non déterminé**. Les alertes qui nomment un protocole connu par le seul port
 portent l’étiquette *(estimation d’après le port)*. Les niveaux, les raisons et les limites figurent dans [Ce qu’était une connexion](connection-protocols.md).
 
+## Un appareil, plusieurs interfaces
+
+Un portable en Wi-Fi et dans sa station d’accueil, ou un serveur à deux cartes réseau, a plusieurs adresses
+matérielles. **C'est le même appareil que…** (sous **Plus**), une suggestion confirmée par un administrateur, ou le
+propre rapport de l’appareil les relie en un seul appareil : une ligne dans la liste, un risque, un ensemble de
+constats. **Dissocier** (ou *Séparer* dans la fenêtre de l’appareil) refait d’une adresse matérielle un appareil à
+part entière.
+
+**Ce que rend une dissociation** (à partir de la 4.11.0). Les constats que l’interface avait au moment de la liaison
+lui reviennent, avec le travail fait dessus : responsable, notes, échéance, état et ticket, y compris ce qui a été
+fait depuis. Quand les deux avaient le même constat, les deux tâches ont été réunies lors de la liaison ; la
+dissociation les sépare : l’appareil garde la sienne, et l’interface retrouve la sienne telle qu’elle était lors de la
+liaison, avec son ticket. Un constat apparu sur l’appareil après la liaison reste à l’appareil, de même que le travail
+dessus ; s’il appartient à l’interface, DENIS l’y retrouve de lui-même. Les alertes ne se déplacent jamais. Pour une
+liaison faite avant la 4.11.0, DENIS n’a pas enregistré d’où venaient les constats, ses constats et leur travail
+restent donc à l’appareil, comme avant. *Fusionner* deux enregistrements d’un appareil qui a changé d’adresse
+matérielle est autre chose et ne peut pas être annulé.
+
+**« Il s’agit peut-être de deux appareils »** (à partir de la 4.11.0). Quand un appareil à plusieurs interfaces est
+resté silencieux au moins 30 jours et qu’ensuite une seule de ses interfaces réapparaît, avec une adresse IPv4 qu’elle
+n’a reçue qu’à ce moment-là, sa fenêtre affiche un avertissement, avec **Séparer** pour un administrateur : un autre
+appareil a peut-être repris l’adresse ou la carte réseau (un portable qui a reçu l’adresse d’un serveur éteint).
+*Réseau → Configuration du réseau*, étape *Le même appareil ?*, liste les mêmes appareils. DENIS ne fait qu’avertir ;
+il ne sépare jamais de lui-même. L’avertissement prend fin quand une autre interface de l’appareil est revue, quand
+l’interface active n’est pas vue pendant un jour, quand vous la séparez, ou quand vous reliez de nouveau les
+interfaces.
+
+**Ce que DENIS laisse de côté à cause de ce que montre l’appareil** (à partir de la 4.11.0). Un appareil qui ressemble
+à un équipement industriel (par son protocole, son fabricant ou son type) n’est jamais pingé, balayé sur ses ports ni
+sondé. Pour un appareil qui ressemble à un routeur, DENIS ne signale pas que son adresse matérielle apparaît dans
+plusieurs réseaux ; il est analysé comme tout autre appareil. Un appareil peut se faire passer pour l’un ou l’autre,
+la fenêtre dit donc quand l’un des deux s’applique, et pourquoi. Pour un routeur, l’avis n’est pas affiché quand DENIS
+a lui-même établi qu’il est la passerelle ou qu’une personne a défini son type. L’avis ne change rien à ce qui est
+analysé.
+
 ## Modifier un appareil
 
 Ouvrez un appareil (cliquez sur sa ligne) → **Modifier l'appareil** (nécessite le rôle *éditeur*).
@@ -215,10 +250,11 @@ date prévue. Avant la date, il est « prévu pour ... », jamais un défaut.
 les appareils du même site, jamais entre sites :
 
 * Une **correspondance nette** est liée d’elle-même (`linked_by` vaut `auto:mac`) : exactement un enregistrement du site a l’adresse matérielle
-  attendue, exactement un appareil du site l’a, cet appareil n’est pas lié à un autre enregistrement, la paire n’a jamais été
-  rejetée, et l’appareil ne montre pas une valeur différente là où le plan en a une (adresse IP, nom d’hôte, numéro de série,
+  attendue, exactement un appareil du site l’a, cet appareil n’est pas lié à un autre enregistrement et n’est pas la
+  correspondance d’un second (deux interfaces d’un même appareil), la paire n’a jamais été rejetée, et l’appareil ne montre pas une valeur différente là où le plan en a une (adresse IP, nom d’hôte, numéro de série,
   numéro d’inventaire).
-* Tout le reste est une **suggestion** qu’un administrateur accepte ou rejette : la même adresse matérielle avec une
+* Tout le reste est une **suggestion** qu’un administrateur accepte ou rejette : deux enregistrements pour deux
+  interfaces d’un même appareil (`mac`, 4.11.0), la même adresse matérielle avec une
   valeur différente (`mac_conflict`), une adresse IP attendue détenue par exactement un appareil maintenant (`ip`), un
   nom d’hôte attendu (le nom complet, sinon la première partie quand elle est unique des deux côtés, `hostname`), un
   numéro de série qui n’est pas un substitut et égale celui de l’appareil (`serial`), un numéro d’inventaire égal à
@@ -375,6 +411,8 @@ Règles :
 * Les dates sont au format `YYYY-MM-DD`. `status`, `criticality`, `icon`, `purdue_level` doivent être des valeurs valides.
 * Le fichier doit faire au plus 5 Mo et au plus 5000 lignes. Un résumé indique combien de lignes ont été créées, mises à jour, inchangées
   et quelles lignes avaient des problèmes (avec la raison). Les bonnes lignes sont tout de même appliquées.
+* Depuis la 4.11.0, une ligne avec plus de valeurs que de colonnes est une erreur (mettez entre guillemets une valeur qui contient une
+  virgule ; les cellules vides en fin de ligne ne comptent pas), et un fichier où la même colonne figure deux fois est refusé.
 * Importer deux fois le même fichier ne change rien.
 
 **Sécurité :** les noms viennent du réseau et peuvent contenir des formules. Dans les exports, les cellules commençant par `=`, `+`,
@@ -434,4 +472,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * Qui a le plus envoyé et reçu depuis le début de sa référence de trafic : un classement vivant, pas un graphique dans le temps. La passerelle et cet hôte de surveillance sont automatiquement exclus ; cliquez sur × sur un appareil pour le masquer aussi de ces trois listes.
 * Recoupe la découverte propre de DENIS avec l’inventaire tiré de ces sources : mis en correspondance par nom d’hôte, affiché comme contexte supplémentaire, jamais réécrit et jamais utilisé pour remplacer l’identité établie par l’empreinte propre d’un appareil.
 
-<!-- source-sha256: 7c0fce92638573c37bed3eef3df3d9743ee36ee334959469c281d01cb7052b27 -->
+<!-- source-sha256: 1252202325cf8551e4308c97e419f8740b8a8fa9066fceb668a54dd79098c4de -->

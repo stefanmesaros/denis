@@ -8,6 +8,35 @@
 
 **Qui peut lire les copies (4.10.0).** Sous Linux et macOS, chaque copie que DENIS fait d’une base dans le dossier `backups` est créée lisible et modifiable par le seul utilisateur DENIS (mode `0600`), de même que les copies mises en place par un import de locataire et par le retour arrière automatique d’une mise à jour. Le dossier `backups` et les dossiers qu’il contient sont créés avec le mode `0700`, et chaque démarrage remet à `0700` un dossier `backups` existant, `backups/tenants` et ses dossiers, ainsi que le dossier `backups` de chaque locataire. Un dossier qu’il ne peut pas modifier (un lien vers un autre endroit, un autre propriétaire, un système de fichiers sans modes) est nommé dans le journal et le démarrage continue. Une tâche d’un autre utilisateur qui récupère les sauvegardes doit s’exécuter en tant qu’utilisateur DENIS ou root.
 
+**Sauvegardes chiffrées (4.11.0).** Sous *Réglages → Données → Planification des sauvegardes*, un administrateur peut
+définir une phrase secrète (au moins 12 caractères, avec le mot de passe de l’administrateur). D’ici là, c’est
+désactivé. Avec elle :
+
+* Chaque nouvelle sauvegarde, planifiée ou manuelle, est chiffrée (AES-256-GCM) et nommée `denis-….denisbk`. DENIS
+  relit le fichier terminé avant qu’il compte comme sauvegarde. Les anciennes sauvegardes en clair restent telles
+  quelles ; supprimez-les quand vous n’en avez plus besoin.
+* **Cette installation ouvre ses propres sauvegardes sans la phrase secrète** : la clé est gardée dans la base de
+  données, scellée avec `secrets.key`. **Tout autre ordinateur a besoin de la phrase secrète.** DENIS ne la conserve
+  pas, et personne ne peut la retrouver : notez-la et gardez-la à l’écart des sauvegardes. Une nouvelle phrase vaut
+  pour les nouvelles sauvegardes ; les anciennes gardent celle avec laquelle elles ont été faites.
+* **Restaurer :** `denis restore denis-….denisbk` comme ci-dessous. La phrase secrète est demandée quand la clé n’est
+  pas sur cet ordinateur. Avec le `secrets.key` de cette installation en place, le chiffrement continue ensuite de
+  lui-même, avec la phrase qui valait ici avant la restauration ; la phrase d’un fichier plus ancien n’ouvre que ce
+  fichier. Restaurer une sauvegarde en clair d’avant le chiffrement ne le désactive pas.
+* **Quand la clé manque** (parce que la copie en clair d’une base a été mise en place à la main, par exemple), DENIS
+  ne fait **aucune sauvegarde** et le dit sur la page Santé (`backup_key_missing`) jusqu’à ce que vous définissiez à
+  nouveau une phrase secrète ou désactiviez le chiffrement. Il ne se rabat jamais sur une sauvegarde en clair.
+* **La copie envoyée à un MSP** (`--backup-upstream`) part chiffrée elle aussi : le MSP peut la garder et la rendre,
+  mais pas la lire. Le MSP a besoin de DENIS 4.11.0 ou plus récent ; un plus ancien refuse le fichier et DENIS
+  n’envoie rien en clair à la place.
+* **Non chiffrées :** les copies que DENIS fait avant une mise à jour (`denis-before-…`, le chemin du retour doit
+  fonctionner sans personne), et `denis backup` en ligne de commande.
+* **Revenir à la 4.10** met fin au chiffrement : cette version fait des sauvegardes en clair et en envoie en clair à
+  un MSP. Désactivez d’abord la planification et l’envoi, si cela compte. DENIS avant la 4.11.0 ne liste ni ne
+  restaure un fichier `.denisbk`. `denis backup-decrypt FILE.denisbk OUT.db` écrit une copie en clair ; traitez-la
+  comme la base de données.
+* Une sauvegarde chiffrée demande, pendant sa création, la place d’une copie supplémentaire de la base de données.
+
 **Les lignes de connexion ne font pas partie d’une sauvegarde (4.9.0).** Chaque sauvegarde, planifiée ou manuelle, laisse de côté les lignes des [lignes de connexion](#lignes-de-connexion) (`connection_lines`) et l’enregistrement de celles perdues (`connection_line_loss`) ; les tables elles-mêmes s’y trouvent. Une base restaurée a donc des lignes de connexion vides et recommence à les enregistrer à partir de ce point ; toutes les autres lignes (appareils, alertes, relations, noms, réglages) sont dans la sauvegarde comme avant, et l’avis d’une base restaurée le dit. Sur SQLite, la copie est construite table par table à partir d’un seul instantané de la base (comme le fait le `VACUUM` de SQLite), et les lignes des deux tables ne sont jamais lues ni écrites, le fichier n’en contient donc aucune et elles ne prennent pas de place pendant que la sauvegarde est faite ; sur PostgreSQL, `pg_dump` est exécuté avec `--exclude-table-data` pour les deux tables. Une sauvegarde a besoin de deux fois la taille de la base **sans** ses lignes de connexion, libre sur le disque de la sauvegarde (la copie, puis son compactage une fois les secrets retirés) ; des lignes à leur limite d’espace ne font pas refuser une sauvegarde.
 
 **Une sauvegarde pendant que DENIS continue d’enregistrer (SQLite, depuis la 4.5.4).** La copie est lue sur une connexion à la base qui lui est propre, de sorte que la capture, la détection et la console continuent d’écrire pendant qu’elle s’exécute ; avant la 4.5.4, chaque écriture attendait toute la copie (mesuré à 374 Mio : la plus longue écriture de 2,7 à 8,5 s). Ce que cela coûte à la place : le journal d’écriture anticipée de la base (le fichier `denis.db-wal` à côté) ne peut pas être reversé dans la base avant la fin de la copie, il grossit donc de ce qui est écrit entre-temps et a besoin de cette place sur le disque ; les écritures suivant la copie le reversent, et le fichier est ramené à 32 Mio. La page Santé nomme une copie qui a pris 10 minutes ou plus ou a laissé un journal de 1 Gio ou plus, et un journal qui fait 1 Gio ou plus en ce moment. Une sauvegarde planifiée qui échoue (le disque se remplit pendant la copie, par exemple) ne retire rien : les anciennes sauvegardes ne sont élaguées qu’après qu’une nouvelle est complète, de sorte que la dernière bonne sauvegarde reste, quel que soit le nombre d’échecs.
@@ -58,7 +87,15 @@ sudo -u denis denis restore /var/lib/denis/backups/denis-manual-20261216T020000Z
 * Tout est vérifié **avant que quoi que ce soit soit remplacé** : un fichier SQLite (`backup_unreadable`), aucune vue, aucun déclencheur, aucune table virtuelle ni colonne calculée qui ne soit pas de DENIS (`backup_schema_unknown`, depuis la 4.10.1), `integrity_check` (`backup_damaged`), une base DENIS (`backup_not_denis`) d’un schéma que cette version connaît (`backup_too_new`), la base propre de l’installation et non celle d’un locataire (`backup_of_a_tenant` : importez-la avec `denis tenant import`) ; et la partie de contrôle : sa somme de contrôle, `integrity_check`, les tables d’un stockage de contrôle (`control_part_damaged`) et un format et un schéma que cette version connaît (`control_part_too_new`). Un refus ne change rien.
 * Le fichier de sauvegarde ne doit pas être l’un des fichiers que la restauration remplace ou écrit (la base, `control.db`, leurs `-wal` et `-shm`, `restore.journal`, `restore.staging`, ou un fichier préparé ou conservé d’une restauration arrêtée à mi-chemin) : une telle restauration est refusée avant que quoi que ce soit soit touché (`restore_input_collides`) ; copiez d’abord la sauvegarde sous un autre nom.
 * Les deux fichiers sont d’abord écrits à côté de leurs cibles sous des noms propres à cette seule restauration (`denis.db.restoring-<time>-<process>`, `control.db.restoring-<time>-<process>` ; un fichier que vous avez nommé `denis.db.restoring` n’est jamais touché), listés dans `restore.staging` dans le dossier de données avant que chacun soit créé. Une restauration arrêtée avant son journal les laisse ; la restauration suivante retire exactement les fichiers que nomme cette liste (une liste illisible est retirée et ses fichiers sont laissés, dit dans le journal). Ce n’est qu’ensuite que les fichiers en place (avec leurs `-wal` et `-shm`) sont renommés en `denis.db.before-restore-<time>` et `control.db.before-restore-<time>`, **conservés**, et les fichiers restaurés renommés à leur place. Supprimez les fichiers conservés une fois que le DENIS restauré fonctionne ; d’ici là, la restauration peut être annulée en les renommant en sens inverse (DENIS arrêté).
-* Une erreur pendant les renommages remet aussitôt tous les fichiers en place. Si la restauration est arrêtée à mi-chemin (coupure de courant, arrêt forcé), le fichier `restore.journal` reste dans le dossier de données et `denis run` refuse de démarrer (`restore_unfinished`) : `denis restore --undo` remet tous les fichiers qui y étaient, ou relancer `denis restore` annule d’abord celle arrêtée puis restaure. Le journal nomme chaque fichier par son chemin complet, `--undo` fonctionne donc depuis n’importe quel dossier. Si la base n’est ni à son propre nom ni au nom sous lequel elle a été conservée, `--undo` ne change rien, garde le journal et est refusé (`restore_undo_files_missing`) : remettez à la main les fichiers `*.before-restore-*` (chacun sur le nom précédant `.before-restore`), puis supprimez `restore.journal`.
+* Une erreur pendant les renommages remet aussitôt tous les fichiers en place. Si la restauration est arrêtée à
+  mi-chemin (coupure de courant, arrêt forcé), le fichier `restore.journal` reste dans le dossier de données et `denis
+  run` refuse de démarrer (`restore_unfinished`) : `denis restore --undo` remet tous les fichiers qui y étaient, ou
+  relancer `denis restore` annule d’abord celle arrêtée puis restaure. Le journal nomme chaque fichier par son chemin
+  complet, `--undo` fonctionne donc depuis n’importe quel dossier. Si la base n’est ni à son propre nom ni au nom sous
+  lequel elle a été conservée, `--undo` ne change rien, garde le journal et est refusé (`restore_undo_files_missing`),
+  même quand le fichier `-wal` qui appartenait à une base déjà mise de côté a disparu (ses dernières modifications ne
+  sont peut-être que là) : remettez à la main les fichiers `*.before-restore-*` (chacun sur le nom précédant
+  `.before-restore`), puis supprimez `restore.journal`.
 * Si tout a été mis en place mais que `restore.journal` n’a pas pu être supprimé ensuite, la réponse dit que la restauration est terminée (`restore_journal_left`) : supprimez `restore.journal` à la main. N’exécutez **pas** `--undo` alors : il remettrait les anciens fichiers.
 * **Une sauvegarde sans partie de contrôle** (faite avant la 4.9.0, ou `denis-before-…`) ne restaure que la base et laisse le `control.db` actuel tel quel ; la commande le dit.
 * **Ce que ramène la partie de contrôle, et ce qu’elle enlève (un point de non-retour une fois les fichiers conservés supprimés).** Les opérateurs, leurs appartenances et seconds facteurs, les clients distants, les clés de signature de liaison, les locataires et leurs noms d’hôte, et les réglages MSP sont ceux de la sauvegarde. Les opérateurs supprimés depuis reviennent (examinez-les, comme les utilisateurs de la partie base) ; les opérateurs, clients et locataires ajoutés depuis ont disparu. Un client appairé après la sauvegarde doit s’appairer de nouveau ; après une rotation de clé postérieure à la sauvegarde, les clients qui suivent déjà la clé la plus récente doivent s’appairer de nouveau. Personne n’est connecté. La commande liste les locataires que nomme le stockage restauré et dont la base n’est pas dans `tenants/` : le démarrage suivant de DENIS crée pour chacun une base **neuve et vide** (ses données n’y sont pas), remettez donc le fichier du locataire comme `tenants/<id>.db` avant de démarrer DENIS, ou supprimez le locataire (`denis tenant delete <id>`). Elle liste aussi les bases de locataires dans `tenants/` que le stockage restauré ne nomme pas : elles sont laissées telles quelles ; pour en ramener une, sortez-la d’abord de `tenants/`, puis `denis tenant import <id> <file>` (l’import refuse un fichier déjà à sa propre destination).
@@ -192,7 +229,7 @@ Une console sur une base existante **sans capture, sans sondage et sans détecti
   Si une suppression s’arrête à mi-chemin (une erreur de base), la démonstration apparaît toujours comme chargée ; appuyez de nouveau sur **Supprimer les données de démonstration** pour terminer : chaque étape ne retire que ce qui est encore là.
 * **Effacer toutes les données** : pour quand vous avez fini d’explorer, ou que vous passez d’un essai au vrai réseau. Cela supprime **chaque appareil, modification, alerte, référence, enregistrement de communications, échantillon de tendance et site distant**, et (à partir de la 4.6.2) les lignes importées d’annuaire, de cloud et de scanner, les tests de connexion, l’historique des appareils fusionnés et le cache des recherches d’adresses, et (à partir de la 4.10.1) les lignes que des appareils ont envoyées à l’entrée syslog, les comptages horaires de capture et ce qui a été trouvé pour les appareils prévus ; cela oublie ce qui a été appris (y compris les serveurs DHCP, DHCPv6 et d’annonces de routeur connus, les balayeurs, les paires d’adresses et les horloges d’apprentissage propres aux règles), et démarre une **nouvelle période d’apprentissage**. Cela garde les comptes utilisateurs et les méthodes de connexion (clés d’accès, jetons d’API), les canaux de notification, la personnalisation, les réglages de règles, les zones et les politiques, les listes de menaces, les appareils prévus que vous avez saisis, les contrôles de service et leurs résultats, l’enregistrement des actions d’application, le journal des décisions, les jetons d’agents et le **journal d’audit** (qui enregistre que l’effacement a eu lieu et qui l’a fait). Vous devez taper `ERASE ALL DATA` pour confirmer. **Cela ne peut pas être annulé : faites d’abord une sauvegarde.** (`POST /api/data/erase` avec `{"confirm": "ERASE ALL DATA"}` ; DENIS arrêté, `denis erase --yes`, qui oublie aussi ce qui a été appris. À partir de la 4.6.1, `denis erase` refuse tant que DENIS fonctionne sur cette base, et à partir de la 4.10.1 aussi quand il n’y a pas de base à `--db` et sur une installation PostgreSQL, où c’est la console qui le fait.)
 
-**Un DENIS par base (4.6.1).** `denis run` sur SQLite et `denis agent` tiennent un verrou tant qu’ils fonctionnent : `denis-run.lock` dans le dossier de données et `<database>.run.lock` à côté du fichier de base. Un second `denis run` sur le même dossier de données ou le même fichier de base s’arrête aussitôt avec « another DENIS process is already running on this data » et ne change rien. Le verrou est un verrou du système d’exploitation sur un fichier ouvert, il part donc quand le processus se termine de n’importe quelle façon (aussi un plantage ou une coupure de courant) ; les fichiers restent et sont réutilisés. Sur un système de fichiers qui ne peut pas verrouiller (certains partages réseau), DENIS journalise un avertissement et démarre sans la vérification. Une paire PostgreSQL ne prend pas un tel verrou (ses nœuds peuvent partager un dossier ; le verrou de direction dans la base décide). Si DENIS ne peut pas installer ses signaux d’arrêt (SIGTERM, Ctrl-C), le journal le dit et il continue de fonctionner ; avant la 4.6.1, cela ressemblait à un arrêt propre juste après le démarrage.
+**Un DENIS par base (4.6.1).** `denis run` sur SQLite et `denis agent` tiennent un verrou tant qu’ils fonctionnent : `denis-run.lock` dans le dossier de données et `<database>.run.lock` à côté du fichier de base. Un second `denis run` sur le même dossier de données ou le même fichier de base s’arrête aussitôt avec « another DENIS process is already running on this data » et ne change rien. Le verrou est un verrou du système d’exploitation sur un fichier ouvert, il part donc quand le processus se termine de n’importe quelle façon (aussi un plantage ou une coupure de courant) ; les fichiers restent et sont réutilisés. Sur un système de fichiers qui ne peut pas verrouiller (certains partages réseau), DENIS journalise un avertissement et démarre sans la vérification ; les commandes qui exigent que DENIS soit arrêté (`denis erase`, `denis demo`, `denis tenant remove`, et de `denis secrets` : `migrate`, `downgrade-envelope`, `rotate-master` et `undo-v77`) y refusent à partir de la 4.11.0 (« cannot tell whether DENIS is running on this database »), parce que rien ne dit s’il tourne. C’est voulu : arrêtez DENIS, déplacez tout le dossier de données sur un disque qui offre des verrous de fichiers (un disque local) et exécutez-y la commande. Une paire PostgreSQL ne prend pas un tel verrou (ses nœuds peuvent partager un dossier ; le verrou de direction dans la base décide). Si DENIS ne peut pas installer ses signaux d’arrêt (SIGTERM, Ctrl-C), le journal le dit et il continue de fonctionner ; avant la 4.6.1, cela ressemblait à un arrêt propre juste après le démarrage.
 
 ## Conservation
 
@@ -395,7 +432,7 @@ Une règle qui se déclenche et ne peut pas être mise en pause continue de fonc
 |---|---|---|
 | `rule_paused` | le disjoncteur a mis une règle en pause | avertissement (une règle industrielle : élevée) |
 | `rule_over_budget` | une règle s’est déclenchée et n’a fait l’objet que d’un avertissement (jamais mise en pause, ou maintenue par un réglage) | avertissement |
-| `overload_packet_loss` | du trafic a été perdu pendant que la détection avait beaucoup de retard : pendant au moins 5 minutes, chaque échantillon (toutes les 30 s) avait un retard de détection de 60 s ou plus, ou 64 fenêtres de trafic ou plus en attente, et dans au moins deux de ces intervalles des paquets ont été abandonnés (noyau ou interface), des fenêtres de trafic ont été abandonnées, ou la capture a dû attendre | élevée |
+| `overload_packet_loss` | du trafic a été perdu pendant que la détection avait beaucoup de retard : pendant au moins 5 minutes, chaque échantillon (toutes les 30 s) avait un retard de détection de 60 s ou plus, ou 64 fenêtres de trafic ou plus en attente, et dans au moins deux de ces intervalles des paquets ont été abandonnés (noyau ou interface) ou des fenêtres de trafic ont été abandonnées (une capture qui a seulement dû attendre n’a rien perdu pour autant ; le message donne aussi ce nombre) | élevée |
 
 Chaque message nomme la règle, le temps d’une exécution et son budget, le réglage de surcharge qui a décidé (celui des règles IT intégrées, de vos propres règles IT ou des règles industrielles) et quoi faire (réactiver la règle sous Santé, Règles de détection ; ou changer le réglage sur la page Règles, Protection des performances). Il ne contient aucune donnée d’appareil, d’adresse ni de site. **Au plus un message par règle et par événement toutes les 6 heures** (et un toutes les 6 heures pour la perte de paquets) : une répétition dans ce délai est seulement comptée sur l’entrée de cloche du message déjà envoyé, et le message suivant après les 6 heures dit combien de fois cela s’est produit entre-temps. Une règle qui oscille (mise en pause, réactivée, remise en pause) atteint donc vos canaux au plus quatre fois par jour. Le message de perte de paquets est envoyé quand la condition commence, pas à chaque échantillon tant qu’elle dure. Le délai de refroidissement est gardé dans `detection.overload_notices` (un redémarrage ne le remet pas à zéro).
 
@@ -550,6 +587,7 @@ La page **Santé** liste les problèmes en premier, en termes simples, et `denis
 | Cette base est plus ancienne que celle qu’a exécutée en dernier cette installation (4.5) | Une restauration à partir d’une copie plus ancienne a été détectée au démarrage (voir plus haut). Affiché pendant 30 jours. |
 | Le nœud de secours *hôte* exécute DENIS *version* … (4.5) | Le nœud de secours d’une paire PostgreSQL ne peut pas ouvrir le schéma de la base et ne prendrait pas le relais. Mettez-le à jour. |
 | L’export vers *cible* n’a pas fonctionné depuis *âge* / Les réglages d’export SIEM enregistrés ne passent pas les vérifications de cette version (4.5) | L’export SIEM ou OpenObserve échoue depuis 15 minutes, ou ses réglages enregistrés échouent à une vérification de cette version (l’export continue comme configuré). |
+| Les réglages enregistrés de l’export SIEM ne peuvent pas être lus (4.11.0) | DENIS ne peut pas lire ce qui est enregistré, rien n’est donc envoyé. C’est affiché aussitôt, même quand l’export était désactivé. Saisissez à nouveau les réglages et enregistrez-les. |
 | L’autorité TLS locale dans *dossier* ne peut pas être lue (4.5) | `ca.pem`/`ca.key` sont là mais ne s’ouvrent pas ; ils ne sont pas remplacés d’eux-mêmes (les agents les épinglent). Restaurez-les, ou supprimez les deux pour en faire une nouvelle. |
 | N appareils ont été supprimés de la base alors que la découverte les avait encore / N appareils … ont été retirés (4.5, conseil) | L’inventaire vivant a abandonné des lignes que la base n’avait plus, ou la passe de vieillissement d’un site presque plein a retiré des appareils auxquels rien ne se référait. Revus, ils reviennent comme nouveaux appareils. |
 | Des rapports de ces agents ont disparu / Des agents distants ont abandonné N enregistrements de flux / Deux collecteurs rapportent comme le même agent (4.5) | Un trou dans la séquence de rapports d’un agent (depuis la 4.5.4 lu dans le registre des lots, un redémarrage du maître ne l’efface donc pas ; affiché pendant un jour, avec le nombre de rapports et l’âge du dernier trou), des enregistrements que ses tampons pleins ont chassés tant que le maître ne pouvait pas les prendre, ou deux processus avec un même identifiant d’agent (une machine clonée). |
@@ -888,7 +926,22 @@ Ce qui est perdu : l’historique des ports et l’enregistrement des lectures d
 
 ### Revenir en arrière depuis la V67
 
-Le schéma V67 (4.6.0) ajoute une table pour la comptabilité RADIUS : `radius_sessions`, une ligne par connexion réseau qu’ont rapportée les commutateurs, contrôleurs ou serveurs RADIUS listés (qui s’est connecté, depuis quelle adresse matérielle, sur quel équipement d’accès et port, depuis quand et comment cela s’est terminé), avec ses index. Rien d’autre ne change, et V67 garde le plancher de compatibilité : une version 4.6.0 qui ne connaît pas V67 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse ; voir [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle n’écrit, n’élague ni ne montre simplement la table. Pour la retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V68 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en arrière depuis la V70 », « Revenir en arrière depuis la V69 », « Revenir en arrière depuis la V68 »), puis :
+Le schéma V67 (4.6.0) ajoute une table pour la comptabilité RADIUS : `radius_sessions`, une ligne par connexion réseau
+qu’ont rapportée les commutateurs, contrôleurs ou serveurs RADIUS listés (qui s’est connecté, depuis quelle adresse
+matérielle, sur quel équipement d’accès et port, depuis quand et comment cela s’est terminé), avec ses index. Rien
+d’autre ne change, et V67 garde le plancher de compatibilité : une version 4.6.0 qui ne connaît pas V67 utilise une
+telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse ; voir [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle n’écrit, n’élague ni ne montre
+simplement la table. Pour la retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V68 ou plus récente,
+retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en
+arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en
+arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en
+arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en
+arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en
+arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en
+arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en
+arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en arrière depuis la V70 », « Revenir en
+arrière depuis la V69 », « Revenir en arrière depuis la V68 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -908,7 +961,24 @@ Supprimer la table supprime ses index avec elle. Ce qui est perdu : l’enregist
 
 ### Revenir en arrière depuis la V68
 
-Le schéma V68 (4.6.0) étend la santé des commutateurs que lit DENIS : six colonnes sur `switch_polls` (processeur, mémoire, alimentation Power over Ethernet et quelle source a répondu), deux sur `port_last` (la fréquence des changements de lien et le dernier changement), et quatre tables : `port_link_changes` (une ligne par lecture dans laquelle le lien d’un port a changé), `poe_ports` (l’état le plus récent de chaque port PoE), `port_hourly` et `switch_hourly` (les chiffres horaires qui gardent un long historique petit). Rien d’autre ne change, et V68 garde le plancher de compatibilité : une version 4.6.0 qui ne connaît pas V68 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse ; voir [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) ; elle laisse les nouvelles colonnes vides et n’écrit ni n’élague les quatre tables. Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V69 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en arrière depuis la V70 », « Revenir en arrière depuis la V69 »), puis :
+Le schéma V68 (4.6.0) étend la santé des commutateurs que lit DENIS : six colonnes sur `switch_polls` (processeur,
+mémoire, alimentation Power over Ethernet et quelle source a répondu), deux sur `port_last` (la fréquence des
+changements de lien et le dernier changement), et quatre tables : `port_link_changes` (une ligne par lecture dans
+laquelle le lien d’un port a changé), `poe_ports` (l’état le plus récent de chaque port PoE), `port_hourly` et
+`switch_hourly` (les chiffres horaires qui gardent un long historique petit). Rien d’autre ne change, et V68 garde le
+plancher de compatibilité : une version 4.6.0 qui ne connaît pas V68 utilise une telle base telle quelle (SQLite ; sur
+PostgreSQL, une version plus ancienne la refuse ; voir [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) ; elle laisse les nouvelles colonnes
+vides et n’écrit ni n’élague les quatre tables. Pour retirer quand même les tables à la main, arrêtez d’abord DENIS
+(sur une base à V69 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en
+arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en
+arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en
+arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en
+arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en
+arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en
+arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en
+arrière depuis la V73 », « Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en
+arrière depuis la V70 », « Revenir en arrière depuis la V69 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -934,7 +1004,21 @@ Les huit colonnes ajoutées restent : SQLite ne peut pas supprimer une colonne d
 
 ### Revenir en arrière depuis la V69
 
-Le schéma V69 (4.6.0) ajoute trois tables pour les contrôles de disponibilité des services : `check_runs` (une ligne par exécution d’un contrôle : quand, le résultat, un code de raison et des nombres comme le temps de réponse, jamais un texte envoyé par la cible), `check_state` (l’état de chaque contrôle et quand il est dû) et `check_hourly` (les chiffres horaires). Les contrôles eux-mêmes sont un réglage (`checks.list`), pas une table, et restent. Rien d’autre ne change, et V69 garde le plancher de compatibilité (SQLite ; sur PostgreSQL, une version plus ancienne refuse une base plus récente). Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V70 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en arrière depuis la V70 »), puis :
+Le schéma V69 (4.6.0) ajoute trois tables pour les contrôles de disponibilité des services : `check_runs` (une ligne
+par exécution d’un contrôle : quand, le résultat, un code de raison et des nombres comme le temps de réponse, jamais
+un texte envoyé par la cible), `check_state` (l’état de chaque contrôle et quand il est dû) et `check_hourly` (les
+chiffres horaires). Les contrôles eux-mêmes sont un réglage (`checks.list`), pas une table, et restent. Rien d’autre
+ne change, et V69 garde le plancher de compatibilité (SQLite ; sur PostgreSQL, une version plus ancienne refuse une
+base plus récente). Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V70 ou plus
+récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 »,
+« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 »,
+« Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 »,
+« Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 »,
+« Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 »,
+« Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 »,
+« Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 »,
+« Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 », « Revenir en arrière depuis la V70 »),
+puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -958,7 +1042,20 @@ Ce qui est perdu : les résultats et l’historique des contrôles ; un avis ouv
 
 ### Revenir en arrière depuis la V70
 
-Le schéma V70 (4.6.0) ajoute deux tables pour le suivi des changements de configuration : `config_state` (pour chaque appareil surveillé, le résultat de la dernière collecte et les horodatages propres de l’appareil auxquels il est comparé) et `config_events` (une ligne par changement, enregistrement, ou redémarrage avec des changements non enregistrés), avec deux index. Aucune configuration, commande ni nom d’utilisateur n’est stocké. Rien d’autre ne change, et V70 garde le plancher de compatibilité (SQLite ; sur PostgreSQL, une version plus ancienne refuse une base plus récente). Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V71 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 »), puis :
+Le schéma V70 (4.6.0) ajoute deux tables pour le suivi des changements de configuration : `config_state` (pour chaque
+appareil surveillé, le résultat de la dernière collecte et les horodatages propres de l’appareil auxquels il est
+comparé) et `config_events` (une ligne par changement, enregistrement, ou redémarrage avec des changements non
+enregistrés), avec deux index. Aucune configuration, commande ni nom d’utilisateur n’est stocké. Rien d’autre ne
+change, et V70 garde le plancher de compatibilité (SQLite ; sur PostgreSQL, une version plus ancienne refuse une base
+plus récente). Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V71 ou plus
+récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 »,
+« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 »,
+« Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 »,
+« Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 »,
+« Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 »,
+« Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 »,
+« Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 »,
+« Revenir en arrière depuis la V72 », « Revenir en arrière depuis la V71 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1000,7 +1097,17 @@ DROP INDEX config_events_detected;
 PRAGMA user_version = 70;
 ```
 
-Rien n’est perdu : seules ces lectures deviennent plus lentes sur une grande table. Le démarrage suivant d’une version avec V71 recrée les index. Sur une base à V72 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V70 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v71.rs`.
+Rien n’est perdu : seules ces lectures deviennent plus lentes sur une grande table. Le démarrage suivant d’une version
+avec V71 recrée les index. Sur une base à V72 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis
+la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la
+V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la
+V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la
+V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la
+V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la
+V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la
+V74 », « Revenir en arrière depuis la V73 », « Revenir en arrière depuis la V72 »). Pour revenir plus loin, continuez
+avec « Revenir en arrière depuis la V70 ». Les étapes SQLite sont exécutées contre un vrai fichier dans
+`store/sqlite/tests_v71.rs`.
 
 ### Revenir en arrière depuis la V72
 
@@ -1030,7 +1137,16 @@ DROP INDEX nac_action_steps_open;
 PRAGMA user_version = 71;
 ```
 
-Rien n’est perdu : seules ces lectures deviennent plus lentes sur une grande table. Le démarrage suivant d’une version avec V72 recrée les index. Sur une base à V73 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 », « Revenir en arrière depuis la V73 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V71 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v72.rs`.
+Rien n’est perdu : seules ces lectures deviennent plus lentes sur une grande table. Le démarrage suivant d’une version
+avec V72 recrée les index. Sur une base à V73 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis
+la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la
+V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la
+V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la
+V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la
+V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la
+V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la
+V74 », « Revenir en arrière depuis la V73 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la
+V71 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v72.rs`.
 
 ### Revenir en arrière depuis la V73
 
@@ -1050,7 +1166,17 @@ ALTER TABLE agent_batches DROP COLUMN step_list;
 PRAGMA user_version = 72;
 ```
 
-Rien n’est perdu que les gens voient : la page Sites, Santé et les avis lisent les mêmes parties d’après la raison. Le démarrage suivant d’une version avec V73 ajoute de nouveau la colonne, vide ; les lignes écrites avant sont lues d’après leur raison. Sur une base à V74 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la V74 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V72 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v73.rs`.
+Rien n’est perdu que les gens voient : la page Sites, Santé et les avis lisent les mêmes parties d’après la raison. Le
+démarrage suivant d’une version avec V73 ajoute de nouveau la colonne, vide ; les lignes écrites avant sont lues
+d’après leur raison. Sur une base à V74 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la
+V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la
+V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la
+V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la
+V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la
+V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la
+V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 », « Revenir en arrière depuis la
+V74 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V72 ». Les étapes SQLite sont exécutées
+contre un vrai fichier dans `store/sqlite/tests_v73.rs`.
 
 ### Revenir en arrière depuis la V74
 
@@ -1070,7 +1196,17 @@ DROP TABLE msp_frame_receipts;
 PRAGMA user_version = 73;
 ```
 
-Supprimer la table supprime son index avec elle. Ce qui est perdu : les reçus de la dernière heure ; une version avec V74 qui démarre sur le résultat recrée la table, vide, et ne connaît pas les demandes de cette heure (leurs trames sont de toute façon refusées dès qu’elles ont plus de deux minutes). Sur une base à V75 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière depuis la V75 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V73 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v74.rs`.
+Supprimer la table supprime son index avec elle. Ce qui est perdu : les reçus de la dernière heure ; une version avec
+V74 qui démarre sur le résultat recrée la table, vide, et ne connaît pas les demandes de cette heure (leurs trames
+sont de toute façon refusées dès qu’elles ont plus de deux minutes). Sur une base à V75 ou plus récente, retirez
+celles-là d’abord (« Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière
+depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière
+depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière
+depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière
+depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière
+depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 », « Revenir en arrière
+depuis la V75 »). Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V73 ». Les étapes SQLite sont
+exécutées contre un vrai fichier dans `store/sqlite/tests_v74.rs`.
 
 ### Revenir en arrière depuis la V75
 
@@ -1101,7 +1237,22 @@ PRAGMA user_version = 74;
 
 Rien n’est perdu : sans la ligne (SQLite) ou la séquence (PostgreSQL), un relais lit tout le registre à chaque cycle, comme avant la 4.7.0, et envoie les mêmes appareils. Sur SQLite, ne supprimez pas la ligne tant que les déclencheurs restent : c’est inoffensif (les déclencheurs ne changent alors rien), et le relais lit le registre à chaque cycle jusqu’au démarrage suivant d’une version avec V75, qui réécrit la ligne quand les déclencheurs sont là (depuis la 4.7.0 ; elle n’écrit rien sans eux).
 
-**Ce que coûte V75 sur SQLite.** Chaque ligne écrite de `assets` ou `asset_meta` (un appareil vu, ses détails modifiés) réécrit aussi l’unique ligne de réglages, dans la même transaction, qu’un relais fonctionne ou non : une mise à jour indexée de plus d’une petite ligne par ligne d’appareil écrite (meilleure estimation : quelques microsecondes chacune ; non mesuré sur SQLite). Comme le `last_seen` d’un appareil est écrit chaque fois qu’il est vu, un réseau avec des appareils actifs déplace la révision entre la plupart des cycles du relais, la lecture sautée aide donc surtout un registre calme. Restreindre les déclencheurs aux colonnes que le relais envoie demande une nouvelle étape de schéma et est prévu, pas fait. Sur PostgreSQL, supprimez les déclencheurs et la fonction avant la séquence : une écriture du registre échoue tant qu’un déclencheur nomme une séquence disparue. Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V74 ». Les étapes SQLite sont exécutées contre un vrai fichier dans `store/sqlite/tests_v75.rs`. Sur une base à V76 ou plus récente, retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière depuis la V77 », « Revenir en arrière depuis la V76 »).
+**Ce que coûte V75 sur SQLite.** Chaque ligne écrite de `assets` ou `asset_meta` (un appareil vu, ses détails
+modifiés) réécrit aussi l’unique ligne de réglages, dans la même transaction, qu’un relais fonctionne ou non : une
+mise à jour indexée de plus d’une petite ligne par ligne d’appareil écrite (meilleure estimation : quelques
+microsecondes chacune ; non mesuré sur SQLite). Comme le `last_seen` d’un appareil est écrit chaque fois qu’il est vu,
+un réseau avec des appareils actifs déplace la révision entre la plupart des cycles du relais, la lecture sautée aide
+donc surtout un registre calme. Restreindre les déclencheurs aux colonnes que le relais envoie demande une nouvelle
+étape de schéma et est prévu, pas fait. Sur PostgreSQL, supprimez les déclencheurs et la fonction avant la séquence :
+une écriture du registre échoue tant qu’un déclencheur nomme une séquence disparue. Pour revenir plus loin, continuez
+avec « Revenir en arrière depuis la V74 ». Les étapes SQLite sont exécutées contre un vrai fichier dans
+`store/sqlite/tests_v75.rs`. Sur une base à V76 ou plus récente, retirez celles-là d’abord (« Revenir en arrière
+depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière
+depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière
+depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière
+depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière
+depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 », « Revenir en arrière
+depuis la V77 », « Revenir en arrière depuis la V76 »).
 
 ### Revenir en arrière depuis la V76
 
@@ -1154,7 +1305,30 @@ Le schéma V77 (4.7.0) ne change aucune table sur SQLite (une étape de repère)
    denis secrets undo-v77 --db /var/lib/denis/denis.db               # or --database-url (password in DENIS_DATABASE_PASSWORD)
    ```
 
-   En une transaction, elle réécrit le secret client en texte clair (elle a besoin pour cela de `secrets.key` dans le dossier de données ; sans secret scellé elle n’a pas besoin de clé), remet toute liste de menaces qui bloque d’elle-même sur `prepare_block` sauf si son essai enregistré est lisible et nomme un moment de mise en service (une liste à l’essai, une sans texte d’essai et une dont le texte ne peut pas être lu reviennent ; ses blocages attendent une personne ; « Revenir en arrière depuis la V76 »), remet la ligne du plancher à `{"schema": 65, "version": "4.6.0"}`, le schéma à la version 76 et ajoute l’entrée d’audit `secrets.undo_v77` (avec les identifiants de ces listes). Une base qui n’est pas à 77 est laissée tranquille. À partir de la 4.8.0, une base est à 78 ou plus récente : retirez celles-là d’abord (« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en arrière depuis la V78 »), puis exécutez la commande. La dernière ligne d’une annulation réussie dépend de la base : sur SQLite, elle dit de démarrer la version précédente ; sur PostgreSQL, elle dit que la version précédente ne démarre pas encore (4.6.2 accepte au plus le schéma 72) et nomme les deux chemins, la restauration du `pg_dump` pris avant la mise à jour, ou les étapes « Revenir en arrière depuis la V76 » à « Revenir en arrière depuis la V73 » sur le schéma principal et sur chaque schéma de locataire. Sur SQLite, elle refuse tant qu’un `denis run` ou `denis agent` utilise le fichier (`already_running`) et tient le verrou d’exécution du fichier jusqu’à la fin. Rien d’autre n’est perdu. Sur PostgreSQL, l’index des constats de V77 reste (inoffensif ; le SQL ci-dessous le supprime). Les bases des locataires et des agents ne contiennent pas de secret d’authentification unique ; exécutez la commande sur elles (`--db`) ou le SQL ci-dessous quand elles contiennent une liste à l’essai, ou pour remettre leur numéro de schéma. Ne **redémarrez pas** 4.7.0 ou plus récent dessus à moins de vouloir que le scellement soit refait.
+   En une transaction, elle réécrit le secret client en texte clair (elle a besoin pour cela de `secrets.key` dans le
+dossier de données ; sans secret scellé elle n’a pas besoin de clé), remet toute liste de menaces qui bloque
+d’elle-même sur `prepare_block` sauf si son essai enregistré est lisible et nomme un moment de mise en service (une
+liste à l’essai, une sans texte d’essai et une dont le texte ne peut pas être lu reviennent ; ses blocages attendent
+une personne ; « Revenir en arrière depuis la V76 »), remet la ligne du plancher à `{"schema": 65, "version":
+"4.6.0"}`, le schéma à la version 76 et ajoute l’entrée d’audit `secrets.undo_v77` (avec les identifiants de ces
+listes). Une base qui n’est pas à 77 est laissée tranquille. À partir de la 4.8.0, une base est à 78 ou plus récente :
+retirez celles-là d’abord (« Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en
+arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en
+arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en
+arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en
+arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 », « Revenir en
+arrière depuis la V78 »), puis exécutez la commande. La dernière ligne d’une annulation réussie dépend de la base :
+sur SQLite, elle dit de démarrer la version précédente ; sur PostgreSQL, elle dit que la version précédente ne démarre
+pas encore (4.6.2 accepte au plus le schéma 72) et nomme les deux chemins, la restauration du `pg_dump` pris avant la
+mise à jour, ou les étapes « Revenir en arrière depuis la V76 » à « Revenir en arrière depuis la V73 » sur le schéma
+principal et sur chaque schéma de locataire. Sur SQLite, elle refuse tant qu’un `denis run` ou `denis agent` utilise
+le fichier (`already_running`), et à partir de la 4.11.0 sur un système de fichiers sans verrous de fichiers ([Un
+DENIS par base](#données-de-démonstration-et-repartir-de-zéro-effacer-toutes-les-données)), et tient le verrou
+d’exécution du fichier jusqu’à la fin. Rien d’autre n’est perdu. Sur PostgreSQL, l’index des constats de V77 reste
+(inoffensif ; le SQL ci-dessous le supprime). Les bases des locataires et des agents ne contiennent pas de secret
+d’authentification unique ; exécutez la commande sur elles (`--db`) ou le SQL ci-dessous quand elles contiennent une
+liste à l’essai, ou pour remettre leur numéro de schéma. Ne **redémarrez pas** 4.7.0 ou plus récent dessus à moins de
+vouloir que le scellement soit refait.
 
 ```sql
 -- PostgreSQL, a tenant schema (one transaction, with its search_path); the main schema: use the command above
@@ -1182,7 +1356,21 @@ Il n’y a pas de 4.6.3 : 4.7.0 suit directement 4.6.2. Ensuite, 4.6.0 à 4.6.2 
 
 ### Revenir en arrière depuis la V78
 
-Le schéma V78 (4.8.0) ajoute deux tables pour les appareils prévus (appareils commandés mais pas encore sur le réseau, [Gestion des actifs](asset-management.md#appareils-prévus)) : `planned_devices` (une ligne par appareil prévu : ce qui a été saisi, son état, l’appareil auquel il est lié et ce que la liaison y a copié) et `planned_suggestions` (les candidats que la tâche de correspondance a trouvés et sur lesquels une personne décide, et les paires qu’une personne a rejetées ou dissociées), avec leurs index. Rien d’autre ne change, et V78 garde le plancher de compatibilité : une version 4.7.x qui ne connaît pas V78 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle ne connaît simplement pas les appareils prévus. Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V79 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 »), puis :
+Le schéma V78 (4.8.0) ajoute deux tables pour les appareils prévus (appareils commandés mais pas encore sur le réseau,
+[Gestion des actifs](asset-management.md#appareils-prévus)) : `planned_devices` (une ligne par appareil prévu : ce qui
+a été saisi, son état, l’appareil auquel il est lié et ce que la liaison y a copié) et `planned_suggestions` (les
+candidats que la tâche de correspondance a trouvés et sur lesquels une personne décide, et les paires qu’une personne
+a rejetées ou dissociées), avec leurs index. Rien d’autre ne change, et V78 garde le plancher de compatibilité : une
+version 4.7.x qui ne connaît pas V78 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus
+ancienne la refuse, [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle ne connaît simplement pas les
+appareils prévus. Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V79 ou plus
+récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 »,
+« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 »,
+« Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 »,
+« Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 »,
+« Revenir en arrière depuis la V81 », « Revenir en arrière depuis la V80 », « Revenir en arrière depuis la V79 »),
+puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1226,7 +1414,18 @@ Ce qui est perdu : l’enregistrement des tâches d’hôte (l’assistant d’h
 
 ### Revenir en arrière depuis la V80
 
-Le schéma V80 (4.8.0) ajoute une table, `syslog_messages` : les lignes que l’entrée syslog a reçues des expéditeurs listés par un administrateur, avec quatre index. Rien d’autre ne change, et V80 garde le plancher de compatibilité : une version qui ne connaît pas V80 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle ne montre simplement pas les lignes syslog. Le type, le transport et le format d’une ligne n’ont pas de contrainte CHECK, une valeur qu’ajoute une version ultérieure ne demande donc aucune reconstruction de la table. Pour retirer quand même la table à la main, arrêtez d’abord DENIS (sur une base à V81 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 »), puis :
+Le schéma V80 (4.8.0) ajoute une table, `syslog_messages` : les lignes que l’entrée syslog a reçues des expéditeurs
+listés par un administrateur, avec quatre index. Rien d’autre ne change, et V80 garde le plancher de compatibilité :
+une version qui ne connaît pas V80 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus
+ancienne la refuse, [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)), elle ne montre simplement pas les
+lignes syslog. Le type, le transport et le format d’une ligne n’ont pas de contrainte CHECK, une valeur qu’ajoute une
+version ultérieure ne demande donc aucune reconstruction de la table. Pour retirer quand même la table à la main,
+arrêtez d’abord DENIS (sur une base à V81 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la
+V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la
+V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la
+V86 », « Revenir en arrière depuis la V85 », « Revenir en arrière depuis la V84 », « Revenir en arrière depuis la
+V83 », « Revenir en arrière depuis la V82 », « Revenir en arrière depuis la V81 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1268,7 +1467,16 @@ L’index part en premier parce qu’il nomme la colonne. Ce qui est perdu : seu
 
 ### Revenir en arrière depuis la V85
 
-Le schéma V85 (4.10.0) ajoute deux tables et rien d’autre : `alert_evidence`, une ligne par alerte qui nomme un autre côté, avec [l’enregistrement de ses connexions](alerting.md#les-connexions-derrière-une-alerte), et `alert_evidence_state`, une ligne qui dit jusqu’où la tâche qui les écrit est arrivée. Aucune table plus ancienne ne change, et V85 garde le plancher de compatibilité : une version qui ne connaît pas V85 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Elle n’écrit pas d’enregistrements, et une alerte qu’elle supprime emporte son enregistrement. Pour retirer quand même les tables à la main, arrêtez d’abord DENIS (sur une base à V86 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 »), puis :
+Le schéma V85 (4.10.0) ajoute deux tables et rien d’autre : `alert_evidence`, une ligne par alerte qui nomme un autre
+côté, avec [l’enregistrement de ses connexions](alerting.md#les-connexions-derrière-une-alerte), et
+`alert_evidence_state`, une ligne qui dit jusqu’où la tâche qui les écrit est arrivée. Aucune table plus ancienne ne
+change, et V85 garde le plancher de compatibilité : une version qui ne connaît pas V85 utilise une telle base telle
+quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Elle n’écrit pas d’enregistrements, et
+une alerte qu’elle supprime emporte son enregistrement. Pour retirer quand même les tables à la main, arrêtez d’abord
+DENIS (sur une base à V86 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir
+en arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en
+arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1290,7 +1498,17 @@ Ce qui est perdu : les enregistrements stockés des connexions derrière les ale
 
 ### Revenir en arrière depuis la V86
 
-Le schéma V86 (4.10.0) ajoute quatre colonnes et rien d’autre. Sur `connection_lines` : `packets_out` (les paquets qu’a envoyés l’appareil) et `tcp_seen` (quels segments TCP ont été vus dans chaque sens). Sur `dns_names` : `ttl` (la plus petite durée de vie dans la réponse la plus récente, en secondes) et `chain` (les noms CNAME qui ont mené à l’adresse). Une colonne vide signifie « non enregistré », comme dans chaque ligne d’avant. V86 garde le plancher de compatibilité : une version qui ne connaît pas V86 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) et laisse les colonnes vides. Pour les retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V87 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 »), puis :
+Le schéma V86 (4.10.0) ajoute quatre colonnes et rien d’autre. Sur `connection_lines` : `packets_out` (les paquets
+qu’a envoyés l’appareil) et `tcp_seen` (quels segments TCP ont été vus dans chaque sens). Sur `dns_names` : `ttl` (la
+plus petite durée de vie dans la réponse la plus récente, en secondes) et `chain` (les noms CNAME qui ont mené à
+l’adresse). Une colonne vide signifie « non enregistré », comme dans chaque ligne d’avant. V86 garde le plancher de
+compatibilité : une version qui ne connaît pas V86 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une
+version plus ancienne la refuse, [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) et laisse les colonnes vides. Pour les
+retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V87 ou plus récente, retirez celles-là d’abord :
+« Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 »,
+« Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 »),
+puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1321,7 +1539,9 @@ des 30 derniers jours (au plus 8 par compte), qu’utilisent les [limites de con
 le plancher de compatibilité : une version qui ne connaît pas V87 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus
 ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Elle ne garde les
 adresses connues qu’en mémoire, et un compte qu’elle supprime emporte ses lignes. Pour retirer quand même la table à la main, arrêtez d’abord DENIS
-(sur une base à V88 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 »), puis :
+(sur une base à V88 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en
+arrière depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en
+arrière depuis la V88 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1348,7 +1568,8 @@ de son propre seuil d’utilisation en était à une lecture, en pourcentage de 
 d’avant. V88 garde le plancher de compatibilité : une version qui ne connaît pas V88 utilise une telle base telle quelle (SQLite ; sur PostgreSQL,
 une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) et
 laisse la colonne vide. Pour la retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V89 ou plus récente, retirez celles-là d’abord :
-« Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 »), puis :
+« Revenir en arrière depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 »,
+« Revenir en arrière depuis la V89 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1374,7 +1595,8 @@ Le schéma V89 (4.10.1) ajoute un index et rien d’autre : `syslog_messages_ent
 d’expéditeur, pour que le plafond de lignes puisse prendre les plus anciennes lignes de l’entrée qui détient plus que sa part. V89 garde le plancher
 de compatibilité : une version qui ne connaît pas V89 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la
 refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Pour le retirer quand même à la
-main, arrêtez d’abord DENIS (sur une base à V90, retirez-la d’abord : « Revenir en arrière depuis la V90 »), puis :
+main, arrêtez d’abord DENIS (sur une base à V90 ou plus récente, retirez celles-là d’abord : « Revenir en arrière
+depuis la V92 », « Revenir en arrière depuis la V91 », « Revenir en arrière depuis la V90 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1400,7 +1622,10 @@ Le schéma V90 (4.10.1) ajoute trois colonnes et un index : `switch_hourly.cpu_n
 [commutateur](switches.md) que représentent les moyennes de processeur, de mémoire et de PoE de l’heure, et `agent_outbox_weight`, l’heure et la
 taille de chaque rapport dans la file d’un agent distant. Une colonne vide signifie « non connu », comme dans chaque ligne d’avant : les graphiques
 pondèrent alors une telle heure par ses lectures répondues, comme auparavant. V90 garde le plancher de compatibilité : une version qui ne connaît pas
-V90 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Pour la retirer quand même à la main, arrêtez d’abord DENIS, puis :
+V90 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en
+arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Pour la retirer quand même
+à la main, arrêtez d’abord DENIS (sur une base à V91 ou plus récente, retirez celles-là d’abord : « Revenir en arrière
+depuis la V92 », « Revenir en arrière depuis la V91 »), puis :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1425,9 +1650,86 @@ PRAGMA user_version = 89;
 Ce qui est perdu : seulement ces comptages ; les moyennes restent. Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V89 ». Les
 étapes SQLite sont exécutées contre un vrai fichier rempli dans `store/sqlite/tests_v90.rs`.
 
+### Revenir en arrière depuis la V91
+
+Le schéma V91 (4.11.0) ajoute une table, `equipment_config_files` : les [fichiers de configuration](config-files.md)
+conservés pour un équipement, compressés et chiffrés. Leur clé est la ligne de réglages `config_files.key`, qui
+n’existe que tant qu’il y a un fichier. V91 garde le plancher de compatibilité : une version qui ne connaît pas V91
+utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière
+sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Elle n’affiche pas les fichiers,
+et elle **refuse** `denis secrets rotate`, un changement de la clé de données et `denis secrets downgrade-envelope`
+tant que la ligne `config_files.key` est là, car elle ne sait pas ce qu’est cette ligne scellée ; le refus ne change
+rien. Supprimez d’abord les fichiers dans la console de la 4.11.0 (la ligne disparaît avec le dernier), ou retirez les
+deux à la main : arrêtez d’abord DENIS (sur une base à V92, retirez-la d’abord : « Revenir en arrière depuis la
+V92 »), puis :
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+UPDATE schema_version SET version = 90 WHERE version = 91;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+PRAGMA user_version = 90;
+```
+
+Ce qui est perdu : tous les fichiers de configuration conservés. Téléchargez d’abord ceux dont vous avez encore
+besoin. Pour revenir plus loin, continuez avec « Revenir en arrière depuis la V90 ». Les étapes SQLite sont exécutées
+contre un vrai fichier rempli dans `store/sqlite/tests_v91.rs`.
+
+### Revenir en arrière depuis la V92
+
+Le schéma V92 (4.11.0) ajoute une table, `finding_origins` : de quelle interface venait chaque constat d’un [appareil
+lié](asset-management.md#un-appareil-plusieurs-interfaces), et l’élément de travail qu’il avait, pour que *Dissocier*
+rende les deux. Rien d’autre ne change, et V92 garde le plancher de compatibilité : une version qui ne connaît pas V92
+utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière
+sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)). Elle lie et dissocie comme avant :
+les constats et le travail restent avec l’appareil, et l’enregistrement d’un lien auquel elle a mis fin n’est pas
+utilisé plus tard. Pour retirer quand même la table à la main, arrêtez d’abord DENIS, puis :
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE finding_origins;
+UPDATE schema_version SET version = 91 WHERE version = 92;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE finding_origins;
+PRAGMA user_version = 91;
+```
+
+Ce qui est perdu : seulement ces enregistrements, avec les copies des éléments de travail réunis à ceux de l’appareil
+lors d’une liaison : une interface dissociée plus tard laisse ses constats et le travail dessus à l’appareil. Les
+constats et les éléments de travail eux-mêmes restent. Pour revenir plus loin, continuez avec « Revenir en arrière
+depuis la V91 ». Les étapes SQLite sont exécutées contre un vrai fichier rempli dans `store/sqlite/tests_v92.rs`.
+
 ### Revenir en arrière depuis la V84
 
-Le schéma V84 (4.9.0) ajoute la révision stockée des enregistrements de Trafic et rien d’autre : une valeur qui change chaque fois qu’une relation, un nom recherché ou une ligne de connexion est supprimé (conservation, un appareil supprimé, suppression de l’historique des connexions) et chaque fois qu’un enregistrement de connexion perdu est compté, par quoi que ce soit qui l’écrive, déplacée par des déclencheurs de la base elle-même. Sur SQLite, c’est une ligne de réglages, `traffic.revision` (seize octets aléatoires) ; sur PostgreSQL, c’est une séquence, `traffic_revision_seq`, qu’une écriture avance sans verrouiller de ligne. L’Auto-actualisation de la page Trafic la compare, de sorte qu’à un enregistrement supprimé il n’est jamais répondu « inchangé ». Aucune table ni colonne ne change, et V84 garde le plancher de compatibilité : une version qui ne connaît pas V84 utilise une telle base telle quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) ; ses suppressions déclenchent les déclencheurs, qui ne changent que cette révision. Pour la retirer quand même à la main, arrêtez d’abord DENIS (sur une base à V85 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière depuis la V85 »), puis (les déclencheurs en premier) :
+Le schéma V84 (4.9.0) ajoute la révision stockée des enregistrements de Trafic et rien d’autre : une valeur qui change
+chaque fois qu’une relation, un nom recherché ou une ligne de connexion est supprimé (conservation, un appareil
+supprimé, suppression de l’historique des connexions) et chaque fois qu’un enregistrement de connexion perdu est
+compté, par quoi que ce soit qui l’écrive, déplacée par des déclencheurs de la base elle-même. Sur SQLite, c’est une
+ligne de réglages, `traffic.revision` (seize octets aléatoires) ; sur PostgreSQL, c’est une séquence,
+`traffic_revision_seq`, qu’une écriture avance sans verrouiller de ligne. L’Auto-actualisation de la page Trafic la
+compare, de sorte qu’à un enregistrement supprimé il n’est jamais répondu « inchangé ». Aucune table ni colonne ne
+change, et V84 garde le plancher de compatibilité : une version qui ne connaît pas V84 utilise une telle base telle
+quelle (SQLite ; sur PostgreSQL, une version plus ancienne la refuse, [Revenir en arrière sans
+restauration](updates.md#revenir-en-arrière-sans-restauration-depuis-la-460)) ; ses suppressions déclenchent les
+déclencheurs, qui ne changent que cette révision. Pour la retirer quand même à la main, arrêtez d’abord DENIS (sur une
+base à V85 ou plus récente, retirez celles-là d’abord : « Revenir en arrière depuis la V92 », « Revenir en arrière
+depuis la V91 », « Revenir en arrière depuis la V90 », « Revenir en arrière depuis la V89 », « Revenir en arrière
+depuis la V88 », « Revenir en arrière depuis la V87 », « Revenir en arrière depuis la V86 », « Revenir en arrière
+depuis la V85 »), puis (les déclencheurs en premier) :
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1591,4 +1893,4 @@ Explications qui étaient autrefois imprimées sur les écrans de la console. La
 * À quelle fréquence la sauvegarde locale la plus récente est aussi poussée vers l’amont de sauvegarde configuré, indépendamment de la planification ci-dessus.
 * De 1 à 1095 jours (3 ans). 180 jours (6 mois) est une valeur par défaut raisonnable ; un réseau chargé avec la comptabilisation des flux activée peut générer une grande base sur de longues périodes, gardez donc cette durée aussi courte que le permettent vos besoins de rapports.
 
-<!-- source-sha256: 35a837a1680c95f7ae1504d2e43c82361af71e1a0ece14ec074be35089ad43b6 -->
+<!-- source-sha256: 4b721f56c2d7ce125b39191f5d635ecda4598cb74fff906281199dc509523db6 -->

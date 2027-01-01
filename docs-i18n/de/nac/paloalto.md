@@ -99,7 +99,9 @@ und demselben vsys zählt als einer: Ihre Sperren sind füreinander die von DENI
 einen Commit: Eine dynamische Gruppe ist eine Menge von Adressen und kann keinen einzelnen Datenfluss ausdrücken. **Eine Verbindung sperren und jede Methode, die
 committet (die statische Sperr- und Quarantänegruppe), sagt auf ihrer Karte im Dialog Reagieren und im Plandialog, dass sie einen
 Commit braucht und auf einem PA-220 Minuten dauert, und verweist für eine schnelle Eindämmung auf *Gerät blockieren* mit der dynamischen Gruppe (ohne Commit, Sekunden)
-(4.2).**
+(4.2).** Seit 4.11.0 trägt *Verbindung blockieren* „(Commit, kann Minuten dauern)“ im Namen wie die anderen. Auch das Aufheben einer
+solchen Aktion braucht einen Commit und dauert ebenso lange; der Dialog zum Aufheben und die Liste der aktiven Reaktionen sagen das,
+während die Aktion angewendet oder entfernt wird.
 
 **Restrisiko.** Ein Tag ist ein Name: Jeder mit API-Zugriff kann `denis-blocked-<id>` registrieren oder entfernen. DENIS bemerkt es bei seiner
 nächsten Prüfung und entfernt nie ein Tag, das es nicht registriert hat. Findet DENIS sein verlorenes Tag dort wieder von jemand anderem, sagt
@@ -436,4 +438,4 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 * **Sperren von Datenflüssen und Webadressen:** Fehlt eine von mehreren Regeln in der laufenden Konfiguration, ist das
   eine Abweichung.
 
-<!-- source-sha256: fea3ec1fc77ca638feeb28950ea5079f197f4138002a960850ebb81799d524fa -->
+<!-- source-sha256: 5daa62028f08185d838a96db7994d97796ca0d6a7f3d2672887c0c3f9b1d418a -->

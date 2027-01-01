@@ -61,7 +61,7 @@ den Verkehr zwischen *anderen* Geräten sehen kann. Er ist **nicht zwingend**. O
 den Broadcast- und Multicast-Verkehr, der seine eigene Netzwerkkarte erreicht (ARP, DHCP, mDNS, SSDP, LLDP), plus einen
 aktiven Suchlauf; das reicht für die Geräteerkennung. Mit einem Spiegelport erhalten Sie zusätzlich Baselines des Verkehrs
 je Gerät, wer mit wem spricht, und industrielle (OT-)Gespräche. Um einen zu nutzen, richten Sie den Spiegel auf Ihrem
-Switch ein, wählen die Schnittstelle unter *Einstellungen → Erfassungsschnittstellen* und starten mit `--flows` (oder
+Switch ein, wählen die Schnittstelle unter *Einstellungen → Erfassung* und starten mit `--flows` (oder
 `--profile ot` in einem Industrienetz). Einzelheiten:
 [Konzepte › Sichtbarkeit](concepts.md#sichtbarkeit-was-von-wo-aus-gesehen-werden-kann).
 
@@ -145,4 +145,4 @@ Tipp: Ersetzen Sie Werte durch `<redacted>`, statt die Zeile zu löschen, damit 
 * Sagen Sie uns, was Sie verwirrt hat. Reibung bei der ersten Installation ist ein gültiger Fehler.
 * Treten Sie der [Discord-Community](https://discord.gg/QznSz2tCn) bei und erzählen Sie anderen Testern, was auf Ihrer Hardware funktioniert hat.
 
-<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->
+<!-- source-sha256: b5725b8dee7c67782892af90dec8d1189cbd1caeb633a604d4f40225ca2236a9 -->

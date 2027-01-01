@@ -102,7 +102,9 @@ et du même vsys comptent comme un seul : leurs blocages sont ceux de DENIS les 
 un commit : un groupe dynamique est un ensemble d’adresses et ne peut pas exprimer un flux isolé. **Bloquer une connexion, et toute méthode qui
 fait un commit (les groupes statiques de blocage et de quarantaine), dit sur sa carte dans la fenêtre Réagir et dans la boîte de dialogue du plan qu’elle exige un
 commit et prend des minutes sur un PA-220, et renvoie vers *Bloquer l’appareil* avec le groupe dynamique (sans commit, en quelques secondes) pour un
-confinement rapide (4.2).**
+confinement rapide (4.2).** Depuis la 4.11.0, *Bloquer la connexion* porte « (commit, peut prendre des minutes) » dans son nom comme les autres. La
+levée d’une telle action exige aussi un commit et prend autant de temps ; la fenêtre de levée et la liste des réponses actives le disent pendant
+que l’action est appliquée ou retirée.
 
 **Risque résiduel.** Un tag est un nom : toute personne ayant l’API peut enregistrer ou retirer `denis-blocked-<id>`. DENIS le remarque à sa
 vérification suivante et ne retire jamais un tag qu’il n’a pas enregistré. Quand DENIS retrouve son tag perdu, remis là par quelqu’un d’autre,
@@ -447,4 +449,4 @@ La console affiche une courte ligne sous chaque champ et une courte note derriè
 * **Blocages de flux et d’adresse web :** une règle parmi plusieurs qui manque dans la configuration active est un
   écart.
 
-<!-- source-sha256: fea3ec1fc77ca638feeb28950ea5079f197f4138002a960850ebb81799d524fa -->
+<!-- source-sha256: 5daa62028f08185d838a96db7994d97796ca0d6a7f3d2672887c0c3f9b1d418a -->

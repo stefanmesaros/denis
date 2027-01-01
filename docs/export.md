@@ -48,6 +48,9 @@ correct your copy (at least once, as everything here: rarely the same update arr
   exporter simply catches up later from its saved position (kept in the database, so restarts resume).
 * **At least once.** After a crash a batch may arrive twice. Events and audit entries carry their `id`;
   de-duplicate on it if that matters for your dashboards.
+* **Only a confirmed batch counts** (4.11.0): when the answer does not say how many documents were stored and how many were
+  refused (it was cut short, or a proxy answered with its own page), the export is shown as failing and the same batch is
+  sent again.
 * **Health is visible**: the header shows `export ok 12s ago`, or `FAILING` with the reason underneath.
 * Documents OpenObserve refuses (for example a field whose type clashes with an earlier schema) are logged
   and skipped rather than retried for ever.
@@ -196,7 +199,10 @@ not fit the index mapping) is skipped, written to DENIS's log with the reason an
 (`refused` in the API). When some documents were not taken for another reason (429 too busy, 401, 403, 5xx), when every
 document was refused, or when the answer is not one of the Bulk API, the export shows as failing and nothing is skipped:
 the documents are sent again. Each one has an id made of its own content (`create` with `_id`), so one that had arrived
-is not stored twice in an index. In a data stream that holds within its current backing index. The API key needs the
+is not stored twice in an index. The id of a finding is made of the finding and the time it opened (4.11.0), so one that is
+sent again later is the same document. Findings and incidents go in requests of at most 500 documents, and what one
+request delivered is not sent again when the next one fails. The number of answers must be the number of documents sent.
+In a data stream that holds within its current backing index. The API key needs the
 `create_doc` privilege for the index.
 
 ## Details from the console

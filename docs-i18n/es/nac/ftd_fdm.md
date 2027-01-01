@@ -90,7 +90,7 @@ En FDM, *Objects → Networks* (filtre por `denis-`), retire primero el miembro 
 ## Límites
 
 * Solo IPv4.
-* Un cambio está en vigor solo después del despliegue, minutos más tarde. El plazo de una acción empieza cuando el despliegue ha terminado, así que un plazo corto sigue siendo real, pero elija al menos varios minutos.
+* Un cambio está en vigor solo después del despliegue, minutos más tarde, y una liberación también. El cuadro Responder, el plan y la liberación lo dicen (4.11.0). El plazo de una acción empieza cuando el despliegue ha terminado, así que un plazo corto sigue siendo real, pero elija al menos varios minutos.
 * El bloqueo de dispositivo y la cuarentena no hacen nada hasta que **su propia** regla de acceso se refiera al grupo.
 * Una regla de flujo detiene las conexiones nuevas; las conexiones abiertas siguen abiertas. No detiene el tráfico dentro de una subred.
 
@@ -148,4 +148,4 @@ Documentado a partir del código; no probado en un FTD.
   despliegue, o DENIS no puede leer los cambios pendientes, la comprobación responde «no determinable»: el cortafuegos
   puede seguir aplicando el bloqueo.
 
-<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->
+<!-- source-sha256: 4e641c46de1c435c2a52f8ed8c6eb420235c8b9f6b0f1033dd381d345a64e041 -->

@@ -77,6 +77,14 @@ DENIS signs in as the app with the OAuth2 client-credentials flow: `POST /openap
 
 *Test connection* signs in, compares the Omada ID, finds the site, counts the managed devices and the blocked clients, and **writes nothing**. The only `POST`s it sends are the sign-in and the client list query.
 
+**A controller that counts more than it lists (4.11.0).** Some lists come with a total that is higher than the rows the
+controller gives (best guess: rows the app may not see). DENIS checks a block against the devices the controller lists and
+cannot recognise the missing ones as the controller's own. Since 4.11 the preview says so in a warning that a person has to
+confirm, and nothing automatic blocks a client on such a controller. *Test connection* says both numbers. Put your access
+points, switches and gateways in *Never block these MAC addresses*. A release is not affected. A device list
+longer than DENIS reads (10 pages) still refuses the block, and so does a list of blocked clients that is shorter than its
+total (as before), because the block could not be read back.
+
 ## Reading the clients (optional)
 
 With *Read the clients and devices this controller sees (read only)* ticked, DENIS lists the site's clients (MAC, address, name, Wi-Fi or wired, SSID, signal, VLAN, access point or switch and port) and managed devices on the map and the device pages, every three minutes, with growing waits after a failure. It never changes anything on the controller; the requests are the sign-in, the `GET`s above and the two list queries. Lists are bounded (5000 clients, 1000 devices, 10 pages) and a list cut by a bound is marked partial. The parent of each managed device (its uplink) comes from the device list's `uplinkDeviceMac` and `uplinkDevicePort` or, when those are absent, from `POST .../devices/uplink-info` with `{deviceMacs}` (best guess); a parent the controller does not name stays unknown. A client's `lastSeen` is read as milliseconds when it is very large and as seconds otherwise (best guess). A controller without the v2 list is read with `GET .../clients` (the online clients; best guess).
@@ -114,7 +122,7 @@ An Omada controller of any kind (a software controller on a PC, or an OC200/OC30
 * One site per connector. A controller with several sites needs one connector per site.
 * A MAC only; no IP address, no flow, no quarantine.
 * How fast the controller drops a blocked client, and whether a wired client behind an unmanaged switch is cut off, is not known.
-* Clients that do not appear in the controller's client list cannot be blocked.
+* Clients that do not appear in the controller's client list cannot be blocked. A client that has just connected can take a moment to appear: wait a little, then choose *Check again* in the plan.
 
 ## Configuration changes (4.6.0, Experimental)
 

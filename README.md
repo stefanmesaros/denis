@@ -177,7 +177,7 @@ network, or whenever you just want to look around without touching anything real
 [Console tour](docs/tour.md) · [Concepts](docs/concepts.md) · [Asset management](docs/asset-management.md) ·
 [Detection rules](docs/detection-rules.md) · [Alerting](docs/alerting.md) · [OT guide](docs/ot-guide.md) ·
 [Switches and port health](docs/switches.md) · [Service checks](docs/service-checks.md) ·
-[Configuration changes](docs/config-changes.md) · [RADIUS accounting](docs/radius-accounting.md) ·
+[Configuration changes](docs/config-changes.md) · [Configuration files](docs/config-files.md) · [Quiet targets](docs/quiet-targets.md) · [RADIUS accounting](docs/radius-accounting.md) ·
 [Branding](docs/branding.md) · [Export & SIEM](docs/export.md) · [Deployment](docs/deployment.md) ·
 [Docker](docs/docker.md) · [Operations](docs/operations.md) · [Updates](docs/updates.md) · [Security](docs/security.md) ·
 [Security tools that may flag DENIS](docs/security-tools.md) · [API](docs/api.md) ·
@@ -203,41 +203,16 @@ register and the monitored networks under Settings, Capture: six of the console'
 <img src="docs/img/settings-capture.png" width="32%" alt="Settings, Capture: capture interfaces, three monitored networks with their port scan and ping settings, and Active probing">
 </p>
 
-4.6.1 (2026-11-22) is a review release: equipment that answers badly is read honestly (an empty or unknown answer is
-"cannot tell", never "released"; a change that disappeared is closed after two readings), the console never shows a failed
-request as good news, MSP link changes are finished even when they stop half way, six one-shot detection rules no longer
-lose an alert, updates and agents are safer, and the web console, the agent port and phone approval are hardened. New
-installations refuse local addresses for notification channels, integrations and connectors and need `--trusted-proxy`
-for a reverse proxy on the same computer; upgraded installations keep their behaviour (see the
-[changelog](CHANGELOG.md)).
+**New in 4.11:** configuration files of your switches, firewalls and controllers kept with the equipment, encrypted
+([configuration files](docs/config-files.md)); vulnerabilities checked against the whole CISA list of exploited ones, with an EPSS score
+and sorted into an [order of work](docs/concepts.md#order-of-work); DNS, databases, SOCKS, RADIUS and BitTorrent recognised by what is in the
+packets ([protocols](docs/connection-protocols.md)); post-quantum encryption between DENIS programs and a second signature on
+releases ([security](docs/security.md), [updates](docs/updates.md#two-signatures-4110)); backups encrypted with your own
+passphrase; and quiet targets (Experimental, off; [quiet targets](docs/quiet-targets.md)). Read "Before you upgrade" in the
+[changelog](CHANGELOG.md) first; what earlier releases brought is there too.
 
-4.6.2 (2026-11-25) brings a new Dashboard (six numbers that each open their list, Needs attention in groups, all trends on
-one page, and a bar of a chart opens the list cut to that time). Every kind of connector now asks the kill switch and the
-high-availability lease before each request of a change, and a change that stops half way ends as "not confirmed", never
-as in force. Read-back is honest: a block that was changed or is only partly there is reported so, and a release that
-cannot find the object says it cannot tell. A WatchGuard block counts as in force only after a completed deployment, and a
-port action needs the device to have been alone on its port for 7 days. Detection reads the device before it learns, so a
-failed database read no longer loses an alert. The MSP pairing code `dml3.` also covers the address, and a Disconnect or an
-Unlink stops what a master reports to its MSP. The signed file of the shipped lists (dynamic DNS and file-share domains)
-is now published with every release, and on PostgreSQL a long backup completes and a paused leader stops acting at once.
-
-New in 4.6: port health for switches (traffic, errors, restarts, processor, memory, PoE and link changes, with hourly
-figures kept 90 days by default, up to 400), service checks (ping, a TCP port, a DNS question or a web page, asked from the DENIS server),
-configuration change tracking (that a change was observed, not what changed or who: Cisco switches, Palo Alto, MikroTik and
-Omada, FortiGate and UniFi in part) and network sign-ins from RADIUS accounting (802.1X; DENIS is not a RADIUS server). All
-four are **Experimental**: port health is off for the switches you already have (on for a switch added later), the other
-three are off until you switch them on. Also new: one *Needs attention* list on the Dashboard, a
-*Network* menu of Map, Equipment, Service checks, Sign-ins, Configuration changes, Response and Network setup, a Health page
-in five parts, one setup guide, safer updates (a copy before the database is changed, automatic responses held until the
-update is confirmed, and from 4.6.0 on often a way back by swapping the program only), and remote sites that keep what they
-saw while the master is away ([switches](docs/switches.md#port-health-traffic-errors-and-restarts-experimental-460),
-[service checks](docs/service-checks.md), [configuration changes](docs/config-changes.md),
-[RADIUS accounting](docs/radius-accounting.md), [updates](docs/updates.md)).
-
-New in 4.5: threat lists (your own and from other sources: plain, CSV, STIX, TAXII, MISP) with alerts and prepared blocks, alerts that say whether a match was an exact address, a range or a whole network provider, block by name on FortiGate, Palo Alto and MikroTik (Experimental), a new Respond dialog and follow-up questions in the AI assessment ([threat lists](docs/threat-lists.md), [enforcement](docs/enforcement.md)).
-
-New in 4.4: the Start page with the first look at a network, rules written as a sentence that can be tried first, and an MSP's list of
-customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-rules.md), [MSP management](docs/msp-management.md)):
+The Start page with the first look at a network, a rule written as one sentence, and an MSP's list of customers
+([quick start](docs/quickstart.md), [detection rules](docs/detection-rules.md), [MSP management](docs/msp-management.md)):
 
 <p>
 <img src="docs/img/start-first-look.png" width="32%" alt="The Start page: five stages, three numbers about the network, what to do next, what DENIS is not seeing and what is on and off">
@@ -252,20 +227,20 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Discovery | Passive (ARP, DHCP, mDNS, SSDP, LLDP/CDP, PROFINET) + active (ARP sweep, ping, port scan) |
 | Asset inventory | Owner, location, serial, tag, warranty, criticality, tags, custom fields, history, CSV import/export; the devices list shows each device's actual 0-100 risk number next to its priority word |
 | Fingerprinting | Vendor (IEEE OUI), device type & OS with weighted, listed evidence; product/version from 9 service banners; JA3/JA3S TLS client & server fingerprints; a fleet-wide *Software* page (product × version × devices) |
-| Anomaly detection | Twelve more detections in 4.4 (a flood of hardware addresses, a cloned host name, a rogue network device, a dynamic-DNS name used for the first time, name poisoning and more; three are Experimental), which arrive switched off and wait on the Rules page. New device, rogue DHCP, ARP hijack/gateway takeover, new destination/port, unusual volume/hour, silent device, internal host sweep / port scan, known-bad addresses, your own network watches, a device switching to a never-before-used DNS resolver, a connection opened from the internet to one of your devices (a port forward to a solar inverter or a camera) — each with an explainable 0–100 score. IPv6 (new destination, NDP mismatch, rogue router advertisement) is opt-in, see [docs/concepts.md](docs/concepts.md#ipv6-optional) |
+| Anomaly detection | New device, rogue DHCP, ARP hijack/gateway takeover, new destination/port, unusual volume/hour, silent device, internal host sweep / port scan, known-bad addresses, your own network watches, a device switching to a never-before-used DNS resolver, a connection opened from the internet to one of your devices (a port forward to a solar inverter or a camera), a flood of hardware addresses, a cloned host name, a dynamic-DNS name used for the first time, name poisoning and more — each with an explainable 0–100 score. Some rules are off until you switch them on (Rules page), and a few are Experimental. IPv6 (new destination, NDP mismatch, rogue router advertisement) is opt-in, see [docs/concepts.md](docs/concepts.md#ipv6-optional) |
 | Quieter alerts | A routine event (a provider a device already uses, random peer-to-peer ports, a phone that is away) is kept in the console and in a **daily digest** instead of being pushed, with the reason it was kept quiet; known providers are learned per device. Threat-list matches, rogue DHCP, industrial control commands and the like are never kept quiet |
 | Autopilot (experimental) | Off by default and **experimental**: it triages alerts, explains each in plain language and asks one specific question at a time, in the console or on a phone through Telegram, ntfy or web push. It starts in shadow mode (it records what it would have done, for at least 7 days). By default it does not block anything and its proposals have no block action (the only exception is a separate, off-by-default, highly experimental option that you must switch on yourself: Autopilot may block); it can file away low-importance alerts only if you allow it, with an undo. It can miss real threats ([Autopilot](docs/autopilot.md)) |
 | Passive DNS | Opt-in, off by default: remembers which name each device looked up (not just the address it connected to), shown next to addresses in alerts and on the device page, searchable in Ask DENIS ("which devices looked up evil.example?") — see [docs/passive-dns.md](docs/passive-dns.md) |
 | AI visibility | Which devices talk to which AI services (a short, sourced list; names and byte counts only, never what was said), a decision per service (Allowed, Not allowed, Not reviewed) that changes alerts and never traffic, three alert rules, an opt-in daily overview with its own page and a frozen section in saved reports, and AI servers (Ollama and similar) found on the network. Off or opt-in, no user names in reports, nothing verified on a real network yet — see [docs/ai-visibility.md](docs/ai-visibility.md) |
-| Syslog input (Experimental) | New in 4.8, off by default: DENIS receives the log lines your switches, firewalls and Linux hosts already send (UDP, TCP, TLS), keeps them for a bounded time, shows them in a list and raises an alert when equipment reports a burst of failed sign-ins or a configuration change. Not yet run on real equipment ([syslog input](docs/syslog-input.md)) |
-| AI assistants read DENIS (MCP, Experimental) | New in 4.8, off by default: an assistant with a token made for it can read a fixed list of tools (open incidents, one device, recent alerts), never change anything; every call is recorded, and what leaves is stated before an administrator switches it on ([MCP](docs/mcp.md)) |
-| Looking after the computer (Experimental) | New in 4.8, off by default: a small separate host helper, not DENIS, can check for updates, install security updates and restart the DENIS service on the Linux computer DENIS runs on, from a fixed list of operations ([host care](docs/host-care.md)) |
-| Planned devices | New in 4.8: devices that are ordered but not yet on the network are kept as records of their own (a CSV import, matching to the device when it appears, a notice when one is overdue); a planned device is never counted as a device ([asset management](docs/asset-management.md#planned-devices)) |
-| Addresses of a network | New in 4.10: which addresses of a monitored network devices were seen with, and which are without a record (read only). |
-| Another disk | New in 4.10, Experimental: backups, or the data, on another disk of the computer. See [docs/operations.md](docs/operations.md). |
-| Traffic page | New in 4.9: which device talked to which address, with the protocol, direction, source port and the name the address had in DNS; search, filter, CSV export, and the same view in a device's own window. The records are kept per site, have their own place limit (Settings, Data) and show when records were lost. See [docs/traffic.md](docs/traffic.md). |
-| Backups and restore | New in 4.9: a backup includes the operators, MSP customers and their links, and `denis restore` puts them back (and can undo itself). The copy sent to a managing service provider never holds them, and a backup that could not include them says so in Health. See [docs/operations.md](docs/operations.md). |
-| Capture cores | New in 4.9: you choose the processor cores DENIS may use for capture (Settings, Capture, or `--capture-cpus`); nothing is pinned unless you set it. See [docs/deployment.md](docs/deployment.md). |
+| Syslog input (Experimental) | Off by default: DENIS receives the log lines your switches, firewalls and Linux hosts already send (UDP, TCP, TLS), keeps them for a bounded time, shows them in a list and raises an alert when equipment reports a burst of failed sign-ins or a configuration change. Not yet run on real equipment ([syslog input](docs/syslog-input.md)) |
+| AI assistants read DENIS (MCP, Experimental) | Off by default: an assistant with a token made for it can read a fixed list of tools (open incidents, one device, recent alerts), never change anything; every call is recorded, and what leaves is stated before an administrator switches it on ([MCP](docs/mcp.md)) |
+| Looking after the computer (Experimental) | Off by default: a small separate host helper, not DENIS, can check for updates, install security updates and restart the DENIS service on the Linux computer DENIS runs on, from a fixed list of operations ([host care](docs/host-care.md)) |
+| Planned devices | Devices that are ordered but not yet on the network are kept as records of their own (a CSV import, matching to the device when it appears, a notice when one is overdue); a planned device is never counted as a device ([asset management](docs/asset-management.md#planned-devices)) |
+| Addresses of a network | Which addresses of a monitored network devices were seen with, and which are without a record (read only). |
+| Another disk | Experimental: backups, or the data, on another disk of the computer. See [docs/operations.md](docs/operations.md). |
+| Traffic page | Which device talked to which address, with the protocol, direction, source port and the name the address had in DNS; search, filter, CSV export, and the same view in a device's own window. The records are kept per site, have their own place limit (Settings, Data) and show when records were lost. See [docs/traffic.md](docs/traffic.md). |
+| Backups and restore | A backup includes the operators, MSP customers and their links, and `denis restore` puts them back (and can undo itself). The copy sent to a managing service provider never holds them, and a backup that could not include them says so in Health. See [docs/operations.md](docs/operations.md). |
+| Capture cores | You choose the processor cores DENIS may use for capture (Settings, Capture, or `--capture-cpus`); nothing is pinned unless you set it. See [docs/deployment.md](docs/deployment.md). |
 | OT protocols | Modbus, S7comm, S7comm-plus, EtherNet/IP-CIP, DNP3, BACnet, OPC UA, IEC 60870-5-104, IEC 61850 MMS (and ICCP), GOOSE and Sampled Values, PROFINET IO (passive decode; CODESYS recognised only), over IPv4 and, with `--ipv6`, IPv6. Messages split across TCP segments are followed, and IP fragments are put back together within fixed limits |
 | Mirror tunnels | Opt-in, off by default: a mirror delivered inside ERSPAN, GRE, VXLAN (AWS Traffic Mirroring, Azure vTAP) or Geneve is unwrapped and read like a normal one. Verified on hand-built frames and public sample captures only, not yet on real switches or cloud mirrors ([tunnel mirroring](docs/tunnel-mirroring.md)) |
 | VLAN-aware identity | VLAN tags (and the ERSPAN header) are read and shown per device; an address claimed from two VLANs is annotated as such, and the same MAC on several VLANs is one device, flagged and never merged |
@@ -274,22 +249,25 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Control coverage | Which devices your directory, device-management, scanning and endpoint-protection tools do and do not reach, shown per device as managed / scanned / protected, with "no match" and "not managed" kept separate, tracked over time against goals you set — see [docs/coverage.md](docs/coverage.md) |
 | One workflow for alerts, incidents and findings | Acknowledge, resolve or reopen an alert, incident or finding with a required reason, every decision written to a log; an incident's decision reaches its own alerts only, never findings or other incidents |
 | Dashboard | The home screen, everything on one page: six numbers that each open their list (open incidents, open alerts, high risk devices, findings, needs review, devices), a short summary, one **Needs attention** list in groups (an open security incident first, then faults, monitoring, data gaps and notes; at most three lines per group and seven in all), one panel of top exposures, recent alerts and findings, and the trends; a bar of New devices or Alerts raised opens that list cut to that time. Each line says how DENIS knows; an empty list says what is watched and what is not, not "all good" |
-| SNMP topology | Switch ports, LLDP neighbours, MAC-to-port physical map, over SNMPv2c or SNMPv3 (a read-only user; Cisco switches are read per VLAN). Tried on two real switches (a Cisco Catalyst and a D-Link), not per vendor. New in 4.3: any managed switch with standard SNMP can be read, and its port control is Experimental ([switches](docs/switches.md)) |
-| Network section | *Network* has, since 4.6, **Map** (zoom, search, groups, cables that DENIS marks confirmed, best guess or set by hand), **Equipment** (one table of every switch, firewall and controller, with a product-first *Add equipment*), **Service checks**, **Sign-ins**, **Configuration changes**, **Response** and a guided **Network setup** in seven steps. UniFi and Meraki controllers can show the clients they see on the map, read only (Meraki is Experimental). The **Health** page has five fixed parts: the verdict, problems grouped, one monitoring row per function (also for one that is off), this server, and background work |
-| Port health (Experimental) | New in 4.6, read only over the existing SNMP read path: per port the traffic in and out, use, errors and discards, link changes and a link that keeps changing, PoE; per switch processor, memory and restarts. 8 days of samples by default (1 to 30) and hourly figures kept 90 days by default (up to 400). Tick a link to be told when it goes down. The events are notices, never alerts. Off for the switches you already have, on for a switch added later; read by the DENIS server, not by a remote agent. Tested against a stand-in switch only, not yet on a real switch ([switches](docs/switches.md#port-health-traffic-errors-and-restarts-experimental-460)) |
-| Service checks (Experimental) | New in 4.6: a ping, a TCP port, a DNS question or a web page (HTTP or HTTPS, a `GET` without credentials, with the certificate dates), asked from the DENIS server for the hosts an administrator types. Each check is healthy, degraded, not reachable from this server or not known; a service that stops answering raises one notice, never an alert. Not run under `--passive-only`; not yet run on a customer network ([service checks](docs/service-checks.md)) |
-| Configuration changes (Experimental) | New in 4.6, off until you switch it on per device: DENIS tells you that a change was observed, never what changed or who, and stores no configuration. Cisco switches: a change, whether it was saved, a restart with unsaved changes (not yet run on a real switch). Palo Alto: a commit, and changes that wait for one. MikroTik RouterOS 7: the router's change history. Omada: the site's audit log. FortiGate and UniFi in part only (a fixed list of tables; what the controller pushes to devices). The firewall and controller reads rest on measurements in the owner's lab ([configuration changes](docs/config-changes.md)) |
-| Network sign-ins (802.1X, Experimental) | New in 4.6, off by default: DENIS receives RADIUS accounting records (RFC 2866) from your switches or your RADIUS server on a UDP port and shows who is signed in on which device, through which access device and port. DENIS is **not** a RADIUS server: it never answers a sign-in and cannot end a session from this page. First verified on a Cisco Catalyst 2960-X with FreeRADIUS (Start, Stop and Interim records); everything else is not yet run on real equipment. User names are shown to editors and administrators only ([RADIUS accounting](docs/radius-accounting.md)) |
+| SNMP topology | Switch ports, LLDP neighbours, MAC-to-port physical map, over SNMPv2c or SNMPv3 (a read-only user; Cisco switches are read per VLAN). Tried on two real switches (a Cisco Catalyst and a D-Link), not per vendor. Any managed switch with standard SNMP can be read, and its port control is Experimental ([switches](docs/switches.md)) |
+| Network section | *Network* has **Map** (zoom, search, groups, cables that DENIS marks confirmed, best guess or set by hand), **Equipment** (one table of every switch, firewall and controller, with a product-first *Add equipment*), **Service checks**, **Sign-ins**, **Configuration changes**, **Response** and a guided **Network setup** in seven steps. UniFi and Meraki controllers can show the clients they see on the map, read only (Meraki is Experimental). The **Health** page has five fixed parts: the verdict, problems grouped, one monitoring row per function (also for one that is off), this server, and background work |
+| Configuration files | An administrator stores the configuration file of a switch, firewall or controller with the equipment, encrypted, and downloads it again with the password. DENIS does not fetch it from the device and never sends one to it ([configuration files](docs/config-files.md)) |
+| Port health (Experimental) | Read only over the existing SNMP read path: per port the traffic in and out, use, errors and discards, link changes and a link that keeps changing, PoE; per switch processor, memory and restarts. 8 days of samples by default (1 to 30) and hourly figures kept 90 days by default (up to 400). Tick a link to be told when it goes down. The events are notices, never alerts. Off for the switches you already have, on for a switch added later; read by the DENIS server, not by a remote agent. Tested against a stand-in switch only, not yet on a real switch ([switches](docs/switches.md#port-health-traffic-errors-and-restarts-experimental-460)) |
+| Service checks (Experimental) | A ping, a TCP port, a DNS question or a web page (HTTP or HTTPS, a `GET` without credentials, with the certificate dates), asked from the DENIS server for the hosts an administrator types. Each check is healthy, degraded, not reachable from this server or not known; a service that stops answering raises one notice, never an alert. Not run under `--passive-only`; not yet run on a customer network ([service checks](docs/service-checks.md)) |
+| Configuration changes (Experimental) | Off until you switch it on per device: DENIS tells you that a change was observed, never what changed or who, and fetches no configuration. Cisco switches: a change, whether it was saved, a restart with unsaved changes (not yet run on a real switch). Palo Alto: a commit, and changes that wait for one. MikroTik RouterOS 7: the router's change history. Omada: the site's audit log. FortiGate and UniFi in part only (a fixed list of tables; what the controller pushes to devices). The firewall and controller reads rest on measurements in the owner's lab ([configuration changes](docs/config-changes.md)) |
+| Network sign-ins (802.1X, Experimental) | Off by default: DENIS receives RADIUS accounting records (RFC 2866) from your switches or your RADIUS server on a UDP port and shows who is signed in on which device, through which access device and port. DENIS is **not** a RADIUS server: it never answers a sign-in and the receiver changes nothing; since 4.10 a person can end one current sign-in through the RADIUS CoA connector (Experimental, off by default, not yet run on real equipment). First verified on a Cisco Catalyst 2960-X with FreeRADIUS (Start, Stop and Interim records); everything else is not yet run on real equipment. User names are shown to editors and administrators only ([RADIUS accounting](docs/radius-accounting.md)) |
 | What DENIS cannot see | A Health section: per capture interface what arrived and what was lost or unreadable, duplicate packets, networks and VLANs seen against the ones expected, traffic seen in one direction only; every row says measured, estimated or not measurable, and it never claims to see everything ([docs](docs/visibility.md)) |
-| Detection that measures itself | More than 40 detections added in 4.3 (industrial and office); every rule is timed and one that makes detection late can be paused, with a notice and an automatic resume; *This is normal* on any alert; per-rule counts of what was acted on ([docs](docs/detection-rules.md#the-rules-added-in-43-at-a-glance)) |
+| Detection that measures itself | Every rule is timed and one that makes detection late can be paused, with a notice and an automatic resume; *This is normal* on any alert; per-rule counts of what was acted on ([docs](docs/detection-rules.md#the-rules-added-in-43-at-a-glance)) |
 | Your own rules | Write a rule with several conditions in an editor on the Rules page, check it against recent data before it is on, give an exception an expiry, see what a change would have done over the last days and why a rule alerted or did not. Export, import and ten templates; counts and sequences are Experimental and off by default. An MSP can send you a set of rules: not allowed (the default), ask me, or take new rules at once (they arrive off) ([docs](docs/detection-rules.md)) |
 | Address spaces | The same address in two routing domains (VRFs) is no longer taken for one network: the spaces are declared under Settings → Capture, and an administrator can split a hardware address shared by two devices ([docs](docs/concepts.md#what-a-device-is-site-vlan-mac)) |
 | Lists that update themselves | The shipped lists (known-bad domains, dynamic-DNS suffixes and others) can be refreshed from the update repository; off by default, signed and checked before use |
 | Not managed, and one history per device | *Not managed by any tool* lists what no management tool covers; each device has a timeline of its addresses, ports, alerts and responses, and DENIS can say who had an address at a given time |
 | Site administrators and API tokens | An administrator limited to some sites manages only those sites; API tokens have areas, expiry, rotation and an acts-as mode ([API](docs/api.md#api-tokens-for-scripts-and-integrations)) |
 | IP enrichment | Country (flag), city, ASN, AS organisation, reverse-DNS hostname for any public IP (Alerts, Events, Recent connections, IP history) — local GeoIP (DB-IP Lite, auto-updated, or your own MMDB), never sent to a third party |
-| Vulnerability & EOL findings | Live CISA/NVD known-exploited feed (+ EPSS score) and end-of-support dates, matched per device — both refreshed weekly by default; your own custom CVEs |
+| Vulnerability & EOL findings | Live CISA/NVD known-exploited feed (+ EPSS score) and end-of-support dates, matched per device — refreshed by default (exploited list daily, support dates weekly); your own custom CVEs |
 | Threat intelligence | abuse.ch Feodo Tracker, ThreatFox and URLhaus, Spamhaus DROP and ASN-DROP, the Tor exit-node list — each an opt-in, named source on a match, with known-bad domains matched against what devices look up (ThreatFox needs a free abuse.ch key, entered in Settings); your own list too |
+| Order of work | *Findings → Order of work* sorts what is open into fix first, verify, plan and confirm fixed, each row with the facts that put it there ([docs](docs/concepts.md#order-of-work)) |
+| Quiet targets (Experimental) | Off by default: name an address no device has, or a port nothing should use, and DENIS tells you when somebody asks for it. It answers nothing and never starts an action because of it ([quiet targets](docs/quiet-targets.md)) |
 | Certificates & web pages | Opt-in: TLS certificate (expiry, self-signed, weak protocol/cipher) and HTTP page title on already-open ports of your own devices — findings for an expired, expiring, self-signed or weak-TLS certificate |
 | Remediation tracking | Assign a finding or exposure to a person, a due date, a linked Jira/ServiceNow ticket; DENIS confirms the fix itself (rescan, or no further contact while the device stays online) and watches for 30 days in case it comes back |
 | Connection stability test | One-click, 10-20s test of packet loss, jitter and latency over this browser's link to DENIS and DENIS's own link to your gateway or the internet — rated for browsing, a video call, and 1080p/4K streaming, with a note on whether DENIS's own activity was the cause |
@@ -307,10 +285,10 @@ customers ([quick start](docs/quickstart.md), [detection rules](docs/detection-r
 | Multi-tenancy | Separate customers on one installation — own database, detector and console each, nothing reachable across them; MSP operator accounts; export/import a customer as a standalone database |
 | Port control (NAC) | Optional, administrator-confirmed: disable one switch access port at a time on a switch DENIS already monitors over SNMP (v2c or v3), with a preview, a reason, a password and one-click undo. Trunk, EtherChannel, management and CDP-neighbour ports are refused. DENIS does not act on its own unless you switch on automatic enforcement (experimental, off by default) |
 | Enforcement connectors | Settings → Response policy: 22 connector kinds in the code, all wired (SNMP, FortiGate, Palo Alto, UniFi, Meraki, TP-Link Omada, Cisco Catalyst 9800, Check Point, SonicWall, WatchGuard, Juniper, Proxmox, Hyper-V, VMware NSX, OPNsense, RADIUS CoA, AWS, Azure, MikroTik, Cisco ASA, Cisco FTD through FDM and through FMC). Any number of instances per kind. Block a device, block one flow, quarantine, switch a port off or end sessions, where the device can, through the **Respond…** menu of a device, an incident or a flow: a plan dialog shows the action in full before it runs, with a duration, and every action can be released. Every action goes through one safety path with a kill switch, an hourly limit, a preview, per-action permissions and a ledger of what DENIS changed. The dialog names the few responses that can work for this device and why one is recommended. Validated on real equipment (per action, see [Enforcement](docs/enforcement.md)): a Cisco Catalyst 2960-X over SNMP, FortiGate, Palo Alto, MikroTik, UniFi and TP-Link Omada; verified in a vendor sandbox or a lab account: Cisco Catalyst 9300 and 9200CX, Cisco FTD through FDM and through FMC (virtual) and AWS. **Experimental:** every other connector and action (among them MikroTik Wi-Fi, Cisco Catalyst 9800 and Azure) is labelled *Experimental*, has not been verified on real equipment (MikroTik Wi-Fi was tried once under a CAPsMAN: a block by MAC logged the client out) and cannot act until an administrator switches on the lab setting. By default a person decides every action; automatic enforcement by marked policies, and on top of it Autopilot blocking, are separate, off-by-default, experimental switches ([enforcement](docs/enforcement.md)) |
-| Console looks | Three selectable looks — Triage (the default), Scope and Clipboard — each in light and dark, chosen under My account; new in 4.1: a refreshed palette, corner radius and fonts, the fonts shipped inside the program |
+| Console looks | Three selectable looks — Triage (the default), Scope and Clipboard — each in light and dark, chosen under My account; the fonts are shipped inside the program |
 | Documentation | Built into the console and served by the program itself, with a search box |
 | Language | Per-account, not per-browser: your chosen language follows you to any device you sign in from |
-| PostgreSQL & high availability | PostgreSQL as a complete, selectable backend (every store method ported) in addition to the default SQLite; with it, two DENIS nodes can share one database and fail over leadership in about two seconds if the active one goes down (measured on one machine and in a local fault lab). A write from a node that is no longer the leader is refused by the database, and channel messages go through a durable queue, at least once. Tenants can live on PostgreSQL too. The pair, the fence and tenants on PostgreSQL are Experimental in 4.4 and not yet run on a managed PostgreSQL service (that run is still to do). Off by default, for installations that specifically need it |
+| PostgreSQL & high availability | PostgreSQL as a complete, selectable backend (every store method ported) in addition to the default SQLite; with it, two DENIS nodes can share one database and fail over leadership in about two seconds if the active one goes down (measured on one machine and in a local fault lab). A write from a node that is no longer the leader is refused by the database, and channel messages go through a durable queue, at least once. Tenants can live on PostgreSQL too. The pair, the fence and tenants on PostgreSQL are Experimental and not yet run on a managed PostgreSQL service (that run is still to do). Off by default, for installations that specifically need it |
 | White-label branding | Your product name, logo, accent colour, default theme, default language and sign-in message, also on printed reports (Settings, Branding; per customer when you run several) |
 | Authentication | Roles, per-site access, passkeys (WebAuthn, optionally passkey-only), authenticator apps (TOTP), OIDC single sign-on, Argon2id, lock-outs, audit log, built-in HTTPS |
 | Data retention | Events, alerts and trend samples pruned after a period you set (Settings → Data); the register itself is never pruned |
@@ -332,7 +310,7 @@ Only what is actually implemented is listed above — see [ROADMAP.md](ROADMAP.m
 
 DENIS is security software; its own trustworthiness matters. Here is the honest state, not a marketing gloss.
 
-**Verified today:** about 10,000 unit and integration tests and an end-to-end replay of a simulated industrial network
+**Verified today:** more than 12,000 unit and integration tests and an end-to-end replay of a simulated industrial network
 through the whole pipeline; fuzz tests of every parser; `cargo audit` clean; a master and agent talking over HTTP;
 the UI exercised in a browser (sign-in, forced password change, editing, users, OT, topology, trends, reports); a
 real Linux server running DENIS as a permanent `systemd` service, including a real one-click self-update (backup,
@@ -370,7 +348,7 @@ Ollama instance.
   only with hand-built frames and integration tests, not real ICMPv6/NDP traffic or a real raw-socket
   send. Real IPv6 alert-noise data may also show the scoring wants IPv6-specific tuning (see
   [docs/concepts.md](docs/concepts.md#ipv6-optional)).
-* PostgreSQL and high availability (Experimental since 4.4, still in 4.8): built and tested with PostgreSQL 16 in containers, with two
+* PostgreSQL and high availability (Experimental): built and tested with PostgreSQL 16 in containers, with two
   processes on one machine and in a local fault lab (a Patroni cluster) — not yet run on two real
   machines, nor on a managed PostgreSQL service (that run is still to do). Two lab scenarios (a half-open link to the database) are fixed but still
   to confirm in the lab. Tenants on PostgreSQL are built but not measured with 10, 50 or 100 tenants.
@@ -382,10 +360,10 @@ Ollama instance.
   verified is labelled Experimental and is off until an administrator switches on the lab setting. By default every action is an administrator's decision; automatic enforcement
   by policies and Autopilot blocking are experimental, off by default and each switched on separately (see
   docs/enforcement.md).
-* The parts of 4.4 labelled Experimental (three of the twelve new detections, counts and sequences in your own rules, two
+* Other parts labelled Experimental (three detections of 4.4, counts and sequences in your own rules, two
   servers on one PostgreSQL database and customers in PostgreSQL) have not been run on a real production network; the page
   that describes each one says what was tested.
-* The parts of 4.6 labelled Experimental: port health has not been read from a real switch, service checks have not run on
+* Port health, service checks, configuration changes and network sign-ins (Experimental): port health has not been read from a real switch, service checks have not run on
   a customer network, the Cisco configuration time stamps have not been read from a real switch, and RADIUS accounting has
   been verified from one switch model only (a Cisco Catalyst 2960-X with FreeRADIUS); each page says what was tested.
 * Autopilot (experimental): not yet run for a shadow week on a real network, not yet through real phone round
@@ -489,46 +467,10 @@ commercial license (commercial licenses are issued individually and free of char
 
 ## Roadmap
 
-A single priority-ordered list of what's missing and planned: see [ROADMAP.md](ROADMAP.md). 4.1.0 brought the
-enforcement actions on all 20 connector kinds then in the program, the automation levels and Autopilot (experimental), and remote
-management of customers' installations from an MSP console (off until a customer pairs; see
-docs/msp-management.md). Multi-tenancy shipped in 3.3.0; PostgreSQL and high availability, and the first 16
-enforcement connectors, in 4.0.0. 4.1.1 added a static Linux program for Alpine and any Linux, OpenRC support and fixes;
-4.1.2 added IP fragment reassembly for industrial protocols; 4.1.3 the fixes of the next code review; 4.1.4 the Network
-page, gateway detection, the new Respond menu and the first validation on real equipment (Cisco). 4.2 added the Respond menu
-that knows the path, verified actions on FortiGate, Palo Alto, MikroTik and UniFi (see Enforcement) and a fuller network map;
-4.2.1 an OpenAPI description and a ready-made PostgreSQL build. 4.3.0 added more than 40 detections, detection that
-measures itself, the *What DENIS cannot see* page, *This is normal*, a new Network section, any managed switch over standard
-SNMP (Experimental for control), UniFi and Meraki client reading, site administrators and scoped API tokens.
-4.4.0 shows where a device is plugged in (access points and switches under their controller, virtual machines under their host),
-adds the TP-Link Omada, MikroTik Wi-Fi and Cisco Catalyst 9800 connectors (Experimental), address spaces, one Respond dialog,
-twelve more detections, your own rules with several conditions, rules an MSP can send you, a durable queue for alerts and notices,
-a data key per customer with rotation, a Start page, one-line enrolment of agents and licensing by devices seen in the last
-30 days. Its PostgreSQL work (a write fence for the old leader, tenants on PostgreSQL) is Experimental and not yet run on a
-managed PostgreSQL service; the limits are in [docs/updates.md](docs/updates.md#known-limits-in-440) and
-[docs/high-availability.md](docs/high-availability.md).
-4.5.0 added alerts and blocks on visited domains and URLs, threat lists and a review of the whole code for state problems.
-4.5.1 to 4.5.3 are review releases: safer extension and release of blocks, a return to the previous version after a failed
-update that is stricter, an update that is confirmed by health instead of a timer, revoked tokens that stay revoked after a
-restore, and a stop of the service that saves its last window (see [CHANGELOG.md](CHANGELOG.md)).
-4.6.0 adds port health, service checks, configuration change tracking and network sign-ins from RADIUS accounting (all
-Experimental), the *Needs attention* list, the new Network menu and Health page, one setup guide, safer updates (a copy before
-the migration, a compatibility floor, automatic responses held until the update is confirmed), remote sites that keep their data
-while the master is away and a master that no longer loses a batch processed only in part, and the fixes of a large code review.
-4.7.0 seals the single sign-on client secret at rest (a one-way change for older versions on such a database), puts a
-threat list that blocks by itself through a trial first, retires the old block request of connectors (what it made can
-still be released), keeps a durable receipt for each change an MSP makes, ends timed actions at the second they are due,
-and moves every connector kind onto one path, with the fixes of the whole-code audit of 4.6.2 and further hardening.
-4.8.0 added the large device window, traffic judged by the time it was captured, protocols recognised by their content, planned
-devices and AI visibility. 4.9.0 adds the Traffic page, backups that include the operators and MSP customers with a restore
-command, tunnel alerts that say how a tunnel was recognised, a choice of processor cores for capture, and a more careful
-release of blocks. 4.10.0 adds how a remote-access tool or tunnel was recognised, the connections kept with an alert in more detail,
-fewer repeated alerts, a page of the addresses seen in each network, and (Experimental) backups and data on another disk and ending one
-RADIUS network sign-in. 4.10.1 is mostly security and reliability fixes, especially in blocking and releasing on network
-equipment (where DENIS cannot read the result back, it says so), with clearer map, switch and device views, a faster incident
-list and more demo data; read "Before you upgrade" in the [changelog](CHANGELOG.md) first.
+What is missing and planned is in [ROADMAP.md](ROADMAP.md); what each release brought is in the [changelog](CHANGELOG.md).
+
 Next, without a version number yet: synthetic scale measurements up to 25,000 devices and a test round on real equipment
-for every connector kind; the rest of 802.1X access control and storing configurations with their differences come later
+for every connector kind; the rest of 802.1X access control, and fetching configurations from the equipment and comparing them, come later
 (ROADMAP.md, "Future releases"). Still owed before a
 commercial launch: an independent penetration test and verification on real equipment, listed in ROADMAP.md. A
 packaged Windows collector, Qualys import and SAML are also open. OIDC single sign-on is built, but its exchange with an

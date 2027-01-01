@@ -99,7 +99,9 @@ and vsys counts as one: their blocks are DENIS's to each other, never foreign, n
 a commit: a dynamic group is a set of addresses and cannot express a single flow. **Block a connection, and every method that
 commits (the static block and quarantine groups), says on its card in the Respond dialog and in the plan dialog that it needs a
 commit and takes minutes on a PA-220, and points to *Block device* with the dynamic group (no commit, seconds) for fast
-containment (4.2).**
+containment (4.2).** Since 4.11.0 *Block connection* carries "(commit, can take minutes)" in its name like the others. The
+release of such an action needs a commit too and takes as long; the release dialog and the list of active responses say so
+while the action is applied or removed.
 
 **Residual risk.** A tag is a name: anyone with the API can register or remove `denis-blocked-<id>`. DENIS notices it on its
 next check and never removes a tag it did not register. When DENIS finds its lost tag there again from someone else, the

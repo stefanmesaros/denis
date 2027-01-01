@@ -244,7 +244,8 @@ confirmar el cambio). Las líneas indican:
 * el dispositivo: su nombre, el nombre de host que DENIS aprendió en su red, su dirección IP y su dirección MAC;
 * para un flujo o una dirección fuera de su red: la dirección, su nombre DNS inverso, su país (una bandera y el código de país en
   los mensajes de chat y push, el nombre del país en correo y tickets) y el propietario de la red. Proceden del enriquecimiento
-  de IP que DENIS ya guarda (Ajustes → Captura → IP enrichment): el envío de un mensaje nunca espera una consulta, y una
+  de IP que DENIS ya guarda (Ajustes → Captura → Inteligencia de red): el envío de un mensaje nunca espera una
+  consulta, y una
   dirección interna nunca se consulta. Un nombre inverso que todavía no se conoce se pide en segundo plano (como máximo 30
   direcciones por minuto, solo cuando el DNS inverso está activado), así que puede faltar en el primer mensaje;
 * el cortafuegos o switch, la hora de fin, quién lo hizo (una persona, una política de automatización, Autopilot o la
@@ -403,7 +404,8 @@ cambiarlo.
   alertas sobreviven a un reinicio y a una caída de hasta 24 horas, y cada solicitud lleva una `Idempotency-Key` y una cabecera
   `X-Denis-Event-Id` (el cuerpo no cambia). Como los canales, calla durante el modo de mantenimiento y para un dispositivo
   silenciado. La opción `--webhook-volatile` (la cola en memoria de la 4.3)
-  no hace nada desde la 4.10.1 y se elimina en la próxima versión.
+  no hace nada desde la 4.10.1. La 4.11.0 todavía la acepta; una versión posterior la eliminará, así que quítela de
+  las opciones del servicio.
 * [Exportación a SIEM (CEF/LEEF/JSON) y OpenObserve](export.md) para SIEM y plataformas de registros: tiene su propio flujo
   de **Incidentes** aparte, junto a la agrupación por canal de arriba.
 * [Incidentes](incidents.md): cómo se agrupan las alertas relacionadas en primer lugar, y qué significa la prioridad de un
@@ -453,7 +455,7 @@ El cuadro de diálogo de la alerta lo muestra en **Evidencia** como **Conexiones
 |---|---|
 | `recorded` | hay al menos uno en el registro |
 | `none_found` | DENIS registró toda la ventana y no hay ninguno |
-| `cannot_tell` | no se encontró ninguno, pero puede que se haya pasado por alto: el historial empieza más tarde (`history_starts_later`), se perdieron registros (`records_lost`, con las horas y los motivos), el dispositivo tenía más de 20.000 líneas y solo se buscó en las más recientes (`search_cut`), la alerta vino de un agente, cuya configuración de captura esta consola no conoce (`agent_capture_not_known`), o la alerta tiene fecha futura (`clock_ahead`) |
+| `cannot_tell` | no se encontró ninguno, pero puede que se haya pasado por alto: el historial empieza más tarde (`history_starts_later`), no hay ninguna conexión guardada (`no_history`), se perdieron registros (`records_lost`, con las horas y los motivos), el dispositivo tenía más de 20.000 líneas y solo se buscó en las más recientes (`search_cut`), la alerta vino de un agente, cuya configuración de captura esta consola no conoce (`agent_capture_not_known`), o la alerta tiene fecha futura (`clock_ahead`) |
 | `not_recorded` | no se estaba registrando nada cuando se creó el registro: las líneas de conexión están desactivadas, sin confirmar, sin decidir o en pausa (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), esta consola no cuenta flujos (`flows_off`), el DNS pasivo está desactivado (`passive_dns_off`) o la alerta no tiene dirección (`no_address`) |
 
 Si el registro estaba activado se lee cuando se crea el registro, dos minutos después de la alerta; un cambio de interruptor
@@ -534,4 +536,4 @@ Explicaciones que antes aparecían en las pantallas de la consola. La consola mu
 * Activado (recomendado): lo rutinario, como una dirección nueva de un proveedor que un dispositivo ya usa, se guarda como sucesos silenciosos, se cuenta en el resumen diario y nunca se envía, en lugar de convertirse en alertas. No se elimina nada, y los sucesos de riesgo (coincidencias con la lista de amenazas, DHCP no autorizado, escaneos de puertos, escrituras industriales y similares) nunca se mantienen en silencio. Desactivado: cada suceso se genera como alerta, como antes.
 * Desactivado de forma predeterminada. Cuando está activado, una alerta baja sin confirmar que no ha vuelto a ocurrir (mismo dispositivo, mismo tipo, mismo proveedor) durante el número de días elegido la confirma el sistema, queda anotada en su historial como cerrada automáticamente y se puede deshacer. Las alertas medias y altas, los tipos de riesgo y las alertas de un incidente abierto nunca se cierran así.
 
-<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->
+<!-- source-sha256: f6859243ad444a968c09384459d6ab71ac66becf8ac7772d1aaa06535f820140 -->

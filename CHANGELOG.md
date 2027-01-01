@@ -6,6 +6,54 @@
      paths, rule or file names, or internal groundwork. Below it is the full technical record, kept
      here only. tools/pre-release.sh checks this. -->
 
+## 4.11.0
+
+Before you upgrade (details in the changelog):
+
+- Make a backup first. The database changes, and an older version does not open it without the steps in the documentation.
+- MSPs: update your own console first, then the customers and agents. New pairings need the current invitation code, and the command that adds a customer now prints it.
+- If an MSP manages your DENIS with Full access, it can read stored equipment configurations, with the passwords in them.
+
+Also new:
+
+- Store the configuration files of switches, firewalls and controllers with your equipment, encrypted.
+- Vulnerabilities are checked against the whole CISA list of exploited ones, carry an EPSS score and are sorted into an order of work.
+- AI servers that say what they are (today Ollama) become findings.
+- Quiet targets (Experimental, off): be told when somebody asks for an address or a port that nothing should use.
+- DNS, MySQL, PostgreSQL, SOCKS, RADIUS and BitTorrent are recognised by what is in the packets, not by the port. A new BitTorrent rule is off until you switch it on.
+- Post-quantum encryption between the console, agents, the MSP link and downloads, and a view of how each connection is protected.
+- Releases carry a second, post-quantum signature. This version checks it and says the result; it does not require it yet.
+- Backups can be encrypted with a passphrase you choose.
+- On PostgreSQL, blocks and the overview of an MSP technician work again.
+- Many fixes from reviews of the whole program.
+
+## 4.10.2
+
+Before you upgrade (details in the changelog):
+
+- If you use the DENIS host helper, run install.sh again: a part of the fixes is in the helper.
+- Moving a tenant to PostgreSQL stops when the file of a customer is missing. Add --without-missing if that is intended.
+
+Also new:
+
+- Security hardening in signing in, saved secrets, agents and updates.
+- Backups: a new MSP server gets the newest backup at once, and a schedule that cannot be read deletes nothing.
+- An uploaded certificate must be valid now.
+- A planned update is not installed earlier by automatic updates.
+- Fewer wrong or doubled alerts, and each alert names the connection it is about.
+- The overload notice comes only when traffic was really lost.
+- An older zone or policy version is not restored over changes made meanwhile.
+- Acknowledge all reaches every alert you may change.
+- Health says when a network card refused promiscuous mode, so a mirror port on it shows almost nothing.
+- A daily Autopilot briefing that no channel took is sent again within 24 hours.
+- Linking the interfaces of one device goes on also when thousands of address conflicts are open.
+- Reports of one site count all its alerts, and digests are right on the days the clocks change.
+- Merging devices keeps an edit made at the same moment.
+- A device of several interfaces is shown and acted on where it is live now.
+- The device list marks a device with an active response; a click leads to the row where it can be released.
+- DNS is no longer shown as OpenVPN, and QUIC no longer as the industrial protocol FINS. Update your agents.
+- An open address conflict refuses a block only when it is about the address or device being blocked.
+
 ## 4.10.1
 
 Before you upgrade (details in the changelog):

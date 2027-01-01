@@ -114,7 +114,14 @@ Erstellen der Datei waren; gehen Sie sie also durch, wenn seither eines abgescha
 Agenten eines importierten Kunden muss das vorhandene Token mit dem Präfix des Mandanten neu geschrieben werden
 (`dat_<id>_…` statt `dat_…`): Token werden als Hash gespeichert, DENIS kann das also nicht für Sie tun.
 
-**Einen Mandanten entfernen.** Stoppen Sie zuerst DENIS (der Befehl lehnt ab, solange es läuft). `denis tenant delete acme --yes` entfernt die Registrierung (Konsolen-Hostnamen, Limits, Operator-Mitgliedschaften) und benennt die Datenbankdatei des Mandanten in `acme.db.deleted` um; löschen Sie diese Datei selbst, wenn Sie sicher sind. Auf einer PostgreSQL-Installation (`--database-url`, Experimentell) löscht es Schema und Rolle des Mandanten mit allem darin, endgültig. `default` kann nicht gelöscht werden. Seit 4.10.1 werden auch die Ordner des Mandanten umbenannt (seine Backups und die seiner Agenten, an jedem Ort für Backups), in `acme.deleted-<time>`; ein Ort, dessen Platte nicht da ist, wird genannt und bleibt Ihnen zum Aufräumen. Die Löschung steht im Audit-Protokoll der Installation (`tenant.delete`).
+**Einen Mandanten entfernen.** Stoppen Sie zuerst DENIS (der Befehl lehnt ab, solange es läuft). `denis tenant delete
+acme --yes` entfernt die Registrierung (Konsolen-Hostnamen, Limits, Operator-Mitgliedschaften) und benennt die
+Datenbankdatei des Mandanten in `acme.db.deleted` um; löschen Sie diese Datei selbst, wenn Sie sicher sind. Auf einer
+PostgreSQL-Installation (`--database-url`, Experimentell) löscht es Schema und Rolle des Mandanten mit allem darin,
+endgültig. `default` kann nicht gelöscht werden. Seit 4.10.1 werden auch die Ordner des Mandanten umbenannt (seine
+Backups und die seiner Agenten, an jedem Ort für Backups), in `acme.deleted-<time>`; ein Ort, dessen Platte nicht da
+ist, wird genannt und bleibt Ihnen zum Aufräumen. Die Löschung steht im Audit-Protokoll der Installation
+(`tenant.delete`; eine, die auf halbem Weg fehlschlug, ist `tenant.delete_failed`, 4.11.0).
 
 Wenn Durchsetzungsaktionen des Mandanten auf seinen Geräten noch in Kraft sind (Sperren, Quarantänen, Ports), hebt
 DENIS sie nie mehr auf, sobald der Mandant weg ist; deshalb hält der Befehl seit 4.10.1 an und lässt Sie wählen:
@@ -269,7 +276,8 @@ mehr funktioniert, aber dann beginnen diese Grenzen zu zählen.
   neu gestartet ist. Prüfen Sie das Protokoll nach jedem Start und nach jeder Aktualisierung. Das vor einer Aktualisierung
   automatisch erstellte Backup deckt die Datenbank **jedes** Mandanten ab, und ein automatisches Rollback stellt alle wieder her
   (die neueren Dateien werden daneben aufbewahrt), sodass das alte Programm nie auf eine Datenbank trifft, die es ablehnt.
-* **Geteilte Begrenzer.** Das Tor für Passwortprüfungen (Argon2) und die Drosselung bei falschen Agenten-Token (je
+* **Geteilte Begrenzer.** Das Tor für Passwortprüfungen (Argon2; höchstens vier Prüfungen gleichzeitig, ein Platz
+  freigehalten für bereits angemeldete Personen) und die Drosselung bei falschen Agenten-Token (je
   Quelladresse) werden geteilt, sodass die Anmeldeflut oder das Token-Raten eines Mandanten einen anderen verlangsamen oder
   aussperren kann. Die Agentenaufnahme selbst hat je Mandant Anwendungssperren, Gleichzeitigkeit, Anfragerate und
   Backup-Kontingent (oben).
@@ -331,4 +339,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen abgedruckt waren. Die Kon
 * Eine Zeile pro Standort (Geräteanzahl, offene Warnungen, letzter Bericht). Nützlich, sobald Sie mehr als ein paar Standorte verwalten — ein MSP mit mehreren Kunden oder ein Unternehmen mit mehreren Niederlassungen.
 * Wie viele hochgeladene Backups jedes Kunden diese Installation behält: zuerst das neueste jedes Tages, dann weitere (4.10.1); was über die Zahl hinausgeht, wird automatisch entfernt. Nur relevant, sobald Kunden hier Backups hochladen.
 
-<!-- source-sha256: c90cd1460945bb6e14a769fea5fba2d8e9d3fee8aa26b276112091ce16857bf6 -->
+<!-- source-sha256: 06dc3c4fe1def62abd29c6267f03325951e8c8cb79858a37d12a60e282a145be -->

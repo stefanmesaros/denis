@@ -123,6 +123,12 @@ de la fenêtre ; pour les autres alertes, l’heure de capture jusqu’à laquel
 
 Un flux d’entrée est signalé quand au moins 1 % de ses paquets sont touchés, et au moins 100 trames.
 
+## Mode promiscuous refusé
+
+Quand le pilote d’une interface de miroir refuse le mode promiscuous, DENIS n’y voit que les diffusions et le trafic de son propre
+ordinateur, et Santé le dit (4.11.0). Utilisez une autre carte réseau ou, pour une machine virtuelle, autorisez le mode promiscuous sur
+son commutateur virtuel.
+
 ## Délestage en réception
 
 Une carte réseau avec délestage en réception (GRO ou LRO) fusionne plusieurs paquets en une seule grande trame avant que DENIS
@@ -247,4 +253,4 @@ avertit quand il est silencieux depuis plus de 15 minutes.
 réseaux, les VLAN, les constats avec leur texte, leurs valeurs et le lien vers ce guide, ainsi que l’historique. Un jeton
 a besoin du domaine Réseau pour le lire.
 
-<!-- source-sha256: 026d88d28c7d271cee70b384e6e2d095e10d4ab1a0e28b5184acf64c0a236796 -->
+<!-- source-sha256: 9eb00ec57570d3c1d1a9f9fb982b0928ddd62268198ce402a0ff58aed945897d -->

@@ -90,7 +90,7 @@ vuelva a alcanzar.
 Toda alerta, o grupo de alertas relacionadas sobre un dispositivo, va a uno de estos:
 
 1. **Avisar ahora**: un mensaje a su teléfono, en un minuto aproximadamente.
-2. **Resumen diario**: un mensaje al día a la hora de su resumen (08:00 de forma predeterminada). Cubre el tiempo desde el resumen anterior (al menos 24 horas, como máximo 7 días), así que un resumen tardío o perdido no omite nada.
+2. **Resumen diario**: un mensaje al día a la hora de su resumen (08:00 de forma predeterminada). Cubre el tiempo desde el resumen anterior (al menos 24 horas, como máximo 7 días), así que un resumen tardío o perdido no omite nada. Uno que ningún canal aceptó se envía de nuevo dentro de las 24 horas siguientes, a los cinco minutos y después con menos frecuencia.
 3. **Informe semanal**: una sección del informe semanal.
 4. **Archivada**: confirmada con un motivo, visible y reversible (solo con el archivado automático activado, vea abajo).
 
@@ -407,4 +407,4 @@ debe pasar por alto. Nunca comparta una exportación real tal cual: quite antes 
 aprobación, [API](api.md) para las rutas `/api/autopilot`, [Reglas de detección](detection-rules.md)
 para las excepciones y las reglas que generan las alertas.
 
-<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->
+<!-- source-sha256: 8469d80c4a6d2d5ef0e87f4c0feb91fe427003cf6a6b369a7e5e3adc08e59086 -->

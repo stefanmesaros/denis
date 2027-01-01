@@ -136,7 +136,8 @@ así que no dice nada sobre el destino.
 Una comprobación es un sondeo activo, y DENIS mantiene el tráfico activo lejos del equipo industrial. Una comprobación se
 trata como industrial, y queda **retenida**, cuando (verificado):
 
-* su dirección de destino pertenece a un dispositivo que DENIS identificó como industrial, o
+* su dirección de destino pertenece a un dispositivo que DENIS identificó como industrial (cuando varios dispositivos
+  tienen ahora la dirección, basta uno de ellos), o
 * el nivel Purdue del propio dispositivo, o el de su zona, es 3 o inferior (el nivel 3.5 no es industrial según esta
   regla), o
 * la instalación se arrancó con `--profile ot --active` (entonces toda comprobación es industrial; con `--profile ot` sin
@@ -265,4 +266,4 @@ límite inferior de 30 segundos un servidor pequeño (mejor estimación, no medi
 sistema de prevención de intrusiones al ping, a la conexión TCP y a la petición `DENIS-check` (vea
 [Herramientas de seguridad que pueden marcar a DENIS](security-tools.md)).
 
-<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->
+<!-- source-sha256: 2a91d47e9b1ba0d1537b33d2b8c66d9df8006041f35351e38c60d965159313be -->

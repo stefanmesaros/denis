@@ -23,7 +23,8 @@ denis run --profile ot --iface eth1
 * **Iba počúvanie.** Žiadny ARP sweep, ping ani sken portov (pridajte `--active`, ak chcete povoliť *pomalý* ARP
   sweep, s odstupom 50 ms na adresu).
 * **Analýza prevádzky zapnutá**: priemyselné protokoly sa dekódujú a zostavuje sa komunikačná matica.
-* V *každom* profile sa zariadenia identifikované ako priemyselné (podľa protokolu, výrobcu alebo typu) **nikdy
+* V *každom* profile sa zariadenia identifikované ako priemyselné (podľa protokolu, výrobcu alebo typu; okno
+  zariadenia to od 4.11.0 hovorí aj s dôvodom) **nikdy
   nepingujú ani neskenujú**, a ani zariadenie, ktorého typ správca v registri nastavil na priemyselný (PLC, HMI, RTU
   a ostatné; od 4.7.0 od chvíle, keď sa uloží v konzole, jednou úpravou, hromadnou úpravou alebo importom; inak do
   minúty; kým DENIS po štarte tie typy raz neprečíta, žiadne zariadenie z registra sa nepinguje ani neskenuje).
@@ -72,7 +73,8 @@ rozhoduje, čo uvidíte**:
   prechádza smerovačom iba v neobvyklých zostavách.
 * GOOSE sa dekóduje predvolene vždy, keď je zapnuté OT dekódovanie (má malú rýchlosť). **Sampled Values sú predvolene
   vypnuté**: každý prúd posiela asi 4 000 rámcov za sekundu a procesná zbernica nesie 10–30 prúdov. Zapnite ich v
-  *Nastavenia → Zachytávacie rozhrania → Rozšírené → IEC 61850 Sampled Values* (alebo začnite s `--ot-sv`); zmena sa
+  *Nastavenia → Zachytávanie → Sieťové rozhranie → Rozšírené → IEC 61850 Sampled Values* (alebo začnite s `--ot-sv`);
+  zmena sa
   uplatní po reštarte. DENIS potom číta najviac jeden rámec na prúd za sekundu, ale zachytávacie rozhranie dostáva
   stále každý rámec, takže kolektor naň nadimenzujte.
 * Rámce s VLAN tagom (bežné pri GOOSE a PROFINET) sa prijímajú. Ktoré rámce sa na danej sieťovej karte dostanú do
@@ -105,7 +107,7 @@ Dekódované pasívne (nikdy sa nič neposiela):
 | IEC 60870-5-104 | 2404 | príkazy (typy 45–64), synchronizácia času, reset | – |
 | Omron FINS (iba UDP) | 9600 | čítanie/zápis pamäte/oblasti parametrov/programu, **zápis/vymazanie oblasti programu** (riadiaci príkaz od 4.3), **vynútené nastavenie/zrušenie (forced set/reset)** (od 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | iba protokol a relácia (pozri nižšie) | – |
-| MQTT | 1883 | PUBLISH (zápis), SUBSCRIBE (čítanie) | – |
+| MQTT | 1883 | PUBLISH od klienta (zápis; to, čo broker posúva odberateľovi, ním nie je), SUBSCRIBE (čítanie) | – |
 | CoAP | 5683 | GET (čítanie), POST/PUT/DELETE (zápis) | – |
 | KNXnet/IP | 3671 | iba protokol a druh správy (pozri nižšie) | – |
 | LLDP, CDP | linková vrstva | – | názov/popis systému, port, schopnosti |
@@ -549,4 +551,4 @@ rozšírenia výrobcu. Tieto časti súboru sa iba skontrolujú na správnu form
   nástroj, sa oplatí nahlásiť. Poznámky, ktoré DENIS o súbore vypíše (duplikáty, adresa, ktorá nie je adresa, adresa
   pre riadiaci blok, ktorý IED nemá), sa zobrazujú pod importom.
 
-<!-- source-sha256: 831f6ea77d886721b20b9acfe1695056aecb69dc9d60b5e90f7c6ec605487839 -->
+<!-- source-sha256: df92a41289c13ec91dff521ce06ff5041fcbb7ac7c372cb3c41df57cb45f6ae7 -->

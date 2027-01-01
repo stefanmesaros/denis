@@ -36,7 +36,7 @@ Was DENIS mit Tags tut:
   Gerät**, gekennzeichnet mit „mehrere VLANs: prüfen, ob es ein einzelnes Gerät ist“ (ein Gateway, Router oder Layer-3-Switch wird
   nie gekennzeichnet: Er hat eine Schnittstelle in jedem VLAN). Von einem doppelt getaggten Frame wird nur der äußere Tag gelesen.
   Siehe [was vermerkt wird und was nicht zusammengeführt wird](#vlans-in-41-was-vermerkt-wird-und-was-nicht-zusammengeführt-wird).
-  (Die SNMP-Daten des Switches geben weiterhin das VLAN jedes Geräts an, siehe Einstellungen > Switches.)
+  (Die SNMP-Daten des Switches geben weiterhin das VLAN jedes Geräts an, siehe *Netzwerk → Ausstattung*.)
 
 Linux gegenüber macOS und Windows: Viele Netzwerkkarten unter Linux entfernen den äußersten 802.1Q-Tag, bevor der Frame die
 Mitschnittbibliothek erreicht, sodass der Kernel-Filter einen ungetaggten Frame sieht. Unter macOS, mit Npcap unter Windows und
@@ -82,12 +82,15 @@ Mirror sie trägt.
 
 Jede Mitschnittquelle (die Hauptschnittstelle, jedes `--mirror-iface`) zählt ihren eigenen Verkehr, und die Zählungen werden
 **addiert**. Zwei Quellen, die dieselben Pakete sehen (eine Switch-Sitzung auf zwei NICs gespiegelt, ein TAP und ein SPAN
-derselben Verbindung, ein auf zwei Schnittstellen zugestelltes ERSPAN), zählen daher jedes Byte zweimal. DENIS entfernt die
-Duplikate in 4.1 nicht. Es schätzt die Überlappung: Stimmen die größten Konversationen zweier Quellen in den Bytes (auf 10 %) in
+derselben Verbindung, ein auf zwei Schnittstellen zugestelltes ERSPAN), zählen daher jedes Byte zweimal. Standardmäßig
+entfernt DENIS die Duplikate nicht ([Doppelte Pakete von einem Mirror](deployment.md#doppelte-pakete-von-einem-mirror)
+kann es, je Schnittstelle und über Schnittstellen hinweg). Es schätzt die Überlappung: Stimmen die größten
+Konversationen zweier Quellen in den Bytes (auf 10 %) in
 drei Zehn-Sekunden-Fenstern in Folge überein, sagt der Zustand „Die Erfassungsquellen eth0 und eth1 scheinen denselben
 Datenverkehr zu sehen; die Verkehrsmengen werden doppelt gezählt“, und `denis_capture_source_overlap_ratio{a,b}` zeigt das
 Verhältnis. Ein TAP, der jede Richtung auf einer eigenen Schnittstelle liefert, löst es nicht aus (jede Richtung existiert nur auf
-einer Quelle). Die Abhilfe liegt am Switch: Spiegeln Sie jede Verbindung einmal. Die Schätzung ist ungefähr (die größten 2.000
+einer Quelle). Die beste Abhilfe liegt am Switch: Spiegeln Sie jede Verbindung einmal. Die Schätzung ist ungefähr (die
+größten 2.000
 Konversationen je Fenster, nicht ausgerichtete Fenster): ein Hinweis, nie eine Korrektur.
 
 Der Filter ist dreimal derselbe Ausdruck: für einen ungetaggten Frame, dann hinter `vlan and` für einen Tag, dann hinter einem
@@ -412,4 +415,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen abgedruckt waren. Die Kon
 
 * Spiegelschnittstellen sind optional und dienen nur dem Mitschnitt: nie angesprochen, nie zur Erkennung verwendet. Verwenden Sie eine an einem Switch-Mirror- oder SPAN-Port, um Verkehr zwischen anderen Geräten zu sehen. Gespeichert mit der Schaltfläche „Speichern“ oben.
 
-<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->
+<!-- source-sha256: 077f2821d72869de1445097bc7f3f898bb98f5a20155c5c8f7205066a4302873 -->

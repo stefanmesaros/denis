@@ -77,7 +77,7 @@ In SmartConsole, remove the member from your group first, delete the host and se
 ## Limits
 
 * IPv4 only.
-* A change is in force only after the install, minutes later. Choose a time limit of at least several minutes.
+* A change is in force only after the install, minutes later, and so is a release. The Respond dialog, the plan and the release say so (4.11.0). Choose a time limit of at least several minutes.
 * Block device and quarantine do nothing until **your own** rule refers to the group.
 * A block stops new connections; open connections stay open. It does not stop traffic inside one subnet.
 * Layers above DENIS's layer, inherited rules and rules in other policy packages are not visible to DENIS.

@@ -31,7 +31,11 @@ ASA nemá kandidátsku konfiguráciu. **Každý príkaz začne platiť v bežiac
 
 ### `write memory`
 
-DENIS predvolene `write memory` **nespúšťa**. Jeho zmeny žijú len v bežiacej konfigurácii, takže reload ASA ich odstráni, čo sa hodí k akcii, ktorá sa skončí sama. `write memory` uloží každú neuloženú zmenu na ASA, vrátane zmien, ktoré iní administrátori nedokončili, preto to DENIS za vás neurobí, pokiaľ o to nepožiadate.
+DENIS predvolene `write memory` **nespúšťa**. Jeho zmeny žijú len v bežiacej konfigurácii, takže reload ASA ich
+odstráni, čo sa hodí k akcii, ktorá sa skončí sama. `write memory` uloží každú neuloženú zmenu na ASA, vrátane zmien,
+ktoré iní administrátori nedokončili, preto to DENIS za vás neurobí, pokiaľ o to nepožiadate. Po uvoľnení sa DENIS
+pozrie do uloženej konfigurácie a varuje, keď by reštart blokovanie vrátil: iba keď objekt ešte používa uložená
+skupina alebo aktívny uložený zakazujúci riadok (4.11.0; samotný objekt nič neblokuje).
 
 Ak zaškrtnete *Uložiť konfiguráciu po každej zmene (write memory)*, DENIS spustí `write memory` po zmene a po jej odstránení a plán hovorí, že sa tým uloží aj všetko ostatné neuložené. Uloženie, ktoré zlyhá, zmenu nevracia: akcia zostáva v platnosti a neúspešné uloženie je krok v jej podrobnostiach. V režime viacerých kontextov ukladá kontext sám seba.
 
@@ -72,7 +76,14 @@ Meno používateľa (obyčajná konfigurácia), heslo (`nac.asa.password`) a vol
 
 Riadok účtovnej knihy sa zapíše skôr, než sa čokoľvek zmení (`unconfirmed`), auditný záznam skôr, než sa konektora dotkne, a každý príkaz je krok. Uvoľnenie alebo automatický koniec odstraňuje podľa mena a značky a konfiguráciu prečíta späť; ak ASA odmietne, akcia zostáva aktívna a DENIS to skúša znova s rastúcimi prestávkami a povie vám to.
 
-Pravidelná kontrola aktívnych akcií (4.6.1) číta ASA rovnako. Zakazujúci riadok, ktorý v zozname stále je, ale už nie navrchu, alebo už nie tak, ako ho DENIS zapísal (napríklad s pridaným `log` alebo `inactive`), a objekt DENIS, ktorý je stále v blokovacej skupine, ale bola zmenená jeho adresa alebo značka, nechávajú akciu aktívnu a ukazujú sa ako zmenené mimo DENIS; uvoľnenie ich stále odstráni. Akcia sa zavrie ako odstránená mimo DENIS len vtedy, keď nezostal žiadny remark ani zakazujúci riadok akcie (tok), alebo skupina už nedrží objekt DENIS (členstvo). Prístupový zoznam alebo skupina, ktoré sa nedajú prečítať alebo sa nenájdu pod svojím menom, znamenajú *nedá sa určiť*, nikdy *odstránené*.
+Pravidelná kontrola aktívnych akcií (4.6.1) číta ASA rovnako. Zakazujúci riadok, ktorý v zozname stále je, ale už nie
+navrchu, alebo už nie tak, ako ho DENIS zapísal (napríklad s pridaným `log` alebo `inactive`), a objekt DENIS, ktorý
+je stále v blokovacej skupine, ale bola zmenená jeho adresa alebo značka, nechávajú akciu aktívnu a ukazujú sa ako
+zmenené mimo DENIS; od 4.11.0 to isté platí pre zakazujúci riadok, ktorého adresné objekty boli zmenené, a také
+blokovanie sa nehlási ako platné; uvoľnenie ich stále odstráni. Akcia sa zavrie ako odstránená mimo DENIS len vtedy,
+keď nezostal žiadny remark ani zakazujúci riadok akcie (tok), alebo skupina už nedrží objekt DENIS (členstvo).
+Prístupový zoznam alebo skupina, ktoré sa nedajú prečítať alebo sa nenájdu pod svojím menom, znamenajú *nedá sa
+určiť*, nikdy *odstránené*.
 
 Objekty a riadky, ktoré nesú značku vašej inštalácie DENIS, ale nepatria žiadnej aktívnej akcii (napríklad po obnovení databázy), sú uvedené ako osirelé s tlačidlom na ich odstránenie. Objekty s tagom inej inštalácie a čokoľvek bez značky sa nikdy neuvádzajú ako objekty DENIS a nikdy sa neodstraňujú.
 
@@ -133,4 +144,4 @@ na ASA stále je, alebo ktorého prístupový zoznam sa číta prázdny, kým ob
 premenované alebo prebudované), nič neodstráni a nie je „uvoľnené“: akcia zostáva otvorená (*The firewall has no group … any more*,
 *The firewall has no access list … any more*). Spätné čítanie takého uvoľnenia je „nedá sa určiť“.
 
-<!-- source-sha256: ad7f17ba4d70ebdf50faf48625d4fe6c0ca30f97b622c7feaca84d3eb67a2b27 -->
+<!-- source-sha256: ed09014ebf9aed0e495d221a4f4c7ed5bfe8b836eeec034be497591baf2e4d23 -->

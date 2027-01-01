@@ -60,7 +60,7 @@ forma de que DENIS vea el tráfico entre *otros* dispositivos. **No es obligator
 dispositivos mediante el tráfico de difusión y multidifusión que llega a su propia tarjeta de red (ARP, DHCP, mDNS,
 SSDP, LLDP) más un barrido activo, lo que basta para descubrir dispositivos. Con un puerto espejo obtiene además las
 líneas base de tráfico por dispositivo, quién habla con quién y las conversaciones industriales (OT). Para usarlo,
-configure el espejo en su switch, elija la interfaz en *Ajustes → Interfaces de captura* y arranque con `--flows`
+configure el espejo en su switch, elija la interfaz en *Ajustes → Captura* y arranque con `--flows`
 (o `--profile ot` en una red industrial). Detalles:
 [Conceptos › Visibilidad](concepts.md#visibilidad-qué-se-puede-ver-desde-dónde).
 
@@ -147,4 +147,4 @@ Consejo: sustituya los valores por `<redacted>` en lugar de borrar la línea, pa
 * Únase a la [comunidad de Discord](https://discord.gg/QznSz2tCn) y cuente a otros probadores qué ha funcionado en su
   hardware.
 
-<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->
+<!-- source-sha256: b5725b8dee7c67782892af90dec8d1189cbd1caeb633a604d4f40225ca2236a9 -->

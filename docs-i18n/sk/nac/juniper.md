@@ -73,7 +73,7 @@ Správanie, ktoré je neovereným faktom o výrobcovi (v kóde označené **[ver
 * Upravuje sa len **globálny** adresár.
 * Prevádzka medzi dvoma zariadeniami v tej istej podsieti neprechádza firewallom a žiadna politika na ňom ju nezastaví.
 * Politika sa umiestňuje len na prvé miesto dvojice zón. Iná kotva sa neponúka.
-* Kandidát je zdieľaný: kým DENIS drží zámok, nikto iný nemôže urobiť commit, a drží ho po dobu zmeny (sekundy až minútu či dve pri pomalom commite).
+* Kandidát je zdieľaný: kým DENIS drží zámok, nikto iný nemôže urobiť commit, a drží ho po dobu zmeny (sekundy až minútu či dve pri pomalom commite). Commit robí aj uvoľnenie. Dialóg Reagovať, plán aj uvoľnenie to hovoria (4.11.0).
 * V klastri šasi ide commit na celý klaster; DENIS sa na uzly nepozerá.
 * NAT: Junos porovnáva politiky po statickom a cieľovom NAT a pred zdrojovým NAT.
 
@@ -135,4 +135,4 @@ Zdokumentované z kódu; na SRX nevyskúšané.
 * **Kontrola počas času na potvrdenie nič nepotvrdzuje.** Keď DENIS nevie, či jeho potvrdzujúci commit dorazil, SRX
   môže zmenu ešte vziať späť; kým ten čas neuplynie, kontrola odpovedá „nevie určiť“.
 
-<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->
+<!-- source-sha256: c16a8c8c89ff6e0cba332541eef4647b10b5b5dc05d2a42891afdf89f788ce41 -->

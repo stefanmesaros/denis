@@ -29,7 +29,7 @@ Dos novedades de la 4.6.0 que puede encontrar: la lista **Requiere atención** d
 
 ## Vista MSP (opcional)
 
-Desactivada de forma predeterminada. Un administrador la activa en **Ajustes → Marca y MSP → Vista MSP** para instalaciones
+Desactivada de forma predeterminada. Un administrador la activa en **Ajustes → Marca → Vista MSP** para instalaciones
 que gestionan más de un par de sitios: un MSP con varios clientes, o una empresa con varios sitios. Una fila por sitio (la
 red local y cada agente remoto que pueda ver, respetando su propio acceso por sitio): estado en línea, número de
 dispositivos, alertas abiertas por gravedad, hora del último informe. Haga clic en una fila para abrir los dispositivos de
@@ -78,7 +78,8 @@ hay datos de demostración cargados o hay una actualización disponible.
 
 El menú de la izquierda enumera *Panel* (con *Guía de configuración* encima hasta que se marque como hecha, y *Vista MSP* en
 la consola de un MSP), *Dispositivos* (las vistas *En la red* y *Previsto*), *Alertas*, *Incidentes*, *Hallazgos*
-(Hallazgos, Cobertura, Postura) y *Red* (Mapa, Equipos, Direcciones, Comprobaciones de servicio, Inicios de sesión, Mensajes
+(Hallazgos, Orden de trabajo, Cobertura, Postura) y *Red* (Mapa, Equipos, Direcciones, Comprobaciones de servicio,
+Inicios de sesión, Mensajes
 de registro, Cambios de configuración, Respuesta, Configuración de red; el número junto a *Red* son las respuestas que DENIS
 tiene en vigor), y después los grupos *Registros* (Tráfico, Eventos, Registro de auditoría), *Segmentación* (Zonas, OT),
 *Gobernanza* (Cumplimiento, Informes, Software, Servicios de IA) y *Administrar* (Reglas, Sitios, Usuarios, Estado, Ajustes;
@@ -105,7 +106,9 @@ urgente, con *N avisos más* que abre el resto. La línea que explica alerta, in
 
 ## Panel
 
-![El Panel con datos de demostración (Dashboard, captura de la 4.9; se volverá a tomar en la fase F): el menú de la izquierda con el grupo Registros (Tráfico, Eventos, Registro de auditoría), los recuentos de incidentes abiertos, alertas abiertas y dispositivos, lo que requiere atención, las principales exposiciones y las tendencias](../../docs/img/dashboard.png)
+![El Panel con datos de demostración: el menú de la izquierda con el grupo Registros (Tráfico, Eventos, Registro de
+auditoría), los recuentos de incidentes abiertos, alertas abiertas y dispositivos, lo que requiere atención, las
+principales exposiciones y las tendencias](../../docs/img/dashboard.png)
 
 La pantalla de inicio, y lo primero que ve tras iniciar sesión. Responde, de arriba abajo: ¿necesita algo mi atención ahora,
 qué es y qué ha estado haciendo esta red? Todo está en la página; solo Tendencias está plegado en una pantalla de menos de
@@ -388,12 +391,20 @@ garantías a punto de caducar. Los dispositivos con el mismo problema se agrupan
 Los hallazgos sobre versiones de software (soporte terminado, un rango explotado conocido) enumeran, por dispositivo, el producto, la
 versión que se leyó de su banner y lo que significa ([detalles](detection-rules.md#versiones-de-software-fin-de-soporte-y-exploits-conocidos)).
 
-Cada hallazgo tiene dos botones. **Verificar la corrección** vuelve a mirar: DENIS escanea los dispositivos en ese momento y le dice,
-dispositivo por dispositivo, si el problema ha desaparecido. **Accept risk…** (administradores) registra una decisión de convivir con
+Cada hallazgo tiene dos botones. **Comprobar de nuevo** (editores y administradores) vuelve a mirar: DENIS escanea los
+dispositivos en ese momento y le dice,
+dispositivo por dispositivo, si el problema ha desaparecido. **Aceptar este riesgo…** (administradores) registra una
+decisión de convivir con
 él, con un motivo y, normalmente, una fecha de fin; el dispositivo sale del hallazgo y aparece más abajo en **Riesgos aceptados**, con
 quién lo aceptó y por qué ([detalles](detection-rules.md#verificar-una-corrección-y-aceptar-un-riesgo)).
 
 ![Riesgos aceptados](../../docs/img/accepted-risks.png)
+
+**Orden de trabajo** (4.11.0), la segunda vista de la página, ordena lo que está abierto en cuatro carriles: *Corregir
+primero*, *Verificar*, *Planificar* y *Confirmar corrección*. Cada fila dice por qué está donde está, y los
+dispositivos que un solo cambio corregiría están en una misma fila ([cómo se deciden los
+carriles](concepts.md#orden-de-trabajo)). **Cobertura** y **Postura** se describen en [Cobertura de controles e
+historial de postura](coverage.md).
 
 ## Reglas
 
@@ -450,7 +461,7 @@ en la API (`not_applicable`, y `not_applicable: true` en una medida) y en los in
 *Red* es un grupo del menú de la izquierda con nueve páginas: **Mapa**, **Equipos**, **Direcciones**, **Comprobaciones de servicio**,
 **Inicios de sesión**, **Mensajes de registro**, **Cambios de configuración**, **Respuesta** y **Configuración de red**
 ([Comprobaciones de servicio](service-checks.md), [Contabilidad RADIUS](radius-accounting.md) y
-[Cambios de configuración](config-changes.md) describen las tres páginas de la 4.6.0).
+[Cambios de configuración](config-changes.md) describen tres de ellas).
 
 El **Mapa** dibuja su equipo (switches, cortafuegos, routers, puntos de acceso, controladores) con los cables entre ellos, el lado de
 Internet arriba, y los dispositivos bajo cada puerto de switch o punto de acceso; a partir de 40 dispositivos en un sitio se agrupan en
@@ -476,7 +487,9 @@ moviendo con las flechas, pero un dispositivo dibujado así no tiene sugerencia 
 su estado en palabras, cuándo se leyó por última vez y lo que DENIS puede hacer con él. Abra una fila para ver los puertos en una
 cuadrícula; la fila de un controlador (UniFi, Meraki) se abre en los puntos de acceso y switches que gestiona, solo para lectura, con el
 número de clientes que lleva cada uno. La etiqueta *Experimental* marca un producto a través del cual DENIS todavía no puede actuar sin los
-ajustes de laboratorio ([qué se verificó](nac/validation.md)).
+ajustes de laboratorio ([qué se verificó](nac/validation.md)). Un administrador de toda la instalación puede guardar
+ahí, cifrados, los archivos de configuración de un equipo (**Archivos de configuración…**, 4.11.0;
+[detalles](config-files.md)).
 
 ![Equipos](../../docs/img/equipment.png)
 
@@ -502,7 +515,6 @@ puerta de enlace*, *Añadir equipo*, *¿El mismo dispositivo?* (interfaces de un
 No se escribe nada en el equipo antes de que usted pulse un botón propio, y la prueba en seco solo pregunta qué es posible.
 
 ![Configuración en siete pasos](../../docs/img/network-setup.png)
-
 
 **Respuesta** empieza con una franja: si la aplicación está activada, el límite por hora, lo que su cuenta puede hacer y si se permiten las
 acciones experimentales. Debajo están todas las respuestas en vigor (*Bloqueado actualmente por DENIS*, con **Release**, **Ampliar** y
@@ -578,7 +590,9 @@ estimación), cómo lo vio DENIS y un enlace a la alerta abierta cuando se envia
 «no registrado (el resumen de uso de IA está desactivado)» con un enlace a *Ajustes → Datos*, y Tráfico no muestra nada. Un dispositivo que respondió como
 servidor de IA (Ollama, por ejemplo) tiene además la tarjeta **Servidor de IA en este dispositivo** en Resumen: el servicio, **✓ confirmed by its
 answer** o **≈ (estimación por puerto)** y, cuando Internet llegó hasta él, el hallazgo de la alerta abierta con un enlace a la alerta (DENIS no
-cambia el servidor). El **Panel** tiene una tarjeta **La IA en su red** (tercera tarjeta de la última fila) solo mientras el resumen está
+cambia el servidor). Uno confirmado es también un [hallazgo](detection-rules.md#servidores-de-ia-como-hallazgos)
+(4.11.0). El **Panel** tiene una tarjeta **La IA en su red** (tercera tarjeta de la última fila) solo mientras el
+resumen está
 activado: cuántos dispositivos usaron cuántos servicios de IA esta semana y, por servicio, **Está bien** (administradores; Permitido para toda la
 red, con **Deshacer**), *Dijo que está bien*, *Dijo que no* o *Aún sin decidir*, y **Mostrar para** los dispositivos de una persona.
 
@@ -633,8 +647,9 @@ intercambio, discos, interfaces de red y el reloj), leídas del sistema operativ
 cuidado. **Registro opcional** enumera los registros que están desactivados de forma predeterminada, una fila cada uno con su estado y una cifra
 (tráfico este-oeste, DNS pasivo, la vigilancia de conexiones de Internet, las listas incluidas y el resumen de uso de IA, con un enlace al ajuste).
 
-Los administradores ven además **Copias de seguridad**: una copia automática diaria de la base de datos (conservar las 7 más recientes, o cambiarlo o
-desactivarlo), *Copiar ahora* y una lista para **descargar** o eliminar. Consulte [Operaciones](operations.md#copia-de-seguridad-y-restauración).
+Las copias en sí (la diaria, *Copiar ahora*, la lista para descargar o eliminar) están en *Ajustes → Datos → Copias de
+seguridad* ([Operaciones](operations.md#copia-de-seguridad-y-restauración)); esta página muestra cuántas hay y cuánto
+tiempo tiene la más reciente.
 
 ## Sitios
 
@@ -643,8 +658,9 @@ desactivarlo), *Copiar ahora* y una lista para **descargar** o eliminar. Consult
 El recolector local y cada **agente** remoto que informa a este maestro (solo conexiones salientes). Aquí un administrador emite y revoca un **token
 por agente**, y puede **eliminar un sitio** junto con todos los dispositivos que notificó (hay que volver a escribir el id del sitio para
 confirmarlo; desde la 4.5 con él se revoca el token del agente del sitio, para que el agente en marcha no vuelva a crear el sitio en su siguiente
-informe, salvo que se marque *Keep the agent token*). Cada agente muestra su versión, **desactualizado** cuando es más antigua que la del maestro, el
-resultado de su última actualización y, para un administrador, un botón **Actualización** (y **Actualizar todos los desactualizados** sobre la
+informe, salvo que se marque *Keep the agent token*). Cada agente muestra su versión, **desactualizado** cuando es más
+antigua que la del maestro, el resultado de su última actualización, cómo se cifró su último informe (4.11.0) y, para
+un administrador, un botón **Actualización** (y **Actualizar todos los desactualizados** sobre la
 tabla); cómo se actualizan los agentes se configura en *Ajustes → Sistema → Actualizaciones de los agentes remotos*
 ([Actualizaciones](updates.md#actualizar-los-agentes-remotos)). Consulte [Implementación](deployment.md#varios-sitios-agentes).
 
@@ -716,7 +732,8 @@ y véalo esperar al cliente (*Esperando al cliente (quedan 23 h)*, las palabras 
 quite, configure el dominio del portal y rote la clave de firma.
 
 * **Sistema**: licencia, actualizaciones (comprobar, instalar ahora o más tarde, incluir versiones preliminares y «Si GitHub no está disponible,
-  probar usedenis.com»), cómo se actualizan los agentes remotos (manualmente de forma predeterminada, automáticamente, desde Internet o desde este
+  probar usedenis.com»; el resultado de la segunda firma de la versión, 4.11.0), cómo se actualizan los agentes
+  remotos (manualmente de forma predeterminada, automáticamente, desde Internet o desde este
   maestro), reiniciar / apagar, y la guía de configuración (la página del primer arranque, que puede volver a abrir aquí).
 * **Este equipo**: la máquina en la que se ejecuta DENIS, **Cuidar del equipo** (el asistente del host: su interruptor, las actualizaciones del sistema
   operativo, los reinicios, las CPU que DENIS puede usar y las tareas del host; Experimental, desactivado de forma predeterminada,
@@ -727,7 +744,9 @@ quite, configure el dominio del portal y rote la clave de firma.
   certificado HTTPS (descargue la CA local o use el suyo).
 * **Captura**: lo que ve DENIS: las interfaces de descubrimiento y espejo y el receptor de agentes (en *Avanzado*: tráfico este-oeste, DNS pasivo e IEC
   61850 Sampled Values, cada uno desactivado de forma predeterminada), paquetes duplicados (contados de forma predeterminada), **Redes separadas** (más
-  abajo), VLAN vigiladas, redes supervisadas y sondeo activo, certificados y páginas web, la prueba de estabilidad de la conexión e Inteligencia de red
+  abajo), VLAN vigiladas, redes supervisadas y sondeo activo, certificados y páginas web, la prueba de estabilidad de
+  la conexión, **Objetivos silenciosos** (4.11.0, Experimental, desactivado de forma predeterminada;
+  [detalles](quiet-targets.md)), Inteligencia de red
   (GeoIP / DNS inverso), y en Linux la tarjeta **Método de captura y procesos** (anillo AF_PACKET o libpcap, cuántos procesos de captura por interfaz y,
   desde la 4.9.0, los núcleos de procesador que pueden usar los hilos de captura; consulte
   [Implementación](deployment.md#sistema-de-captura-el-anillo-af_packet-en-linux) y [Núcleos de procesador para la captura](deployment.md#núcleos-de-procesador-para-la-captura)).
@@ -735,11 +754,14 @@ quite, configure el dominio del portal y rote la clave de firma.
 * **Política de respuesta**: lo que DENIS puede hacer: el interruptor que permite a los administradores bloquear un dispositivo (desactivado de forma
   predeterminada), su límite por hora, los ajustes de laboratorio para las acciones experimentales y la automatización. Lo que está en vigor está en
   *Red → Respuesta* ([detalles](enforcement.md)).
-* **Datos**: retención de datos, el **espacio para los registros de conexión** y la tarjeta de **líneas de conexión** (el interruptor *Registrar cada
+* **Datos**: las copias de seguridad, su programación y su cifrado con una frase de contraseña (4.11.0;
+  [detalles](operations.md#copia-de-seguridad-y-restauración)), retención de datos, el **espacio para los registros de
+  conexión** y la tarjeta de **líneas de conexión** (el interruptor *Registrar cada
   conexión*, el límite de registros nuevos por segundo, lo que se registra y se pierde, *Borrar todas las líneas de conexión*;
   [detalles](operations.md#líneas-de-conexión)), el **Resumen de uso de IA** (4.8.0: el interruptor, desactivado de forma predeterminada, con su cuadro de
   diálogo sobre la supervisión del personal, el tiempo que se conservan las líneas y *Eliminar todos los registros de uso de IA*; la página es *Servicios
-  de IA*), los datos de versiones de software (actualizaciones de fin de soporte y de explotados conocidos, CVE propios), las fuentes de listas de
+  de IA*), los datos de versiones de software (actualizaciones de fin de soporte, de explotados conocidos y de EPSS,
+  CVE propios), las fuentes de listas de
   amenazas (las listas de bloqueo de abuse.ch, Spamhaus y salida de Tor obtenidas automáticamente, cada una programable por separado, y la
   **Auth-Key de abuse.ch** gratuita que necesita ThreatFox) y los datos de demostración: cargue una empresa ficticia para explorar, quítela o
   **borre todos los datos** cuando esté listo para la red real ([detalles](operations.md#datos-de-demostración-y-empezar-de-cero-borrar-todos-los-datos)).
@@ -755,7 +777,8 @@ quite, configure el dominio del portal y rote la clave de firma.
   que leen DENIS a través del Model Context Protocol, con su propio interruptor, la frase escrita y la contraseña ([detalles](mcp.md)).
 * **Autopilot** (marcado *Experimental*): el modo (desactivado de forma predeterminada, sombra, activo), el informe de observación, lo que puede hacer
   por su cuenta, responder desde un teléfono y el modelo de IA opcional ([Autopilot](autopilot.md)).
-* **MSP**: emparejar esta instalación con un MSP mediante un código de vinculación, el nivel que obtiene el MSP, la coaprobación, *Lo que hizo el MSP*,
+* **MSP**: emparejar esta instalación con un MSP mediante una invitación, el nivel que obtiene el MSP, la
+  coaprobación, *Lo que hizo el MSP*,
   *Desconectar* y *Desvincular* ([Gestión de MSP](msp-management.md)); en la consola propia de un MSP, además sus clientes y cómo se configuran.
 * **Marca**: nombre, logotipo, color, tema e idioma predeterminados; la vista MSP.
 
@@ -885,4 +908,4 @@ cumplimiento, hallazgos, riesgos aceptados, tendencias, dispositivos por riesgo,
 
 `/report?days=7` sigue dando un informe en vivo que no se guarda (consulte la [API](api.md)).
 
-<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->
+<!-- source-sha256: 85415dbe1cdda7bbf9f060c5e7198d7f0dbc3bb9eb29228f45b8bd39c91c1a49 -->

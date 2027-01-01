@@ -30,6 +30,7 @@ Sie die Zustandskarte (unten), bevor Sie annehmen, dass etwas nicht stimmt.
 | Nur ein Mirror des WAN-Uplinks | Nur die eigenen Upstream-Abfragen des Routers. Jeder Name wird dem **Router** zugeschrieben (er ist der Client auf dieser Strecke) — richtig, aber pro Gerät nutzlos. |
 | Ein gewöhnlicher Switch-Port, kein Mirror | Nichts über andere Geräte. Die Zustandskarte erklärt, warum. |
 | Jede Platzierung, Clients mit DoH oder DoT (sicheres DNS der Browser, Android Privates DNS, verschlüsselte DNS-Profile von Apple) | Nichts für diese Abfragen: Sie sind HTTPS oder TLS, kein reines DNS. DoT erscheint als `tcp/853`-Flusskante, aber sein Inhalt ist unsichtbar; DoH gar nicht. `dns_resolver_changed` (unten) ist blind für ein Gerät, das ganz auf eines davon gewechselt ist. |
+| Jede Platzierung, ein Resolver auf einem anderen Port als 53 | Die Verbindung wird als DNS gezeigt, am Inhalt erkannt (4.11.0), aber ihre Namen werden nicht gelesen: DENIS liest Namen nur von UDP-Port 53 |
 
 Braucht die Verkehrserfassung (`--flows`) oder eine Mirror-Schnittstelle, dieselbe Anforderung wie beim
 [Ost-West-Verkehr](concepts.md#sichtbarkeit-was-von-wo-aus-gesehen-werden-kann). Entfernte Agenten werden mit
@@ -208,4 +209,4 @@ wurden, wie bei jeder anderen Überwachung, die Sie einführen. Die Aufbewahrung
 Aufgezeichnete zu löschen), wenn es nicht mehr gebraucht wird, sind die beiden einfachsten Wege, die Menge dieser Daten zu
 begrenzen.
 
-<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->
+<!-- source-sha256: 958a90824a7ea8e8e30ef020d40f0ad762e005e8e46395bff9d8c607953fe4dc -->

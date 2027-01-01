@@ -820,7 +820,8 @@ einer Tabelle). Welche davon ein bestimmter Switch anbietet, ist **beste Vermutu
 Die Konsole zeigt den Wert mit der Quelle, die geantwortet hat (`GET /api/switches/{id}/device-health` nennt sie unter
 `sources`). Ein Wert, den der Switch nicht anbietet, ist „von diesem Switch nicht angeboten“, und nichts wird beurteilt. Ein Wert, der
 diesmal nicht gelesen werden konnte (die Zeit lief ab, der Switch verstummte), ist „nicht bekannt“: Eine offene Markierung wird grau, und eine saubere
-bleibt sauber. Keiner wird je als 0 % gezeigt, und keiner sagt, der Switch sei down.
+bleibt sauber. Keiner wird je als 0 % gezeigt, und keiner sagt, der Switch sei down. Seit 4.11.0 ist auch eine
+Prozessortabelle, die länger ist als die 256 Zeilen, die DENIS liest, „nicht bekannt“: Ein Wert über einen Teil der Prozessoren wäre nicht der des Switches.
 
 **Das Lesen einer Tabelle erhöht die Prozessorlast des Switches** (von Cisco für große SNMP-Tabellen dokumentiert; beste Vermutung für andere
 Fabrikate), sodass ein während einer Lesung genommener Wert das eigene Lesen von DENIS enthält. Deshalb wird der 5-Minuten-Wert bevorzugt und
@@ -1180,4 +1181,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 
 * Gebogene Linien zeigen, hinter welchem Gateway ein Gerät sitzt, nicht wer mit wem spricht: Ein einzelner Collector kann gewöhnlichen Geräte-zu-Geräte-Verkehr nicht sehen. Gestrichelte Pfeile sind echte Gespräche, die DENIS für industrielle (OT-)Protokolle dekodiert hat, auf Standorten mit bis zu 60 Geräten gezeigt. Gepunktete Bögen gruppieren Geräte eines Typs. Die Farbe ist das Risikoniveau; verblasste Knoten wurden kürzlich nicht gesehen; ein roter Punkt markiert unbestätigte Warnungen. Zum Verschieben ziehen; Strg oder ⌘ + Scrollen (oder Zwei-Finger-Geste) zum Zoomen.
 
-<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->
+<!-- source-sha256: 8c006c7d64aa7aba823d8c7aa94312b2b7b938ed9bcf0789c9094b3836f5e328 -->

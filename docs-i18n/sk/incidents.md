@@ -48,6 +48,10 @@ Spustiť ho môžu tri rôzne veci a DENIS podľa obsahu incidentu povie, ktorá
   nezodpovedá pomenovanému vzoru vyššie, dva a viac skutočne rôznych druhov upozornení o jednom zariadení v krátkom okne samy
   stoja za pozretie, preto DENIS preň otvorí obyčajný incident „súvisiacich upozornení“.
 
+Dva druhy upozornení nikdy neotvoria incident ani sa k nemu nepripoja (4.11.0): upozornenia [tichého
+cieľa](quiet-targets.md), ktorých adresa odosielateľa sa dá sfalšovať, a [`bittorrent_use`](detection-rules.md),
+domáce pravidlo. Dotknutý tichý cieľ sa ukazuje vedľa incidentu.
+
 Incident ďalej pohlcuje zodpovedajúce upozornenia (a môže vystupňovať zo vzoru s nižšou prioritou na vyšší), kým
 prichádzajú; prestane rásť, keď sa nejaký čas nič nové nepripojí. Ak sa nové upozornenie pripojí k incidentu, ktorý
 už niekto potvrdil alebo vyriešil, incident sa sám vráti do stavu **Otvoriť** a povie prečo; nové upozornenie
@@ -188,4 +192,4 @@ Vysvetlenia, ktoré sa predtým vypisovali na obrazovkách konzoly. Konzola ukaz
 
 * DENIS na pozadí koreluje súvisiace upozornenia do incidentov s pomenovanými vzormi (stránka Incidenty). Vypnutím sa korelácia okamžite zastaví; upozornenia a ich doručovanie to v žiadnom prípade neovplyvní.
 
-<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->
+<!-- source-sha256: e497632b508c65a80282db3a404fd34bcd0a0408807d8e9c6ee03da769435532 -->

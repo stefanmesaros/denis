@@ -24,7 +24,7 @@ documentación para saltar al cuadro de búsqueda (también funciona sin JavaScr
 | Ver qué nombres consultó cada dispositivo (DNS pasivo) | [DNS pasivo](passive-dns.md) |
 | Buscar en una sola lista con qué hablaron todos los dispositivos: por dirección, puerto, transporte, sentido o nombre consultado | [Tráfico](traffic.md) |
 | Ver con qué servicios de IA habla mi red, decidir cuáles se permiten, verlo en informes guardados y ver qué dispositivos ejecutan un servidor de IA (solo nombres y recuentos de bytes, nunca el contenido) | [Visibilidad de IA](ai-visibility.md) |
-| Ver qué arreglar primero (servicios expuestos, dispositivos retirados en línea, responsables que faltan…) | [Reglas de detección › Hallazgos](detection-rules.md#hallazgos-problemas-permanentes-con-una-solución) |
+| Ver qué arreglar primero (servicios expuestos, dispositivos retirados en línea, responsables que faltan…) | [Orden de trabajo](concepts.md#orden-de-trabajo), [Reglas de detección › Hallazgos](detection-rules.md#hallazgos-problemas-permanentes-con-una-solución) |
 | Saber exactamente qué detecciones existen y cómo ajustarlas | [Reglas de detección](detection-rules.md) |
 | Trabajar un incidente agrupado en lugar de una docena de alertas separadas, con una prioridad que diga qué hacer primero | [Incidentes](incidents.md) |
 | Describir cómo se supone que está dividida mi red y que se me avise cuando el tráfico cruce una línea que no debe | [Zonas y políticas](segmentation.md) |
@@ -41,6 +41,8 @@ documentación para saltar al cuadro de búsqueda (también funciona sin JavaScr
 | Ver a qué puerto de switch está conectado cada dispositivo (SNMP) | [Switches](switches.md) |
 | Comprobar desde el servidor de DENIS que un servicio responde: un ping, un puerto TCP, una consulta DNS o una página web, y cuándo termina su certificado (Experimental) | [Comprobaciones de servicio](service-checks.md) |
 | Ser avisado cuando cambió la configuración de un switch Cisco y si se guardó, o, en parte, de un FortiGate, Palo Alto, MikroTik, UniFi u Omada (no qué cambió ni quién; Experimental) | [Cambios de configuración](config-changes.md) |
+| Ser avisado cuando alguien pregunta por una dirección que nada debería usar (Experimental) | [Objetivos silenciosos](quiet-targets.md) |
+| Guardar archivos de configuración de switches, cortafuegos y controladores junto al equipo, cifrados | [Archivos de configuración](config-files.md) |
 | Ver quién tiene sesión en qué dispositivo a partir de los registros de contabilidad de sus switches o servidor RADIUS (802.1X, Experimental) | [Contabilidad RADIUS](radius-accounting.md) |
 | Recibir las líneas de registro (syslog) de switches, cortafuegos y hosts Linux, verlas como lo que notificó el remitente y ser avisado de inicios de sesión fallidos repetidos o de un cambio de configuración (Experimental, desactivado de forma predeterminada) | [Entrada de syslog](syslog-input.md) |
 | Ver lo ocupados que están los puertos de mis switches, sus errores y reinicios, y ser avisado cuando cae un enlace elegido (Experimental) | [Switches › Estado de los puertos](switches.md#salud-de-puertos-tráfico-errores-y-reinicios-experimental-460) |
@@ -53,6 +55,7 @@ documentación para saltar al cuadro de búsqueda (también funciona sin JavaScr
 | Hacer copias de seguridad y restaurar, cargar datos de demostración, supervisar el propio DENIS, dimensionar una instalación | [Operaciones](operations.md) |
 | Poner en el portal el logotipo, los colores y el modo día/noche del cliente | [Marca](branding.md) |
 | Mantener DENIS al día (registro de cambios, instalar ahora o más tarde, copia automática, agentes remotos, si GitHub no está accesible) | [Actualizaciones](updates.md) |
+| Actualizar a la 4.11 (la base de datos, el orden de las actualizaciones del MSP y las invitaciones, la segunda firma) | [Actualizar a la 4.11](updates.md#actualizar-a-la-411) |
 | Actualizar a la 4.6 (la copia antes de cambiar la base de datos, las respuestas automáticas retenidas hasta que se confirme la actualización, volver atrás sin restaurar) | [Volver atrás sin restaurar](updates.md#volver-atrás-sin-restaurar-desde-la-460), [Nunca en mitad de una acción de aplicación](updates.md#nunca-en-mitad-de-una-acción-de-aplicación) |
 | Actualizar a la 4.4 (el cambio sin retorno de los secretos almacenados, el camino de vuelta, reglas nuevas que llegan desactivadas) y ver lo que no hace la 4.4.0 | [Actualizar a la 4.4](updates.md#actualizar-a-la-44), [Límites conocidos en la 4.4.0](updates.md#límites-conocidos-en-la-440) |
 | Actualizar a la 4.3 (qué cambia para los administradores, la clave de abuse.ch) y ver lo que no hace la 4.3.0 | [Actualizar a la 4.3](updates.md#actualizar-a-la-43), [Límites conocidos en la 4.3.0](updates.md#límites-conocidos-en-la-430) |
@@ -91,4 +94,4 @@ documentación para saltar al cuadro de búsqueda (también funciona sin JavaScr
   análisis del tráfico de toda la red, póngalo en un **puerto espejo/SPAN** o en la pasarela
   (consulte [Conceptos › Visibilidad](concepts.md#visibilidad-qué-se-puede-ver-desde-dónde)).
 
-<!-- source-sha256: 24ca00290f13969638a767db7ff77d4afecc90c808500152db7e7cf3b1db52bb -->
+<!-- source-sha256: 9cf29d3a258c0402bb09c926af7bad9278588c577b74f820a56f203945fb317b -->

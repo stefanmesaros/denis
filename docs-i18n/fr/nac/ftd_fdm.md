@@ -90,7 +90,7 @@ Dans FDM, *Objects → Networks* (filtrez sur `denis-`), retirez d’abord le me
 ## Limites
 
 * IPv4 uniquement.
-* Une modification n’est en vigueur qu’après le déploiement, des minutes plus tard. La limite de temps d’une action commence quand le déploiement est terminé, une courte limite est donc quand même réelle, mais choisissez au moins plusieurs minutes.
+* Une modification n’est en vigueur qu’après le déploiement, des minutes plus tard, et une levée aussi. La fenêtre Réagir, le plan et la levée le disent (4.11.0). La limite de temps d’une action commence quand le déploiement est terminé, une courte limite est donc quand même réelle, mais choisissez au moins plusieurs minutes.
 * Le blocage d’un appareil et la quarantaine ne font rien tant que **votre propre** règle d’accès ne se réfère pas au groupe.
 * Une règle de flux arrête les nouvelles connexions ; les connexions ouvertes le restent. Elle n’arrête pas le trafic à l’intérieur d’un sous-réseau.
 
@@ -147,4 +147,4 @@ Documenté à partir du code ; non essayé sur un FTD.
   ou que DENIS ne peut pas lire les modifications en attente, la vérification répond « impossible à dire » : le
   pare-feu peut encore appliquer le blocage.
 
-<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->
+<!-- source-sha256: 4e641c46de1c435c2a52f8ed8c6eb420235c8b9f6b0f1033dd381d345a64e041 -->

@@ -93,13 +93,14 @@ Your MSP's DENIS makes a `dml3.` code unless your master reported a DENIS older 
 (4.10.0; before, a customer whose version was not known got `dml2.`). Once this master paired with an MSP by a
 `dml3.` code, an older code (`dml2.`, or a `dml1.` link code) of the same MSP or for the same link is refused here
 (`code_downgrade`), also after a Disconnect and after pairing with another MSP (this master remembers its last 32
-such pairings), and the MSP's console does not make one for you. **A DENIS installed with 4.10.1 or newer pairs only with
-a `dml3.` code**: an older code is refused with `code_too_old`, in the console and from the shell; an installation that was
-there before keeps taking the older codes. A DENIS older than 4.6.2 cannot check a `dml3.` code: its console says the code is
+such pairings), and the MSP's console does not make one for you. **From 4.11.0 a DENIS pairs only with a `dml3.` code**
+(in 4.10.1 that held for new installations): an older code is refused with `code_too_old`, in the console and from the shell. A link
+that was made with one goes on working. **Also from 4.11.0 no new link goes to a plain `http://` address** (`msp_link_plain_http`,
+except to this machine), with `--allow-plain-http` too; an older link like that keeps working and Health asks you to pair again. A DENIS older than 4.6.2 cannot check a `dml3.` code: its console says the code is
 not valid (or, opened as a link, does not pick the code up). From 4.6.2 a code of a newer version than this DENIS knows is answered with *Update DENIS to pair with this
 code* (`newer_code`).
 
-**With a link code (`dml1.`; only on an installation from before 4.10.1).**
+**With a link code (`dml1.`; only on a DENIS older than 4.11.0 that was installed before 4.10.1).**
 
 1. Your MSP gives you a **link code** (it starts with `dml1.`) and tells you its **key fingerprint** by phone or in
    person.
@@ -128,7 +129,7 @@ You choose what the MSP may do. The role the MSP gives a technician on its side 
 | Off | Nothing. The mirror of devices and alerts (driven by the link, 4.10.0, or started with `--report-to`) also stops while the level is Off (4.6.2), and what happens while it is Off is never sent later. |
 | Read only | Look at everything the console shows, except the accounts, the API and agent tokens and the sign-in policy (4.10.1). Optionally only some of your remote sites. |
 | Read and write (`configure`) | Also see the accounts and tokens (never a secret), and change rules, policies, zones, integrations, alerts, incidents, reports, retention, notification channels, the settings of your sites and the update mode of your agents. Secrets can be written but never read. |
-| Full | Also manage users who are not administrators, **create administrators**, issue agent tokens, **restart and update this master**, and, only for the actions you tick, enforcement. Each of those needs a second-factor proof at the MSP from the last 10 minutes. |
+| Full | Also manage users who are not administrators, **create administrators**, issue agent tokens, **restart and update this master**, **read, store and delete the stored [configuration files](config-files.md) of your equipment, with the passwords in them** (4.11.0), and, only for the actions you tick, enforcement. Each of those needs a second-factor proof at the MSP from the last 10 minutes. |
 
 **Enforcement boxes** (block device, block flow, quarantine, switch off port, end sessions) exist at Full only and are
 off until you tick them. An MSP with a box ticked can cut devices and traffic off your network. Each action also needs a
@@ -175,7 +176,8 @@ Remotely, at any level (the request is refused before it runs, whatever the MSP 
    switch"; the MSP never does. The MSP may still add switches DENIS only reads, and edit their other settings. The
    quarantine VLAN of a switch and its "tested" mark are part of the quarantine (4.10.1): changing them needs Full with
    the *quarantine* box and a fresh second factor (`403`, `code` `msp_enforce`, or `401`, `code` `msp_stepup_required`).
-9. Read stored secrets, or move a secret between installations. That includes pointing an integration at another
+9. Read stored secrets, or move a secret between installations. (A stored [configuration file](config-files.md) is not in
+   this list: at Full the MSP can download it, with every password it holds.) That includes pointing an integration at another
    address while keeping its saved key: the AI provider's local address, and a connector's address, must be sent with
    every credential again, or an administrator here does it.
 10. Change where this master sends its data (`--report-to`, `--backup-upstream`), or, from 4.10.1, who scheduled reports
@@ -287,7 +289,7 @@ New in 4.5. An MSP can send the **definition** of a threat list (see [Threat lis
 holds: the MSP only sends; **every decision is the customer's.**
 
 * **The consent is the one for rules** (*Rules from your MSP*: *Not allowed*, *Ask me*, *Take new ones at once*). *Not allowed* refuses a
-  push, even as a check. *Ask me* keeps it as an **offer** on Settings, Threat lists, which an administrator of the customer accepts or declines (a technician with the
+  push, even as a check. *Ask me* keeps it as an **offer** under Settings, Data, Threat list sources, which an administrator of the customer accepts or declines (a technician with the
   administrator role may only decline it, exactly as for rules, and it is in the audit log). While
   the consent is *Not allowed*, an offer that still waits is not answered over the link; an administrator at the customer still may.
   *Take new ones at once* takes **new** lists at once (switched off); a change of a list the customer has **switched on** waits as an offer
@@ -330,7 +332,7 @@ On the MSP's operator page, below *Send rules to customers*: **Send a threat lis
 The MSP's acts are announced to every enabled notification channel at once (a channel's score filter does not hide
 them), and written to the audit log as `msp.notified`: an account created, or a password reset, by the MSP; the level,
 the boxes or the site limit changed (by either side); a request waiting for your approval; an enforcement request that was
-carried out. Every one of them is in the bell and in the audit log. The push to the channels is limited to five per
+carried out (since 4.11.0 not a plan, and not a request that DENIS refused). Every one of them is in the bell and in the audit log. The push to the channels is limited to five per
 kind per ten minutes: the ones over the limit go to the bell only, folded into one row per ten minutes ("repeated n
 times"), and are counted in the next message that is pushed. An administrator account created by the MSP is always
 pushed. Since 4.10.1 an account promoted, enabled or linked to single sign-on by the MSP is announced the same way. If the link is cut while the MSP is creating an account, the account is switched off as soon as it is recorded.
@@ -397,6 +399,11 @@ mirror off* (any administrator, no password, the next send is stopped). From a s
 or its last copy). `GET /api/msp-link` has the object `mirror` with `wanted`, `source` (`start_option` or `link`),
 `state`, `reason`, `address` (scheme, host and port only), `last_ok_at`, `last_try_at`, `last_devices`, `last_alerts`,
 `alerts_refused` (since 4.10.1: alerts the MSP answered it did not take, usually because it does not hold the device), `error` and `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` takes `{on, password}`.
+
+**When the MSP has no room for a device (4.11.0).** The MSP names the devices it did not take (a limit of devices or
+sites). The customer's DENIS offers them again every cycle and reads its whole device list for it. Their alerts wait up to
+a day for the device (counted again after a restart) and are then counted in `alerts_refused`; alerts of other devices go on.
+Make room at the MSP to end this.
 
 | `state` / `reason` | What it means |
 | --- | --- |
@@ -604,7 +611,7 @@ console (`portal.example` next to `denis.example`), with:
 
 * a **wildcard certificate** for `*.portal.example`. DENIS does not obtain certificates. Either give the console a
   certificate whose names include the console's own address and `*.portal.example` (`--tls-cert` and `--tls-key`, or
-  *Settings, HTTPS certificate*; the generated local CA covers only the console's own names), or terminate TLS in a
+  *Settings, Sign-in & security, HTTPS certificate*; the generated local CA covers only the console's own names), or terminate TLS in a
   reverse proxy that holds the wildcard certificate and forwards the original `Host` header (see
   [Deployment](deployment.md#reaching-the-ui-securely-https-is-on-by-default));
 * a **wildcard DNS record** `*.portal.example` pointing to that listener;
@@ -724,7 +731,7 @@ From a shell, with the same effect:
 ```
 denis msp defaults set --ingest-url https://msp.example:9000 [--ca-sha256 <hex> --ca-url https://msp.example:8443]
 denis msp defaults show
-denis msp customer add acme --name "Acme" --host acme.portal.example --invite
+denis msp customer add acme --name "Acme" --host acme.portal.example
 denis msp customer invite acme [--replace] [--address https://denis.acme.example:8443] [--code dml3|dml2]
 denis msp customer list
 denis msp customer status acme
@@ -739,6 +746,11 @@ your own console, also after the customer was removed (`portal_name_used`): its 
 browsers. The same customer can take its own name back; a customer that is removed and added again is a new one and needs a
 new name. A name of a customer that never connected is free again.
 
+`customer add` makes an invitation by itself from 4.11.0 on (`--invite` is still accepted and changes nothing). Before, it
+printed the earlier `dml1.` link code unless `--invite` was given: a script that reads its output finds a `dml3.` code and
+the four words now. If the customer already relays with `--report-to` and you reuse its relay id, that token is replaced when the
+customer takes the invitation; give the management link its own id instead (`--relay-id acme-link`) so that both keep working.
+
 Both print the four words, the long fingerprint, the code (and a link when `--address` is given).
 
 **Which code (4.6.2; 4.10.0).** An invitation is a `dml3.` code, whose four words also cover the address in it, so the
@@ -750,18 +762,14 @@ than 4.6.2* (`--code dml2`): then read the customer the address too (the invitat
 only its meaning for an unknown version changed. A `dml2.` code is refused for a customer that can check `dml3.` (`dml3_required`). The customers
 table shows the version of each customer's latest invitation.
 
-**The earlier code, still available.** On the operator page (`/operator.html`), as an administrator of the default tenant with a
-second factor proven in the last 10 minutes: *Administer your customers, Add a customer*; or from a shell:
-
-```
-denis msp customer add acme --name "Acme" --host acme.portal.example --url https://msp.example:9000
-```
-
-Both print the **link code** once, and the **key fingerprint**. Give the code to the customer's administrator (it
+**The earlier code** is for a customer on DENIS 4.10 or older only: from 4.11.0 a customer pairs with an invitation (`dml3.`) and
+refuses this one. On the operator page (`/operator.html`), as an administrator of the default tenant with a
+second factor proven in the last 10 minutes: *Administer your customers, Add a customer* (the shell makes invitations only, from 4.11.0 on). It shows the **link code** once, and
+the **key fingerprint**. Give the code to the customer's administrator (it
 contains a secret), and **read them the fingerprint by phone or in person**: they compare it before they pair.
-`--ca-sha256` names a private CA the customers must trust; the address that publishes it is the saved *Addresses for invitations* setting. If the customer already relays with `--report-to` and you
+This code cannot name a private CA: use an invitation (`dml2.` or `dml3.`) for that. If the customer already relays with `--report-to` and you
 reuse its relay id, no new code is made (its token is kept); give the management link its own id instead
-(`--relay-id acme-link`) so that the relay and the channel each keep their token.
+(`acme-link`) so that the relay and the channel each keep their token.
 
 Then give each technician a role on the customer (`denis msp customer grant alex acme editor`, or *Who may open it* on
 the operator page): `viewer`, `editor` or `admin`. The role only narrows what the customer granted.
@@ -859,7 +867,9 @@ treated as coming from the local machine.
 * A customer that is offline cannot be changed, and requests are not queued.
 * Customer consoles are not nested: an MSP cannot manage a customer that is itself an MSP's remote customer, and a
   reseller chain is not built.
-* Large uploads (over 2 MiB) are refused: do them in the customer's own console.
+* Large uploads (over 2 MiB) are refused: do them in the customer's own console. The one exception, from 4.11.0 on both
+  sides, is a [configuration file](config-files.md) of up to 8 MB (8 MiB), one at a time for a customer; to an older customer it is
+  refused with `413` and the `code` `upload_needs_newer_customer`.
 * One MSP per customer, and only the customer's default tenant.
 * AI assistants (MCP, Experimental) never go through the management channel. The customer's own administrator switches
   MCP on and makes the assistant's token at the customer's console; an assistant reads one customer per conversation,
@@ -888,7 +898,9 @@ previous version are understood). A customer older than 4.1 has no management an
   change of the active node (the receipt proves acceptance, not that the change was made: see High availability).
 * Every route of the customer's console has a class (Read, Configure, Admin, Enforce or Never); a completeness test
   fails the build when a route has none, and a route without one is refused at run time.
-* Sealed secrets never leave the customer: no API returns them.
+* Sealed secrets never leave the customer: no API returns them. Stored [configuration files](config-files.md) do leave when a
+  technician with Full access downloads one: each download needs a second factor of the last 10 minutes and is in the
+  customer's audit log before the file is sent.
 * If the MSP's master is taken over, an attacker can do, to each customer, what that customer allowed, while it is online
   and within the rate limits, and every act appears in that customer's audit log and banner. The customer can disconnect locally and
   recover, because its administrators, sign-in policy, audit log and backups cannot be touched remotely.

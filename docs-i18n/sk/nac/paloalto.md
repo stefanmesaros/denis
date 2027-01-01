@@ -102,7 +102,8 @@ a vsys sa počíta ako jeden: ich blokovania sú si navzájom blokovaniami DENIS
 commit: dynamická skupina je množina adries a nedokáže vyjadriť jeden tok. **Zablokovať spojenie a každá metóda, ktorá
 robí commit (statické skupiny blokovania a karantény), na svojej karte v dialógu Reagovať a v dialógu plánu hovorí, že potrebuje
 commit a na PA-220 trvá minúty, a odkazuje na *Zablokovať zariadenie* cez dynamickú skupinu (bez commitu, sekundy) pre rýchle
-zadržanie (4.2).**
+zadržanie (4.2).** Od 4.11.0 má *Zablokovať spojenie* v názve „(commit, môže trvať minúty)“ ako ostatné. Aj uvoľnenie takejto akcie
+potrebuje commit a trvá rovnako dlho; dialóg uvoľnenia a zoznam aktívnych reakcií to hovoria, kým sa akcia uplatňuje alebo odstraňuje.
 
 **Zostatkové riziko.** Značka je meno: ktokoľvek s API môže zaregistrovať alebo odstrániť `denis-blocked-<id>`. DENIS si to všimne pri
 ďalšej kontrole a nikdy neodstráni značku, ktorú nezaregistroval. Keď DENIS nájde svoju stratenú značku znova od niekoho iného,
@@ -444,4 +445,4 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
   neblokuje, je odchýlka. Ako stratený sa počíta iba tag, ktorý už zaregistrovaný nie je.
 * **Blokovania toku a webovej adresy:** jedno z viacerých pravidiel, ktoré v bežiacej konfigurácii chýba, je odchýlka.
 
-<!-- source-sha256: fea3ec1fc77ca638feeb28950ea5079f197f4138002a960850ebb81799d524fa -->
+<!-- source-sha256: 5daa62028f08185d838a96db7994d97796ca0d6a7f3d2672887c0c3f9b1d418a -->

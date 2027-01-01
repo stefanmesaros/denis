@@ -199,6 +199,9 @@ Comment cela fonctionne, et ce que cela ne fait pas :
 * Pour Ollama, DENIS fait une requête simple `GET /` sur le port 11434 d’un appareil dont le balayage a trouvé ce port ouvert. Il ne demande rien d’autre : pas de liste de modèles, pas de prompt.
 * Un appareil avec un serveur d’IA confirmé porte le rôle « Serveur d’IA » dans les raisons de la supposition de son type (« Serveur de notebooks » pour Jupyter). Son type n’est pas modifié. Une simple supposition d’après le port ne crée jamais de rôle. Dans les détails de l’alerte, `ai_server.kind` vaut `ai` ou `notebook`.
 * L’alerte « Connexion depuis Internet » (une connexion ouverte depuis Internet vers un appareil) nomme le serveur dans ses éléments de preuve. Lorsque la réponse prouve qu’aucun mot de passe n’a été demandé (Ollama n’a pas de connexion et a répondu à une requête anonyme), l’alerte dit : **Serveur d’IA sans mot de passe, joignable depuis Internet**. Lorsque DENIS a nommé le serveur d’après un titre de page, elle dit « mot de passe : impossible à dire » ; pour une supposition d’après le port, elle n’ajoute rien sur un mot de passe.
+* Depuis la 4.11.0, un serveur d’IA confirmé est aussi un [constat](detection-rules.md#serveurs-dia-comme-constats)
+  permanent sur son appareil : `ai_server_present` (faible) et `ai_server_open` (moyen), parce que sa page d’accueil
+  répond sans connexion. Une supposition d’après le port ou un titre de page seul ne crée aucun constat.
 * La correction est du côté de celui qui fait tourner le serveur : faites-le écouter sur la seule adresse locale, ou placez-le derrière un proxy qui demande un mot de passe. DENIS ne modifie pas le serveur.
 
-<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->
+<!-- source-sha256: 266a3be233c1d6874b80b1a2c7432280fae301472d073b480e05fa8c3da86f25 -->

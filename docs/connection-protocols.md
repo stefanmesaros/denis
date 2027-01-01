@@ -25,8 +25,16 @@ A port guess and a "not decided" row say why there is no recognition by content:
 * **The first packets were not seen.** The connection started before DENIS saw it, so there was no start to read.
 * **The content is encrypted** (inside TLS or a VPN) and shows no protocol of its own.
 * **The first packets match no protocol in the list DENIS recognises.**
-* **The first packets were seen and are not the protocol usual for the port.** Example: UDP 1194 that is not OpenVPN. The
-  content already said no, so DENIS does not offer a guess for that port.
+* **The first packets were seen and are not the protocol usual for the port.** Example: UDP 53 that is not DNS. The
+  content already said no, so DENIS does not offer a guess for that port. It says so for the ports of the protocols added
+  in 4.11.0 (below), and only when what it read holds for the whole row: one connection, over TCP from its start, two
+  packets with content read, and neither of them looks like a part or a rare form of the port's own protocol (the second
+  half of a message, a server's answer, a reply without its question). When that cannot be told, the row stays a port guess.
+
+DENIS judges each window anew. A later window that read packets and cannot rule the protocol out makes the row a port guess
+again; a window that read nothing (the connection simply went on) changes nothing. An agent older than 4.11.0 never looked
+for the protocols added there, so its rows only say that the first packets match nothing in the list. Update the master
+first, then its agents: a master older than its agent does not know this reason and shows none.
 
 ## Which window decides
 
@@ -34,6 +42,10 @@ DENIS reads a connection in **10-second windows**, and each window is judged on 
 connection is therefore the most specific one **any window of the connection said**, not only the last window: a session
 that starts as SMTP and is upgraded to TLS is shown as SMTP; a protocol seen in one window and not recognised in the next
 stays recognised. The same holds for an alert: "recognised by content" means that at least one window said so.
+One window is enough because a tunnel shows what it is only in its first packets; the later ones are encrypted. So the
+checks are strict, and since 4.11.0 a well-formed DNS message is never taken for another protocol, nor a QUIC packet for
+FINS. The first start of 4.11.0 removes, once, the protocol that earlier versions stored for connections on the DNS ports
+(53, 5353) and FINS on ports other than 9600.
 
 **Which packets are read.** In each window DENIS reads at most the **first two packets with content** of a connection row
 (the same device, remote address, transport and port), at most 64 bytes of each, and decides on them. A protocol that
@@ -145,11 +157,69 @@ protocol": UDP 5938 that turns out to be STUN is not TeamViewer.
   port is closed. Classic STUN without the magic cookie (RFC 3489) and L2TP version 3 on another port than 1701 are not recognised either; L2TP is
   almost always carried inside IPsec, where only IKE and ESP are seen.
 * **A message split over two packets**: each packet is read on its own, so a first message that arrives in two TCP
-  segments is left not decided.
+  segments is left not decided (from 4.11.0 MySQL and PostgreSQL are recognised when the first segment holds enough of it).
 * **NetSupport behind a long request line**: when the request names a full address (`POST http://.../`), the
   User-Agent header lies beyond the 64 bytes read and the connection stays HTTP; on NetSupport's port 5405 that is a port
   guess that says the content is HTTP.
 * **Variants of the documented forms** (documentation only in 4.10.0): WireGuard variants that use the reserved bytes (best guess: Cloudflare WARP) are not recognised.
+
+## Names, databases, SOCKS and RADIUS (4.11.0)
+
+Until 4.11.0 these were port guesses. DENIS now recognises them by the content of the first packets, also between two of
+your own devices when east-west accounting is on (from 4.11.0 traffic between your devices is read for every protocol DENIS
+recognises, not only these). All of it is **documented** (the layouts are fixed by the named
+specifications) and tested with packets built from them, not yet with captures of real traffic.
+
+| Protocol (`protocol` id) | What is checked | Where |
+|---|---|---|
+| DNS (`dns`) | the whole header (operation, reserved bit, what a query must leave zero, counts that fit the length), one question whose name is a chain of labels, an assigned type and class; over TCP behind the two-byte length | UDP and TCP, any port (RFC 1035) |
+| mDNS (`mdns`) | the same header as multicast DNS fills it | UDP 5353 only; the same message elsewhere is DNS (RFC 6762) |
+| LLMNR (`llmnr`) | the same, with LLMNR's own flags | port 5355 only; elsewhere it is DNS (RFC 4795) |
+| NetBIOS names (`netbios-ns`) | a name of 32 letters A to P, with the type and class of the name service | UDP, any port (RFC 1002) |
+| MySQL and MariaDB (`mysql`) | the server's greeting or refusal, or the client's answer to it, with a length that fits; a message that goes on in the next segment counts when the first one shows it (the version and the fixed bytes) | TCP, any port |
+| PostgreSQL (`postgresql`) | the client's first message: start-up (a list of names and values; its first name is enough when the message goes on in the next segment), request for TLS or GSSAPI, cancel. Other databases that speak PostgreSQL's protocol are called PostgreSQL too | TCP, any port |
+| SOCKS (`socks`) | a request that names a host (versions 4a and 5), its length exact | TCP, any port (RFC 1928) |
+| SOCKS, its short messages | the greeting, the server's choice, a request for an address | TCP **1080 only** |
+| RADIUS (`radius`) | the code, a length equal to the packet (on its own ports padding may follow), and attributes that lead to its end; off its ports at least two well-known attributes of the right size | UDP, any port (RFC 2865, 2866, 5176) |
+
+**What cannot be told:**
+
+* **Encrypted DNS.** DNS over TLS is TLS; on port 853 DENIS adds that the port is usually DNS inside TLS. DNS over HTTPS
+  cannot be told from any other web traffic, and DNS over QUIC is QUIC.
+* **SOCKS on another port than 1080 when the request names an address.** The first three bytes of nearly every SOCKS 5
+  connection (`05 01 00`) are too few to tell it from other traffic. A proxy on another port is therefore recognised only
+  when one of the first two packets read asks for a host name; usually the greeting and the choice are the first two, so such a proxy mostly
+  stays not decided.
+* **Multicast and broadcast.** The Traffic page lists connections between two ends. An mDNS or LLMNR question to its
+  multicast address, or a NetBIOS question to everybody, has no other end and makes no row; the names in such packets are still used
+  to [identify the device](concepts.md). mDNS, LLMNR and NetBIOS names appear on the Traffic page only when they are sent
+  to one address, most often an answer.
+* **A database connection that began before DENIS saw it**, and MySQL or PostgreSQL inside TLS from the first byte.
+
+**What did not change.** No alert rule was added for these protocols, and none reads them (BitTorrent, below, has one). The names in
+[passive DNS](passive-dns.md) are still read from UDP port 53 only: DNS on another port is shown as DNS on the Traffic
+page, but its names are not stored and the rules about names do not see them. As for every other protocol recognised by a documented
+signature, a tool's or tunnel's port whose content is one of these raises no alert for the tool, and an industrial port reached
+from the internet whose content is one of these scores low (35) and says what the content is. Update the
+agents as well: an older agent does not recognise these protocols, and its rows stay port guesses.
+
+## BitTorrent (4.11.0)
+
+| What is recognised (`protocol` id `bittorrent`) | What is checked | Where | Evidence |
+|---|---|---|---|
+| the start of a connection between two peers | the length 19 and the words `BitTorrent protocol` | TCP, any port; UDP when the first uTP data packet carries it, also behind uTP's extensions | documented (BEP 3, BEP 29) |
+| a message of the DHT | a bencoded dictionary that starts with the 20-byte id of the node, with room for the fields every message has, which must be there when all of the packet was read | UDP, any port | documented (BEP 5) |
+| the first request to a UDP tracker | the fixed connection number and action 0 | UDP, any port | documented (BEP 15) |
+
+* **Encrypted BitTorrent cannot be recognised.** With protocol encryption every byte looks random from the first one.
+  DENIS leaves such a connection not decided and never guesses. Most programs encrypt when the other side can.
+* **The other uTP packets** (the opening, acknowledgements) hold a version, a type and counters, too little to tell them from other traffic.
+  They stay not decided.
+* **HTTP trackers** are HTTP, or TLS.
+
+The rule [`bittorrent_use`](detection-rules.md#bittorrent_use-bittorrent-is-used-on-the-network-needs---flows) can tell you
+which devices use it. It is off until you switch it on. The label on the Traffic page says what the connection carried, whoever sent
+it; the rule counts only what the device itself sent.
 
 ## The Traffic table
 
@@ -184,7 +254,7 @@ All fields are optional and absent on an answer from before 4.8.0:
 | `protocol_basis` | `content`, exactly when `protocol` is present |
 | `port_guess` | the service the port usually carries, only when no protocol was recognised; never copied into `protocol` |
 | `transport`, `port` | the service port of the row |
-| `protocol_why` | why there is no protocol, only on a row with none: `started` (the connection began before DENIS saw it: TCP segments of the row passed in the window and none of them was a SYN, so no connection of the row was seen opening), `notlisted` (the first packets were read and match no protocol in the list), `off` (recognition was switched off or paused while the traffic passed), `encrypted` (the content is encrypted and shows no protocol of its own; the console knows it, DENIS does not write it yet). A reader ignores a code it does not know. Absent when nothing explains it (a connection of acknowledgements only) |
+| `protocol_why` | why there is no protocol, only on a row with none: `started` (the connection began before DENIS saw it: TCP segments of the row passed in the window and none of them was a SYN, so no connection of the row was seen opening), `notlisted` (the first packets were read and match no protocol in the list), `notusual` (4.11.0: the same, and they are not the protocol usual for the port either; `port_guess` is then absent), `off` (recognition was switched off or paused while the traffic passed), `encrypted` (the content is encrypted and shows no protocol of its own; the console knows it, DENIS does not write it yet). A reader ignores a code it does not know. Absent when nothing explains it (a connection of acknowledgements only) |
 | `services` | on a baseline destination: up to 4 services of that address, newest first, each with the fields above, `last_seen` and `bytes` |
 
 **Server name (`sni`).** The console shows the TLS server name when a row carries one, but DENIS does not write it. The name lies

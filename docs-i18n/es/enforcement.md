@@ -245,7 +245,7 @@ Los habituales:
 | `unknown_capability` | El conector no tiene ese método para esta acción. |
 | `reason`, `duration` | El motivo debe tener de 3 a 200 caracteres. La duración debe ser de 5 minutos a 365 días, en minutos enteros, o permanente. |
 | `target_kind`, `target` | La acción no encaja con el destino (un dispositivo, un flujo o un puerto), o la petición no nombra una dirección utilizable. |
-| `target_pair` | La dirección y la dirección de hardware del destino no van juntas. Desde 4.2.1 el texto dice qué caso es: la dirección no es una que el dispositivo tenga ahora (el texto nombra su dirección actual; elija el dispositivo del inventario), otra dirección de hardware se vio con la dirección después de esta (el texto la nombra), el dispositivo elegido ya no tiene esa dirección de hardware, o DENIS no pudo leer el inventario. Una fila antigua de otro dispositivo, o una dirección que el dispositivo tenía antes de moverse, ya no rechaza. |
+| `target_pair` | La dirección y la dirección de hardware del destino no van juntas. Desde 4.2.1 el texto dice qué caso es: la dirección no es una que el dispositivo tenga ahora (el texto nombra su dirección actual; elija el dispositivo del inventario), otra dirección de hardware se vio con la dirección después de esta (el texto la nombra), DENIS no puede saber qué dirección tiene ahora el dispositivo, porque la última con la que se vio pertenece también a otro dispositivo (4.11.0), el dispositivo elegido ya no tiene esa dirección de hardware, o DENIS no pudo leer el inventario. Una fila antigua de otro dispositivo, o una dirección que el dispositivo tenía antes de moverse, ya no rechaza. |
 | `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | El destino es su propia dirección (en un puerto de switch: el dispositivo que usa está detrás de él), o el propio DENIS, la puerta de enlace (también una confirmada por una persona) o un servidor DNS o de directorio: un dispositivo al que una persona puso ese tipo. Esto nunca cambia. En AWS y Azure, `protected_infra` rechaza también un servidor que solo lo parece (vea `protected_infra_unconfirmed`), porque esas acciones no hacen esa pregunta. |
 | `protected_infra_unconfirmed` (una advertencia que marcar) | El dispositivo parece un servidor DNS o de directorio solo por un puerto abierto (53, 88 con 389, 636, 3268, 3269) o por el tipo que dedujo DENIS (4.10.1; antes se rechazaba). Cualquier dispositivo puede abrir un puerto así, por lo que un administrador puede seguir adelante después de comprobar que la red no depende de él: bloquear uno real deja sin resolución de nombres o sin inicio de sesión. La automatización nunca actúa en ese caso. Ponga el tipo *DNS server* o *Domain controller* a sus servidores reales y DENIS los rechaza siempre. |
 | `server_behind_port` (una advertencia que marcar) | Hay un servidor DNS o de directorio detrás del puerto de switch que quiere apagar o mover con SNMP: uno cuyo tipo puso una persona, o uno que lo parece por un puerto abierto o un tipo deducido (4.10.1; antes el plan no lo mencionaba). Cuenta cada registro del dispositivo. La automatización nunca actúa en ese caso. Cuando el servidor se conoció solo después de hacer el plan, la aplicación se rechaza y un plan nuevo muestra la advertencia. Las acciones de puerto de un controlador conservan su propia respuesta para un servidor cuyo tipo puso una persona: lo rechazan (`protected_infra`). |
@@ -257,6 +257,7 @@ Los habituales:
 | `protected_list` | El destino está en su lista de no tocar (*Red → Preparación → Dispositivos «No tocar»*). Quítelo de la lista allí, con su contraseña, si la acción es intencionada. |
 | `site`, `egress` | El destino pertenece a otro sitio que el conector, o el inquilino no puede llegar a esta dirección. |
 | `port_class` | Un conector que informa de sus propios tipos de puerto (Meraki, UniFi, MikroTik, Proxmox, Hyper-V) solo actúa sobre un puerto de acceso. Rechaza un troncal, un enlace ascendente, un miembro de un port-channel, un puerto de gestión o un puerto cuyo tipo no puede saber. |
+| `port_list_missing` | El controlador UniFi no devolvió la lista de los ajustes de los puertos individuales (4.11.0; antes, una advertencia que marcar). DENIS vuelve a escribir esa lista entera, así que podrían perderse los ajustes de los demás puertos. Inténtelo de nuevo, o cambie el puerto en el controlador. Vea [UniFi](nac/unifi.md). |
 | `self`, `gateway`, `own_switch`, `management_port`, `mirror_port` | Una acción de puerto de switch que dejaría fuera a DENIS: el puerto detrás del que está el propio DENIS, la puerta de enlace o el camino al switch, el puerto de gestión del switch o un puerto espejo (SPAN), que lleva la copia del tráfico que lee DENIS (apagarlo lo dejaría ciego). Esto nunca cambia. |
 | `denis_path` | Un puerto de switch hacia otro switch que DENIS lee, o hacia la raíz de spanning-tree, donde DENIS no puede mostrar que su propio camino al switch pasa por otro puerto (su propia dirección de hardware, o la de la puerta de enlace cuando DENIS está en otra red, aprendida en otro puerto de ese switch). Rechazado, no una advertencia (4.2). Vea [Switches](switches.md#lo-que-denis-rechaza-confirme-lo-que-confirme). |
 | `snapshot_truncated`, `unreadable` | La tabla de reenvío del switch se leyó solo en parte, o no se pudo leer una lista con la que DENIS juzga el puerto. Vuelva a leer el switch; si persiste, vea *Estado*. |
@@ -423,7 +424,10 @@ Otras situaciones:
 * **Quitar un conector, o cambiar su dirección, mientras tiene acciones activas** (4.5). Se rechaza con `409` (`code: live_actions`,
   los identificadores de las acciones en `actions`): libérelas primero, para que DENIS quite lo que puso en el dispositivo. Para
   seguir de todos modos y dejar esos cambios en el dispositivo, confírmelo:
-  `DELETE /api/nac/connectors/{id}?acknowledge=live_actions`, o `"acknowledged": ["live_actions_elsewhere"]` en la actualización. Una
+  `DELETE /api/nac/connectors/{id}?acknowledge=live_actions`, o `"acknowledged": ["live_actions_elsewhere"]` en la
+  actualización. Envíe con ello los identificadores de las acciones que se le mostraron (`&actions=4,5`, o
+  `"acknowledged_actions": [4, 5]`): cuando entretanto empezó otra acción, DENIS vuelve a rechazarlo y las nombra
+  todas (4.11.0). Una
   acción hecha mediante un conector que ahora apunta a otro dispositivo nunca se libera, se relee ni se amplía allí: su liberación
   termina en *Falló la retirada* con el motivo, y usted quita el cambio en el dispositivo antiguo y lo marca como resuelto a mano. El
   lugar sobre el que actúa un conector cuenta igual que su dirección: un cambio de inquilino, suscripción o grupo de recursos (Azure)
@@ -431,6 +435,10 @@ Otras situaciones:
   por el sitio que nombra su registro; Omada registra el sitio del bloqueo y libera allí). Un conector que registra su propio lugar
   con la acción (una región de AWS, un VDOM de FortiGate, un sistema virtual de PAN-OS) libera allí incluso después de que cambiara el
   ajuste. Una acción registrada antes de que se guardaran estos datos se juzga solo por la dirección.
+* **Restos tras un cambio de ajustes** (4.10.1): en FortiGate, Palo Alto, Check Point, NSX, Proxmox, UniFi (políticas
+  de cortafuegos) y WatchGuard Cloud, la búsqueda de objetos sobrantes también mira en los lugares (VDOM, vsys, capa,
+  política, conjunto de IP, sitio, Firebox) que registraron acciones anteriores del conector, no solo en los que
+  nombran ahora sus ajustes.
 * **Quitar un huérfano** (un objeto con la marca de DENIS y un identificador de acción) se rechaza cuando no se puede leer la fila del
   libro de acciones de esa acción: DENIS no puede saber entonces que el objeto no pertenece a ninguna acción activa.
 * **Una sugerencia cerrada entretanto.** Una sugerencia de bloqueo que alguien aprobó, descartó o que caducó ya no se puede planificar
@@ -694,10 +702,19 @@ dos direcciones de hardware pertenece a la última con la que se vio; dos dispos
 contradicción, y el plan rechaza. La protección contra conflictos de direcciones (4.7.0: dos dispositivos que tienen ahora la
 dirección del destino, solo según el inventario) usa la misma regla: una fila vista con la dirección antes de que otro dispositivo la
 tomara es historia y nunca un segundo poseedor; dos dispositivos son poseedores ahora solo cuando ambos se vieron con la dirección
-dentro de dos minutos entre sí para IPv4, quince minutos para IPv6. Un dispositivo con una interfaz por cable y otra Wi-Fi tiene dos
+dentro de dos minutos entre sí para IPv4, quince minutos para IPv6. Una alerta abierta de conflicto de direcciones
+rechaza un bloqueo de la dirección de la que trata, y un bloqueo por dirección de hardware de un dispositivo que
+nombra; una sobre otra dirección del dispositivo no lo hace, y tampoco un conflicto que solo se registró (4.11.0). Un
+dispositivo con una interfaz por cable y otra Wi-Fi tiene dos
 direcciones de hardware, así que dos direcciones actuales: el plan enumera la otra interfaz bajo lo que la acción no abarca. Cuando
 usted responde a un dispositivo, la acción toma su dirección actual más nueva en una red que el cortafuegos enruta; si no, su dirección
-IPv4 actual más nueva; el plan muestra la dirección sobre la que actúa. El plan juzga la ruta sobre todas las direcciones actuales del
+IPv4 actual más nueva; el plan muestra la dirección sobre la que actúa. Cuando otro dispositivo se vio con la dirección más nueva
+hasta 15 minutos antes que este, o después, DENIS no puede saber si este dispositivo se pasó a ella o solo respondió con ella una vez:
+entonces no tiene ninguna dirección IPv4 para el dispositivo, y no toma ni esa dirección ni una más antigua (4.11.0). Vuelva a
+intentarlo cuando el dispositivo se haya visto en una dirección propia. Una dirección que comparten dos interfaces vinculadas de un
+mismo dispositivo es propia del dispositivo y no un conflicto entre dos dispositivos, y la acción se refiere a la interfaz que se vio
+con ella por última vez; un método que actúa por la dirección de hardware abarca solo esa interfaz. Cuando no se pueden leer los
+vínculos entre interfaces, el plan rechaza o pregunta como con dos dispositivos. El plan juzga la ruta sobre todas las direcciones actuales del
 dispositivo, no solo sobre esa: un cortafuegos que solo enruta una más antigua no está en la ruta, y el plan le pide marcar su
 advertencia. Mientras un dispositivo usa dos direcciones IPv4 a la vez (vistas con menos de dos minutos de diferencia), todo cortafuegos que enruta solo una de ellas lleva esa advertencia, sea cual sea la dirección vista en último lugar (4.10.1), así que la automatización no actúa entonces. Cuando no se puede leer la lista de dispositivos, DENIS no recurre a una sola fila: la ruta no se conoce.
 
@@ -763,7 +780,9 @@ tampoco se propone ninguna acción de puerto. Probado con los datos de switch si
 
 **Métodos lentos.** Un método que necesita un commit en el cortafuegos (PAN-OS: la regla de denegación de *Bloquear una conexión*,
 los grupos estáticos de bloqueo y cuarentena) lo dice en su fila y en el cuadro del plan: el commit tarda minutos en un PA-220. Para
-una contención rápida use *Bloquear dispositivo* con el grupo dinámico de direcciones, que no necesita commit y actúa en segundos.
+una contención rápida use *Bloquear dispositivo* con el grupo dinámico de direcciones, que no necesita commit y actúa
+en segundos. Si para un método así se eligen menos de 10 minutos, el plan dice que el tiempo es corto (4.11.0): un
+commit puede tardar 3 minutos, y otro tanto la liberación.
 
 Un dispositivo en **No tocar** no recibe más que esa declaración. Cada rechazo y advertencia que muestra el plan lleva la misma
 etiqueta y el mismo enlace **Solución:** que las filas de *No disponible aquí*.
@@ -782,19 +801,30 @@ que pulse Aplicar.
 cortafuegos, una lista de direcciones en cuarentena, terminar sesiones por dirección) abarca **esa única dirección**, IPv4 o IPv6 como
 se nombre: las demás direcciones del dispositivo (una segunda interfaz, su dirección IPv6 junto a la IPv4, una dirección en otra red)
 no quedan cubiertas, y el plan enumera las que DENIS vio en los últimos siete días con cuánto hace, para que pueda actuar sobre ellas
-por separado. Un conector que actúa sobre la dirección de hardware dice que abarca el dispositivo por esa dirección. Un bloqueo de
+por separado; se omite una dirección que ahora tiene otro dispositivo, el propio DENIS o la puerta de enlace. En un dispositivo de
+varias interfaces (4.11.0), una acción que nombra el dispositivo actúa sobre la interfaz que está activa: cuando su propia fila se vio
+por última vez más de 15 minutos antes que otra interfaz suya, el plan nombra la dirección de hardware, la dirección y el puerto de
+switch de esa interfaz. Una acción automática no cambia de interfaz: espera a una persona. Un conector que actúa sobre la dirección de hardware dice que abarca el dispositivo por esa dirección. Un bloqueo de
 flujo nombra su protocolo y puerto, o dice que abarca cualquier protocolo y cualquier puerto cuando el flujo no nombra ninguno, y si
 el sentido inverso queda cubierto. Las mismas frases se guardan con la acción (*Respuestas activas* y los detalles de la acción), en el
 registro de auditoría y en la notificación.
 
 En el cuadro el plan es un bloque corto, **Qué cambia** (lo que hace, lo que abarca, su primer límite), con **Detalles** debajo: las líneas exactas, lo que abarca y lo que no, lo que corta, cada límite, si sobrevive a un reinicio, cómo se deshace, notas y si el método se probó en equipo real o en el entorno de pruebas del fabricante. Siguen las advertencias, solo cuando las hay, con primero las casillas que solo una persona puede marcar. Con **una** advertencia su marca es la confirmación; con dos o más, las sigue una línea más, *I have read these n warnings*. El **motivo** es obligatorio (de 5 a 200 caracteres, con sus propias palabras, porque va al registro de auditoría; crece hasta cuatro líneas y nunca se recorta) y empieza vacío. El pie es una fila: *No cambia nada hasta que aplique*, cuántas del límite por hora se han usado, *Comprobar de nuevo*, su contraseña, **Cancelar** y **Aplicar** (en un teléfono el pie se apila con **Aplicar** primero). **Bloquear una conexión…** conserva sus campos (la conexión registrada, protocolo, puerto, ambos sentidos) en una fila compacta, cada uno con una etiqueta que dice de dónde salió el valor.
 
-
 ## Respuestas activas
 
 *Red → Respuesta* enumera lo que está en vigor, con las retiradas fallidas primero. Cada fila tiene **Liberar** (sin contraseña),
 **Ampliar** (contraseña; no para *Finalizar sesiones*, que no deja nada que dure, ni para un registro anterior a 4.1) y, cuando DENIS
-no pudo confirmar un cambio, **Comprobar ahora**. El panel de un dispositivo muestra lo mismo para ese dispositivo.
+no pudo confirmar un cambio, **Comprobar ahora**. La ventana de un dispositivo muestra lo mismo para ese dispositivo
+(desde la 4.11.0, también una conexión bloqueada del dispositivo), y *Mostrar en la página Respuesta* lleva a la fila
+aquí. Desde la 4.11.0 la lista de dispositivos marca cada uno de ellos con *Respuesta activa*, para quienes pueden ver
+las acciones; la marca también lleva aquí. Un
+*Finalizar sesiones* que DENIS no pudo confirmar permanece en la lista diez minutos, sin hora de fin y sin Liberar: ocurre una vez y no
+deja nada en vigor.
+
+El plazo de una acción cuenta desde el momento en que el cambio está en vigor, no desde el clic: mientras una acción se inicia (un
+commit o un despliegue puede tardar minutos) la lista no muestra cuenta atrás. Si DENIS deja de esperar antes de que el equipo haya
+respondido, la acción queda *no confirmada* y su plazo cuenta desde entonces.
 
 **Ampliar** ofrece dos maneras y muestra el nuevo final como una hora de reloj antes de que dé su contraseña:
 
@@ -1296,4 +1326,4 @@ Campos que comparten todos los conectores de cortafuegos. La consola muestra una
 comprobación del laboratorio del propietario, está en [Validación de la aplicación](nac/validation.md). La visión general de los conectores está en
 [Zonas y políticas](segmentation.md#conectores-de-aplicación); la API de acciones está en [API](api.md).
 
-<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->
+<!-- source-sha256: b661a68af809d5481c86a2348b3ef9c91853bac746609a2dffb3a6526e41da1d -->

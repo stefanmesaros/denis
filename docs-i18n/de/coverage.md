@@ -26,7 +26,7 @@ Quellenkarte). Was geprüft wurde und wogegen, steht unter [was verifiziert wurd
 |---|---|---|---|---|
 | **MDM** | Intune, Jamf Pro | existiert und aktuell ist | Intune es als nicht konform meldet (ein Gerät, das Intune noch nicht beurteilt hat oder das in seiner Karenzzeit ist, zählt nicht) | Computer, Laptops, Mini-PCs, Thin Clients, Telefone, Tablets |
 | **Verzeichnis** | Entra ID, Active Directory | existiert und aktuell ist | der Entra-Eintrag nur *registriert*, nicht beigetreten ist | Computer, Laptops, Mini-PCs, Thin Clients, Server, virtuelle Maschinen, Datenbankserver, Hypervisoren |
-| **Schwachstellen-Scan** | Nessus / Tenable.io | der Scanner einen aktuellen Scan der Adresse des Geräts hat | der neueste Scan älter als die Grenze ist (standardmäßig 30 Tage) | jedes Gerät mit Adresse, außer Industriegeräten (unten) |
+| **Schwachstellen-Scan** | Nessus / Tenable.io | der Scanner einen aktuellen Scan der Adresse des Geräts hat, auch einen, der nichts gefunden hat (4.11.0) | der neueste Scan älter als die Grenze ist (standardmäßig 30 Tage) | jedes Gerät mit Adresse, außer Industriegeräten (unten) |
 | **Endpunktschutz (EDR)** | Microsoft Defender for Endpoint | existiert, aktuell und onboarded ist | der Sensor nicht aktiv ist | Computer, Laptops, Mini-PCs, Thin Clients, Server, virtuelle Maschinen, Datenbankserver |
 
 Cloud-Inventar (Azure, AWS, GCP) wird als Kontext am Gerät gezeigt, ist aber keine Kontrolle. Besitzer
@@ -72,7 +72,7 @@ In dieser Reihenfolge beurteilt; der erste zutreffende gewinnt.
 |---|---|
 | **entfällt** | die Kontrolle gilt für diese Geräteart nicht (eine Kamera hat kein MDM) |
 | **Aus** | kein Werkzeug für diese Kontrolle ist eingeschaltet, oder keines verwaltet die Plattform dieses Geräts |
-| **Unbekannt** | jedes eingeschaltete Werkzeug der Kontrolle ist veraltet (seit dem doppelten Intervall plus einer Stunde nichts synchronisiert) oder wurde nie synchronisiert. Die Zelle sagt, seit wann |
+| **Unbekannt** | jedes eingeschaltete Werkzeug der Kontrolle ist veraltet (seit dem doppelten Intervall plus einer Stunde nichts synchronisiert) oder wurde nie synchronisiert. Die Zelle sagt, seit wann. Beim Scannen auch, wenn der Scanner das Gerät hat, aber kein Datum des Scans nennt (4.11.0): Dasselbe Ergebnis erneut zu importieren macht den Scan nicht aktuell |
 | **Abgedeckt** | ein aktuelles Werkzeug hat einen Eintrag, der zum Gerät passt |
 | **Fehlerhaft** | abgedeckt, aber das Werkzeug sagt, dass etwas nicht stimmt (siehe Tabelle oben). Wo mehrere Werkzeuge passen (Intune und Jamf), gewinnt jedes Abgedeckt |
 | **Ausgenommen** | ein Administrator hat das Risiko des Befunds akzeptiert, den diese Zelle auslösen würde, deshalb wird die Zelle so gezeigt und separat gezählt |
@@ -163,8 +163,12 @@ abgeschaltetes Gerät ist kein repariertes Gerät. (Ohne Aufgabe wird ein Befund
 einer Woche nicht gesehenen Geräts wie zuvor gelöst.) Seit 4.5 außerdem: Eine gegen das Register geprüfte Aufgabe wird nur verifiziert, solange ihr Gerät online ist
 (ein Offline-Gerät bleibt *ausstehend*, wie es die Verhaltensprüfung schon tat); seit 4.10.1 wird eine Verhaltensprüfung eines
 Kontakts mit einem anderen lokalen Gerät nur verifiziert, wenn DENIS im letzten Tag Verkehr des Geräts mit lokalen Geräten
-aufgezeichnet hat, weil Verkehr ins Internet darüber nichts sagt; ein Banner-Lesen, das nichts zurückbringt, während
-der Banner-Port noch offen ist (ein Timeout), behält die zuvor gelesenen Banner, sodass `eol_software`, `kev_software` und
+aufgezeichnet hat, weil Verkehr ins Internet darüber nichts sagt; seit 4.11.0 zählen die Tage einer Verhaltensprüfung
+nur die Zeit, in der das Gerät online war und DENIS seinen Verkehr aufzeichnete, und ein erneuter Scan einer Adresse,
+die das Gerät nicht mehr hat, beweist nichts (er wird an der neuen wiederholt); ein Banner-Lesen, das nichts
+zurückbringt, während
+der Banner-Port noch offen ist (ein Timeout), behält die zuvor gelesenen Banner, sodass `eol_software`,
+`kev_software`, `ai_server_open` und
 dergleichen nicht durch ein fehlgeschlagenes Lesen gelöst werden; und ein Gerät mit mehreren bekanntermaßen ausgenutzten CVEs hat eine `kev_software`-Instanz
 je CVE (jede öffnet und wird einzeln behoben; die Instanzen von 4.4 und früher, eine je Gerät, werden einmal gelöst, und die
 je-CVE-Instanzen öffnen an ihrer Stelle). Das „seit“ der Seite Befunde ist der Beginn der ältesten offenen Instanz dieser
@@ -237,4 +241,4 @@ Die Endpunkte sind in [der API-Referenz](api.md) aufgeführt: `GET /api/coverage
 `GET /api/posture`, `POST /api/posture/sample` und die Ziel-Endpunkte unter `/api/posture/goals`.
 Die Erkennungsbefunde sind in [Erkennungsregeln](detection-rules.md) aufgeführt.
 
-<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->
+<!-- source-sha256: cd5cf80f70ccfbc831f6e41c9da3059fa39adfe35e2f83bff439d93c04e02a9f -->

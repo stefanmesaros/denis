@@ -167,7 +167,7 @@ Zeile `+N Grund` aufgeführt, mit ihrer Herkunft (ein Banner, ein Scanner-Import
 
 | Anker (jeder einzelne setzt ein Gerät auf die Liste) | Punkte |
 |---|---|
-| Bekanntermaßen ausgenutzte Schwachstelle (CISA KEV), aus einem Software-Banner oder einer passenden Scanner-CVE | 40 |
+| Bekanntermaßen ausgenutzte Schwachstelle (CISA KEV oder Ihre eigene CVE-Liste; die Zeile sagt, welche), aus einem Software-Banner oder einer passenden Scanner-CVE | 40 |
 | Offener Vorfall auf *Jetzt handeln* oder *Heute untersuchen* | 35 |
 | Kritisches Scannerergebnis (nicht schon als bekanntermaßen ausgenutzt gezählt) | 30 |
 | Offener Vorfall auf *Prüfen* oder *Kann warten* | 20 |
@@ -194,6 +194,27 @@ Es erscheint in der Übersicht als **Größte Gefährdungen heute** (bis zu fün
 Gefährdungen ist** im Abschnitt Übersicht des Gerätefensters, mit allen Gründen. Sie sehen immer nur Geräte an Standorten, die Sie lesen dürfen. API:
 `GET /api/exposures` ([API](api.md)).
 
+## Reihenfolge der Arbeit
+
+*Befunde → Reihenfolge der Arbeit* ordnet dieselben Fakten danach, was mit ihnen zu tun ist, eine Zeile für jede
+Sache, die zu beheben ist, mit den Geräten, die es brauchen. Ein Befund steht in der ersten Spur, die passt:
+
+| Spur | Was darin steht |
+|---|---|
+| **Behebung bestätigen** | Jemand hat die Arbeitsaufgabe als behoben markiert, oder DENIS hat die Behebung vor weniger als 30 Tagen bestätigt und beobachtet sie noch |
+| **Zuerst beheben** | Eine CVE davon steht auf einer Liste ausgenutzter Schwachstellen (die Zeile sagt, auf wessen Liste), **und** mindestens eines davon gilt: Eine Verbindung aus dem Internet zum Gerät kam in den letzten 30 Tagen zustande; das Gerät ist der Akteur eines offenen Vorfalls; ein Industriegerät auf Purdue-Ebene 0-2, ein als *kritisch* oder *hoch* eingestuftes Gerät, ein Gerät der Serverklasse oder Purdue-Ebene 3; CISA sagt, dass sie in Ransomware-Kampagnen genutzt wird |
+| **Prüfen** | Es ist nicht sicher, dass das Gerät betroffen ist: eine ICS-CERT-Meldung, die über den Namen des Herstellers zugeordnet wurde. Eine Zeile für jede Meldung |
+| **Planen** | Alles andere, was ein Gerät unter *Größte Gefährdungen* bringen würde |
+
+Bei Software, die aus einem Banner gelesen wurde, zählt nur eine Verbindung zum Port dieses Dienstes. Ein
+Scannerergebnis sagt nicht, um welchen Dienst es geht; dort zählt jeder Port, und die Zeile sagt das. Wenn eine
+gespeicherte Liste ausgenutzter Schwachstellen nicht gelesen werden kann, sagt DENIS „nicht feststellbar“ und setzt
+die Zeile nie unter *Zuerst beheben*. Ein Risiko, das Sie akzeptiert haben, steht in keiner Spur. Zeilen werden
+zusammengefasst, wenn eine Änderung sie behebt: dieselbe Scannerprüfung oder dieselbe CVE im selben Produkt.
+
+DENIS hat kein Modell davon, was von wo aus erreichbar ist. Eine zustande gekommene Verbindung aus dem Internet ist
+eine Tatsache, die es gesehen hat; sie ist kein Beweis, dass der Dienst ausgenutzt werden kann.
+
 ## Beziehungen und der Abschnitt Untersuchen
 
 DENIS speichert eine **Beziehung** je Gerät, Gegenstelle (ein anderes Gerät oder eine externe Adresse), Protokoll und Port, mit
@@ -211,7 +232,8 @@ gehört. Er liest nur; er ändert nichts. Ist Ost-West-Verkehr ausgeschaltet, is
 Geräte dort nicht zu finden, und der Abschnitt sagt das.
 
 Die Frage „Hat je etwas mit … gesprochen?“ von DENIS fragen durchsucht auch Beziehungen und findet so lokale Ziele, die eine Baseline
-nie auflistet. Sie verlangt weiterhin eine exakte IP-Adresse oder einen CIDR-Bereich, keinen Domainnamen.
+nie auflistet. Sie nimmt eine IP-Adresse, einen CIDR-Bereich oder, wo passives DNS eingeschaltet ist, einen
+Domainnamen ([die Domainsuche](passive-dns.md#die-domainsuche)).
 
 ## Standorte, Agenten und der Master
 
@@ -353,4 +375,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * Befunde, mit denen jemand zu leben beschlossen hat, und warum. Sie zählen wieder, wenn die Zeit abgelaufen ist oder wenn ein Administrator die Entscheidung zurückzieht.
 * DENIS beobachtet sie weiter: Es warnt 14 Tage und 3 Tage, bevor eine Entscheidung endet, scannt die mit offenen Ports einmal täglich erneut und vermerkt im Ereignisprotokoll, wenn ein Problem verschwunden ist.
 
-<!-- source-sha256: f2708fc97b250570dd57e0551081106e12da10669de57169dce6aaf2261e0139 -->
+<!-- source-sha256: d6566e4ce0dbdefc86d886c22db19d163740b84a33b476ae07950cca1403b896 -->

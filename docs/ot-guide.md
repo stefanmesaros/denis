@@ -21,7 +21,8 @@ denis run --profile ot --iface eth1
 * **Listen only.** No ARP sweep, no ping, no port scan (add `--active` to allow a *slow* ARP sweep, paced
   50 ms per address).
 * **Traffic analysis on**: industrial protocols are decoded and a communications matrix is built.
-* In *any* profile, devices identified as industrial (by protocol, vendor or type) are **never pinged or
+* In *any* profile, devices identified as industrial (by protocol, vendor or type; the device's window says so, with the reason,
+  from 4.11.0) are **never pinged or
   port-scanned**, and neither is a device whose type an administrator set to an industrial one in its register entry
   (PLC, HMI, RTU and the others; from 4.7.0 from the moment it is saved in the console, a single edit, a bulk edit or an
   import; otherwise within a minute; until DENIS has read those types once after its
@@ -65,8 +66,8 @@ Some industrial traffic is not IP at all and stays inside one switch or VLAN, so
 * **PROFINET** real-time traffic and DCP stay inside the cell: mirror the cell switch. Connection management (UDP 34964) crosses a
   router only in unusual setups.
 * GOOSE is decoded by default whenever OT decoding is on (it is a low rate). **Sampled Values are off by default**: every stream
-  sends about 4,000 frames per second, and a process bus carries 10–30 streams. Switch them on under *Settings → Capture
-  interfaces → Advanced → IEC 61850 Sampled Values* (or start with `--ot-sv`); the change applies after a restart. DENIS then reads at most
+  sends about 4,000 frames per second, and a process bus carries 10–30 streams. Switch them on under *Settings → Capture →
+  Network interface → Advanced → IEC 61850 Sampled Values* (or start with `--ot-sv`); the change applies after a restart. DENIS then reads at most
   one frame per stream per second, but the capture interface still receives every frame, so size the collector for it.
 * Frames carrying a VLAN tag (common for GOOSE and PROFINET) are accepted. Which frames reach the program on a given network card
   depends on its VLAN offload; check that the publishers you expect show up on the **OT** tab within a few minutes.
@@ -96,7 +97,7 @@ Passively decoded (nothing is ever sent):
 | IEC 60870-5-104 | 2404 | commands (types 45–64), clock sync, reset | – |
 | Omron FINS (UDP only) | 9600 | memory/parameter/program area read/write, **program area write/clear** (a control command since 4.3), **forced set/reset** (since 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | protocol and session only (see below) | – |
-| MQTT | 1883 | PUBLISH (write), SUBSCRIBE (read) | – |
+| MQTT | 1883 | PUBLISH from a client (write; what the broker hands on to a subscriber is not one), SUBSCRIBE (read) | – |
 | CoAP | 5683 | GET (read), POST/PUT/DELETE (write) | – |
 | KNXnet/IP | 3671 | protocol and message kind only (see below) | – |
 | LLDP, CDP | link layer | – | system name/description, port, capabilities |

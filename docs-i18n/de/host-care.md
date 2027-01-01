@@ -232,7 +232,9 @@ von DENIS und keine geltende Aktualisierungssperre (`update_running`), kein Back
 (`backup_running`), keine Aktion im Netzwerk endet innerhalb von 20 Minuten und keine wird gerade eingerichtet oder
 aufgehoben (`action_expiring`); eine Aktion, deren Aufhebung fehlgeschlagen ist, wird als Warnung gezeigt und lehnt
 nicht ab. Auf einer Installation mit mehreren Mandanten zählen die Aktionen aller, weil ein Neustart sie alle anhält;
-ein Mandant, dessen Aktionen nicht gelesen werden können, ist eine Warnung (`tenant_actions_unknown`). Eine
+wenn die Aktionen eines Mandanten nicht gelesen werden können und keine der anderen endet, sagt die Prüfung nicht
+„bestanden“, sondern **„Konnte nicht geprüft werden“** (`unknown`, Grund `tenant_actions_unknown`; 4.11.0), was nicht
+ablehnt. Eine
 fehlgeschlagene Prüfung lehnt den Auftrag mit jedem Grund ab (`host_precheck_failed`), und vom Computer wird nichts
 verlangt. Der Host-Helfer fügt seine eigenen hinzu: ein Job zur Zeit (`helper_busy`) und kein anderer Paketmanager am
 Werk (`package_manager_busy`: ein gehaltenes dpkg-Lock oder apt, dpkg oder unattended-upgrades als root laufend; ein
@@ -322,7 +324,8 @@ Satz, warum, statt einer Schaltfläche.
 **Prüfungen vorher** vor einem Neustart (DENIS; alle aufgeführt, ADR 0019 Abschnitt 5): keine laufende Aktualisierung
 von DENIS (`update_running`), kein Backup wird geschrieben (`backup_running`), keine Aktion im Netzwerk endet
 innerhalb von 20 Minuten und keine wird gerade eingerichtet oder aufgehoben (`action_expiring`; eine Aktion, deren
-Aufhebung fehlgeschlagen ist, ist eine Warnung, da ein Neustart die Abhilfe sein kann), und auf dem Leader eines
+Aufhebung fehlgeschlagen ist, ist eine Warnung, da ein Neustart die Abhilfe sein kann; „Konnte nicht geprüft werden“,
+wenn die Aktionen eines Mandanten nicht gelesen werden können), und auf dem Leader eines
 PostgreSQL-Paars das Häkchen **„der andere Knoten übernimmt“** (`ha_leader`). Dieses Häkchen wird nur angeboten, wenn
 der Standby in den letzten 3 Minuten gesehen wurde; sonst wird der Neustart abgelehnt (`ha_no_standby`), weil nichts
 übernehmen würde. Ein Standby, der übernehmen könnte, hinterlässt dazu einmal pro Minute eine Notiz. Ein Neustart des
@@ -561,4 +564,4 @@ genauso getestet; Wake-on-LAN und die anderen Wege, einen Computer einzuschalten
 (Socket-Aktivierung, die Ordnermodi, die systemd anlegt, eine Verbindung vom DENIS-Dienst unter seiner Sandbox) sind beste
 Vermutungen, bis sie auf einer Testmaschine ausprobiert sind; diese Seite wird es sagen, wenn sie es sind.
 
-<!-- source-sha256: 52efa252db19ccb8cbb37194ec921f215089c88a580bc70236c8674ab6fae3e7 -->
+<!-- source-sha256: 7638eb59e9d6f81280a5c5fa5086a017567a19c48d837f92a78969b75b0cc506 -->

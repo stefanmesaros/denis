@@ -29,6 +29,7 @@ name map on a plain switch-port install is the expected result, not a bug — ch
 | A mirror of the WAN uplink only | Only the router's own upstream lookups. Every name is attributed to the **router** (it is the client on that leg) — accurate, but useless per device. |
 | An ordinary switch port, no mirror | Nothing about other devices. The Health card explains why. |
 | Any placement, clients using DoH or DoT (browsers' secure DNS, Android Private DNS, Apple encrypted DNS profiles) | Nothing for those lookups: they are HTTPS or TLS, not plain DNS. DoT shows up as a `tcp/853` flow edge but its contents are invisible; DoH not at all. `dns_resolver_changed` (below) is blind to a device that has moved entirely to one of these. |
+| Any placement, a resolver on another port than 53 | The connection is shown as DNS, recognised by content (4.11.0), but its names are not read: DENIS reads names from UDP port 53 only |
 
 Needs traffic accounting (`--flows`) or a mirror interface, the same requirement as
 [east-west traffic](concepts.md#visibility-what-can-be-seen-from-where). Remote agents are switched

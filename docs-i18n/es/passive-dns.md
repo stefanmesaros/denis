@@ -32,6 +32,7 @@ tarjeta de estado (abajo) antes de suponer que algo va mal.
 | Un espejo solo del enlace WAN | Solo las búsquedas del propio router hacia arriba. Cada nombre se atribuye al **router** (es el cliente en ese tramo): correcto, pero inútil por dispositivo. |
 | Un puerto de switch corriente, sin espejo | Nada sobre otros dispositivos. La tarjeta de estado explica por qué. |
 | Cualquier ubicación, con clientes que usan DoH o DoT (DNS seguro de los navegadores, DNS privado de Android, perfiles de DNS cifrado de Apple) | Nada para esas búsquedas: son HTTPS o TLS, no DNS en claro. DoT aparece como un enlace de flujo `tcp/853`, pero su contenido es invisible; DoH, ni eso. `dns_resolver_changed` (abajo) no ve a un dispositivo que se ha pasado por completo a uno de ellos. |
+| Cualquier ubicación, un resolutor en un puerto distinto del 53 | La conexión se muestra como DNS, reconocida por el contenido (4.11.0), pero sus nombres no se leen: DENIS lee nombres solo del puerto UDP 53 |
 
 Necesita contabilidad de tráfico (`--flows`) o una interfaz espejo, el mismo requisito que el
 [tráfico este-oeste](concepts.md#visibilidad-qué-se-puede-ver-desde-dónde). En los agentes remotos se activa con
@@ -214,4 +215,4 @@ en la red, igual que con cualquier otra supervisión que introduzca. Mantener co
 borrar lo registrado) cuando ya no haga falta son las dos formas más sencillas de limitar cuántos de esos datos quedan
 por ahí.
 
-<!-- source-sha256: 31959c61abc53217d2015652cf2ffdb7ff773c013fa502b2e852b11afe05b131 -->
+<!-- source-sha256: 958a90824a7ea8e8e30ef020d40f0ad762e005e8e46395bff9d8c607953fe4dc -->

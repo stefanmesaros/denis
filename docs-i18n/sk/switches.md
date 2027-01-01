@@ -838,7 +838,8 @@ z ktorejkoľvek tabuľky). Ktoré z nich daný switch ponúka, je **najlepší o
 Konzola ukazuje údaj so zdrojom, ktorý odpovedal (`GET /api/switches/{id}/device-health` ho uvádza pod
 `sources`). Údaj, ktorý switch neponúka, je „Tento prepínač to neponúka“ a nič sa neposudzuje. Údaj, ktorý
 sa tentoraz nepodarilo prečítať (vypršal čas, switch zmĺkol), je „neznámy“: otvorená značka zosivie a zhasnutá
-zostane zhasnutá. Ani jedno sa nikdy neukáže ako 0 % a ani jedno nehovorí, že switch je dole.
+zostane zhasnutá. Ani jedno sa nikdy neukáže ako 0 % a ani jedno nehovorí, že switch je dole. Od 4.11.0 je „neznáma“ aj tabuľka
+procesorov dlhšia než 256 riadkov, ktoré DENIS číta: údaj za časť procesorov by nebol údajom switcha.
 
 **Čítanie tabuľky zvyšuje zaťaženie procesora switcha** (Cisco to dokumentuje pre veľké tabuľky SNMP; pre ostatné
 značky najlepší odhad), takže údaj odobratý počas čítania zahŕňa aj vlastné čítanie DENIS. Preto sa uprednostňuje 5-minútový údaj a
@@ -1197,4 +1198,4 @@ Vysvetlenia, ktoré bývali vytlačené na obrazovkách konzoly. Konzola ukazuje
 
 * Zakrivené čiary ukazujú, za ktorou bránou zariadenie sedí, nie kto s kým komunikuje: jediný zberač nevidí bežnú prevádzku medzi zariadeniami. Čiarkované šípky sú skutočné konverzácie, ktoré DENIS dekódoval pre priemyselné (OT) protokoly, zobrazované na lokalitách do 60 zariadení. Bodkované oblúky zoskupujú zariadenia jedného typu. Farba je úroveň rizika; vyblednuté uzly neboli nedávno videné; červená bodka označuje nepotvrdené upozornenia. Ťahaním posúvate; Ctrl alebo ⌘ + posúvanie (alebo štipnutie) približuje.
 
-<!-- source-sha256: 35b95ab348b8ae91b8131f7b286c3723332e084b11db76eb80dfc57a15ddde04 -->
+<!-- source-sha256: 8c006c7d64aa7aba823d8c7aa94312b2b7b938ed9bcf0789c9094b3836f5e328 -->

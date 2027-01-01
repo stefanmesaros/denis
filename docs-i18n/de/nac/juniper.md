@@ -73,7 +73,7 @@ Verhaltensweisen, die unbewiesene Herstellerangaben sind (im Code mit **[verify]
 * Nur das **globale** Adressbuch wird bearbeitet.
 * Datenverkehr zwischen zwei Geräten im selben Subnetz läuft nicht durch die Firewall, und keine Richtlinie darauf hält ihn auf.
 * Die Richtlinie wird nur an die erste Position des Zonenpaars gesetzt. Kein anderer Anker wird angeboten.
-* Der Kandidat ist gemeinsam: Solange DENIS die Sperre hält, kann niemand anderes committen, und es hält sie für die Dauer der Änderung (Sekunden bis ein oder zwei Minuten bei einem langsamen Commit).
+* Der Kandidat ist gemeinsam: Solange DENIS die Sperre hält, kann niemand anderes committen, und es hält sie für die Dauer der Änderung (Sekunden bis ein oder zwei Minuten bei einem langsamen Commit). Auch ein Aufheben committet. Der Dialog Reagieren, der Plan und das Aufheben sagen das (4.11.0).
 * In einem Chassis-Cluster geht der Commit an den ganzen Cluster; DENIS schaut nicht auf die Knoten.
 * NAT: Junos gleicht Richtlinien nach statischem und Ziel-NAT und vor Quell-NAT ab.
 
@@ -138,4 +138,4 @@ Aus dem Code dokumentiert; nicht auf einer SRX ausprobiert.
   angekommen ist, kann die SRX die Änderung noch zurücknehmen; bis diese Zeit vorbei ist, antwortet die Prüfung „nicht
   feststellbar“.
 
-<!-- source-sha256: 08d0042b5d139c017e75b9dc655930180c20aa5fb0cacf0b2e09cb77312a3040 -->
+<!-- source-sha256: c16a8c8c89ff6e0cba332541eef4647b10b5b5dc05d2a42891afdf89f788ce41 -->

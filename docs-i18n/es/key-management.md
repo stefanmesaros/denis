@@ -24,6 +24,11 @@ filtrarse, se marche un administrador que conocía una clave o se pierda un disc
 | **Clave maestra** | El archivo `secrets.key` en el directorio de datos, modo `0600`, fuera de toda base de datos | Abre la clave de datos de cada inquilino, y unos pocos valores que sella ella misma (las aplicaciones de autenticación de los operadores y las claves de vínculo del MSP en el almacén de control, el token de retransmisión del vínculo del MSP) | Hay que volver a introducir todas las credenciales de integración y aplicaciones de autenticación de todos los inquilinos. El inventario y el historial no se ven afectados. |
 | **Clave de datos** (una por inquilino) | En la propia base de datos de ese inquilino, cifrada con la clave maestra | Todos los secretos de ese inquilino | No se puede recuperar sin la clave maestra; con la clave maestra está en la base de datos |
 
+La clave de los [archivos de configuración](config-files.md) guardados (4.11.0) es uno de esos secretos: cambiar la
+clave de datos o la clave maestra vuelve a cifrar esa única clave y deja los archivos como están. Cuando no se abre
+con el `secrets.key` presente, DENIS la conserva junto con los archivos, lo dice donde se muestran los archivos y
+rechaza un cambio de las claves hasta que vuelva el `secrets.key` correcto o se eliminen los archivos.
+
 Guarde `secrets.key` separada de las copias de seguridad de la base de datos (no en el mismo sitio ni en el mismo
 archivo). Perderla es la única pérdida que DENIS no puede reparar. Vea los formatos en
 [Seguridad](security.md#actualizar-el-formato-de-los-secretos-44).
@@ -116,7 +121,9 @@ inquilino no tenga ninguna. Un inquilino cuya clave de datos no se abre con el `
 se cambia nada en su base de datos.
 
 Con SQLite, `rotate-master`, `migrate` y `downgrade-envelope` se rechazan mientras DENIS está en marcha sobre la base
-de datos, y DENIS no arranca hasta que terminan (4.10.1).
+de datos, y DENIS no arranca hasta que terminan (4.10.1). Desde la 4.11.0 también se rechazan en un sistema de archivos sin
+bloqueo de archivos (algunas unidades de red), donde DENIS no puede saber si está en marcha: consulte
+[Operaciones](operations.md#datos-de-demostración-y-empezar-de-cero-borrar-todos-los-datos).
 
 **En un par PostgreSQL** (el par es Experimental, como se indica en [Alta disponibilidad](high-availability.md)):
 
@@ -201,4 +208,4 @@ autenticación), un fallo a mitad no cambia nada, la rotación de la clave maest
 estados inseguros se rechazan antes de escribir nada. No probado: una rotación de una instalación muy grande (mejor
 estimación: segundos) ni el procedimiento del par en dos nodos reales.
 
-<!-- source-sha256: e73a6c0ecaa47bdce540eca9aaf752cc9dc4d925b3251318cadb0a0aa3799642 -->
+<!-- source-sha256: b976f462f0d68697c5a7fd893c948d8d5f5eefaa8aafe68b413929bf8f8aaee8 -->

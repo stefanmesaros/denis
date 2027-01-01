@@ -79,7 +79,7 @@ Entfernen Sie in der SmartConsole zuerst das Mitglied aus Ihrer Gruppe, löschen
 ## Grenzen
 
 * Nur IPv4.
-* Eine Änderung ist erst nach der Installation in Kraft, Minuten später. Wählen Sie eine Zeitbegrenzung von mindestens mehreren Minuten.
+* Eine Änderung ist erst nach der Installation in Kraft, Minuten später, ein Aufheben ebenso. Der Dialog Reagieren, der Plan und das Aufheben sagen das (4.11.0). Wählen Sie eine Zeitbegrenzung von mindestens mehreren Minuten.
 * Gerät blockieren und Quarantäne tun nichts, bis **Ihre eigene** Regel auf die Gruppe verweist.
 * Eine Sperre stoppt neue Verbindungen; offene Verbindungen bleiben offen. Sie stoppt keinen Datenverkehr innerhalb eines Subnetzes.
 * Ebenen über der Ebene von DENIS, vererbte Regeln und Regeln in anderen Policy-Paketen sind für DENIS nicht sichtbar.
@@ -152,4 +152,4 @@ Aus dem Code dokumentiert; nicht auf einem echten Management Server ausprobiert.
   verborgen oder außer Betrieb genommen), ist „nicht feststellbar“: DENIS weiß nicht, ob es noch sperrt. Die Aktion
   bleibt offen und nennt das Gateway. Prüfen Sie es; wenn es nicht sperrt, markieren Sie die Aktion als *Von Hand gelöst*.
 
-<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->
+<!-- source-sha256: cb66f9256bd056f2ace79dcec338da233adf856969ce1d9d16228a8b236f605f -->

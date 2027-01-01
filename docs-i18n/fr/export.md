@@ -40,6 +40,9 @@ Les données de démonstration (*Charger les données de démonstration*, Régla
 
 * **DENIS n’attend jamais OpenObserve.** La détection et l’interface ne sont pas affectées par un serveur lent ou mort ; l’exporteur se contente de rattraper plus tard depuis sa position enregistrée (conservée dans la base, un redémarrage reprend donc).
 * **Au moins une fois.** Après un plantage, un lot peut arriver deux fois. Les événements et les entrées d’audit portent leur `id` ; dédoublonnez sur lui si cela compte pour vos tableaux de bord.
+* **Seul un lot confirmé compte** (4.11.0) : quand la réponse ne dit pas combien de documents ont été stockés et
+  combien refusés (elle a été coupée, ou un proxy a répondu avec sa propre page), l’export est affiché en échec et le
+  même lot est renvoyé.
 * **L’état est visible** : l’en-tête affiche `export ok 12s ago`, ou `FAILING` avec la raison en dessous.
 * Les documents qu’OpenObserve refuse (par exemple un champ dont le type contredit un schéma antérieur) sont journalisés et ignorés plutôt que réessayés indéfiniment.
 * Les échantillons de tendance qui parviennent *tard* à un maître depuis un agent (plus anciens que le plus récent déjà exporté) ne sont pas exportés.
@@ -128,7 +131,11 @@ raison et compté dans la ligne d’état de l’export (`refused` dans l’API)
 pour une autre raison (429 surcharge, 401, 403, 5xx), quand tous ont été refusés, ou quand la réponse n’est pas une
 réponse de l’API Bulk, l’export s’affiche en échec et rien n’est ignoré : les documents sont renvoyés. Chacun a un
 identifiant tiré de son propre contenu (`create` avec `_id`), un document déjà arrivé n’est donc pas stocké deux fois
-dans un index. Dans un data stream, cela vaut au sein de son index sous-jacent actuel. La clé d’API a besoin du
+dans un index. L’identifiant d’un constat est tiré du constat et de l’heure de son ouverture (4.11.0), celui qui est
+renvoyé plus tard est donc le même document. Les constats et les incidents partent dans des requêtes d’au plus 500
+documents, et ce qu’une requête a livré n’est pas renvoyé quand la suivante échoue. Le nombre de réponses doit être le
+nombre de documents envoyés. Dans un data stream, cela vaut au sein de son index sous-jacent actuel. La clé d’API a
+besoin du
 privilège `create_doc` pour l’index.
 
 ## Détails provenant de la console
@@ -137,4 +144,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Un rapport est un instantané de votre réseau à un moment donné : appareils, constats, risques acceptés, alertes, tendances, la synthèse de conformité et, à partir de la 4.8.0, la section Usage de l’IA (voir [Visibilité de l’IA](ai-visibility.md#dans-un-rapport-enregistré)). Les rapports sont conservés ici, sur le serveur DENIS, vous pouvez donc rouvrir, télécharger ou imprimer à nouveau celui du mois dernier, pour un auditeur ou un client.
 
-<!-- source-sha256: 8776aea1339b7a4b1c4af6b95913a048e0691190b56e6047faae8ebbadf0652d -->
+<!-- source-sha256: cfb4127cb448c39a55c023fe2823cada75356f0cf5bd72ea4e5c45e590580cef -->

@@ -180,7 +180,9 @@ Lo que mostraron además las ejecuciones en el entorno de pruebas:
 ## Lista de comprobación de laboratorio para el propietario
 
 Para cada conector, en equipo real, con las notas de prueba de hardware del proyecto (un cliente sonda, un registro de lo que respondió el
-dispositivo) y una forma de inyectar fallos (un enlace cortado, una respuesta perdida). Ejecute primero la autoprueba guiada (`denis nac selftest`); las filas de abajo son
+dispositivo) y una forma de inyectar fallos (un enlace cortado, una respuesta perdida). Ejecute primero la autoprueba
+guiada (`denis nac selftest`, con DENIS en ejecución sobre la misma base de datos: desde la 4.11.0 su comprobación de
+caducidad falla cuando el servidor no terminó el bloqueo a tiempo); las filas de abajo son
 las que la matriz no puede responder. Registre cada resultado por dispositivo, acción, método y versión en el registro de validación, no en esta matriz.
 
 1. **T02 fallo de credencial.** Ponga un secreto erróneo, Probar, y después Bloquear. Esperado: rechazado, nada escrito, el secreto en ningún
@@ -207,4 +209,4 @@ Cuando una fila de laboratorio pasa, la matriz no cambia: el resultado de hardwa
 y versión. Cuando una fila de laboratorio falla, añada primero la situación al dispositivo simulado (para que siga encontrándose) y después corrija el
 conector.
 
-<!-- source-sha256: 7f4ddf23bee7f7fe23906c1e277b6b215bf1cedac9c4f815473a530f010f1a84 -->
+<!-- source-sha256: 843942e2189cc8575a4cbe0494d1eb1797a07407e08e234eb72ff90ea7987c03 -->

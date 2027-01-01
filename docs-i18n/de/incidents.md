@@ -49,6 +49,10 @@ Drei verschiedene Dinge können einen starten, und DENIS sagt Ihnen durch den In
   zu einem der obigen benannten Muster passt, sind zwei oder mehr wirklich verschiedene Arten von Warnungen zu einem Gerät in kurzer Zeit für sich
   einen Blick wert, daher eröffnet DENIS dafür einen schlichten Vorfall „zusammengehörige Warnungen“.
 
+Zwei Arten von Warnungen eröffnen nie einen Vorfall und treten nie einem bei (4.11.0): die eines [stillen
+Ziels](quiet-targets.md), deren Absenderadresse gefälscht sein kann, und [`bittorrent_use`](detection-rules.md), eine
+Hausregel. Ein berührtes stilles Ziel wird neben dem Vorfall gezeigt.
+
 Ein Vorfall nimmt weiter passende Warnungen auf (und kann von einem niederrangigen Muster zu einem höheren eskalieren), solange
 sie eintreffen; er wächst nicht mehr, wenn eine Weile nichts Neues hinzugekommen ist. Kommt eine neue Warnung zu einem Vorfall, den
 jemand schon bestätigt oder behoben hatte, geht der Vorfall von selbst auf **Offen** zurück und sagt warum; die neue Warnung
@@ -190,4 +194,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 
 * DENIS korreliert zusammengehörige Warnungen im Hintergrund zu Vorfällen mit benannten Mustern (die Seite Vorfälle). Das Ausschalten beendet die Korrelation sofort; die Warnungen und ihre eigene Zustellung bleiben in beiden Fällen unberührt.
 
-<!-- source-sha256: 087f4f14ea6f14ef172c22f7051d1373a56182e48fbea727c13964319af46f70 -->
+<!-- source-sha256: e497632b508c65a80282db3a404fd34bcd0a0408807d8e9c6ee03da769435532 -->

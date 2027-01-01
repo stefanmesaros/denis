@@ -4,7 +4,8 @@
 
 **Verlas y cambiarlas en la consola:** la pestaña **Reglas** es una sola lista con un solo modelo. Arriba: la barra de
 herramientas (un resumen, un buscador que encuentra una regla por nombre, id o palabras con la tecla `/`, los filtros *Todos*,
-*Activado*, *Desactivado*, *Nuevas en la 4.4.0* (solo mientras alguna regla lleve todavía esa marca), *Con alerta en 7 días*,
+*Activado*, *Desactivado*, *Nuevo en 4.11.0* (la versión que usted instaló; solo mientras alguna regla lleve todavía
+esa marca), *Con alerta en 7 días*,
 *Cambiadas*, *Sin datos*, y un menú **+ Nueva regla**), después **Ajustes para todas las reglas** plegados en una línea
 (puntuación mínima, modo de aprendizaje, Protección del rendimiento, perfiles de silencio; dentro están también el ajuste para
 las reglas recomendadas de una versión nueva y *Secuencias y recuentos (experimental)*). A continuación viene **una sola
@@ -18,7 +19,7 @@ activadas, las alertas, las cambiadas, las nuevas y las que necesitan datos. Al 
 
 **Cada regla es una fila y cada fila tiene el mismo interruptor con el mismo significado: activado = la regla juzga y genera
 alertas; desactivado = no hace nada** (no se ejecuta y no se cuenta). La fila muestra el interruptor, el nombre, el id,
-pequeñas marcas (*Nueva en la 4.4.0*, *Recomendado*, *Experimental*, *En pausa: demasiado lenta*, *cambiado*, *ruidosa*,
+pequeñas marcas (*Nuevo en 4.11.0*, *Recomendado*, *Experimental*, *En pausa: demasiado lenta*, *cambiado*, *ruidosa*,
 *necesita análisis de tráfico*, excepciones, *n sin generar*), el [impacto de procesamiento](#impacto-de-procesamiento) de la regla,
 **Más silenciosa / Normal / Más fuerte** (la mitad, una vez y el doble de su peso predeterminado; cualquier otro peso se
 muestra como `×1.5`; en un teléfono, una sola elección) y **n alertas / 7 d**, que abre esas alertas en la página de Alertas.
@@ -56,7 +57,13 @@ Nombres de regla para `--rule-weight`: `new_device`, `new_destination`, `volume_
 `remote_access_tool`, `ot_recon`, `ot_cross_cell`, `ot_new_protocol`, `ot_remote_access_path`,
 `ot_write_rate`, `ot_offhours_command`, `ot_exception_burst`, `inbound_bruteforce`, `inbound_then_fetch`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `anonymizer_contact`, `admin_spread`, `new_admin_listener`,
-`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`.
+`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`,
+`rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`,
+`inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`,
+`ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`,
+`protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`,
+`syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`,
+`quiet_target_touched`, `bittorrent_use`.
 
 Cada alerta lleva **consejos**: haga clic en una alerta (pestaña Alertas o Eventos) para ver su resumen, *por qué* obtuvo esa
 puntuación y *qué hacer a continuación*. Los mismos consejos están en `GET /api/meta/options` (`advice`).
@@ -189,6 +196,8 @@ versión no se juzgan los flujos entre dos dispositivos locales**.
 | [`ai_service_first_use`](#ai_service_first_use-un-servicio-de-ia-usado-por-primera-vez-necesita-dns-pasivo-o-la-captura-de-nombres-de-servidor) | un dispositivo usa un servicio de IA de la [lista de servicios de IA](ai-visibility.md), juzgado según su política por servicio | DNS pasivo o la captura de nombres de servidor | no |
 | [`upload_to_ai_service`](#upload_to_ai_service-una-gran-subida-a-un-servicio-de-ia-necesita---flows-y-dns-pasivo) | 20 MB o más en un día de un dispositivo a un servicio de IA (200 MB para un servicio marcado como Permitido) | `--flows`, DNS pasivo | no |
 | [`ai_service_from_unusual_device`](#ai_service_from_unusual_device-un-servicio-de-ia-usado-por-un-servidor-o-un-dispositivo-industrial-necesita-dns-pasivo-o-la-captura-de-nombres-de-servidor) | un servidor, NAS, hipervisor, sistema de almacenamiento, cámara, impresora, dispositivo industrial o un dispositivo de nivel Purdue 3 o inferior usa un servicio de IA | DNS pasivo o la captura de nombres de servidor | para los dispositivos industriales |
+| [`quiet_target_touched`](#quiet_target_touched-una-solicitud-de-un-objetivo-silencioso-experimental) | una solicitud de una dirección, o una conexión a un puerto, que usted nombró porque nada debería usarlos | objetivos silenciosos activados; para los puertos, la contabilidad este-oeste | no |
+| [`bittorrent_use`](#bittorrent_use-se-usa-bittorrent-en-la-red-necesita---flows) | un dispositivo intercambia tráfico BitTorrent con internet, reconocido por el contenido; desactivada hasta que usted la active | `--flows` | no |
 
 **Lo que el registro de flujo no puede decir.** Tiene los dos extremos, el puerto de servicio, los bytes en cada sentido y el
 protocolo, no qué lado abrió la conexión. Por eso las alertas dicen «entre el dispositivo y» y dan los bytes en cada sentido;
@@ -227,7 +236,7 @@ poca señal: un destino nuevo en un puerto rotatorio sigue alertando cuando nadi
 al menos 1 MB, o el puerto es uno de los de administración remota, compartición de archivos o bases de datos que `new_port`
 también marca (22, 23, 25, 445, 3389, …); esos nunca se promueven automáticamente a rotatorios, ya que una ráfaga de destinos
 nuevos en ellos es la propia señal (propagación de gusanos SSH/SMB/RDP, difusión de spam), no ruido.
-Un puerto promovido no caduca actualmente (una tarea pendiente, aún no construida). DENIS conserva como máximo 128 de ellos
+Un puerto promovido no caduca. DENIS conserva como máximo 128 de ellos
 por dispositivo y familia de direcciones; pasado ese número, se olvidan los que el dispositivo usa menos y vuelven a alertar.
 
 ### `new_port`: un puerto de servicio nunca usado antes *(necesita `--flows`)*
@@ -332,7 +341,6 @@ esta máquina por mucho tiempo que pase sin oírla, así que otro dispositivo qu
 misma máquina que responda por ella no genera nada. DENIS lee la dirección de la máquina al arrancar: después de que cambie su dirección DHCP,
 un dispositivo que reciba la antigua no es un conflicto.
 
-
 *Interfaces hermanas:* un router o punto de acceso suele responder por la misma IP desde varias radios o interfaces cuyas
 direcciones de hardware solo difieren en el último byte (visto en equipos mesh de ASUS). Un par así puntúa 50 menos, de modo
 que solo se registra. Un conflicto sobre la dirección de la puerta de enlace no recibe ese descuento, ni en IPv4 (desde la 4.10.1) ni en
@@ -350,7 +358,10 @@ registro para silenciarlo enseguida. Un par (reclamante, titular, dirección) qu
 o falso positivo, o que se repitió al menos tres veces a lo largo de un día mientras ambos dispositivos seguían en servicio
 (típico de un host con dos interfaces en una red), queda en silencio a partir de entonces (`known_pair`); la primera vez siempre
 se genera. Un administrador ve estos pares en los detalles de la regla, en *Pares de dispositivos silenciados*, y puede **olvidar** uno
-(4.10.1): el siguiente conflicto se juzga de nuevo, se haya confirmado lo que se haya confirmado antes. Un dispositivo que usa una MAC privada (administrada localmente) y toma una dirección una vez es un relevo, no un
+(4.10.1): el siguiente conflicto se juzga de nuevo, se haya confirmado lo que se haya confirmado antes. Un par
+pertenece al sitio en el que se vio (4.11.0); uno guardado por una versión anterior cuenta solo para la red propia de
+este servidor, así que en un sitio remoto se genera una vez más. Un dispositivo que usa una MAC privada (administrada
+localmente) y toma una dirección una vez es un relevo, no un
 conflicto; solo pasa a serlo si el titular anterior reclama la dirección de inmediato. La puerta de enlace, y un reclamante que
 toma tres o más direcciones, nunca se silencian.
 
@@ -588,7 +599,8 @@ suplantación de capa 2).
 Como máximo una alerta por par reclamante/dirección y ventana de enfriamiento. Un hipervisor, un portátil que acopla una máquina
 virtual o un repetidor Wi-Fi que traduce las direcciones de sus invitados envía esos anuncios de muchas direcciones bajo su
 propia dirección de hardware: a partir de la **tercera** dirección distinta para la que una dirección de hardware no coincide en
-el plazo de una hora, se trata como un puente, la puntuación baja de 45 a 15 (la alerta explica por qué) y hay una alerta por
+el plazo de una hora, se trata como un puente, la puntuación baja de 45 a 15 (la alerta explica por qué, con el número
+de direcciones y de direcciones de hardware distintas que contienen) y hay una alerta por
 dirección de hardware y enfriamiento en lugar de una por invitado. Las dos primeras se mantienen con toda su fuerza, y una falta
 de coincidencia en la dirección del router IPv6 nunca se rebaja.
 
@@ -831,7 +843,8 @@ entrante y el destino nuevo de la alerta; si ninguno tiene explicación, aísle 
 ### `dhcp_starvation`: agotamiento del conjunto de direcciones DHCP
 Un emisor real inunda con mensajes DHCP DISCOVER/REQUEST que declaran al menos 20 direcciones de hardware de cliente distintas, casi
 con seguridad inventadas, en cinco minutos: el tipo de ataque de Yersinia/dhcpstarv, y la primera mitad de manual de «agotar el
-servidor real y luego responder como no autorizado» (se empareja de forma natural con `rogue_dhcp`). No está sujeta al aprendizaje ni
+servidor real y luego responder como no autorizado» (se empareja de forma natural con `rogue_dhcp`). Cada sitio se
+cuenta por separado (4.11.0). No está sujeta al aprendizaje ni
 a la exención de la puerta de enlace. Puntuación 85, +1 por cada identidad por encima del umbral. Las direcciones declaradas (falsas)
 nunca se convierten en activos: solo se consulta y juzga al emisor real. También se ve una ráfaga que termina en segundos: la captura
 pasa cada dirección declarada distinta de un emisor (hasta 32 por emisor cada 5 segundos).
@@ -955,7 +968,6 @@ por sí misma, sino que está en un sistema autónomo (número y, cuando el enri
 en su conjunto, y qué hacer a continuación. Las líneas de evidencia añaden en cuántas ventanas de captura del lote aparece el contacto
 (otro contacto en 6 horas no genera una alerta nueva) y el siguiente paso; las pruebas de la conexión muestran la hora. La puntuación, la
 gravedad y el momento en que se dispara la alerta son los mismos que antes.
-
 
 ### `dns_threat_domain`: se ha consultado un dominio malicioso conocido *(necesita DNS pasivo)*
 Un dispositivo consulta un nombre que una fuente de amenazas lista como infraestructura de software malicioso (indicadores de dominio de
@@ -1164,7 +1176,8 @@ juzgan, ni tampoco un dispositivo que resuelve nombres para otros.
 *Aprendizaje:* mientras el sitio aprende, cada dispositivo aprende su propio pico; después su umbral es el doble de ese pico cuando eso supera 50
 (como máximo 56; un dispositivo cuyo pico aprendido es 56 o más no se juzga). *Puntuación:* 55 (media). *Enfriamiento:* una alerta por dispositivo cada seis horas. No está en la lista de reglas que nunca
 se silencian; puede pausarse por sobrecarga. Use `--rule-weight dns_nxdomain_burst=<weight>`.
-*Falso positivo típico:* un producto de seguridad que comprueba reputaciones por DNS bajo muchos dominios. *Investigar:* los ejemplos de la
+*Falso positivo típico:* un producto de seguridad que comprueba reputaciones por DNS bajo muchos dominios, o un servidor DNS que
+falla: una consulta fallida dice que no volvió ninguna dirección, no que el nombre no exista. *Investigar:* los ejemplos de la
 alerta y qué se ejecuta en el dispositivo.
 
 ### `mining_pool`: minería de criptomonedas *(necesita DNS pasivo, o `--flows` para los puertos)*
@@ -1414,7 +1427,8 @@ llega desactivada, y en una nueva también está desactivada (la marca «Nueva e
 **Qué detecta.** Un dispositivo que anuncia capacidad de puente, router o punto de acceso inalámbrico (LLDP o CDP) aparece donde se esperaba un
 dispositivo final: alguien ha conectado un switch de mesa o un router barato, o un punto de acceso, que puede puentear su red con una no
 gestionada o externa. **Qué necesita.** Nada más para la primera clase de evidencia: la propia captura, donde se vean las tramas LLDP y CDP (un
-puerto espejo o el segmento del ordenador de DENIS). Para la segunda, switches añadidos para consulta SNMP (Ajustes, Switches): un vecino LLDP
+puerto espejo o el segmento del ordenador de DENIS). Para la segunda, switches añadidos para consulta SNMP (Red,
+Equipos): un vecino LLDP
 nuevo en un puerto de un switch consultado. **Qué no hace.** No juzga un switch que siempre ha estado allí (la evidencia de captura se aplica solo a
 un dispositivo que entró en el registro después del periodo de aprendizaje y en los últimos tres días), un enlace ascendente a otro de sus switches,
 un puerto hacia la raíz de spanning tree, un miembro de agregación de enlaces, un troncal o un puerto de gestión, un teléfono (normalmente lleva un
@@ -1632,8 +1646,9 @@ nunca se silencian; la protección contra sobrecarga puede pausarla. Use `--rule
 dirección de un switch de su lista SNMP (*Ajustes* → switches, con o sin puerto). Cuando no se puede leer esa lista, un flujo SNMP no se juzga en
 ese momento (no se puede saber; nunca «no gestionado»). **Lo que el registro no puede decir:** qué lado abrió la conexión. Un cliente de internet que
 llega a un servicio que usted expuso a propósito se ve igual que el dispositivo conectando hacia fuera, así que esta regla puede nombrar una vez un
-servidor SSH o RDP expuesto; `inbound_from_public` es la regla para el lado entrante. **Queda fuera por ahora:** DNS (no está en el catálogo de
-reconocimiento, así que un flujo DNS nunca es reconocido) y el NTP de dispositivos que no sean industriales: ninguna señal clara dice qué otros
+servidor SSH o RDP expuesto; `inbound_from_public` es la regla para el lado entrante. **Queda fuera por ahora:** DNS
+(reconocido por el contenido desde la 4.11.0, pero no se juzga) y el NTP de dispositivos que no sean industriales:
+ninguna señal clara dice qué otros
 dispositivos no deberían usar los servidores de hora o de nombres de internet, y la regla no adivina.
 *Falso positivo típico:* una persona que trabaja en remoto por RDP o SSH, un proveedor que gestiona un dispositivo. *Investigar:* si la conexión
 está prevista; si no, cierre el puerto en el cortafuegos y examine el dispositivo.
@@ -1741,6 +1756,54 @@ reinicio cuenta de nuevo, y una dirección ya comunicada sigue aprendida. Solo c
 resolutor local queda excluida por su propia regla).
 *Falso positivo típico:* una función de producto que usted aprobó (un servidor de documentos que resume, una cámara con un asistente en la nube).
 *Investigar:* qué programa del dispositivo hizo la conexión.
+
+### `bittorrent_use`: se usa BitTorrent en la red *(necesita `--flows`)*
+*Añadida en la 4.11. Desactivada, también en una instalación nueva, hasta que usted la active en Reglas.*
+
+**Qué ve.** Un flujo entre un dispositivo y una dirección de internet cuyos primeros paquetes son BitTorrent: el
+saludo entre pares, un mensaje de la DHT o la primera solicitud a un tracker UDP ([cómo se
+reconoce](connection-protocols.md#bittorrent-4110)). Solo cuenta el contenido, en cualquier puerto; un número de
+puerto habitual de BitTorrent por sí solo nunca la genera. El propio dispositivo debe haber enviado BitTorrent: el
+saludo de un extraño no cuenta, tampoco cuando le respondió el TCP del dispositivo o el mensaje de error de un
+servidor web. La página Tráfico muestra igualmente una conexión así como BitTorrent. Un agente debe estar en la 4.11.0
+para decir quién lo envió.
+
+**Qué no puede ver.** El BitTorrent cifrado, que la mayoría de los programas usan entre pares cuando pueden, parece
+bytes aleatorios y nunca se adivina. La DHT y los trackers no van cifrados, así que un programa que los usa se suele
+ver igualmente (mejor estimación). Que no haya alerta no significa que nadie use BitTorrent. El tráfico entre dos de
+sus propios dispositivos no se juzga.
+
+**Alerta.** Una por dispositivo en 24 horas, sea cual sea el número de pares, también tras un reinicio de DENIS.
+*Puntuación:* 40 (bajo). No aprende nada. «Esto es normal» la silencia para un dispositivo, y el disyuntor puede
+pausarla. Use `--rule-weight bittorrent_use=<weight>`.
+
+**Ninguna acción automática.** Si BitTorrent está permitido es cuestión de las normas de su casa. Ninguna respuesta de
+regla y ningún nivel de Autopilot actúa por esta alerta (el rechazo tiene el código `house_rule`), sea cual sea su
+peso, y nunca pasa a formar parte de un incidente. Una persona puede seguir usando *Responder* en el dispositivo.
+
+*Falso positivo típico:* un programa que usa BitTorrent para sus propias descargas (imágenes de Linux, algunos juegos
+y actualizadores). *Investigar:* qué programa es y si sus normas lo permiten.
+
+### `quiet_target_touched`: una solicitud de un objetivo silencioso *(Experimental)*
+*Añadida en la 4.11. No recomendada de forma predeterminada: queda retenida hasta que un administrador la acepta, y no
+hace nada antes de que alguien active los objetivos silenciosos y nombre uno.*
+
+[Objetivos silenciosos](quiet-targets.md) explica toda la función.
+
+**Qué detecta.** Usted nombra una dirección que ningún dispositivo tiene, o un puerto de un dispositivo que nada
+debería usar. DENIS no responde nada ni cambia nada por ello; se da cuenta de una solicitud. Se pueden ver tres cosas:
+se **preguntó** por la dirección (una solicitud ARP o una solicitud de vecino IPv6, 40, bajo), se **intentó** una
+conexión al puerto (50, medio), se **aceptó** una conexión al puerto (60, medio). La puntuación nunca llega a alto,
+sea cual sea el peso que dé a la regla. *Enfriamiento:* como máximo cinco alertas por objetivo y hora, una por
+remitente, y como máximo veinte por hora en total; las demás solicitudes se cuentan. **Quién la envió no se sabe con
+certeza:** una dirección de remitente la puede poner quien envía la trama, así que la alerta dice qué dispositivo
+nombró la solicitud, nunca que lo hizo ese dispositivo. Por eso **nunca es origen de una acción automática** (las
+respuestas de regla y Autopilot la rechazan con el código `unattributed_evidence`), y nunca es miembro de un
+incidente: un incidente del mismo dispositivo la muestra en *También visto*, no cambia la calificación, y cerrar el
+incidente no cierra la alerta. Aun así se avisa de ella enseguida: un canal que solo envía alertas importantes la
+envía. Use `--rule-weight quiet_target_touched=<weight>`. *Falso positivo típico:* una herramienta de inventario o
+supervisión que busca dispositivos, o una dirección mal escrita. *Investigar:* qué hacía el dispositivo nombrado en
+ese momento y de qué puerto de switch vino la solicitud.
 
 ### `llmnr_nbns_responder`: un dispositivo responde consultas de nombres que no son suyos *(necesita `--flows`; solo IPv4; Experimental)*
 *Añadida en la 4.4. Recomendada: en una instalación actualizada llega desactivada con la marca «Nueva en la 4.4.0» y usted la activa con su
@@ -1966,7 +2029,8 @@ una lista. Una condición es un campo y sus valores:
 * la hora, según el reloj del sitio: `days` (0 es lunes) y `hours` (intervalos como `08:00-17:00`, que pueden pasar de medianoche);
 * industriales: `ot_proto`, `ot_writes`, `ot_controls`, `ot_any_traffic`, `ot_command` (palabras en un nombre de función).
 
-**La condición `list`** (4.5). Nombra listas que usted añadió en Ajustes, Listas de amenazas, por su **id** (el editor muestra los nombres;
+**La condición `list`** (4.5). Nombra listas que usted añadió en Ajustes, Datos, Fuentes de listas de amenazas, por su
+**id** (el editor muestra los nombres;
 cambiar el nombre de una lista no cambia nada de una regla). En una regla `flow` pregunta si la dirección de fuera de sus redes está en una de las
 listas (sus direcciones y redes); en una regla `dns`, si el nombre consultado está en una de ellas (el propio nombre, o por debajo de un nombre
 listado con *y los inferiores*). Se combina con todas las demás condiciones: *el dispositivo es una cámara y el puerto es 443 y la dirección está
@@ -2273,12 +2337,14 @@ importa y qué hacer.
 | `lost_device_online` | alta | un dispositivo que usted marcó como *perdido* o *robado* se vio en los últimos 7 días (el momento en que aparece es también la alerta `lifecycle_device_seen`) |
 | `kev_software` | alta | un servicio anuncia una versión de software que está en el rango de una vulnerabilidad de la lista de explotadas conocidas de CISA ([más abajo](#versiones-de-software-fin-de-soporte-y-exploits-conocidos)) |
 | `telnet_open` | alta | Telnet abierto |
+| `ai_server_open` | medio | un servidor de IA del dispositivo dijo qué es y respondió a una petición de su página de inicio sin pedir inicio de sesión ([abajo](#servidores-de-ia-como-hallazgos)) |
 | `rdp_open`, `vnc_open`, `ftp_open`, `mysql_open`, `winbox_open` | media | servicios arriesgados de acceso remoto / datos accesibles |
 | `eol_software` | media | un servicio anuncia una versión cuyo soporte ha terminado |
 | `retired_device_online` | media | un dispositivo *retirado* sigue en la red |
 | `critical_no_owner` | media | criticidad alta/crítica pero sin responsable introducido |
 | `smb_open`, `mqtt_open` | baja | compartición de archivos en algo que no es un ordenador; broker MQTT abierto |
 | `eol_soon` | baja | un servicio anuncia una versión cuyo soporte termina en 90 días |
+| `ai_server_present` | bajo | un servidor de IA del dispositivo dijo qué es |
 | `ot_no_purdue_level` | baja | dispositivo industrial sin nivel Purdue |
 | `unidentified` | baja | tipo desconocido y sin nombre introducido |
 | `warranty_expired` / `warranty_expiring` | baja / info | a partir de la fecha de garantía que usted introdujo |
@@ -2293,9 +2359,26 @@ Solo se consideran los dispositivos vistos en los últimos 7 días, y a los disp
 *robado* no se les insiste por los servicios expuestos. Los hallazgos de exposición proceden del escaneo de puertos, así que aparecen solo para
 dispositivos que se han escaneado (nunca para dispositivos industriales).
 
+### Servidores de IA como hallazgos
+
+Desde la 4.11.0 un servidor de IA que **dijo él mismo qué es** es un hallazgo permanente, de modo que «qué servidores
+de IA funcionan en mi red» es una sola lista. Hoy es **Ollama**, que responde a una petición simple en el puerto 11434
+con su nombre y no tiene inicio de sesión: `ai_server_present`, y `ai_server_open` porque el puerto responde sin uno.
+DENIS pide solo la página de inicio: no se sabe si los modelos que hay detrás se pueden usar sin iniciar sesión (un
+proxy puede dejar pasar la página de inicio y proteger el resto). Un número de puerto habitual de un servidor de IA, o
+el título de una página, no crea ningún hallazgo; se queda en una línea de la ventana del dispositivo. Los
+dispositivos industriales no reciben ninguno.
+
+Un escaneo que no obtiene respuesta mientras el puerto está abierto no prueba nada: el hallazgo se queda, dice «no
+visto en el último escaneo», y un elemento de trabajo sobre él sigue abierto. Desaparece cuando un escaneo encuentra
+el puerto cerrado u obtiene allí otra respuesta, por ejemplo de un proxy que pide iniciar sesión. Un agente anterior a
+la 4.11.0 no puede distinguir otra respuesta de ninguna, así que detrás de él el hallazgo desaparece solo cuando el
+puerto está cerrado. Un servidor de IA que debe estar ahí se acepta para ese dispositivo como cualquier otro hallazgo.
+
 ## Certificados y páginas web (opcional)
 
-En *Ajustes* → **Red** → **Certificados y páginas web** un administrador puede activar la **sonda de servicios** (desactivada de forma
+En *Ajustes* → **Captura** → **Certificados y páginas web** un administrador puede activar la **sonda de servicios**
+(desactivada de forma
 predeterminada; diaria o semanal). Solo se conecta a puertos que el escaneo de puertos **ya encontró abiertos** (nunca busca nuevos), en
 dispositivos locales que el escaneo tiene permiso para tocar: nunca un dispositivo industrial, un rango excluido, un dispositivo visto solo a
 través de un agente remoto, ni nada en absoluto cuando DENIS se ejecuta con `--passive-only` o su barrido
@@ -2341,33 +2424,64 @@ vsftpd, MySQL, MariaDB) y le hace dos preguntas. **Si no hay versión en el bann
   Una versión cuya fecha ha pasado es un hallazgo; una que termina en 90 días es uno de gravedad baja. OpenSSH, lighttpd, vsftpd, Dropbear, MySQL
   y MariaDB no tienen fechas de soporte publicadas incorporadas, así que nunca se juzgan así.
 * **¿Está en el rango de una vulnerabilidad que se está explotando?** (`kev_software`.) Del catálogo *Known Exploited Vulnerabilities* de CISA, con
-  los rangos de versiones afectadas de NVD y una puntuación de probabilidad de explotación de EPSS de FIRST.org cuando se conoce; solo se incluyen
+  los rangos de versiones afectadas de NVD y una puntuación de probabilidad de explotación de EPSS de FIRST.org una
+  vez descargado su archivo; solo se incluyen
   las CVE cuyos rangos de NVD son limpios y de un solo producto. Se entrega como una lista **corta y de alta confianza**, no como las mil CVE de un
   escáner, y se puede ampliar de dos maneras desde Ajustes → Datos → Versiones de software:
-  * **Actualizar ahora** descarga el catálogo actual de CISA en directo, busca los rangos en NVD y puntúa en EPSS, para los mismos productos
-    reconocidos de arriba; a su lado hay una actualización automática semanal, activada de forma predeterminada como la actualización de fechas de
+  * **Actualizar ahora** descarga el catálogo actual de CISA en directo, busca los rangos en NVD y descarga las
+    puntuaciones EPSS, para los mismos productos
+    reconocidos de arriba; a su lado hay una actualización automática, activada de forma predeterminada como la
+    actualización de fechas de
     soporte (puede tardar uno o dos minutos, porque NVD limita la frecuencia por CVE; desactívela allí si prefiere no contactar con esos tres
-    sitios). Una actualización se fusiona con la lista anterior: una CVE cuya consulta a NVD falló esta vez (un tiempo de espera agotado o una
+    sitios). Desde la 4.11.0 se ejecuta **a diario** donde estos ajustes nunca se guardaron; una instalación que
+    alguna vez los guardó conserva su intervalo, también uno semanal, hasta que usted elija allí *Diaria*. A NVD solo
+    se le pregunta por una CVE nueva en la lista, cuya fila cambió CISA o cuya última respuesta tiene un mes. Una
+    actualización se fusiona con la lista anterior: una CVE cuya consulta a NVD falló esta vez (un tiempo de espera
+    agotado o una
     petición rechazada) conserva su entrada anterior, y una actualización que vaciaría la lista, o la reduciría a menos de la mitad mientras
     fallaban consultas, se rechaza y la lista anterior sigue en uso. Se ejecuta una actualización cada vez; pulsar **Actualizar ahora** mientras
     se ejecuta una lo dice. Una entrada en vivo que la lista entregada ya tiene (la misma CVE y producto) se cuenta una vez.
   * **CVE personalizadas**: añada una a mano (id de CVE, producto, nombre, fecha, una versión exacta o un rango) para software del que DENIS todavía
-    no entrega datos, o una que quiera marcar antes de la siguiente versión. Se compara exactamente como la lista de arriba.
+    no entrega datos, o una que quiera marcar antes de la siguiente versión. Se compara exactamente como la lista de
+    arriba. Una coincidencia con su propia entrada dice «en su propia lista» y no «en la lista de CISA» (4.11.0).
+
+Una fila de un resultado de escáner importado con una CVE se compara con **todo** el catálogo de CISA, también con las
+entradas para las que DENIS no tiene rango de versiones (4.11.0; antes, solo con la lista corta). El catálogo se
+entrega con DENIS, así que esto funciona también en una instalación que nunca se conecta fuera; cuenta el más reciente
+entre el entregado y el actualizado. Hay tres respuestas para una CVE: *en la lista* (de CISA, con el día en que se
+añadió, el día que CISA fijó para actuar y lo que pide; o de su propia lista), *no está en la lista*, según la fecha
+de los datos, que se muestra, y *no se puede determinar* cuando no se pudo leer una lista guardada. Una entrada de su
+propia lista nunca se atribuye a CISA. En la consola de un cliente que usted aloja dice «la lista de su proveedor»,
+sin el nombre que usted dio a la entrada; el cliente no ve la lista ni sus notas y no puede cambiarla.
+
+Cuando una actualización trae CVE que ya nombran hallazgos guardados antes, DENIS genera **un solo aviso** con las
+vulnerabilidades y los dispositivos (administradores, una vez por cada versión del catálogo).
+
+**EPSS** (FIRST.org) dice qué probabilidad hay de que una vulnerabilidad se explote en los próximos 30 días. DENIS
+descarga **un archivo con las puntuaciones de todas las CVE** (unos 3 MB, de `epss.empiricalsecurity.com`, que FIRST
+señala como su lugar), con el mismo intervalo que la lista de arriba y nunca más a menudo; nunca pregunta por una CVE
+concreta, así que nadie se entera de cuáles tiene usted. Las puntuaciones no se entregan con DENIS: hasta la primera
+descarga no hay ninguna. Tienen un interruptor propio (4.11.0), que sigue al de la lista hasta que usted lo fija. Una
+descarga cortada, demasiado grande o con otra forma no cambia nada y cuenta como ejecución fallida en la página
+Estado. La puntuación se muestra con el día del archivo. Es contexto: no crea ningún hallazgo, y una baja nunca rebaja
+un hallazgo que está en la lista de CISA.
 
 Cada hallazgo enumera, por dispositivo, qué se leyó y qué significa (producto, versión, la serie de la versión y su fecha de fin, o la CVE y su
 nombre; «used in ransomware campaigns» cuando CISA lo dice).
 
 **Lea una coincidencia como «compruébelo», no como un veredicto.** Una distribución (Ubuntu, Debian, Red Hat…) suele corregir un fallo sin cambiar
 el número de versión original, así que un banner que nombra una distribución se redacta en consecuencia («may have been fixed»). Un servicio
-también puede anunciar una versión que no es la que está realmente instalada. *Verificar la corrección* vuelve a escanear el dispositivo, vuelve a
-leer el banner y dice si sigue anunciando esa versión; *Aceptar el riesgo* funciona como con cualquier hallazgo.
+también puede anunciar una versión que no es la que está realmente instalada. *Comprobar de nuevo* vuelve a escanear
+el dispositivo, vuelve a
+leer el banner y dice si sigue anunciando esa versión; *Aceptar este riesgo…* funciona como con cualquier hallazgo.
 
 **De dónde vienen los datos y cómo se guardan.** `data/vulndata.json` se entrega dentro de DENIS (su fecha se muestra en *Ajustes* → *Datos* →
 **Versiones de software**). Lo construye `tools/build-vulndata.py` (necesita `curl`), que puede ejecutar usted mismo: descarga las tres fuentes,
 conserva una CVE solo cuando sus rangos de versiones son inequívocos y escribe el archivo para que usted lo lea y lo confirme. El canal de CISA de
 avisos de fabricantes solo contiene los más recientes, así que una reconstrucción conserva los más antiguos del archivo anterior (hasta 2000; los más viejos salen primero). La consola también
 puede **actualizar** las fechas de soporte desde endoflife.date, semanalmente (activado de forma predeterminada; un administrador puede
-desactivarlo) o a petición; la lista de explotadas conocidas se actualiza igual desde CISA, NVD y FIRST.org (arriba). Eso contacta con cuatro
+desactivarlo) o a petición; la lista de explotadas conocidas se actualiza desde CISA, NVD y FIRST.org, a diario o como
+usted lo fijó (arriba). Eso contacta con cuatro
 sitios públicos y no envía nada sobre su red.
 DENIS nunca envía una versión ni un nombre de dispositivo a ningún sitio para consultarlo.
 
@@ -2389,9 +2503,12 @@ En la página de **Reglas** (administradores):
   para ese dispositivo **no se almacenan ni se cuentan** (a diferencia de *Esto es normal*, que las conserva, silenciosas), pide un motivo
   (rellenado con la propia alerta) y una marca de verificación. Lo que añade depende de la regla: una excepción de ámbito de dispositivo para una
   regla corriente, que termina pasado el tiempo elegido en el formulario (**30 días**, **90 días**, preseleccionado, **1 año** o **sin caducidad**);
-  el dispositivo que alerta añadido a las excepciones propias de esa regla de TI (`it_watch`); o el **emisor** (quien envió el comando, localizado
-  por su MAC, no necesariamente el dispositivo bajo el que se archiva la alerta) añadido a los emisores permitidos de esa regla de OT
-  (`ot_command_watch`). Las excepciones propias de una regla de TI o de OT **no tienen caducidad** (verificado en el código: esas listas no se
+  el dispositivo que alerta añadido a las excepciones propias de esa regla de TI (`it_watch`); o el **emisor** (quien
+  envió el comando, no necesariamente el dispositivo bajo el que se archiva la alerta; el formulario lo nombra)
+  añadido a los emisores permitidos de esa regla de OT
+  (`ot_command_watch`). Cuando el emisor no se puede determinar con seguridad, por ejemplo después de que su dirección
+  de hardware se dividiera en dos dispositivos, no se añade nada y el formulario lo dice. Las excepciones propias de
+  una regla de TI o de OT **no tienen caducidad** (verificado en el código: esas listas no se
   juzgan por una fecha de fin), y el formulario lo dice en lugar de ofrecer una elección. Antes de la 4.6.0 la confirmación llamaba permanente a la
   excepción aunque la de una regla corriente terminaba a los 90 días.
 * **Reglas de OT** ([guía de OT](ot-guide.md#reglas-de-ot)): diga a DENIS sobre qué comandos alertar, para qué objetivos y de qué emisores nunca.
@@ -2461,7 +2578,7 @@ coincidencia», y todas están en una sola lista (**Reglas → Excepciones**, co
 
 Cada hallazgo de la página de **Hallazgos** tiene dos botones.
 
-**Verificar la corrección** (editores y administradores) vuelve a mirar y responde por dispositivo:
+**Comprobar de nuevo** (editores y administradores) vuelve a mirar y responde por dispositivo:
 
 | Respuesta | Significado |
 |---|---|
@@ -2478,7 +2595,8 @@ Un hallazgo muestra además **Seen in incident #12** por cada [incidente](incide
 (todavía abierto, o activo en los últimos 30 días). Es un enlace, no un estado: resolver el incidente no cierra el hallazgo, y corregir el hallazgo
 no cierra el incidente.
 
-**Aceptar el riesgo…** (solo administradores, porque es una decisión sobre el riesgo) quita de un hallazgo los dispositivos elegidos y registra
+**Aceptar este riesgo…** (solo administradores, porque es una decisión sobre el riesgo) quita de un hallazgo los
+dispositivos elegidos y registra
 quién lo aceptó, cuándo, **por qué** (obligatorio: es lo que lee un auditor) y por cuánto tiempo (30, 90, 180 días, un año o hasta que se retire).
 Los riesgos aceptados figuran bajo los hallazgos con su fecha de fin (destacada cuando está a menos de dos semanas) y se pueden **retirar** en
 cualquier momento. Cuando se agota el plazo, el hallazgo vuelve a contar por sí solo. Una decisión solo existe mientras existe el problema: si el
@@ -2826,4 +2944,4 @@ ninguna llamada para esto**: las listas en uso son las que venían con la versi�
   una, y no toca la Auth-Key de abuse.ch (que se guarda solo para ThreatFox y URLhaus y se muestra en Ajustes, Datos, Fuentes de listas de
   amenazas).
 
-<!-- source-sha256: 01af90bf3ef21370d90a4de0be0028a427bfdcfc68a539e9eeec65fc5a40d00f -->
+<!-- source-sha256: 92a19574fee531d01390f0d1379d3abc9ff14ae582dce351a285a5ccc89f58b9 -->

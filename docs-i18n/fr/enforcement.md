@@ -224,7 +224,7 @@ Les plus courants :
 | `unknown_capability` | Le connecteur n’a pas de telle méthode pour cette action. |
 | `reason`, `duration` | Le motif doit faire de 3 à 200 caractères. La durée doit être de 5 minutes à 365 jours, en minutes entières, ou permanente. |
 | `target_kind`, `target` | L’action ne convient pas à la cible (un appareil, un flux ou un port), ou la requête ne nomme aucune adresse utilisable. |
-| `target_pair` | L’adresse et l’adresse matérielle de la cible ne vont pas ensemble. Depuis la 4.2.1, le texte dit de quel cas il s’agit : l’adresse n’est pas une que l’appareil a maintenant (le texte nomme son adresse actuelle ; choisissez l’appareil dans l’inventaire), une autre adresse matérielle a été vue avec l’adresse après celle-ci (le texte la nomme), l’appareil choisi n’a plus cette adresse matérielle, ou DENIS n’a pas pu lire l’inventaire. Une ancienne ligne d’un autre appareil, ou une adresse que l’appareil détenait avant de se déplacer, ne fait plus refuser. |
+| `target_pair` | L’adresse et l’adresse matérielle de la cible ne vont pas ensemble. Depuis la 4.2.1, le texte dit de quel cas il s’agit : l’adresse n’est pas une que l’appareil a maintenant (le texte nomme son adresse actuelle ; choisissez l’appareil dans l’inventaire), une autre adresse matérielle a été vue avec l’adresse après celle-ci (le texte la nomme), DENIS ne peut pas dire quelle adresse l’appareil a maintenant, parce que celle avec laquelle il a été vu en dernier appartient aussi à un autre appareil (4.11.0), l’appareil choisi n’a plus cette adresse matérielle, ou DENIS n’a pas pu lire l’inventaire. Une ancienne ligne d’un autre appareil, ou une adresse que l’appareil détenait avant de se déplacer, ne fait plus refuser. |
 | `own_session`, `protected_self`, `protected_gateway`, `protected_infra` | La cible est votre propre adresse (pour un port de commutateur : l’appareil que vous utilisez se trouve derrière), ou DENIS lui-même, la passerelle (aussi celle qu’une personne a confirmée), ou un serveur DNS ou d’annuaire : un appareil dont une personne a défini ainsi le type. Cela ne change jamais. Pour AWS et Azure, `protected_infra` refuse aussi un serveur qui n’en a que l’air (voir `protected_infra_unconfirmed`), car ces actions ne posent pas cette question. |
 | `protected_infra_unconfirmed` (un avertissement à cocher) | L’appareil n’a l’air d’un serveur DNS ou d’annuaire que par un port ouvert (53, 88 avec 389, 636, 3268, 3269) ou par le type que DENIS a deviné (4.10.1 ; avant, c’était refusé). N’importe quel appareil peut ouvrir un tel port, un administrateur peut donc continuer après avoir vérifié que le réseau n’en dépend pas : bloquer un vrai serveur met hors service la résolution de noms ou la connexion. L’automatisation n’agit jamais dans ce cas. Donnez à vos vrais serveurs le type *DNS server* ou *Domain controller* et DENIS les refuse toujours. |
 | `server_behind_port` (un avertissement à cocher) | Un serveur DNS ou d’annuaire est derrière le port de commutateur que vous voulez couper ou déplacer avec SNMP : un serveur dont une personne a défini le type, ou un appareil qui en a l’air par un port ouvert ou un type deviné (4.10.1 ; avant, le plan ne le mentionnait pas). Chaque enregistrement de l’appareil compte. L’automatisation n’agit jamais dans ce cas. Quand le serveur n’est devenu connu qu’après le plan, l’application est refusée et un nouveau plan montre l’avertissement. Les actions de port d’un contrôleur gardent leur propre réponse pour un serveur dont une personne a défini le type : elles le refusent (`protected_infra`). |
@@ -236,6 +236,7 @@ Les plus courants :
 | `protected_list` | La cible figure sur votre liste « Ne pas toucher » (*Réseau → Disponibilité → Appareils « Ne pas toucher »*). Retirez-la de la liste à cet endroit, avec votre mot de passe, si l’action est voulue. |
 | `site`, `egress` | La cible appartient à un autre site que le connecteur, ou le locataire n’est pas autorisé à atteindre cette adresse. |
 | `port_class` | Un connecteur qui indique ses propres sortes de ports (Meraki, UniFi, MikroTik, Proxmox, Hyper-V) n’agit que sur un port d’accès. Il refuse un trunk, une liaison montante, un membre de port-channel, un port de gestion, ou un port dont il ne peut pas dire la sorte. |
+| `port_list_missing` | Le contrôleur UniFi n’a pas renvoyé la liste des réglages de chaque port (4.11.0 ; avant, un avertissement à cocher). DENIS réécrit cette liste en entier, les réglages des autres ports pourraient donc être perdus. Réessayez, ou modifiez le port dans le contrôleur. Voir [UniFi](nac/unifi.md). |
 | `self`, `gateway`, `own_switch`, `management_port`, `mirror_port` | Une action sur un port de commutateur qui couperait DENIS : le port derrière lequel se trouve DENIS, la passerelle ou le chemin vers le commutateur, le port de gestion du commutateur, ou un port miroir (SPAN), qui transporte la copie du trafic que DENIS lit (le couper rendrait DENIS aveugle). Cela ne change jamais. |
 | `denis_path` | Un port de commutateur vers un autre commutateur que DENIS lit, ou vers la racine de l’arbre couvrant (spanning tree), où DENIS ne peut pas montrer que son propre chemin vers le commutateur passe par un autre port (sa propre adresse matérielle, ou celle de la passerelle quand DENIS est dans un autre réseau, apprise sur un autre port de ce commutateur). Refusé, et non un avertissement (4.2). Voir [Commutateurs](switches.md#ce-que-denis-refuse-quoi-que-vous-confirmiez). |
 | `snapshot_truncated`, `unreadable` | La table de transfert du commutateur n’a été lue qu’en partie, ou une liste avec laquelle DENIS juge le port n’a pas pu être lue. Relisez le commutateur ; consultez *Santé* si cela persiste. |
@@ -398,7 +399,10 @@ Autres situations :
 * **Retirer un connecteur, ou changer son adresse, alors qu’il a des actions actives** (4.5). Refusé avec `409`
   (`code: live_actions`, les identifiants d’action dans `actions`) : levez-les d’abord, pour que DENIS retire ce qu’il a mis sur l’appareil.
   Pour passer outre quand même et laisser ces modifications sur l’appareil, confirmez-le : `DELETE /api/nac/connectors/{id}?acknowledge=live_actions`,
-  ou `"acknowledged": ["live_actions_elsewhere"]` dans la mise à jour. Une action faite par un connecteur qui pointe désormais vers un autre
+  ou `"acknowledged": ["live_actions_elsewhere"]` dans la mise à jour. Envoyez avec elle les identifiants d’action qui
+  vous ont été montrés (`&actions=4,5`, ou `"acknowledged_actions": [4, 5]`) : quand une autre action a commencé
+  entre-temps, DENIS refuse de nouveau et les nomme toutes (4.11.0). Une action faite par un connecteur qui pointe
+  désormais vers un autre
   appareil n’y est jamais levée, relue ni prolongée : sa levée finit en *Retrait échoué* avec la raison, et vous retirez la
   modification sur l’ancien appareil et la marquez comme résolue à la main. L’endroit sur lequel un connecteur agit compte autant que son adresse : un changement
   de locataire, d’abonnement ou de groupe de ressources (Azure) est aussi « un autre appareil », de même qu’un changement de site d’un contrôleur
@@ -406,6 +410,10 @@ Autres situations :
   du blocage et lève à cet endroit). Un connecteur qui enregistre son propre emplacement avec
   l’action (une région AWS, un VDOM FortiGate, un système virtuel PAN-OS) lève à cet endroit même après un changement du réglage. Une
   action enregistrée avant que ces informations soient stockées est jugée par l’adresse seule.
+* **Restes après un changement de réglages** (4.10.1) : sur FortiGate, Palo Alto, Check Point, NSX, Proxmox, UniFi
+  (politiques de pare-feu) et WatchGuard Cloud, la recherche d’objets restants regarde aussi aux endroits (VDOM, vsys,
+  couche, politique, ensemble d’IP, site, Firebox) que des actions antérieures du connecteur ont enregistrés, pas
+  seulement à ceux que ses réglages nomment maintenant.
 * **La suppression d’un orphelin** (un objet portant la marque de DENIS et un identifiant d’action) est refusée quand la ligne du registre de cette action
   ne peut pas être lue : DENIS ne peut alors pas dire que l’objet n’appartient à aucune action active.
 * **Une suggestion fermée entre-temps.** Une suggestion de blocage que quelqu’un a approuvée, écartée, ou qui a expiré, ne peut plus être
@@ -662,11 +670,19 @@ plusieurs capteurs d’un même site, toutes leurs observations comptent comme u
 avec elle en dernier ; deux appareils vus avec elle en même temps sont une contradiction, et le plan refuse. Le garde-fou de conflit d’adresses
 (4.7.0 : deux appareils qui détiennent maintenant l’adresse de la cible, d’après l’inventaire seul) utilise la même règle : une ligne vue
 avec l’adresse avant qu’un autre appareil ne la prenne est de l’historique et jamais un second détenteur ; deux appareils ne sont détenteurs maintenant
-que s’ils ont tous deux été vus avec l’adresse à moins de deux minutes l’un de l’autre pour IPv4, quinze minutes pour IPv6. Un appareil avec une
+que s’ils ont tous deux été vus avec l’adresse à moins de deux minutes l’un de l’autre pour IPv4, quinze minutes pour
+IPv6. Une alerte ouverte de conflit d’adresses refuse un blocage de l’adresse dont elle parle, et un blocage par
+adresse matérielle d’un appareil qu’elle nomme ; une alerte sur une autre adresse de l’appareil ne le fait pas, pas
+plus qu’un conflit seulement enregistré (4.11.0). Un appareil avec une
 interface filaire et une interface Wi-Fi a deux adresses matérielles, donc deux adresses actuelles : le plan liste l’autre interface
 sous ce que l’action ne couvre pas. Quand vous réagissez à un appareil, l’action prend son adresse actuelle la plus
 récente dans un réseau que le pare-feu route, sinon son adresse IPv4 actuelle la plus récente ; le plan montre l’adresse sur laquelle elle
-agit. Le plan juge le chemin sur toutes les adresses actuelles de l’appareil, pas seulement sur celle-là : un pare-feu qui ne route qu’une
+agit. Quand un autre appareil a été vu avec l’adresse la plus récente jusqu’à 15 minutes avant celui-ci, ou depuis, DENIS ne peut pas dire si
+cet appareil est passé à cette adresse ou n’a répondu qu’une fois avec elle : il n’a alors aucune adresse IPv4 pour l’appareil, et ne prend ni
+cette adresse ni une plus ancienne (4.11.0). Réessayez quand l’appareil aura été vu à une adresse à lui. Une adresse que partagent deux
+interfaces liées d’un même appareil est propre à l’appareil et n’est pas un conflit entre deux appareils, et l’action porte sur l’interface
+vue avec elle en dernier ; une méthode qui agit par l’adresse matérielle ne couvre que cette interface. Quand les liens entre interfaces ne
+peuvent pas être lus, le plan refuse ou demande comme pour deux appareils. Le plan juge le chemin sur toutes les adresses actuelles de l’appareil, pas seulement sur celle-là : un pare-feu qui ne route qu’une
 plus ancienne n’est pas sur le chemin, et le plan vous demande de cocher son avertissement. Tant qu’un appareil utilise deux adresses IPv4 à la fois (vues à moins de deux minutes l’une de l’autre), tout pare-feu qui n’en route qu’une porte cet avertissement, quelle que soit l’adresse vue en dernier (4.10.1), si bien que l’automatisation n’agit pas alors. Quand la liste des appareils ne peut pas être lue, DENIS
 ne se rabat pas sur une ligne : le chemin n’est pas connu.
 
@@ -731,7 +747,9 @@ Testé contre les données de commutateur de substitution des tests ; non vérif
 
 **Méthodes lentes.** Une méthode qui nécessite un commit sur le pare-feu (PAN-OS : la règle de refus de *Bloquer une connexion*, les groupes statiques
 de blocage et de quarantaine) le dit sur sa ligne et dans la fenêtre du plan : le commit prend des minutes sur un PA-220. Pour un confinement
-rapide, utilisez *Bloquer l’appareil* avec le groupe d’adresses dynamique, qui ne nécessite aucun commit et agit en quelques secondes.
+rapide, utilisez *Bloquer l’appareil* avec le groupe d’adresses dynamique, qui ne nécessite aucun commit et agit en
+quelques secondes. Quand moins de 10 minutes sont choisies pour une telle méthode, le plan dit que le temps est court
+(4.11.0) : un commit peut prendre 3 minutes, et la levée encore autant.
 
 Un appareil « **Ne pas toucher** » n’obtient rien d’autre que cette mention. Chaque refus et avertissement que le plan affiche porte la même pastille et le même lien **Solution :** que les lignes *Non disponible ici*.
 
@@ -749,19 +767,30 @@ Rien ne change sur un appareil tant que vous n’appuyez pas sur Appliquer.
 pare-feu, une liste d’adresses de quarantaine, mettre fin aux sessions par adresse) couvre **cette seule adresse**, IPv4 ou IPv6 telle que nommée :
 les autres adresses de l’appareil (une deuxième interface, son adresse IPv6 à côté de l’IPv4, une adresse dans un autre
 réseau) ne sont pas couvertes, et le plan liste celles que DENIS a vues au cours des sept derniers jours avec leur ancienneté, pour que vous puissiez
-agir sur elles séparément. Un connecteur qui agit sur l’adresse matérielle dit qu’il couvre l’appareil par cette adresse.
+agir sur elles séparément ; une adresse qu’un autre appareil, DENIS lui-même ou la passerelle a maintenant est omise. Pour un appareil à
+plusieurs interfaces (4.11.0), une action qui nomme l’appareil agit sur l’interface qui est active : quand sa propre ligne a été vue pour la
+dernière fois plus de 15 minutes avant une autre de ses interfaces, le plan nomme l’adresse matérielle, l’adresse et le port de commutateur de
+cette interface. Une action automatique ne change pas d’interface : elle attend une personne. Un connecteur qui agit sur l’adresse matérielle dit qu’il couvre l’appareil par cette adresse.
 Un blocage de flux nomme son protocole et son port, ou dit qu’il couvre tout protocole et tout port quand le flux n’en nomme aucun,
 et si le sens inverse est couvert. Les mêmes phrases sont conservées avec l’action (*Réponses actives* et les
 détails de l’action), dans le journal d’audit et dans la notification.
 
 Dans la fenêtre, le plan est un court bloc, **Ce qui change** (ce qu’il fait, ce qu’il couvre, sa première limite), avec **Détails** en dessous : les lignes exactes, ce qu’il couvre et ne couvre pas, ce qu’il coupe, chaque limite, s’il survit à un redémarrage, comment il est annulé, des notes, et si la méthode a été testée sur du matériel réel ou dans le bac à sable du fournisseur. Les avertissements suivent, seulement quand il y en a, avec les cases qu’une personne seule peut cocher en premier. Avec **un** avertissement, sa case est la confirmation ; avec deux ou plus, une ligne de plus, *J’ai lu ces n avertissements*, les suit. Le **motif** est obligatoire (de 5 à 200 caractères, dans vos propres mots, parce qu’il va dans le journal d’audit ; le champ grandit jusqu’à quatre lignes et n’est jamais tronqué) et commence vide. Le pied de fenêtre tient sur une ligne : *Rien ne change tant que vous n’appliquez pas*, combien de la limite horaire sont utilisées, *Vérifier à nouveau*, votre mot de passe, **Annuler** et **Appliquer** (sur un téléphone, le pied s’empile avec **Appliquer** en premier). **Bloquer une connexion…** garde ses champs (la connexion enregistrée, le protocole, le port, les deux sens) dans une ligne compacte, chacun avec une pastille qui dit d’où vient la valeur.
 
-
 ## Réponses actives
 
 *Réseau → Réponse* liste ce qui est en vigueur, les retraits échoués en premier. Chaque ligne a **Lever** (sans mot de passe), **Prolonger**
 (mot de passe ; pas pour *Terminer les sessions*, qui ne laisse rien de durable, ni pour un enregistrement d’avant la 4.1) et, quand DENIS
-n’a pas pu confirmer une modification, **Vérifier maintenant**. Le panneau d’un appareil montre la même chose pour cet appareil.
+n’a pas pu confirmer une modification, **Vérifier maintenant**. La fenêtre d’un appareil montre la même chose pour cet appareil
+(depuis la 4.11.0, aussi une connexion bloquée de l’appareil), et *Afficher sur la page Réponse* mène à la ligne ici.
+Depuis la 4.11.0, la liste des appareils marque chacun d’eux avec *Réponse active*, pour ceux qui peuvent voir les
+actions ; la marque mène ici aussi. Un *Terminer les
+sessions* que DENIS n’a pas pu confirmer reste dix minutes dans la liste, sans heure de fin et sans Lever : cela n’arrive qu’une fois et ne
+laisse rien en vigueur.
+
+La limite de temps d’une action compte à partir du moment où la modification est en vigueur, pas à partir du clic : tant qu’une action
+démarre (un commit ou un déploiement peut prendre des minutes), la liste ne montre pas de compte à rebours. Si DENIS cesse d’attendre avant
+que l’équipement ait répondu, l’action est *non confirmée* et son temps compte à partir de là.
 
 **Prolonger** propose deux façons, et montre la nouvelle fin sous forme d’heure avant que vous donniez votre mot de passe :
 
@@ -1234,4 +1263,4 @@ Les champs que partagent tous les connecteurs de pare-feu. La console affiche un
 du laboratoire du propriétaire, se trouve dans [Validation de l’application des mesures](nac/validation.md). La vue d’ensemble des connecteurs est dans
 [Zones et politiques](segmentation.md#connecteurs-dapplication) ; l’API des actions est dans [API](api.md).
 
-<!-- source-sha256: 4c583d5664db470a907e075b2857a7771b6c45645f4144d9027aa0048d766c87 -->
+<!-- source-sha256: b661a68af809d5481c86a2348b3ef9c91853bac746609a2dffb3a6526e41da1d -->

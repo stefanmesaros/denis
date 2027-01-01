@@ -28,8 +28,18 @@ Eine Port-Schätzung und eine Zeile „nicht entschieden“ sagen, warum keine E
 * **Die ersten Pakete wurden nicht gesehen.** Die Verbindung begann, bevor DENIS sie sah, es gab also keinen Anfang zu lesen.
 * **Der Inhalt ist verschlüsselt** (innerhalb von TLS oder eines VPN) und zeigt kein eigenes Protokoll.
 * **Die ersten Pakete passen zu keinem Protokoll in der Liste, die DENIS erkennt.**
-* **Die ersten Pakete wurden gesehen und sind nicht das für den Port übliche Protokoll.** Beispiel: UDP 1194, das nicht OpenVPN
-  ist. Der Inhalt hat bereits nein gesagt, DENIS bietet für diesen Port also keine Schätzung an.
+* **Die ersten Pakete wurden gesehen und sind nicht das für den Port übliche Protokoll.** Beispiel: UDP 53, das nicht
+  DNS ist. Der Inhalt hat bereits nein gesagt, DENIS bietet für diesen Port also keine Schätzung an. Es sagt das für
+  die Ports der in 4.11.0 hinzugekommenen Protokolle (unten), und nur, wenn das Gelesene für die ganze Zeile gilt:
+  eine Verbindung, über TCP von Anfang an, zwei Pakete mit gelesenem Inhalt, und keines davon sieht wie ein Teil oder
+  eine seltene Form des portüblichen Protokolls aus (die zweite Hälfte einer Nachricht, die Antwort eines Servers,
+  eine Antwort ohne ihre Frage). Lässt sich das nicht feststellen, bleibt die Zeile eine Port-Schätzung.
+
+DENIS beurteilt jedes Fenster neu. Ein späteres Fenster, das Pakete gelesen hat und das Protokoll nicht ausschließen
+kann, macht die Zeile wieder zu einer Port-Schätzung; ein Fenster, das nichts gelesen hat (die Verbindung lief einfach
+weiter), ändert nichts. Ein Agent vor 4.11.0 hat nie nach den dort hinzugekommenen Protokollen gesucht, seine Zeilen
+sagen also nur, dass die ersten Pakete zu nichts in der Liste passen. Aktualisieren Sie zuerst den Master, dann seine
+Agenten: Ein Master, der älter ist als sein Agent, kennt diesen Grund nicht und zeigt keinen.
 
 ## Welches Fenster entscheidet
 
@@ -37,7 +47,11 @@ DENIS liest eine Verbindung in **10-Sekunden-Fenstern**, und jedes Fenster wird 
 angezeigte Protokoll ist daher das spezifischste, das **irgendein Fenster der Verbindung genannt hat**, nicht nur das des letzten
 Fensters: Eine Sitzung, die als SMTP beginnt und zu TLS aufgewertet wird, wird als SMTP angezeigt; ein in einem Fenster gesehenes
 und im nächsten nicht erkanntes Protokoll bleibt erkannt. Dasselbe gilt für eine Warnung: „durch Inhalt erkannt“ bedeutet, dass
-mindestens ein Fenster das gesagt hat.
+mindestens ein Fenster das gesagt hat. Ein Fenster genügt, weil ein Tunnel nur in seinen ersten Paketen zeigt, was er
+ist; die späteren sind verschlüsselt. Deshalb sind die Prüfungen streng, und seit 4.11.0 wird eine wohlgeformte
+DNS-Nachricht nie für ein anderes Protokoll gehalten und ein QUIC-Paket nie für FINS. Der erste Start von 4.11.0
+entfernt einmalig das Protokoll, das frühere Versionen für Verbindungen auf den DNS-Ports (53, 5353) und FINS auf
+anderen Ports als 9600 gespeichert hatten.
 
 **Welche Pakete gelesen werden.** In jedem Fenster liest DENIS höchstens die **ersten zwei Pakete mit Inhalt** einer
 Verbindungszeile (dasselbe Gerät, dieselbe Gegenstellenadresse, derselbe Transport und Port), höchstens 64 Bytes von jedem, und
@@ -162,12 +176,78 @@ zählen sie als „anderes Protokoll“: UDP 5938, das sich als STUN erweist, is
   wenn sein eigener Port gesperrt ist. Klassisches STUN ohne das Magic Cookie (RFC 3489) und L2TP Version 3 auf einem anderen Port als 1701 werden ebenfalls nicht
   erkannt; L2TP wird fast immer innerhalb von IPsec getragen, wo nur IKE und ESP gesehen werden.
 * **Eine über zwei Pakete verteilte Nachricht**: Jedes Paket wird für sich gelesen, sodass eine erste Nachricht, die in zwei
-  TCP-Segmenten ankommt, nicht entschieden bleibt.
+  TCP-Segmenten ankommt, nicht entschieden bleibt (ab 4.11.0 werden MySQL und PostgreSQL erkannt, wenn das erste
+  Segment genug davon enthält).
 * **NetSupport hinter einer langen Anfragezeile**: Nennt die Anfrage eine vollständige Adresse (`POST http://.../`), liegt der
   Header User-Agent jenseits der gelesenen 64 Bytes, und die Verbindung bleibt HTTP; auf NetSupports Port 5405 ist das eine
   Port-Schätzung, die sagt, dass der Inhalt HTTP ist.
 * **Varianten der dokumentierten Formen** (in 4.10.0 nur die Dokumentation): WireGuard-Varianten, die die reservierten Bytes
   verwenden (beste Vermutung: Cloudflare WARP), werden nicht erkannt.
+
+## Namen, Datenbanken, SOCKS und RADIUS (4.11.0)
+
+Bis 4.11.0 waren das Port-Schätzungen. DENIS erkennt sie jetzt am Inhalt der ersten Pakete, auch zwischen zweien Ihrer
+eigenen Geräte, wenn die Ost-West-Erfassung an ist (ab 4.11.0 wird der Verkehr zwischen Ihren Geräten auf jedes
+Protokoll gelesen, das DENIS erkennt, nicht nur auf diese). Alles davon ist **dokumentiert** (der Aufbau ist durch die
+genannten Spezifikationen festgelegt) und mit danach gebauten Paketen getestet, noch nicht mit Mitschnitten echten
+Verkehrs.
+
+| Protokoll (`protocol`-ID) | Was geprüft wird | Wo |
+|---|---|---|
+| DNS (`dns`) | der ganze Kopf (Operation, reserviertes Bit, was eine Anfrage auf null lassen muss, Anzahlen, die zur Länge passen), eine Frage, deren Name eine Kette von Labels ist, ein zugewiesener Typ und eine zugewiesene Klasse; über TCP hinter der Länge aus zwei Byte | UDP und TCP, jeder Port (RFC 1035) |
+| mDNS (`mdns`) | derselbe Kopf, wie Multicast-DNS ihn füllt | nur UDP 5353; dieselbe Nachricht anderswo ist DNS (RFC 6762) |
+| LLMNR (`llmnr`) | dasselbe, mit den eigenen Flags von LLMNR | nur Port 5355; anderswo ist es DNS (RFC 4795) |
+| NetBIOS-Namen (`netbios-ns`) | ein Name aus 32 Buchstaben von A bis P, mit Typ und Klasse des Namensdienstes | UDP, jeder Port (RFC 1002) |
+| MySQL und MariaDB (`mysql`) | die Begrüßung oder Ablehnung des Servers oder die Antwort des Clients darauf, mit einer passenden Länge; eine Nachricht, die im nächsten Segment weitergeht, zählt, wenn das erste sie erkennen lässt (die Version und die festen Bytes) | TCP, jeder Port |
+| PostgreSQL (`postgresql`) | die erste Nachricht des Clients: Start (eine Liste von Namen und Werten; ihr erster Name genügt, wenn die Nachricht im nächsten Segment weitergeht), Anfrage nach TLS oder GSSAPI, Abbruch. Andere Datenbanken, die das Protokoll von PostgreSQL sprechen, heißen ebenfalls PostgreSQL | TCP, jeder Port |
+| SOCKS (`socks`) | eine Anfrage, die einen Host benennt (Versionen 4a und 5), mit genauer Länge | TCP, jeder Port (RFC 1928) |
+| SOCKS, seine kurzen Nachrichten | die Begrüßung, die Auswahl des Servers, eine Anfrage nach einer Adresse | nur TCP **1080** |
+| RADIUS (`radius`) | der Code, eine Länge gleich dem Paket (auf den eigenen Ports darf Füllung folgen) und Attribute, die bis zu dessen Ende führen; außerhalb seiner Ports mindestens zwei bekannte Attribute der richtigen Größe | UDP, jeder Port (RFC 2865, 2866, 5176) |
+
+**Was sich nicht feststellen lässt:**
+
+* **Verschlüsseltes DNS.** DNS über TLS ist TLS; auf Port 853 ergänzt DENIS, dass der Port üblicherweise DNS innerhalb
+  von TLS ist. DNS über HTTPS lässt sich von anderem Webverkehr nicht unterscheiden, und DNS über QUIC ist QUIC.
+* **SOCKS auf einem anderen Port als 1080, wenn die Anfrage eine Adresse nennt.** Die ersten drei Bytes fast jeder
+  SOCKS-5-Verbindung (`05 01 00`) sind zu wenig, um sie von anderem Verkehr zu unterscheiden. Ein Proxy auf einem
+  anderen Port wird daher nur erkannt, wenn eines der ersten zwei gelesenen Pakete nach einem Hostnamen fragt; meist
+  sind die Begrüßung und die Auswahl die ersten zwei, ein solcher Proxy bleibt also meist nicht entschieden.
+* **Multicast und Broadcast.** Die Seite Datenverkehr listet Verbindungen zwischen zwei Enden. Eine mDNS- oder
+  LLMNR-Frage an ihre Multicast-Adresse oder eine NetBIOS-Frage an alle hat kein anderes Ende und ergibt keine Zeile;
+  die Namen in solchen Paketen werden weiterhin genutzt, um [das Gerät zu identifizieren](concepts.md). mDNS, LLMNR
+  und NetBIOS-Namen erscheinen auf der Seite Datenverkehr nur, wenn sie an eine einzelne Adresse gesendet werden,
+  meistens als Antwort.
+* **Eine Datenbankverbindung, die begann, bevor DENIS sie sah**, und MySQL oder PostgreSQL innerhalb von TLS ab dem
+  ersten Byte.
+
+**Was sich nicht geändert hat.** Für diese Protokolle kam keine Warnregel hinzu, und keine liest sie (BitTorrent,
+unten, hat eine). Die Namen in [Passive DNS](passive-dns.md) werden weiterhin nur von UDP-Port 53 gelesen: DNS auf
+einem anderen Port erscheint auf der Seite Datenverkehr als DNS, aber seine Namen werden nicht gespeichert, und die
+Regeln zu Namen sehen sie nicht. Wie bei jedem anderen Protokoll, das an einer dokumentierten Signatur erkannt wird,
+löst der Port eines Werkzeugs oder Tunnels, dessen Inhalt eines von diesen ist, keine Warnung für das Werkzeug aus,
+und ein aus dem Internet erreichter Industrieport, dessen Inhalt eines von diesen ist, wird niedrig bewertet (35) und
+sagt, was der Inhalt ist. Aktualisieren Sie auch die Agenten: Ein älterer Agent erkennt diese Protokolle nicht, und
+seine Zeilen bleiben Port-Schätzungen.
+
+## BitTorrent (4.11.0)
+
+| Was erkannt wird (`protocol`-ID `bittorrent`) | Was geprüft wird | Wo | Beleg |
+|---|---|---|---|
+| der Beginn einer Verbindung zwischen zwei Peers | die Länge 19 und die Worte `BitTorrent protocol` | TCP, jeder Port; UDP, wenn das erste uTP-Datenpaket sie trägt, auch hinter den Erweiterungen von uTP | dokumentiert (BEP 3, BEP 29) |
+| eine Nachricht der DHT | ein bencodiertes Wörterbuch, das mit der 20 Byte langen ID des Knotens beginnt, mit Platz für die Felder, die jede Nachricht hat und die da sein müssen, wenn das ganze Paket gelesen wurde | UDP, jeder Port | dokumentiert (BEP 5) |
+| die erste Anfrage an einen UDP-Tracker | die feste Verbindungsnummer und die Aktion 0 | UDP, jeder Port | dokumentiert (BEP 15) |
+
+* **Verschlüsseltes BitTorrent lässt sich nicht erkennen.** Mit Protokollverschlüsselung sieht jedes Byte vom ersten
+  an zufällig aus. DENIS lässt eine solche Verbindung nicht entschieden und rät nie. Die meisten Programme
+  verschlüsseln, wenn die Gegenseite es kann.
+* **Die übrigen uTP-Pakete** (die Eröffnung, Bestätigungen) enthalten eine Version, einen Typ und Zähler, zu wenig, um
+  sie von anderem Verkehr zu unterscheiden. Sie bleiben nicht entschieden.
+* **HTTP-Tracker** sind HTTP oder TLS.
+
+Die Regel [`bittorrent_use`](detection-rules.md#bittorrent_use-bittorrent-wird-im-netzwerk-verwendet-braucht---flows)
+kann Ihnen sagen, welche Geräte es verwenden. Sie ist aus, bis Sie sie einschalten. Die Bezeichnung auf der Seite
+Datenverkehr sagt, was die Verbindung trug, wer auch immer es gesendet hat; die Regel zählt nur, was das Gerät selbst
+gesendet hat.
 
 ## Die Tabelle Datenverkehr
 
@@ -205,7 +285,7 @@ Alle Felder sind optional und fehlen in einer Antwort von vor 4.8.0:
 | `protocol_basis` | `content`, genau dann, wenn `protocol` vorhanden ist |
 | `port_guess` | der Dienst, den der Port gewöhnlich trägt, nur wenn kein Protokoll erkannt wurde; nie in `protocol` kopiert |
 | `transport`, `port` | der Dienstport der Zeile |
-| `protocol_why` | warum es kein Protokoll gibt, nur bei einer Zeile ohne eines: `started` (die Verbindung begann, bevor DENIS sie sah: TCP-Segmente der Zeile liefen im Fenster durch und keines davon war ein SYN, es wurde also keine Verbindung der Zeile beim Öffnen gesehen), `notlisted` (die ersten Pakete wurden gelesen und passen zu keinem Protokoll der Liste), `off` (die Erkennung war ausgeschaltet oder pausiert, während der Verkehr lief), `encrypted` (der Inhalt ist verschlüsselt und zeigt kein eigenes Protokoll; die Konsole kennt es, DENIS schreibt es noch nicht). Ein Leser ignoriert einen Code, den er nicht kennt. Fehlt, wenn nichts es erklärt (eine Verbindung nur aus Bestätigungen) |
+| `protocol_why` | warum es kein Protokoll gibt, nur bei einer Zeile ohne eines: `started` (die Verbindung begann, bevor DENIS sie sah: TCP-Segmente der Zeile liefen im Fenster durch und keines davon war ein SYN, es wurde also keine Verbindung der Zeile beim Öffnen gesehen), `notlisted` (die ersten Pakete wurden gelesen und passen zu keinem Protokoll der Liste), `notusual` (4.11.0: dasselbe, und sie sind auch nicht das für den Port übliche Protokoll; `port_guess` fehlt dann), `off` (die Erkennung war ausgeschaltet oder pausiert, während der Verkehr lief), `encrypted` (der Inhalt ist verschlüsselt und zeigt kein eigenes Protokoll; die Konsole kennt es, DENIS schreibt es noch nicht). Ein Leser ignoriert einen Code, den er nicht kennt. Fehlt, wenn nichts es erklärt (eine Verbindung nur aus Bestätigungen) |
 | `services` | bei einem Baseline-Ziel: bis zu 4 Dienste dieser Adresse, der neueste zuerst, jeder mit den Feldern oben, `last_seen` und `bytes` |
 
 **Servername (`sni`).** Die Konsole zeigt den TLS-Servernamen, wenn eine Zeile einen trägt, aber DENIS schreibt ihn nicht. Der
@@ -225,4 +305,4 @@ tragen), ist etwa 2,3 MB JSON groß (mit 8 Diensten waren es 3,8 MB), gegenüber
 die Baseline geändert hat, sodass ein ausgelasteter Server, der diese Grenzen wirklich erreicht, je Flush ein paar MB schreibt.
 Typische Geräte haben weit weniger Ziele und Dienste.
 
-<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->
+<!-- source-sha256: 3667438f39f54c2d96ce4d89417625d00b98cdae806b020c5414338ec1c45268 -->

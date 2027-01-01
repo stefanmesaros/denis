@@ -79,7 +79,7 @@ V SmartConsole najprv odstráňte člena zo svojej skupiny, zmažte objekty host
 ## Obmedzenia
 
 * Len IPv4.
-* Zmena platí až po inštalácii, o niekoľko minút neskôr. Zvoľte časový limit aspoň niekoľko minút.
+* Zmena platí až po inštalácii, o niekoľko minút neskôr, a uvoľnenie tiež. Dialóg Reagovať, plán aj uvoľnenie to hovoria (4.11.0). Zvoľte časový limit aspoň niekoľko minút.
 * Zablokovanie zariadenia a karanténa nerobia nič, kým na skupinu neodkazuje **vaše vlastné** pravidlo.
 * Blokovanie zastaví nové spojenia; otvorené spojenia zostanú otvorené. Prevádzku vnútri jednej podsiete nezastaví.
 * Vrstvy nad vrstvou DENIS, zdedené pravidlá a pravidlá v iných balíkoch politík DENIS nevidí.
@@ -148,4 +148,4 @@ Zdokumentované podľa kódu; neskúšané na skutočnom Management Serveri.
   z prevádzky), znamená „nevie určiť“: DENIS nevie, či ešte blokuje. Akcia zostáva otvorená a uvádza názov brány.
   Skontrolujte ju; ak neblokuje, označte akciu ako *Vyriešené ručne*.
 
-<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->
+<!-- source-sha256: cb66f9256bd056f2ace79dcec338da233adf856969ce1d9d16228a8b236f605f -->

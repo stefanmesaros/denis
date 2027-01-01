@@ -29,8 +29,18 @@ Una fila de estimación por puerto y una «sin determinar» dicen por qué no ha
   leer.
 * **El contenido está cifrado** (dentro de TLS o de una VPN) y no muestra ningún protocolo propio.
 * **Los primeros paquetes no coinciden con ningún protocolo de la lista que DENIS reconoce.**
-* **Se vieron los primeros paquetes y no son el protocolo habitual del puerto.** Ejemplo: UDP 1194 que no es OpenVPN. El
-  contenido ya ha dicho que no, así que DENIS no ofrece una estimación para ese puerto.
+* **Se vieron los primeros paquetes y no son el protocolo habitual del puerto.** Ejemplo: UDP 53 que no es DNS. El
+  contenido ya ha dicho que no, así que DENIS no ofrece una estimación para ese puerto. Lo dice para los puertos de
+  los protocolos añadidos en la 4.11.0 (abajo), y solo cuando lo leído vale para toda la fila: una conexión, sobre TCP
+  desde su inicio, dos paquetes con contenido leído, y ninguno parece una parte o una forma rara del protocolo propio
+  del puerto (la segunda mitad de un mensaje, la respuesta de un servidor, una respuesta sin su pregunta). Cuando eso
+  no se puede determinar, la fila sigue siendo una estimación por puerto.
+
+DENIS juzga cada ventana de nuevo. Una ventana posterior que leyó paquetes y no puede descartar el protocolo vuelve a
+hacer de la fila una estimación por puerto; una ventana que no leyó nada (la conexión simplemente siguió) no cambia
+nada. Un agente anterior a la 4.11.0 nunca buscó los protocolos añadidos en ella, así que sus filas solo dicen que los
+primeros paquetes no coinciden con nada de la lista. Actualice primero el maestro y después sus agentes: un maestro
+más antiguo que su agente no conoce este motivo y no muestra ninguno.
 
 ## Qué ventana decide
 
@@ -38,7 +48,10 @@ DENIS lee una conexión en **ventanas de 10 segundos**, y cada ventana se juzga 
 muestra para una conexión es el más específico que **dijo cualquier ventana de la conexión**, no solo la última: una
 sesión que empieza como SMTP y se eleva a TLS se muestra como SMTP; un protocolo visto en una ventana y no reconocido en
 la siguiente sigue reconocido. Lo mismo vale para una alerta: «reconocido por el contenido» significa que al menos una
-ventana lo dijo.
+ventana lo dijo. Basta una ventana porque un túnel muestra lo que es solo en sus primeros paquetes; los posteriores
+van cifrados. Por eso las comprobaciones son estrictas, y desde la 4.11.0 un mensaje DNS bien formado nunca se toma
+por otro protocolo, ni un paquete QUIC por FINS. El primer arranque de la 4.11.0 quita, una sola vez, el protocolo que
+versiones anteriores guardaron para conexiones en los puertos de DNS (53, 5353) y FINS en puertos distintos del 9600.
 
 **Qué paquetes se leen.** En cada ventana DENIS lee como máximo los **dos primeros paquetes con contenido** de una fila de
 conexión (el mismo dispositivo, dirección remota, transporte y puerto), como máximo 64 bytes de cada uno, y decide con
@@ -164,12 +177,75 @@ cuentan como «otro protocolo»: UDP 5938 que resulte ser STUN no es TeamViewer.
   el puerto 443 cuando su propio puerto está cerrado. El STUN clásico sin la cookie mágica (RFC 3489) y L2TP versión 3 en un puerto distinto del 1701
   tampoco se reconocen; L2TP casi siempre va dentro de IPsec, donde solo se ven IKE y ESP.
 * **Un mensaje repartido en dos paquetes**: cada paquete se lee por separado, así que un primer mensaje que llega en dos
-  segmentos TCP queda sin determinar.
+  segmentos TCP queda sin determinar (desde la 4.11.0, MySQL y PostgreSQL se reconocen cuando el primer segmento
+  contiene lo suficiente).
 * **NetSupport tras una línea de petición larga**: cuando la petición indica una dirección completa
   (`POST http://.../`), la cabecera User-Agent queda más allá de los 64 bytes leídos y la conexión sigue siendo HTTP; en
   el puerto 5405 de NetSupport eso es una estimación por puerto que dice que el contenido es HTTP.
 * **Variantes de las formas documentadas** (solo documentación en la 4.10.0): las variantes de WireGuard que usan los
   bytes reservados (mejor estimación: Cloudflare WARP) no se reconocen.
+
+## Nombres, bases de datos, SOCKS y RADIUS (4.11.0)
+
+Hasta la 4.11.0 eran estimaciones por puerto. Ahora DENIS los reconoce por el contenido de los primeros paquetes,
+también entre dos de sus propios dispositivos cuando la contabilidad este-oeste está activada (desde la 4.11.0 el
+tráfico entre sus dispositivos se lee para todos los protocolos que DENIS reconoce, no solo estos). Todo ello está
+**documentado** (las disposiciones las fijan las especificaciones nombradas) y probado con paquetes construidos a
+partir de ellas, todavía no con capturas de tráfico real.
+
+| Protocolo (id de `protocol`) | Qué se comprueba | Dónde |
+|---|---|---|
+| DNS (`dns`) | la cabecera completa (operación, bit reservado, lo que una consulta debe dejar a cero, recuentos que caben en la longitud), una pregunta cuyo nombre es una cadena de etiquetas, un tipo y una clase asignados; sobre TCP, tras la longitud de dos bytes | UDP y TCP, cualquier puerto (RFC 1035) |
+| mDNS (`mdns`) | la misma cabecera tal como la rellena el DNS multicast | solo UDP 5353; el mismo mensaje en otro sitio es DNS (RFC 6762) |
+| LLMNR (`llmnr`) | lo mismo, con los indicadores propios de LLMNR | solo el puerto 5355; en otro sitio es DNS (RFC 4795) |
+| Nombres NetBIOS (`netbios-ns`) | un nombre de 32 letras de la A a la P, con el tipo y la clase del servicio de nombres | UDP, cualquier puerto (RFC 1002) |
+| MySQL y MariaDB (`mysql`) | el saludo o el rechazo del servidor, o la respuesta del cliente a él, con una longitud que encaja; un mensaje que sigue en el segmento siguiente cuenta cuando el primero lo muestra (la versión y los bytes fijos) | TCP, cualquier puerto |
+| PostgreSQL (`postgresql`) | el primer mensaje del cliente: inicio (una lista de nombres y valores; basta su primer nombre cuando el mensaje sigue en el segmento siguiente), solicitud de TLS o GSSAPI, cancelación. Otras bases de datos que hablan el protocolo de PostgreSQL también se llaman PostgreSQL | TCP, cualquier puerto |
+| SOCKS (`socks`) | una solicitud que nombra un host (versiones 4a y 5), con su longitud exacta | TCP, cualquier puerto (RFC 1928) |
+| SOCKS, sus mensajes cortos | el saludo, la elección del servidor, una solicitud de una dirección | **solo** TCP **1080** |
+| RADIUS (`radius`) | el código, una longitud igual al paquete (en sus propios puertos puede seguir relleno) y atributos que llevan hasta su final; fuera de sus puertos, al menos dos atributos conocidos del tamaño correcto | UDP, cualquier puerto (RFC 2865, 2866, 5176) |
+
+**Lo que no se puede determinar:**
+
+* **DNS cifrado.** DNS sobre TLS es TLS; en el puerto 853 DENIS añade que el puerto suele ser DNS dentro de TLS. DNS
+  sobre HTTPS no se puede distinguir de cualquier otro tráfico web, y DNS sobre QUIC es QUIC.
+* **SOCKS en un puerto distinto del 1080 cuando la solicitud nombra una dirección.** Los tres primeros bytes de casi
+  toda conexión SOCKS 5 (`05 01 00`) son demasiado pocos para distinguirla de otro tráfico. Por eso un proxy en otro
+  puerto solo se reconoce cuando uno de los dos primeros paquetes leídos pide un nombre de host; normalmente los dos
+  primeros son el saludo y la elección, así que un proxy así suele quedar sin determinar.
+* **Multicast y broadcast.** La página Tráfico enumera conexiones entre dos extremos. Una pregunta mDNS o LLMNR a su
+  dirección multicast, o una pregunta NetBIOS a todos, no tiene otro extremo y no crea ninguna fila; los nombres de
+  esos paquetes se siguen usando para [identificar el dispositivo](concepts.md). mDNS, LLMNR y los nombres NetBIOS
+  aparecen en la página Tráfico solo cuando se envían a una única dirección, casi siempre una respuesta.
+* **Una conexión de base de datos que empezó antes de que DENIS la viera**, y MySQL o PostgreSQL dentro de TLS desde
+  el primer byte.
+
+**Qué no ha cambiado.** No se añadió ninguna regla de alerta para estos protocolos, y ninguna los lee (BitTorrent,
+abajo, tiene una). Los nombres del [DNS pasivo](passive-dns.md) se siguen leyendo solo del puerto UDP 53: el DNS en
+otro puerto se muestra como DNS en la página Tráfico, pero sus nombres no se guardan y las reglas sobre nombres no los
+ven. Como con cualquier otro protocolo reconocido por una firma documentada, el puerto de una herramienta o de un
+túnel cuyo contenido es uno de estos no genera alerta por la herramienta, y un puerto industrial alcanzado desde
+Internet cuyo contenido es uno de estos puntúa bajo (35) y dice cuál es el contenido. Actualice también los agentes:
+un agente más antiguo no reconoce estos protocolos, y sus filas siguen siendo estimaciones por puerto.
+
+## BitTorrent (4.11.0)
+
+| Qué se reconoce (id de `protocol` `bittorrent`) | Qué se comprueba | Dónde | Fundamento |
+|---|---|---|---|
+| el inicio de una conexión entre dos pares | la longitud 19 y las palabras `BitTorrent protocol` | TCP, cualquier puerto; UDP cuando lo lleva el primer paquete de datos uTP, también tras las extensiones de uTP | documentado (BEP 3, BEP 29) |
+| un mensaje de la DHT | un diccionario en bencode que empieza con el id de 20 bytes del nodo, con sitio para los campos que tiene todo mensaje, que deben estar cuando se leyó el paquete entero | UDP, cualquier puerto | documentado (BEP 5) |
+| la primera solicitud a un tracker UDP | el número de conexión fijo y la acción 0 | UDP, cualquier puerto | documentado (BEP 15) |
+
+* **El BitTorrent cifrado no se puede reconocer.** Con el cifrado del protocolo todos los bytes parecen aleatorios
+  desde el primero. DENIS deja una conexión así sin determinar y nunca adivina. La mayoría de los programas cifran
+  cuando el otro lado puede.
+* **Los demás paquetes uTP** (la apertura, los acuses de recibo) contienen una versión, un tipo y contadores,
+  demasiado poco para distinguirlos de otro tráfico. Quedan sin determinar.
+* Los **trackers HTTP** son HTTP, o TLS.
+
+La regla [`bittorrent_use`](detection-rules.md#bittorrent_use-se-usa-bittorrent-en-la-red-necesita---flows) puede
+decirle qué dispositivos lo usan. Está desactivada hasta que usted la active. La etiqueta de la página Tráfico dice
+qué llevaba la conexión, lo enviara quien lo enviara; la regla cuenta solo lo que envió el propio dispositivo.
 
 ## La tabla Tráfico
 
@@ -208,7 +284,7 @@ Todos los campos son opcionales y faltan en una respuesta anterior a la 4.8.0:
 | `protocol_basis` | `content`, exactamente cuando `protocol` está presente |
 | `port_guess` | el servicio que suele llevar el puerto, solo cuando no se reconoció ningún protocolo; nunca se copia en `protocol` |
 | `transport`, `port` | el puerto de servicio de la fila |
-| `protocol_why` | por qué no hay protocolo, solo en una fila sin él: `started` (la conexión empezó antes de que DENIS la viera: pasaron segmentos TCP de la fila en la ventana y ninguno era un SYN, así que no se vio abrirse ninguna conexión de la fila), `notlisted` (los primeros paquetes se leyeron y no coinciden con ningún protocolo de la lista), `off` (el reconocimiento estaba desactivado o en pausa mientras pasaba el tráfico), `encrypted` (el contenido está cifrado y no muestra protocolo propio; la consola lo conoce, DENIS todavía no lo escribe). Un lector ignora un código que no conoce. Falta cuando nada lo explica (una conexión solo de confirmaciones) |
+| `protocol_why` | por qué no hay protocolo, solo en una fila sin él: `started` (la conexión empezó antes de que DENIS la viera: pasaron segmentos TCP de la fila en la ventana y ninguno era un SYN, así que no se vio abrirse ninguna conexión de la fila), `notlisted` (los primeros paquetes se leyeron y no coinciden con ningún protocolo de la lista), `notusual` (4.11.0: lo mismo, y tampoco son el protocolo habitual del puerto; `port_guess` falta entonces), `off` (el reconocimiento estaba desactivado o en pausa mientras pasaba el tráfico), `encrypted` (el contenido está cifrado y no muestra protocolo propio; la consola lo conoce, DENIS todavía no lo escribe). Un lector ignora un código que no conoce. Falta cuando nada lo explica (una conexión solo de confirmaciones) |
 | `services` | en un destino de línea base: hasta 4 servicios de esa dirección, los más nuevos primero, cada uno con los campos anteriores, `last_seen` y `bytes` |
 
 **Nombre del servidor (`sni`).** La consola muestra el nombre de servidor TLS cuando una fila lo lleva, pero DENIS no lo
@@ -229,4 +305,4 @@ unos 0,74 MB sin servicios; una prueba lo mantiene por debajo de 2,4 MB
 línea base, así que un servidor muy activo que de verdad alcance estos límites escribe unos pocos MB por volcado. Los
 dispositivos típicos tienen muchos menos destinos y servicios.
 
-<!-- source-sha256: f8b23e6f2b813b0e6ccc66584f5f793cf2e32d1a14b4601156dc6c246867ecb7 -->
+<!-- source-sha256: 3667438f39f54c2d96ce4d89417625d00b98cdae806b020c5414338ec1c45268 -->

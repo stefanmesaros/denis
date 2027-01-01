@@ -42,7 +42,7 @@ Eine Zuordnung in einem dynamischen Objekt ist nur eine Adresse: Sie hat keinen 
 Eine Änderung in der Konfiguration des FMC bewirkt auf einem Gerät nichts, bis ein Deployment-Job sie überträgt, und **ein Deployment trägt jede ausstehende Änderung auf den genannten Geräten mit, wer auch immer sie gemacht hat, und betrifft jedes Gerät darin.** Das ist die wichtigste Tatsache über Netzwerkgruppen und Regeln auf einem FMC, und DENIS behandelt das Deployment als Teil der Aktion, nicht als Fußnote:
 
 * **DENIS weigert sich bereitzustellen, solange jemand anderes ausstehende Änderungen hat.** Vor dem ersten Schreiben liest es die ausstehenden Änderungen der von Ihnen aufgeführten Geräte (`deployabledevices` und `pendingchanges`, wer jede gemacht hat) und lehnt ab, wenn eine zu einem anderen Konto gehört. Kann es nicht lesen, wer sie gemacht hat, lehnt es ebenfalls ab. Es liest sie direkt vor dem Bereitstellen erneut. Ihre eigene frühere unfertige DENIS-Arbeit, mit demselben FMC-Konto gemacht, zählt nicht.
-* **Auf das Deployment wird gewartet.** DENIS startet den Job und fragt seinen Status bis zu zehn Minuten lang ab. Die Aktion bleibt *ausstehend*, während es wartet, und die Schritte halten fest, wie lange es dauerte.
+* **Auf das Deployment wird gewartet.** DENIS startet den Job und fragt seinen Status bis zu zehn Minuten lang ab, auch beim Aufheben. Der Dialog Reagieren, der Plan und das Aufheben sagen das (4.11.0). Die Aktion bleibt *ausstehend*, während es wartet, und die Schritte halten fest, wie lange es dauerte.
 * **Ein Deployment wird nie angenommen.** Die Aktion ist nur *enforced*, wenn der Job Erfolg gemeldet hat, die aufgeführten Geräte nichts Ausstehendes zeigen und die Konfiguration so zurückgelesen wird, wie DENIS sie geschrieben hat. Ein Job, der beim Ende des Wartens noch läuft oder dessen Antwort verloren geht, lässt die Aktion *unconfirmed*: Sie bleibt aktiv, läuft wie jede andere ab, und eine spätere Prüfung oder ein Aufheben klärt es.
 * **Ein fehlschlagendes Deployment veröffentlicht nichts.** DENIS löscht seine eigenen ausstehenden Objekte (dafür ist kein Deployment nötig, weil nichts bereitgestellt wurde). Die Aktion endet *failed*. Wird selbst dieses Entfernen abgelehnt, endet sie *partial* und bleibt aufhebbar.
 * **Das Aufheben** stellt den Rückzug erneut bereit, wenn etwas von der Aktion die Geräte erreicht haben kann (ein Deployment, das ohne brauchbare Antwort endete, zählt). Ein Aufheben, das ein Deployment braucht, während ein anderer Administrator ausstehende Änderungen hat, **ändert nichts und bleibt aktiv**, laut, und wird später erneut versucht.
@@ -204,5 +204,9 @@ Aus dem Code dokumentiert; nicht auf einem echten FMC ausprobiert, sofern oben n
 * **Verwaiste Objekte:** Schlägt das Deployment eines entfernten Objekts fehl, bleibt das Objekt als „Entfernung nicht
   deployt“ in der Liste, und ein erneutes Entfernen wiederholt das Deployment. Ohne Geräteliste wird eine Regel oder
   ein Host, der in der Gruppe ist, nicht entfernt.
+  Seit 4.11.0 wird das Entfernen abgelehnt, solange eine Änderung von DENIS (an diesem Objekt oder von einer anderen
+  Aktion: Das FMC zeigt beide unter derselben Gruppe oder Richtlinie) auf das Deployment auf einem Gerät wartet, das nicht
+  in der Liste des Konnektors steht. Führen Sie das Deployment auf dieses Gerät aus oder nehmen Sie es in die Liste auf,
+  und versuchen Sie es dann erneut.
 
-<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->
+<!-- source-sha256: c88260b9582815b22544408461691c6c1edcc3bc3486190ce6aa342de27ba93e -->

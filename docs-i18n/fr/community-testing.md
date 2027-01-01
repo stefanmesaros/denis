@@ -41,7 +41,14 @@ Cela charge une entreprise fictive et sert la console sur votre seule machine, s
 
 Il écrit un mot de passe administrateur à usage unique dans `first-admin-password`, à côté de la base de données, et sert la console sur `https://localhost:8080` (certificat auto-signé par défaut).
 
-**Ai-je besoin d’un port miroir (SPAN) ?** Un port miroir (SPAN), ou un TAP réseau, est **recommandé** parce que c’est le seul moyen pour DENIS de voir le trafic entre les *autres* appareils. Il n’est **pas obligatoire**. Sans lui, DENIS trouve tout de même les appareils grâce au trafic de diffusion et de multidiffusion qui atteint sa propre carte réseau (ARP, DHCP, mDNS, SSDP, LLDP) et à un balayage actif, ce qui suffit à la découverte des appareils. Avec un port miroir, vous obtenez en plus des références de trafic par appareil, qui parle à qui et les conversations industrielles (OT). Pour en utiliser un, configurez le miroir sur votre commutateur, choisissez l’interface sous *Réglages → Interfaces de capture* et démarrez avec `--flows` (ou `--profile ot` sur un réseau industriel). Détails : [Concepts › Visibilité](concepts.md#visibilité--ce-quon-voit-depuis-où).
+**Ai-je besoin d’un port miroir (SPAN) ?** Un port miroir (SPAN), ou un TAP réseau, est **recommandé** parce que c’est
+le seul moyen pour DENIS de voir le trafic entre les *autres* appareils. Il n’est **pas obligatoire**. Sans lui, DENIS
+trouve tout de même les appareils grâce au trafic de diffusion et de multidiffusion qui atteint sa propre carte réseau
+(ARP, DHCP, mDNS, SSDP, LLDP) et à un balayage actif, ce qui suffit à la découverte des appareils. Avec un port
+miroir, vous obtenez en plus des références de trafic par appareil, qui parle à qui et les conversations industrielles
+(OT). Pour en utiliser un, configurez le miroir sur votre commutateur, choisissez l’interface sous *Réglages →
+Capture* et démarrez avec `--flows` (ou `--profile ot` sur un réseau industriel). Détails : [Concepts ›
+Visibilité](concepts.md#visibilité--ce-quon-voit-depuis-où).
 
 Si rien n’apparaît, voir [Dépannage](troubleshooting.md) (droits de capture, mauvaise interface, isolation des clients Wi-Fi).
 
@@ -103,4 +110,4 @@ Astuce : remplacez les valeurs par `<redacted>` plutôt que de supprimer la lign
 * Dites-nous ce qui vous a dérouté. La friction à la première installation est un bug valable.
 * Rejoignez la [communauté Discord](https://discord.gg/QznSz2tCn) et dites aux autres testeurs ce qui a fonctionné sur votre matériel.
 
-<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->
+<!-- source-sha256: b5725b8dee7c67782892af90dec8d1189cbd1caeb633a604d4f40225ca2236a9 -->

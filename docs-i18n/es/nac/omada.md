@@ -79,6 +79,15 @@ DENIS inicia sesión como la app con el flujo de credenciales de cliente de OAut
 
 *Probar conexión* inicia sesión, compara el Omada ID, encuentra el sitio, cuenta los dispositivos gestionados y los clientes bloqueados y **no escribe nada**. Los únicos `POST` que envía son el inicio de sesión y la consulta de la lista de clientes.
 
+**Un controlador que cuenta más de lo que enumera (4.11.0).** Algunas listas llegan con un total mayor que las filas que da el
+controlador (mejor estimación: filas que la aplicación no puede ver). DENIS comprueba un bloqueo contra los
+dispositivos que el controlador enumera y no puede reconocer los que faltan como propios del controlador. Desde la
+4.11 la vista previa lo dice en una advertencia que una persona tiene que confirmar, y nada automático bloquea a un
+cliente en un controlador así. *Probar conexión* dice los dos números. Ponga sus puntos de acceso, switches y puertas
+de enlace en *No bloquear nunca estas direcciones MAC*. Una liberación no se ve afectada. Una lista de dispositivos
+más larga de lo que DENIS lee (10 páginas) sigue rechazando el
+bloqueo, y también una lista de clientes bloqueados más corta que su total (como antes), porque el bloqueo no se podría volver a leer.
+
 ## Leer los clientes (opcional)
 
 Con *Leer los clientes y dispositivos que ve este controlador (solo lectura)* marcado, DENIS enumera en el mapa y en las páginas de los dispositivos los clientes del sitio (MAC, dirección, nombre, Wi-Fi o cable, SSID, señal, VLAN, punto de acceso o switch y puerto) y los dispositivos gestionados, cada tres minutos, con esperas crecientes tras un fallo. Nunca cambia nada en el controlador; las peticiones son el inicio de sesión, los `GET` anteriores y las dos consultas de lista. Las listas están acotadas (5000 clientes, 1000 dispositivos, 10 páginas), y una lista cortada por un límite se marca como parcial. El padre de cada dispositivo gestionado (su enlace ascendente) procede de `uplinkDeviceMac` y `uplinkDevicePort` de la lista de dispositivos o, cuando faltan, de `POST .../devices/uplink-info` con `{deviceMacs}` (mejor estimación); un padre que el controlador no nombra queda desconocido. El `lastSeen` de un cliente se lee como milisegundos cuando es muy grande y como segundos en caso contrario (mejor estimación). Un controlador sin la lista v2 se lee con `GET .../clients` (los clientes en línea; mejor estimación).
@@ -116,7 +125,7 @@ Un controlador Omada de cualquier tipo (un controlador de software en un PC, o u
 * Un sitio por conector. Un controlador con varios sitios necesita un conector por sitio.
 * Solo una MAC; sin dirección IP, sin flujo, sin cuarentena.
 * No se sabe con qué rapidez el controlador descarta un cliente bloqueado, ni si se corta un cliente cableado detrás de un switch no gestionado.
-* Los clientes que no aparecen en la lista de clientes del controlador no se pueden bloquear.
+* Los clientes que no aparecen en la lista de clientes del controlador no se pueden bloquear. Un cliente que se acaba de conectar puede tardar un momento en aparecer: espere un poco y elija después *Comprobar de nuevo* en el plan.
 
 ## Cambios de configuración (4.6.0, Experimental)
 
@@ -148,4 +157,4 @@ y cuando el controlador responde que no conoce al cliente, la acción sigue abie
 controller has no record of this client any more*. Compruebe los clientes bloqueados en el controlador y marque la acción como resuelta
 a mano. Una respuesta de registro de cliente que no es un registro es un error, nunca «cliente desconocido».
 
-<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->
+<!-- source-sha256: 0d4a08c2e23f5d512599d300be8b6cb0918c09c21097056a7e52eb63fcb17440 -->

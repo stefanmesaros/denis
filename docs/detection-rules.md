@@ -1,7 +1,7 @@
 # Detection rules
 
 **See and change them in the console:** the **Rules** tab is one list with one model. At the top: the toolbar (a summary,
-a search that finds a rule by name, id or words with the `/` key, the filters *All*, *On*, *Off*, *New in 4.4.0* (only while
+a search that finds a rule by name, id or words with the `/` key, the filters *All*, *On*, *Off*, *New in 4.11.0* (the version you installed; only while
 a rule still carries that mark), *Alerted in 7 days*, *Changed*, *Needs data*, and one **+ New rule** menu), then **Settings
 for all rules** folded into one line (minimum score, learning mode, Performance protection, noise profiles; inside are also the
 setting for the recommended rules of a new version and *Sequences and counts (Experimental)*). Next comes **one card, Your
@@ -15,7 +15,7 @@ useful is each rule*.
 
 **Every rule is one row, and every row has the same switch with the same meaning: on = the rule judges and raises alerts;
 off = it does nothing** (it is not run and not counted). The row shows the switch, the name, the id, small marks
-(*New in 4.4.0*, *Recommended*, *Experimental*, *Paused: too slow*, *changed*, *noisy*, *needs traffic analysis*, exceptions,
+(*New in 4.11.0*, *Recommended*, *Experimental*, *Paused: too slow*, *changed*, *noisy*, *needs traffic analysis*, exceptions,
 *n not raised*), the [processing impact](#processing-impact) of the rule, **Quieter / Normal / Louder** (half, once and twice
 its default weight; any other weight shows as `×1.5`; on a phone one choice) and **n alerts / 7 d**, which opens those alerts
 on the Alerts page. The arrow opens the details: what the rule needs, a line *Always alerts.* when the rule can never be kept
@@ -49,7 +49,7 @@ Rule names for `--rule-weight`: `new_device`, `new_destination`, `volume_anomaly
 `remote_access_tool`, `ot_recon`, `ot_cross_cell`, `ot_new_protocol`, `ot_remote_access_path`,
 `ot_write_rate`, `ot_offhours_command`, `ot_exception_burst`, `inbound_bruteforce`, `inbound_then_fetch`,
 `dns_nxdomain_burst`, `mining_pool`, `vpn_tunnel_start`, `anonymizer_contact`, `admin_spread`, `new_admin_listener`,
-`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`.
+`daily_upload_new_owner`, `gateway_changed`, `rogue_dhcpv6`, `lifecycle_device_seen`, `mac_flood`, `hostname_clone`, `rogue_network_device`, `dynamic_dns_first_use`, `new_domain_for_server`, `upload_to_file_share`, `inbound_new_country`, `slow_scan`, `cleartext_admin_use`, `llmnr_nbns_responder`, `ot_time_source_changed`, `ot_register_range`, `threat_list_domain`, `threat_list_url`, `threat_list_address`, `custom_rule`, `protocol_on_unusual_port`, `cleartext_protocol_in_use`, `risky_protocol_to_internet`, `syslog_login_failures`, `syslog_config_change`, `ai_service_first_use`, `upload_to_ai_service`, `ai_service_from_unusual_device`, `quiet_target_touched`, `bittorrent_use`.
 
 Every alert carries **advice**: click an alert (Alerts or Events tab) to see its summary, *why* it scored what
 it did, and *what to do next*. The same advice is in `GET /api/meta/options` (`advice`).
@@ -176,6 +176,8 @@ works on traffic between a device and the internet, and **flows between two loca
 | [`ai_service_first_use`](#ai_service_first_use-an-ai-service-used-for-the-first-time-needs-passive-dns-or-the-capture-of-server-names) | a device uses an AI service of the [AI service list](ai-visibility.md), judged by your policy per service | passive DNS or the capture of server names | no |
 | [`upload_to_ai_service`](#upload_to_ai_service-a-large-upload-to-an-ai-service-needs---flows-and-passive-dns) | 20 MB or more in a day from one device to one AI service (200 MB for a service marked Allowed) | `--flows`, passive DNS | no |
 | [`ai_service_from_unusual_device`](#ai_service_from_unusual_device-an-ai-service-used-by-a-server-or-an-industrial-device-needs-passive-dns-or-the-capture-of-server-names) | a server, NAS, hypervisor, storage system, camera, printer, industrial device or a device at Purdue level 3 or below uses an AI service | passive DNS or the capture of server names | for industrial devices |
+| [`quiet_target_touched`](#quiet_target_touched-a-request-for-a-quiet-target-experimental) | a request for an address, or a connection to a port, that you named because nothing should use it | quiet targets switched on; for ports east-west accounting | no |
+| [`bittorrent_use`](#bittorrent_use-bittorrent-is-used-on-the-network-needs---flows) | a device exchanges BitTorrent traffic with the internet, recognised by content; off until you switch it on | `--flows` | no |
 
 **What the flow record cannot say.** It has the two ends, the service port, the bytes each way and the protocol, not which side
 opened the connection. The alerts therefore say "between the device and" and give the bytes each way; they never say "opened
@@ -213,7 +215,7 @@ though: a new destination on a rotating port still alerts when nobody else on th
 *and* at least 1 MB was sent, or the port is one of the remote-administration/file-sharing/database ports
 `new_port` also flags (22, 23, 25, 445, 3389, …) — those are never auto-promoted to rotating at all, since a
 burst of new destinations there is the signal itself (SSH/SMB/RDP worm propagation, spam fan-out), not noise.
-A promoted port currently has no expiry (a follow-up, not yet built). DENIS keeps at most 128 of them per device and
+A promoted port has no expiry. DENIS keeps at most 128 of them per device and
 address family; past that the ones the device uses least are forgotten and alert again.
 
 ### `new_port`: a service port never used before *(needs `--flows`)*
@@ -325,7 +327,9 @@ the pair is known; give both the same name in the register to quiet it at once. 
 or that recurred at least three times over a day while both devices stayed in service (typical of a host with two
 interfaces on one network), is quiet from then on (`known_pair`); the first occurrence is always raised. An
 administrator sees these pairs in the rule's details under *Pairs of devices that are quiet* and can **Forget** one
-(4.10.1): the next conflict is judged afresh, whatever was acknowledged before. A device
+(4.10.1): the next conflict is judged afresh, whatever was acknowledged before. A pair belongs to the site it was seen at
+(4.11.0); one kept by an earlier version counts for this server's own network only, so at a remote site it is raised once
+more. A device
 using a private (locally administered) MAC that takes over an address once is a hand-over, not a conflict; it
 only becomes one if the previous holder claims the address straight back. The gateway, and a claimant that
 takes three or more addresses, are never quieted.
@@ -545,7 +549,8 @@ with its own Ethernet source. Score 45, folded into `arp_conflict`'s own weight 
 At most one alert per claimant/address pair per cooldown window. A hypervisor, a laptop docking a virtual machine
 or a Wi-Fi repeater that translates its guests' addresses sends such advertisements for many addresses under its
 own hardware address: from the **third** different address one hardware address mismatches for within an hour, it is
-treated as a bridge, the score drops from 45 to 15 (the alert explains why) and there is one alert per hardware
+treated as a bridge, the score drops from 45 to 15 (the alert explains why, with the number of addresses and of different
+hardware addresses in them) and there is one alert per hardware
 address per cooldown instead of one per guest. The first two stay at full strength, and a mismatch on the IPv6
 router's address is never lowered.
 
@@ -772,7 +777,8 @@ forward.
 ### `dhcp_starvation`: DHCP pool exhaustion
 One real sender floods DHCP DISCOVER/REQUEST messages claiming at least 20 distinct, almost certainly made-up
 client hardware addresses within five minutes — the Yersinia/dhcpstarv class of attack, and the textbook first
-half of "starve the real server, then answer as a rogue" (pairs naturally with `rogue_dhcp`). Not subject to
+half of "starve the real server, then answer as a rogue" (pairs naturally with `rogue_dhcp`). Each site is counted for
+itself (4.11.0). Not subject to
 learning or the gateway exemption. Score 85, +1 per identity beyond the threshold. The claimed (fake) addresses
 are never turned into assets — only the real sender is looked up and judged. A burst that is over in seconds is
 seen too: the capture passes on every distinct claimed address of a sender (up to 32 per sender every 5 seconds).
@@ -1094,8 +1100,9 @@ and other local-only suffixes are never judged, and neither is a device that res
 *Learning:* while the site learns, each device learns its own peak; afterwards its threshold is twice that peak when
 that is above 50 (at most 56; a device whose learned peak is 56 or more is not judged). *Score:* 55 (medium). *Cooldown:* one alert per device per six hours. Not on the
 never-quiet list; may be paused under overload. Use `--rule-weight dns_nxdomain_burst=<weight>`.
-*Typical false positive:* a security product that checks reputations by DNS under many domains. *Investigate:* the
-examples in the alert, and what runs on the device.
+*Typical false positive:* a security product that checks reputations by DNS under many domains, or a DNS server that fails:
+a failed lookup says that no address came back, not that the name does not exist. *Investigate:* the examples in the
+alert, and what runs on the device.
 
 ### `mining_pool`: cryptocurrency mining *(needs passive DNS, or `--flows` for the ports)*
 A device **looks up a known mining pool** or miner download site (2Miners, Nanopool, F2Pool, Ethermine, SupportXMR,
@@ -1345,7 +1352,7 @@ switch ports; ask whoever owns the original name.
 end device was expected: somebody plugged in a desk switch or a cheap router, or an access point, which can bridge your network
 to an unmanaged or outside one. **What it needs.** Nothing extra for the first kind of evidence: the capture itself, where
 LLDP and CDP frames are visible (a mirror port or the segment of the DENIS computer). For the second kind, switches added
-for SNMP polling (Settings, Switches): a new LLDP neighbour on a port of a polled switch. **What it does not do.** It does
+for SNMP polling (Network, Equipment): a new LLDP neighbour on a port of a polled switch. **What it does not do.** It does
 not judge a switch that has always been there (the capture evidence applies only to a device that joined the register after
 the learning period and in the last three days), an uplink to another of your switches, a port toward the spanning-tree
 root, a link-aggregation member, a trunk or a management port, a telephone (a PC is usually plugged into it; a desk phone that announces bridge together with telephone, as Cisco and Polycom phones do, is a phone with a PC port, not a switch, unless it also announces router or access-point capability) or an end host.
@@ -1546,8 +1553,8 @@ breaker may pause it. Use `--rule-weight risky_protocol_to_internet=<weight>`.
 end is the address of a switch on your SNMP list (*Settings* → switches, with or without a port). When that list cannot be read,
 an SNMP flow is not judged at that time (cannot tell, never "not managed"). **What the record cannot say:** which side opened the
 connection. An internet client reaching a service you exposed on purpose looks the same as the device reaching out, so this rule
-may name an exposed SSH or RDP server once; `inbound_from_public` is the rule for the inbound side. **Left out for now:** DNS (it
-is not in the recognition catalogue, so a DNS flow is never a recognised one) and NTP of devices other than industrial ones: no
+may name an exposed SSH or RDP server once; `inbound_from_public` is the rule for the inbound side. **Left out for now:** DNS
+(recognised by content since 4.11.0, but not judged) and NTP of devices other than industrial ones: no
 clear signal says which other devices should not use the internet's time or name servers, and the rule does not guess.
 *Typical false positive:* a person working remotely over RDP or SSH, a provider that manages a device. *Investigate:* whether the
 connection is planned; if not, close the port at the firewall and look at the device.
@@ -1651,6 +1658,48 @@ in the summary; the score does not change. The count is kept in memory only (at 
 lookup of a local resolver is excluded by its own rule).
 *Typical false positive:* a product feature you approved (a document server that summarises, a camera with a cloud assistant).
 *Investigate:* which program on the device made the connection.
+
+### `bittorrent_use`: BitTorrent is used on the network *(needs `--flows`)*
+*Added in 4.11. Off, also on a new installation, until you switch it on under Rules.*
+
+**What it sees.** A flow between a device and an address on the internet whose first packets are BitTorrent: the peer
+handshake, a message of the DHT, or the first request to a UDP tracker ([how it is recognised](connection-protocols.md#bittorrent-4110)).
+Only the content counts, on any port; a port number usual for BitTorrent alone never raises it. The device itself must have sent
+BitTorrent: a stranger's greeting is not counted, also when the device's TCP or a web server's error message answered it. The
+Traffic page still shows such a connection as BitTorrent. An agent must be on 4.11.0 to say who sent it.
+
+**What it cannot see.** Encrypted BitTorrent, which most programs use between peers when they can, looks like random bytes
+and is never guessed. The DHT and the trackers are not encrypted, so a program that uses them is usually still seen (best
+guess). No alert does not mean that nobody uses BitTorrent. Traffic between two of your own devices is not judged.
+
+**Alert.** One per device in 24 hours, for whatever number of peers, also over a restart of DENIS. *Score:* 40 (low). It learns nothing. "This is
+normal" quiets it for a device, and the breaker may pause it. Use `--rule-weight bittorrent_use=<weight>`.
+
+**No automatic action.** Whether BitTorrent is allowed is a question of your house rules. No rule response and no Autopilot level
+acts on this alert (the refusal has the code `house_rule`), whatever its weight, and it never becomes part of an incident.
+A person can still use *Respond* on the device.
+
+*Typical false positive:* a program that uses BitTorrent for its own downloads (Linux images, some games and updaters). *Investigate:* which program it is, and whether
+your rules allow it.
+
+### `quiet_target_touched`: a request for a quiet target *(Experimental)*
+*Added in 4.11. Not recommended by default: it is held until an administrator accepts it, and it does nothing before somebody
+switches quiet targets on and names one.*
+
+[Quiet targets](quiet-targets.md) explains the whole feature.
+
+**What it detects.** You name an address no device has, or a port of a device that nothing should use. DENIS answers nothing and
+changes nothing for it; it notices a request. Three things can be seen: the address was **asked for** (an ARP request or an IPv6
+neighbour solicitation, 40, low), a connection to the port was **tried** (50, medium), a connection to the port was **accepted**
+(60, medium). The score never reaches high, whatever weight you give the rule. *Cooldown:* at most five alerts per target and hour,
+one per sender, and at most twenty per hour in all; further requests are counted. **Who sent it is not known for certain:** a sender
+address can be set by whoever sends the frame, so the alert says which device the request named, never that this device did it.
+Therefore it is **never a source of an automatic action** (rule responses and Autopilot refuse it with the code
+`unattributed_evidence`), and it is never a member of an incident: an incident of the same device shows it under *Also seen*, it
+does not change the rating, and closing the incident does not close the alert. It is told at once all the same: a channel that
+sends only important alerts sends it. Use `--rule-weight quiet_target_touched=<weight>`.
+*Typical false positive:* an inventory or monitoring tool that looks for devices, or a mistyped address. *Investigate:* what the
+named device did at that time, and which switch port the request came from.
 
 ### `llmnr_nbns_responder`: a device answers name queries for other names *(needs `--flows`; IPv4 only; Experimental)*
 *Added in 4.4. Recommended: on an upgraded installation it arrives off with the mark "New in 4.4.0" and you turn it on with its switch; a new installation has it on.*
@@ -1868,7 +1917,7 @@ in a list. A condition is a field and its values:
 * the time, on the site's clock: `days` (0 is Monday) and `hours` (ranges like `08:00-17:00`, which may pass midnight);
 * industrial: `ot_proto`, `ot_writes`, `ot_controls`, `ot_any_traffic`, `ot_command` (words in a function name).
 
-**The `list` condition** (4.5). It names lists you added under Settings, Threat lists, by their **id** (the editor shows names; renaming a
+**The `list` condition** (4.5). It names lists you added under Settings, Data, Threat list sources, by their **id** (the editor shows names; renaming a
 list changes nothing about a rule). In a `flow` rule it asks whether the address outside your networks is on one of the lists
 (their addresses and networks); in a `dns` rule whether the looked-up name is on one of them (the name itself, or below a name listed
 with *and below*). It combines with every other condition: *the device is a camera and the port is 443 and the address is on
@@ -2185,12 +2234,14 @@ finding, each with why it matters and what to do.
 | `lost_device_online` | high | a device you marked *lost* or *stolen* was seen in the last 7 days (the moment it appears is also the alert `lifecycle_device_seen`) |
 | `kev_software` | high | a service announces a software version that is in the range of a vulnerability on CISA's known-exploited list ([below](#software-versions-end-of-support-and-known-exploits)) |
 | `telnet_open` | high | Telnet open |
+| `ai_server_open` | medium | an AI server on the device said what it is and answered a request for its start page without asking for a sign-in ([below](#ai-servers-as-findings)) |
 | `rdp_open`, `vnc_open`, `ftp_open`, `mysql_open`, `winbox_open` | medium | risky remote-access / data services reachable |
 | `eol_software` | medium | a service announces a version whose support has ended |
 | `retired_device_online` | medium | a *retired* device is still on the network |
 | `critical_no_owner` | medium | criticality high/critical but no owner entered |
 | `smb_open`, `mqtt_open` | low | file sharing on a non-computer; open MQTT broker |
 | `eol_soon` | low | a service announces a version whose support ends within 90 days |
+| `ai_server_present` | low | an AI server on the device said what it is |
 | `ot_no_purdue_level` | low | industrial device without a Purdue level |
 | `unidentified` | low | type unknown and no name entered |
 | `warranty_expired` / `warranty_expiring` | low / info | from the warranty date you entered |
@@ -2205,9 +2256,22 @@ Only devices seen in the last 7 days are considered, and devices whose status is
 or *stolen* are not nagged about exposed services. Exposure findings come from the port scan, so they appear
 only for devices that have been scanned (never industrial devices).
 
+### AI servers as findings
+
+Since 4.11.0 an AI server that **said itself what it is** is a standing finding, so that "which AI servers run in my network"
+is one list. Today that is **Ollama**, which answers a plain request on port 11434 with its name and has no sign-in:
+`ai_server_present`, and `ai_server_open` because the port answers without one. DENIS asks for the start page only: whether the
+models behind it can be used without a sign-in is not known (a proxy may let the start page through and protect the rest). A port number that is usual
+for an AI server, or a page title, makes no finding; it stays a line in the device window. Industrial devices get none.
+
+A scan that gets no answer while the port is open proves nothing: the finding stays, says "not seen in the latest scan", and
+a work item on it stays open. It is gone when a scan finds the port closed or gets another answer there, for example from a
+proxy that asks for a sign-in. An agent older than 4.11.0 cannot tell another answer from none, so behind it the finding goes
+only when the port is closed. An AI server that belongs there is accepted for that device like any other finding.
+
 ## Certificates and web pages (opt-in)
 
-Under *Settings* → **Network** → **Certificates and web pages** an administrator can switch on the **service probe**
+Under *Settings* → **Capture** → **Certificates and web pages** an administrator can switch on the **service probe**
 (off by default; daily or weekly). It connects only to ports the port scan **already found open** — it never looks for
 new ones — on local devices the scan is allowed to touch: never an industrial device, an excluded range, a device seen
 only through a remote agent, or anything at all when DENIS runs `--passive-only` or its ARP
@@ -2256,27 +2320,49 @@ IIS, Exim, ProFTPD, vsftpd, MySQL, MariaDB) and asks two questions of it. **No v
   MySQL and MariaDB have no published support dates built in, so they are never judged this way.
 * **Is it in the range of a vulnerability that is being exploited?** (`kev_software`.) From the CISA *Known Exploited
   Vulnerabilities* catalog, with the affected version ranges from NVD and an exploitation-probability score from FIRST.org
-  EPSS where known; only CVEs whose NVD ranges are clean and single-product are included. This ships as a **short,
+  EPSS once its file was fetched; only CVEs whose NVD ranges are clean and single-product are included. This ships as a **short,
   high-confidence** list, not a scanner's thousand CVEs, and can be extended two ways from Settings → Data → Software
   versions:
-  * **Update now** fetches the current CISA catalog live, looks up ranges on NVD and scores on EPSS, for the same
-    recognised products above; a weekly auto-refresh sits beside it, on by default like the support-date refresh
+  * **Update now** fetches the current CISA catalog live, looks up ranges on NVD, and fetches the EPSS scores, for the same
+    recognised products above; an automatic refresh sits beside it, on by default like the support-date refresh
     (it can take a minute or two, since NVD is rate-limited per CVE; switch it off there if you would rather not
-    contact those three sites). A refresh is merged with the previous list: a CVE whose NVD lookup failed this time
+    contact those three sites). It runs **daily** since 4.11.0 where these settings were never saved; an installation that
+    ever saved them keeps its interval, also a weekly one, until you choose *Daily* there. NVD is asked only about a CVE
+    that is new on the list, whose row CISA changed, or whose last answer is a month old. A refresh is merged with the previous list: a CVE whose NVD lookup failed this time
     (a timeout or a refused request) keeps its previous entry, and a refresh that would empty the list, or shrink it
     to less than half while lookups failed, is refused and the previous list stays in use. One refresh runs at a
     time; pressing **Update now** while one runs says so. A live entry the shipped list already has (the same CVE
     and product) is counted once.
   * **Custom CVEs**: add one by hand (CVE id, product, name, date, an exact version or a range) for software DENIS does not
-    ship data for yet, or one you want flagged sooner than the next release. Matched exactly like the list above.
+    ship data for yet, or one you want flagged sooner than the next release. Matched exactly like the list above. A match
+    of your own entry says "on your own list" and not "on CISA's list" (4.11.0).
+
+A row of an imported scanner result with a CVE is compared with the **whole** CISA catalogue, also with the entries DENIS
+has no version range for (4.11.0; before, only with the short list). The catalogue ships with DENIS, so this works also on
+an installation that never connects out; the newer of the shipped and the refreshed one counts. There are three answers for
+a CVE: *listed* (by CISA, with the day it was added, the day CISA set to act by and what it asks for; or on your own list),
+*not listed*, as of the date of the data, which is shown, and *cannot tell* when a stored list could not be read. An entry
+of your own list is never called CISA's. On the console of a customer that you host it says "your provider's list", without
+the name you gave the entry; the customer sees neither the list nor its notes and cannot change it.
+
+When a refresh brings CVEs that findings stored earlier already name, DENIS raises **one notice** with the vulnerabilities and
+the devices (administrators, once for each version of the catalogue).
+
+**EPSS** (FIRST.org) says how likely a vulnerability is to be exploited in the next 30 days. DENIS fetches **one file with the
+scores of all CVEs** (about 3 MB, from `epss.empiricalsecurity.com`, which FIRST names as its place), at the same interval as
+the list above and never more often; it never asks about a single CVE, so nobody learns which ones you have. The scores are
+not shipped with DENIS: until the first fetch there are none. They have a switch of their own (4.11.0), which goes with the
+list's until you set it. A download that is cut short, too large or of another form changes nothing and counts as a failed
+run on the Health page. The score is shown with the day of the file. It is context: it makes no finding, and a low one
+never lowers a finding that is on CISA's list.
 
 Each finding lists, per device, what was read and what it means (product, version, the release series and its end date, or the
 CVE and its name; "used in ransomware campaigns" where CISA says so).
 
 **Read a match as "check this", not as a verdict.** A distribution (Ubuntu, Debian, Red Hat…) often fixes a flaw without changing
 the upstream version number, so a banner that names a distribution is worded accordingly ("may have been fixed"). A service can
-also announce a version that is not what is really installed. *Verify fix* scans the device again, reads the banner again and
-says whether it still announces that version; *Accept risk* works as for any finding.
+also announce a version that is not what is really installed. *Check again* scans the device again, reads the banner again and
+says whether it still announces that version; *Accept this risk…* works as for any finding.
 
 **Where the data comes from and how it is kept.** `data/vulndata.json` ships inside DENIS (its date is shown under *Settings* →
 *Data* → **Software versions**). It is built by `tools/build-vulndata.py` (needs `curl`), which you can run yourself: it fetches the three
@@ -2284,7 +2370,7 @@ sources, keeps a CVE only when its version ranges are unambiguous, and writes th
 manufacturer advisories holds only the newest ones, so a rebuild keeps the older ones of the previous file (up to 2000, the oldest
 go first). The support
 dates can also be **refreshed by the console** from endoflife.date, weekly (on by default; an administrator can turn it
-off) or on demand; the known-exploited list is refreshed in the same way from CISA, NVD and FIRST.org (above). That contacts four
+off) or on demand; the known-exploited list is refreshed from CISA, NVD and FIRST.org, daily or as you set it (above). That contacts four
 public sites and sends nothing about your network.
 DENIS never sends a version or a device name anywhere to look it up.
 
@@ -2307,8 +2393,9 @@ On the **Rules** page (administrators):
   quiet), asks for a reason (filled in with the alert itself) and a tick. What it adds depends on the rule: a device-scope
   exception for an ordinary rule, which ends after the time chosen in the form (**30 days**, **90 days**, preselected,
   **1 year** or **no expiry**); the alerting device added to that IT rule's own exceptions (`it_watch`); or the **sender**
-  (who sent the command, found by MAC — not necessarily the device the alert is filed under) added to that OT rule's
-  allowed senders (`ot_command_watch`). An IT or OT rule's own exceptions have **no expiry** (verified in the code: those
+  (who sent the command, not necessarily the device the alert is filed under; the form names it) added to that OT rule's
+  allowed senders (`ot_command_watch`). When the sender cannot be told for sure, for example after its hardware address was
+  split into two devices, nothing is added and the form says so. An IT or OT rule's own exceptions have **no expiry** (verified in the code: those
   lists are not judged by an end date), and the form says so instead of offering a choice. Before 4.6.0 the confirmation
   called the exception permanent although an ordinary rule's exception ended after 90 days.
 * **OT rules** ([OT guide](ot-guide.md#ot-rules)): tell DENIS which commands to alert on, for
@@ -2380,7 +2467,7 @@ An exception tells one rule to stay quiet about something. Since 4.4 every excep
 
 Each finding on the **Findings** page has two buttons.
 
-**Verify fix** (editors and administrators) looks again and answers per device:
+**Check again** (editors and administrators) looks again and answers per device:
 
 | Answer | Meaning |
 |---|---|
@@ -2397,7 +2484,7 @@ A finding also shows **Seen in incident #12** for each [incident](incidents.md#r
 appeared in (still open, or active in the past 30 days). It is a link, not a state: resolving the incident does not close
 the finding, and fixing the finding does not close the incident.
 
-**Accept risk…** (administrators only, because it is a decision about risk) removes chosen devices from a finding and
+**Accept this risk…** (administrators only, because it is a decision about risk) removes chosen devices from a finding and
 records who accepted it, when, **why** (required: it is what an auditor reads) and for how long (30, 90, 180 days, a
 year, or until withdrawn). Accepted risks are listed under the findings with their end date (highlighted when it is
 within two weeks) and can be **withdrawn** at any time. When the time is up the finding counts again by itself. A

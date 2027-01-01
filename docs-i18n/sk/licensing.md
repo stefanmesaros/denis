@@ -75,8 +75,11 @@ iné zostavenie).
 
 ## Inštalácia licencie
 
-Licencia je malý podpísaný textový súbor s dvoma riadkami. Najjednoduchšie: **Nastavenia → Systém → Licencia** (správca),
-vložte oba riadky a uložte; overí sa okamžite, reštart netreba, a
+Licencia je malý podpísaný textový súbor: licencia, jej podpis a od 4.11.0 druhý, postkvantový podpis
+(SLH-DSA-SHA2-128s) na treťom riadku. Súbor s dvoma riadkami zostáva platný. Rozhoduje prvý podpis: keď tretí riadok
+je a neoverí sa, DENIS to povie a licencia platí ďalej. DENIS pred 4.11.0 číta len prvé dva riadky a jeho konzola
+dlhší text odmietne: vložte tam iba tie dva. Najjednoduchšie: **Nastavenia → Systém → Licencia** (správca),
+vložte celý obsah súboru a uložte; overí sa okamžite, reštart netreba, a
 ak sa neoverí, stránka povie prečo. To by mala používať väčšina inštalácií.
 
 Rovnako funguje súbor na disku, ktorý sa uplatní pri štarte:
@@ -204,4 +207,4 @@ keď sa to blíži, koľko dní zostáva:
 * **Po uplynutí aj ochrannej lehoty** sa inštalácia vráti na edíciu Community (limit
   100 zariadení a všetko vyššie opísané), kým sa znova nenainštaluje platná licencia.
 
-<!-- source-sha256: 207891a86a52d6ee7795bc2682ead2bd2f933397089442192bb0a4a9f8f3f0c8 -->
+<!-- source-sha256: d67a42e593cca8379b9d124077919120092f73979f66cc28b33584b55290aee4 -->

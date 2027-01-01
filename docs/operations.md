@@ -13,7 +13,7 @@ another disk of the computer ([below](#backups-on-another-disk-4100-experimental
 of its own (`….partial`) and gets its real name only once it is complete and the integration secrets are taken out; two
 backups started in the same second (two clicks, or a click and the schedule) each get their own file (the second one
 named `…-2.db`), and a backup never replaces a file that is already there. If the folder cannot be written to disk right
-after a backup was named, the backup is kept and marked as not confirmed on disk: for a backup made with **Backup now**
+after a backup was named, the backup is kept and marked as not confirmed on disk: for a backup made with **Back up now**
 the console says that it may be missing after a power loss (check the list after the next start); a scheduled backup
 only writes a warning to the log (no message in the console, no Health line). If it fails
 part-way (the disk fills up, say) the unfinished file is removed, and one left by a crash or a power loss is never
@@ -27,6 +27,30 @@ with mode `0700`, and each start sets an existing `backups` folder, `backups/ten
 `backups` folder of each tenant back to `0700`. A folder it cannot change (a link to another place, another owner, a file
 system without modes) is named in the log and the start goes on. A job of another user that fetches backups needs to run
 as the DENIS user or as root.
+
+**Encrypted backups (4.11.0).** Under *Settings → Data → Backup schedule* an administrator can set a passphrase (at least
+12 characters, with the administrator's own password). It is off until then. With it:
+
+* Every new scheduled or manual backup is encrypted (AES-256-GCM) and named `denis-….denisbk`. DENIS reads the finished
+  file back before it counts as a backup. Older plain backups stay as they are; delete them when you no longer need them.
+* **This installation opens its own backups without the passphrase**: the key is kept sealed with `secrets.key` in the database.
+  **Any other computer needs the passphrase.** DENIS does not store it, and nobody can recover it: write it down and keep
+  it away from the backups. A new passphrase counts for new backups; older ones keep the passphrase they were made with.
+* **Restore:** `denis restore denis-….denisbk` as below. It asks for the passphrase when the key is not on this
+  computer. With this installation's `secrets.key` in place, encrypting goes on afterwards by itself, with the passphrase that
+  counted here before the restore; the passphrase of an older file only opens that file. Restoring a plain backup from
+  before the encryption does not switch it off.
+* **When the key is missing** (the plain copy of a database was put in place by hand, for example), DENIS makes **no
+  backup** and says so on the Health page (`backup_key_missing`) until you set a passphrase again or switch the
+  encryption off. It never falls back to a plain backup.
+* **The copy sent to an MSP** (`--backup-upstream`) leaves encrypted too: the MSP can keep it and give it back, and
+  cannot read it. The MSP needs DENIS 4.11.0 or newer; an older one refuses the file and DENIS sends nothing plain instead.
+* **Not encrypted:** the copies DENIS makes before an update (`denis-before-…`, the way back must work without a
+  person), and `denis backup` on the command line.
+* **Going back to 4.10** ends the encryption: that version makes plain backups, and sends plain ones to an MSP. Switch the
+  schedule and the upload off before, if that matters. DENIS before 4.11.0 neither lists nor restores a `.denisbk` file. `denis backup-decrypt FILE.denisbk OUT.db` writes a
+  plain copy; treat it like the database.
+* An encrypted backup needs room for one more copy of the database while it is made.
 
 **Connection lines are not part of a backup (4.9.0).** Every backup, scheduled or by hand, leaves out the rows of the
 [connection lines](#connection-lines) (`connection_lines`) and the record of lost ones (`connection_line_loss`); the
@@ -166,7 +190,8 @@ The backup file must be readable by that user (copy one from elsewhere into `/va
   `denis restore --undo` puts back every file that was there, or running `denis restore` again undoes the stopped one
   first and then restores. The journal names every file by its full path, so `--undo` works from any folder. If the
   database is at neither its own name nor the name it was kept under, `--undo` changes nothing, keeps the journal and
-  is refused (`restore_undo_files_missing`): put the `*.before-restore-*` files back by hand (each over the name before
+  is refused (`restore_undo_files_missing`), also when the `-wal` file that belonged to a database already set aside is
+  gone (its last changes may be only there): put the `*.before-restore-*` files back by hand (each over the name before
   `.before-restore`), then delete `restore.journal`.
 * If everything was put in place but `restore.journal` could not be deleted afterwards, the answer says the restore is
   complete (`restore_journal_left`): delete `restore.journal` by hand. Do **not** run `--undo` then: it would put the old
@@ -518,7 +543,10 @@ live discovery does not.
 data folder or the same database file stops at once with "another DENIS process is already running on this data" and
 changes nothing. The lock is an operating-system lock on an open file, so it goes when the process ends in any way (also
 a crash or a power cut); the files stay and are reused. On a file system that cannot lock (some network shares) DENIS
-logs a warning and starts without the check. A PostgreSQL pair takes no such lock (its nodes may share a folder; the
+logs a warning and starts without the check; the commands that need DENIS stopped (`denis erase`, `denis demo`,
+`denis tenant remove`, and of `denis secrets`: `migrate`, `downgrade-envelope`, `rotate-master` and `undo-v77`) refuse there
+from 4.11.0 ("cannot tell whether DENIS is running on this database"), because nothing says that it is. This is intended:
+stop DENIS, move the whole data folder to a disk that gives file locks (a local one), and run the command there. A PostgreSQL pair takes no such lock (its nodes may share a folder; the
 leader lock in the database decides). If DENIS cannot set up its stop signals (SIGTERM, Ctrl-C) the log says so and it
 keeps running; before 4.6.1 that looked like a clean stop right after the start.
 
@@ -1032,7 +1060,7 @@ notice). Three events:
 |---|---|---|
 | `rule_paused` | the breaker paused a rule | warning (an industrial rule: high) |
 | `rule_over_budget` | a rule tripped and was only warned about (never paused, or kept running by a setting) | warning |
-| `overload_packet_loss` | traffic was lost while detection was far behind: for at least 5 minutes every sample (every 30 s) had a detection lag of 60 s or more, or 64 or more traffic windows waiting, and in at least two of those intervals packets were dropped (kernel or interface), traffic windows were dropped, or the capture had to wait | high |
+| `overload_packet_loss` | traffic was lost while detection was far behind: for at least 5 minutes every sample (every 30 s) had a detection lag of 60 s or more, or 64 or more traffic windows waiting, and in at least two of those intervals packets were dropped (kernel or interface) or traffic windows were dropped (a capture that only had to wait lost nothing by that; the message gives that number too) | high |
 
 Each message names the rule, the time of one run and its budget, the overload setting that decided (the one for
 built-in IT rules, for your own IT rules or for industrial rules), and what to do (re-enable the rule under Health,
@@ -1317,6 +1345,7 @@ of what it should see is missing:
 | This database is older than the one this installation last ran (4.5) | A restore from an older copy was detected at start (see above). Shown for 30 days. |
 | The standby *host* runs DENIS *version* … (4.5) | The standby of a PostgreSQL pair cannot open the database's schema and would not take over. Update it. |
 | The export to *target* has not worked for *age* / The saved SIEM export settings do not pass this version's checks (4.5) | The SIEM or OpenObserve export has failed for 15 minutes, or its saved settings fail a check of this version (the export keeps running as configured). |
+| The saved SIEM export settings cannot be read (4.11.0) | DENIS cannot read what is stored, so nothing is sent. This is shown at once, also when the export was off. Enter the settings again and save them. |
 | The local TLS authority in *dir* cannot be read (4.5) | `ca.pem`/`ca.key` are there but do not open; they are not replaced on their own (agents pin them). Restore them, or delete both to make a new one. |
 | N devices were deleted from the database while discovery still had them / N devices … were removed (4.5, advisory) | The live inventory dropped rows the database no longer had, or the aging pass of a nearly full site removed devices nothing referred to. Seen again, they come back as new devices. |
 | Reports of these agents went missing / Remote agents dropped N flow records / Two collectors report as the same agent (4.5) | A gap in an agent's report sequence (from 4.5.4 read from the batch ledger, so a restart of the master does not clear it; shown for a day, with the number of reports and the age of the last gap), records its full buffers pushed out while the master could not take them, or two processes with one agent id (a cloned machine). |
@@ -1896,7 +1925,7 @@ listed switches, controllers or RADIUS servers reported (who signed in, from whi
 device and port, since when, and how it ended), with its indexes. Nothing else changes, and V67 keeps the compatibility
 floor: a 4.6.0 build that does not know V67 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)),
 it just does not write, prune or show the table. To remove it by hand anyway, stop DENIS first (on a database at V68 or
-newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
+newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69", "Rolling back V68"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1927,7 +1956,7 @@ newest state of each PoE port), `port_hourly` and `switch_hourly` (the hourly fi
 Nothing else changes, and V68 keeps the compatibility floor: a 4.6.0 build that does not know V68 uses such a database
 as it is (SQLite; on PostgreSQL an older build refuses it; see [Going back without a restore](updates.md#going-back-without-a-restore-from-460)); it leaves the new
 columns empty and does not write or prune the four tables. To remove the tables by hand anyway, stop DENIS first (on a
-database at V69 or newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
+database at V69 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71", "Rolling back V70", "Rolling back V69"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -1962,7 +1991,7 @@ the outcome, a reason code and numbers such as the answer time, never text the t
 each check and when it is due) and `check_hourly` (the hourly figures). The checks themselves are a setting
 (`checks.list`), not a table, and stay. Nothing else changes, and V69 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the
-tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71",
+tables by hand anyway, stop DENIS first (on a database at V70 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71",
 "Rolling back V70"), then:
 
 ```sql
@@ -1995,7 +2024,7 @@ result of the newest collection and the device's own time stamps it is compared 
 per change, save, or restart with unsaved changes), with two indexes. No configuration, command or user name is stored.
 Nothing else changes, and V70 keeps the compatibility floor (SQLite; on PostgreSQL an older build refuses a newer
 database). To remove the tables by hand anyway, stop DENIS first (on
-a database at V71 or newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71"), then:
+a database at V71 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72", "Rolling back V71"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2043,7 +2072,7 @@ PRAGMA user_version = 70;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V71 creates the indexes
-again. On a database at V72 or newer, take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72"). To go further back, continue with "Rolling back
+again. On a database at V72 or newer, take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73", "Rolling back V72"). To go further back, continue with "Rolling back
 V70". The SQLite steps are run against a real file in `store/sqlite/tests_v71.rs`.
 
 ### Rolling back V72
@@ -2081,7 +2110,7 @@ PRAGMA user_version = 71;
 ```
 
 Nothing is lost: only these reads get slower on a large table. The next start of a build with V72 creates the indexes
-again. On a database at V73 or newer, take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73"). To go further back,
+again. On a database at V73 or newer, take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74", "Rolling back V73"). To go further back,
 continue with "Rolling back V71". The SQLite steps are run against a real file in `store/sqlite/tests_v72.rs`.
 
 ### Rolling back V73
@@ -2109,7 +2138,7 @@ PRAGMA user_version = 72;
 
 Nothing is lost that people see: the Sites page, Health and the notices read the same parts from the reason. The next
 start of a build with V73 adds the column again, empty; rows written before that are read by their reason. On a
-database at V74 or newer, take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74"). To go further back, continue with
+database at V74 or newer, take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75", "Rolling back V74"). To go further back, continue with
 "Rolling back V72". The
 SQLite steps are run against a real file in `store/sqlite/tests_v73.rs`.
 
@@ -2138,7 +2167,7 @@ PRAGMA user_version = 73;
 
 Dropping the table drops its index with it. What is lost: the receipts of the last hour; a build with V74 that starts on
 the result makes the table again, empty, and does not know the requests of that hour (their frames are refused anyway
-once they are older than two minutes). On a database at V75 or newer, take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75"). To go further
+once they are older than two minutes). On a database at V75 or newer, take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76", "Rolling back V75"). To go further
 back, continue with "Rolling back V73". The SQLite steps are run against a real file in `store/sqlite/tests_v74.rs`.
 
 ### Rolling back V75
@@ -2188,7 +2217,7 @@ row per written device row (best guess: a few microseconds each; not measured on
 cycles, so the skipped read mostly helps a quiet register. Narrowing the triggers to the columns the relay sends needs
 a new schema step and is planned, not done. On PostgreSQL drop the triggers and the function before
 the sequence: a write of the register fails while a trigger names a sequence that is gone. To go further back, continue with "Rolling back V74". The SQLite steps are run against a real file in
-`store/sqlite/tests_v75.rs`. On a database at V76 or newer, take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76").
+`store/sqlite/tests_v75.rs`. On a database at V76 or newer, take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78", "Rolling back V77", "Rolling back V76").
 
 ### Rolling back V76
 
@@ -2281,8 +2310,8 @@ version cannot start on that database at all. Take one of the two ways back:
    `prepare_block` unless its stored trial is readable and names a live time (a list in a trial, one with no trial text and one whose
    text cannot be read go back; its blocks wait for a person; "Rolling back V76"), sets the floor row back to
    `{"schema": 65, "version": "4.6.0"}`, the schema to version 76 and adds the audit entry `secrets.undo_v77` (with the
-   ids of those lists). A database that is not at 77 is left alone. From 4.8.0 on a database is at 78 or newer: take those off first ("Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78"), then run the command. The last line of a done undo depends on the database: on SQLite it says to start the previous version; on PostgreSQL it says the previous version does not start yet (4.6.2 accepts at most schema 72) and names the two ways on, the restore of the `pg_dump` taken before the update, or the steps "Rolling back V76" to "Rolling back V73" on the main schema and on every tenant schema. On SQLite it refuses while a `denis run` or
-   `denis agent` uses the file (`already_running`) and holds the file's run lock until it is done. Nothing else is lost. On PostgreSQL the findings index of V77 stays (harmless; the SQL below drops it).
+   ids of those lists). A database that is not at 77 is left alone. From 4.8.0 on a database is at 78 or newer: take those off first ("Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79", "Rolling back V78"), then run the command. The last line of a done undo depends on the database: on SQLite it says to start the previous version; on PostgreSQL it says the previous version does not start yet (4.6.2 accepts at most schema 72) and names the two ways on, the restore of the `pg_dump` taken before the update, or the steps "Rolling back V76" to "Rolling back V73" on the main schema and on every tenant schema. On SQLite it refuses while a `denis run` or
+   `denis agent` uses the file (`already_running`), and from 4.11.0 on a file system without file locks ([One DENIS per database](#demo-data-and-starting-clean-erase-all-data)), and holds the file's run lock until it is done. Nothing else is lost. On PostgreSQL the findings index of V77 stays (harmless; the SQL below drops it).
    Tenants' and agents' databases hold no single sign-on secret; run the command on them (`--db`) or the SQL below when
    they hold a list in its trial, or to set their schema number back. Do **not** start 4.7.0 or newer on it again unless
    you want the seal made again.
@@ -2325,7 +2354,7 @@ found that a person decides on, and the pairs a person rejected or unlinked), wi
 and V78 keeps the compatibility floor: a 4.7.x build that does not know V78 uses such a database as it is (SQLite; on
 PostgreSQL an older build refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)), it
 just does not know the planned devices. To remove the tables by hand anyway, stop DENIS first (on a database at V79 or
-newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79"), then:
+newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81", "Rolling back V80", "Rolling back V79"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2386,7 +2415,7 @@ listed, with four indexes. Nothing else changes, and V80 keeps the compatibility
 such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)),
 it just does not show the syslog lines. The kind, transport and format of a row have no CHECK constraint, so a value a
 later version adds needs no rebuild of the table. To remove the table by hand anyway, stop DENIS first (on a database at
-V81 or newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81"), then:
+V81 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85", "Rolling back V84", "Rolling back V83", "Rolling back V82", "Rolling back V81"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2447,7 +2476,7 @@ says how far the job that writes them has got. No older table changes, and V85 k
 does not know V85 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back without a
 restore](updates.md#going-back-without-a-restore-from-460)). It writes no records, and an alert it deletes takes its record
 along. To remove the tables by hand anyway, stop DENIS first (on a database at V86 or newer, take those off first:
-"Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86"), then:
+"Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2478,7 +2507,7 @@ answer, in seconds) and `chain` (the CNAME names that led to the address). An em
 row from before. V86 keeps the compatibility floor: a build that does not know V86 uses such a database as it is (SQLite;
 on PostgreSQL an older build refuses it, [Going back without a
 restore](updates.md#going-back-without-a-restore-from-460)) and leaves the columns empty. To remove them by hand anyway,
-stop DENIS first (on a database at V87 or newer, take those off first: "Rolling back V90",
+stop DENIS first (on a database at V87 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90",
 "Rolling back V89", "Rolling back V88", "Rolling back V87"), then:
 
 ```sql
@@ -2512,7 +2541,7 @@ last 30 days (at most 8 for an account), which the [sign-in limits](security.md#
 the compatibility floor: a build that does not know V87 uses such a database as it is (SQLite; on PostgreSQL an older build
 refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)). It keeps the known addresses
 in memory only, and an account it deletes takes its rows along. To remove the table by hand anyway, stop DENIS first (on a
-database at V88 or newer, take those off first: "Rolling back V90", "Rolling back V89", "Rolling back V88"), then:
+database at V88 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2539,7 +2568,7 @@ group](switches.md) nearest to its own usage threshold was at a reading, in perc
 means "not known", as in every row from before. V88 keeps the compatibility floor: a build that does not know V88 uses
 such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back without a
 restore](updates.md#going-back-without-a-restore-from-460)) and leaves the column empty. To remove it by hand anyway,
-stop DENIS first (on a database at V89 or newer, take those off first: "Rolling back V90", "Rolling back V89"), then:
+stop DENIS first (on a database at V89 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2565,7 +2594,7 @@ Schema V89 (4.10.1) adds one index and nothing else: `syslog_messages_entry`, th
 by sender entry, so the row cap can take the oldest lines of the entry that holds more than its share. V89 keeps the
 compatibility floor: a build that does not know V89 uses such a database as it is (SQLite; on PostgreSQL an older build
 refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)). To remove it by hand
-anyway, stop DENIS first (on a database at V90, take that off first: "Rolling back V90"), then:
+anyway, stop DENIS first (on a database at V90 or newer, take those off first: "Rolling back V92", "Rolling back V91", "Rolling back V90"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2592,8 +2621,8 @@ Schema V90 (4.10.1) adds three columns and one index: `switch_hourly.cpu_n`, `me
 size of each report in a remote agent's queue. An empty column means "not known", as in every row from before: the
 charts then weigh such an hour by its answered readings, as they did before. V90 keeps the compatibility floor: a build
 that does not know V90 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going back
-without a restore](updates.md#going-back-without-a-restore-from-460)). To remove it by hand anyway, stop DENIS first,
-then:
+without a restore](updates.md#going-back-without-a-restore-from-460)). To remove it by hand anyway, stop DENIS first
+(on a database at V91 or newer, take those off first: "Rolling back V92", "Rolling back V91"), then:
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
@@ -2618,6 +2647,65 @@ PRAGMA user_version = 89;
 What is lost: only those counts; the averages stay. To go further back, continue with "Rolling back V89". The SQLite
 steps are run against a real, filled file in `store/sqlite/tests_v90.rs`.
 
+### Rolling back V91
+
+Schema V91 (4.11.0) adds one table, `equipment_config_files`: the [configuration files](config-files.md) stored for a piece
+of equipment, compressed and encrypted. Their key is the settings row `config_files.key`, which exists only while there is a
+file. V91 keeps the compatibility floor: a build that does not know V91 uses such a database as it is (SQLite; on PostgreSQL
+an older build refuses it, [Going back without a restore](updates.md#going-back-without-a-restore-from-460)). It does
+not show the files, and it **refuses** `denis secrets rotate`, a change of the data key and `denis secrets
+downgrade-envelope` while the row `config_files.key` is there, because it does not know what that sealed row is; nothing is
+changed by the refusal. Delete the files in the console of 4.11.0 first (the row goes with the last one), or remove both by
+hand: stop DENIS first (on a database at V92, take that off first: "Rolling back V92"), then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+SET LOCAL denis.fence_exempt = 'maintenance';
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+UPDATE schema_version SET version = 90 WHERE version = 91;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE equipment_config_files;
+DELETE FROM settings WHERE key = 'config_files.key';
+PRAGMA user_version = 90;
+```
+
+What is lost: every stored configuration file. Download those you still need before. To go further back, continue with
+"Rolling back V90". The SQLite steps are run against a real, filled file in `store/sqlite/tests_v91.rs`.
+
+### Rolling back V92
+
+Schema V92 (4.11.0) adds one table, `finding_origins`: which interface each finding of a [linked
+device](asset-management.md#one-device-several-interfaces) came from, and the work item it had, so that *Unlink* gives both
+back. Nothing else changes, and V92 keeps the compatibility floor: a build that does not know V92 uses such a database as it
+is (SQLite; on PostgreSQL an older build refuses it, [Going back without a
+restore](updates.md#going-back-without-a-restore-from-460)). It links and unlinks as before: the findings and the work stay
+with the device, and a record of a link it ended is not used later. To remove the table by hand anyway, stop DENIS first,
+then:
+
+```sql
+-- PostgreSQL (one transaction; in a tenant schema too, with its search_path)
+BEGIN;
+DROP TABLE finding_origins;
+UPDATE schema_version SET version = 91 WHERE version = 92;
+COMMIT;
+```
+
+```sql
+-- SQLite (sqlite3 denis.db, a tenant's or the agent's own database)
+DROP TABLE finding_origins;
+PRAGMA user_version = 91;
+```
+
+What is lost: only those records, with the copies of work items that were joined with the device's at a link: an interface
+unlinked later leaves its findings and the work on them with the device. The findings and the work items themselves stay. To go further back,
+continue with "Rolling back V91". The SQLite steps are run against a real, filled file in `store/sqlite/tests_v92.rs`.
+
 ### Rolling back V84
 
 Schema V84 (4.9.0) adds the stored revision of the Traffic records and nothing else: a value that changes whenever a
@@ -2629,7 +2717,7 @@ deleted record is never answered "unchanged". No table or column changes, and V8
 build that does not know V84 uses such a database as it is (SQLite; on PostgreSQL an older build refuses it, [Going
 back without a restore](updates.md#going-back-without-a-restore-from-460)); its deletes fire the triggers, which
 change only that revision. To remove it by hand anyway, stop DENIS first (on a database at V85 or newer, take that off
-first: "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85"), then (the triggers first):
+first: "Rolling back V92", "Rolling back V91", "Rolling back V90", "Rolling back V89", "Rolling back V88", "Rolling back V87", "Rolling back V86", "Rolling back V85"), then (the triggers first):
 
 ```sql
 -- PostgreSQL (one transaction; in a tenant schema too, with its search_path)

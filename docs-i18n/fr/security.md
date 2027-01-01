@@ -28,7 +28,7 @@ DENIS est un logiciel de sécurité, sa propre sécurité compte donc. Cette pag
 | vérification des mises à jour, repli | `usedenis.com`, seulement quand GitHub est inaccessible ; il voit votre adresse et la version demandée, rien d’autre | avec la vérification des mises à jour, seulement tant que GitHub échoue | *Réglages → Système → Mises à jour → Si GitHub est inaccessible, essayer usedenis.com* (activé par défaut), ou `--no-update-check` |
 | base GeoIP (DB-IP Lite) | `db-ip.com` | mensuelle | *Réglages → Capture → Intelligence réseau* (mise à jour automatique désactivée, ou votre propre fichier MMDB) |
 | dates de fin de support | `endoflife.date` | hebdomadaire | *Réglages → Données → Versions des logiciels* |
-| vulnérabilités connues comme exploitées | CISA, NVD, FIRST.org (EPSS) | hebdomadaire | *Réglages → Données → Versions des logiciels* |
+| vulnérabilités connues comme exploitées, et le fichier de tous les scores EPSS (un interrupteur à part) | `www.cisa.gov`, `services.nvd.nist.gov` ; le fichier de FIRST depuis `epss.empiricalsecurity.com` | chaque jour ; chaque semaine ou chaque mois là où c’est réglé ainsi (les réglages enregistrés avant la 4.11.0 gardent leur intervalle) | *Réglages → Données → Versions des logiciels* |
 | résolutions de noms d’adresses extérieures (DNS inversé) | le résolveur que vous définissez (`1.1.1.1` par défaut) ; il apprend l’adresse recherchée | quand un appareil communique avec une adresse publique non recherchée auparavant, et toutes les 5 minutes pour les adresses publiques les plus utilisées de la dernière heure dont la réponse en cache n’est plus fraîche (au plus 500) | *Réglages → Capture → Intelligence réseau* (désactivé, ou votre propre résolveur) |
 
 La page Santé demande aussi `example.com` au résolveur propre de cet ordinateur, au plus toutes les 5 minutes, pour
@@ -40,7 +40,27 @@ Six autres sont **à activer soi-même**, désactivées par défaut plutôt qu�
 ## Ce que DENIS ne protège pas (à savoir)
 
 * **HTTPS est activé par défaut**, pour la console et le port des agents : un certificat que DENIS génère (à partir de sa propre autorité locale ; renouvelé automatiquement) ou le vôtre, remplaçable dans la console sans redémarrage. Les navigateurs avertissent au sujet du certificat généré tant que l’autorité n’est pas approuvée (voir [Déploiement](deployment.md#accéder-à-linterface-en-sécurité-https-est-activé-par-défaut)). `--no-tls` (HTTP en clair) existe pour un proxy inverse ou un tunnel SSH et ne devrait jamais faire face à un réseau. La clé de l’autorité générée et la clé du serveur sont stockées à côté de la base, lisibles par le seul utilisateur de DENIS : protégez le dossier et ses sauvegardes. Les agents épinglent l’autorité du maître avec `--master-ca` ; il n’existe aucune option pour sauter les contrôles de certificat.
-* **Le canal agent-maître est chiffré** (TLS 1.2/1.3) et authentifié dans les deux sens par défaut : l’agent vérifie le certificat du maître par rapport à l’autorité que vous lui donnez (`--master-ca` ; il n’existe aucun moyen de sauter la vérification), et le maître n’accepte que le jeton porteur propre à l’agent. Un agent **refuse une adresse de maître en `http://` en clair** sauf s’il s’agit de cette machine, ou si vous passez `--allow-plain-http` pour un VPN ou un tunnel de confiance : sinon le jeton et tout ce que l’agent a vu traverseraient le réseau en clair. Si le maître tourne avec `--no-tls` (derrière un proxy TLS), pointez l’agent vers l’adresse `https://` du proxy. Ce qui n’est pas protégé : le jeton de l’agent est un secret partagé plutôt qu’un certificat client, gardez-le donc aussi précieusement qu’un mot de passe (révocable par agent sous *Sites*).
+* **Échange de clés post-quantique (4.11.0).** Les agents, la liaison MSP et la console conviennent de leurs clés avec
+  **X25519MLKEM768** (TLS 1.3) : le X25519 classique et ML-KEM-768 (FIPS 203) ensemble, une connexion enregistrée
+  reste donc fermée tant que les deux ne sont pas cassés. DENIS le propose en premier, pour ses propres
+  téléchargements aussi ; un navigateur qui le connaît l’utilise. Ce qui reste classique : les connexions aux
+  équipements réseau (connecteurs, SNMP, sondes), l’envoi de courrier et la lecture d’un annuaire (LDAP), et les
+  programmes antérieurs à la 4.11.0 à l’une ou l’autre extrémité. Certains pare-feu jettent le premier message, plus
+  grand ; quand rien ne revient, DENIS réessaie avec l’échange classique, s’en souvient un jour pour cette destination
+  et le dit : la page *Sites* pour chaque agent, les pages MSP pour chaque client et pour la liaison, *Réglages,
+  Système* pour votre navigateur, et la page Santé. Un certificat qui ne se vérifie pas ne donne jamais lieu à un
+  nouvel essai. PostgreSQL, l’export SIEM et l’authentification unique font de même (une ligne du journal dit quand
+  ils sont revenus à l’échange classique). Les certificats et les signatures dans TLS sont encore classiques partout
+  (personne ne peut les falsifier après coup à partir d’un enregistrement).
+* **Le canal agent-maître est chiffré** (TLS 1.2/1.3 ; la 4.11.0 y compte TLS 1.2 et le montre dans la page Santé, une
+  version ultérieure le refusera) et authentifié dans les deux sens par défaut : l’agent vérifie le certificat du
+  maître par rapport à l’autorité que vous lui donnez (`--master-ca` ; il n’existe aucun moyen de sauter la
+  vérification), et le maître n’accepte que le jeton porteur propre à l’agent. Un agent **refuse une adresse de maître
+  en `http://` en clair** sauf s’il s’agit de cette machine, ou si vous passez `--allow-plain-http` pour un VPN ou un
+  tunnel de confiance : sinon le jeton et tout ce que l’agent a vu traverseraient le réseau en clair. Si le maître
+  tourne avec `--no-tls` (derrière un proxy TLS), pointez l’agent vers l’adresse `https://` du proxy. Ce qui n’est pas
+  protégé : le jeton de l’agent est un secret partagé plutôt qu’un certificat client, gardez-le donc aussi
+  précieusement qu’un mot de passe (révocable par agent sous *Sites*).
 * **Les clés d’accès** (WebAuthn) et **les codes à usage unique d’une application d’authentification** (TOTP) sont pris en charge pour la connexion (ci-dessous). **L’authentification unique** par OpenID Connect existe (*Réglages → Connexion et sécurité → Authentification unique*) mais n’a pas encore été éprouvée contre un vrai fournisseur d’identité — la vérification de la signature du jeton d’identité de bout en bout est précisément ce qui manque. Avant de vous y fier, configurez-la contre un vrai fournisseur (par exemple un conteneur Keycloak ou un client OAuth Google Cloud gratuit) et confirmez une connexion complète de bout en bout ; voir [Ce qui n’a pas été vérifié pour l’authentification unique](#ce-qui-na-pas-été-vérifié-pour-lauthentification-unique). SAML n’est pas pris en charge.
 * Le verrouillage de connexion est compté **par compte et par adresse source**, avec une limite à l’échelle du compte derrière : voir [Limites de connexion et verrouillage](#limites-de-connexion-et-verrouillage) pour les chiffres exacts et pour ce qu’un attaquant peut et ne peut pas faire au vrai propriétaire. Derrière un proxy inverse, nommez le proxy avec `--trusted-proxy` (aussi un proxy **sur la même machine** : `--trusted-proxy 127.0.0.1` ; une adresse d’une autre machine fonctionne aussi). L’adresse du client est alors prise dans `X-Forwarded-For`. Sans cela, tous les utilisateurs derrière le proxy semblent avoir une seule adresse sur une nouvelle installation ; pour une installation mise à niveau, voir [Limites de connexion et verrouillage](#limites-de-connexion-et-verrouillage).
 * **Aucun chiffrement au repos** de la base dans son ensemble. Le fichier SQLite contient l’inventaire et les hachages de mots de passe ; protégez-le avec les permissions de fichiers et le chiffrement du disque. Ce qui est scellé avec la clé de données (`secrets.key`, hors de la base) : les identifiants d’intégration, les secrets des canaux de notification et des fournisseurs d’IA, les communautés et mots de passe SNMP, et les secrets des applications d’authentification (depuis la 4.2). Les valeurs qui ne sont conservées que pour être comparées ne sont pas non plus stockées en clair : les liens vers des rapports partagés sont conservés sous forme de hachage (un lien enregistré par une version antérieure est stocké haché au premier démarrage de la 4.8.0 puis expire après 30 jours), et l’enregistrement d’un test d’écriture sur un commutateur générique conserve une empreinte à clé de l’identifiant d’écriture (avec la clé de `secrets.key`, depuis la 4.8.0). Un test d’écriture enregistré par une ancienne version reste valide et est converti à la forme à clé au premier démarrage ; après un retour à une ancienne version, ou après le remplacement de la clé maîtresse, relancez le test d’écriture d’un tel commutateur.
@@ -63,7 +83,7 @@ Six autres sont **à activer soi-même**, désactivées par défaut plutôt qu�
 ## Combien de temps dure une session
 
 Une session se termine après 12 heures sans activité, et dans tous les cas après 7 jours. Normalement, une console
-ouverte compte comme active, parce que ses listes s’actualisent toutes seules. *Réglages, Sécurité de la connexion, Les
+ouverte compte comme active, parce que ses listes s’actualisent toutes seules. *Réglages, Connexion et sécurité, Les
 actualisations automatiques ne comptent pas comme une activité* (4.10.1, désactivé par défaut) change cela : seul ce
 qu’une personne fait dans la page compte, un ordinateur sur lequel quelqu’un a laissé la console ouverte est donc
 déconnecté après 12 heures. Laissez-le désactivé pour un écran mural. La console marque les requêtes qu’elle envoie
@@ -190,7 +210,23 @@ L’application des mesures est la partie de DENIS qui peut modifier votre rése
 
 ## Mises à jour et agents
 
-Une mise à jour n’est installée que si la liste de sommes de contrôle de la version porte une signature valide de l’une des deux clés de publication du projet, intégrées au programme (la clé principale, ou la clé de réserve gardée hors ligne au cas où la principale fuirait : [Mises à jour](updates.md#les-deux-clés-de-publication)). Cela vaut pour toutes les sources : GitHub, l’hôte de repli `usedenis.com` (utilisé seulement quand GitHub est inaccessible ; il voit votre adresse et rien d’autre, et peut être désactivé) et, pour un agent, le maître qui lui remet une version. Un maître ne peut pas faire exécuter par un agent du code non signé : l’agent vérifie lui-même la version avec sa propre copie de la clé, refuse tout ce qui n’est pas strictement plus récent que sa version, et refuse tout s’il a été démarré avec `--no-self-update`. **Les mises à jour de sécurité automatiques sont activées par défaut** pour une nouvelle installation (désactivables dans *Réglages → Système → Mises à jour*) : une version stable signée de la ligne mineure en cours s’installe d’elle-même par exactement ces vérifications, jamais pendant qu’une action d’application s’exécute ; une nouvelle version mineure ou majeure attend toujours un administrateur. Une installation qui existait avant la 4.2 les garde désactivées jusqu’à ce qu’un administrateur choisisse. Les agents suivent le choix du maître dans sa ligne de version tant qu’aucun mode n’est enregistré pour eux ; sinon un administrateur appuie sur Mettre à jour, ou choisit le mode automatique. Les préversions ne sont proposées que si un administrateur y souscrit et ne sont jamais installées automatiquement. Voir [Mises à jour](updates.md).
+Une mise à jour n’est installée que si la liste de sommes de contrôle de la version porte une signature valide de
+l’une des deux clés de publication du projet, intégrées au programme (la clé principale, ou la clé de réserve gardée
+hors ligne au cas où la principale fuirait : [Mises à jour](updates.md#les-deux-clés-de-publication)). À partir de la
+4.11.0, une seconde signature, faite avec un autre algorithme et une autre clé, est vérifiée et son résultat affiché ;
+elle n’est pas encore exigée ([Deux signatures](updates.md#deux-signatures-4110)). La règle vaut pour toutes les
+sources : GitHub, l’hôte de repli `usedenis.com` (utilisé seulement quand GitHub est inaccessible ; il voit votre
+adresse et rien d’autre, et peut être désactivé) et, pour un agent, le maître qui lui remet une version. Un maître ne
+peut pas faire exécuter par un agent du code non signé : l’agent vérifie lui-même la version avec sa propre copie de
+la clé, refuse tout ce qui n’est pas strictement plus récent que sa version, et refuse tout s’il a été démarré avec
+`--no-self-update`. **Les mises à jour de sécurité automatiques sont activées par défaut** pour une nouvelle
+installation (désactivables dans *Réglages → Système → Mises à jour*) : une version stable signée de la ligne mineure
+en cours s’installe d’elle-même par exactement ces vérifications, jamais pendant qu’une action d’application
+s’exécute ; une nouvelle version mineure ou majeure attend toujours un administrateur. Une installation qui existait
+avant la 4.2 les garde désactivées jusqu’à ce qu’un administrateur choisisse. Les agents suivent le choix du maître
+dans sa ligne de version tant qu’aucun mode n’est enregistré pour eux ; sinon un administrateur appuie sur Mettre à
+jour, ou choisit le mode automatique. Les préversions ne sont proposées que si un administrateur y souscrit et ne sont
+jamais installées automatiquement. Voir [Mises à jour](updates.md).
 
 ## Autopilot (expérimental)
 
@@ -217,6 +253,27 @@ La [gestion par un MSP](msp-management.md) permet à une entreprise qui s’occu
 * **Ce que cela ne peut pas prouver.** Une signature montre que le maître du MSP a affirmé l’identité d’un technicien, pas qu’une personne précise a agi. Un attaquant qui prend le maître du MSP en main peut faire, à chaque client, ce que ce client a autorisé, tant qu’il est en ligne. Gardez le niveau bas, laissez les cases d’application vides sauf besoin, et activez l’approbation.
 * **Pour les MSP : qui crée les techniciens (4.10.0).** L’administrateur console de l’installation propre du MSP peut créer et modifier des techniciens sous *Réglages, MSP, Techniciens*. Cela fait du compte de l’administrateur console la racine de confiance pour chaque client que les techniciens peuvent ouvrir, de sorte que tout changement qui donne un accès exige une application d’authentification sur ce compte, un code de celle-ci tapé dans la même session de connexion au cours des 10 dernières minutes, et le mot de passe dans la même requête ; retirer un accès n’exige rien de tout cela. Le mot de passe d’un technicien est affiché une fois, seulement en HTTPS ou sur l’ordinateur lui-même, et n’est jamais stocké en clair, journalisé ni envoyé dans une notification ; chaque changement est journalisé sous le nom de l’administrateur et ceux qui donnent sont annoncés sur tous les canaux de notification, y compris quand l’accès est donné depuis la page d’un client ou pendant l’ajout d’un client. Ce que cela ne peut pas garantir : un administrateur console dont le mot de passe et l’application d’authentification sont tous deux pris (ou dont l’ordinateur l’est) peut créer un technicien et ouvrir des clients, dans le niveau propre de chaque client ; et quiconque utilise en premier le mot de passe à usage unique d’un nouveau technicien configure la deuxième étape de ce compte. Remettez le mot de passe par un autre moyen que le nom, et vérifiez sous *Techniciens* que la deuxième étape a été configurée. Un administrateur qui n’a pas encore d’application d’authentification peut en configurer une avec le seul mot de passe : DENIS ne le bloque pas, mais annonce la configuration, la désactivation ou le retrait d’une application d’authentification par tout administrateur, et la nomination d’un utilisateur avec une application comme administrateur, sur tous les canaux de notification. Désactiver sa propre application, y compris sur la page Utilisateurs, exige un code de celle-ci ou un code de récupération (ou une preuve dans cette session de connexion), jamais le mot de passe seul ; sans l’un ni l’autre, un autre administrateur la retire, ou le shell (`denis user reset-mfa`). Une application que ce serveur ne peut plus ouvrir (la clé de données a été perdue) est désactivée avec un code de récupération, par un autre administrateur ou depuis le shell. Depuis la 4.10.0, le même administrateur console administre aussi les clients du MSP (*Réglages, MSP* : invitations, qui peut ouvrir un client, suspension, retrait, les valeurs par défaut, le domaine du portail, la clé de signature) sous exactement la même preuve ; ouvrir un client reste toujours la propre connexion d’un technicien. Un technicien créé ou dont le mot de passe est renouvelé dans la console doit choisir un mot de passe à lui à la première connexion avant toute autre chose. `--no-msp-console-admin` garde le shell comme seule façon de créer des techniciens et refuse aussi ces changements dans la console.
 * **Pour les MSP**, la console propre du client exécute des pages dans le navigateur de votre technicien : servez les clients sur un domaine de portail séparé (voir la page), et donnez à chaque technicien, lecteurs compris, un second facteur. L’ouverture d’un client affiche une page qui dit qui ouvre quoi et demande un clic, de sorte qu’un lien ne peut pas être poussé dans le navigateur de quelqu’un d’autre.
+
+## Fichiers de configuration conservés (4.11.0)
+
+Un administrateur peut conserver dans DENIS des [fichiers de configuration](config-files.md) de commutateurs, de
+pare-feu et de contrôleurs. De tels fichiers contiennent des mots de passe et des clés, donc :
+
+* seul un administrateur de toute l’installation peut en enregistrer, en télécharger ou en supprimer un, depuis la
+  propre page de la console ; un jeton d’API, un assistant IA et une console sans connexion ne le peuvent pas. Un
+  téléchargement et une suppression exigent à nouveau le mot de passe (ou une connexion, ou un second facteur, des 10
+  dernières minutes) ;
+* **un MSP avec Accès complet a les mêmes droits et peut lire les configurations conservées.** Il n’y a pas
+  d’interrupteur à part : c’est le niveau qui décide. Les fichiers d’un client dont un MSP héberge la console peuvent
+  être lus de la même façon par les techniciens de ce MSP ayant le rôle d’administrateur ;
+* l’entrée d’audit d’un téléchargement est écrite avant que le contenu parte ; sans l’entrée, il n’y a pas de
+  fichier ;
+* un fichier est chiffré (AES-256-GCM) sous une clé à lui, qui est chiffrée comme tout autre secret. Quiconque a une
+  copie de la base de données **et** `secrets.key` peut lire les fichiers. Ils sont dans chaque sauvegarde, chiffrés ;
+* aucun contenu n’est dans un fichier journal, dans le journal d’audit, dans le paquet de diagnostic, dans un rapport
+  ni dans un export, et la connexion d’un MSP ne garde pas un fichier téléchargé dans sa mémoire de réponses.
+
+Ce que cela ne protège pas : un fichier téléchargé est un fichier ordinaire sur cet ordinateur.
 
 ## Texte venant du réseau
 
@@ -300,7 +357,8 @@ Une authentification unique est rapprochée d’un compte par l’émetteur du f
 * **Retirer une personne chez le fournisseur d’identité ne met pas fin à son accès à DENIS.** Le fournisseur n’est
   interrogé qu’à la connexion. Désactivez aussi le compte dans DENIS : cela met fin à ses sessions, à ses clés d’accès
   et à son mot de passe, et les jetons d’API que la personne a créés cessent de fonctionner. Depuis la 4.10.1, *Les comptes liés au fournisseur se connectent uniquement par authentification
-  unique* (Réglages, Authentification unique ; désactivé par défaut) refuse les clés d’accès et les mots de passe des
+  unique* (Réglages, Connexion et sécurité, Authentification unique ; désactivé par défaut) refuse les clés d’accès et
+  les mots de passe des
   comptes liés. Il faut un administrateur qui n’est pas lié, pour le jour où le fournisseur est absent, et cela vaut
   aussi quand l’authentification unique est désactivée. Tant que c’est activé, le dernier administrateur de ce genre
   ne peut pas être lié, désactivé, rétrogradé ni limité à certains sites (`sso_only_needs_local_admin`). La fin d’un
@@ -312,7 +370,8 @@ Une authentification unique est rapprochée d’un compte par l’émetteur du f
 * Un mot de passe temporaire défini par un administrateur ne gêne pas une authentification unique (il doit quand même être changé avant de se connecter avec lui).
 * Une connexion par le fournisseur d’identité ne demande aucun code d’application (le fournisseur est la preuve). La politique « exiger une deuxième étape » couvre tout de même un tel compte : tant qu’il n’a pas d’application d’authentification ou de clé d’accès, toute requête en dehors des pages de connexion reçoit la réponse « configurez d’abord une deuxième étape de connexion », et la configuration se prouve par une authentification unique des 10 dernières minutes (ci-dessus).
 * L’adresse vers laquelle le fournisseur d’identité renvoie le navigateur est construite par DENIS à partir de la requête : `https://` quand DENIS sert lui-même TLS ou tourne avec `--secure-cookies` (derrière un proxy TLS), `http://` sinon, puis le nom d’hôte qu’a utilisé le navigateur, puis `/api/auth/sso/callback`. La page des réglages affiche l’adresse à donner au fournisseur d’identité.
-* **Une adresse de retour fixe (4.10.1, facultatif).** *Adresse de retour fixe* (Réglages, Authentification unique ;
+* **Une adresse de retour fixe (4.10.1, facultatif).** *Adresse de retour fixe* (Réglages, Connexion et sécurité,
+  Authentification unique ;
   `return_address`) est l’adresse de cette console, par exemple `https://denis.example.com`. Avec elle, le fournisseur
   reçoit toujours cette adresse, quel que soit le nom sous lequel la requête est arrivée, et un navigateur qui a
   ouvert la console sous un autre nom commence la connexion à l’adresse fixe. Enregistrez-la quand le fournisseur
@@ -459,9 +518,25 @@ Chaque secret que DENIS stocke (identifiants d’intégration, mots de passe de 
 
 ## Vérifications effectuées
 
-* Tests unitaires et d’intégration (plus de 9 000) dont des tests négatifs : accès non authentifié à chaque route, chaque rôle sur chaque type de route, drapeaux de session et de cookie, verrouillage, en-tête CSRF, réassociation, liaison et révocation de jetons, limites de débit des jetons d’API, CSV/HTML hostiles, secrets jamais renvoyés par aucun point de réglages.
-* Fuzzing guidé par la couverture (libFuzzer) avec 42 cibles sur les analyseurs d’entrées non fiables : trames capturées et tout le chemin par trame du thread de capture, réponses de connexion par clé d’accès, le flux de cycle de vie des fournisseurs, les tunnels de miroir (ERSPAN, GRE, VXLAN, Geneve), réponses DNS, le rapport d’agent, le vidage SNMP brut, les décodeurs de protocoles industriels (dont les lecteurs de couche 2 et BER et le réassemblage de fragments IP), fichiers SCL téléversés, en-têtes d’extension IPv6 et messages d’identité, réponses SNMP et SNMPv3, bannières d’appareils, analyseurs de réponses des connecteurs d’application, le canal de gestion MSP, les listes de menaces, la comptabilité RADIUS, syslog et l’import CSV des actifs. Quatorze des 23 premières ont tourné environ cinq minutes chacune en 2026 (aucune exécution de ce type n’est consignée pour les autres, comme les tunnels de miroir, le réassemblage de fragments IP et le canal MSP) et ont trouvé deux vrais plantages dans les huit premières cibles (une bannière et une chaîne hexadécimale SNMP coupée au milieu d’un caractère multioctet), tous deux corrigés ; aucun plantage n’est consigné pour les autres. Cinq minutes sont un test de fumée, pas une garantie : des exécutions plus longues n’ont pas été faites. Des tests de trames hostiles et de récupération (environ 150 trames mal formées, 150 000 mutations, fichiers de capture et de base endommagés ou surdimensionnés) s’exécutent avec les tests ordinaires.
-* `cargo audit` contre la base d’avis RustSec, à chaque exécution de CI, contre les quelque 430 caisses de `Cargo.lock`.
+* Tests unitaires et d’intégration (environ 12 700) dont des tests négatifs : accès non authentifié à chaque route,
+  chaque rôle sur chaque type de route, drapeaux de session et de cookie, verrouillage, en-tête CSRF, réassociation,
+  liaison et révocation de jetons, limites de débit des jetons d’API, CSV/HTML hostiles, secrets jamais renvoyés par
+  aucun point de réglages.
+* Fuzzing guidé par la couverture (libFuzzer) avec 43 cibles sur les analyseurs d’entrées non fiables : trames
+  capturées et tout le chemin par trame du thread de capture, réponses de connexion par clé d’accès, le flux de cycle
+  de vie des fournisseurs, les tunnels de miroir (ERSPAN, GRE, VXLAN, Geneve), réponses DNS, le rapport d’agent, le
+  vidage SNMP brut, les décodeurs de protocoles industriels (dont les lecteurs de couche 2 et BER et le réassemblage
+  de fragments IP), fichiers SCL téléversés, en-têtes d’extension IPv6 et messages d’identité, réponses SNMP et
+  SNMPv3, bannières d’appareils, analyseurs de réponses des connecteurs d’application, le canal de gestion MSP, les
+  listes de menaces, la comptabilité RADIUS, syslog et l’import CSV des actifs. Quatorze des 23 premières ont tourné
+  environ cinq minutes chacune en 2026 (aucune exécution de ce type n’est consignée pour les autres, comme les tunnels
+  de miroir, le réassemblage de fragments IP et le canal MSP) et ont trouvé deux vrais plantages dans les huit
+  premières cibles (une bannière et une chaîne hexadécimale SNMP coupée au milieu d’un caractère multioctet), tous
+  deux corrigés ; aucun plantage n’est consigné pour les autres. Cinq minutes sont un test de fumée, pas une
+  garantie : des exécutions plus longues n’ont pas été faites. Des tests de trames hostiles et de récupération
+  (environ 150 trames mal formées, 150 000 mutations, fichiers de capture et de base endommagés ou surdimensionnés)
+  s’exécutent avec les tests ordinaires.
+* `cargo audit` contre la base d’avis RustSec, à chaque exécution de CI, contre les quelque 410 caisses de `Cargo.lock`.
 * Une politique de divulgation coordonnée existe (`SECURITY.md` dans le dépôt : signalement privé de vulnérabilités sur GitHub).
 * Pas encore fait (à faire avant de vendre) : un test d’intrusion indépendant, et une revue du déploiement avec proxy TLS que vous comptez livrer.
 
@@ -490,4 +565,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 * L’interrupteur principal : tant qu’il est désactivé, DENIS n’appelle jamais aucun fournisseur d’IA pour aucune des fonctions ci-dessous, quoi que soit configuré ou activé en dessous.
 * Chacune est désactivée par défaut et n’appelle le fournisseur ci-dessus que pour ce qui est décrit ci-dessous — rien ne tourne en arrière-plan sauf si sa propre description le dit.
 
-<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->
+<!-- source-sha256: 3c7ccb0de496fe90adb5a25fcccde70c59155c988c8ef8ff8cbd605e704599a3 -->

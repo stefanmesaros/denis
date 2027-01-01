@@ -42,7 +42,7 @@ Una asignación de objeto dinámico es solo una dirección: no tiene nombre ni d
 Un cambio en la configuración del FMC no hace nada en un dispositivo hasta que un trabajo de despliegue lo envía, y **un despliegue lleva consigo todos los cambios pendientes de los dispositivos que nombra, sin importar quién los hiciera, y afecta a todos los dispositivos que incluye.** Es el dato más importante sobre grupos de red y reglas en un FMC, y DENIS trata el despliegue como parte de la acción, no como una nota al pie:
 
 * **DENIS se niega a desplegar mientras otra persona tiene cambios pendientes.** Antes de la primera escritura lee los cambios pendientes de los dispositivos que usted enumeró (`deployabledevices` y `pendingchanges`, quién hizo cada uno) y rechaza cuando alguno pertenece a otra cuenta. Si no puede leer quién los hizo, rechaza también. Los vuelve a leer justo antes de desplegar. Su propio trabajo anterior de DENIS sin terminar, hecho con la misma cuenta de FMC, no cuenta.
-* **El despliegue se espera.** DENIS inicia el trabajo y consulta su estado durante hasta diez minutos. La acción permanece *pendiente* mientras espera, y los pasos registran cuánto tardó.
+* **El despliegue se espera.** DENIS inicia el trabajo y consulta su estado durante hasta diez minutos, también para una liberación. El cuadro Responder, el plan y la liberación lo dicen (4.11.0). La acción permanece *pendiente* mientras espera, y los pasos registran cuánto tardó.
 * **Nunca se da por hecho un despliegue.** La acción está *aplicada* solo cuando el trabajo informó éxito, los dispositivos indicados no muestran nada pendiente y la configuración se relee como DENIS la escribió. Un trabajo que sigue en marcha cuando termina la espera, o cuya respuesta se pierde, deja la acción *sin confirmar*: sigue activa, caduca como cualquier otra, y una comprobación o liberación posterior la resuelve.
 * **Un despliegue que falla no publica nada.** DENIS elimina sus propios objetos pendientes (no hace falta un despliegue para eso, porque no se desplegó nada). La acción termina *fallida*. Si incluso esa retirada se rechaza, termina *parcial* y se puede liberar.
 * **Liberar** despliega de nuevo la retirada cuando algo de la acción pudo haber llegado a los dispositivos (un despliegue que terminó sin una respuesta utilizable cuenta). Una liberación que necesita un despliegue mientras otro administrador tiene cambios pendientes **no cambia nada y sigue activa**, de forma bien visible, y se vuelve a intentar más tarde.
@@ -203,6 +203,8 @@ Documentado a partir del código; no probado en un FMC real salvo que arriba se 
   estimación (no probado en un FMC): el grupo enumera el host con su nombre nuevo.
 * **Objetos huérfanos:** cuando falla el despliegue de un objeto quitado, el objeto sigue en la lista como «eliminación sin
   desplegar», y quitarlo otra vez repite el despliegue. Sin una lista de dispositivos no se quita una regla ni un host
-  que esté en el grupo.
+  que esté en el grupo. Desde la 4.11.0 se rechaza mientras un cambio hecho por DENIS (de este objeto o de otra acción:
+  el FMC muestra ambos bajo el mismo grupo o política) espere el despliegue en un dispositivo que no está en la lista del
+  conector. Despliegue en ese dispositivo o añádalo, y vuelva a intentarlo.
 
-<!-- source-sha256: c5d4707a2d5e22e9ba9d5c35a403f76ce31e341d2fdbf43bc7feec2b740726a8 -->
+<!-- source-sha256: c88260b9582815b22544408461691c6c1edcc3bc3486190ce6aa342de27ba93e -->

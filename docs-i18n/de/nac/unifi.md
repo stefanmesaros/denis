@@ -159,9 +159,12 @@ Die Firewall-Richtlinien der Konsole können eine **Domain** als Ziel abgleichen
   die Liste der Geräte des Standorts oder der Switch selbst in dieser Liste, wird der Port abgelehnt: DENIS kann nicht
   feststellen, was dahinter ist.
 * **Eine Antwort ohne die Liste der Port-Overrides.** DENIS schreibt diese Liste als Ganzes zurück. Sendet der
-  Controller keine, sagt der Plan das als anzukreuzende Warnung; fehlt sie erst, wenn die Änderung gemacht wird, wird
-  nichts geschrieben. Ein Aufheben ohne die Liste schlägt fehl und kann erneut versucht werden, sofern der Port selbst
-  nicht schon ein anderes Profil zeigt.
+  Controller keine, wird eine Port-Aktion immer abgelehnt (`port_list_missing`, 4.11.0; vorher war es eine
+  anzukreuzende Warnung), im Plan und noch einmal direkt vor dem Schreiben: Die Einstellungen der anderen Ports gingen
+  verloren. Eine leere Liste ist eine Antwort, und in sie wird geschrieben. Ein Aufheben ohne die Liste sagt, dass
+  DENIS nicht feststellen kann, ob der Port noch so ist, wie DENIS ihn eingestellt hat; die Aktion bleibt in Kraft und
+  kann erneut aufgehoben werden, von Hand oder durch DENIS, sobald der Controller die Liste sendet. Nur wenn der Port
+  selbst schon ein anderes Profil zeigt, endet das Aufheben, wie bei einem Port, den jemand geändert hat.
 * **Eine Sperre je Konsole und Site** für die Überschreibungsliste der Ports, wie für die Firewall-Reihenfolge: Zwei Konnektor-Instanzen
   einer Site verschachteln nie ihr Lesen und Schreiben.
 * **Der eigene Weg von DENIS zum Controller.** Ein Port mit einer der eigenen Hardwareadressen dieses Rechners dahinter wird abgelehnt,
@@ -288,4 +291,4 @@ Die Konsole zeigt unter jedem Feld eine kurze Zeile und hinter dessen (i) eine k
 - **DENIS erlauben, auf dieser Konsole Firewall-Richtlinien anzulegen**: Standardmäßig aus. Ist es an und meldet sich DENIS mit einem API-Schlüssel an, kann DENIS eigene Firewall-Richtlinien hinzufügen (nur sperrend, mit dem Namen denis-... und dem Vermerk DENIS managed), sie an die erste Stelle der Reihenfolge ihres Zonenpaars setzen und sie wieder löschen, wenn die Aktion endet. Es legt nie eine Erlaubnisrichtlinie an und ändert nie eine Richtlinie, Zone oder ein Netzwerk, das es nicht angelegt hat. Eine falsche Sperre kann Datenverkehr abschneiden.
 - **Melden, wenn sich die an ein Gerät übertragene Konfiguration ändert (Experimentell)** (4.6.0): Standardmäßig aus. Nur lesend: Alle 15 Minuten liest DENIS die Konfigurationsversion, die der Controller jedem Gerät der Site gibt, mit dem lokalen Konto (nicht dem API-Schlüssel) und sagt, wenn sich die an ein Gerät übertragene Konfiguration geändert hat. Es behält nur kurze Fingerabdrücke und die Zahl der Geräte, nie Namen, Adressen oder Einstellungen. Die Version ändert sich auch nach einer Aktualisierung des Controllers oder eines Geräts. Siehe [Konfigurationsänderungen](../config-changes.md#unifi-die-an-ein-gerät-übertragene-konfiguration).
 
-<!-- source-sha256: 194b449e856c48a19d44d35ab72273f437d3c7e9ab66409dc5436cc2595e08ea -->
+<!-- source-sha256: 59471a769470ff2859dee9384a5ed5c8c005ffea62a50886c01308405c010309 -->

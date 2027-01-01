@@ -125,7 +125,8 @@ rien de la cible.
 Un contrôle est une sonde active, et DENIS tient le trafic actif à l’écart des équipements industriels. Un contrôle est traité comme
 industriel, et **retenu**, quand (vérifié) :
 
-* son adresse cible appartient à un appareil que DENIS a identifié comme industriel, ou
+* son adresse cible appartient à un appareil que DENIS a identifié comme industriel (quand plusieurs appareils ont
+  maintenant l’adresse, l’un d’eux suffit), ou
 * le niveau Purdue propre de l’appareil, ou celui de sa zone, est de 3 ou moins (le niveau 3.5 n’est pas industriel selon cette règle), ou
 * l’installation a été démarrée avec `--profile ot --active` (chaque contrôle est alors industriel ; avec
   `--profile ot` sans `--active`, aucun contrôle ne s’exécute).
@@ -246,4 +247,4 @@ autorité privée ; un réseau uniquement IPv6 ; la charge de 100 contrôles au 
 la façon dont un pare-feu ou un système de prévention d’intrusion réagit au ping, à la connexion TCP et à la requête `DENIS-check` (voir
 [Outils de sécurité qui peuvent signaler DENIS](security-tools.md)).
 
-<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->
+<!-- source-sha256: 2a91d47e9b1ba0d1537b33d2b8c66d9df8006041f35351e38c60d965159313be -->

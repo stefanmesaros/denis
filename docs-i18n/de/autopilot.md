@@ -87,6 +87,7 @@ Jede Warnung oder Gruppe zusammengehöriger Warnungen über ein Gerät geht in e
 1. **Sofort melden**: eine Nachricht auf Ihr Telefon, innerhalb von etwa einer Minute.
 2. **Tägliche Zusammenfassung**: eine Nachricht pro Tag zu Ihrer Zusammenfassungszeit (standardmäßig 08:00). Sie umfasst die Zeit seit der
    vorigen Zusammenfassung (mindestens 24 Stunden, höchstens 7 Tage), sodass eine späte oder ausgefallene nichts auslässt.
+   Eine, die kein Kanal angenommen hat, wird innerhalb der nächsten 24 Stunden erneut gesendet, nach fünf Minuten und dann seltener.
 3. **Wochenbericht**: ein Abschnitt des Wochenberichts.
 4. **Abgelegt**: mit einer Begründung bestätigt, sichtbar und rückgängig zu machen (nur mit eingeschaltetem automatischem Ablegen, siehe unten).
 
@@ -369,4 +370,4 @@ Replay nicht verpassen darf. Geben Sie einen echten Export nie unverändert weit
 Freigabeprotokoll, [API](api.md) zu den Routen `/api/autopilot`, [Erkennungsregeln](detection-rules.md)
 zu Ausnahmen und den Regeln, die die Warnungen auslösen.
 
-<!-- source-sha256: 4f1aad51d29f6214f675920c61803773bf428cb67f8cf527a6ba82b0035b2e13 -->
+<!-- source-sha256: 8469d80c4a6d2d5ef0e87f4c0feb91fe427003cf6a6b369a7e5e3adc08e59086 -->

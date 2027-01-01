@@ -150,15 +150,17 @@ Datensatz in der Konsole liegt). Eine Seite hat standardmäßig 25 Zeilen und h�
 bei der letzten passenden Zeile und sagt `truncated: true` mit einem Cursor für die nächste Seite; Zeilen werden nie
 still weggelassen. `list_alerts` blättert nach Zeit und ID (das `before_id` der Route, 4.9.0), geht also durch eine
 Sekunde mit mehr als 1.000 Warnungen weiter; `truncated: true` ohne Cursor bleibt für den Fall, dass ein Lesen von der
-Route selbst abgeschnitten wird (schränken Sie die Frage mit `since`, `until`, `kind` oder `device_id` ein). Ein
-Cursor ist an sein Werkzeug, seine Argumente und sein Token gebunden und läuft ab, wenn DENIS neu startet oder das
+Route selbst abgeschnitten wird (schränken Sie die Frage mit `since`, `until`, `kind` oder `device_id` ein). Ein Text
+mit mehr als 128 Zeichen wird gekürzt und endet mit `…`; seine Zeile trägt dann `shortened: true`. Ein Cursor ist an
+sein Werkzeug, seine Argumente und sein Token gebunden und läuft ab, wenn DENIS neu startet oder das
 Paar umschaltet („Neu beginnen“).
 
 ## Was nie verfügbar ist
 
 Kein Schreiben jeglicher Art (nicht einmal das Bestätigen einer Warnung), keine Aktion, Durchsetzung, Freigabe, Aufhebung,
 Portänderung oder Sperre, keine Autopilot-Entscheidung, keine Einstellungen, Benutzer oder Token, kein Audit-Protokoll und kein
-Aufrufprotokoll, keine Exporte, Backups, Berichte oder Metriken, nichts auf Paketebene und keine Verbindungsdatensätze, keine
+Aufrufprotokoll, keine Exporte, Backups, Berichte oder Metriken, keine gespeicherte Konfigurationsdatei und keine
+Liste davon, nichts auf Paketebene und keine Verbindungsdatensätze, keine
 KI-Routen, keine eigenen Ansichten einer Person, nichts über Kunden hinweg, nichts, das eine Adresse abruft oder irgendetwas
 irgendwohin sendet.
 
@@ -267,4 +269,4 @@ All das, hier mit seinen Belegen festgehalten: Eine Person hat es mit zwei echte
 Injektionskorpus wurde durch einen echten Client geschickt, und was das Modell tat, ist aufgeschrieben; die Sicherheitsprüfung hat
 nichts Offenes gefunden; eine Version wurde mit eingeschaltetem MCP benutzt.
 
-<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->
+<!-- source-sha256: bfefe20bd1ad34d6fa5a7012d725b660d5f3e7043049ec167365bb3acc2db68c -->

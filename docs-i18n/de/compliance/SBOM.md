@@ -25,7 +25,8 @@ Jede Version bringt neben den Programmen zwei SBOM-Dateien und eine Prüfsummend
 * Auf dem Ausweich-Downloadhost: `https://usedenis.com/releases/<version>/` (dieselben Dateien, kopiert, wenn der
   Spiegel konfiguriert ist; der Spiegel ist nur ein Ausweichweg, GitHub ist der primäre Ort).
 
-**Integrität.** Die Programmliste ist signiert (`SHA256SUMS` und `SHA256SUMS.sig`, siehe [Aktualisierungen](../updates.md)).
+**Integrität.** Die Programmliste ist signiert (`SHA256SUMS`, mit `SHA256SUMS.sig` und, ab 4.11.0, `SHA256SUMS.sig2`;
+siehe [Aktualisierungen](../updates.md)).
 Die SBOM-Dateien sind **nicht** Teil dieser signierten Liste: Der Aktualisierungsmechanismus behandelt jeden Eintrag
 `denis-*` der signierten Liste als Programm für eine Plattform, deshalb werden die SBOM-Dateien stattdessen mit der
 separaten `SBOM.sha256` geprüft, die nicht mit dem Release-Schlüssel signiert ist. Laden Sie sie über HTTPS von der
@@ -34,7 +35,7 @@ Release-Seite herunter und vergleichen Sie sie mit der Prüfsumme.
 ## Was darin steht
 
 * **Jedes Rust-Crate** in `Cargo.lock`: Name, exakte Version, Lizenzausdruck, Package-URL (`pkg:cargo/...`),
-  Projekt- und Repository-URLs, wo das Crate sie angibt, und die Abhängigkeitskanten zwischen Crates. Rund 450 Crates,
+  Projekt- und Repository-URLs, wo das Crate sie angibt, und die Abhängigkeitskanten zwischen Crates. Rund 410 Crates,
   für alle unterstützten Plattformen und alle optionalen Features zusammen (sie kann also ein Crate nur für Windows oder
   nur für macOS aufführen, das das Linux-Programm nicht enthält: Sie beschreibt die Quellversion, nicht eine einzelne
   Binärdatei).
@@ -62,13 +63,13 @@ Jeder Scanner, der CycloneDX oder SPDX liest, funktioniert. Beispiele (installie
 
 ```sh
 # Grype
-grype sbom:./denis-4.4.0.cdx.json
+grype sbom:./denis-4.11.0.cdx.json
 
 # Trivy
-trivy sbom ./denis-4.4.0.cdx.json
+trivy sbom ./denis-4.11.0.cdx.json
 
 # OSV-Scanner
-osv-scanner --sbom=denis-4.4.0.cdx.json
+osv-scanner --sbom=denis-4.11.0.cdx.json
 ```
 
 (Ersetzen Sie die Version durch die, die Sie heruntergeladen haben.) Ein Treffer ist eine Crate-Version, die zu einem
@@ -93,4 +94,4 @@ Das Skript installiert `cargo-sbom` in einer festgelegten Version, falls es fehl
 Die Ausgabe erhält jedes Mal eine frische zufällige Seriennummer und einen neuen Zeitstempel, zwei Läufe unterscheiden
 sich also nur in diesen Feldern.
 
-<!-- source-sha256: 715ae48d1c1ea7b4e7f33aa9449329091ee94037ef171eabe863d307318cf053 -->
+<!-- source-sha256: 8c7e523696c800540f8e09ee24968a38c4e742b1038c1c771aaf97e032de9e7a -->

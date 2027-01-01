@@ -123,6 +123,12 @@ okna, pri ostatných upozorneniach čas zachytenia, po ktorý DENIS analyzoval, 
 
 Zdroj sa nahlási, keď je postihnutých aspoň 1 % jeho paketov a aspoň 100 rámcov.
 
+## Promiskuitný režim odmietnutý
+
+Keď ovládač zrkadlového rozhrania odmietne promiskuitný režim, DENIS tam vidí len broadcasty a prevádzku vlastného
+počítača a Stav to hovorí (4.11.0). Použite inú sieťovú kartu alebo pri virtuálnom počítači povoľte promiskuitný režim na
+jeho virtuálnom prepínači.
+
 ## Receive offload
 
 Sieťová karta s receive offload (GRO alebo LRO) zlúči viacero paketov do jedného veľkého rámca skôr, než ho DENIS
@@ -247,4 +253,4 @@ hlásil, a varuje, keď mlčí viac než 15 minút.
 siete, VLAN, zistenia s ich textom, hodnotami a odkazom na tohto sprievodcu a históriu. Token
 potrebuje na čítanie oblasť Network.
 
-<!-- source-sha256: 026d88d28c7d271cee70b384e6e2d095e10d4ab1a0e28b5184acf64c0a236796 -->
+<!-- source-sha256: 9eb00ec57570d3c1d1a9f9fb982b0928ddd62268198ce402a0ff58aed945897d -->

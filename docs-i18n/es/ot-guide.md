@@ -25,7 +25,8 @@ denis run --profile ot --iface eth1
 * **Solo escuchar.** Sin barrido ARP, sin ping, sin escaneo de puertos (añada `--active` para permitir un barrido ARP
   *lento*, con un ritmo de 50 ms por dirección).
 * **Análisis de tráfico activado**: se decodifican los protocolos industriales y se construye una matriz de comunicaciones.
-* En *cualquier* perfil, a los dispositivos identificados como industriales (por protocolo, fabricante o tipo) **nunca se les
+* En *cualquier* perfil, a los dispositivos identificados como industriales (por protocolo, fabricante o tipo; la
+  ventana del dispositivo lo dice, con el motivo, desde la 4.11.0) **nunca se les
   hace ping ni escaneo de puertos**, y tampoco a un dispositivo cuyo tipo un administrador haya fijado como industrial en su
   ficha del registro (PLC, HMI, RTU y los demás; desde la 4.7.0 desde el momento en que se guarda en la consola, ya sea una
   edición individual, en bloque o una importación; en otro caso, en menos de un minuto; hasta que DENIS haya leído esos
@@ -73,7 +74,8 @@ decide lo que ve**:
   gestión de conexiones (UDP 34964) solo atraviesa un router en montajes poco habituales.
 * GOOSE se decodifica de forma predeterminada siempre que la decodificación OT esté activada (es de baja tasa). **Sampled
   Values está desactivado de forma predeterminada**: cada flujo envía unas 4000 tramas por segundo, y un bus de proceso
-  lleva de 10 a 30 flujos. Actívelos en *Ajustes → Interfaces de captura → Avanzado → IEC 61850 Sampled Values* (o arranque
+  lleva de 10 a 30 flujos. Actívelos en *Ajustes → Captura → Interfaz de red → Avanzado → IEC 61850 Sampled Values* (o
+  arranque
   con `--ot-sv`); el cambio se aplica tras un reinicio. DENIS lee entonces como máximo una trama por flujo y por segundo,
   pero la interfaz de captura sigue recibiendo todas las tramas, así que dimensione el recolector para ello.
 * Se aceptan las tramas con etiqueta VLAN (habituales en GOOSE y PROFINET). Qué tramas llegan al programa en una tarjeta de
@@ -106,7 +108,7 @@ Decodificado de forma pasiva (nunca se envía nada):
 | IEC 60870-5-104 | 2404 | comandos (tipos 45–64), sincronización de reloj, reinicio | – |
 | Omron FINS (solo UDP) | 9600 | lectura/escritura de áreas de memoria/parámetros/programa, **escritura/borrado del área de programa** (comando de control desde la 4.3), **activación/desactivación forzada (forced set/reset)** (desde la 4.10.1), **run/stop** | – |
 | HART-IP | 5094 | solo protocolo y sesión (vea más abajo) | – |
-| MQTT | 1883 | PUBLISH (escritura), SUBSCRIBE (lectura) | – |
+| MQTT | 1883 | PUBLISH de un cliente (escritura; lo que el broker entrega a un suscriptor no lo es), SUBSCRIBE (lectura) | – |
 | CoAP | 5683 | GET (lectura), POST/PUT/DELETE (escritura) | – |
 | KNXnet/IP | 3671 | solo protocolo y tipo de mensaje (vea más abajo) | – |
 | LLDP, CDP | capa de enlace | – | nombre/descripción del sistema, puerto, capacidades |
@@ -570,4 +572,4 @@ privada de un fabricante. Esas partes del archivo solo se comprueban en cuanto a
   distinta a como lo lee su herramienta. Las notas que DENIS imprime sobre un archivo (duplicados, una dirección que no es una
   dirección, una dirección para un bloque de control que el IED no tiene) se muestran bajo la importación.
 
-<!-- source-sha256: 831f6ea77d886721b20b9acfe1695056aecb69dc9d60b5e90f7c6ec605487839 -->
+<!-- source-sha256: df92a41289c13ec91dff521ce06ff5041fcbb7ac7c372cb3c41df57cb45f6ae7 -->

@@ -21,7 +21,15 @@ Ce que DENIS fait des balises :
 
 - Le filtre de capture du noyau admet une trame ARP, IPv4, IPv6, DHCP, mDNS/SSDP, LLDP, CDP, PROFINET ou GOOSE avec **aucune balise, une balise (802.1Q ou 802.1ad) ou deux balises** partout où il admet la trame non balisée. Une troisième balise n’est ni admise ni décodée.
 - Chaque décodeur (ARP, DHCP, mDNS, SSDP, signatures TCP, flux, DNS passif, IPv6, LLDP/CDP, les protocoles industriels) lit la même trame de la même façon qu’elle porte 0, 1 ou 2 balises.
-- Depuis la 4.1, DENIS **enregistre** l’identifiant de VLAN d’une trame mise en miroir (sa balise la plus externe ou, pour une trame ERSPAN sans balise propre, le VLAN de l’en-tête ERSPAN) comme **élément de preuve** sur l’appareil (« Vu sur le VLAN 10, 20 via eth1 » dans le panneau de l’appareil). Il ne change pas ce qu’un appareil *est* : un appareil reste son adresse MAC sur un site, et une MAC vue sur deux VLAN est **un seul appareil**, marqué « plusieurs VLAN : vérifier qu’il s’agit d’un seul appareil » (une passerelle, un routeur ou un commutateur de couche 3 n’est jamais marqué : il a une interface dans chaque VLAN). Seule la balise externe d’une trame doublement balisée est lue. Voir [ce qui est annoté et ce qui n’est pas fusionné](#les-vlan-en-41--ce-qui-est-annoté-et-ce-qui-nest-pas-fusionné). (Les données SNMP du commutateur donnent toujours le VLAN de chaque appareil, voir Réglages > Commutateurs.)
+- Depuis la 4.1, DENIS **enregistre** l’identifiant de VLAN d’une trame mise en miroir (sa balise la plus externe ou,
+  pour une trame ERSPAN sans balise propre, le VLAN de l’en-tête ERSPAN) comme **élément de preuve** sur l’appareil
+  (« Vu sur le VLAN 10, 20 via eth1 » dans le panneau de l’appareil). Il ne change pas ce qu’un appareil *est* : un
+  appareil reste son adresse MAC sur un site, et une MAC vue sur deux VLAN est **un seul appareil**, marqué
+  « plusieurs VLAN : vérifier qu’il s’agit d’un seul appareil » (une passerelle, un routeur ou un commutateur de
+  couche 3 n’est jamais marqué : il a une interface dans chaque VLAN). Seule la balise externe d’une trame doublement
+  balisée est lue. Voir [ce qui est annoté et ce qui n’est pas
+  fusionné](#les-vlan-en-41--ce-qui-est-annoté-et-ce-qui-nest-pas-fusionné). (Les données SNMP du commutateur donnent
+  toujours le VLAN de chaque appareil, voir *Réseau → Équipements*.)
 
 Linux contre macOS et Windows : beaucoup de cartes réseau Linux retirent la balise 802.1Q la plus externe avant que la trame atteigne la bibliothèque de capture, le filtre du noyau voit donc une trame non balisée. Sous macOS, avec Npcap sous Windows et sur les cartes Linux sans délestage VLAN, la balise reste dans les octets et l’EtherType externe est 0x8100 (ou 0x88a8). Le filtre et l’analyseur de DENIS gèrent les deux. Si vous voulez voir les balises sous Linux, `ethtool -K <iface> rxvlan off` les garde dans la trame. Le décodage n’en a pas besoin, mais **l’enregistrement du VLAN si** : si votre carte réseau retire la balise avant que la bibliothèque de capture voie la trame, DENIS ne voit aucun VLAN, n’en enregistre aucun et juge chaque revendication d’adresse exactement comme avant la 4.1 (le sens sûr). Qu’une carte et une version de libpcap données livrent ou non la balise dépend du pilote ; vérifiez sur votre propre équipement, et désactivez le délestage sur l’interface de capture si le panneau de l’appareil ne montre aucun VLAN alors que le miroir en transporte.
 
@@ -35,7 +43,18 @@ Linux contre macOS et Windows : beaucoup de cartes réseau Linux retirent la bal
 
 ### Ne faites pas se chevaucher vos miroirs
 
-Chaque source de capture (l’interface principale, chaque `--mirror-iface`) compte son propre trafic et les comptes sont **additionnés**. Deux sources qui voient les mêmes paquets (une session de commutateur mise en miroir vers deux cartes réseau, un TAP et un SPAN de la même liaison, un ERSPAN livré sur deux interfaces) comptent donc chaque octet deux fois. DENIS ne supprime pas les doublons en 4.1. Il estime le chevauchement : quand les plus grandes conversations de deux sources concordent en octets (à 10 % près) pendant trois fenêtres de dix secondes de suite, Santé dit « Les sources de capture eth0 et eth1 semblent voir le même trafic ; les volumes de trafic sont comptés deux fois », et `denis_capture_source_overlap_ratio{a,b}` montre le ratio. Un TAP qui donne chaque sens sur sa propre interface ne le déclenche pas (chaque sens n’existe que sur une source). La correction se fait sur le commutateur : mettez chaque liaison en miroir une seule fois. L’estimation est approximative (les 2 000 plus grandes conversations par fenêtre, fenêtres non alignées) : une indication, jamais une correction.
+Chaque source de capture (l’interface principale, chaque `--mirror-iface`) compte son propre trafic et les comptes
+sont **additionnés**. Deux sources qui voient les mêmes paquets (une session de commutateur mise en miroir vers deux
+cartes réseau, un TAP et un SPAN de la même liaison, un ERSPAN livré sur deux interfaces) comptent donc chaque octet
+deux fois. Par défaut, DENIS ne supprime pas les doublons ([Paquets en double d’un
+miroir](deployment.md#paquets-en-double-dun-miroir) le peut, par interface et entre interfaces). Il estime le
+chevauchement : quand les plus grandes conversations de deux sources concordent en octets (à 10 % près) pendant trois
+fenêtres de dix secondes de suite, Santé dit « Les sources de capture eth0 et eth1 semblent voir le même trafic ; les
+volumes de trafic sont comptés deux fois », et `denis_capture_source_overlap_ratio{a,b}` montre le ratio. Un TAP qui
+donne chaque sens sur sa propre interface ne le déclenche pas (chaque sens n’existe que sur une source). La meilleure
+correction se fait sur le commutateur : mettez chaque liaison en miroir une seule fois. L’estimation est approximative
+(les 2 000
+plus grandes conversations par fenêtre, fenêtres non alignées) : une indication, jamais une correction.
 
 Le filtre est la même expression trois fois : pour une trame non balisée, puis derrière `vlan and` pour une balise, puis derrière un second `vlan and` pour deux balises. Le mot-clé `vlan` de libpcap déplace le décalage de chaque terme qui le suit, et les décalages s’additionnent, les clauses balisées sont donc toujours les derniers termes. Avec la comptabilité des flux activée (chaque interface miroir), le filtre admet aussi une trame encore balisée par son EtherType interne à des décalages fixes, sans le mot-clé `vlan`, pour qu’une capture dont le pilote garde la balise dans la trame ne dépende pas de la façon dont libpcap traite `vlan` sous Linux.
 
@@ -246,4 +265,4 @@ Explications qui étaient auparavant imprimées sur les écrans de la console. L
 
 * Les interfaces miroir sont facultatives et en capture seule : jamais sondées, jamais utilisées pour la découverte. Utilisez-en une sur un miroir de commutateur ou un port SPAN pour voir le trafic entre d’autres appareils. Enregistrées avec le bouton Enregistrer ci-dessus.
 
-<!-- source-sha256: db57414f0b8b548382bd16d3afdb2f8f987899bf797b00a200f62812155276f1 -->
+<!-- source-sha256: 077f2821d72869de1445097bc7f3f898bb98f5a20155c5c8f7205066a4302873 -->

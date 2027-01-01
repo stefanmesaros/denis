@@ -58,7 +58,8 @@ and keeps its current label; the device panel shows the *resolved* segmentation 
 
 A **policy** is one of four kinds, all stored in the same table with optimistic-concurrency
 revisions and an append-only history (so "policy 17 at revision 3" is a durable citation, and every
-edit, delete or restore is one click to undo). Since 4.5 a zone cannot be deleted while any policy names it, switched on
+edit or restore can be taken back from its history; a deletion with *Undo* in the message that follows it, 4.11.0, or later with
+`POST /api/zones/{id}/restore` or `/api/policies/{id}/restore`. A restored policy only notifies until you set its response again). Since 4.5 a zone cannot be deleted while any policy names it, switched on
 or not (409):
 
 * **`zone_rule`** — "traffic from zone A to zone B is allowed / denied", optionally only for listed
@@ -66,8 +67,8 @@ or not (409):
   transport). `any` is allowed on one side. `bidirectional: true` covers both
   directions with one rule.
 * **`allow_list`** — "these devices talk **only** to these peers and services": the cameras-to-
-  recorder case, and what *freezing a device's behaviour* (a planned addition, see "What is not yet
-  built" below) will eventually produce. Peers can be a device, type, tag, CIDR, zone (including a
+  recorder case, and what [freezing a device's behaviour](#freezing-a-devices-observed-behaviour)
+  produces. Peers can be a device, type, tag, CIDR, zone (including a
   pseudo-zone), `public`, `private` or `any`; each entry can also require a **role** (the subject
   opened the connection, the peer did, or either), checked only when the edge's direction is
   confirmed.
@@ -234,8 +235,8 @@ the compliance-evidence cell: a deny rule or boundary default covers the pair an
 the chosen window), *nothing seen* (empty — no rule, no traffic), or **not covered** (hatched grey).
 
 **Not covered is the one state worth reading carefully.** Local ↔ local traffic other than decoded
-industrial protocols is visible only where east-west accounting is switched on (Settings → Capture
-interfaces; off by default). A same-site zone pair whose only possible evidence is east-west traffic,
+industrial protocols is visible only where east-west accounting is switched on (Settings → Capture →
+Network interface; off by default). A same-site zone pair whose only possible evidence is east-west traffic,
 and whose site does not have it on, shows *not covered* — never *nothing seen* and never *denied,
 nothing seen* — because DENIS genuinely has no evidence either way. The matrix header says so in
 plain words whenever any site is not covered. A window counts as covered only when that traffic was recorded
@@ -255,7 +256,8 @@ The window picker (1/7/30 days) and the coverage/compliance reasoning above appl
 both the full matrix and one cell's drawer.
 
 Since 4.5 each cell keeps the **most recently seen** edges (up to 200), and of the violations and the unreviewed edges
-each their own most recent 200, so a cell's state in any window is the one the whole scan gives: an old, low-numbered edge
+each their own most recent 200, since 4.11.0 for each pair of sites on its own, so a cell's state in any window, and for a
+reader of one site, is the one the whole scan gives: an old, low-numbered edge
 that is still active today is never pushed out by newer rows. The answer carries `truncated: true` when the scan stopped at
 its limit (2,000,000 edges) and older edges were not looked at.
 

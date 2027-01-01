@@ -58,8 +58,7 @@ Kurzfassung steht in [Bereitstellung › PostgreSQL und ein zweiter Knoten](depl
 * **Aktualisieren Sie zuerst ein Testpaar.** Der neuere PostgreSQL-Code (die Tabellen für API-Token-Bereiche, Regelergebnisse,
   Mitschnittproben und die Zustellwarteschlange, die Schreibsperre, das Control-Schema) lief auf PostgreSQL 16 in Containern und im
   Labor, aber nicht gegen eine Produktionsdatenbank. Aktualisieren Sie ein Testpaar, führen Sie den Failover-Test erneut aus und
-  erst dann das Produktivpaar, nach [Ein Paar auf 4.4 aktualisieren](#ein-paar-auf-44-aktualisieren). Bekannte Grenzen von
-  4.3.0: [Bekannte Grenzen in 4.3.0](updates.md#bekannte-grenzen-in-430).
+  erst dann das Produktivpaar, nach [Ein Paar auf 4.4 aktualisieren](#ein-paar-auf-44-aktualisieren).
 
 ## Wo die Dinge stehen
 
@@ -372,8 +371,8 @@ siehe die nächste Liste.
   die Gegenstelle des Datenbankservers HAProxy und Toxiproxy sind, die die Sitzung halten, bis ihr eigenes Keepalive aufgibt. Die
   serverseitigen Keepalive-Einstellungen von 4.4 (etwa 25 s) lassen sich hier nicht testen; ein Lauf auf einem verwalteten Dienst
   kann es.
-* *Noch nicht getan:* der Lauf auf einem gemieteten verwalteten PostgreSQL-Dienst (Schritt P13 des Plans), der nach der Version
-  4.4.0 geplant war und noch keiner Version zugewiesen ist, mit einem Dauerlauf und der Messung mit 10, 50 und 100 Mandanten. Bis
+* *Noch nicht getan:* der Lauf auf einem gemieteten verwalteten PostgreSQL-Dienst mit einem Dauerlauf und der Messung
+  mit 10, 50 und 100 Mandanten. Bis
   dahin sind die Laborergebnisse oben die Grenze des Verifizierten.
 * Der Aufbau prüft die Wahlmarkierung, die das Paar schreibt; er sendet keine Agentendaten, die Regel „keine verlorenen
   Agentendaten“ ist also nicht abgedeckt, und ein Dauerlauf über viele Stunden ist ein eigener Lauf (`SOAK_SECONDS` verlängert die
@@ -698,7 +697,9 @@ migriert, dann befüllt), eine Transaktion je Tabelle, und prüft dann jede Tabe
 ausgegeben. Die SQLite-Dateien werden nur gelesen. Der Befehl kann nach einer Unterbrechung erneut ausgeführt werden
 und setzt bei den noch nicht fertigen Tabellen fort; bis er fertig ist, lädt `denis run` diesen Mandanten nicht
 (`tenant_move_unfinished`, 4.10.1); ein Mandant, der auf PostgreSQL schon eigene Daten hält, wird nicht überschrieben,
-sofern Sie nicht `--replace-target` angeben (was diese Daten vernichtet). `default` wird nicht umgezogen: Es ist die
+sofern Sie nicht `--replace-target` angeben (was diese Daten vernichtet; mit `--dry-run` führt es auf, was gelöscht
+würde). Ein Mandant, dessen Datei nicht da ist, hält den Umzug an; fügen Sie `--without-missing` hinzu, wenn er nie
+gestartet wurde, dann bekommt er ein leeres Schema. `default` wird nicht umgezogen: Es ist die
 eigene Datenbank der Installation (`public`) und wird von diesem Befehl nicht angefasst.
 
 * **`control.db` bleibt die Quelle, bis die Kopie verifiziert ist.** `denis run --database-url` verweigert den Start, solange eine
@@ -775,4 +776,4 @@ anderen Mandanten zurückfällt, und die zwischengespeicherten Anweisungen einer
   Sitzungs-Pooling oder eine direkte Verbindung.
 * Zahlen für viele Mandanten (10, 50, 100) wurden nicht gemessen, und keine werden zugesagt.
 
-<!-- source-sha256: c60a996d0fd441af05706df7640dde7f079059b7ba3cfe196ca52f6ae205faa3 -->
+<!-- source-sha256: d31e19ae69546cfa2e2d1d0455ffcdac483219bbba3dc474fb04edbd15f7aad4 -->

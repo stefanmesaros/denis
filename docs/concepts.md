@@ -166,7 +166,7 @@ register). The points are fixed:
 
 | Anchor (any one puts a device on the list) | Points |
 |---|---|
-| Known-exploited vulnerability (CISA KEV), from a software banner or a matched scanner CVE | 40 |
+| Known-exploited vulnerability (CISA KEV, or your own list of CVEs; the line says which), from a software banner or a matched scanner CVE | 40 |
 | Open incident at *Act now* or *Investigate today* | 35 |
 | Critical scanner result (not already counted as known-exploited) | 30 |
 | Open incident at *Review* or *Can wait* | 20 |
@@ -193,6 +193,26 @@ It appears on the Dashboard as **Top exposures today** (up to five devices, one 
 exposure** in the Overview section of the device window, with every reason. You only ever see devices on sites you can read. API:
 `GET /api/exposures` ([API](api.md)).
 
+## Order of work
+
+*Findings → Order of work* sorts the same facts by what to do with them, one row for each thing to fix with the devices
+that need it. A finding is in the first lane that fits:
+
+| Lane | What is in it |
+|---|---|
+| **Confirm fixed** | Somebody marked its work item fixed, or DENIS confirmed the fix less than 30 days ago and still watches it |
+| **Fix first** | A CVE of it is on a list of exploited vulnerabilities (the row says whose list), **and** at least one of: a connection from the internet to the device was completed in the last 30 days; the device is the actor of an open incident; an industrial device at Purdue level 0-2, a device rated *critical* or *high*, a server-class device or Purdue level 3; CISA says it is used in ransomware campaigns |
+| **Verify** | It is not certain that the device is affected: an ICS-CERT advisory matched by the manufacturer's name. One row for each advisory |
+| **Plan** | Everything else that would put a device on *Top exposures* |
+
+For software read from a banner, only a connection to the port of that service counts. A scanner result does not say
+which service it is about; there any port counts, and the row says so. When a stored list of exploited vulnerabilities
+cannot be read, DENIS says "cannot tell" and never puts the row into *Fix first*. A risk you accepted is in no lane.
+Rows are put together when one change fixes them: the same scanner check, or the same CVE in the same product.
+
+DENIS has no model of what can be reached from where. A completed connection from the internet is a fact it saw; it is
+not proof that the service can be exploited.
+
 ## Relationships and the Investigate section
 
 DENIS keeps one **relationship** per device, peer (another device or an outside address), protocol and port, with
@@ -210,7 +230,8 @@ belongs to. It only reads; it changes nothing. If east-west traffic is off, a co
 devices will not be there, and the section says so.
 
 Ask DENIS's "has anything ever talked to…?" also searches relationships, so it finds local destinations a baseline
-never lists. It still takes an exact IP address or a CIDR range, not a domain name.
+never lists. It takes an IP address, a CIDR range or, where passive DNS is on, a
+domain name ([the domain hunt](passive-dns.md#the-domain-hunt)).
 
 ## Sites, agents and the master
 

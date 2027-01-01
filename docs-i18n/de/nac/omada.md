@@ -79,6 +79,16 @@ DENIS meldet sich als App mit dem OAuth2-Client-Credentials-Ablauf an: `POST /op
 
 *Verbindung testen* meldet sich an, vergleicht die Omada-ID, findet den Standort, zählt die verwalteten Geräte und die gesperrten Clients und **schreibt nichts**. Die einzigen `POST`s, die es sendet, sind die Anmeldung und die Abfrage der Client-Liste.
 
+**Ein Controller, der mehr zählt, als er auflistet (4.11.0).** Manche Listen kommen mit einer Gesamtzahl, die höher ist als die
+Zahl der Zeilen, die der Controller liefert (beste Vermutung: Zeilen, die die App nicht sehen darf). DENIS prüft eine
+Sperre gegen die Geräte, die der Controller auflistet, und kann die fehlenden nicht als eigene des Controllers
+erkennen. Seit 4.11 sagt die Vorschau das in einer Warnung, die eine Person bestätigen muss, und nichts Automatisches
+sperrt einen Client an einem solchen Controller. *Verbindung testen* nennt beide Zahlen. Tragen Sie Ihre Access
+Points, Switches und Gateways unter *Diese MAC-Adressen nie blockieren* ein. Ein Aufheben ist nicht betroffen. Eine
+Geräteliste, die länger ist, als DENIS liest (10 Seiten), lehnt die Sperre
+weiterhin ab, ebenso eine Liste gesperrter Clients, die kürzer ist als ihre Gesamtzahl (wie bisher), weil sich die Sperre nicht
+zurücklesen ließe.
+
 ## Die Clients lesen (optional)
 
 Ist *Die Clients und Geräte lesen, die dieser Controller sieht (nur lesen)* angekreuzt, listet DENIS die Clients des Standorts (MAC, Adresse, Name, WLAN oder kabelgebunden, SSID, Signal, VLAN, Access Point oder Switch und Port) und die verwalteten Geräte auf der Karte und den Geräteseiten auf, alle drei Minuten, mit wachsenden Pausen nach einem Fehlschlag. Es ändert nie etwas auf dem Controller; die Anfragen sind die Anmeldung, die `GET`s oben und die beiden Listenabfragen. Die Listen sind begrenzt (5000 Clients, 1000 Geräte, 10 Seiten), und eine an einer Grenze abgeschnittene Liste wird als teilweise gekennzeichnet. Der übergeordnete Knoten jedes verwalteten Geräts (sein Uplink) kommt aus `uplinkDeviceMac` und `uplinkDevicePort` der Geräteliste oder, wenn diese fehlen, aus `POST .../devices/uplink-info` mit `{deviceMacs}` (beste Vermutung); ein Elternknoten, den der Controller nicht nennt, bleibt unbekannt. Das `lastSeen` eines Clients wird als Millisekunden gelesen, wenn es sehr groß ist, sonst als Sekunden (beste Vermutung). Ein Controller ohne die v2-Liste wird mit `GET .../clients` gelesen (die Online-Clients; beste Vermutung).
@@ -116,7 +126,7 @@ Ein Omada-Controller beliebiger Art (ein Software-Controller auf einem PC oder e
 * Ein Standort je Konnektor. Ein Controller mit mehreren Standorten braucht einen Konnektor je Standort.
 * Nur eine MAC; keine IP-Adresse, kein Datenfluss, keine Quarantäne.
 * Wie schnell der Controller einen gesperrten Client fallen lässt und ob ein kabelgebundener Client hinter einem unverwalteten Switch abgeschnitten wird, ist nicht bekannt.
-* Clients, die nicht in der Client-Liste des Controllers erscheinen, lassen sich nicht sperren.
+* Clients, die nicht in der Client-Liste des Controllers erscheinen, lassen sich nicht sperren. Bei einem Client, der sich gerade verbunden hat, kann es einen Moment dauern, bis er erscheint: Warten Sie kurz und wählen Sie dann *Erneut prüfen* im Plan.
 
 ## Konfigurationsänderungen (4.6.0, experimentell)
 
@@ -147,4 +157,4 @@ und wenn der Controller antwortet, dass er den Client nicht kennt, bleibt die Ak
 controller has no record of this client any more*. Prüfen Sie die gesperrten Clients im Controller und markieren Sie die Aktion von Hand als gelöst.
 Eine Antwort auf den Client-Datensatz, die kein Datensatz ist, ist ein Fehler, nie „unbekannter Client“.
 
-<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->
+<!-- source-sha256: 0d4a08c2e23f5d512599d300be8b6cb0918c09c21097056a7e52eb63fcb17440 -->

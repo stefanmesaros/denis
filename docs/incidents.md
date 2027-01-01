@@ -47,6 +47,9 @@ Three different things can start one, and DENIS tells you which by what the inci
   matches a named pattern above, two or more genuinely different kinds of alert about one device in a short window is
   itself worth a look, so DENIS opens a plain "related alerts" incident for it.
 
+Two kinds of alert never open or join an incident (4.11.0): those of a [quiet target](quiet-targets.md), whose sender address
+can be forged, and [`bittorrent_use`](detection-rules.md), a house rule. A touched quiet target is shown beside the incident.
+
 An incident keeps absorbing matching alerts (and can escalate from a lower-precedence pattern to a higher one) for as
 long as they keep arriving; it stops growing once nothing new has joined for a while. If a new alert joins an incident
 somebody had already acknowledged or resolved, the incident goes back to **Open** by itself and says why; the new alert

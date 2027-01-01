@@ -24,7 +24,7 @@ marks, Experimental) and, when [RADIUS accounting](radius-accounting.md) is set 
 
 ## MSP view (optional)
 
-Off by default. An administrator turns it on under **Settings → Branding & MSP → MSP view** for installs that
+Off by default. An administrator turns it on under **Settings → Branding → MSP view** for installs that
 manage more than a couple of sites — an MSP with several customers, or one business with several
 branches. One row per site (the local network and every remote agent you can see, respecting your
 own site access): online status, device count, open alerts by severity, last report time. Click a
@@ -68,7 +68,7 @@ or describes what is really there. A yellow banner appears while **maintenance m
 one while demo data is loaded or an update is available.
 
 The menu on the left lists *Dashboard* (with *Setup guide* above it until it is marked done, and *MSP view* on an MSP's console),
-*Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Coverage, Posture) and *Network* (Map, Equipment, Addresses, Service checks,
+*Devices* (the views *On the network* and *Planned*), *Alerts*, *Incidents*, *Findings* (Findings, Order of work, Coverage, Posture) and *Network* (Map, Equipment, Addresses, Service checks,
 Sign-ins, Log messages, Configuration changes, Response, Network setup; the number beside *Network* is the responses DENIS has in force), then the groups
 *Records* (Traffic, Events, Audit log), *Segmentation* (Zones, OT), *Governance* (Compliance, Reports, Software, AI services) and *Manage* (Rules, Sites, Users, Health,
 Settings; alert channels are under *Settings → Notifications*). The button at the top of the menu (and the ☰ button in the header) collapses it to an
@@ -86,7 +86,7 @@ with *N more notices* that opens the rest. The line that explains alert, inciden
 
 ## Dashboard
 
-![The Dashboard on demo data (screenshot of 4.9; retaken in phase F): the left menu with the Records group (Traffic, Events, Audit log), the counts of open incidents, open alerts and devices, what needs attention, top exposures and the trends](img/dashboard.png)
+![The Dashboard on demo data: the left menu with the Records group (Traffic, Events, Audit log), the counts of open incidents, open alerts and devices, what needs attention, top exposures and the trends](img/dashboard.png)
 
 The home screen, and the first thing you see after signing in. It answers, from the top down: does something need me
 now, what is it, and what has this network been doing. Everything is on the page; only Trends are folded away on a
@@ -156,8 +156,8 @@ line under the list names them; on a wider screen they come back. Columns you re
 
 ![Devices](img/devices.png)
 
-Every device found. Columns: online dot, risk score, IP, MAC, manufacturer, name (with its icon), type, location
-(location), guessed OS, open ports, last seen. Click a header to sort; type in the filter box to search IPs, MACs,
+Every device found. Columns: online dot, risk score, IP, MAC, manufacturer, name (with its icon), type,
+location, guessed OS, open ports, last seen. Click a header to sort; type in the filter box to search IPs, MACs,
 names, owners, serial numbers, tags and more. A device with more than one address shows the others on a second line
 under its IP (cut to fit; point at it to read all of them).
 
@@ -266,7 +266,7 @@ this" — which is sent with the question as an unverified claim and never chang
 tick *Also keep this as a note on the alert* (or use *Save note only*) to put your note under *History*, where
 everyone who can see the alert reads it. **Continue in Ask DENIS** takes the alert along to the Ask DENIS panel.
 **Alerts CSV** (a button, next to *show acknowledged*) exports the list. A bar of **Alerts raised** on the Dashboard opens
-The Alerts page cut to the alerts raised in that time, acknowledged ones shown too, with a chip **Raised {from} – {to}**
+the Alerts page cut to the alerts raised in that time, acknowledged ones shown too, with a chip **Raised {from} – {to}**
 (**×** clears it); the address is `#alerts/time/<since>-<until>` (Unix seconds, the end not included), and a time
 older than the alerts the console holds is read from the server.
 
@@ -333,12 +333,17 @@ warranties. Devices with the same problem are grouped, each with why it matters 
 Findings about software versions (support ended, a known-exploited range) list, per device, the product, the version that
 was read from its banner and what it means ([details](detection-rules.md#software-versions-end-of-support-and-known-exploits)).
 
-Each finding has two buttons. **Verify fix** looks again: DENIS scans the devices right now and tells you, device by
-device, whether the problem is gone. **Accept risk…** (administrators) records a decision to live with it, with a
+Each finding has two buttons. **Check again** (editors and administrators) looks again: DENIS scans the devices right now and tells you, device by
+device, whether the problem is gone. **Accept this risk…** (administrators) records a decision to live with it, with a
 reason and, usually, an end date; the device leaves the finding and appears under **Accepted risks** below, with who
 accepted it and why ([details](detection-rules.md#verifying-a-fix-and-accepting-a-risk)).
 
 ![Accepted risks](img/accepted-risks.png)
+
+**Order of work** (4.11.0), the second view of the page, sorts what is open into four lanes: *Fix first*, *Verify*, *Plan* and
+*Confirm fixed*. Each row says why it is where it is, and devices that one change would fix are in one row
+([how the lanes are decided](concepts.md#order-of-work)). **Coverage** and **Posture** are described in
+[Control coverage and posture history](coverage.md).
 
 ## Rules
 
@@ -392,7 +397,7 @@ status is in the API (`not_applicable`, and `not_applicable: true` on a measure)
 
 ## Network
 
-*Network* is a group in the left menu with nine pages: **Map**, **Equipment**, **Addresses**, **Service checks**, **Sign-ins**, **Log messages**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe the three pages of 4.6.0).
+*Network* is a group in the left menu with nine pages: **Map**, **Equipment**, **Addresses**, **Service checks**, **Sign-ins**, **Log messages**, **Configuration changes**, **Response** and **Network setup** ([Service checks](service-checks.md), [RADIUS accounting](radius-accounting.md) and [Configuration changes](config-changes.md) describe three of them).
 
 **Map** draws your equipment (switches, firewalls, routers, access points, controllers) with the cables between them, internet side
 on top, and the devices under each switch port or access point; from 40 devices on a site they are grouped into one box you can open.
@@ -412,7 +417,8 @@ With the keyboard, Tab to a box and press Enter to select it, then the arrow key
 **Equipment** is one table: every switch DENIS reads and every firewall, controller or cloud platform it acts through, with its state
 in words, when it was last read and what DENIS can do with it. Open a row for the ports as a grid; a controller row (UniFi, Meraki)
 opens into the access points and switches it manages, read only, with the number of clients each one carries. The *Experimental* tag marks a
-product DENIS cannot yet act through without the lab settings ([what was verified](nac/validation.md)).
+product DENIS cannot yet act through without the lab settings ([what was verified](nac/validation.md)). An administrator of the whole
+installation can keep the configuration files of a device there, encrypted (**Configuration files…**, 4.11.0; [details](config-files.md)).
 
 ![Equipment](img/equipment.png)
 
@@ -514,7 +520,7 @@ service your decision, the days, the hours of the day in words (with a strip bes
 "not recorded (the AI use overview is off)" with a link to *Settings → Data*, and Traffic shows nothing. A device that answered as an
 AI server (Ollama, for example) also has the card **AI server on this device** in Overview: the service, **✓ confirmed by its
 answer** or **≈ (port guess)**, and, when the internet reached it, the finding from the open alert with a link to the alert (DENIS
-does not change the server). The **Dashboard** has a card **AI on your network** (third card of the last row) only while the overview
+does not change the server). A confirmed one is also a [finding](detection-rules.md#ai-servers-as-findings) (4.11.0). The **Dashboard** has a card **AI on your network** (third card of the last row) only while the overview
 is on: how many devices used how many AI services this week, and per service **This is fine** (administrators; Allowed for the whole
 network, with **Undo**), *You said this is fine*, *You said no* or *Not decided yet*, and **Show for** a person's devices.
 
@@ -569,8 +575,8 @@ its care are. **Optional recording** lists the records that are off by default, 
 (east-west traffic, passive DNS, the internet connection watch, the shipped lists and the AI use overview, with a link to the
 setting).
 
-Administrators also see **Backups**: a daily automatic backup of the database (keep the newest 7, or change or switch
-it off), *Back up now*, and a list to **download** or delete. See [Operations](operations.md#backup-and-restore).
+The backups themselves (the daily one, *Back up now*, the list to download or delete) are under *Settings → Data → Backups*
+([Operations](operations.md#backup-and-restore)); this page shows how many there are and how old the newest is.
 
 ## Sites
 
@@ -581,7 +587,7 @@ administrator issues and revokes one **token per agent** here, and can **delete 
 device it reported (the site id has to be typed back to confirm; since 4.5 the site's agent token is revoked with it, so the
 running agent does not bring the site back at its next report, unless *Keep the agent token* is ticked). Each agent shows
 its version, **outdated** when it is older than the master, the result of its last update and, for an administrator,
-an **Update** button (and **Update all outdated** above the table); how agents are updated is set under *Settings →
+how its last report was encrypted (4.11.0), an **Update** button (and **Update all outdated** above the table); how agents are updated is set under *Settings →
 System → Updates for remote agents* ([Updates](updates.md#updating-remote-agents)). See
 [Deployment](deployment.md#multiple-sites-agents).
 
@@ -653,7 +659,7 @@ add a customer with an invitation and watch it wait for the customer (*Waiting f
 words tried, *Paired*), give technicians access, suspend, remove, set the portal domain and rotate the signing key.
 
 * **System** — license, updates (check, install now or later, include pre-releases, and "If GitHub is unreachable, try
-  usedenis.com"), how remote agents are updated (manually by default, automatically, from the internet or from this
+  usedenis.com"; the result of the second release signature, 4.11.0), how remote agents are updated (manually by default, automatically, from the internet or from this
   master), restart / shut down, and the setup guide (the first-run page, which you can open again here).
 * **This computer** — the machine DENIS runs on, **Looking after the computer** (the host helper: its switch,
   the updates of the operating system, restarts, the CPUs DENIS may use and the host jobs; Experimental, off by default,
@@ -663,14 +669,14 @@ words tried, *Paired*), give technicians access, suspend, remove, set the portal
   certificate (download the local CA, or use your own).
 * **Capture** — what DENIS sees: the discovery and mirror interfaces and the agent listener (under *Advanced*: east-west traffic,
   passive DNS and IEC 61850 Sampled Values, each off by default), duplicate packets (counted by default), **Separate networks**
-  (below), watched VLANs, monitored networks and active probing, certificates and web pages, the connection stability test, and
-  Network Intelligence (GeoIP / reverse DNS), and on Linux the **Capture method and workers** card (AF_PACKET ring or libpcap, how many capture workers per interface, and since 4.9.0 the processor cores the capture threads may use; see [Deployment](deployment.md#capture-backend-the-af_packet-ring-on-linux) and [Processor cores for capture](deployment.md#processor-cores-for-capture)). The switches and connectors are under *Network → Equipment*.
+  (below), watched VLANs, monitored networks and active probing, certificates and web pages, the connection stability test,
+  **Quiet targets** (4.11.0, Experimental, off by default; [details](quiet-targets.md)), Network Intelligence (GeoIP / reverse DNS), and on Linux the **Capture method and workers** card (AF_PACKET ring or libpcap, how many capture workers per interface, and since 4.9.0 the processor cores the capture threads may use; see [Deployment](deployment.md#capture-backend-the-af_packet-ring-on-linux) and [Processor cores for capture](deployment.md#processor-cores-for-capture)). The switches and connectors are under *Network → Equipment*.
 * **Response policy** — what DENIS may do: the switch that lets administrators block a device (off by default), its hourly limit,
   the lab settings for experimental actions and automation. What is in force is under *Network → Response*
   ([details](enforcement.md)).
-* **Data** — data retention, the **space for connection records** and the **connection lines** card (the switch *Record each connection*, the
+* **Data** — the backups, their schedule and their encryption with a passphrase (4.11.0; [details](operations.md#backup-and-restore)), data retention, the **space for connection records** and the **connection lines** card (the switch *Record each connection*, the
   limit of new records a second, what is recorded and lost, *Delete all connection lines*; [details](operations.md#connection-lines)), the **AI use overview** (4.8.0: the switch, off by default, with its dialog about staff
-  monitoring, the time the lines are kept and *Delete all AI use records*; the page is *AI services*), the software-version data (end-of-support and known-exploited refreshes, custom
+  monitoring, the time the lines are kept and *Delete all AI use records*; the page is *AI services*), the software-version data (end-of-support, known-exploited and EPSS refreshes, custom
   CVEs), threat list sources (the auto-fetched abuse.ch, Spamhaus and Tor exit blocklists, each independently schedulable, and
   the free **abuse.ch Auth-Key** that ThreatFox needs), and demo data: load a fictional company to explore, remove it, or **erase all data** when you are ready
   for the real network ([details](operations.md#demo-data-and-starting-clean-erase-all-data)).
@@ -686,7 +692,7 @@ words tried, *Paired*), give technicians access, suspend, remove, set the portal
   Context Protocol, with its own switch, the typed phrase and the password ([details](mcp.md)).
 * **Autopilot** (marked *Experimental*) — the mode (off by default, shadow, active), the shadow report, what it may do on
   its own, answering from a phone, and the optional AI model ([Autopilot](autopilot.md)).
-* **MSP** — pairing this installation with an MSP using a link code, the level the MSP
+* **MSP** — pairing this installation with an MSP using an invitation, the level the MSP
   gets, co-approval, *What the MSP did*, *Disconnect* and *Unlink* ([MSP management](msp-management.md)); on an MSP's own console, also its customers and how they are set up.
 * **Branding** — name, logo, colour, default theme and language; the MSP view.
 

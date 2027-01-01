@@ -34,7 +34,7 @@ nemá hlásenie o používaní: žiadny z nich nikomu nehovorí, ako ho použív
 | kontrola aktualizácií, náhradná cesta | `usedenis.com`, len keď GitHub nie je dostupný; vidí vašu adresu a požadovanú verziu, nič iné | s kontrolou aktualizácií, len kým GitHub zlyháva | *Nastavenia → Systém → Aktualizácie → Ak GitHub nie je dostupný, skúsiť usedenis.com* (predvolene zapnuté), alebo `--no-update-check` |
 | databáza GeoIP (DB-IP Lite) | `db-ip.com` | mesačne | *Nastavenia → Zachytávanie → Sieťová inteligencia* (vypnutá automatická aktualizácia alebo vlastný súbor MMDB) |
 | dátumy konca podpory | `endoflife.date` | týždenne | *Nastavenia → Dáta → Verzie softvéru* |
-| známe zneužívané zraniteľnosti | CISA, NVD, FIRST.org (EPSS) | týždenne | *Nastavenia → Dáta → Verzie softvéru* |
+| známe zneužívané zraniteľnosti a súbor všetkých skóre EPSS (má vlastný prepínač) | `www.cisa.gov`, `services.nvd.nist.gov`; súbor organizácie FIRST z `epss.empiricalsecurity.com` | denne; týždenne alebo mesačne tam, kde je to tak nastavené (nastavenia uložené pred 4.11.0 si interval ponechajú) | *Nastavenia → Dáta → Verzie softvéru* |
 | vyhľadávanie mien vonkajších adries (reverzné DNS) | resolver, ktorý nastavíte (predvolene `1.1.1.1`); dozvie sa vyhľadávanú adresu | keď zariadenie komunikuje s verejnou adresou, ktorá ešte nebola vyhľadaná, a každých 5 minút pre najpoužívanejšie verejné adresy poslednej hodiny, ktorých odpoveď v cache už nie je čerstvá (najviac 500) | *Nastavenia → Zachytávanie → Sieťová inteligencia* (vypnuté alebo vlastný resolver) |
 
 Stránka Stav sa tiež pýta vlastného resolvera tohto počítača na `example.com`, najviac raz za 5 minút, aby zistila, či
@@ -64,7 +64,18 @@ jediná zámerná výnimka z pravidla „nič sa nesťahuje, ak o to nepožiadat
   `--no-tls` (obyčajné HTTP) existuje pre reverzný proxy alebo SSH tunel a nikdy by nemal smerovať do siete. Kľúč
   vygenerovanej CA a kľúč servera sú uložené vedľa databázy, čitateľné len pre používateľa DENIS: chráňte priečinok aj
   jeho zálohy. Agenti pripínajú CA mastera cez `--master-ca`; možnosť preskočiť kontroly certifikátu neexistuje.
-* **Kanál agent–master je šifrovaný** (TLS 1.2/1.3) a predvolene autentifikovaný oboma smermi: agent overuje certifikát
+* **Postkvantová výmena kľúčov (4.11.0).** Agenti, spojenie MSP a konzola si dohadujú kľúče cez **X25519MLKEM768**
+  (TLS 1.3): klasické X25519 a ML-KEM-768 (FIPS 203) spolu, takže zaznamenané spojenie ostane zatvorené, kým nie sú
+  prelomené obe. DENIS ju ponúka ako prvú, aj pri vlastných sťahovaniach; prehliadač, ktorý ju pozná, ju použije.
+  Klasické ostávajú: spojenia so sieťovými prvkami (konektory, SNMP, sondy), posielanie pošty a čítanie adresára
+  (LDAP) a programy staršie než 4.11.0 na ktorejkoľvek strane. Niektoré firewally väčšiu prvú správu zahodia; keď sa
+  nič nevráti, DENIS to skúsi znova s klasickou výmenou, na deň si to pre tento cieľ zapamätá a povie to: stránka
+  *Lokality* pri každom agentovi, stránky MSP pri každom zákazníkovi a pri spojení, *Nastavenia, Systém* pri vašom
+  prehliadači a Stav. Certifikát, ktorý sa nedá overiť, nikdy nevedie k novému pokusu. PostgreSQL, export do SIEM a
+  jednotné prihlásenie robia to isté (riadok v logu povie, kedy sa vrátili ku klasickej výmene). Certifikáty a podpisy
+  vnútri TLS sú všade ešte klasické (zo záznamu ich nikto nemôže dodatočne sfalšovať).
+* **Kanál agent–master je šifrovaný** (TLS 1.2/1.3; 4.11.0 tam TLS 1.2 počíta a ukazuje ho v Stave, neskoršia verzia
+  ho odmietne) a predvolene autentifikovaný oboma smermi: agent overuje certifikát
   mastera proti CA, ktorú mu dáte (`--master-ca`; kontrolu nemožno preskočiť), a master prijíma len vlastný bearer token
   agenta. Agent **odmietne obyčajnú adresu mastera `http://`**, pokiaľ nejde o tento počítač alebo nezadáte
   `--allow-plain-http` pre VPN alebo tunel, ktorému dôverujete: inak by token a všetko, čo agent videl, putovalo sieťou
@@ -129,7 +140,8 @@ jediná zámerná výnimka z pravidla „nič sa nesťahuje, ak o to nepožiadat
 ## Ako dlho trvá relácia
 
 Relácia sa skončí po 12 hodinách bez aktivity a vždy po 7 dňoch. Otvorená konzola sa zvyčajne počíta ako aktívna, pretože
-jej zoznamy sa obnovujú samy. *Nastavenia, Bezpečnosť prihlásenia, Automatické obnovovanie sa nepočíta ako aktivita* (4.10.1, predvolene
+jej zoznamy sa obnovujú samy. *Nastavenia, Prihlasovanie a zabezpečenie, Automatické obnovovanie sa nepočíta ako
+aktivita* (4.10.1, predvolene
 vypnuté) to mení: počíta sa iba to, čo človek na stránke robí, takže počítač, na ktorom niekto nechal konzolu otvorenú, sa po 12 hodinách
 odhlási. Pre obrazovku na stene to nechajte vypnuté. Konzola označuje požiadavky, ktoré posiela sama; ten, kto
 ukradol cookie relácie, by to nerobil, takže to proti tomu nechráni.
@@ -449,7 +461,9 @@ o ktoré si môžete dovoliť prísť.
 
 Aktualizácia sa nainštaluje len vtedy, ak zoznam kontrolných súčtov vydania nesie platný podpis jedného z dvoch kľúčov
 vydaní projektu zabudovaných v programe (hlavný kľúč, alebo záložný kľúč držaný offline pre prípad, že hlavný unikne:
-[Aktualizácie](updates.md#dva-kľúče-vydaní)). Platí to pre každý zdroj: GitHub, náhradný hostiteľ `usedenis.com`
+[Aktualizácie](updates.md#dva-kľúče-vydaní)). Od 4.11.0 sa kontroluje druhý podpis, vytvorený iným algoritmom a iným
+kľúčom, a jeho výsledok sa ukáže; zatiaľ sa nevyžaduje ([Dva podpisy](updates.md#dva-podpisy-4110)). Pravidlo platí
+pre každý zdroj: GitHub, náhradný hostiteľ `usedenis.com`
 (používa sa len keď GitHub nie je dostupný; vidí vašu adresu a nič iné a dá sa vypnúť) a, pre agenta, master, ktorý mu
 vydanie odovzdá. Master nemôže prinútiť agenta spustiť nepodpísaný kód: agent si vydanie overí sám vlastnou kópiou
 kľúča, odmietne čokoľvek, čo nie je striktne novšie než jeho vlastná verzia, a odmietne všetko, keď bol spustený s
@@ -559,6 +573,24 @@ sa s ňou niektorý z vašich administrátorov nespáruje, a podstatné vlastnos
 * **Pre MSP**: vlastná konzola zákazníka spúšťa stránky v prehliadači vášho technika: podávajte zákazníkov na samostatnej
   portálovej doméne (pozri stránku) a dajte každému technikovi, aj tým len na čítanie, druhý faktor. Otvorenie zákazníka
   ukáže stránku, ktorá hovorí, kto čo otvára, a vyžaduje kliknutie, takže odkaz sa nedá podstrčiť do cudzieho prehliadača.
+
+## Uložené konfiguračné súbory (4.11.0)
+
+Správca môže v DENIS uchovávať [konfiguračné súbory](config-files.md) switchov, firewallov a kontrolérov. Také súbory
+obsahujú heslá a kľúče, preto:
+
+* uložiť, stiahnuť alebo odstrániť ho môže iba správca celej inštalácie, a to zo stránky samotnej konzoly; API token,
+  asistent AI ani konzola bez prihlasovania nemôžu. Stiahnutie a odstránenie potrebujú znova heslo (alebo prihlásenie
+  či druhý faktor z posledných 10 minút);
+* **MSP s plným prístupom má rovnaké práva a uložené konfigurácie môže čítať.** Samostatný prepínač nie je: rozhoduje
+  úroveň. Súbory zákazníka, ktorého konzolu hostí MSP, môžu rovnako čítať technici tohto MSP s rolou správcu;
+* auditný záznam o stiahnutí sa zapíše skôr, než obsah odíde; bez záznamu súbor nie je;
+* súbor je šifrovaný (AES-256-GCM) pod vlastným kľúčom, ktorý je šifrovaný ako každé iné tajomstvo. Kto má kópiu
+  databázy **a** `secrets.key`, môže súbory čítať. Sú v každej zálohe, šifrované;
+* žiadny obsah nie je v logu, v auditnom zázname, v diagnostickom balíku, v reporte ani v exporte a spojenie MSP si
+  stiahnutý súbor nenecháva v pamäti odpovedí.
+
+Čo to nechráni: stiahnutý súbor je na danom počítači obyčajný súbor.
 
 ## Text zo siete
 
@@ -768,7 +800,8 @@ Jednotné prihlásenie sa priraďuje k účtu podľa issuera poskytovateľa iden
 * **Odobratie človeka u poskytovateľa identity neukončí jeho prístup do DENIS.** Poskytovateľ sa pýta iba pri
   prihlásení. Vypnite účet aj v DENIS: tým sa skončia jeho relácie, passkeys aj heslo a API tokeny, ktoré
   ten človek vytvoril, prestanú fungovať. Od 4.10.1 voľba *Účty prepojené s
-  poskytovateľom sa prihlasujú len cez jednotné prihlásenie* (Nastavenia, Jednotné prihlásenie; predvolene vypnutá)
+  poskytovateľom sa prihlasujú len cez jednotné prihlásenie* (Nastavenia, Prihlasovanie a zabezpečenie, Jednotné
+  prihlásenie; predvolene vypnutá)
   odmieta passkeys a heslá prepojených účtov. Vyžaduje administrátora, ktorý prepojený nie je, pre deň, keď bude
   poskytovateľ nedostupný, a platí aj vtedy, keď je jednotné prihlásenie vypnuté. Kým je zapnutá, posledného takého
   administrátora nemožno prepojiť, vypnúť, znížiť mu rolu ani ho obmedziť na niektoré lokality
@@ -788,7 +821,8 @@ Jednotné prihlásenie sa priraďuje k účtu podľa issuera poskytovateľa iden
 * Adresu, na ktorú poskytovateľ identity pošle prehliadač späť, zostaví DENIS z požiadavky: `https://`, keď DENIS sám
   podáva TLS alebo beží s `--secure-cookies` (za TLS proxy), inak `http://`, potom meno hostiteľa, ktoré prehliadač
   použil, a `/api/auth/sso/callback`. Stránka nastavení ukazuje adresu, aby ste ju dali poskytovateľovi identity.
-* **Pevná návratová adresa (4.10.1, voliteľné).** *Pevná návratová adresa* (Nastavenia, Jednotné prihlásenie;
+* **Pevná návratová adresa (4.10.1, voliteľné).** *Pevná návratová adresa* (Nastavenia, Prihlasovanie a zabezpečenie,
+  Jednotné prihlásenie;
   `return_address`) je adresa tejto konzoly, napríklad `https://denis.example.com`. S ňou poskytovateľ vždy dostane
   túto adresu, nech požiadavka prišla pod akýmkoľvek menom, a prehliadač, ktorý otvoril konzolu pod iným menom, začne
   prihlásenie na pevnej adrese. Uložte ju, keď poskytovateľ prijíma návratové adresy voľne (zástupný znak alebo
@@ -1107,10 +1141,10 @@ tenanta, zmena `secrets.key`, kópia hlavného kľúča chránená heslovou frá
 
 ## Vykonané overenia
 
-* Jednotkové a integračné testy (vyše 9 000) vrátane negatívnych testov: neautentifikovaný prístup na každú trasu,
+* Jednotkové a integračné testy (asi 12 700) vrátane negatívnych testov: neautentifikovaný prístup na každú trasu,
   každá rola na každý druh trasy, príznaky relácie/cookie, zablokovanie, CSRF hlavička, rebinding, viazanie a odvolávanie
   tokenov, limity API tokenov, nepriateľské CSV/HTML, tajomstvá nikdy nevrátené žiadnym koncovým bodom nastavení.
-* Fuzz testovanie riadené pokrytím (libFuzzer) so 42 cieľmi nad parsermi nedôveryhodného vstupu: zachytené rámce a celá cesta
+* Fuzz testovanie riadené pokrytím (libFuzzer) so 43 cieľmi nad parsermi nedôveryhodného vstupu: zachytené rámce a celá cesta
   zachytávacieho vlákna pre rámec, odpovede prihlásenia passkey, kanál životného cyklu výrobcov, zrkadlové tunely (ERSPAN,
   GRE, VXLAN, Geneve), odpovede DNS, hlásenie agenta, surový výpis SNMP, dekodéry priemyselných protokolov (vrátane čítačov
   vrstvy 2 a BER a skladania IP fragmentov), nahrané súbory SCL, rozširujúce hlavičky IPv6 a správy o identite, odpovede SNMP a
@@ -1120,7 +1154,7 @@ tenanta, zmena `secrets.key`, kópia hlavného kľúča chránená heslovou frá
   viacbajtového znaku), oba opravené; pre ostatné sa nezaznamenal žiadny pád. Päť minút je skúška na dym, nie záruka: dlhšie
   behy sa nerobili. Testy nepriateľských rámcov a zotavenia (asi 150 poškodených rámcov, 150 000 mutácií, poškodené alebo
   nadmerné súbory zachytávania a databázy) bežia s bežnými testami.
-* `cargo audit` proti databáze upozornení RustSec, pri každom behu CI, nad približne 430 cratmi v `Cargo.lock`.
+* `cargo audit` proti databáze upozornení RustSec, pri každom behu CI, nad približne 410 cratmi v `Cargo.lock`.
 * Existuje politika koordinovaného zverejňovania (`SECURITY.md` v repozitári: súkromné hlásenie zraniteľností na GitHube).
 * Zatiaľ neurobené (urobte pred predajom): nezávislý penetračný test a revízia nasadenia s TLS proxy, ktoré chcete dodávať.
 
@@ -1155,4 +1189,4 @@ Vysvetlenia, ktoré sa kedysi tlačili na obrazovkách konzoly. Konzola ukazuje 
 * Hlavný prepínač: kým je vypnutý, DENIS nikdy nevolá žiadneho poskytovateľa AI pre žiadnu funkciu nižšie, nech je pod ním nastavené alebo zapnuté čokoľvek.
 * Každá je predvolene vypnutá a volá vyššie uvedeného poskytovateľa len na to, čo je uvedené nižšie — nič nebeží na pozadí, pokiaľ to jej vlastný opis nehovorí.
 
-<!-- source-sha256: 941c5dec8fb2585a1e6bac9af705b6296d5f6d71d4ff262a8e8ea504769bc120 -->
+<!-- source-sha256: 3c7ccb0de496fe90adb5a25fcccde70c59155c988c8ef8ff8cbd605e704599a3 -->

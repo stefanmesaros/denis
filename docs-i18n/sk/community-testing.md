@@ -60,8 +60,8 @@ jediný spôsob, ako DENIS uvidí prevádzku medzi *ostatnými* zariadeniami. **
 nachádza zariadenia cez broadcastovú a multicastovú prevádzku, ktorá sa dostane na jeho vlastnú sieťovú kartu (ARP,
 DHCP, mDNS, SSDP, LLDP), spolu s aktívnym prehľadávaním, čo na zisťovanie zariadení stačí. So zrkadlovým portom
 získate navyše bežnú prevádzku jednotlivých zariadení, kto s kým komunikuje a priemyselné (OT) konverzácie.
-Ak ho chcete použiť, nastavte zrkadlenie na switchi, vyberte rozhranie v *Nastavenia → Zachytávacie
-rozhrania* a spustite s `--flows` (alebo `--profile ot` v priemyselnej sieti). Podrobnosti:
+Ak ho chcete použiť, nastavte zrkadlenie na switchi, vyberte rozhranie v *Nastavenia → Zachytávanie* a spustite s
+`--flows` (alebo `--profile ot` v priemyselnej sieti). Podrobnosti:
 [Pojmy › Viditeľnosť](concepts.md#viditeľnosť-čo-sa-dá-vidieť-odkiaľ).
 
 Ak sa nič neobjaví, pozri [Riešenie problémov](troubleshooting.md) (oprávnenia na zachytávanie, nesprávne rozhranie,
@@ -143,4 +143,4 @@ Tip: nahraďte hodnoty textom `<redacted>` namiesto zmazania riadka, aby štrukt
 * Povedzte nám, čo vás zmiatlo. Problémy pri prvej inštalácii sú platná chyba.
 * Pridajte sa do [komunity na Discorde](https://discord.gg/QznSz2tCn) a povedzte ostatným testerom, čo fungovalo na vašom hardvéri.
 
-<!-- source-sha256: 1cece139c814d5524ed7a1472baa3743ac4f55c930652dc79ab7dfbc11d65d5d -->
+<!-- source-sha256: b5725b8dee7c67782892af90dec8d1189cbd1caeb633a604d4f40225ca2236a9 -->

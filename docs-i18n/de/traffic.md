@@ -355,7 +355,9 @@ Länderflagge, die Organisation (zum Beispiel *Cloudflare, Inc.*) und die AS-Num
 **einmal**, mit einer kleinen Beschriftung: *rDNS* (der Name, den ihr Eigentümer für die Adresse veröffentlicht) oder
 *nachgefragt* (ein Name, nach dem dieses Gerät das DNS gefragt und in der Antwort diese Adresse bekommen hat); ein Name, der
 beides ist, wird einmal mit beiden Beschriftungen gezeigt. Die dritte Zeile enthält **Diese Verbindung sperren …** und
-*Geöffnet von*. Die Spalten dieser Tabelle haben einstellbare Breiten, dieselbe Bedienung wie auf dieser Seite (die rechte
+*Geöffnet von*. **Diese Verbindung sperren …** öffnet den Plan mit Protokoll und Port der Zeile (4.11.0). Kennt DENIS einen Port, aber
+nicht, ob er TCP oder UDP ist, sagt der Plan, dass der Port weggelassen wird und jeder Port abgedeckt ist, bis Sie eines von beiden
+wählen. Die Spalten dieser Tabelle haben einstellbare Breiten, dieselbe Bedienung wie auf dieser Seite (die rechte
 Kante einer Überschrift ziehen, Doppelklick zum Anpassen; für Sie in diesem Browser gehalten).
 
 ## Demodaten
@@ -383,4 +385,4 @@ Dauer und eine Spalte Beendet (das Detail des Datensatzes zeigt beides), ein Sei
 hat `end`), und für das Protokoll nach Inhalt (die API hat `proto_name`), sowie die Verbindungszeilen im eigenen Abschnitt
 Datenverkehr eines Geräts.
 
-<!-- source-sha256: 49c7fdde55ddd9361cd618a9cc1fcbd472f18362c0a9be554f7f2cf7e083885b -->
+<!-- source-sha256: 40e3a2d1a11e5378259ba9c508b868f02e36bdcdbd9ad6390a6583925789c874 -->

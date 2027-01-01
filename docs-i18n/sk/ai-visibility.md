@@ -355,7 +355,10 @@ Ako to funguje a čo to nerobí:
   dôkazmi. Keď odpoveď dokazuje, že sa nepýtalo žiadne heslo (Ollama nemá prihlásenie a odpovedala na anonymnú
   požiadavku), upozornenie hovorí: **Server AI bez hesla dostupný z internetu**. Keď DENIS server pomenoval podľa
   titulku stránky, hovorí „heslo: nedá sa určiť“; pri odhade z portu o hesle nepridáva nič.
+* Od 4.11.0 je potvrdený server AI aj trvalým [zistením](detection-rules.md#servery-ai-ako-zistenia) na svojom
+  zariadení: `ai_server_present` (nízka) a `ai_server_open` (stredná), lebo jeho úvodná stránka odpovedá bez
+  prihlásenia. Samotný odhad podľa portu alebo názov stránky zistenie nevytvorí.
 * Náprava je na strane toho, kto server prevádzkuje: nechať ho počúvať iba na lokálnej adrese alebo ho dať za proxy,
   ktorá žiada heslo. DENIS server nemení.
 
-<!-- source-sha256: 1ea2045abd6cac46e368b068a05d31a3f84c5df847340540af973ae3e0b969cd -->
+<!-- source-sha256: 266a3be233c1d6874b80b1a2c7432280fae301472d073b480e05fa8c3da86f25 -->

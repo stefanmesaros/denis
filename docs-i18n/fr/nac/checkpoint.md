@@ -79,7 +79,7 @@ Dans SmartConsole, retirez d’abord le membre de votre groupe, supprimez les ob
 ## Limites
 
 * IPv4 uniquement.
-* Une modification n’est en vigueur qu’après l’installation, des minutes plus tard. Choisissez une limite de temps d’au moins plusieurs minutes.
+* Une modification n’est en vigueur qu’après l’installation, des minutes plus tard, et une levée aussi. La fenêtre Réagir, le plan et la levée le disent (4.11.0). Choisissez une limite de temps d’au moins plusieurs minutes.
 * Le blocage d’un appareil et la quarantaine ne font rien tant que **votre propre** règle ne se réfère pas au groupe.
 * Un blocage arrête les nouvelles connexions ; les connexions ouvertes le restent. Il n’arrête pas le trafic à l’intérieur d’un sous-réseau.
 * Les couches situées au-dessus de la couche de DENIS, les règles héritées et les règles d’autres paquetages de politique ne sont pas visibles pour DENIS.
@@ -152,4 +152,4 @@ Documenté d’après le code ; pas essayé sur un vrai Management Server.
   DENIS ou mise hors service) est « impossible à dire » : DENIS ne sait pas si elle bloque encore. L’action reste ouverte
   et nomme la passerelle. Vérifiez-la ; si elle ne bloque pas, marquez l’action *Résolu à la main*.
 
-<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->
+<!-- source-sha256: cb66f9256bd056f2ace79dcec338da233adf856969ce1d9d16228a8b236f605f -->

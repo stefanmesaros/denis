@@ -79,6 +79,15 @@ DENIS sa prihlasuje ako aplikácia postupom OAuth2 client-credentials: `POST /op
 
 *Testovať pripojenie* sa prihlási, porovná Omada ID, nájde lokalitu, spočíta spravované zariadenia a blokovaných klientov a **nič nezapisuje**. Jediné `POST`, ktoré pošle, sú prihlásenie a dotaz na zoznam klientov.
 
+**Kontrolér, ktorý počíta viac, než vypíše (4.11.0).** Niektoré zoznamy prídu s celkovým počtom, ktorý je vyšší než počet riadkov, ktoré
+kontrolér dá (najlepší odhad: riadky, ktoré aplikácia nesmie vidieť). DENIS kontroluje blokovanie proti zariadeniam,
+ktoré kontrolér vypíše, a chýbajúce nedokáže rozpoznať ako vlastné zariadenia kontroléra. Od 4.11 to náhľad povie
+varovaním, ktoré musí potvrdiť človek, a nič automatické na takom kontroléri klienta nezablokuje. *Testovať
+pripojenie* uvedie obe čísla. Svoje prístupové body, switche a brány dajte do *Tieto MAC adresy nikdy neblokovať*.
+Uvoľnenia sa to netýka.
+Zoznam zariadení dlhší, než DENIS číta (10 strán), blokovanie stále odmietne, a rovnako zoznam blokovaných klientov, ktorý je kratší než
+jeho celkový počet (ako doteraz), lebo blokovanie by sa nedalo spätne prečítať.
+
 ## Čítanie klientov (voliteľné)
 
 Keď je zaškrtnuté *Čítať klientov a zariadenia, ktoré tento kontrolér vidí (len čítanie)*, DENIS uvádza klientov lokality (MAC, adresa, meno, Wi-Fi alebo kábel, SSID, signál, VLAN, prístupový bod alebo switch a port) a spravované zariadenia na mape a na stránkach zariadení, každé tri minúty, po zlyhaní s rastúcimi prestávkami. Na kontroléri nikdy nič nemení; požiadavky sú prihlásenie, `GET` vyššie a dva dotazy na zoznamy. Zoznamy sú ohraničené (5000 klientov, 1000 zariadení, 10 stránok) a zoznam orezaný hranicou je označený ako čiastočný. Rodič každého spravovaného zariadenia (jeho uplink) pochádza z `uplinkDeviceMac` a `uplinkDevicePort` v zozname zariadení, alebo, keď chýbajú, z `POST .../devices/uplink-info` s `{deviceMacs}` (najlepší odhad); rodič, ktorého kontrolér nepomenuje, zostane neznámy. `lastSeen` klienta sa číta ako milisekundy, keď je veľmi veľké, inak ako sekundy (najlepší odhad). Kontrolér bez zoznamu v2 sa číta cez `GET .../clients` (online klienti; najlepší odhad).
@@ -116,7 +125,7 @@ Kontrolér Omada ľubovoľného druhu (softvérový kontrolér na PC alebo hardv
 * Jedna lokalita na konektor. Kontrolér s viacerými lokalitami potrebuje jeden konektor na lokalitu.
 * Len MAC; žiadna IP adresa, žiadny tok, žiadna karanténa.
 * Ako rýchlo kontrolér zhodí blokovaného klienta a či sa drôtový klient za nespravovaným switchom odreže, nie je známe.
-* Klientov, ktorí sa neobjavia v zozname klientov kontroléra, nemožno blokovať.
+* Klientov, ktorí sa neobjavia v zozname klientov kontroléra, nemožno blokovať. Klientovi, ktorý sa práve pripojil, môže chvíľu trvať, kým sa objaví: trochu počkajte a potom v pláne zvoľte *Skontrolovať znova*.
 
 ## Zmeny konfigurácie (4.6.0, experimentálne)
 
@@ -148,4 +157,4 @@ a keď kontrolér odpovie, že klienta nepozná, akcia zostáva otvorená s veto
 controller has no record of this client any more*. Skontrolujte blokovaných klientov v kontroléri a akciu označte ako vyriešenú
 ručne. Odpoveď so záznamom klienta, ktorá nie je záznam, je chyba, nikdy „neznámy klient“.
 
-<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->
+<!-- source-sha256: 0d4a08c2e23f5d512599d300be8b6cb0918c09c21097056a7e52eb63fcb17440 -->

@@ -125,7 +125,8 @@ nichts über das Ziel.
 Eine Prüfung ist ein aktives Prüfen, und DENIS hält aktiven Datenverkehr von Industriegeräten fern. Eine Prüfung wird als
 industriell behandelt und **zurückgehalten**, wenn (verifiziert):
 
-* ihre Zieladresse zu einem Gerät gehört, das DENIS als industriell erkannt hat, oder
+* ihre Zieladresse zu einem Gerät gehört, das DENIS als industriell erkannt hat (haben jetzt mehrere Geräte die
+  Adresse, genügt eines davon), oder
 * die eigene Purdue-Ebene des Geräts oder die Ebene seiner Zone 3 oder darunter ist (Ebene 3.5 ist nach dieser Regel nicht industriell), oder
 * die Installation mit `--profile ot --active` gestartet wurde (jede Prüfung ist dann industriell; unter
   `--profile ot` ohne `--active` läuft gar keine Prüfung).
@@ -248,4 +249,4 @@ Stelle; ein reines IPv6-Netzwerk; wie 100 Prüfungen an der 30-Sekunden-Untergre
 wie eine Firewall oder ein Intrusion-Prevention-System auf den Ping, die TCP-Verbindung und die Anfrage `DENIS-check` reagiert (siehe
 [Sicherheitswerkzeuge, die DENIS melden können](security-tools.md)).
 
-<!-- source-sha256: f24966c680f9e781d3b0552bf28d0072280e39bb553ccfd62b17281ae86ebd27 -->
+<!-- source-sha256: 2a91d47e9b1ba0d1537b33d2b8c66d9df8006041f35351e38c60d965159313be -->

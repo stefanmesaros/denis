@@ -217,7 +217,8 @@ eine Nachricht, unabhängig von seiner Mindestbewertung und auch im Wartungsmodu
 * das Gerät: seinen Namen, den Hostnamen, den DENIS in Ihrem Netzwerk gelernt hat, seine IP-Adresse und MAC-Adresse;
 * bei einem Datenfluss oder einer Adresse außerhalb Ihres Netzwerks: die Adresse, ihren Reverse-DNS-Namen, ihr Land (in Chat- und Push-Nachrichten eine Flagge und das
   Länderkürzel, in E-Mail und Tickets der Name des Landes) und den Netzbetreiber. Diese
-  stammen aus der IP-Anreicherung, die DENIS bereits führt (Einstellungen → Erfassung → IP-Anreicherung): Das Senden einer Nachricht wartet nie
+  stammen aus der IP-Anreicherung, die DENIS bereits führt (Einstellungen → Erfassung → Netzwerkintelligenz): Das
+  Senden einer Nachricht wartet nie
   auf eine Abfrage, und eine interne Adresse wird nie abgefragt. Ein noch nicht bekannter Reverse-Name wird im
   Hintergrund angefragt (höchstens 30 Adressen pro Minute, nur wenn Reverse-DNS eingeschaltet ist), sodass er in der ersten Nachricht fehlen kann;
 * die Firewall oder den Switch, die Endzeit, wer es getan hat (eine Person, eine Automatisierungsrichtlinie, Autopilot oder der Zeitplan) und
@@ -367,7 +368,13 @@ Empfänger. Ein abgelehnter Test antwortet mit dem Code `outbound_local_refused`
 
 ## Außerdem verfügbar
 
-* `--webhook <url>` auf der Kommandozeile: ein einfacher Slack-/Discord-kompatibler Text-Webhook (älter; die Kanäle oben sind leistungsfähiger und können ohne Neustart bearbeitet werden). Seit 4.4 wird er wie jeder Kanal in der Datenbank gehalten: Warnungen überstehen einen Neustart und einen Ausfall von bis zu 24 Stunden, und jede Anfrage trägt einen `Idempotency-Key` und einen Header `X-Denis-Event-Id` (der Rumpf ist unverändert). Wie die Kanäle ist er während des Wartungsmodus und für ein stummgeschaltetes Gerät still. Die Option `--webhook-volatile` (die Warteschlange im Arbeitsspeicher von 4.3) bewirkt seit 4.10.1 nichts mehr und wird in der nächsten Version entfernt.
+* `--webhook <url>` auf der Kommandozeile: ein einfacher Slack-/Discord-kompatibler Text-Webhook (älter; die Kanäle
+  oben sind leistungsfähiger und können ohne Neustart bearbeitet werden). Seit 4.4 wird er wie jeder Kanal in der
+  Datenbank gehalten: Warnungen überstehen einen Neustart und einen Ausfall von bis zu 24 Stunden, und jede Anfrage
+  trägt einen `Idempotency-Key` und einen Header `X-Denis-Event-Id` (der Rumpf ist unverändert). Wie die Kanäle ist er
+  während des Wartungsmodus und für ein stummgeschaltetes Gerät still. Die Option `--webhook-volatile` (die
+  Warteschlange im Arbeitsspeicher von 4.3) bewirkt seit 4.10.1 nichts mehr. 4.11.0 nimmt sie noch an; eine spätere
+  Version entfernt sie, nehmen Sie sie also aus den Optionen des Dienstes.
 * [SIEM-Export (CEF/LEEF/JSON) und OpenObserve](export.md) für SIEMs und Protokollplattformen — mit eigenem, getrenntem
   Strom **Vorfälle**, neben der Gruppierung je Kanal oben.
 * [Vorfälle](incidents.md): wie zusammengehörige Warnungen überhaupt gruppiert werden und was die Priorität einer gruppierten
@@ -415,7 +422,7 @@ Der Warnungsdialog zeigt sie unter **Beweise** als **Verbindungen hinter dieser 
 |---|---|
 | `recorded` | mindestens eines ist in der Aufzeichnung |
 | `none_found` | DENIS hat das ganze Fenster erfasst, und es gibt keines |
-| `cannot_tell` | keines wurde gefunden, aber es kann verpasst worden sein: die Historie beginnt später (`history_starts_later`), Datensätze gingen verloren (`records_lost`, mit Zeiten und Gründen), das Gerät hatte mehr als 20.000 Zeilen, und nur die neuesten wurden durchsucht (`search_cut`), die Warnung kam von einem Agenten, dessen Erfassungseinstellungen diese Konsole nicht kennt (`agent_capture_not_known`), oder die Warnung ist in der Zukunft datiert (`clock_ahead`) |
+| `cannot_tell` | keines wurde gefunden, aber es kann verpasst worden sein: die Historie beginnt später (`history_starts_later`), es ist gar keine Verbindung gespeichert (`no_history`), Datensätze gingen verloren (`records_lost`, mit Zeiten und Gründen), das Gerät hatte mehr als 20.000 Zeilen, und nur die neuesten wurden durchsucht (`search_cut`), die Warnung kam von einem Agenten, dessen Erfassungseinstellungen diese Konsole nicht kennt (`agent_capture_not_known`), oder die Warnung ist in der Zukunft datiert (`clock_ahead`) |
 | `not_recorded` | beim Erstellen der Aufzeichnung wurde nichts erfasst: Die Verbindungszeilen sind ausgeschaltet, nicht bestätigt, noch nicht entschieden oder pausiert (`lines_switched_off`, `lines_not_confirmed`, `lines_not_decided`, `lines_paused`), diese Konsole zählt keine Flows (`flows_off`), Passive DNS ist aus (`passive_dns_off`), oder die Warnung hat keine Adresse (`no_address`) |
 
 Ob die Erfassung an war, wird gelesen, wenn die Aufzeichnung erstellt wird, zwei Minuten nach der Warnung; ein dazwischen umgelegter Schalter wird nicht gesehen.
@@ -494,4 +501,4 @@ Erklärungen, die früher auf den Konsolenbildschirmen standen. Die Konsole zeig
 * An (empfohlen): Routinedinge wie eine neue Adresse eines Anbieters, den ein Gerät schon nutzt, werden als leise Ereignisse gespeichert, in der täglichen Zusammenfassung gezählt und nie gesendet, statt Warnungen zu werden. Nichts wird gelöscht, und riskante Ereignisse (Treffer in Bedrohungslisten, Rogue-DHCP, Portscans, industrielle Schreibbefehle und dergleichen) werden nie ruhig gehalten. Aus: Jedes Ereignis wird wie bisher als Warnung ausgelöst.
 * Standardmäßig aus. Wenn an, wird eine unbestätigte niedrige Warnung, die die gewählte Zahl von Tagen lang nicht wieder aufgetreten ist (gleiches Gerät, gleiche Art, gleicher Anbieter), vom System bestätigt, in ihrem Verlauf als automatisch geschlossen vermerkt und kann rückgängig gemacht werden. Mittlere und hohe Warnungen, riskante Arten und Warnungen in einem offenen Vorfall werden nie auf diese Weise geschlossen.
 
-<!-- source-sha256: d3fcac77e9f6208a61ef11233934fdd95b9ce763b09d2e5301a2cb7d29d4babf -->
+<!-- source-sha256: f6859243ad444a968c09384459d6ab71ac66becf8ac7772d1aaa06535f820140 -->

@@ -10,7 +10,7 @@ inštalácii od verzie 4.2 predvolene zapnuté, vypnete ich jedným prepínačom
 ## Ako to funguje pre vás
 
 1. Každých pár hodín sa DENIS opýta GitHubu, či existuje novšie **vydanie**. Ak áno, pod hlavičkou sa objaví pruh:
-   *„DENIS 2.52.0 is available. What's new“* (vidí ho každý; inštalovať môžu len administrátori).
+   *„DENIS 4.11.0 je dostupný. Čo je nové“* (vidí ho každý; inštalovať môžu len administrátori).
 2. **Čo je nové** otvorí zoznam zmien a vaše možnosti:
    * **Nainštalovať teraz**: zoznam priebehu ukazuje každý krok; stránka sa znova načíta na novej verzii.
    * **Naplánovať**: vyberte čas (napríklad dnes v noci o 03:00); DENIS nainštaluje vtedy.
@@ -26,6 +26,28 @@ inštalácii od verzie 4.2 predvolene zapnuté, vypnete ich jedným prepínačom
 | Záloha | **Od verzie 4.6.0 na SQLite patrí kópia k migrácii:** nový program pri prvom štarte, skôr než čokoľvek zmení, zapíše overenú kópiu každej databázy, ktorú sa chystá povýšiť, do priečinka `backups` (`denis-before-<version>-<time>.db`, prístupná len vlastníkovi; v každom priečinku sa ponecháva päť najnovších; tenanti v `backups/tenants/<id>/`). Platí to pre každý spôsob aktualizácie (toto tlačidlo, balík, obraz kontajnera, človek, ktorý program nahradí) a medzi kópiou a povýšením sa nedá nič zapísať. Inštalátor len vopred skontroluje, že sa kópie zmestia, a inak aktualizáciu nezačne: dvojnásobok veľkosti každej databázy (s jej logom zápisov vopred, write-ahead log), ktorú nový program povyšuje, spočítaný za všetky databázy, ktorých kópie idú na ten istý disk; databáza, ktorú nový program nepovyšuje, miesto nepotrebuje. Nový program skontroluje pred každou kópiou znova: dvojnásobok veľkosti databázy, alebo jednonásobok, ak už aktualizácia nainštalovaná verziou 4.5.x drží kópiu tejto databázy (pozri [Voľné miesto na aktualizáciu](#voľné-miesto-na-aktualizáciu)). Ak sa kópiu pri štarte nepodarí urobiť, databáza sa **nepovýši** a štart zlyhá (predchádzajúci program nedotknutý súbor stále otvorí); `DENIS_MIGRATE_WITHOUT_COPY=1` povýši bez kópie, na vaše vlastné riziko (Stav to uvádza). Na PostgreSQL inštalátor pred prepnutím stále robí `pg_dump` (tenanti: vedľa neho po jednom archíve; ak niektorý z nich zlyhá, aktualizácia sa nezačne); aktualizácia urobená mimo zabudovaného aktualizátora tam žiadny nerobí, urobte si ho sami. Aktualizácie nainštalované verziou 4.5.x robili kópiu v starom programe, ako predtým. |
 | Prepnutie | Starý program sa ponechá ako `denis.previous`, nový zaujme jeho miesto a DENIS sa reštartuje **na mieste** (ten istý proces, tie isté argumenty). |
 | Potvrdenie | Aktualizácia sa považuje za dokončenú, keď nová verzia bežala aspoň minútu **a** fungujú jej povinné časti (pozri [Ako sa aktualizácia potvrdzuje](#ako-sa-aktualizácia-potvrdzuje)); samotný čas ju nepotvrdí. Dovtedy (najviac asi jedenásť minút po dokončení štartu novej verzie) DENIS nespúšťa sám od seba žiadnu automatickú reakciu; pozri [Nikdy uprostred vynucovacej akcie](#nikdy-uprostred-vynucovacej-akcie). Ak sa nová verzia dvakrát nespustí, **predchádzajúca verzia sa vráti automaticky**. Od verzie 4.6.0 sa databáza vracia z kópie len vtedy, keď predchádzajúca verzia nedokáže použiť povýšenú databázu ([Návrat bez obnovy](#návrat-bez-obnovy-od-460)); konzola vám povie, čo sa stalo. |
+
+### Dva podpisy (4.11.0)
+
+Od 4.11.0 nesie vydanie na svojom zozname kontrolných súčtov **dva** podpisy: podpis Ed25519 z procesu vydania
+(`SHA256SUMS.sig`) a postkvantový, **SLH-DSA-SHA2-256s** (FIPS 205; `SHA256SUMS.sig2`), ktorý tvorca DENIS pridáva na
+vlastnom počítači po zostavení vydania. Podpísané zoznamy a zoznam verzií na usedenis.com dostanú kópiu s oboma
+(`lists-v2.json`, `latest-v2.json`).
+
+* **V 4.11.0 rozhoduje prvý podpis, ako doteraz.** DENIS skontroluje druhý podpis každého vydania, ktoré inštaluje, a
+  povie výsledok: v *Nastavenia → Systém → Aktualizácie*, v logu a v `GET /api/update` (`second_signature`: `good`,
+  `missing`, `unread` alebo `bad`). Vydanie, ktoré ho ešte nemá alebo ktorého druhý podpis sa nedá overiť, sa aj tak
+  nainštaluje. Ak DENIS povie, že sa niektorý overiť nepodarilo, dajte prosím vedieť projektu DENIS.
+* 4.11.0 kontroluje prvý podpis zoznamov a zoznamu verzií a kópie s oboma nečíta.
+* **Neskoršia verzia bude vyžadovať oba**, aby na podstrčenie programu nestačilo ani uniknuté tajomstvo zostavovania,
+  ani prelomenie jedného algoritmu. Plánuje sa to pre 4.11.1.
+* **Inštalátor druhý podpis oznámi a nikdy ho nevyžaduje**, a kontroluje ho iba vtedy, keď má počítač OpenSSL 3.5
+  alebo novší (staršie tento algoritmus nepoznajú). Ručná inštalácia teda ostáva vždy možná.
+* Kým najnovšiemu vydaniu ešte chýba niektorý zo súborov, kontrola aktualizácií ponúkne najnovšie úplné pred ním,
+  takže vydanie, ktoré sa práve dokončuje, nezdržiava to, ktoré si môžete nainštalovať.
+* DENIS 4.10 a staršie kontrolujú iba prvý podpis a na 4.11.0 sa aktualizujú ako zvyčajne.
+* **Vlastná kópia súborov vydania** (zrkadlo vo vašej sieti) pre 4.11.0 nič nové nepotrebuje. Pridajte
+  `SHA256SUMS.sig2`, `lists-v2.json` a `latest-v2.json` skôr, než nainštalujete verziu, ktorá ich vyžaduje.
 
 ### Dva kľúče vydaní
 
@@ -143,6 +165,13 @@ každá bola, a opakovanie sa toho drží:
   urobené pred aktualizáciou zostávajú v priečinku záloh.
 * Ak je na mieste stále nový program (starý sa nedal vrátiť, napríklad pre plný disk), naďalej beží namiesto toho, aby sa
   reštartoval; po treťom neúspešnom štarte sa návrat s poznámkou vzdá, podobne ako pri návrate bez `denis.previous`.
+* **Keď databáza po návrate nie je späť** (4.11.0). Databáza, ktorá bola odložená bokom a ktorej kópiu sa zatiaľ nepodarilo dať na
+  jej miesto (plný disk, kópia, ktorá zmizla), zastaví každý štart, aj keď ide o databázu jediného tenanta: DENIS by tam
+  vytvoril prázdnu. Poznámka uvádza miesto a súbor, pod ktorým je novšia databáza uchovaná (`...failed-<time>`). Odstráňte
+  príčinu (uvoľnite miesto, vráťte zálohu tam, kde ju poznámka uvádza) a spustite DENIS: návrat pokračuje. Ak je záloha
+  nenávratne preč, zastavte DENIS a buď dajte na miesto databázy inú zálohu, ktorú urobila predchádzajúca verzia, alebo
+  pokračujte s novšou verziou: premenujte uchovaný súbor späť (aj jeho súbor `-wal`, ak existuje) a znova nainštalujte
+  program novšej verzie.
 * **Návrat na verziu pred 4.5.2.** Tieto programy nepoznajú značku „restoring“ a pri prvom štarte ju odstránia.
   Databáza, ktorú sa nepodarilo prepnúť späť (poznámka uvádza ju aj jej zálohu), sa potom neskúša znova: pred spustením
   staršieho programu ju obnovte ručne zo zálohy uvedenej v poznámke.
@@ -179,7 +208,7 @@ bežiaca verzia ukáže, že jej povinné časti fungujú:
 
 | Režim | Potvrdené, keď |
 |---|---|
-| Kolektor (konzola) | konzola odpovedá na požiadavku na svojej adrese (od 4.10.1; dovtedy stačil otvorený port), databáza prijme zápis a zachytávanie nie je nefunkčné na všetkých rozhraniach. Tichá sieť je zdravá: na počet paketov sa nepozerá. |
+| Kolektor (konzola) | konzola odpovedá na požiadavku na svojej adrese (od 4.10.1; dovtedy stačil otvorený port) celou odpoveďou HTTP, cez HTTPS, keď ho poskytuje (od 4.11.0; spojenie, ktoré sa iba zavrie, odpoveďou nie je), databáza prijme zápis a zachytávanie nie je nefunkčné na všetkých rozhraniach. Tichá sieť je zdravá: na počet paketov sa nepozerá. |
 | Záložný uzol dvojice | odpovedá health responder. |
 | Agent | prvé hlásenie bolo doručené masteru. |
 
@@ -196,7 +225,9 @@ bežiaca verzia ukáže, že jej povinné časti fungujú:
   vráti predchádzajúcu verziu. S `--auto-rollback off` sa nič nereštartuje ani neobnovuje; o návrate rozhodnite ručne
   (poznámka uvádza kroky). Verzia, ktorá sa neskôr zotaví, sa potvrdí.
 * Potvrdenie je viazané na aktualizáciu, pre ktorú bolo spustené (obe verzie a zaznamenané odtlačky starého aj nového
-  programu); značku inej aktualizácie ním nikdy neodstráni.
+  programu); značku inej aktualizácie ním nikdy neodstráni. Značka, ktorá tam je a nedá sa prečítať, sa nepovažuje za
+  dokončenú aktualizáciu (4.11.0): ostane a pozrie sa na ňu znova. Stav, ktorý sa nepodarilo zapísať do
+  `update-status.json`, sa zapíše pri ďalšom pohľade.
 * **Do potvrdenia DENIS nespúšťa sám od seba žiadnu automatickú reakciu** (pozastavenie (b), pozri
   [Nikdy uprostred vynucovacej akcie](#nikdy-uprostred-vynucovacej-akcie)); uvoľnenia a vypršania
   bežia a človek môže naďalej blokovať, pokiaľ by návrat z aktualizácie nevrátil databázu z jej kópie (vtedy
@@ -369,6 +400,22 @@ databáze, takže oba uzly ju nikdy nemôžu začať naraz. Toto poradie pokrýv
 Agenti zákazníka sa ním riadia rovnako ako vlastní agenti inštalácie, kým administrátor zákazníka neuloží vo svojej
 konzole vlastný režim; jeho uložený režim vždy platí a konzola ukazuje, ktorý režim sa dedí, kým nie je uložený žiadny.
 
+## Povýšenie na 4.11
+
+* **Najprv si urobte zálohu.** Databáza dostane dve nové tabuľky (schéma 92). Na SQLite ju 4.6.0 a novšie stále
+  otvoria ([Návrat bez obnovy](#návrat-bez-obnovy-od-460)); na PostgreSQL ju staršia verzia odmietne, kým sa neurobia
+  kroky v [Prevádzke](operations.md#návrat-z-v92).
+* **MSP: najprv vlastná konzola, potom zákazníci a agenti.** Zákazník na 4.11.0 páruje iba s pozvánkou (`dml3.`) a iba
+  cez `https://`. `denis msp customer add` teraz vytvára pozvánku: skript, ktorý číta jeho výstup, nájde iný kód.
+  Existujúce prepojenia fungujú ďalej ([Správa cez MSP](msp-management.md)).
+* **MSP s Plným prístupom môže čítať uložené [konfiguračné súbory](config-files.md)** aj s heslami v nich.
+* **Agenti:** aktualizujte aj ich, aby ich lokality dostali rozpoznávanie DNS a ostatných protokolov podľa obsahu a
+  sledovanie tichých cieľov.
+* **Skóre EPSS už neprichádza s DENIS.** Do prvého denného stiahnutia žiadne nie je
+  ([podrobnosti](detection-rules.md#verzie-softvéru-koniec-podpory-a-známe-zneužitia)).
+* **Vypnuté, kým to nezapnete:** pravidlo `bittorrent_use`, [tiché ciele](quiet-targets.md) (experimentálne) a
+  [šifrované zálohy](operations.md#zálohovanie-a-obnova).
+
 ## Povýšenie na 4.4
 
 Pred aktualizáciou zálohujte databázu DENIS a súbor `secrets.key`; aktualizácia robí aj vlastnú zálohu, ale urobte si
@@ -457,7 +504,8 @@ produkčnú inštaláciu:
 
 ## Známe obmedzenia vo 4.3.0
 
-Čo 4.3.0 nerobí alebo nepreukázala, aby vás tu nič neprekvapilo:
+Čo 4.3.0 nerobila alebo čo nemala preukázané. Neskoršie verzie viaceré z toho zmenili (konektor Cisco Catalyst 9800 a
+deklarované adresné priestory prišli napríklad so 4.4); čo platí teraz, hovorí stránka každej funkcie.
 
 * **Nie je vo 4.3.0:** Cisco Catalyst 9800 a iné bezdrôtové controllery (číta sa len UniFi a Meraki); adresné priestory
   a VRF (tá istá adresa v dvoch smerovacích doménach: *Oddelené siete* pokrývajú len záznamové rozhrania a hardvérová
@@ -672,4 +720,4 @@ Vysvetlenia, ktoré sa kedysi tlačili na obrazovkách konzoly. Konzola ukazuje 
 
 * Agenti v iných sieťach sú samostatné programy. Kým tu nezvolíte režim, riadia sa automatickými bezpečnostnými aktualizáciami tohto mastera: pri zapnutých sa agent v rade verzií tohto mastera privedie na jeho verziu; pri vypnutých sa im nič nestane, kým pre agenta v časti Lokality nestlačíte Aktualizácia. Agent sa vždy privedie na verziu tohto mastera, nikdy za ňu, a pred akoukoľvek inštaláciou sám kontroluje podpis každého vydania.
 
-<!-- source-sha256: eb40d496bbb9a07268046bf59796f5dd684e9598ccdd464168e9c4032e765973 -->
+<!-- source-sha256: f013a9a5813a87243a5ea4725d78ca5cf316137a34e71327f2cbb8660e2c0f51 -->

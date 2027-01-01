@@ -155,14 +155,16 @@ ocupa como máximo 32 KiB (la respuesta entera, que lo lleva dos veces, 80 KiB).
 termina en la última fila que cabe y dice `truncated: true` con un cursor para la página siguiente; las filas nunca se
 descartan en silencio. `list_alerts` pagina por hora e identificador (el `before_id` de la ruta, 4.9.0), así que sigue
 a través de un segundo que contenga más de 1000 alertas; `truncated: true` sin cursor queda para el caso de que la
-propia ruta corte una lectura (acote la pregunta con `since`, `until`, `kind` o `device_id`). Un cursor está ligado a
-su herramienta, sus argumentos y su token, y caduca cuando DENIS se reinicia o el par conmuta («empiece de nuevo»).
+propia ruta corte una lectura (acote la pregunta con `since`, `until`, `kind` o `device_id`). Un texto de más de 128
+caracteres se corta y termina en `…`; su fila lleva entonces `shortened: true`. Un cursor está ligado a su
+herramienta, sus argumentos y su token, y caduca cuando DENIS se reinicia o el par conmuta («empiece de nuevo»).
 
 ## Qué no está disponible nunca
 
 Ninguna escritura de ningún tipo (ni siquiera reconocer una alerta), ninguna acción, aplicación, aprobación, liberación,
 cambio de puerto ni bloqueo, ninguna decisión de Autopilot, ningún ajuste, usuario ni token, ningún registro de
-auditoría ni registro de llamadas, ninguna exportación, copia de seguridad, informe ni métrica, nada a nivel de paquete
+auditoría ni registro de llamadas, ninguna exportación, copia de seguridad, informe ni métrica, ningún archivo de
+configuración guardado ni lista de ellos, nada a nivel de paquete
 ni registros de flujo, ninguna ruta de IA, ninguna vista propia de una persona, nada entre clientes, nada que obtenga
 una dirección ni envíe nada a ninguna parte.
 
@@ -274,4 +276,4 @@ Todo esto, escrito aquí con sus pruebas: una persona lo ha usado con dos client
 corpus de inyección se ha ejecutado a través de un cliente real y está escrito lo que hizo el modelo; la revisión de
 seguridad no encontró nada abierto; y se ha usado una versión con él activado.
 
-<!-- source-sha256: d2d1634032985b281f4f9d50e9d77591cbaddf1becb9652b5245d64a8e04715b -->
+<!-- source-sha256: bfefe20bd1ad34d6fa5a7012d725b660d5f3e7043049ec167365bb3acc2db68c -->

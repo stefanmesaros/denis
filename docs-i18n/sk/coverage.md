@@ -26,7 +26,7 @@ karte zdroja). Čo bolo skontrolované a voči čomu, je v časti [čo bolo over
 |---|---|---|---|---|
 | **MDM** | Intune, Jamf Pro | existuje a je čerstvý | Intune ho hlási ako nevyhovujúci (zariadenie, ktoré Intune ešte neposúdil alebo ktoré má dobu odkladu, sa nepočíta) | počítače, notebooky, mini PC, tenké klienty, telefóny, tablety |
 | **Adresárová služba** | Entra ID, Active Directory | existuje a je čerstvý | záznam v Entra je iba *registrovaný*, nie pripojený (joined) | počítače, notebooky, mini PC, tenké klienty, servery, virtuálne stroje, databázové servery, hypervízory |
-| **Skenovanie zraniteľností** | Nessus / Tenable.io | skener má nedávny sken adresy zariadenia | najnovší sken je starší ako limit (predvolene 30 dní) | každé zariadenie s adresou okrem priemyselných zariadení (nižšie) |
+| **Skenovanie zraniteľností** | Nessus / Tenable.io | skener má nedávny sken adresy zariadenia, aj taký, ktorý nič nenašiel (4.11.0) | najnovší sken je starší ako limit (predvolene 30 dní) | každé zariadenie s adresou okrem priemyselných zariadení (nižšie) |
 | **Ochrana koncových zariadení (EDR)** | Microsoft Defender for Endpoint | existuje, je čerstvý a zariadenie je pripojené do služby (onboarded) | senzor nie je aktívny | počítače, notebooky, mini PC, tenké klienty, servery, virtuálne stroje, databázové servery |
 
 Cloudový inventár (Azure, AWS, GCP) sa zobrazuje ako kontext pri zariadení, ale nie je kontrolou. Vlastník
@@ -71,7 +71,7 @@ Posudzujú sa v tomto poradí; vyhráva prvý, ktorý platí.
 |---|---|
 | **nepoužiteľné** | kontrola sa na tento druh zariadenia nevzťahuje (kamera nemá MDM) |
 | **Vypnuté** | pre túto kontrolu nie je zapnutý žiadny nástroj alebo žiadny z nich nespravuje platformu tohto zariadenia |
-| **Neznáme** | každý zapnutý nástroj pre kontrolu je zastaraný (nič nesynchronizoval počas dvojnásobku svojho intervalu plus hodiny) alebo nikdy nesynchronizoval. Bunka hovorí, odkedy |
+| **Neznáme** | každý zapnutý nástroj pre kontrolu je zastaraný (nič nesynchronizoval počas dvojnásobku svojho intervalu plus hodiny) alebo nikdy nesynchronizoval. Bunka hovorí, odkedy. Pri skenovaní aj vtedy, keď skener zariadenie má, ale neuvádza dátum skenu (4.11.0): opätovný import toho istého výsledku z neho nedávny sken neurobí |
 | **Pokryté** | čerstvý nástroj má záznam, ktorý zodpovedá zariadeniu |
 | **S problémom** | pokryté, ale nástroj hovorí, že niečo nie je v poriadku (pozri tabuľku vyššie). Ak zodpovedá viac nástrojov (Intune a Jamf), vyhráva ktorékoľvek Pokryté |
 | **Vyňaté** | administrátor akceptoval riziko zistenia, ktoré by táto bunka vyvolala, takže bunka sa zobrazí takto a počíta sa samostatne |
@@ -163,8 +163,11 @@ zariadenie nie je opravené zariadenie. (Bez položky práce sa zistenie zariade
 nevidno, vyrieši ako predtým.) Od 4.5 tiež: položka práce kontrolovaná voči registru sa overí iba vtedy, keď je jej zariadenie online
 (offline zariadenie zostáva *čakajúce*, ako to už robila kontrola správania); od 4.10.1 sa kontrola správania pri kontakte
 s iným miestnym zariadením overí iba vtedy, keď DENIS za posledný deň zaznamenal prevádzku zariadenia s miestnymi zariadeniami,
-lebo prevádzka do internetu o tom nič nehovorí; čítanie bannera, ktoré nič neprinesie, kým
-je port s bannerom stále otvorený (vypršanie času), ponechá predtým prečítané bannery, takže `eol_software`, `kev_software`
+lebo prevádzka do internetu o tom nič nehovorí; od 4.11.0 sa do dní kontroly správania počíta iba čas, keď bolo
+zariadenie online a DENIS zaznamenával jeho prevádzku, a opätovný sken adresy, ktorú zariadenie už nemá, nič
+nedokazuje (zopakuje sa na novej); čítanie bannera, ktoré nič neprinesie, kým
+je port s bannerom stále otvorený (vypršanie času), ponechá predtým prečítané bannery, takže `eol_software`,
+`kev_software`, `ai_server_open`
 a podobné sa pri neúspešnom čítaní nevyriešia; a zariadenie s viacerými známymi zneužívanými CVE má jednu inštanciu `kev_software`
 pre každé CVE (každá sa otvára a opravuje samostatne; inštancie z verzie 4.4 a starších, jedna na zariadenie, sa raz vyriešia a
 na ich mieste sa otvoria inštancie podľa CVE). Údaj „od“ na stránke Zistenia je začiatok najstaršej otvorenej inštancie daného
@@ -236,4 +239,4 @@ Koncové body sú uvedené v [referencii API](api.md): `GET /api/coverage`,
 `GET /api/posture`, `POST /api/posture/sample` a koncové body cieľov pod `/api/posture/goals`.
 Detekčné zistenia sú uvedené v [Pravidlách detekcie](detection-rules.md).
 
-<!-- source-sha256: 9cc891e37099a3bca27d724298033c5f1e7fc207f2e9ad27247075d69bbf3a1e -->
+<!-- source-sha256: cd5cf80f70ccfbc831f6e41c9da3059fa39adfe35e2f83bff439d93c04e02a9f -->

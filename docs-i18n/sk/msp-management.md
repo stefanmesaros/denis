@@ -94,13 +94,16 @@ DENIS vášho MSP vytvorí kód `dml3.`, pokiaľ váš master neohlásil DENIS s
 `dml2.` (4.10.0; predtým zákazník, ktorého verzia nebola známa, dostal `dml2.`). Keď sa tento master raz spároval s
 MSP kódom `dml3.`, starší kód (`dml2.` alebo kód spojenia `dml1.`) toho istého MSP alebo pre to isté spojenie sa tu
 odmietne (`code_downgrade`), aj po Odpojiť a po spárovaní s iným MSP (tento master si pamätá svojich posledných 32
-takých párovaní) a konzola MSP vám ho nevytvorí. **DENIS nainštalovaný s 4.10.1 alebo novšou sa spáruje iba kódom
-`dml3.`**: starší kód sa odmietne s `code_too_old`, v konzole aj zo shellu; inštalácia, ktorá tu bola predtým, staršie
-kódy prijíma ďalej. DENIS starší než 4.6.2 nedokáže kód `dml3.` overiť: jeho konzola povie, že kód nie je platný
+takých párovaní) a konzola MSP vám ho nevytvorí. **Od 4.11.0 sa DENIS spáruje iba kódom `dml3.`** (v 4.10.1 to platilo
+pre nové inštalácie): starší kód sa odmietne s `code_too_old`, v konzole aj zo shellu. Spojenie, ktoré takým kódom
+vzniklo, funguje ďalej. **Takisto od 4.11.0 nejde žiadne nové spojenie na obyčajnú adresu `http://`**
+(`msp_link_plain_http`, okrem tohto počítača), ani s `--allow-plain-http`; staršie také spojenie funguje ďalej a Stav
+vás požiada o nové spárovanie. DENIS starší než 4.6.2 nedokáže kód `dml3.` overiť: jeho konzola povie, že kód nie je
+platný
 (alebo ho pri otvorení ako odkaz nezachytí). Od 4.6.2 sa na kód novšej verzie, než akú tento DENIS pozná, odpovie
 *Aktualizujte DENIS, aby ste sa mohli spárovať s týmto kódom* (`newer_code`).
 
-**Kódom spojenia (`dml1.`; iba na inštalácii spred 4.10.1).**
+**Kódom spojenia (`dml1.`; iba na DENIS staršom než 4.11.0, ktorý bol nainštalovaný pred 4.10.1).**
 
 1. Váš MSP vám dá **kód spojenia** (začína `dml1.`) a po telefóne alebo osobne vám povie **odtlačok jeho kľúča**.
 2. V konzole otvorte **Nastavenia, MSP**, vložte kód a stlačte *Skontrolovať kód*. Stránka ukáže názov MSP, jeho adresu
@@ -130,7 +133,7 @@ Vy vyberáte, čo smie MSP robiť. Rola, ktorú MSP dá technikovi na svojej str
 | Vypnuté | Nič. Aj zrkadlo zariadení a upozornení (riadené spojením, 4.10.0, alebo spustené s `--report-to`) sa zastaví, kým je úroveň Vypnuté (4.6.2), a čo sa stane, kým je Vypnuté, sa neskôr nikdy nepošle. |
 | Iba na čítanie | Pozerať sa na všetko, čo ukazuje konzola, okrem účtov, tokenov API a agentov a politiky prihlasovania (4.10.1). Voliteľne len na niektoré z vašich vzdialených lokalít. |
 | Čítanie a zápis (`configure`) | Aj vidieť účty a tokeny (nikdy nie tajomstvo) a meniť pravidlá, politiky, zóny, integrácie, upozornenia, incidenty, reporty, retenciu, kanály notifikácií, nastavenia vašich lokalít a režim aktualizácie vašich agentov. Tajomstvá sa dajú zapísať, ale nikdy čítať. |
-| Plný prístup | Aj spravovať používateľov, ktorí nie sú administrátori, **vytvárať administrátorov**, vydávať tokeny agentov, **reštartovať a aktualizovať tento master** a, len pre akcie, ktoré zaškrtnete, vynucovanie. Každá z nich vyžaduje u MSP dôkaz druhého faktora z posledných 10 minút. |
+| Plný prístup | Aj spravovať používateľov, ktorí nie sú administrátori, **vytvárať administrátorov**, vydávať tokeny agentov, **reštartovať a aktualizovať tento master**, **čítať, ukladať a odstraňovať uložené [konfiguračné súbory](config-files.md) vašich sieťových prvkov aj s heslami v nich** (4.11.0) a, len pre akcie, ktoré zaškrtnete, vynucovanie. Každá z nich vyžaduje u MSP dôkaz druhého faktora z posledných 10 minút. |
 
 **Políčka vynucovania** (blokovať zariadenie, blokovať tok, karanténa, vypnúť port, ukončiť relácie) existujú len na
 Plnom prístupe a sú vypnuté, kým ich nezaškrtnete. MSP so zaškrtnutým políčkom môže odrezať zariadenia a prevádzku od
@@ -178,7 +181,9 @@ Vzdialene, na žiadnej úrovni (požiadavka sa odmietne skôr, než sa vykoná, 
    číta, a upravovať ich ostatné nastavenia. Karanténna VLAN prepínača a jeho
    označenie „otestované“ patria ku karanténe (4.10.1): ich zmena potrebuje Full so zaškrtnutou *karanténou* a čerstvý druhý
    faktor (`403`, `code` `msp_enforce`, alebo `401`, `code` `msp_stepup_required`).
-9. Čítať uložené tajomstvá ani presúvať tajomstvo medzi inštaláciami. To zahŕňa nasmerovanie integrácie na inú adresu pri
+9. Čítať uložené tajomstvá ani presúvať tajomstvo medzi inštaláciami. (Uložený [konfiguračný súbor](config-files.md) v
+   tomto zozname nie je: pri plnom prístupe si ho MSP môže stiahnuť, aj s každým heslom v ňom.) To zahŕňa nasmerovanie
+   integrácie na inú adresu pri
    ponechaní uloženého kľúča: lokálnu adresu poskytovateľa AI a adresu konektora treba poslať spolu so všetkými
    prihlasovacími údajmi znova, alebo to urobí administrátor u vás.
 10. Meniť, kam tento master posiela svoje údaje (`--report-to`, `--backup-upstream`), ani, od 4.10.1, komu sa e-mailom
@@ -299,8 +304,9 @@ urobí zhoda, ako často sa sťahuje. Zoznam sa u zákazníka stane **spravovan�
 je na zákazníkovi.**
 
 * **Súhlas je ten istý ako pre pravidlá** (*Pravidlá od vášho MSP*: *Nepovolené*, *Opýtať sa*, *Nové prevziať
-  hneď*). *Nepovolené* odmietne poslanie, aj ako kontrolu. *Opýtať sa* ho drží ako **ponuku** v Nastavenia, Zoznamy
-  hrozieb, ktorú administrátor zákazníka prijme alebo odmietne (technik s rolou administrátora ju môže len odmietnuť, presne ako pri pravidlách, a je to v auditnom zázname). Kým je súhlas *Nepovolené*, na ponuku,
+  hneď*). *Nepovolené* odmietne poslanie, aj ako kontrolu. *Opýtať sa* ho drží ako **ponuku** v Nastavenia, Dáta,
+  Zdroje zoznamov hrozieb, ktorú administrátor zákazníka prijme alebo odmietne (technik s rolou administrátora ju môže
+  len odmietnuť, presne ako pri pravidlách, a je to v auditnom zázname). Kým je súhlas *Nepovolené*, na ponuku,
   ktorá ešte čaká, sa cez spojenie neodpovedá; administrátor u zákazníka stále môže.
   *Nové prevziať hneď* prevezme **nové** zoznamy hneď (vypnuté); zmena zoznamu, ktorý má zákazník **zapnutý**, tiež čaká
   ako ponuka, ako nahradenie pravidla, takže sa v používanom zozname bez zákazníka nič nezmení.
@@ -350,7 +356,8 @@ zákazníkov, **Skontrolovať**, **Poslať**, **Vziať späť** alebo **Čo maj�
 Činy MSP sa ihneď oznamujú všetkým zapnutým kanálom notifikácií (filter skóre kanála ich neskryje) a zapisujú sa do
 auditného záznamu ako `msp.notified`: účet vytvorený alebo heslo obnovené zo strany MSP; zmena úrovne, políčok alebo
 obmedzenia lokalít (z ktorejkoľvek strany); požiadavka čakajúca na vaše schválenie; vynucovacia požiadavka, ktorá bola
-vykonaná. Každý z nich je vo zvončeku aj v auditnom zázname. Posielanie na kanály je obmedzené na päť na druh za desať
+vykonaná (od 4.11.0 nie plán ani požiadavka, ktorú DENIS odmietol). Každý z nich je vo zvončeku aj v auditnom zázname.
+Posielanie na kanály je obmedzené na päť na druh za desať
 minút: tie nad limit idú len do zvončeka, zložené do jedného riadka za desať minút („repeated n times“), a započítajú
 sa do ďalšej poslanej správy. Účet administrátora vytvorený MSP sa posiela vždy. Od 4.10.1 sa rovnako oznamuje aj
 účet, ktorý MSP povýšil, zapol alebo prepojil s jednotným prihlásením. Ak sa spojenie preruší, kým MSP vytvára účet,
@@ -418,6 +425,11 @@ ani jej poslednú kópiu). `GET /api/msp-link` má objekt `mirror` s `wanted`, `
 `state`, `reason`, `address` (len schéma, hostiteľ a port), `last_ok_at`, `last_try_at`, `last_devices`,
 `last_alerts`, `alerts_refused` (od 4.10.1: upozornenia, na ktoré MSP odpovedal, že ich neprijal, zvyčajne preto, že
 to zariadenie nemá), `error` a `choice` (`on`, `off`, `absent`); `PUT /api/msp-link/mirror` prijíma `{on, password}`.
+
+**Keď MSP nemá pre zariadenie miesto (4.11.0).** MSP vymenuje zariadenia, ktoré neprijal (limit zariadení alebo lokalít).
+DENIS zákazníka ich ponúka znova v každom cykle a číta kvôli tomu celý svoj zoznam zariadení. Ich upozornenia čakajú na
+zariadenie najviac deň (po reštarte sa počíta odznova) a potom sa započítajú do `alerts_refused`; upozornenia iných
+zariadení idú ďalej. Skončí sa to, keď sa u MSP uvoľní miesto.
 
 | `state` / `reason` | Čo to znamená |
 | --- | --- |
@@ -623,8 +635,9 @@ bežia v prehliadači vášho technika. DENIS preto odporúča podávať konzoly
 od vašej vlastnej konzoly (`portal.example` vedľa `denis.example`), s:
 
 * **wildcard certifikátom** pre `*.portal.example`. DENIS certifikáty nezískava. Buď dajte konzole certifikát, ktorého
-  mená obsahujú vlastnú adresu konzoly aj `*.portal.example` (`--tls-cert` a `--tls-key`, alebo *Nastavenia, Certifikát
-  HTTPS*; vygenerovaná lokálna CA pokrýva len vlastné mená konzoly), alebo ukončujte TLS v reverznom proxy, ktoré drží
+  mená obsahujú vlastnú adresu konzoly aj `*.portal.example` (`--tls-cert` a `--tls-key`, alebo *Nastavenia,
+  Prihlasovanie a zabezpečenie, Certifikát HTTPS*; vygenerovaná lokálna CA pokrýva len vlastné mená konzoly), alebo
+  ukončujte TLS v reverznom proxy, ktoré drží
   wildcard certifikát a preposiela pôvodnú hlavičku `Host` (pozri
   [Nasadenie](deployment.md#bezpečný-prístup-k-rozhraniu-https-je-predvolene-zapnuté));
 * **wildcard DNS záznamom** `*.portal.example` smerujúcim na tento listener;
@@ -743,7 +756,7 @@ Zo shellu s rovnakým účinkom:
 ```
 denis msp defaults set --ingest-url https://msp.example:9000 [--ca-sha256 <hex> --ca-url https://msp.example:8443]
 denis msp defaults show
-denis msp customer add acme --name "Acme" --host acme.portal.example --invite
+denis msp customer add acme --name "Acme" --host acme.portal.example
 denis msp customer invite acme [--replace] [--address https://denis.acme.example:8443] [--code dml3|dml2]
 denis msp customer list
 denis msp customer status acme
@@ -758,6 +771,11 @@ tenantovi ani vašej vlastnej konzole, ani po odstránení zákazníka (`portal_
 bežali v prehliadačoch vašich technikov. Ten istý zákazník si môže svoje meno vziať späť; zákazník, ktorý sa odstráni
 a pridá znova, je nový a potrebuje nové meno. Meno zákazníka, ktorý sa nikdy nepripojil, je znova voľné.
 
+`customer add` od 4.11.0 vytvorí pozvánku sám (`--invite` sa stále prijíma a nič nemení). Predtým vypísal starší kód
+spojenia `dml1.`, pokiaľ nebolo zadané `--invite`: skript, ktorý číta jeho výstup, teraz nájde kód `dml3.` a štyri
+slová. Ak už zákazník posiela cez `--report-to` a znova použijete jeho relay id, ten token sa nahradí, keď zákazník
+pozvánku prijme; dajte namiesto toho spojeniu správy vlastné id (`--relay-id acme-link`), aby fungovalo oboje.
+
 Oba vypíšu štyri slová, dlhý odtlačok, kód (a odkaz, keď je zadané `--address`).
 
 **Ktorý kód (4.6.2; 4.10.0).** Pozvánka je kód `dml3.`, ktorého štyri slová pokrývajú aj adresu v ňom, takže zákazník ju
@@ -769,18 +787,14 @@ dostane kód `dml3.`, povie, že kód nie je platný, alebo ho z odkazu nezachyt
 zmenil sa len jeho význam pre neznámu verziu. Kód `dml2.` sa odmietne pre zákazníka, ktorý vie overiť `dml3.`
 (`dml3_required`). Tabuľka zákazníkov ukazuje verziu poslednej pozvánky každého zákazníka.
 
-**Starší kód, stále dostupný.** Na stránke operátora (`/operator.html`), ako administrátor predvoleného tenanta s druhým
-faktorom potvrdeným v posledných 10 minútach: *Spravovať vašich zákazníkov, Pridať zákazníka*; alebo zo shellu:
-
-```
-denis msp customer add acme --name "Acme" --host acme.portal.example --url https://msp.example:9000
-```
-
-Oba vypíšu **kód spojenia** raz a **odtlačok kľúča**. Kód dajte administrátorovi zákazníka (obsahuje tajomstvo) a
-**odtlačok mu prečítajte po telefóne alebo osobne**: porovná ho pred spárovaním. `--ca-sha256` uvádza súkromnú CA, ktorej
-musia zákazníci dôverovať; adresa, ktorá ju zverejňuje, je uložené nastavenie *Adresy pre pozvánky*. Ak už zákazník posiela
-cez `--report-to` a znova použijete jeho relay id, nový kód sa nevytvorí (jeho token zostáva); dajte namiesto toho spojeniu
-správy vlastné id (`--relay-id acme-link`), aby si relay aj kanál ponechali svoj token.
+**Starší kód** je iba pre zákazníka s DENIS 4.10 alebo starším: od 4.11.0 sa zákazník páruje pozvánkou (`dml3.`) a
+tento kód odmietne. Na stránke operátora (`/operator.html`), ako administrátor predvoleného tenanta s druhým faktorom
+potvrdeným v posledných 10 minútach: *Spravovať vašich zákazníkov, Pridať zákazníka* (shell od 4.11.0 vytvára iba
+pozvánky). Ukáže **kód spojenia** raz a **odtlačok kľúča**. Kód dajte administrátorovi zákazníka (obsahuje tajomstvo)
+a **odtlačok mu prečítajte po telefóne alebo osobne**: porovná ho pred spárovaním. Tento kód nevie uviesť súkromnú CA:
+na to použite pozvánku (`dml2.` alebo `dml3.`). Ak už zákazník posiela cez `--report-to` a znova použijete jeho relay
+id, nový kód sa nevytvorí (jeho token zostáva); dajte namiesto toho spojeniu správy vlastné id (`acme-link`), aby si
+relay aj kanál ponechali svoj token.
 
 Potom dajte každému technikovi u zákazníka rolu (`denis msp customer grant alex acme editor`, alebo *Kto ho smie otvoriť*
 na stránke operátora): `viewer`, `editor` alebo `admin`. Rola len zužuje to, čo zákazník udelil.
@@ -881,7 +895,9 @@ používateľ. Vzdialená požiadavka sa nikdy nepovažuje za prichádzajúcu z 
 * Zákazníka, ktorý je offline, nemožno meniť a požiadavky sa neradia do frontu.
 * Konzoly zákazníkov sa nevnárajú: MSP nemôže spravovať zákazníka, ktorý je sám vzdialeným zákazníkom MSP, a reťazec
   predajcov nie je postavený.
-* Veľké nahrávania (nad 2 MiB) sa odmietajú: urobte ich vo vlastnej konzole zákazníka.
+* Veľké nahrávania (nad 2 MiB) sa odmietajú: urobte ich vo vlastnej konzole zákazníka. Jedinou výnimkou je, od 4.11.0
+  na oboch stranách, [konfiguračný súbor](config-files.md) do 8 MB (8 MiB), pre jedného zákazníka vždy iba jeden
+  naraz; pri staršom zákazníkovi sa odmietne s `413` a `code` `upload_needs_newer_customer`.
 * Jeden MSP na zákazníka a len predvolený tenant zákazníka.
 * Asistenti AI (MCP, experimentálny) nikdy nejdú cez kanál správy. Vlastný administrátor zákazníka zapne MCP a vytvorí
   token asistenta v konzole zákazníka; asistent číta jedného zákazníka na konverzáciu s tokenom tohto zákazníka. Technik
@@ -910,7 +926,9 @@ verzii). Zákazník starší než 4.1 správu nemá a naďalej posiela do zrkadl
   aktívneho uzla (potvrdenka dokazuje prijatie, nie že zmena bola vykonaná: pozri Vysoká dostupnosť).
 * Každá trasa konzoly zákazníka má triedu (Read, Configure, Admin, Enforce alebo Never); test úplnosti zhodí build, keď ju
   nejaká trasa nemá, a trasa bez nej sa za behu odmietne.
-* Zapečatené tajomstvá zákazníka nikdy neopustia: žiadne API ich nevracia.
+* Zapečatené tajomstvá zákazníka nikdy neopustia: žiadne API ich nevracia. Uložené [konfiguračné
+  súbory](config-files.md) zákazníka opustia, keď si niektorý stiahne technik s plným prístupom: každé stiahnutie
+  potrebuje druhý faktor z posledných 10 minút a je v auditnom zázname zákazníka skôr, než sa súbor odošle.
 * Ak sa niekto zmocní mastera MSP, môže útočník u každého zákazníka robiť, čo ten zákazník dovolil, kým je online a v
   rámci limitov rýchlosti, a každý čin sa objaví v auditnom zázname a bannere zákazníka. Zákazník sa môže lokálne odpojiť a
   zotaviť, pretože jeho administrátorov, pravidlá prihlásenia, auditný záznam a zálohy nemožno vzdialene zasiahnuť.
@@ -933,4 +951,4 @@ Pozri aj [Bezpečnosť](security.md#správa-msp) a [Nasadenie](deployment.md#msp
 | `denis msp-link mirror on\|off` | zákazník | Zrkadlo zariadení a upozornení u MSP (4.10.0) |
 | `denis run --no-msp-management` · `DENIS_NO_MSP_MANAGEMENT=1` | ktorýkoľvek | Vypnúť funkciu pre proces |
 
-<!-- source-sha256: 729f58654968559efb8520dcd9cdf80007ca167d1b0c6b6bd506b664a7cac193 -->
+<!-- source-sha256: c8414c2dcee76c91b4121d03d2de85eea9993e332e715fcf0d68c07f0cabf5a8 -->

@@ -79,7 +79,7 @@ En SmartConsole, retire primero el miembro de su grupo, elimine los objetos de h
 ## Límites
 
 * Solo IPv4.
-* Un cambio está en vigor solo después de la instalación, minutos más tarde. Elija un plazo de al menos varios minutos.
+* Un cambio está en vigor solo después de la instalación, minutos más tarde, y una liberación también. El cuadro Responder, el plan y la liberación lo dicen (4.11.0). Elija un plazo de al menos varios minutos.
 * El bloqueo de dispositivo y la cuarentena no hacen nada hasta que **su propia** regla se refiera al grupo.
 * Un bloqueo detiene las conexiones nuevas; las conexiones abiertas siguen abiertas. No detiene el tráfico dentro de una subred.
 * Las capas por encima de la capa de DENIS, las reglas heredadas y las reglas de otros paquetes de políticas no son visibles para DENIS.
@@ -149,4 +149,4 @@ Documentado a partir del código; no probado en un Management Server real.
   retirada del servicio) es «no determinable»: DENIS no sabe si todavía bloquea. La acción sigue abierta y nombra la
   puerta de enlace. Compruébela; si no bloquea, marque la acción como *Resuelto a mano*.
 
-<!-- source-sha256: f2e745eb226fae48d7ce56f36408d16bfbbcdba5922c7a468de06abbf9068171 -->
+<!-- source-sha256: cb66f9256bd056f2ace79dcec338da233adf856969ce1d9d16228a8b236f605f -->

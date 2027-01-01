@@ -23,7 +23,7 @@ Every release carries two SBOM files and one checksum file next to the programs:
 * On the fallback download host: `https://usedenis.com/releases/<version>/` (the same files, copied when the
   mirror is configured; the mirror is only a fallback, GitHub is the primary place).
 
-**Integrity.** The two programs lists are signed (`SHA256SUMS` and `SHA256SUMS.sig`, see [Updates](../updates.md)).
+**Integrity.** The list of programs is signed (`SHA256SUMS`, with `SHA256SUMS.sig` and, from 4.11.0, `SHA256SUMS.sig2`; see [Updates](../updates.md)).
 The SBOM files are **not** part of that signed list: the update mechanism treats every `denis-*` entry of the signed
 list as a program for a platform, so the SBOM files are checked with the separate `SBOM.sha256` instead, which is
 not signed with the release key. Download them from the release page over HTTPS, and compare with the checksum.
@@ -31,7 +31,7 @@ not signed with the release key. Download them from the release page over HTTPS,
 ## What is in it
 
 * **Every Rust crate** in `Cargo.lock`: name, exact version, licence expression, package URL (`pkg:cargo/...`),
-  project and repository URLs where the crate declares them, and the dependency edges between crates. About 450
+  project and repository URLs where the crate declares them, and the dependency edges between crates. About 410
   crates, for all supported platforms and all optional features together (so it can list a Windows-only or
   macOS-only crate that the Linux program does not contain: it describes the source release, not one binary).
 * **Components that are not Rust crates** and that the two static Linux programs
@@ -58,13 +58,13 @@ Any scanner that reads CycloneDX or SPDX works. Examples (install the scanner fr
 
 ```sh
 # Grype
-grype sbom:./denis-4.4.0.cdx.json
+grype sbom:./denis-4.11.0.cdx.json
 
 # Trivy
-trivy sbom ./denis-4.4.0.cdx.json
+trivy sbom ./denis-4.11.0.cdx.json
 
 # OSV-Scanner
-osv-scanner --sbom=denis-4.4.0.cdx.json
+osv-scanner --sbom=denis-4.11.0.cdx.json
 ```
 
 (Replace the version with the one you downloaded.) A hit is a crate version that matches an advisory. It is not

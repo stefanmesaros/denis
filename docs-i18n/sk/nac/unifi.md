@@ -159,8 +159,11 @@ Firewallové politiky konzoly dokážu porovnať **doménu** ako cieľ (zdokumen
 * **Port, za ktorý DENIS nevidí.** Ak v odpovedi kontroléra chýba tabuľka adries portu, zoznam zariadení lokality
   alebo samotný switch v tom zozname, port sa odmietne: DENIS nevie určiť, čo je za ním.
 * **Odpoveď bez zoznamu vlastných nastavení portov (port override).** DENIS tento zoznam zapisuje späť celý. Ak ho
-  kontrolér nepošle, plán to povie ako upozornenie na zaškrtnutie; ak chýba až pri vykonaní zmeny, nič sa nezapíše.
-  Uvoľnenie bez zoznamu zlyhá a dá sa skúsiť znova, pokiaľ samotný port už neukazuje iný profil.
+  kontrolér nepošle, akcia s portom sa vždy odmietne (`port_list_missing`, 4.11.0; predtým to bolo upozornenie na
+  zaškrtnutie), v pláne a znova tesne pred zápisom: nastavenia ostatných portov by sa stratili. Prázdny zoznam je
+  odpoveď a zapisuje sa doň. Uvoľnenie bez zoznamu povie, že DENIS nevie určiť, či je port stále taký, ako ho DENIS
+  nastavil; akcia zostáva v platnosti a dá sa uvoľniť znova, ručne alebo cez DENIS, keď kontrolér zoznam pošle.
+  Uvoľnenie sa skončí iba vtedy, keď samotný port už ukazuje iný profil, ako pri porte, ktorý niekto zmenil.
 * **Jeden zámok na konzolu a lokalitu** pre zoznam prepísaní portov, ako pre poradie firewallu: dve inštancie konektorov
   jednej lokality si nikdy neprekladajú čítanie a zápis.
 * **Vlastná cesta DENIS ku kontroléru.** Port, za ktorým je niektorá z vlastných hardvérových adries tohto stroja, je odmietnutý,
@@ -287,4 +290,4 @@ Konzola pod každým poľom ukazuje krátky riadok a za jeho (i) krátku poznám
 - **Povoliť DENIS vytvárať firewallové politiky na tejto konzole**: Predvolene vypnuté. Keď je zapnuté a DENIS sa prihlasuje API kľúčom, DENIS môže pridávať vlastné firewallové politiky (len blokovanie, s menom denis-... a označené DENIS managed), dať ich ako prvé v poradí ich dvojice zón a po skončení akcie ich znova zmazať. Povoľujúcu politiku nikdy nevytvára a nikdy nemení politiku, zónu ani sieť, ktorú nevytvoril. Nesprávne blokovanie môže odrezať prevádzku.
 - **Upozorniť ma, keď sa zmení konfigurácia poslaná do zariadenia (Experimentálne)** (4.6.0): Predvolene vypnuté. Len čítanie: každých 15 minút DENIS lokálnym účtom (nie API kľúčom) prečíta verziu konfigurácie, ktorú kontrolér dáva každému zariadeniu lokality, a povie, kedy sa zmenila konfigurácia poslaná do zariadenia. Uchováva len krátke odtlačky a počet zariadení, nikdy mená, adresy ani nastavenia. Verzia sa posúva aj po aktualizácii kontroléra alebo zariadenia. Pozri [Zmeny konfigurácie](../config-changes.md#unifi-konfigurácia-poslaná-do-zariadenia).
 
-<!-- source-sha256: 194b449e856c48a19d44d35ab72273f437d3c7e9ab66409dc5436cc2595e08ea -->
+<!-- source-sha256: 59471a769470ff2859dee9384a5ed5c8c005ffea62a50886c01308405c010309 -->

@@ -19,8 +19,9 @@ Wie sicher jede Aussage auf dieser Seite ist:
 ## Was es tut und was nicht
 
 * **Stufe 1: dass sich etwas geändert hat, nicht was.** Die Konsole sagt in jeder Ansicht „DENIS kann sagen, wann sich die
-  Konfiguration geändert hat, nicht was sich geändert hat.“ (verifiziert). Konfigurationen zu speichern und den Unterschied
-  zwischen zweien zu zeigen (Stufe 2) ist in 4.6.0 **nicht gebaut**.
+  Konfiguration geändert hat, nicht was sich geändert hat.“ (verifiziert). Konfigurationen von einem Gerät abzuholen
+  und den Unterschied zwischen zweien zu zeigen (Stufe 2) ist **nicht gebaut**. Ab 4.11.0 können Sie eine Datei
+  speichern, die Sie selbst gesichert haben: [Konfigurationsdateien](config-files.md).
 * **Kein Konfigurationstext, kein Befehl, kein Benutzername.** Nichts, was das Gerät über ein paar Zeitstempel hinaus sendet,
   wird gespeichert. Die Cisco-Verlaufstabelle, die auch den Benutzer einer Änderung nennt, wird nicht gelesen, weil ein
   Benutzername ein personenbezogenes Datum ist (verifiziert: Ein Ereignis enthält nur rohe Zeitstempelzahlen und ein Flag, das
@@ -486,4 +487,4 @@ RouterOS 7 anhand seines Verlaufs, ein UniFi-Controller teilweise anhand dessen,
 Omada-Controller anhand des Audit-Protokolls seines Standorts, siehe oben; RouterOS 6 wird nicht unterstützt) und eine
 Erkennungsregel „unerwartete Konfigurationsänderung“.
 
-<!-- source-sha256: 333ba9b723715729a504c51c897e2ddad33374b25afe2ab165c3a52224248a6b -->
+<!-- source-sha256: 6d1c531f8180e5613c1bd8f2eaac90c1af30a6bd31cf333855238c78f1033346 -->

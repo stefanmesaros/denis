@@ -73,8 +73,11 @@ different build).
 
 ## Installing a license
 
-A license is a small signed text file, two lines. The easiest way: **Settings → System → License** (an
-administrator), paste both lines in and save — it verifies immediately, no restart needed, and
+A license is a small signed text file: the license, its signature and, from 4.11.0, a second, post-quantum
+signature (SLH-DSA-SHA2-128s) on the third line. A file with two lines stays valid. The first signature decides: when the third line is there and
+does not verify, DENIS says so and the license still counts. DENIS before 4.11.0 reads the first two lines only, and its
+console refuses a longer text: paste just those two there. The easiest way: **Settings → System → License** (an
+administrator), paste the whole contents of the file in and save — it verifies immediately, no restart needed, and
 if it does not verify the page says why. This is what most installs should use.
 
 Alternatively, a file on disk works the same way, and takes effect at start-up:

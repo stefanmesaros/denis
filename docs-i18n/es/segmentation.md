@@ -58,8 +58,10 @@ segmentación: *CCTV*, por la etiqueta `cctv`»), para que ambas no se confundan
 ## Políticas: políticas de zona, listas de permitidos y sus reglas de TI y OT
 
 Una **política** es de uno de cuatro tipos, todos guardados en la misma tabla con revisiones de concurrencia optimista e
-historial de solo anexado (así, «política 17 en la revisión 3» es una cita duradera, y toda edición, borrado o
-restauración se deshace con un clic). Desde 4.5 una zona no se puede borrar mientras alguna política la nombre, esté
+historial de solo anexado (así, «política 17 en la revisión 3» es una cita duradera, y toda edición o restauración se
+puede revertir desde su historial; un borrado, con *Deshacer* en el mensaje que le sigue, 4.11.0, o más tarde con
+`POST /api/zones/{id}/restore` o `/api/policies/{id}/restore`. Una política restaurada solo notifica hasta que usted
+vuelva a fijar su respuesta). Desde 4.5 una zona no se puede borrar mientras alguna política la nombre, esté
 activada o no (409):
 
 * **`zone_rule`**: «el tráfico de la zona A a la zona B está permitido / denegado», opcionalmente solo para los servicios
@@ -67,8 +69,9 @@ activada o no (409):
   transporte). Se permite `any` en un lado. `bidirectional: true` cubre ambos sentidos con una sola
   regla.
 * **`allow_list`**: «estos dispositivos hablan **solo** con estos pares y servicios»: el caso de las cámaras hacia el
-  grabador, y lo que *congelar el comportamiento de un dispositivo* (una adición prevista, vea «Lo que aún no está
-  construido» abajo) acabará generando. Los pares pueden ser un dispositivo, tipo, etiqueta, CIDR, zona (incluida
+  grabador, y lo que genera [congelar el comportamiento de un
+  dispositivo](#congelar-el-comportamiento-observado-de-un-dispositivo). Los pares pueden ser un dispositivo, tipo,
+  etiqueta, CIDR, zona (incluida
   una pseudozona), `public`, `private` o `any`; cada entrada puede exigir además un **rol** (el sujeto abrió la conexión,
   la abrió el par, o cualquiera), que solo se comprueba cuando el sentido de la arista está confirmado.
 * **`it_watch` / `ot_watch`**: sus reglas de TI y OT existentes, **trasladadas literalmente** con exactamente la misma
@@ -242,8 +245,9 @@ evidencia de cumplimiento; una regla de denegación o un valor predeterminado de
 ventana elegida), *nada observado* (vacía: sin regla y sin tráfico) o **sin cobertura** (gris rayado).
 
 **Sin cobertura es el único estado que conviene leer con atención.** El tráfico local ↔ local distinto de los protocolos
-industriales decodificados solo es visible donde está activada la contabilidad este-oeste (Ajustes → Interfaces de
-captura; desactivada de forma predeterminada). Un par de zonas del mismo sitio cuya única evidencia posible es el tráfico
+industriales decodificados solo es visible donde está activada la contabilidad este-oeste (Ajustes → Captura →
+Interfaz de red; desactivada de forma predeterminada). Un par de zonas del mismo sitio cuya única evidencia posible es
+el tráfico
 este-oeste, y cuyo sitio no la tiene activada, muestra *sin cobertura* (nunca *nada observado* ni *denegado, nada
 observado*) porque DENIS realmente no tiene evidencia en ningún sentido. La cabecera de la matriz lo dice en palabras
 claras siempre que algún sitio no esté cubierto. Una ventana cuenta como cubierta solo cuando ese tráfico se registró
@@ -263,7 +267,8 @@ El selector de ventana (1/7/30 días) y el razonamiento anterior sobre cobertura
 completa y al panel de una celda.
 
 Desde 4.5 cada celda conserva las aristas **vistas más recientemente** (hasta 200), y de las infracciones y las aristas sin
-revisar las 200 más recientes de cada una, de modo que el estado de una celda en cualquier ventana es el que da el
+revisar las 200 más recientes de cada una, desde la 4.11.0 para cada par de sitios por separado, de modo que el estado
+de una celda en cualquier ventana, y para quien lee un solo sitio, es el que da el
 recorrido completo: una arista antigua, de número bajo, que sigue activa hoy nunca queda desplazada por filas más nuevas.
 La respuesta lleva `truncated: true` cuando el recorrido se detuvo en su límite (2 000 000 de aristas) y no se miraron las
 aristas más antiguas.
@@ -372,4 +377,4 @@ Las zonas y políticas no bloquean nada por sí solas. Alimentan el bloqueo de d
   infraestructura de red, y toda acción automática tiene un límite de tiempo y se audita. Vea
   [Aplicación, automatización](enforcement.md#automatización).
 
-<!-- source-sha256: 5ebd6488cbf0a02b8bd3be15a8b993b95281c8c829d829c64cc16b2f5a27ead7 -->
+<!-- source-sha256: f5497ccf9650d49c9b70fe2d9f50d59279d4cd9e8fa859fde3b53bbaeabb1573 -->

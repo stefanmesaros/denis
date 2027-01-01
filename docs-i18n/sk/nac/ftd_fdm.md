@@ -90,7 +90,7 @@ V FDM v *Objects → Networks* (filtrujte podľa `denis-`) najprv odstráňte č
 ## Obmedzenia
 
 * Len IPv4.
-* Zmena platí až po nasadení, o niekoľko minút. Časový limit akcie začína, keď sa nasadenie dokončí, takže krátky limit je stále skutočný, ale zvoľte aspoň niekoľko minút.
+* Zmena platí až po nasadení, o niekoľko minút, a uvoľnenie tiež. Dialóg Reagovať, plán aj uvoľnenie to hovoria (4.11.0). Časový limit akcie začína, keď sa nasadenie dokončí, takže krátky limit je stále skutočný, ale zvoľte aspoň niekoľko minút.
 * Zablokovanie zariadenia a karanténa nerobia nič, kým na skupinu neodkazuje **vaše vlastné** prístupové pravidlo.
 * Pravidlo toku zastaví nové spojenia; otvorené spojenia zostávajú otvorené. Nezastaví prevádzku vnútri jednej podsiete.
 
@@ -145,4 +145,4 @@ Zdokumentované z kódu; na FTD nevyskúšané.
 * **Odstránenie, ktoré nie je nasadené, nie je „preč“.** Kým odstránenie blokovania čaká na nasadenie alebo DENIS
   nevie prečítať čakajúce zmeny, kontrola odpovedá „nevie určiť“: firewall môže blokovanie stále vynucovať.
 
-<!-- source-sha256: 802321e905b3654363536bc7ab8e5c44c64b3eafbb9901712b184e4dba0cdbbc -->
+<!-- source-sha256: 4e641c46de1c435c2a52f8ed8c6eb420235c8b9f6b0f1033dd381d345a64e041 -->

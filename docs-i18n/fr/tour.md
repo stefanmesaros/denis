@@ -26,7 +26,7 @@ Expérimental) et, quand la [comptabilité RADIUS](radius-accounting.md) est con
 
 ## Vue MSP (facultative)
 
-Désactivée par défaut. Un administrateur l’active sous **Réglages → Image de marque et MSP → Vue MSP** pour les installations qui
+Désactivée par défaut. Un administrateur l’active sous **Réglages → Personnalisation → Vue MSP** pour les installations qui
 gèrent plus de quelques sites : un MSP avec plusieurs clients, ou une entreprise avec plusieurs
 agences. Une ligne par site (le réseau local et chaque agent distant que vous pouvez voir, dans le respect de votre
 propre accès aux sites) : état en ligne, nombre d’appareils, alertes ouvertes par gravité, heure du dernier rapport. Cliquez sur une
@@ -70,7 +70,8 @@ ou décrire ce qui est réellement là. Une bannière jaune apparaît pendant qu
 quand des données de démonstration sont chargées ou qu’une mise à jour est disponible.
 
 Le menu de gauche liste *Tableau de bord* (avec *Assistant de configuration* au-dessus tant qu’il n’est pas marqué terminé, et *Vue MSP* sur la console d’un MSP),
-*Appareils* (les vues *Sur le réseau* et *Prévu*), *Alertes*, *Incidents*, *Constats* (Constats, Couverture, Posture) et *Réseau* (Carte, Équipements, Adresses, Contrôles de service,
+*Appareils* (les vues *Sur le réseau* et *Prévu*), *Alertes*, *Incidents*, *Constats* (Constats, Ordre de travail,
+Couverture, Posture) et *Réseau* (Carte, Équipements, Adresses, Contrôles de service,
 Connexions, Messages de journal, Modifications de configuration, Réponse, Configuration du réseau ; le nombre à côté de *Réseau* est le nombre de réponses que DENIS a en vigueur), puis les groupes
 *Enregistrements* (Trafic, Événements, Journal d'audit), *Segmentation* (Zones, OT), *Gouvernance* (Conformité, Rapports, Logiciels, Services d'IA) et *Gérer* (Règles, Sites, Utilisateurs, Santé,
 Réglages ; les canaux d’alerte sont sous *Réglages → Notifications*). Le bouton en haut du menu (et le bouton ☰ de l’en-tête) le réduit à un
@@ -88,7 +89,9 @@ avec *N autres avis* qui ouvre le reste. La ligne qui explique alerte, incident 
 
 ## Tableau de bord
 
-![Le Tableau de bord sur les données de démonstration (capture de la 4.9 ; refaite à la phase F) : le menu de gauche avec le groupe Enregistrements (Trafic, Événements, Journal d’audit), les comptages d’incidents ouverts, d’alertes ouvertes et d’appareils, ce qui demande de l’attention, les principales expositions et les tendances](../../docs/img/dashboard.png)
+![Le Tableau de bord sur les données de démonstration : le menu de gauche avec le groupe Enregistrements (Trafic,
+Événements, Journal d’audit), les comptages d’incidents ouverts, d’alertes ouvertes et d’appareils, ce qui demande de
+l’attention, les principales expositions et les tendances](../../docs/img/dashboard.png)
 
 L’écran d’accueil, et la première chose que vous voyez après la connexion. Il répond, de haut en bas : quelque chose a-t-il besoin de moi
 maintenant, quoi, et qu’a fait ce réseau. Tout est sur la page ; seules les Tendances sont repliées sur un
@@ -338,12 +341,19 @@ garanties qui expirent. Les appareils ayant le même problème sont regroupés, 
 Les constats sur les versions logicielles (fin de support, plage activement exploitée) listent, par appareil, le produit, la version
 lue dans sa bannière et ce que cela signifie ([détails](detection-rules.md#versions-de-logiciels--fin-de-support-et-exploits-connus)).
 
-Chaque constat a deux boutons. **Vérifier la correction** regarde de nouveau : DENIS analyse les appareils tout de suite et vous dit, appareil par
-appareil, si le problème a disparu. **Accept risk…** (administrateurs) enregistre la décision de vivre avec, avec un
+Chaque constat a deux boutons. **Vérifier à nouveau** (éditeurs et administrateurs) regarde de nouveau : DENIS analyse
+les appareils tout de suite et vous dit, appareil par
+appareil, si le problème a disparu. **Accepter ce risque…** (administrateurs) enregistre la décision de vivre avec, avec un
 motif et, généralement, une date de fin ; l’appareil quitte le constat et apparaît sous **Risques acceptés** ci-dessous, avec qui
 l’a accepté et pourquoi ([détails](detection-rules.md#vérifier-une-correction-et-accepter-un-risque)).
 
 ![Risques acceptés](../../docs/img/accepted-risks.png)
+
+**Ordre de travail** (4.11.0), la deuxième vue de la page, trie ce qui est ouvert en quatre files : *À corriger
+d’abord*, *Vérifier*, *À planifier* et *Correction à confirmer*. Chaque ligne dit pourquoi elle est là où elle est, et
+les appareils qu’une seule modification corrigerait sont sur une même ligne ([comment les files sont
+décidées](concepts.md#ordre-de-travail)). **Couverture** et **Posture** sont décrites dans [Couverture des contrôles
+et historique de la posture](coverage.md).
 
 ## Règles
 
@@ -397,7 +407,10 @@ statut se trouve dans l’API (`not_applicable`, et `not_applicable: true` sur u
 
 ## Réseau
 
-*Réseau* est un groupe du menu de gauche avec neuf pages : **Carte**, **Équipements**, **Adresses**, **Contrôles de service**, **Connexions**, **Messages de journal**, **Modifications de configuration**, **Réponse** et **Configuration du réseau** ([Contrôles de service](service-checks.md), [comptabilité RADIUS](radius-accounting.md) et [Modifications de configuration](config-changes.md) décrivent les trois pages de la 4.6.0).
+*Réseau* est un groupe du menu de gauche avec neuf pages : **Carte**, **Équipements**, **Adresses**, **Contrôles de
+service**, **Connexions**, **Messages de journal**, **Modifications de configuration**, **Réponse** et **Configuration
+du réseau** ([Contrôles de service](service-checks.md), [comptabilité RADIUS](radius-accounting.md) et [Modifications
+de configuration](config-changes.md) en décrivent trois).
 
 **Carte** dessine vos équipements (commutateurs, pare-feu, routeurs, points d’accès, contrôleurs) avec les câbles entre eux, le côté
 Internet en haut, et les appareils sous chaque port de commutateur ou point d’accès ; à partir de 40 appareils sur un site, ils sont regroupés en une boîte que vous pouvez ouvrir.
@@ -417,7 +430,9 @@ Au clavier, atteignez une boîte avec Tab et appuyez sur Entrée pour la sélect
 **Équipements** est un tableau : chaque commutateur que DENIS lit et chaque pare-feu, contrôleur ou plateforme cloud par lequel il agit, avec son état
 en toutes lettres, quand il a été lu pour la dernière fois et ce que DENIS peut en faire. Ouvrez une ligne pour les ports sous forme de grille ; une ligne de contrôleur (UniFi, Meraki)
 s’ouvre sur les points d’accès et commutateurs qu’il gère, en lecture seule, avec le nombre de clients que chacun porte. L’étiquette *Expérimental* marque un
-produit à travers lequel DENIS ne peut pas encore agir sans les réglages de labo ([ce qui a été vérifié](nac/validation.md)).
+produit à travers lequel DENIS ne peut pas encore agir sans les réglages de labo ([ce qui a été
+vérifié](nac/validation.md)). Un administrateur de toute l’installation peut y conserver, chiffrés, les fichiers de
+configuration d’un équipement (**Fichiers de configuration…**, 4.11.0 ; [détails](config-files.md)).
 
 ![Équipements](../../docs/img/equipment.png)
 
@@ -442,7 +457,6 @@ reprise plus tard. Un connecteur dont le test n’a pas pu l’essayer réelleme
 d'écriture* en attente de vous : DENIS ne peut pas encore agir à travers lui. Rien n’est écrit sur l’équipement avant que vous n’appuyiez sur un bouton qui lui est propre, et l’essai à blanc ne fait que demander ce qui est possible.
 
 ![La configuration en sept étapes](../../docs/img/network-setup.png)
-
 
 **Réponse** commence par une bande : si l’application des mesures est activée, la limite horaire, ce que votre compte peut faire et si les actions expérimentales
 sont autorisées. En dessous se trouvent toutes les réponses en vigueur (*Actuellement bloqué par DENIS*, avec **Lever**, **Prolonger** et **Détails**), les
@@ -519,7 +533,9 @@ service, votre décision, les jours, les heures de la journée en mots (avec une
 « non enregistré (l’aperçu de l’usage de l’IA est désactivé) » avec un lien vers *Réglages → Données*, et Trafic ne montre rien. Un appareil qui a répondu comme un
 serveur d’IA (Ollama, par exemple) a aussi la carte **Serveur d'IA sur cet appareil** dans Vue d'ensemble : le service, **✓ confirmé par sa
 réponse** ou **≈ (supposition d’après le port)** et, quand Internet l’a atteint, le constat issu de l’alerte ouverte avec un lien vers l’alerte (DENIS
-ne modifie pas le serveur). Le **Tableau de bord** a une carte **L'IA sur votre réseau** (troisième carte de la dernière rangée) seulement quand l’aperçu
+ne modifie pas le serveur). Un serveur confirmé est aussi un [constat](detection-rules.md#serveurs-dia-comme-constats)
+(4.11.0). Le **Tableau de bord** a une carte **L'IA sur votre réseau** (troisième carte de la dernière rangée)
+seulement quand l’aperçu
 est activé : combien d’appareils ont utilisé combien de services d’IA cette semaine et, par service, **C'est bon** (administrateurs ; Autorisé pour tout le
 réseau, avec **Annuler**), *Vous avez dit que c'est bon*, *Vous avez dit non* ou *Pas encore décidé*, et **Afficher pour** les appareils d’une personne.
 
@@ -574,8 +590,9 @@ son entretien. **Enregistrement facultatif** liste les enregistrements désactiv
 (trafic est-ouest, DNS passif, surveillance des connexions Internet, listes livrées et aperçu de l’usage de l’IA, avec un lien vers le
 réglage).
 
-Les administrateurs voient aussi **Sauvegardes** : une sauvegarde automatique quotidienne de la base de données (garder les 7 plus récentes, ou la changer ou la
-désactiver), *Sauvegarder maintenant*, et une liste à **télécharger** ou supprimer. Voir [Exploitation](operations.md#sauvegarde-et-restauration).
+Les sauvegardes elles-mêmes (celle de chaque jour, *Sauvegarder maintenant*, la liste à télécharger ou à supprimer)
+sont sous *Réglages → Données → Sauvegardes* ([Exploitation](operations.md#sauvegarde-et-restauration)) ; cette page
+montre combien il y en a et l’âge de la plus récente.
 
 ## Sites
 
@@ -585,7 +602,8 @@ Le collecteur local et chaque **agent** distant qui rapporte à ce maître (conn
 administrateur émet et révoque ici un **jeton par agent**, et peut **supprimer un site** avec chaque
 appareil qu’il a rapporté (l’identifiant du site doit être saisi en retour pour confirmer ; depuis la 4.5, le jeton d’agent du site est révoqué avec lui, de sorte que
 l’agent en marche ne ramène pas le site à son prochain rapport, sauf si *Conserver le jeton d'agent* est coché). Chaque agent affiche
-sa version, **obsolète** quand elle est plus ancienne que le maître, le résultat de sa dernière mise à jour et, pour un administrateur,
+sa version, **obsolète** quand elle est plus ancienne que le maître, le résultat de sa dernière mise à jour, comment
+son dernier rapport a été chiffré (4.11.0) et, pour un administrateur,
 un bouton **Mise à jour** (et **Mettre à jour tous les obsolètes** au-dessus du tableau) ; la façon dont les agents sont mis à jour se règle sous *Réglages →
 Système → Mises à jour des agents distants* ([Mises à jour](updates.md#mettre-à-jour-les-agents-distants)). Voir
 [Déploiement](deployment.md#plusieurs-sites-agents).
@@ -657,8 +675,10 @@ ne peut pas dire, avec *Tester maintenant* ; en dessous, la liste des clients fo
 ajoutez un client avec une invitation et regardez-la attendre le client (*En attente du client (encore 23 h)*, les mots erronés
 essayés, *Appairé*), donnez l’accès aux techniciens, suspendez, retirez, définissez le domaine du portail et renouvelez la clé de signature.
 
-* **Système** : licence, mises à jour (vérifier, installer maintenant ou plus tard, inclure les préversions, et « Si GitHub est injoignable, essayer
-  usedenis.com »), la façon dont les agents distants sont mis à jour (manuellement par défaut, automatiquement, depuis Internet ou depuis ce
+* **Système** : licence, mises à jour (vérifier, installer maintenant ou plus tard, inclure les préversions, et « Si
+  GitHub est injoignable, essayer usedenis.com » ; le résultat de la seconde signature de la version, 4.11.0), la
+  façon dont les agents distants sont mis à jour (manuellement par défaut, automatiquement, depuis Internet ou depuis
+  ce
   maître), redémarrer / arrêter, et l’assistant de configuration (la page du premier démarrage, que vous pouvez rouvrir ici).
 * **Cet ordinateur** : la machine sur laquelle DENIS tourne, **Prendre soin de l'ordinateur** (l’assistant de l’hôte : son interrupteur,
   les mises à jour du système d’exploitation, les redémarrages, les processeurs que DENIS peut utiliser et les tâches de l’hôte ; Expérimental, désactivé par défaut,
@@ -668,14 +688,24 @@ essayés, *Appairé*), donnez l’accès aux techniciens, suspendez, retirez, d�
   HTTPS (téléchargez l’autorité de certification locale, ou utilisez le vôtre).
 * **Capture** : ce que DENIS voit : les interfaces de découverte et de miroir et l’écouteur des agents (sous *Avancé* : trafic est-ouest,
   DNS passif et Sampled Values IEC 61850, chacun désactivé par défaut), les paquets en double (comptés par défaut), les **Réseaux séparés**
-  (ci-dessous), les VLAN surveillés, les réseaux surveillés et le sondage actif, les certificats et pages web, le test de stabilité de la connexion, et
-  l’Intelligence réseau (GeoIP / DNS inversé) et, sous Linux, la carte **Méthode de capture et processus** (anneau AF_PACKET ou libpcap, combien de processus de capture par interface et, depuis la 4.9.0, les cœurs de processeur que les fils de capture peuvent utiliser ; voir [Déploiement](deployment.md#moteur-de-capture--lanneau-af_packet-sous-linux) et [Cœurs de processeur pour la capture](deployment.md#cœurs-de-processeur-pour-la-capture)). Les commutateurs et connecteurs sont sous *Réseau → Équipements*.
+  (ci-dessous), les VLAN surveillés, les réseaux surveillés et le sondage actif, les certificats et pages web, le test
+  de stabilité de la connexion, les **Cibles silencieuses** (4.11.0, expérimental, désactivé par défaut ;
+  [détails](quiet-targets.md)), l’Intelligence réseau (GeoIP / DNS inversé) et, sous Linux, la carte **Méthode de
+  capture et processus** (anneau AF_PACKET ou libpcap, combien de processus de capture par interface et, depuis la
+  4.9.0, les cœurs de processeur que les fils de capture peuvent utiliser ; voir
+  [Déploiement](deployment.md#moteur-de-capture--lanneau-af_packet-sous-linux) et [Cœurs de processeur pour la
+  capture](deployment.md#cœurs-de-processeur-pour-la-capture)). Les commutateurs et connecteurs sont sous *Réseau →
+  Équipements*.
 * **Politique de réponse** : ce que DENIS peut faire : l’interrupteur qui permet aux administrateurs de bloquer un appareil (désactivé par défaut), sa limite horaire,
   les réglages de labo pour les actions expérimentales et l’automatisation. Ce qui est en vigueur se trouve sous *Réseau → Réponse*
   ([détails](enforcement.md)).
-* **Données** : conservation des données, l’**espace pour les enregistrements de connexions** et la carte des **lignes de connexion** (l’interrupteur *Enregistrer chaque connexion*, la
+* **Données** : les sauvegardes, leur planification et leur chiffrement avec une phrase secrète (4.11.0 ;
+  [détails](operations.md#sauvegarde-et-restauration)), conservation des données, l’**espace pour les enregistrements
+  de connexions** et la carte des **lignes de connexion** (l’interrupteur *Enregistrer chaque connexion*, la
   limite de nouveaux enregistrements par seconde, ce qui est enregistré et perdu, *Supprimer toutes les lignes de connexion* ; [détails](operations.md#lignes-de-connexion)), l’**Aperçu de l'usage de l'IA** (4.8.0 : l’interrupteur, désactivé par défaut, avec sa boîte de dialogue sur la surveillance
-  du personnel, la durée de conservation des lignes et *Supprimer tous les enregistrements d'usage de l'IA* ; la page est *Services d'IA*), les données de versions logicielles (rafraîchissements de fin de support et d’exploitation connue, CVE
+  du personnel, la durée de conservation des lignes et *Supprimer tous les enregistrements d'usage de l'IA* ; la page
+  est *Services d'IA*), les données de versions logicielles (rafraîchissements de fin de support, d’exploitation
+  connue et d’EPSS, CVE
   personnalisés), les sources de listes de menaces (les listes de blocage abuse.ch, Spamhaus et nœuds de sortie Tor récupérées automatiquement, chacune planifiable indépendamment, et
   la **clé Auth-Key abuse.ch** gratuite dont ThreatFox a besoin), et les données de démonstration : chargez une entreprise fictive pour explorer, supprimez-la, ou **effacez toutes les données** quand vous êtes prêt
   pour le vrai réseau ([détails](operations.md#données-de-démonstration-et-repartir-de-zéro-effacer-toutes-les-données)).
@@ -691,7 +721,7 @@ essayés, *Appairé*), donnez l’accès aux techniciens, suspendez, retirez, d�
   Context Protocol, avec son propre interrupteur, la phrase à saisir et le mot de passe ([détails](mcp.md)).
 * **Autopilot** (marqué *Expérimental*) : le mode (désactivé par défaut, fantôme, actif), le rapport d’observation, ce qu’il peut faire de
   lui-même, les réponses depuis un téléphone, et le modèle d’IA facultatif ([Autopilot](autopilot.md)).
-* **MSP** : appairer cette installation avec un MSP à l’aide d’un code de liaison, le niveau qu’obtient le
+* **MSP** : appairer cette installation avec un MSP à l’aide d’une invitation, le niveau qu’obtient le
   MSP, la co-approbation, *Ce que le MSP a fait*, *Déconnecter* et *Dissocier* ([Gestion MSP](msp-management.md)) ; sur la console propre d’un MSP, aussi ses clients et comment ils sont configurés.
 * **Personnalisation** : nom, logo, couleur, thème et langue par défaut ; la vue MSP.
 
@@ -818,4 +848,4 @@ client ou à un auditeur.
 
 `/report?days=7` donne toujours un rapport en direct qui n’est pas enregistré (voir l’[API](api.md)).
 
-<!-- source-sha256: 942c6d782ee2b7d9bef702f3df2fb8eb28730b406677db3d62ab57ec461b7962 -->
+<!-- source-sha256: 85415dbe1cdda7bbf9f060c5e7198d7f0dbc3bb9eb29228f45b8bd39c91c1a49 -->

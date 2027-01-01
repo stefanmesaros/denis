@@ -79,6 +79,16 @@ DENIS se connecte comme l’application avec le flux OAuth2 des identifiants cli
 
 *Tester la connexion* se connecte, compare l’Omada ID, trouve le site, compte les appareils gérés et les clients bloqués, et **n’écrit rien**. Les seuls `POST` qu’il envoie sont l’authentification et l’interrogation de la liste des clients.
 
+**Un contrôleur qui compte plus qu’il ne liste (4.11.0).** Certaines listes arrivent avec un total supérieur au nombre de lignes que donne le
+contrôleur (meilleure estimation : des lignes que l’application ne peut pas voir). DENIS vérifie un blocage par
+rapport aux appareils que le contrôleur liste et ne peut pas reconnaître ceux qui manquent comme propres au
+contrôleur. Depuis la 4.11, l’aperçu le dit par un avertissement qu’une personne doit confirmer, et rien d’automatique
+ne bloque un client sur un tel contrôleur. *Tester la connexion* donne les deux nombres. Mettez vos points d’accès,
+commutateurs et passerelles dans *Ne jamais bloquer ces adresses MAC*. Une levée n’est pas concernée. Une liste
+d’appareils plus longue que ce que DENIS lit (10 pages) fait toujours refuser le blocage, tout comme une liste de
+clients bloqués
+plus courte que son total (comme avant), parce que le blocage ne pourrait pas être relu.
+
 ## Lecture des clients (facultatif)
 
 Avec *Lire les clients et appareils que ce contrôleur voit (lecture seule)* coché, DENIS liste les clients du site (MAC, adresse, nom, Wi-Fi ou filaire, SSID, signal, VLAN, point d’accès ou commutateur et port) et les appareils gérés sur la carte et les pages d’appareils, toutes les trois minutes, avec des attentes croissantes après un échec. Il ne modifie jamais rien sur le contrôleur ; les requêtes sont l’authentification, les `GET` ci-dessus et les deux interrogations de liste. Les listes sont bornées (5000 clients, 1000 appareils, 10 pages) et une liste coupée par une borne est marquée partielle. Le parent de chaque appareil géré (sa liaison montante) vient du `uplinkDeviceMac` et du `uplinkDevicePort` de la liste des appareils ou, quand ils sont absents, de `POST .../devices/uplink-info` avec `{deviceMacs}` (meilleure estimation) ; un parent que le contrôleur ne nomme pas reste inconnu. Le `lastSeen` d’un client est lu comme des millisecondes quand il est très grand et comme des secondes sinon (meilleure estimation). Un contrôleur sans la liste v2 est lu avec `GET .../clients` (les clients en ligne ; meilleure estimation).
@@ -116,7 +126,7 @@ Un contrôleur Omada de n’importe quel type (un contrôleur logiciel sur un PC
 * Un site par connecteur. Un contrôleur avec plusieurs sites a besoin d’un connecteur par site.
 * Un MAC uniquement ; pas d’adresse IP, pas de flux, pas de quarantaine.
 * La vitesse à laquelle le contrôleur coupe un client bloqué, et le fait qu’un client filaire derrière un commutateur non administrable soit coupé ou non, ne sont pas connus.
-* Les clients qui n’apparaissent pas dans la liste de clients du contrôleur ne peuvent pas être bloqués.
+* Les clients qui n’apparaissent pas dans la liste de clients du contrôleur ne peuvent pas être bloqués. Un client qui vient de se connecter peut mettre un moment à apparaître : attendez un peu, puis choisissez *Vérifier à nouveau* dans le plan.
 
 ## Modifications de configuration (4.6.0, Expérimental)
 
@@ -148,4 +158,4 @@ et quand le contrôleur répond qu’il ne connaît pas le client, l’action re
 n’a plus aucun enregistrement de ce client*. Vérifiez les clients bloqués dans le contrôleur et marquez l’action comme résolue
 à la main. Une réponse d’enregistrement de client qui n’est pas un enregistrement est une erreur, jamais « client inconnu ».
 
-<!-- source-sha256: 8a662566456c9fb1cae168f35747e33faeb82e697fd50827539d063f22e076a7 -->
+<!-- source-sha256: 0d4a08c2e23f5d512599d300be8b6cb0918c09c21097056a7e52eb63fcb17440 -->
